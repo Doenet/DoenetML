@@ -3,7 +3,9 @@
 //! planner (ADR 0058).
 
 use super::Planning;
+use super::copies::AttrSite;
 use crate::compile::*;
+use crate::components::values::over_value::is_over_value;
 use crate::fmath;
 
 /// Planning, display settings: each setting the element writes itself onto
@@ -42,9 +44,44 @@ impl Planning<'_> {
             } else {
                 d.attr(node, def.name)
             };
-            let source = match written {
-                Some(a) => self.plan_setting(t, e, a, def.name, choices)?,
-                None => self.choice_text(choice_value(choices[0])),
+            // A copy's is its source's written again, reading what was
+            // copied with it (COPIES-1.4, COPIES-1.9).
+            let site = match self.tables[t.index()].plans[e.index()]
+                .extend
+                .or(self.rd.own_row(t, e).extend)
+            {
+                Some(p) if written.is_none() && self.rd.own_row(t, e).copy.unlinked() => {
+                    self.copy_sites(t, e, p).and_then(|sites| {
+                        super::copies::site_attr(d, &sites, def.name)
+                            .map(|(i, a)| (sites[i].clone(), a))
+                    })
+                }
+                _ => None,
+            };
+            if let Some((site, a)) = site {
+                let warnings = self.ar.warnings.len();
+                let source = self.plan_setting(t, e, a, def.name, choices, Some(&site))?;
+                // Reported where it is written.
+                self.ar.warnings.truncate(warnings);
+                self.tables[t.index()].plans[e.index()].props[pi] = source;
+                continue;
+            }
+            let source = match (written, self.setting_referent(t, e, pi)) {
+                (Some(a), _) => self.plan_setting(t, e, a, def.name, choices, None)?,
+                // What it doesn't write is its referent's (REFERENCES-1.5),
+                // with the spacings a grid may be.
+                (None, Some(p)) => {
+                    if let Some((xs, ys)) = spacing_props(choices) {
+                        for name in [xs, ys] {
+                            if let Some(k) = component_type.prop_index(name) {
+                                self.tables[t.index()].plans[e.index()].props[k] =
+                                    Source::port_of(p, k);
+                            }
+                        }
+                    }
+                    Source::port_of(p, pi)
+                }
+                (None, None) => self.choice_text(choice_value(choices[0])),
             };
             self.tables[t.index()].plans[e.index()].props[pi] = source;
         }
@@ -132,6 +169,18 @@ impl Planning<'_> {
                     );
                     continue;
                 }
+                // Not written, what its graph says of it, unless an
+                // extend's referent does.
+                if let Some(text) = self.of_its_graph(t, e, row.name)
+                    && self.tables[t.index()].plans[e.index()].extend.is_none()
+                {
+                    let source = self.echo_literal(Some(ValueKind::Boolean), &text);
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(source);
+                    self.planned.echoes.insert((node, op), port);
+                    continue;
+                }
                 // Not written where the element writes the setting this
                 // one is coupled with: `displayDigits` is 0 and
                 // `displayDecimals` -Infinity, ahead of an extend's, as
@@ -195,17 +244,31 @@ impl Planning<'_> {
         }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
+        // A list over a value that is another such list again (`<list
+        // extend="$l"/>`), read through the value: by that list's settings
+        // where it writes none (INHERITANCE-1.8).
+        if is_over_value(component_type)
+            && let Some(from) = self.list_again(t, scope, node)?
+        {
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.set_settings(Some(SettingsOf { from, entry: None }));
+        }
         let has_settings = component_type
             .prop_defs()
             .iter()
             .any(|def| def.from == PropFrom::Display && def.name != "hide");
+        // A list's settings are for its entries, which find what they show
+        // by themselves (LISTS-1.5): only what is written on it is its own.
+        let for_entries = component_type
+            .prop_index("displayDigits")
+            .is_some_and(|pi| component_type.prop_defs()[pi].unnamed);
         if has_settings
-            && self.tables[t.index()].plans[e.index()]
-                .settings_from
-                .is_none()
-            && let Some(owner) = self.sole_entry_owner(t, scope, node)?
+            && !for_entries
+            && self.tables[t.index()].plans[e.index()].settings().is_none()
+            && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
         {
-            self.tables[t.index()].plans[e.index()].settings_from = Some(owner);
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.set_settings(Some(SettingsOf { from: owner, entry }));
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             // An object's label is planned on its own (`plan_label`); an
@@ -221,6 +284,9 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr(node, def.name) else {
+                if for_entries && def.unnamed {
+                    continue;
+                }
                 // Not written: the setting of a sole child that is one
                 // reference, unless the element writes the setting this
                 // one is coupled with (ADR 0071).
@@ -240,6 +306,12 @@ impl Planning<'_> {
                 // A type that shows what it computes (a `<round>`) never
                 // takes its child's settings, as the current core's.
                 if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.extended_setting(t, e, def.name)?
+                {
+                    // An extend's is its source's (INHERITANCE-1.8).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
@@ -384,7 +456,7 @@ impl Planning<'_> {
         t: TemplateId,
         scope: ElemId,
         node: NodeId,
-    ) -> Result<Option<RefId>> {
+    ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in d.children(node) {
@@ -419,20 +491,123 @@ impl Planning<'_> {
             // `<selectFromSequence>`'s, a `<sequence>`'s): its values, by
             // its settings (#3892).
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            // The item of a repeat over a list (`$x`): by the entry it is
+            // (#3810).
+            if self.names_an_item(t, p) {
+                return Ok(Some((p, None)));
+            }
             let owns = self.ar.refs[p.index()].prop.is_none()
                 && ty.is_some_and(|ty| {
-                    ty.list().is_some() && ty.prop_index("displayDigits").is_none()
+                    ty.list().is_some()
+                        && ty
+                            .prop_index("displayDigits")
+                            .is_none_or(|pi| ty.prop_defs()[pi].unnamed)
                 });
             if !owns {
                 return Ok(None);
             }
         } else if self.ar.refs[p.index()].entries.is_empty() {
-            return Ok(None);
+            // An item of a list over a value or of a sequence whose count
+            // is a cell (`$l[2]`): as the item shows where it stands, by
+            // its list's settings too (LISTS-1.5).
+            let plan = &self.ar.refs[p.index()];
+            if !matches!(plan.steps.last(), Some(Step::Iter(_))) {
+                return Ok(None);
+            }
+            let mut item = plan.clone();
+            item.prop = None;
+            return Ok(Some((self.ar.push_ref(item), None)));
         }
+        let entry = (!self.ar.refs[p.index()].entries.is_empty()).then_some(p);
         let mut owner = self.ar.refs[p.index()].clone();
         owner.entries.clear();
         owner.prop = None;
-        Ok(Some(self.ar.push_ref(owner)))
+        Ok(Some((self.ar.push_ref(owner), entry)))
+    }
+
+    /// The list over a value that the one of element `node` names whole,
+    /// by its `extend` or its one child, when it names one.
+    fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
+        let d = self.rd.dast;
+        let m = match d.attr_peek(node, "extend") {
+            Some(a) => self.rd.single_macro(a),
+            None => {
+                let mut macros = d
+                    .children(node)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro);
+                macros.next().filter(|_| macros.next().is_none())
+            }
+        };
+        let Some(m) = m else {
+            return Ok(None);
+        };
+        let n = self.ar.refs.len();
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_none() && plan.entries.is_empty() {
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            if ty.is_some_and(is_over_value) {
+                return Ok(Some(p));
+            }
+        }
+        self.ar.truncate_refs(n);
+        Ok(None)
+    }
+
+    /// Whether reference `p` of template `t` names whole the item of a
+    /// repeat over a list, by the name the repeat gives it.
+    fn names_an_item(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let [Step::Elem(x)] = plan.steps[..] else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        plan.entries.is_empty()
+            && x.index() == 0
+            && self.rd.referent_row(rt, x).node == NodeId::NONE
+            && self
+                .rd
+                .outlined_parent(rt)
+                .is_some_and(|(up, e)| {
+                    matches!(self.rd.referent_row(up, e).body, Body::Repeat { template } if template == rt)
+                })
+    }
+
+    /// Setting `name` of the component element `e` extends whole, a
+    /// reference to it: what `$y.displayDigits` of the extend reads.
+    fn extended_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
+            return Ok(None);
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+            return Ok(None);
+        }
+        // In a list, what the list writes comes before what the source
+        // does (LISTS-1.5, INHERITANCE-1.8), so the setting is not the
+        // extend's own: the view finds the source's where neither writes
+        // one.
+        let (mut at, mut ae) = (t, e);
+        while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
+            let ty = row.component_type;
+            if ty.lists_items() || ty.lists_entries() {
+                return Ok(None);
+            }
+            (at, ae) = (up, ue);
+        }
+        let whole = self.ar.refs[p.index()].clone();
+        let q = self.ar.push_ref(whole);
+        self.setting_of(t, q, name)
     }
 
     fn sole_child_setting(
@@ -560,15 +735,27 @@ impl Planning<'_> {
         if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
         {
-            let node = self.rd.outlined_elem(rt, re)?.node;
-            let written = |n: &str| d.attr(node, n).is_some();
-            let written = match name {
-                "displayDigits" | "displayDecimals" => {
-                    written("displayDigits") || written("displayDecimals")
-                }
-                _ => written(name),
+            let el = self.rd.outlined_elem(rt, re)?;
+            // One made again in a copied container reads its source's.
+            let node = match el.node {
+                NodeId::NONE => el.source,
+                node => node,
             };
-            if !written && !written_extend(d, node) {
+            let written = |node: NodeId| {
+                let written = |n: &str| d.attr(node, n).is_some();
+                written_extend(d, node)
+                    || match name {
+                        "displayDigits" | "displayDecimals" => {
+                            written("displayDigits") || written("displayDecimals")
+                        }
+                        _ => written(name),
+                    }
+            };
+            // A repeat's item over a `<collect>` is written nowhere: it
+            // stands for each input gathered, whose settings the view
+            // reads (`settings_from`, `Document::display_settings`).
+            let given = node != NodeId::NONE && written(node);
+            if !given {
                 return Ok(None);
             }
         }
@@ -639,6 +826,27 @@ impl Planning<'_> {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props.push(source);
         Port::table(props.len() - 1)
+    }
+
+    /// What the nearest graph around element `e` of template `t` writes of
+    /// a setting `name` the elements in it take from it: a point's
+    /// `hideOffGraphIndicator`, its graph's `hideOffGraphIndicators`, as
+    /// the view reads it.
+    fn of_its_graph(&self, mut t: TemplateId, mut e: ElemId, name: &str) -> Option<String> {
+        if name != "hideOffGraphIndicator" {
+            return None;
+        }
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            if row.component_type.graph_bounds().is_some() {
+                if row.node == NodeId::NONE {
+                    return None;
+                }
+                let a = self.rd.dast.attr_peek(row.node, "hideOffGraphIndicators")?;
+                return self.rd.attr_text(a);
+            }
+            (t, e) = (at, ae);
+        }
+        None
     }
 
     /// An echoed attribute written as the literal `text` (ADR 0124): a
@@ -756,6 +964,43 @@ impl Planning<'_> {
         Source::Leaf(Leaf::GivenText(Some(id)))
     }
 
+    /// Reference `m` of a setting, read where it is written: at element
+    /// `scope`'s place in template `t`, or at `site` for a copy's.
+    fn setting_ref(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        site: Option<&AttrSite>,
+    ) -> Result<RefId> {
+        let Some(site) = site else {
+            return self.rd.plan_ref(&mut self.ar, t, scope, m);
+        };
+        let p = self.rd.plan_ref(&mut self.ar, site.t, site.scope, m)?;
+        match self.read_at_site(site, Source::reference(p)) {
+            Source::Flow(Flow::Alias(Arg::Ref(p, _))) => Ok(p),
+            _ => Err(Error::Internal("a reference read as one".into())),
+        }
+    }
+
+    /// The reference element `e` extends or copies, where what it names is
+    /// an element of a type with the same setting at port `pi`.
+    fn setting_referent(&self, t: TemplateId, e: ElemId, pi: usize) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        let p = self.tables[t.index()].plans[e.index()]
+            .extend
+            .or(row.extend)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+        let theirs = self.rd.referent_row(rt, re);
+        let name = row.component_type.prop_defs()[pi].name;
+        (!self.tables[rt.index()].is_box(re) && theirs.component_type.prop_index(name) == Some(pi))
+            .then_some(p)
+    }
+
     /// A presentation setting written as a text among `choices` (ADR
     /// 0089), as the current core reads an attribute with valid values:
     /// trimmed and lower-cased, a value it does not take its default (the
@@ -770,6 +1015,7 @@ impl Planning<'_> {
         a: AttrId,
         name: &str,
         choices: &'static [&'static str],
+        site: Option<&AttrSite>,
     ) -> Result<Source> {
         let Elem {
             node,
@@ -780,9 +1026,7 @@ impl Planning<'_> {
         let default = choice_value(choices[0]);
         // A setting that may be two positive numbers instead (a graph's
         // `grid="1 2"`, ADR 0100), when it is not one of its texts.
-        if let Some(spacings) = spacing_props(choices)
-            && let Some(source) = self.plan_spacings(t, e, a, name, choices, spacings)?
-        {
+        if let Some(source) = self.plan_spacings(t, e, a, name, choices, site)? {
             return Ok(source);
         }
         if let Some(text) = self.rd.attr_text(a) {
@@ -816,7 +1060,7 @@ impl Planning<'_> {
                 text: String::new(),
             });
         };
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let p = self.setting_ref(t, scope, m, site)?;
         // A setting read from what a reader types is its default while
         // that is none of its texts: an info at the attribute, decided at
         // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949).
@@ -954,7 +1198,7 @@ pub(crate) fn constant_math(text: &str) -> Option<f64> {
 
 /// The value of a constant expression: numbers, named constants and the
 /// functions the lowering knows; None for anything else.
-fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
+pub(in crate::compile) fn constant_expr(arena: &Arena<RefId>, id: ExprId) -> Option<f64> {
     let v = |id| constant_expr(arena, id);
     Some(match arena.get(id) {
         Expr::Num(x) => *x,
@@ -1000,8 +1244,11 @@ impl Planning<'_> {
         a: AttrId,
         name: &str,
         choices: &'static [&'static str],
-        (xs, ys): (&'static str, &'static str),
+        site: Option<&AttrSite>,
     ) -> Result<Option<Source>> {
+        let Some((xs, ys)) = spacing_props(choices) else {
+            return Ok(None);
+        };
         let d = self.rd.dast;
         let Elem {
             node,
@@ -1114,7 +1361,7 @@ impl Planning<'_> {
                         }
                     }
                     Piece::Ref(m) => {
-                        let p = self.rd.plan_ref(&mut self.ar, t, scope, *m)?;
+                        let p = self.setting_ref(t, scope, *m, site)?;
                         match self.rd.ref_value_kind(&self.ar, t, p) {
                             Some(ValueKind::Number | ValueKind::Math) => {}
                             _ => {

@@ -58,6 +58,8 @@ enum What {
     Op(std::mem::Discriminant<OpSpec>),
     VecOut(u8),
     Math(u32),
+    /// A coordinate of math with references.
+    Coordinate(u32),
     MathHandle(u32, Post),
     MathValue(u32),
     SymExpr(u32, Post),
@@ -121,6 +123,9 @@ type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex], u8);
 /// (a key's bytes are counted at load).
 fn then_code(then: Option<ValueText>) -> u8 {
     then.map_or(0, |t| {
+        if let Some(k) = t.words {
+            return 1 << 7 | k;
+        }
         1 | u8::from(t.latex) << 1
             | u8::from(t.boolean) << 2
             | u8::from(t.number) << 3
@@ -467,6 +472,15 @@ impl Share<'_> {
             Flow::MathHandle(x, _) | Flow::MathValue(x) if self.c.arena.no_cells(*x) => {
                 return None;
             }
+            // Nor is a coordinate written as a symbol (`(2x, 2)`).
+            Flow::Symbol(_) => return None,
+            // One with references is its math too, so shared only with
+            // another coordinate.
+            Flow::Math(x) if own_math && self.c.coord_maths.contains(x) => (
+                What::Coordinate(self.c.expr_class[x.index()].get()),
+                None,
+                vec![],
+            ),
             // Lowered from its expression alone.
             Flow::Math(x) if own_math => {
                 (What::Math(self.c.expr_class[x.index()].get()), None, vec![])

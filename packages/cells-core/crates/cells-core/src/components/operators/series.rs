@@ -9,6 +9,7 @@ use super::{PieceKind, operands};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::values::AttributeNumbers;
 use crate::error::{Error, Result};
 use crate::limits::byte;
 use crate::program::{Reduction, Statistic, VecOp};
@@ -22,13 +23,16 @@ component! {
     /// its finite values, as `<summaryStatistics>` computes them (none
     /// with no finite value). It renders nothing itself: a `<chart>`
     /// around it sends its values, its `<label>` and its style as one of
-    /// its series (`view`); its `x` is not taken.
+    /// its series (`view`), at the horizontal coordinates `x` lists.
     tags: ["series"],
-    flags: [copyable],
+    flags: [read_by_view, copyable],
     renders: Never,
     default_prop: values,
     props {
-        numComponents: list_len,
+        numComponents: list_len { rendered },
+        // How many coordinates its `x` gives; NaN for a series with none,
+        // drawn at 1, 2, 3 and so on.
+        numX: by_planner { rendered, private },
         styleNumber: by_planner,
         minimum: by_planner,
         quartile1: by_planner,
@@ -44,9 +48,15 @@ component! {
         names: [values, numbers],
         item: number,
         values: number of Math, entries: children,
-        rendered: false,
+        rendered: true,
+        // As many as a collection among them has (ADR 0129).
+        live: numComponents,
+        // The horizontal coordinate of each value.
+        sequences: [x],
+        sequence_live: [x: numX],
     }
     attributes {
+        x: Entries,
         styleNumber: Scalar,
     }
     children: List,
@@ -67,15 +77,29 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
-    let mut pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-    // Its values are its entries, as many as the DoenetML tells: with a
-    // collection among them it holds none, an error at it.
-    if super::over_math::refuse_live_items(ctx, &pieces) {
-        pieces.clear();
-    }
-    let mut wiring = ElemWiring::with_list(ty, pieces.len());
+    // A collection among them whose count only the run knows: its live
+    // items, what follows them after the last (ADR 0129, amended).
+    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let cap = ctx.live_cap();
+    let (pieces, counts, trailing, at) = super::sort::live_operands_of(ctx, pieces, true);
+    let xs = AttributeNumbers::of(ctx, attrs.x)?;
+    // As many entries as the more of the two, those past a list's own
+    // count the missing value.
+    let n = pieces
+        .len()
+        .max(xs.as_ref().map_or(0, AttributeNumbers::most));
+    let mut wiring = ElemWiring::with_list(ty, n);
     // A text is data when it reads as a number (LISTS-2.5).
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
+    let (mut coordinates, num_x) = match xs {
+        Some(xs) => {
+            let (wires, live) = xs.wire(ctx, &mut wiring)?;
+            (wires, Wire::own(live))
+        }
+        None => (Vec::new(), Wire::absent()),
+    };
+    coordinates.resize_with(n, Wire::absent);
+    wiring.set_sequence("x", coordinates);
     let stat = |s: Statistic| -> Wire {
         if args.is_empty() {
             return Wire::absent();
@@ -94,9 +118,18 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         median: stat(Statistic::Median),
         quartile3: stat(Statistic::Quartile3),
         maximum: stat(Statistic::Maximum),
+        numX: num_x,
     };
-    let entries = args.iter().map(|&p| Wire::own(p)).collect();
+    let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();
+    if !trailing {
+        entries =
+            crate::components::values::packed_numbers(&mut wiring, cap, entries, &at, &counts)?;
+    }
+    let others = entries.len() - counts.len() * cap;
+    entries.resize_with(n, Wire::absent);
     wiring.set_entries(entries);
+    let live = super::sort::live_count(&mut wiring, cap, others, &counts);
+    wiring.set_live(live);
     wiring.set_planned(planned);
     Ok(wiring)
 }

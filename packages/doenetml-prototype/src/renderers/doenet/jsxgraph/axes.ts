@@ -1,4 +1,5 @@
 import type * as JSG from "jsxgraph";
+import me from "math-expressions";
 
 /**
  * What a graph shows of its axes and grid (#3345), as the graph sends it,
@@ -15,6 +16,10 @@ export type GraphDisplay = {
     /** `none`, `medium` (a line at each major tick), `dense` (at each
      * minor tick too), or the two spacings of a grid of its own. */
     grid?: string | [number, number];
+    /** What an axis's tick labels count in (`xTickScaleFactor`, `pi`):
+     * a math tree, or null with none. */
+    xTickScaleFactor?: unknown;
+    yTickScaleFactor?: unknown;
 };
 
 /** Its settings with the defaults a graph has when they are not sent:
@@ -28,7 +33,29 @@ export function displayOf(props: GraphDisplay): Required<GraphDisplay> {
         displayXAxisTickLabels: props.displayXAxisTickLabels ?? true,
         displayYAxisTickLabels: props.displayYAxisTickLabels ?? true,
         grid: props.grid ?? "none",
+        xTickScaleFactor: props.xTickScaleFactor ?? null,
+        yTickScaleFactor: props.yTickScaleFactor ?? null,
     };
+}
+
+/** An axis's tick scale, as `DoenetViewer`'s `createXAxis` reads it: the
+ * factor's value and how it is written (`pi` labels ticks 1π, 2π…), or
+ * null unless it is a positive constant. */
+export function tickScale(
+    tree: unknown,
+): { scale: number; scaleSymbol: string } | null {
+    if (tree == null) return null;
+    try {
+        const factor = me.fromAst(tree as Parameters<typeof me.fromAst>[0]);
+        const scale = factor.evaluate_to_constant();
+        // A non-real constant is a math.js `Complex`, and no value NaN.
+        if (typeof scale === "number" && scale > 0) {
+            return { scale, scaleSymbol: factor.toString() };
+        }
+    } catch {
+        // Not a math tree: no scale.
+    }
+    return null;
 }
 
 /** The heights of an axis's major and minor ticks: a grid line across the
@@ -73,6 +100,11 @@ export function axisAttributes(
             drawZero,
             ticksDistance: 2,
             digits: 4,
+            ...tickScale(
+                axis === "x"
+                    ? display.xTickScaleFactor
+                    : display.yTickScaleFactor,
+            ),
             strokeColor: "var(--canvasText)",
             strokeOpacity: 0.5,
             strokeWidth: 1,

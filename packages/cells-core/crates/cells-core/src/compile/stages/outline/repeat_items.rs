@@ -376,7 +376,8 @@ impl Outlining<'_> {
             }
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
-            // core makes one.
+            // core makes one; a boolean or a text where the type says so
+            // (its `correctVertices`).
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
@@ -391,8 +392,18 @@ impl Outlining<'_> {
             };
             let names_list = match self.ar.refs[p.index()].prop {
                 None => true,
-                Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
+                Some(rp) => {
+                    rp.of == ty && matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                }
             };
+            // Over a shape's points, a point each (#2989).
+            let points = self.ar.refs[p.index()].prop.is_some_and(|rp| {
+                rp.of == ty
+                    && match rp.sel {
+                        PropSel::TableList => ty.table_points().is_some(),
+                        sel => ty.lists_points() && sel == PropSel::At(PropAt::List),
+                    }
+            });
             if !names_list && !live_sequence {
                 continue;
             }
@@ -423,8 +434,37 @@ impl Outlining<'_> {
                 "boolean" => EntryKind::Boolean,
                 _ => EntryKind::Math,
             });
-            let item = if live_sequence {
-                Some(crate::compile::stages::plan::item_type(EntryKind::Math))
+            // Over a sort of points, of booleans or of texts named by
+            // references: an item of its entries' type.
+            let ordered = (written.is_none()
+                && self.rd().names_an_order(&self.ar, t, p) == Some((rt, re)))
+            .then(|| {
+                let operands = self.list_refs(rt, re);
+                self.order_items(rt, re, &operands)
+            })
+            .flatten();
+            if ordered == Some(Role::ListPoint.ty()) {
+                self.settled.point_orders.insert((rt, re));
+            }
+            let item = if points {
+                Some(Role::ListPoint.ty())
+            } else if ordered.is_some() {
+                ordered
+            } else if live_sequence {
+                let entry = self.ar.refs[p.index()]
+                    .prop
+                    .and_then(|rp| ty.sel_type(rp.sel));
+                let kind = match entry {
+                    Some(crate::components::PropType::ListOf(e)) => {
+                        match crate::components::PropType::Is(e).value_kind() {
+                            Some(ValueKind::Boolean) => EntryKind::Boolean,
+                            Some(ValueKind::Text) => EntryKind::Text,
+                            _ => EntryKind::Math,
+                        }
+                    }
+                    _ => EntryKind::Math,
+                };
+                Some(crate::compile::stages::plan::item_type(kind))
             } else if let Some(kind) = written {
                 Some(crate::compile::stages::plan::item_type(kind))
             } else {
@@ -812,9 +852,8 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((sub, it)));
             // The item, from two levels down: the repeat's iteration, then
             // this branch.
-            let mut through = self.ar.refs[q.index()].clone();
-            through.hops += 2;
-            through.steps = through.steps.iter().map(|s| s.shifted(2)).collect();
+            let item = self.ar.refs[q.index()].clone();
+            let through = self.ar.plan_down(&item, 2);
             let rp = self.ar.push_ref(through);
             let ty = self
                 .rd()
@@ -854,6 +893,7 @@ impl Outlining<'_> {
             branch_keys: (1..=n).map(|k| format!("item#{k}").into()).collect(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
@@ -870,7 +910,7 @@ impl Outlining<'_> {
         // Built in each iteration, hidden: what is shown of it is what
         // `$v` shows again (decision 3).
         self.outlined_mut(sub).children.insert(0, Child::Elem(it));
-        self.register_branch_names(sub, it, &branches);
+        self.register_branch_names(sub, it, &branches, ROOT_SCOPE);
         self.work.to_plan.push((sub, it));
         // A bare `$v` in the body shows the item again: a conditional
         // following it, case `k` linked to branch `k`'s component

@@ -380,11 +380,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "startOpen=\"false\""'
-    cells:
-        ref: "#4115"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "startOpen=\"false\""'
 ```
 
 ```yaml case
@@ -431,8 +426,8 @@ expectedFailures:
             - 'after the load: no info at "startOpen=\"false\""'
             - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
     cells:
-        ref: "#4115"
-        reason: "no info while startOpen does nothing"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info while startOpen does nothing: an input decides it, and a diagnostic is decided at load for every value"
         fails:
             - 'after the load: no info at "startOpen=\"false\""'
             - 'after step 2 (setBoolean): no info at "startOpen=\"false\""'
@@ -585,12 +580,6 @@ expect:
     shows: x
     diagnostics:
         - { level: warning, marks: "<p><section><p>x</p></section></p>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4087"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<p><section><p>x</p></section></p>"'
 ```
 
 ```yaml case
@@ -600,10 +589,4 @@ expect:
     shows: x
     diagnostics:
         - { level: warning, marks: "<section><shortDescription>sd</shortDescription><p>x</p></section>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4093"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<section><shortDescription>sd</shortDescription><p>x</p></section>"'
 ```

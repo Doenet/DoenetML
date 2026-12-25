@@ -117,20 +117,138 @@ fn a_reference_to_an_entry_shows_the_entry_s_digits() {
     }
 }
 
-/// A repeat before other items of a list of numbers is an error, not a
-/// value that is no number.
+/// A repeat before other items of a list of numbers gives each its
+/// iterations hold, counted and summed as such.
 #[test]
-fn a_repeat_before_other_items_of_a_list_of_numbers_is_refused() {
+fn a_repeat_before_other_items_of_a_list_of_numbers_joins_it() {
     for list in [
-        "<list>$r <number>6</number></list>",
-        r#"<list type="number">$r 6</list>"#,
+        r#"<list name="w">$r <number>6</number></list>"#,
+        r#"<list name="w" type="number">$r 6</list>"#,
     ] {
-        let doc = load(&format!("{REPEAT}<p>{list}</p>")).unwrap();
-        let codes: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .map(|d| d.code.to_string())
-            .collect();
-        assert_eq!(codes, ["cells-unsupported"], "{list}");
+        let source = format!(r#"{REPEAT}<p name="p">{list}|$w.numItems|$w[3]</p>"#);
+        assert_eq!(shows(&source), "0.14286, 0.28571, 6|3|6", "{list}");
     }
+}
+
+/// So does a list an input writes, by its own settings.
+#[test]
+fn entries_joined_from_a_list_written_whole_show_by_its_settings() {
+    let source = r#"<list name="e" type="number" displayDigits="5">0.14285714 0.28571428</list><mathInput list>$e</mathInput>"#;
+    assert_eq!(
+        shows(&format!(
+            r#"{source}<p name="p"><list>$e 0.66666</list></p>"#
+        )),
+        "0.14286, 0.28571, 0.667"
+    );
+}
+
+/// An entry of a sort or a shuffle shows by the settings of the operand it
+/// is, as the order changes; the sort's own win over a reference's, and one
+/// written in it keeps its own (LISTS-1.4, #3857).
+#[test]
+fn a_sorted_entry_shows_by_its_operand_s_settings() {
+    for (body, want) in [
+        (
+            r#"<sort><number>3</number><math>2.5</math><number displayDigits="1">1.23</number></sort>"#,
+            "1, 2.5, 3",
+        ),
+        (
+            r#"<sort><list type="number" displayDigits="5"><number>sqrt(2)</number> 10 -3</list><math>e</math></sort>"#,
+            "-3, 1.4142, e, 10",
+        ),
+        (
+            r#"<sort displayDigits="3">$n <number displayDigits="5">2.718281828</number> 1.41421356</sort>"#,
+            "1.41, 2.7183, 3.14",
+        ),
+        (r#"<shuffle>$n</shuffle>"#, "3.1416"),
+        ("$s", "1.41, 3.1416"),
+        ("$s[2]", "3.1416"),
+        ("<list>$s</list>", "1.41, 3.1416"),
+        (r#"<list extend="$s"/>"#, "1.41, 3.1416"),
+    ] {
+        let src = format!(
+            r#"<number name="n" displayDigits="5">3.14159265</number><sort name="s">$n 1.41421356</sort><p name="p">{body}</p>"#
+        );
+        assert_eq!(shows(&src), want, "{body}");
+    }
+    let mut doc = load(
+        r#"<mathInput name="i" prefill="1.234"/><number name="a" displayDigits="1">$i</number><number name="b" displayDigits="3">2.345</number><p name="p"><sort>$a $b</sort></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "1, 2.35");
+    let cell = doc.cell("a", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 5.678 }]);
+    assert_eq!(doc.rendered_text(p), "2.35, 6");
+}
+
+/// The value of a repeat over a list, and an entry by an index, show by the
+/// entry's settings and its list's (LISTS-1.4, #3810).
+#[test]
+fn a_repeat_s_value_and_an_index_show_by_the_entry_s_settings() {
+    let maths = r#"<list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math></list>"#;
+    let numbers = r#"<list name="l" type="number" displayDigits="2">0.12345 1.2345</list>"#;
+    let tuples = r#"<list name="l"><math displayDecimals="1">(1.23456, 2.34567)</math><math>(1.23456, 2.34567)</math></list>"#;
+    for (list, body, want) in [
+        (
+            maths,
+            r#"<repeat for="$l" valueName="x"><math>$x</math></repeat>"#,
+            "1.2, 1.2346",
+        ),
+        (
+            maths,
+            r#"<repeat for="$l" valueName="x">$x</repeat>"#,
+            "1.2, 1.2346",
+        ),
+        (
+            maths,
+            r#"<repeat for="$l" valueName="x"><math displayDecimals="1">$x</math></repeat>"#,
+            "1.2, 1.2",
+        ),
+        (
+            maths,
+            r#"<repeatForSequence length="2" indexName="i"><math>$l[$i]</math></repeatForSequence>"#,
+            "1.2, 1.2346",
+        ),
+        (maths, "<math>$l[1]</math>", "1.2"),
+        (
+            numbers,
+            r#"<repeat for="$l" valueName="x"><number>$x</number></repeat>"#,
+            "0.12, 1.2",
+        ),
+        (
+            numbers,
+            r#"<repeat for="$l" valueName="x"><number displayDigits="4">$x</number></repeat>"#,
+            "0.1235, 1.235",
+        ),
+        (
+            tuples,
+            r#"<repeat for="$l" valueName="x"><math>$x[2]</math></repeat>"#,
+            "2.3, 2.35",
+        ),
+        (tuples, "<math>$l[1][2]</math>", "2.3"),
+    ] {
+        assert_eq!(
+            shows(&format!(r#"{list}<p name="p">{body}</p>"#)),
+            want,
+            "{body} of {list}"
+        );
+    }
+}
+
+/// What is written on an item comes before the list's own settings
+/// (LISTS-1.5), of a `<math>` in a list of numbers too (#4277); what a
+/// named value brings comes after.
+#[test]
+fn a_math_written_in_a_list_of_numbers_shows_by_its_own_digits() {
+    let doc = load(
+        r#"<math name="m" displayDigits="5">1.234567</math>
+<list name="l" type="number" displayDigits="2"><math displayDigits="5">1.234567</math> 1.234567 $m</list>
+<p name="p">$l|$l[1]|$l[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1.2346, 1.2, 1.2|1.2346|1.2"
+    );
 }

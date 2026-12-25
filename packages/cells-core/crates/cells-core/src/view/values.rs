@@ -204,7 +204,7 @@ impl Reader<'_> {
     pub(crate) fn display(&mut self, c: CompIdx) -> Display {
         let (d, reads) = self.doc.display_settings(c);
         for cell in reads {
-            self.cell(cell);
+            self.follow(cell);
         }
         d
     }
@@ -350,7 +350,12 @@ impl Reader<'_> {
             if crate::program::symbolic_handle(value).is_some()
                 && doc.number_shown_math(c, value).is_none()
             {
-                return number_latex(f64::NAN);
+                // A number computed from a blank is one (VALUES-2.3).
+                return if crate::program::is_blank_number(value) {
+                    BLANK.into()
+                } else {
+                    number_latex(f64::NAN)
+                };
             }
             let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
             if doc.number_shown_math(c, shown).is_some() {
@@ -360,7 +365,7 @@ impl Reader<'_> {
         }
         // A list's entry (`<m>$l + 1</m>` shows its items): what it holds,
         // a math, a number or a text.
-        if tag == "mathValue"
+        if matches!(tag, "mathValue" | "tuple")
             && let Some(cell) = prop_cell(doc, c, "value")
         {
             if doc.value_types.get(cell.index()) == Some(&ValueType::Text)
@@ -455,8 +460,16 @@ impl Reader<'_> {
             }
             return out.trim().to_string();
         }
+        // A capped list's rows past its live length are none of its items
+        // (ADR 0041 decision 2, ADR 0129): `<m>$l</m>`, `<m>$ci</m>`.
+        let live = doc
+            .component_type(c)
+            .live_len()
+            .and_then(|pi| doc.comp_cells(c).get(pi).copied())
+            .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
         let pieces: Vec<String> = doc
             .children(c)
+            .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),
                 Child::Component(k) => self.child_latex(k).trim().to_string(),

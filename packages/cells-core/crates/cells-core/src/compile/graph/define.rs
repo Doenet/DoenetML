@@ -46,6 +46,10 @@ struct CellDef<'a> {
     /// The inputs a symbolic template's inverse may write: every one of a
     /// `<matrix>`'s (ADR 0060), else none.
     template_writes: u64,
+    /// For a stand-in for the pick of a select, that prop of every option:
+    /// the build's pick is any one of them, so a request may land on each,
+    /// whichever the operator reading them would write.
+    options: &'a [GraphNode],
 }
 
 impl<'a> CellDef<'a> {
@@ -70,11 +74,17 @@ impl<'a> CellDef<'a> {
         } else {
             self.def.reads()
         };
+        let options = if self.held_always {
+            &[][..]
+        } else {
+            self.options
+        };
         reads
             .iter()
             .enumerate()
-            .filter(move |&(k, _)| k < 64 && mask & (1 << k) != 0)
+            .filter(move |&(k, _)| crate::program::writes_input(mask, k))
             .map(|(_, &n)| n)
+            .chain(options.iter().copied())
     }
 }
 
@@ -178,7 +188,7 @@ impl Defined {
         self.flags.get(&cell).map_or(&[], Vec::as_slice)
     }
 
-    fn def_of<'a>(&'a self, node: GraphNode, def: &'a Def) -> CellDef<'a> {
+    fn def_of<'a>(&'a self, g: &'a TemplateGraph, node: GraphNode, def: &'a Def) -> CellDef<'a> {
         let cell = self.cell_of(node);
         CellDef {
             node,
@@ -194,6 +204,7 @@ impl Defined {
                 }
                 _ => 0,
             },
+            options: g.select_reads.get(&node).map_or(&[], Vec::as_slice),
         }
     }
 
@@ -227,10 +238,10 @@ impl Defined {
                 continue;
             }
             let def = self.def[cell.index()];
-            edge(self.def_of(def, &g.defs[def.index()]), &mut stack);
+            edge(self.def_of(g, def, &g.defs[def.index()]), &mut stack);
             if let Some(entries) = besides.get(&cell) {
                 for (node, d) in entries {
-                    edge(self.def_of(*node, d), &mut stack);
+                    edge(self.def_of(g, *node, d), &mut stack);
                 }
             }
         }
@@ -292,6 +303,23 @@ impl Defined {
     /// cell needs, a seed's source included.
     fn live_nodes(&self, g: &TemplateGraph) -> Vec<bool> {
         let mut stack: Vec<GraphNode> = g.view_reads.iter().map(|&n| self.cell_of(n)).collect();
+        // The display settings a stand-in chooses among its members', where
+        // one writes them, which the view reads through a copy of it.
+        for made in &g.made {
+            if !matches!(made.kind, MadeKind::StandIn { .. }) || made.base.is_none() {
+                continue;
+            }
+            for pi in crate::document::DISPLAY_SETTINGS
+                .iter()
+                .filter_map(|name| made.component_type.prop_index(name))
+                .filter(|&pi| pi < made.n_public)
+            {
+                let cell = self.cell_of(made.base.offset(pi));
+                if self.chooses_a_written(g, cell, 16) {
+                    stack.push(cell);
+                }
+            }
+        }
         for comp in &g.comps {
             let (ty, np) = (comp.component_type, comp.n_public as usize);
             // Snapping reads a sticky group's settings and every point of
@@ -309,22 +337,23 @@ impl Defined {
                 let cell = self.cell_of(comp.base.offset(pi));
                 comp.rendered && !matches!(g.defs[self.def(cell).index()], Def::Const(_))
             });
-            // Where a drawn value sits against its anchor, which the view
-            // reads (`anchor_props`): one a value gives
-            // (`positionFromAnchor="$pos"`) is live, as a style number is;
-            // a constant or none is read from what is written.
-            let position = ty.prop_index("positionFromAnchor").filter(|&pi| {
-                if comp.base.is_none() || pi >= np || !comp.rendered {
-                    return false;
-                }
-                let cell = self.cell_of(comp.base.offset(pi));
-                !matches!(g.defs[self.def(cell).index()], Def::Const(_))
-            });
+            // What the view reads only where it is given (`sent_if_given`).
+            let given = |pi: usize| {
+                (comp.rendered || comp.as_value)
+                    && !comp.base.is_none()
+                    && ty.sent_if_given(pi).is_some_and(|when| {
+                        let cell = self.cell_of(comp.base.offset(pi));
+                        when.is_output(match &g.defs[self.def(cell).index()] {
+                            Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
+                            _ => None,
+                        })
+                    })
+            };
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
                     || style == Some(pi)
-                    || position == Some(pi)
+                    || given(pi)
                     || (comp.rendered && ty.is_rendered_prop(np, pi))
                     || (comp.as_value && ty.is_value_prop(pi))
                 {
@@ -351,6 +380,29 @@ impl Defined {
         (0..g.nodes.len())
             .map(|s| live[self.cell_of[s].index()])
             .collect()
+    }
+
+    /// Whether `cell` chooses among values one of which is given, as the
+    /// build's `chooses_a_written` tells.
+    fn chooses_a_written(&self, g: &TemplateGraph, cell: GraphNode, depth: u32) -> bool {
+        let choose = |cell: GraphNode| match &g.defs[self.def(cell).index()] {
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))) => {
+                Some(op)
+            }
+            _ => None,
+        };
+        choose(cell).is_some_and(|op| {
+            op.inputs()[1..].iter().any(|&n| {
+                let n = self.cell_of(n);
+                match &g.defs[self.def(n).index()] {
+                    Def::Const(v) => !v.get().is_some_and(f64::is_nan),
+                    _ if depth > 0 && choose(n).is_some() => {
+                        self.chooses_a_written(g, n, depth - 1)
+                    }
+                    _ => true,
+                }
+            })
+        })
     }
 
     /// The prefill rule (ADR 0012): a prefill reference must name a cell
@@ -447,7 +499,7 @@ impl Defined {
                 stack.push((cell, true));
                 for at in sources_of(cell) {
                     let (node, def) = at.get(g);
-                    for s in self.def_of(node, def).needs() {
+                    for s in self.def_of(g, node, def).needs() {
                         let below = self.cell_of(s);
                         if state[below.index()] == NEW {
                             stack.push((below, false));
@@ -518,7 +570,7 @@ impl Defined {
             *at.get_mut(g) = Def::op(GraphOp::Spec(spec), vec![a, b]);
         }
         let (node, def) = at.get(g);
-        let def = self.def_of(node, def);
+        let def = self.def_of(g, node, def);
         match def.def {
             Def::Given(_) => !def.held_always,
             _ => def.request_targets().any(leads_from),

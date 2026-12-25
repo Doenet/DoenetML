@@ -3,6 +3,20 @@
 use crate::compile::*;
 use crate::sym::Shape;
 
+/// What a reference in a math's content may name, for
+/// `PlanCtx::ref_content_one_number`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Numbers {
+    /// Anything but an input (ADR 0141): the math may still be symbolic.
+    Exact,
+    /// Nothing: no reference at all (`<math>2</math>`), a math the build
+    /// lowers whatever else.
+    Literal,
+    /// A number, or a math of the same kind: a math the build lowers to a
+    /// chain of numbers.
+    Lowered,
+}
+
 /// Reading the source, math text: tokenized, its `$ref`s planned, parsed. Run
 /// by outlining (tokenizing), parsing, and the planners that read math
 /// themselves; writes only the reference and expression arenas.
@@ -19,6 +33,90 @@ impl SourceReader<'_> {
         let (toks, macros) = self.tokenize_math(nodes)?;
         let (toks, _) = self.resolve_tokens(ar, t, scope, &toks, &macros)?;
         Ok((toks, MathSrc(nodes)))
+    }
+
+    /// Whether the `<math>` written at `node`, element `scope` of template `rt`, writes
+    /// one number as its content (`PlanCtx::ref_content_one_number`), at
+    /// most `depth` references deep.
+    pub(in crate::compile) fn content_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        let d = self.dast;
+        if node == NodeId::NONE || depth == 0 {
+            return false;
+        }
+        // Its value is what it extends or copies, whatever it writes.
+        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
+            return false;
+        }
+        self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+    }
+
+    /// [`content_one_number`](Self::content_one_number) of content `nodes`,
+    /// its names looked up from `scope`.
+    pub(in crate::compile) fn nodes_one_number(
+        &self,
+        rt: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        numbers: Numbers,
+        depth: u32,
+    ) -> bool {
+        use crate::compile::expr::{Token, named_constant};
+        let (rd, d) = (self, self.dast);
+        let Ok(mt) = self.math_text(nodes) else {
+            return false;
+        };
+        // What a reference in it names.
+        let names_ok = |m: NodeId| {
+            if d.kind(m) != NodeKind::Macro {
+                return false;
+            }
+            let names = d.macro_path(m);
+            let Some(&first) = names.first() else {
+                return false;
+            };
+            let Ok(Some((hops, e))) = rd.lookup(rt, scope, first) else {
+                return false;
+            };
+            let t = rd.template_up(rt, hops);
+            let row = rd.elem(t, e);
+            let ty = row.component_type;
+            match numbers {
+                Numbers::Literal => false,
+                // An input's value is the expression entered: a math, not a
+                // number.
+                Numbers::Exact => !ty.def().flags.worked,
+                // A number, or a math the build lowers in its turn.
+                Numbers::Lowered => {
+                    names.len() == 1
+                        && (crate::components::PropType::Is(ty).value_kind()
+                            == Some(crate::compile::api::ValueKind::Number)
+                            || (d.str(row.node) == "math"
+                                && self.content_one_number(t, e, row.node, numbers, depth - 1)))
+                }
+            }
+        };
+        if !mt.macros.iter().all(|&m| names_ok(m)) {
+            return false;
+        }
+        let toks = mt.tokens().to_vec();
+        // Nothing written is the blank, no number, and so is a formula
+        // holding one (`2+()`): that shows its formula, not a number.
+        !toks.is_empty()
+            && !crate::compile::ir::expr::holds_blank(&toks)
+            && toks.iter().enumerate().all(|(i, t)| match t {
+                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
+                Token::Ident(name) => {
+                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
+                }
+                _ => true,
+            })
     }
 
     /// Math text tokenized, its `$ref`s placeholders; reads no other
@@ -373,6 +471,18 @@ impl SourceReader<'_> {
                 pieces.push(vec![Token::Cell(nothing)]);
                 continue;
             }
+            // One written there likewise.
+            if one_value
+                && !ar.booleans_in_math
+                && !placeholder_an_entry(around.toks, k)
+                && let Some(picks) = self.written_select_picks(ar, t, m)
+            {
+                let display = self.dast.macro_display(m);
+                let nothing = ar.mix_ref(picks[0], &list_in_math(&display));
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -469,9 +579,8 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 // A reference, or a list written there (`2<sequence/>`,
-                // #4315).
-                && (self.dast.kind(m) == NodeKind::Macro
-                    || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
+                // #4315), a repeat among them (CORE-REQUESTS row 3).
+                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
@@ -526,13 +635,17 @@ impl SourceReader<'_> {
         for &k in &empty {
             if around.holds_only(k, &empty) {
                 let display = self.dast.macro_display(macros[k]);
-                ar.warn(
+                ar.warn_with(
                     macros[k],
                     "doenet-i0064",
                     &format!(
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
+                    std::collections::BTreeMap::from([
+                        ("hasReference", "yes".to_string()),
+                        ("reference", written(&display).to_string()),
+                    ]),
                 );
             }
         }
@@ -1500,8 +1613,24 @@ impl SourceReader<'_> {
 }
 
 impl SourceReader<'_> {
-    /// Whether reference `p`, planned from template `t`, names a `<list>`
-    /// written with nothing in it: no children, no `extend`.
+    /// What the conditional reference `p`, planned from `t`, names bare
+    /// stands for, every case holding one component of types that join:
+    /// the shown case's (CHOICES-1.8, #3015). None for anything else.
+    pub(in crate::compile) fn shown_by_choice(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let (rt, re) = self.static_target(ar, t, p)?;
+        if !matches!(self.outlined(rt).elems[re.index()].body, Body::Choice(c) if self.choice(c).reactive)
+        {
+            return None;
+        }
+        self.stand_in_plan(ar, t, p)
+            .or_else(|| self.cases_in_math(ar, t, p))
+    }
+
     /// The conditional reference `p`, planned from `t`, names bare, with
     /// no else and every case holding one element of types that join:
     /// the shown case's value, read through its interface by its default
@@ -1598,7 +1727,14 @@ impl SourceReader<'_> {
         plan.entries.is_empty()
             && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
                 let el = &self.outlined(rt).elems[re.index()];
+                let ty = el.component_type;
+                // One value built as a repeat, a matrix input's matrix over
+                // its rows of boxes, is no list.
+                let one = ty.default_prop().is_some_and(|d| {
+                    ty.prop_type(d).and_then(|p| p.value_kind()) != Some(ValueKind::List)
+                });
                 matches!(el.body, Body::Repeat { .. })
+                    && !one
                     && match plan.prop {
                         None => true,
                         // The property a bare reference reads.
@@ -1634,6 +1770,37 @@ impl SourceReader<'_> {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
+        self.picks_of(ar, p, cid)
+    }
+
+    /// The picks of the select that reference `p` of template `t` names, one
+    /// written where `p` is planned ([`Self::select_picks`]).
+    pub(in crate::compile) fn picks_written(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Vec<RefId>> {
+        let plan = &ar.refs[p.index()];
+        let &[Step::Elem(x)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Body::Choice(cid) = self.elem(self.template_up(t, plan.hops), x).body else {
+            return None;
+        };
+        if self.choice(cid).reactive || self.options_hold_text(cid) {
+            return None;
+        }
+        self.picks_of(ar, p, cid)
+    }
+
+    /// A reference to each pick of select `cid`, which `p` names whole, when
+    /// it picks a literal number of options, more than one, each holding one
+    /// component.
+    fn picks_of(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<Vec<RefId>> {
         let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
@@ -1753,37 +1920,92 @@ impl SourceReader<'_> {
         )
     }
 
+    /// Whether reference `p` names, whole, a list sure to have no items: one
+    /// that makes nothing as written, not merely one that holds nothing.
     fn names_empty_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
-            return false;
-        };
+        self.static_target(ar, t, p)
+            .is_some_and(|(rt, x)| self.is_empty_list(rt, x, 0))
+    }
+
+    /// Whether element `x` of template `rt` is a list sure to have no
+    /// items ([`Self::names_empty_list`]), `depth` lists read from.
+    fn is_empty_list(&self, rt: TemplateId, x: ElemId, depth: u32) -> bool {
         let el = &self.outlined(rt).elems[x.index()];
-        // A sequence of a literal length 0 (LISTS-2.9).
-        if crate::components::values::sequence::is_static_sequence(el.component_type)
-            && el.node != NodeId::NONE
-        {
-            return self
-                .dast
-                .attr_peek(el.node, "length")
-                .and_then(|a| self.attr_text(a))
-                .is_some_and(|v| v.trim() == "0");
+        if el.node == NodeId::NONE || depth > 32 {
+            return false;
         }
-        el.node != NodeId::NONE
-            && (crate::components::values::list::is_list(el.component_type)
-                || matches!(
-                    el.component_type.type_decl(),
-                    crate::components::TypeDecl::ListOf(_)
-                ))
-            && el.extend.is_none()
-            && self
-                .dast
-                .children(el.node)
+        let blank = |nodes: &[NodeId]| {
+            nodes
                 .iter()
                 .all(|&n| self.dast.kind(n) == NodeKind::Text && self.dast.str(n).trim().is_empty())
+        };
+        // The one element attribute `attr` names, whole, by a name.
+        let named = |attr: &str| {
+            let kids = self.dast.attr_children(self.dast.attr_peek(el.node, attr)?);
+            let [m] = kids else { return None };
+            let [name] = (self.dast.kind(*m) == NodeKind::Macro && !self.dast.macro_has_index(*m))
+                .then(|| self.dast.macro_path(*m))?
+            else {
+                return None;
+            };
+            let (hops, e) = self
+                .lookup_in_doc(rt, el.name_scope, *name, 0)
+                .ok()
+                .flatten()?;
+            Some((self.template_up(rt, hops), e))
+        };
+        // Made from what they read: a repeat of an empty list, a collect
+        // from a tag that holds nothing, an order of nothing (#4577, #3847).
+        match self.dast.str(el.node) {
+            "repeat" if el.extend.is_none() => {
+                return named("for").is_some_and(|(t, e)| self.is_empty_list(t, e, depth + 1));
+            }
+            "collect" if el.extend.is_none() => {
+                return named("from").is_some_and(|(t, e)| {
+                    let from = &self.outlined(t).elems[e.index()];
+                    from.node != NodeId::NONE
+                        && self.dast.str(from.node) == "group"
+                        && from.extend.is_none()
+                        && blank(self.dast.children(from.node))
+                });
+            }
+            "sort" | "shuffle" if el.extend.is_none() => {
+                return blank(self.dast.children(el.node));
+            }
+            _ => {}
+        }
+        let written = |attr: &str| {
+            let a = self.dast.attr_peek(el.node, attr)?;
+            Some(self.attr_text(a).map(|v| v.trim().to_string()))
+        };
+        // A sequence of a literal length 0 (LISTS-2.9), and a sampler or a
+        // selection that draws a literal 0: no other is, though it holds
+        // nothing.
+        let count = if crate::components::values::sequence::is_static_sequence(el.component_type) {
+            Some("length")
+        } else {
+            crate::components::structure::one_draw_count_attr(el.component_type)
+        };
+        if let Some(count) = count {
+            return matches!(written(count), Some(Some(v)) if v == "0");
+        }
+        // One its attribute makes the entries of (`<tally categories>`).
+        if let Some(attr) = crate::components::structure::entries_attr(el.component_type)
+            && written(attr).is_some_and(|v| v.as_deref() != Some(""))
+        {
+            return false;
+        }
+        (crate::components::values::list::is_list(el.component_type)
+            || matches!(
+                el.component_type.type_decl(),
+                crate::components::TypeDecl::ListOf(_)
+            ))
+            && el.extend.is_none()
+            && blank(self.dast.children(el.node))
     }
 }
 
@@ -2096,7 +2318,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
 
 /// A reference's display as written: `$display`, or an element in a value
 /// position (`<boolean>`, ADR 0113) as it is.
-fn written(display: &str) -> String {
+pub(super) fn written(display: &str) -> String {
     if display.starts_with('<') {
         display.to_string()
     } else {

@@ -586,6 +586,9 @@ pub enum Role {
     /// shows as (#2988): its pieces, one text each, as many as the text
     /// holds, a count that rebuilds when it changes (ADR 0032).
     TextPieces,
+    /// What a `$ref` child naming a `<functionIterates>`, its `iterates` or
+    /// its `allIteratesWithInitial` shows as (#3645): one math each.
+    Iterates,
     /// As [`Role::WrittenTexts`], of booleans.
     WrittenBooleans,
     /// As [`Role::CappedNumberValues`], of maths.
@@ -597,6 +600,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// As [`Role::PointValues`], where the list has a live length of its
+    /// own (a cobweb's `vertices`).
+    CappedPointValues,
     /// What an `<indexOf>` whose `target` is a list settles as (#3984):
     /// a number list, one position per target entry.
     IndexPositions,
@@ -683,11 +689,13 @@ impl Role {
         Role::CappedNumberValues,
         Role::WrittenTexts,
         Role::TextPieces,
+        Role::Iterates,
         Role::WrittenBooleans,
         Role::CappedMathValues,
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::CappedPointValues,
         Role::IndexPositions,
         Role::Case,
         Role::Response,
@@ -866,6 +874,8 @@ pub enum Encloses {
         threshold: usize,
         /// 1 when `threshold` is measured in the graph's scales.
         relative: usize,
+        /// How near a direction a member that turns must come to it.
+        angle: usize,
     },
 }
 
@@ -1260,6 +1270,11 @@ pub struct ListProp {
     /// rest of a rendered list: a choice input's `selectedValues`, which
     /// only a reference reads.
     pub quiet: &'static [&'static str],
+    /// Named sequences for the core alone, no name an author writes: a
+    /// reference by it is an unknown prop, though another name may stand
+    /// for it (`alternate_names`): a curve's `controlDirectionWords`,
+    /// which `$c.vectorControlDirections` reads.
+    pub unnamed: &'static [&'static str],
     /// Named sequences an action writes, as a table prop marked
     /// `written_by_action` is: an answer's `submittedIndices`, the list
     /// its submit records (ADR 0077, amended).
@@ -1575,6 +1590,10 @@ pub struct Flags {
     /// row 181): placed wherever its parent is, so its rendered props
     /// are kept, and nothing it holds is drawn.
     pub read_by_view: bool,
+    /// Renders nowhere of its own, but its parent draws it with what it
+    /// holds, as a label (`<yLabel>`, which its graph draws): its rendered
+    /// props and its children's are outputs, as a drawn component's are.
+    pub drawn_by_parent: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1609,6 +1628,14 @@ pub struct Flags {
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
     /// (`symbolic` false).
     pub evaluated_numerically: bool,
+    /// Its center (`centerX`, `centerY`) is numbers, whatever math it is
+    /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
+    /// a circle's (ADR 0141).
+    pub center_in_numbers: bool,
+    /// Text or a reference written in it is read as nothing, though its
+    /// definition doesn't show it: a value is entered in it, or its items
+    /// are its children. So an extend with either is refused (#4518).
+    pub reads_no_text: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).
@@ -2045,8 +2072,10 @@ impl PropDef {
 pub(crate) struct CountedEntries {
     /// The pieces it counts: an attribute's, as the record parsed them.
     pub(crate) pieces: fn(&crate::compile::api::Record) -> Vec<crate::compile::api::ListPiece>,
-    /// Its count, from the record and how many entries the pieces make.
-    pub(crate) count: fn(&crate::compile::api::Record, usize) -> usize,
+    /// Its count, from the record and how many entries the pieces make;
+    /// None where only the run knows it (a `<tally>` of what is distinct),
+    /// so a reference to it is one of its live entries (ADR 0129).
+    pub(crate) count: fn(&crate::compile::api::Record, usize) -> Option<usize>,
 }
 
 /// What a reader's drag of a type's props means (ADR 0125, section 2),

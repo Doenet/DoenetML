@@ -719,14 +719,6 @@ doenetML: |
     <textInput copy="$t"/>
 expect:
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each extend and copy is reported, the source's short description unread"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -828,14 +820,6 @@ doenetML: <setup><graph name="g"/><textInput name="ti"/><image name="i" source="
 expect:
     shows: x
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each is reported"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<graph"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0001 at "<image"'
 ```
 
 ```yaml case
@@ -848,12 +832,6 @@ doenetML: |
 expect:
     shows: x
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4245"
-        reason: "each is reported"
-        fails:
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -1087,13 +1065,6 @@ expect:
         - level: warning
           marks: <spreadsheet minNumRows="2" minNumColumns="2">hello <cell>a</cell><p>no</p><math>x</math></spreadsheet>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#4137"
-        reason: "no warning, and the text and tags are drawn as cells"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<spreadsheet minNumRows=\"2\" minNumColumns=\"2\">hello'
 ```
 
 ```yaml case
@@ -1178,15 +1149,6 @@ expect:
               marks: "<tabular><row><cell>B</cell></row><cell>C</cell></tabular>",
               code: doenet-w0107,
           }
-expectedFailures:
-    cells:
-        ref: "#4024"
-        reason: "no warning for a child a tabular or a row doesn't use"
-        fails:
-            - 'after the load: no warning at "<row>loose'
-            - 'after the load: no warning at "<row><sequence'
-            - 'after the load: no warning at "<tabular>text'
-            - 'after the load: no warning at "<tabular><row><cell>B</cell></row><cell>C'
 ```
 
 ```yaml case
@@ -1210,14 +1172,6 @@ expectedFailures:
             - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
             - 'after the load: no warning at "<cell>B</cell>"'
             - 'after the load: no warning at "<row><cell>D</cell></row>"'
-    cells:
-        ref: "#4036"
-        reason: "no warning for a cell or a row where no parent uses it"
-        fails:
-            - 'after the load: no warning at "<p>x <cell>A</cell> y</p>"'
-            - 'after the load: no warning at "<cell>B</cell>"'
-            - 'after the load: no warning at "<p>u <row><cell>C</cell></row> v</p>"'
-            - 'after the load: no warning at "<row><cell>D</cell></row>"'
 ```
 
 ```yaml case
@@ -1231,13 +1185,6 @@ expect:
         - level: warning
           marks: <p>c <tabular><row><cell>2</cell></row></tabular> d</p>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#4036"
-        reason: "no warning for a table or a tabular in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>a <table>'
-            - 'after the load: no warning at "<p>c <tabular>'
 ```
 
 ```yaml case
@@ -1278,12 +1225,6 @@ expect:
           code: doenet-w0107
     renders:
         s: { kind: spreadsheet, numRows: 1, numColumns: 1, rows: [[x]] }
-expectedFailures:
-    cells:
-        ref: "#4036"
-        reason: "no warning for a spreadsheet in a paragraph"
-        fails:
-            - 'after the load: no warning at "<p>a <spreadsheet'
 ```
 
 ### DIAGNOSTICS-2.2: the level follows where the condition comes from
@@ -2222,13 +2163,6 @@ expect:
           marks: $$f(2)
           quotes: [$$f(2)]
           code: doenet-e0104
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message quotes `$f`, not the reference `$$f(2)` as written"
-        fails:
-            - 'after the load: no error at "$$f(2)"'
-            - 'after the load: unexpected error doenet-w0104 at "$$f(2)"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
@@ -2887,18 +2821,15 @@ expectedFailures:
             - "after the load: r8 shows"
     cells:
         ref: "#4575, #4280, #4576"
-        reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
+        reason: "the comma math's error marks the whole list, the error box of l6 and l8 takes the item's place, and a repeat over l3 or l8 is refused"
         fails:
             - "after the load: l3p shows"
-            - "after the load: l5p shows"
             - "after the load: l6p shows"
             - "after the load: l8p shows"
             - "after the load: r3 shows"
-            - "after the load: r5 shows"
             - "after the load: r8 shows"
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```
 
@@ -2925,11 +2856,6 @@ expectedFailures:
             - "after the load: r shows"
             - "after the load: c shows"
             - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
-    cells:
-        ref: "#4621"
-        reason: "a repeat over the tally reads three items, and its categories are 1"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -3811,13 +3737,6 @@ doenetML: <sampleRandomNumbers type="uniform" mean="3"/>
 expect:
     diagnostics:
         - { level: warning, marks: mean="3", code: doenet-w0217 }
-expectedFailures:
-    cells:
-        ref: "#3926"
-        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
-        fails:
-            - 'after the load: no warning at "mean=\"3\""'
-            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers type=\"uniform\"'
 ```
 
 ```yaml case
@@ -3835,19 +3754,6 @@ expect:
     diagnostics:
         - { level: warning, marks: standardDeviations="2", code: doenet-w0217 }
         - { level: warning, marks: standardDeviation="7", code: doenet-w0217 }
-expectedFailures:
-    cells:
-        ref: "#3926"
-        reason: "refused as an error at the tag, where the principle says a warning at the attribute"
-        fails:
-            - "after the load: $g.mean is"
-            - "after the load: $g.variance is"
-            - "after the load: $m.mean is"
-            - "after the load: $m.variance is"
-            - 'after the load: no warning at "standardDeviations=\"2\""'
-            - 'after the load: no warning at "standardDeviation=\"7\""'
-            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"g\"'
-            - 'after the load: unexpected error cells-unsupported at "<sampleRandomNumbers name=\"m\"'
 ```
 
 ```yaml case
@@ -4034,15 +3940,6 @@ expectedFailures:
             - 'after the load: no warning at "lineStyle=\"\""'
             - 'after the load: no warning at "lineWidth=\"\""'
             - 'after the load: no warning at "fillOpacity=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "silent: sizes of null are drawn"
-        fails:
-            - 'after the load: no warning at "markerStyle=\"\""'
-            - 'after the load: no warning at "markerSize=\"\""'
-            - 'after the load: no warning at "lineStyle=\"\""'
-            - 'after the load: no warning at "lineWidth=\"\""'
-            - 'after the load: no warning at "fillOpacity=\"\""'
 ```
 
 ```yaml case
@@ -4130,11 +4027,6 @@ expectedFailures:
             - "after the load: $P.styleNumber is"
             - "after the load: $Q.styleNumber is"
             - "after the load: $t.styleNumber is"
-            - 'after the load: no warning at "styleNumber=\"\""'
-    cells:
-        ref: "#4229"
-        reason: "no warning"
-        fails:
             - 'after the load: no warning at "styleNumber=\"\""'
 ```
 
@@ -4257,12 +4149,6 @@ expectedFailures:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
             - "after the load: p3 shows"
-    cells:
-        ref: "#4532"
-        reason: "no error for displayDigits on a list of texts, and the other two errors mark the whole list"
-        fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "displayDigits=\"3\""'
 ```
 
 ```yaml case
@@ -4309,9 +4195,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
     cells:
         ref: "#3798"
-        reason: "nothing is reported"
+        reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
         fails:
-            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: p shows "1 + x, 2 + x⟦'
 ```
 
 ---

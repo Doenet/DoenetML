@@ -4,6 +4,7 @@ import { sizeToCSS } from "../../utils/size-to-css";
 import { tabularColumnEdgeProperties } from "../../utils/tabular-cell-padding";
 import "./tabular.css";
 import { asArray } from "./_view-values";
+import { DrawnIn, inCells, useTableChildren } from "./_table-strays";
 
 export type BorderStyle = "none" | "minor" | "medium" | "major";
 
@@ -55,6 +56,18 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
     htmlId,
 }) => {
     const props = node.data.props;
+    // What it holds that is no row (text, a cell, an error box: warning
+    // w0107) is drawn in a row of its own.
+    const rows = useTableChildren(
+        node.children,
+        children,
+        "row",
+        (key, strays) => (
+            <tr key={key}>
+                <DrawnIn place="tr">{inCells(strays)}</DrawnIn>
+            </tr>
+        ),
+    );
     const columnSpecs = asArray<NonNullable<typeof props.columnSpecs>[number]>(
         props.columnSpecs,
     );
@@ -148,7 +161,9 @@ export const Tabular: BasicComponentWithPassthroughChildren<TabularData> = ({
                 ref={tableRef}
             >
                 {colGroup}
-                <tbody>{children}</tbody>
+                <tbody>
+                    <DrawnIn place="tbody">{rows}</DrawnIn>
+                </tbody>
             </table>
         </div>
     );

@@ -4,7 +4,7 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
 use crate::document::{Child, CompIdx, Document};
 use crate::program::SAMPLES;
@@ -23,6 +23,137 @@ fn held_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
         .map(CompIdx::from_index)
         .filter(|&k| doc.parent(k) == Some(c) && doc.component_type(k).tag() == tag)
         .collect()
+}
+
+/// The first `live` cells of the capped list `c`'s entries, or of its
+/// named sequence `sequence`: none where the length is no number.
+fn live_cells(
+    r: &Reader<'_>,
+    c: CompIdx,
+    sequence: Option<&str>,
+    live: f64,
+) -> Vec<crate::CellIdx> {
+    let cells = r.doc.comp_cells(c);
+    let shape = r.doc.component_type(c).shape();
+    let slots = match sequence.and_then(|name| shape.sequence_position(name)) {
+        Some(i) => shape.sequence_slots(cells.len(), i),
+        None => {
+            let table = r.doc.component_type(c).prop_defs().len();
+            table..table + shape.list_len(cells.len())
+        }
+    };
+    let slots = cells.get(slots).unwrap_or(&[]);
+    slots[..slots.len().min(live.max(0.0) as usize)].to_vec()
+}
+
+/// The style `c` is drawn in as style number `n`, its cells recorded.
+fn style_numbered(r: &mut Reader<'_>, c: CompIdx, n: f64) -> Value {
+    let mut reads = Vec::new();
+    let json = r.doc.selected_style_numbered(c, n, &mut reads);
+    for cell in reads {
+        r.follow(cell);
+    }
+    serde_json::from_str(&json).unwrap_or_else(|_| json!({}))
+}
+
+/// The styles a chart draws in beside its `series`' own: a pie's, one a
+/// slice (`sliceStyles`), from its first series' style number on, a slice
+/// each value that is a share of the total; and, with no series, the
+/// chart's (`selectedStyle`). None for a chart of no type.
+fn chart_styles(r: &mut Reader<'_>, c: CompIdx, n: f64, series: &[Value], out: &mut Props) {
+    let first = series.first();
+    if out["chartType"] == "pie" {
+        let start = first.and_then(|s| s["styleNumber"].as_f64()).unwrap_or(n);
+        let slices = first
+            .map_or(&out["values"], |s| &s["values"])
+            .as_array()
+            .map_or(0, |values| {
+                let shares = values.iter().filter_map(Value::as_f64);
+                shares.filter(|&v| v >= 0.0).count()
+            });
+        let styles: Vec<Value> = (0..slices)
+            .map(|i| style_numbered(r, c, start + i as f64))
+            .collect();
+        out.insert("sliceStyles".into(), styles.into());
+    } else if first.is_none() && !out["chartType"].is_null() {
+        let style = style_numbered(r, c, n);
+        out.insert("selectedStyle".into(), style);
+    }
+}
+
+/// What a chart's drawing reads beside its data: how it is framed, as a
+/// graph's, and, only where written, the rest. The drawing has the current
+/// core's defaults; its frame has none of a chart's.
+fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    if out["chartType"].is_null() {
+        return;
+    }
+    out.insert(
+        "width".into(),
+        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+    );
+    out.insert("aspectRatio".into(), r.num(c, "aspectRatio").into());
+    let show = super::graph::flag_or(r.doc, c, "showBorder", true);
+    out.insert("showBorder".into(), show.into());
+    let modes: [(&str, &[&str]); 2] = [
+        ("displayMode", &["block", "inline"]),
+        ("horizontalAlign", &["center", "left", "right"]),
+    ];
+    for (name, valid) in modes {
+        let written = r.doc.attr_through(c, name).unwrap_or_default();
+        let mode = valid
+            .iter()
+            .find(|v| written.trim().eq_ignore_ascii_case(v))
+            .unwrap_or(&valid[0]);
+        out.insert(name.into(), (*mode).into());
+    }
+    let bar_width = r.num(c, "barWidth");
+    if bar_width.is_finite() && bar_width != 0.8 {
+        out.insert("barWidth".into(), bar_width.into());
+    }
+    for (name, cell) in [
+        ("xMin", "xMinWritten"),
+        ("xMax", "xMaxWritten"),
+        ("yMin", "yMinWritten"),
+        ("yMax", "yMaxWritten"),
+    ] {
+        let v = r.num(c, cell);
+        if v.is_finite() {
+            out.insert(name.into(), v.into());
+        }
+    }
+    if let Some(cell) = prop_cell(r.doc, c, "binsWritten").filter(|&cell| !r.cell(cell).is_nan()) {
+        let one = |v: Value| if v.is_number() { v } else { Value::Null };
+        let bins = match serde_json::from_str(&r.doc.math_ast(cell)) {
+            Ok(Value::Array(items)) if items.first().is_some_and(|head| head == "list") => {
+                items.into_iter().skip(1).map(one).collect()
+            }
+            Ok(v) => vec![one(v)],
+            Err(_) => vec![Value::Null],
+        };
+        out.insert("bins".into(), bins.into());
+    }
+    // Its last `<xLabel>` and `<yLabel>`, a hidden one drawn as none, as a
+    // graph's.
+    let labels = held_of_type(r.doc, c, "xLabel");
+    for tag in ["xLabel", "yLabel"] {
+        let last = labels
+            .iter()
+            .rev()
+            .find(|&&k| r.doc.written_tag(k) == Some(tag));
+        if let Some(&k) = last
+            && !super::read::hidden_by_hide(r, k)
+        {
+            let text = super::inputs::label_value(r, k);
+            let latex = super::inputs::label_has_latex(&text);
+            out.insert(format!("{tag}HasLatex"), latex.into());
+            out.insert(tag.into(), text.into());
+        }
+    }
+    let title = r.text(c, "title");
+    if !title.is_empty() {
+        out.insert("title".into(), title.into());
+    }
 }
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
@@ -67,10 +198,26 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 /// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
-    let text = match children_of_type(doc, c, "shortDescription").last() {
+    // A copy with none of its own is described as what it is a copy of,
+    // and a chart, whose children are its values, holds its apart.
+    let mut at = c;
+    let child = loop {
+        let mut own = children_of_type(doc, at, "shortDescription").pop();
+        if own.is_none() && is_tag(doc, at, "chart") {
+            own = held_of_type(doc, at, "shortDescription").pop();
+        }
+        if own.is_some() || doc.attr_text(at, "shortDescription").is_some() {
+            break own;
+        }
+        match doc.components.referent(at) {
+            Some(referent) => at = referent,
+            None => break None,
+        }
+    };
+    let text = match child {
         // Its value: its children as text, as the current core writes
         // them (`x²`, CORE-REQUESTS row 181).
-        Some(&k)
+        Some(k)
             if doc
                 .children(k)
                 .any(|ch| matches!(ch, crate::document::Child::Component(_)))
@@ -79,8 +226,8 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
             shown_text(r, k);
             r.text(k, "value")
         }
-        Some(&k) => shown_text(r, k),
-        None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
+        Some(k) => shown_text(r, k),
+        None => doc.attr_text(at, "shortDescription").unwrap_or_default(),
     };
     text.trim().to_string()
 }
@@ -99,7 +246,7 @@ pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
             continue;
         }
         for &cell in doc.comp_cells(c) {
-            r.cell(cell);
+            r.follow(cell);
         }
         if let Some(referent) = doc.components.referent(c) {
             stack.push(referent);
@@ -489,9 +636,7 @@ pub(crate) fn formula_definitions(
 ) -> Value {
     let mut tree = |name: &str| -> Option<Value> {
         let cell = prop_cell(r.doc, c, name)?;
-        if r.cell(cell).is_nan() {
-            return None;
-        }
+        r.kept(cell).filter(|v| !v.is_nan())?;
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
     let vars = tree("variablesExpr").or_else(|| {
@@ -515,8 +660,8 @@ pub(crate) fn formula_definitions(
         }
         _ => json!([vars]),
     };
-    let mut num_inputs = r.num(c, "numInputs");
-    let mut num_outputs = r.num(c, "numOutputs");
+    let mut num_inputs = r.kept_prop(c, "numInputs").unwrap_or(f64::NAN);
+    let mut num_outputs = r.kept_prop(c, "numOutputs").unwrap_or(f64::NAN);
     if let Some((inputs, outputs)) = arity {
         if !num_inputs.is_finite() {
             num_inputs = inputs;
@@ -525,7 +670,8 @@ pub(crate) fn formula_definitions(
             num_outputs = outputs;
         }
     }
-    let (lo, hi) = (r.num(c, "domainMin"), r.num(c, "domainMax"));
+    let mut end_of = |name| r.kept_prop(c, name).unwrap_or(f64::NAN);
+    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
     // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
     // the converter's math reads as ±∞; `null` it can't read.
     let end = |v: f64| -> Value {
@@ -898,7 +1044,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("ionicCompound", chemistry()),
         ("electronConfiguration", chemistry()),
         // A table of its values, named by its type and headed by its
-        // `categories` as written.
+        // `categories`.
         (
             "chart",
             with(|r, c| {
@@ -908,18 +1054,21 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let t = r.text(c, "type");
                     if t.is_empty() { Value::Null } else { t.into() }
                 };
-                let categories: Vec<Value> = r
-                    .doc
-                    .attr_text(c, "categories")
-                    .unwrap_or_default()
-                    .split_whitespace()
-                    .map(Value::from)
+                // The name of each of its positions, as many as it has; none
+                // for a chart of no type, which draws nothing.
+                let positions = match chart_type {
+                    Value::Null => 0.0,
+                    _ => r.num(c, "numPositions"),
+                };
+                let categories: Vec<Value> = live_cells(r, c, Some("categories"), positions)
+                    .into_iter()
+                    .map(|cell| super::read::string(r.doc, r.cell(cell)).into())
                     .collect();
                 // Its values, and the attributes its PreFigure drawing
                 // reads as written (#2925), each as the current core holds
                 // it; one not written is left out, for its default.
-                let values: Vec<Value> = list_cells(r.doc, c)
-                    .to_vec()
+                let live = r.num(c, "numValues");
+                let values: Vec<Value> = live_cells(r, c, None, live)
                     .into_iter()
                     .map(|cell| num(r.cell(cell)))
                     .collect();
@@ -943,29 +1092,29 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // none, is read as 1, as the current core's default.
                 let (chart_style, reads) = r.doc.style_number(c);
                 for cell in reads {
-                    r.cell(cell);
+                    r.follow(cell);
                 }
                 let chart_style = if chart_style == 0.0 { 1.0 } else { chart_style };
-                let series: Vec<Value> = held_of_type(r.doc, c, "series")
+                // A hidden one keeps its place among the style numbers and
+                // is not drawn, as the current core's.
+                let children = held_of_type(r.doc, c, "series");
+                let mut shown = Vec::with_capacity(children.len());
+                for (i, &k) in children.iter().enumerate() {
+                    if !super::read::hidden_by_hide(r, k) {
+                        shown.push((i, k));
+                    }
+                }
+                let series: Vec<Value> = shown
                     .into_iter()
-                    .enumerate()
                     .map(|(i, k)| {
                         let (own, reads) = r.doc.written_style_number(k);
                         for cell in reads {
-                            r.cell(cell);
+                            r.follow(cell);
                         }
                         let n = own.unwrap_or(chart_style + i as f64);
-                        let mut reads = Vec::new();
-                        let json = r.doc.selected_style_numbered(k, n, &mut reads);
-                        for cell in reads {
-                            r.cell(cell);
-                        }
-                        let style: Map<String, Value> = match serde_json::from_str(&json) {
-                            Ok(Value::Object(m)) => m,
-                            _ => Map::new(),
-                        };
-                        let values: Vec<Value> = list_cells(r.doc, k)
-                            .to_vec()
+                        let style = style_numbered(r, k, n);
+                        let live = r.num(k, "numComponents");
+                        let values: Vec<Value> = live_cells(r, k, None, live)
                             .into_iter()
                             .map(|cell| num(r.cell(cell)))
                             .collect();
@@ -974,7 +1123,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             Some(&l) => super::inputs::label_value(r, l),
                             None => String::new(),
                         };
-                        Value::Object(serde_json::Map::from_iter(props([
+                        let mut one = props([
                             (
                                 "labelHasLatex",
                                 super::inputs::label_has_latex(&label).into(),
@@ -982,13 +1131,26 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("label", label.into()),
                             ("values", values.into()),
                             ("styleNumber", n.into()),
-                            ("selectedStyle", Value::Object(style)),
-                        ])))
+                            ("selectedStyle", style),
+                        ]);
+                        // Where its points are, for a series that says.
+                        let live = r.num(k, "numX");
+                        if !live.is_nan() {
+                            let x: Vec<Value> = live_cells(r, k, Some("x"), live)
+                                .into_iter()
+                                .map(|cell| num(r.cell(cell)))
+                                .collect();
+                            one.insert("x".into(), x.into());
+                        }
+                        Value::Object(serde_json::Map::from_iter(one))
                     })
                     .collect();
-                if !series.is_empty() {
+                chart_styles(r, c, chart_style, &series, &mut out);
+                // Sent though empty where every one is hidden.
+                if !children.is_empty() {
                     out.insert("series".into(), series.into());
                 }
+                chart_drawing(r, c, &mut out);
                 for name in ["legend", "displayValues", "markers"] {
                     if r.doc.attr_through(c, name).is_some() {
                         out.insert(

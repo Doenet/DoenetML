@@ -113,3 +113,75 @@ fn an_index_reads_into_the_one_component_a_reference_stands_for() {
         assert_eq!(errors, 1, "{written}: {:?}", doc.diagnostics());
     }
 }
+
+/// As the document runs a scalar has no entries either: its first is the
+/// blank, not the scalar (NAMES-1.3, #3816), nor has it a `.x` (LISTS-1.3).
+#[test]
+fn an_entry_of_a_value_that_is_a_scalar_is_blank() {
+    const L: &str = r#"<setup><list name="l">(1,2) 5 (3,4,7)</list></setup>"#;
+    const M: &str = r#"<mathInput name="m" prefill="5"/><number name="i">1</number>"#;
+    for (setup, written, shows) in [
+        (
+            L,
+            r#"<repeat for="$l" valueName="x"><math>$x[1]</math></repeat>"#,
+            "1, ＿, 3",
+        ),
+        (
+            L,
+            r#"<repeat for="$l" valueName="x"><number>$x[1]</number></repeat>"#,
+            "1, ＿, 3",
+        ),
+        (M, "$m[1]|$m[$i]|$m.value[1]|$m", "＿|＿|＿|5"),
+        // A math of a scalar math holds that scalar.
+        (
+            r#"<math name="m">5</math><math name="c">$m</math>"#,
+            "$c[1]|$c",
+            "＿|5",
+        ),
+        // A list input holding one entry is a list, an extend of one too.
+        (
+            r#"<mathInput name="m" list prefill="3"/><mathInput name="n" extend="$m"/>"#,
+            "$m[1]|$m.value[1]|$m[2]|$n[1]",
+            "3|3|＿|3",
+        ),
+        (
+            r#"<mathInput name="m" prefill="(5,6)"/>"#,
+            "$m[1]|$m.value[2]|$m.x|$m[2][1]",
+            "5|6|5|＿",
+        ),
+    ] {
+        let doc = load(&format!(r#"{setup}<p name="p">{written}</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), shows, "{written}");
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+    // Written with a scalar there, it is an error at load (DIAGNOSTICS-2.7).
+    const ML: &str = r#"<list name="ml" type="math">(a, b) c</list>"#;
+    for (written, shows, count) in [
+        ("$ml[1][1]", "a", 0),
+        ("$ml[2][1]", "＿", 1),
+        ("$ml[1][2][1]", "＿", 1),
+    ] {
+        let doc = load(&format!(r#"{ML}<p name="p">{written}</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), shows, "{written}");
+        let errors = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .count();
+        assert_eq!(errors, count, "{written}: {:?}", doc.diagnostics());
+    }
+}
+
+/// A value typed into a box bound to an entry of a scalar changes nothing.
+#[test]
+fn a_write_through_an_index_into_a_scalar_is_dropped() {
+    let mut doc = load(
+        r#"<mathInput name="m" prefill="5"/><mathInput name="b" bindValueTo="$m[1]"/><p name="p">$m</p>"#,
+    )
+    .unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.parse_math_for(b, "9").unwrap();
+    let cell = doc.cell("b", "expr").unwrap();
+    doc.request(&[cells_core::Request { cell, value }]);
+    assert_eq!(common::text(&doc, "p"), "5");
+}

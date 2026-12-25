@@ -21,8 +21,8 @@
 //! rows hidden, and `categories` the distinct values themselves.
 
 use super::sort::{
-    Mode, Operand, live_operands, mode_of, one_type, operand_ports, operands_of, pieces_of,
-    real_number,
+    Mode, Operand, live_count, live_operands, mode_of, none_past_cap, one_type, operand_ports,
+    operands_of, pieces_of, real_number,
 };
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -87,9 +87,10 @@ fn categories(record: &Record) -> Vec<ListPiece> {
     }
 }
 
-/// One count per category, or per operand.
-fn one_each(_: &Record, n: usize) -> usize {
-    n
+/// One count per declared category; with none, one per distinct operand,
+/// which only the run counts where there are several.
+fn one_each(record: &Record, n: usize) -> Option<usize> {
+    (n < 2 || !Attrs::of(record).categories.is_empty()).then_some(n)
 }
 
 /// What a piece of text written among maths is compared by: its number,
@@ -133,7 +134,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A collection whose count only the run knows: its items past the
     // count are the missing value, which equals no category and is no
     // distinct value (ADR 0129, amended).
-    let (entries, _, _) = live_operands(ctx, entries);
+    let (entries, live, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
         // No operands: nothing to count, and no category.
@@ -147,13 +148,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Plain text is maths, as a sort reads it (TYPES-2.6, #4180).
     let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, true);
-    // Every item written as text: what the compile can compare with the
-    // categories (`doenet-i0050`).
-    let literal: Option<Vec<String>> = entries
+    // Every item written as text, or as a `<number>`, `<math>` or `<text>`
+    // of text alone: what the compile can compare with the
+    // categories (`doenet-i0050`), and whether its text is as written (a
+    // number's is its value's).
+    let literal: Option<Vec<(bool, String)>> = entries
         .iter()
         .map(|e| match e {
-            ListEntry::Text(_, text) => Some(text.trim().to_string()),
-            _ => None,
+            ListEntry::Text(_, text) => Some((true, text.trim().to_string())),
+            ListEntry::Ref(p) => ctx.child_written_text(*p),
+            ListEntry::Math(_) => None,
         })
         .collect();
     let mut ops = operands_of(ctx, entries, pieces)?;
@@ -170,10 +174,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     if attrs.categories.is_empty() {
-        return plan_distinct(ctx, ops, mode);
+        return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
     let k = cats.len();
+    let any_text = cats.iter().any(|c| matches!(c, ListEntry::Text(..)));
     if n + k > 64 {
         return Err(Error::Unsupported(format!(
             "<{}> of more than 64 operands and categories together",
@@ -227,6 +232,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let s = wiring.hidden(Source::reference(p));
                 keys.push(s);
                 written.push(None);
+                // Beside one written, which is a text, it is listed as its
+                // text: its entries are read as of one kind.
+                let kind = ctx.entry_kind(&c).filter(|_| any_text);
+                let text = kind
+                    .filter(|&k| k != ValueKind::Text)
+                    .and_then(|k| crate::components::values::text::shown(ctx, &mut wiring, p, k));
+                let s = text.map_or(s, |text| wiring.hidden(text));
                 shown.push(Wire::own(s));
             }
             ListEntry::Math(_) => {
@@ -250,17 +262,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // DoenetML decides it, every item and category written as numbers or
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
-        let key = |text: &str| match mode {
+        let key = |as_written: bool, text: &str| match mode {
             Mode::Number => real_number(text).map(Written::Number),
             Mode::Math => math_key(text),
-            Mode::Text => Some(Written::Text(text.to_string())),
+            Mode::Text if as_written => Some(Written::Text(text.to_string())),
             _ => None,
         };
-        let items: Option<Vec<Written>> = items.iter().map(|t| key(t)).collect();
-        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
-        if let (Some(items), Some(cats)) = (items, cats)
-            && items.iter().any(|x| !cats.contains(&x))
+        // Whether each equals no category: a number with no value does,
+        // unless a category is `NaN` (#4180, #4342); None where it can't be told.
+        let outside = |cats: &[&Written], as_written: bool, text: &str| match key(as_written, text)
         {
+            Some(x) => Some(!cats.contains(&&x)),
+            None => (mode == Mode::Number).then(|| {
+                !cats
+                    .iter()
+                    .any(|c| matches!(c, Written::Text(t) if t == "NaN"))
+            }),
+        };
+        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
+        let outside: Option<Vec<bool>> =
+            cats.and_then(|cats| items.iter().map(|(w, t)| outside(&cats, *w, t)).collect());
+        if outside.is_some_and(|o| o.contains(&true)) {
             ctx.info_at_attribute(
                 None,
                 OUTSIDE,
@@ -283,6 +305,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
         wiring.outputs(head, k).into_iter().map(Wire::own).collect()
     };
+    // More items than it reads: no count, not that of some.
+    let counts = if live.is_empty() {
+        counts
+    } else {
+        let live = live_count(&mut wiring, ctx.live_cap(), 0, &live);
+        none_past_cap(&mut wiring, live, counts)
+    };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", shown);
     // Every declared category is live.
@@ -298,7 +327,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// live as there are distinct values, each counting one in order, its
 /// category the first operand equal to it (shown: a request on it is
 /// dropped), the rest the missing value and their rows hidden.
-fn plan_distinct(ctx: &mut PlanCtx<'_, '_>, ops: Vec<Operand>, mode: Mode) -> Result<ElemWiring> {
+fn plan_distinct(
+    ctx: &mut PlanCtx<'_, '_>,
+    ops: Vec<Operand>,
+    mode: Mode,
+    live: &[RefId],
+) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let n = ops.len();
     if n > 64 {
@@ -332,6 +366,14 @@ fn plan_distinct(ctx: &mut PlanCtx<'_, '_>, ops: Vec<Operand>, mode: Mode) -> Re
         categories.push(Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into());
         counts.push(Wire::own(out(&mut wiring, 1 + n + k)));
     }
+    // More items than it reads: none counted, not some.
+    let head = if live.is_empty() {
+        head
+    } else {
+        let live = live_count(&mut wiring, ctx.live_cap(), 0, live);
+        let distinct = none_past_cap(&mut wiring, live, vec![Wire::own(head)]);
+        wiring.hidden_wire(distinct.into_iter().next().expect("one of one"))
+    };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", categories);
     wiring.hide_past(head, None);

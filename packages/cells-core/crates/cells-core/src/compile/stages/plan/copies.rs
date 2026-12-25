@@ -5,6 +5,7 @@
 //! load-time draw among it unless it gives what the draw depends on (ADR
 //! 0059).
 
+use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
 use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
@@ -12,6 +13,19 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
+/// What prop `pi` of an element made from one value holds, besides that
+/// value: what its table computes where read of its other props (a math's
+/// `text`, a boolean's), else nothing.
+fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
+    let def = &ty.prop_defs()[pi];
+    match def.from {
+        crate::components::PropFrom::Computed { .. } => {
+            Wire::from_table(ty, Port::table(pi)).source
+        }
+        _ => Source::absent(),
+    }
+}
+
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
@@ -221,6 +235,68 @@ impl<'a> Planning<'a> {
                 }
                 return Ok(());
             }
+            // A math of a math (`<math copy="$m.value"/>`, `$l[2]` of a list
+            // of maths) holds the expression it is when the copy is made
+            // (COPIES-1.5, #3477): what an extend would show, its value.
+            // A copy of a whole component of another type (`copy="$t"` of a
+            // text) is of its DoenetML, whose references stay live
+            // (COPIES-1.6): still refused, not held.
+            if scalar.is_none()
+                && matches!(
+                    component_type.def().extend_value,
+                    Some(ExtendValue::Expr(_))
+                )
+                && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
+                    || !self.names_a_component(p))
+                && let Some(expr) = component_type.prop_index("expr")
+                && let Some(value) = component_type.prop_index("value")
+            {
+                let mut props = self.extended_expr(t, e, p)?;
+                let id = props.iter().find_map(|s| match s {
+                    Source::Flow(Flow::MathHandle(id, post)) => Some((*id, *post)),
+                    _ => None,
+                });
+                if let Some((id, post)) = id {
+                    let held = Port::table(props.len());
+                    props.push(Source::sym_expr(id, post));
+                    props[expr] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
+                    props[value] = Source::computed(
+                        OpSpec::Sym(crate::program::SymKind::Evaluate),
+                        vec![Port::table(expr)],
+                    );
+                    if let Some(written) = component_type.prop_index("written") {
+                        props[written] = Source::absent();
+                    }
+                    // How the math was simplified and expanded when it was
+                    // copied is the copy's, where it writes neither.
+                    let plan = &self.ar.refs[p.index()];
+                    let of = plan
+                        .prop
+                        .filter(|rp| {
+                            plan.entries.is_empty()
+                                && plan.then.is_none()
+                                && rp.of.default_sel() == Some(rp.sel)
+                        })
+                        .map(|rp| rp.of);
+                    for name in ["simplify", "expand"] {
+                        if let Some(k) = component_type.prop_index(name)
+                            && !crate::compile::unread_derived(&component_type.prop_defs()[k])
+                            && let Some(of) = of
+                            && of
+                                .prop_index(name)
+                                .is_some_and(|i| of.prop_defs()[i].echo.is_some())
+                        {
+                            let q = self.rd.plan_with_prop(&mut self.ar, t, p, name)?;
+                            props[k] = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(
+                                q,
+                                Sel::Whole,
+                            ))));
+                        }
+                    }
+                    self.tables[t.index()].plans[e.index()].props = props;
+                    return Ok(());
+                }
+            }
             let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",
@@ -246,15 +322,54 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )));
             }
-            let props: Vec<Source> = (0..component_type.prop_defs().len())
+            // A text's words, characters and math are read of its value:
+            // planned as one holding the reference, its value a seed.
+            if text && component_type.def().children.kind == ChildrenKind::Value {
+                self.plan_extend_prop_as_children(t, e, p)?;
+                let held = &mut self.tables[t.index()].plans[e.index()].props[value];
+                if let Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) = *held {
+                    *held = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
+                    return Ok(());
+                }
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', whose text is made from it, as a <{}>",
+                    self.ar.ref_display(self.rd.dast, p),
+                    component_type.tag()
+                )));
+            }
+            // A number's seed from a math is the number the math is, its
+            // handle being none: read through hidden ports, as a linked
+            // one reads it.
+            let whole = Arg::Ref(p, Sel::Whole);
+            let mut hidden = Vec::new();
+            let read = match self.read_as_number(
+                t,
+                component_type,
+                value,
+                Source::reference(p),
+                &mut hidden,
+                false,
+            ) {
+                Source::Flow(Flow::Alias(_)) => whole,
+                read => {
+                    hidden.push(read);
+                    let n = component_type.prop_defs().len() + hidden.len();
+                    Arg::Own(Port::table(n - 1))
+                }
+            };
+            let mut props: Vec<Source> = (0..component_type.prop_defs().len())
                 .map(|pi| {
                     if pi == value {
-                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole))))
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)))
+                    } else if as_number && component_type.prop_defs()[pi].name == "numDimensions" {
+                        // Held in its value, a math of one entry.
+                        Source::constant(1.0)
                     } else {
-                        Source::absent()
+                        computed_or_absent(component_type, pi)
                     }
                 })
                 .collect();
+            props.extend(hidden);
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }
@@ -278,39 +393,26 @@ impl<'a> Planning<'a> {
                         } else {
                             // A mathInput bound to a cell is a numeric input:
                             // no expression of its own.
-                            Source::absent()
+                            computed_or_absent(component_type, pi)
                         }
                     })
                     .collect();
                 props.extend(hidden);
                 props
             }
-            Some(ExtendValue::Point(wire)) => wire(Source::coord(p, 0), Source::coord(p, 1)),
-            Some(ExtendValue::Expr(wire)) => {
-                // A text read as LaTeX (a `.latex` property, a `<text
-                // isLatex>`) is the math its LaTeX writes (VALUES-2.7,
-                // #4336), as one in a math is.
-                if self.rd.reads_latex(&self.ar, t, p, false) {
-                    self.ar.latex_texts.insert(p);
+            Some(ExtendValue::Point(wire)) => {
+                // A vertex of a shape of a value's dimension gives it.
+                if self.rd.live_vertex(&mut self.ar, t, p, 0).is_some() {
+                    let how = super::Follow::Point {
+                        last_given: 0,
+                        z_given: false,
+                    };
+                    self.follow_dims
+                        .push(super::FollowDims { at: (t, e), p, how });
                 }
-                let id = self.ar.arena.push(Expr::Cell(p));
-                self.ar.sym_text.insert(id, SymText::Leaf(p));
-                // Its own `simplify` and `expand`, as written.
-                let node = self.rd.own_row(t, e).node;
-                let written = |name: &str| {
-                    (node != NodeId::NONE)
-                        .then(|| self.rd.dast.attr_peek(node, name))
-                        .flatten()
-                        .map(|a| self.rd.attr_text(a).unwrap_or_default())
-                };
-                let expand =
-                    written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
-                let post = crate::components::values::math::level_post(
-                    written("simplify").as_deref(),
-                    expand,
-                )?;
-                wire(id, post)
+                wire(Source::coord(p, 0), Source::coord(p, 1))
             }
+            Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
             // Its points are the list's, synthesized when built; its own
             // props are none.
             Some(ExtendValue::List) => {
@@ -347,6 +449,60 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[e.index()].props = props;
         Ok(())
+    }
+
+    /// Whether reference `p`, which reads a prop, is written as the name of
+    /// a component, whose value the prop is (`$t`, `$g.t`), not as a prop
+    /// or an entry (`$t.value`, `$l[2]`).
+    fn names_a_component(&self, p: RefId) -> bool {
+        let d = self.rd.dast;
+        let plan = &self.ar.refs[p.index()];
+        let Some(rp) = plan.prop else { return true };
+        if !plan.entries.is_empty()
+            || rp.of.default_sel() != Some(rp.sel)
+            || plan.node == NodeId::NONE
+            || !d.is_macro(plan.node)
+        {
+            return false;
+        }
+        let (Some(&name), Some(part)) = (
+            d.macro_path(plan.node).last(),
+            d.macro_parts(plan.node).last(),
+        ) else {
+            return false;
+        };
+        d.part_indices(part).next().is_none()
+            && rp.of.resolve_prop(d.strings.get(name).trim()).is_none()
+    }
+
+    /// The props of an element of a type made from an expression
+    /// ([`ExtendValue::Expr`]) that `extend="$x.prop"` makes of the value
+    /// `p` names.
+    fn extended_expr(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<Source>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let Some(ExtendValue::Expr(wire)) = component_type.def().extend_value else {
+            unreachable!("a type made from an expression");
+        };
+        // A text read as LaTeX (a `.latex` property, a `<text isLatex>`) is
+        // the math its LaTeX writes (VALUES-2.7, #4336), as one in a math
+        // is.
+        if self.rd.reads_latex(&self.ar, t, p, false) {
+            self.ar.latex_texts.insert(p);
+        }
+        let id = self.ar.arena.push(Expr::Cell(p));
+        self.ar.sym_text.insert(id, SymText::Leaf(p));
+        // Its own `simplify` and `expand`, as written.
+        let node = self.rd.own_row(t, e).node;
+        let written = |name: &str| {
+            (node != NodeId::NONE)
+                .then(|| self.rd.dast.attr_peek(node, name))
+                .flatten()
+                .map(|a| self.rd.attr_text(a).unwrap_or_default())
+        };
+        let expand = written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        let post =
+            crate::components::values::math::level_post(written("simplify").as_deref(), expand)?;
+        Ok(wire(id, post))
     }
 
     /// `extend="$x.prop"` on a type that reads the value as attribute
@@ -713,6 +869,47 @@ impl<'a> Planning<'a> {
             .then_some(Referent::Path(p, rt, re))
     }
 
+    /// What element `e` copies, when that is one value and no element
+    /// written in the source: an iteration's `valueName`, a sequence's
+    /// entry. Such a copy holds the value it has when the copy is made, as
+    /// a copy of a prop does (COPIES-1.5, #3803). None too for a copy whose
+    /// own attributes or children say more than how it is shown or held,
+    /// which its planner reads.
+    pub(super) fn copied_value(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        if !row.copy.unlinked() || row.cloned || row.node == NodeId::NONE {
+            return None;
+        }
+        let (p, node, ty) = (row.extend?, row.node, row.component_type);
+        let d = self.rd.dast;
+        let shown_or_held = |name: &str| {
+            name == "name"
+                || crate::dast::is_extend_attr(name)
+                || ty.prop_defs().iter().any(|def| {
+                    def.name.eq_ignore_ascii_case(name)
+                        && matches!(
+                            def.from,
+                            PropFrom::Display | PropFrom::Hold | PropFrom::Style
+                        )
+                })
+        };
+        if self.ar.refs[p.index()].names_nothing()
+            || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
+            || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
+            || self.extend_referent(t, p).is_some()
+        {
+            return None;
+        }
+        let one_value = match ty.def().extend_value {
+            Some(ExtendValue::Scalar(_)) => true,
+            Some(ExtendValue::Expr(_)) => {
+                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+            }
+            _ => false,
+        };
+        one_value.then_some(p)
+    }
+
     /// Runs a `Plan` type's planner `plan` with the copy rules around it: a
     /// bare copy aliases every prop; a copy with its own attributes or
     /// children is planned from its record merged over the records of the
@@ -1013,9 +1210,12 @@ impl<'a> Planning<'a> {
         let mut out = Inherited::default();
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
+        let mut links = Vec::new();
+        let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
+            links.push(CopyLink::of(from, link));
             let (rt, re) = match link {
                 Referent::Here(re) => (link_t, re),
                 Referent::Path(path, rt, re) => {
@@ -1023,14 +1223,21 @@ impl<'a> Planning<'a> {
                     (rt, re)
                 }
             };
+            from = (rt, re);
             if !seen.insert((rt, re)) {
                 break;
             }
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
-            for &path in paths.iter().rev() {
-                theirs = self.rd.rebase_record(&mut self.ar, path, theirs);
+            for &l in links.iter().rev() {
+                theirs = match (self.copy_map(l.at), l.path) {
+                    (Some(map), _) => {
+                        Remap::new(*self.rd, vec![map], true).record(&mut self.ar, theirs)
+                    }
+                    (None, Some(path)) => self.rd.rebase_record(&mut self.ar, path, theirs),
+                    (None, None) => theirs,
+                };
             }
             // A module's attribute gives the whole value (ADR 0117): a
             // list's entries replace the default's, not follow them
@@ -1132,6 +1339,26 @@ pub(super) struct AttrSite {
     pub(super) scope: ElemId,
     /// The paths from the copy's template to this one, outermost first.
     paths: Vec<RefId>,
+    /// The steps from the copy to this element, the copy's first.
+    links: Vec<CopyLink>,
+}
+
+/// One step from an extend or a copy to what it names: the element, and
+/// the path to its referent where that is in another template.
+#[derive(Clone, Copy)]
+struct CopyLink {
+    at: (TemplateId, ElemId),
+    path: Option<RefId>,
+}
+
+impl CopyLink {
+    fn of(at: (TemplateId, ElemId), referent: Referent) -> Self {
+        let path = match referent {
+            Referent::Here(_) => None,
+            Referent::Path(p, ..) => Some(p),
+        };
+        CopyLink { at, path }
+    }
 }
 
 /// The first of `sites` that writes attribute `name`, and the attribute;
@@ -1163,7 +1390,20 @@ impl Planning<'_> {
             node,
             scope: row.name_scope,
             paths: Vec::new(),
+            links: Vec::new(),
         }
+    }
+
+    /// The map of the unlinked copy that made `(t, e)`, itself one or in
+    /// one: what is written on its source and names what was copied with
+    /// it names the copy's (COPIES-1.4).
+    fn copy_map(&self, (t, e): (TemplateId, ElemId)) -> Option<CopyMap> {
+        let root = self.clones.of.get(&(t, e)).map_or(e, |&(_, root)| root);
+        self.clones
+            .maps
+            .get(&(t, root))
+            .filter(|m| m.unlinked)
+            .cloned()
     }
 
     /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
@@ -1182,9 +1422,12 @@ impl Planning<'_> {
         let mut sites = vec![self.own_site(t, e)];
         let first = self.extend_referent(t, p)?;
         let mut paths: Vec<RefId> = Vec::new();
+        let mut links = Vec::new();
+        let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
         loop {
+            links.push(CopyLink::of(from, link));
             let (rt, re) = match link {
                 Referent::Here(re) => (link_t, re),
                 Referent::Path(path, rt, re) => {
@@ -1192,6 +1435,7 @@ impl Planning<'_> {
                     (rt, re)
                 }
             };
+            from = (rt, re);
             if !seen.insert((rt, re)) {
                 break;
             }
@@ -1202,6 +1446,7 @@ impl Planning<'_> {
                 node: row.node,
                 scope: row.name_scope,
                 paths: paths.clone(),
+                links: links.clone(),
             });
             let next = row
                 .extend
@@ -1232,8 +1477,16 @@ impl Planning<'_> {
 
     /// `source`, planned at `site`, as read from the copy's template.
     pub(super) fn read_at_site(&mut self, site: &AttrSite, mut source: Source) -> Source {
-        for &path in site.paths.iter().rev() {
-            source = self.rd.rebase_source(&mut self.ar, path, source);
+        for l in site.links.iter().rev() {
+            match (self.copy_map(l.at), l.path) {
+                (Some(map), _) => {
+                    Remap::new(*self.rd, vec![map], true).source(&mut self.ar, &mut source);
+                }
+                (None, Some(path)) => {
+                    source = self.rd.rebase_source(&mut self.ar, path, source);
+                }
+                (None, None) => {}
+            }
         }
         source
     }

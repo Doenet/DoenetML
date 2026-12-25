@@ -143,11 +143,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
     // One reference to a capped list (ADR 0129): reduced inside its value
     // of its live entries, as a fold's is, not read as one cell.
     let capped = match pieces[..] {
-        [ListEntry::Ref(p)] => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|ty| ty.live_len().is_some()),
+        [ListEntry::Ref(p)] => ctx.names_capped(p).is_some(),
         _ => false,
     };
     let symbolic = match population {

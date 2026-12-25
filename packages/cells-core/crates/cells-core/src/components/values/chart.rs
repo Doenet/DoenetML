@@ -1,12 +1,11 @@
 //! `<chart>`: the data of a chart, its values or its `<series>`, as the
 //! current core's `Chart.js` reads it. The current core draws a chart with
-//! PreFigure (`prefigureXML`), which the cells core has no renderer for,
-//! so only what a chart *says* is kept: its `type`, its values and how
-//! many there are. Its values are its children, as a `<numberList>`'s
+//! PreFigure (`prefigureXML`); the view sends what that drawing is made
+//! from (`packages/utils/src/prefigure/cells/charts.ts`). Its values are its children, as a `<numberList>`'s
 //! (ADR 0041): pieces of text, numbers and math, each read as the number
 //! it is.
 
-use super::plan_list;
+use super::{numbers_of_attribute, plan_list, texts_of_attribute};
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::containers::media::{MEDIUM, layout_following};
@@ -29,26 +28,34 @@ component! {
     needs: Description,
     default_prop: values,
     props {
-        numValues: list_len,
+        // The live length (ADR 0129): fewer than its entries where a
+        // collection among its values has fewer.
+        numValues: list_len { rendered },
+        // How many positions its values have, the longest series'; none on
+        // a box plot or a histogram, whose positions are not its values.
+        numPositions: by_planner { rendered, private },
         // Read by the viewer, which names the chart by it.
         r#type: by_planner { rendered },
         numSeries: by_planner,
         // The aspect ratio and the bars' width it is drawn with: as
         // written where the drawing can use it, else the current core's
-        // default (1.5, 0.8); made only where read (ADR 0127).
-        aspectRatio: by_planner { derived },
-        barWidth: by_planner { derived },
+        // default (1.5, 0.8).
+        aspectRatio: by_planner { rendered },
+        barWidth: by_planner { rendered },
         // Its last `<title>` child's text, else empty.
-        title: by_planner { text, derived },
-        // The name of each of its positions, as the current core's: those
-        // `categories` writes, the rest their position (`1`, `2`, ...);
-        // none on a box plot or a histogram, whose positions are not its
-        // values. Made only where read (ADR 0127).
-        categories: by_planner { text, derived },
+        title: by_planner { text, rendered },
         // Its size preset and its width in pixels, as a graph's (the
-        // current core's `componentSize`); made only where read (ADR 0127).
+        // current core's `componentSize`); the preset made only where read
+        // (ADR 0127).
         size: by_planner { derived },
-        width: by_planner { derived },
+        width: by_planner { rendered },
+        // The extents its axes are asked for, NaN where none is written.
+        xMinWritten: by_planner { rendered, private },
+        xMaxWritten: by_planner { rendered, private },
+        yMinWritten: by_planner { rendered, private },
+        yMaxWritten: by_planner { rendered, private },
+        // What `bins` lists: a count, or cut points, as one math.
+        binsWritten: by_planner { rendered, private },
         hide: display,
         // Whether it describes nothing, so needs no short description
         // (DIAGNOSTICS-1.3): drawn so, as a graph's.
@@ -68,10 +75,16 @@ component! {
         names: [values],
         item: value,
         values: value of Number, entries: children,
+        rendered: true,
+        live: numValues,
+        // The name of each of its positions, as the current core's: those
+        // `categories` lists, read as texts, the rest their position (`1`,
+        // `2`, ...).
+        sequences: [categories],
+        sequence_live: [categories: numPositions],
     }
-    // Read by the current core's drawing, which the cells core has no
-    // renderer for (#2866).
-    presentation { closed, layout, showBorder, displayMode, horizontalAlign }
+    // Read by its drawing alone, which the view sends them to (#2925).
+    presentation { closed, layout, showBorder, displayMode, horizontalAlign, legend, legendPosition, displayValues, markers }
     attributes {
         r#type: Text,
         decorative: Flag(false),
@@ -79,17 +92,44 @@ component! {
         width: LengthOrRef,
         aspectRatio: Value,
         barWidth: Value,
-        // Read by the current core's drawing alone (its bins and the
-        // extent of its axes; #2866).
-        categories: Written,
-        bins: Written,
-        xMin: Written,
-        xMax: Written,
-        yMin: Written,
-        yMax: Written,
+        categories: Entries,
+        // Its drawing's bins and the extent of its axes (#2866).
+        bins: Entries,
+        xMin: Value,
+        xMax: Value,
+        yMin: Value,
+        yMax: Value,
     }
     children: List,
     planner: Plan(plan),
+}
+
+/// The children that say what a chart is: none of its values.
+pub(crate) const CHART_TEXTS: &[ComponentType] = &[
+    ComponentType::Title,
+    ComponentType::ShortDescription,
+    ComponentType::Description,
+    ComponentType::Label,
+    ComponentType::AxisLabel,
+];
+
+/// Which of the children of a component of type `ty` are its values, their
+/// types `types`, where some may not be: a chart's `<series>` alone when it
+/// has one, else all but what says what it is ([`CHART_TEXTS`]).
+pub(crate) fn which_are_values(
+    ty: ComponentType,
+    types: impl FnOnce() -> Vec<Option<ComponentType>>,
+) -> Option<Vec<bool>> {
+    if ty != ComponentType::Chart {
+        return None;
+    }
+    let types = types();
+    let series = types.contains(&Some(ComponentType::Series));
+    let is_value = |ty: &Option<ComponentType>| match series {
+        true => *ty == Some(ComponentType::Series),
+        false => !ty.is_some_and(|ty| CHART_TEXTS.contains(&ty)),
+    };
+    Some(types.iter().map(is_value).collect())
 }
 
 /// The types a chart may be (the current core's `DRAWABLE_TYPES`).
@@ -152,12 +192,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     series.push(piece);
                     continue;
                 }
-                Some(
-                    ComponentType::Title
-                    | ComponentType::ShortDescription
-                    | ComponentType::Description
-                    | ComponentType::Label,
-                ) => continue,
+                Some(ty) if CHART_TEXTS.contains(&ty) => continue,
                 _ => {}
             }
         }
@@ -197,13 +232,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             _ => {}
         }
     }
-    // Its values are as many as the DoenetML tells: with a repeat or a
-    // collect among them it holds none, an error at it. A series says so
-    // itself.
-    let entries = ctx.list_entries(pieces.clone(), f64::INFINITY)?;
-    let live = series_count == 0
-        && crate::components::operators::over_math::refuse_live_items(ctx, &entries);
-    let pieces = if live { Vec::new() } else { pieces };
+    // How many values each series has, whose most are its positions.
+    let mut lengths = Vec::with_capacity(series_count);
+    if series_count > 0 {
+        for piece in &pieces {
+            if let ListPiece::Element(p) = piece
+                && let Some(q) = ctx.ref_prop(*p, "numComponents")
+            {
+                lengths.push(q);
+            }
+        }
+    }
     let (mut wiring, n) = plan_list(ctx, pieces, f64::INFINITY)?;
     let r#type = match written.as_deref() {
         Some(t) if TYPES.contains(&t) => {
@@ -232,26 +271,23 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
     };
     prefigure_warnings(ctx, written.as_deref());
-    let aspect_ratio = match ctx.reads_prop("aspectRatio") {
-        // Positive, and a height at the widest it is drawn (850 pixels)
-        // that is finite, as the current core checks it.
-        true => checked(
-            &mut wiring,
-            attrs.aspectRatio,
-            DEFAULT_ASPECT_RATIO,
-            |w, x| {
-                let zero = w.hidden(Source::constant(0.0));
-                let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
-                let full = w.hidden(Source::constant(FULL_WIDTH));
-                let height = w.hidden(Source::computed(OpSpec::Div, vec![full, x]));
-                let finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![height]));
-                let x_finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
-                let both = w.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
-                w.hidden(Source::computed(OpSpec::Mul, vec![both, x_finite]))
-            },
-        ),
-        false => Wire::absent(),
-    };
+    // Positive, and a height at the widest it is drawn (850 pixels) that
+    // is finite, as the current core checks it.
+    let aspect_ratio = checked(
+        &mut wiring,
+        attrs.aspectRatio,
+        DEFAULT_ASPECT_RATIO,
+        |w, x| {
+            let zero = w.hidden(Source::constant(0.0));
+            let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+            let full = w.hidden(Source::constant(FULL_WIDTH));
+            let height = w.hidden(Source::computed(OpSpec::Div, vec![full, x]));
+            let finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![height]));
+            let x_finite = w.hidden(Source::computed(OpSpec::IsFinite, vec![x]));
+            let both = w.hidden(Source::computed(OpSpec::Mul, vec![positive, finite]));
+            w.hidden(Source::computed(OpSpec::Mul, vec![both, x_finite]))
+        },
+    );
     // Greater than 0 and at most 1: a fraction of its slot.
     let in_range = |text: &str| {
         text.trim()
@@ -270,78 +306,133 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ),
         );
     }
-    let bar_width = match ctx.reads_prop("barWidth") {
-        true => checked(&mut wiring, attrs.barWidth, DEFAULT_BAR_WIDTH, |w, x| {
-            let zero = w.hidden(Source::constant(0.0));
-            let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
-            let one = w.hidden(Source::constant(1.0));
-            let over = w.hidden(Source::computed(OpSpec::Lt, vec![one, x]));
-            let at_most = w.hidden(Source::computed(OpSpec::Not, vec![over]));
-            w.hidden(Source::computed(OpSpec::Mul, vec![positive, at_most]))
-        }),
-        false => Wire::absent(),
-    };
-    let title = match ctx.reads_prop("title") {
-        false => Wire::absent(),
-        true => match ctx.kept_child_text(ComponentType::Title) {
-            Some(Some(text)) => {
-                let id = ctx.intern(&text);
-                Source::Leaf(Leaf::GivenText(Some(id))).into()
-            }
-            _ => match ctx.kept_child(ComponentType::Title) {
-                Some(title) => title
-                    .port(crate::components::containers::title::VALUE)
-                    .into(),
-                None => {
-                    let id = ctx.intern("");
-                    Source::Leaf(Leaf::GivenText(Some(id))).into()
-                }
-            },
-        },
-    };
-    let categories = match ctx.reads_prop("categories") {
-        false => Wire::absent(),
-        true => {
-            let declared = ctx.written_attr_text("categories").unwrap_or_default();
-            let declared: Vec<&str> = declared.split_whitespace().collect();
-            let named = !matches!(written.as_deref(), Some("box" | "histogram"));
-            let text = (0..if named { n } else { 0 })
-                .map(|i| {
-                    declared
-                        .get(i)
-                        .map_or((i + 1).to_string(), |c| c.to_string())
-                })
-                .collect::<Vec<_>>()
-                .join(", ");
+    let bar_width = checked(&mut wiring, attrs.barWidth, DEFAULT_BAR_WIDTH, |w, x| {
+        let zero = w.hidden(Source::constant(0.0));
+        let positive = w.hidden(Source::computed(OpSpec::Lt, vec![zero, x]));
+        let one = w.hidden(Source::constant(1.0));
+        let over = w.hidden(Source::computed(OpSpec::Lt, vec![one, x]));
+        let at_most = w.hidden(Source::computed(OpSpec::Not, vec![over]));
+        w.hidden(Source::computed(OpSpec::Mul, vec![positive, at_most]))
+    });
+    let title = match ctx.kept_child_text(ComponentType::Title) {
+        Some(Some(text)) => {
             let id = ctx.intern(&text);
             Source::Leaf(Leaf::GivenText(Some(id))).into()
         }
+        _ => match ctx.kept_child(ComponentType::Title) {
+            Some(title) => title
+                .port(crate::components::containers::title::VALUE)
+                .into(),
+            None => {
+                let id = ctx.intern("");
+                Source::Leaf(Leaf::GivenText(Some(id))).into()
+            }
+        },
     };
-    let (size, width) = if ctx.reads_prop("size") || ctx.reads_prop("width") {
-        let l = layout_following(
-            ctx,
-            &mut wiring,
-            attrs.size,
-            attrs.width,
-            attr::size,
-            MEDIUM,
-        )?;
-        (l.size, l.width)
-    } else {
-        (Wire::absent(), Wire::absent())
-    };
+    let named = !matches!(written.as_deref(), Some("box" | "histogram"));
+    let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
+    let layout = layout_following(
+        ctx,
+        &mut wiring,
+        attrs.size,
+        attrs.width,
+        attr::size,
+        MEDIUM,
+    )?;
+    let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
+    let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {
-        size,
-        width,
+        size: layout.size,
+        width: layout.width,
+        xMinWritten: extent(attrs.xMin),
+        xMaxWritten: extent(attrs.xMax),
+        yMinWritten: extent(attrs.yMin),
+        yMaxWritten: extent(attrs.yMax),
+        binsWritten: bins,
         r#type,
         numSeries: Wire::constant(n_series as f64),
         aspectRatio: aspect_ratio,
         barWidth: bar_width,
         title,
-        categories,
+        numPositions: positions,
         decorative: Wire::scalar(attrs.decorative, GivenId::Attr(attr::decorative, 0)),
     });
     Ok(wiring)
+}
+
+/// The names of its positions, one per entry of its `n` values: those
+/// `pieces` lists, each other its position; and how many positions there
+/// are, none unless `named`, else as many as its values or the most of
+/// `lengths`, its series'.
+fn plan_categories(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListPiece>,
+    n: usize,
+    named: bool,
+    lengths: &[RefId],
+) -> Result<Wire> {
+    let positions = match (named, lengths) {
+        (false, _) => Source::constant(0.0),
+        (true, []) => Source::own(Props::PORTS.numValues),
+        (true, _) => {
+            let mut most = wiring.hidden(Source::constant(0.0));
+            for &q in lengths {
+                let q = wiring.hidden(Source::reference(q));
+                most = wiring.hidden(Source::computed(OpSpec::Max, vec![most, q]));
+            }
+            Source::own(most)
+        }
+    };
+    let positions = wiring.hidden(positions);
+    let (declared, live) = if named {
+        texts_of_attribute(ctx, wiring, attr::categories, pieces)?
+    } else {
+        Default::default()
+    };
+    // Each its own name where the DoenetML fixes how many of each there are.
+    if live.is_none() && lengths.is_empty() && !wiring.varies() {
+        let names = (0..n).map(|j| match declared.get(j) {
+            Some(&name) => Wire::own(name),
+            None => {
+                let own = ctx.intern(&(j + 1).to_string());
+                Source::Leaf(Leaf::GivenText(Some(own))).into()
+            }
+        });
+        let names = names.collect();
+        wiring.set_sequence("categories", names);
+        return Ok(Wire::own(positions));
+    }
+    let one = wiring.hidden(Source::constant(1.0));
+    let two = wiring.hidden(Source::constant(2.0));
+    let mut names = Vec::with_capacity(n);
+    for j in 1..=n {
+        let own = ctx.intern(&j.to_string());
+        let own = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(own))));
+        // 1 for the one written, 2 for the position, past both where
+        // there is no such position.
+        let at = wiring.hidden(Source::constant(j as f64));
+        let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![positions, at]));
+        let past = wiring.hidden(Source::computed(OpSpec::Mul, vec![past, two]));
+        let (name, unnamed) = match declared.get(j - 1) {
+            None => (own, one),
+            Some(&name) => (
+                name,
+                match live {
+                    Some(live) => wiring.hidden(Source::computed(OpSpec::Lt, vec![live, at])),
+                    None => wiring.hidden(Source::constant(0.0)),
+                },
+            ),
+        };
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, unnamed]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![pick, past]));
+        names.push(Wire::from(Source::vector(
+            VecOp::Choose { n: 2 },
+            vec![pick, name, own],
+        )));
+    }
+    wiring.set_sequence("categories", names);
+    Ok(Wire::own(positions))
 }
 
 /// The most bins a histogram's `bins` may ask for (`MAX_REQUESTED_BINS`).

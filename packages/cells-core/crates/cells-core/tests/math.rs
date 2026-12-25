@@ -278,6 +278,19 @@ fn references_beside_units_are_references() {
     );
 }
 
+/// A prime after a reference in a math's text is read as a prime of what
+/// it names, shown as written, and a number of one is NaN, as the current
+/// core reads them (#4790).
+#[test]
+fn a_prime_after_a_reference_is_its_prime() {
+    let src = r#"<number name="m">2</number><math name="q">x+1</math><function name="f">x^2</function>
+<p name="a"><math>$q'</math>|<math>$(q)'</math>|<math>$m'</math>|<math>x'+$m</math>|<math>$f'</math>|<number>$m'</number>|<number>$q'</number></p>"#;
+    let doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let text = |n: &str| doc.rendered_text(doc.resolve_path(n).unwrap());
+    assert_eq!(text("a"), "(x + 1)'|(x + 1)'|2'|x' + 2|x²'|NaN|NaN");
+}
+
 /// An `<m>` read where a value is is its math: in a `<math>`, with a blank
 /// for an empty input in it, and in a `<mathInput>`; an `<m>`, an `<me>`
 /// read as a text is the text of its math, and an extend of one is made

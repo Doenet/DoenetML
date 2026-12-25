@@ -89,7 +89,7 @@ fn one(t: ComponentType) -> Value {
     names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
-        names.extend(list.sequences.iter().copied());
+        names.extend(list.sequences.iter().filter(|s| !list.unnamed.contains(s)));
         names.extend(list.point_sequences.iter().copied());
     }
     let props: serde_json::Map<String, Value> = names
@@ -505,7 +505,7 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     names.extend(t.combined_names());
     if let Some(list) = t.list() {
         names.extend(list.names.iter().copied());
-        names.extend(list.sequences.iter().copied());
+        names.extend(list.sequences.iter().filter(|s| !list.unnamed.contains(s)));
         names.extend(list.point_sequences.iter().copied());
     }
     names.extend(t.alternate_names().map(|(n, _)| n));

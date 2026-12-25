@@ -71,12 +71,13 @@ fn bins(record: &Record) -> Vec<ListPiece> {
 
 /// One bin between each two cut points; none where written cut points
 /// do not ascend ([`written_ascend`]).
-fn one_less(record: &Record, n: usize) -> usize {
-    if written_ascend(&Attrs::of(record).bins) == Some(false) {
+fn one_less(record: &Record, n: usize) -> Option<usize> {
+    let n = if written_ascend(&Attrs::of(record).bins) == Some(false) {
         0
     } else {
         n.saturating_sub(1)
-    }
+    };
+    Some(n)
 }
 
 /// Whether cut points all written as text ascend, each a number; None

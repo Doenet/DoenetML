@@ -74,7 +74,7 @@ component! {
     }
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder, rotationHandleVertices }
     constrain_target { polygon: true, vertices: 4 }
     attributes {
         vertices: PlanarPoints,
@@ -156,7 +156,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &[("attribute", "vertices".to_string())],
         );
     }
-    let center = attrs.center.map(PointAttr::point).transpose()?;
+    let center = super::in_plane(ctx, "center", attrs.center)?;
     let mut wiring = ElemWiring::with_list(ComponentType::Rectangle, 4);
     let size = |wiring: &mut ElemWiring| -> [Port; 2] {
         let side = |source: Option<Source>, a: Attr| {

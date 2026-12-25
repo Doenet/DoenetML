@@ -59,7 +59,8 @@ spec! {
                   <and name="b">$mi true</and>
                   <or name="c">$mi false</or>"#;
         expect { "a.value" = 0, "o.value" = 1, "b.value" = 0, "c.value" = 0 }
-        diagnostics["cells-bad-index", "cells-bad-index"]
+        // A math is not true or false either, filled in or not (VALUES-1.4).
+        diagnostics["cells-bad-index", "cells-bad-index", "doenet-w0203", "doenet-w0203"]
     }
 
     case "a copy has its value" {

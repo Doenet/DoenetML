@@ -43,6 +43,13 @@ component! {
         exclude10: by_planner,
         numComponents: by_planner { rendered },
         hide: by_planner { rendered },
+        // How its numbers show, as a static one's (ADR 0058, #2866).
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
         // The list of its iterations' values: what a bare reference to it
@@ -90,12 +97,6 @@ fn excludes() -> [Port; MAX_EXCLUDE] {
 /// missing value, and its count (`VecOp::SequenceCount`).
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
-    // A length written as text that is no number (`length="n"`) is an
-    // error at it, read as not written (DIAGNOSTICS-2.8, CORE-REQUESTS
-    // row 81).
-    if ctx.literal_not_a_number("length") {
-        attrs.length = None;
-    }
     let kind = SeqKind::of(attrs.r#type.as_deref());
     if kind == SeqKind::Math {
         return plan_maths(ctx, attrs);

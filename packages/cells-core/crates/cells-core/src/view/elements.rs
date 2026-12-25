@@ -503,6 +503,8 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                 Contract {
                     props: Some(|r, c| props_of(layout::spreadsheet_props(r, c))),
                     exclude_child: Some(|_, _| true),
+                    // Nor is text in it, which it doesn't use (#4137).
+                    only_children: Some(|_, _| true),
                     ..Contract::default()
                 },
             ),

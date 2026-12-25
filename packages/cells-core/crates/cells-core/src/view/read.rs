@@ -77,15 +77,40 @@ impl<'d> Reader<'d> {
     }
 
     /// The value of `cell`, recorded.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn cell(&mut self, cell: CellIdx) -> f64 {
         if self.seen.insert(cell) {
             self.deps.push(cell);
+            #[cfg(feature = "testing")]
+            unkept::note(self.doc, cell);
         }
         self.doc
             .cells
             .get(cell.index())
             .copied()
             .unwrap_or(f64::NAN)
+    }
+
+    /// Record `cell`, one the core read for what it told the view: the
+    /// value is the core's, not read here.
+    pub(crate) fn follow(&mut self, cell: CellIdx) {
+        if self.seen.insert(cell) {
+            self.deps.push(cell);
+        }
+    }
+
+    /// The value of `cell`, recorded, where the load keeps it; none where
+    /// it doesn't, and the caller says what stands for it: the default, or
+    /// what is written.
+    pub(crate) fn kept(&mut self, cell: CellIdx) -> Option<f64> {
+        self.doc.keeps(cell).then(|| self.cell(cell))
+    }
+
+    /// [`kept`](Self::kept) of the prop `name` of `c`, none too when its
+    /// type has none.
+    pub(crate) fn kept_prop(&mut self, c: CompIdx, name: &str) -> Option<f64> {
+        let cell = self.prop_cell(c, name)?;
+        self.kept(cell)
     }
 
     /// The element id of a component a prop names, recorded; none for a
@@ -104,6 +129,7 @@ impl<'d> Reader<'d> {
     }
 
     /// The number prop `name` of `c`; NaN when its type has none.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn num(&mut self, c: CompIdx, name: &str) -> f64 {
         match self.prop_cell(c, name) {
             Some(cell) => self.cell(cell),
@@ -112,21 +138,27 @@ impl<'d> Reader<'d> {
     }
 
     /// Whether `cell` holds the missing value (ADR 0046), recorded.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn missing_cell(&mut self, cell: CellIdx) -> bool {
         is_missing(self.cell(cell))
     }
 
     /// Whether the prop `name` of `c` holds the missing value.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn missing(&mut self, c: CompIdx, name: &str) -> bool {
-        self.prop_cell(c, name)
-            .is_some_and(|cell| self.missing_cell(cell))
+        match self.prop_cell(c, name) {
+            Some(cell) => self.missing_cell(cell),
+            None => false,
+        }
     }
 
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn bool(&mut self, c: CompIdx, name: &str) -> bool {
         self.num(c, name) == 1.0
     }
 
     /// The text prop `name` of `c`; the blank when it is missing.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn text(&mut self, c: CompIdx, name: &str) -> String {
         if self.missing(c, name) {
             return BLANK.to_string();
@@ -146,7 +178,7 @@ impl<'d> Reader<'d> {
             return Revealed::Shown;
         }
         for cell in self.doc.reveal_reads(c) {
-            self.cell(cell);
+            self.follow(cell);
         }
         self.doc.revealed(c)
     }
@@ -156,7 +188,7 @@ impl<'d> Reader<'d> {
     /// a case that switches describes it again.
     pub(crate) fn counter(&mut self, c: CompIdx) -> Option<usize> {
         for cell in self.doc.counter_reads(c) {
-            self.cell(cell);
+            self.follow(cell);
         }
         self.doc.counter_number(c)
     }
@@ -291,7 +323,7 @@ fn entry_own_hidden(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<bo
     }
     // One with a hide of its own says for itself, where the caller reads it.
     let cell = r.prop_cell(row, "hide")?;
-    let v = r.cell(cell);
+    let v = r.kept(cell).unwrap_or(f64::NAN);
     if !v.is_nan() && !(v == 0.0 && cell.index() < doc.n_const) {
         return None;
     }
@@ -335,7 +367,8 @@ fn list_entry_hidden(r: &mut Reader<'_>, list: CompIdx, k: usize, depth: usize) 
 }
 
 /// Entry `k`'s (0-based) own hide in capped list `list`: an ordered list
-/// keeps each in a cell (#2982); another has none to tell.
+/// keeps each in a cell (#2982); another's is that of the component that
+/// gives the entry (an item of a repeat written in it).
 fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
     let cells = r.doc.comp_cells(list);
     let slot = r
@@ -344,6 +377,13 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         .shape(list)
         .own_hide_slots(cells.len())
         .nth(k);
+    let row = component_children(r.doc, list).nth(k);
+    if let Some((of, _)) = row.and_then(|row| match slot {
+        Some(_) => operand_shown(r, row, 0),
+        None => giver(r, row, 0),
+    }) {
+        return hidden_by_hide(r, of);
+    }
     slot.and_then(|slot| cells.get(slot).copied())
         .is_some_and(|cell| {
             let v = r.cell(cell);
@@ -354,6 +394,109 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
 /// The component children of `c`, in order.
 fn component_children(doc: &Document, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
     doc.component_children(c)
+}
+
+/// The component whose value row `row` of a list that orders its operands
+/// (a `<sort>`) shows now, with whether the repeat or select it is an item
+/// of is hidden. None where no component gives it.
+fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let list = doc.parent(row)?;
+    let Some(operands) = doc.components.operands.get(&list) else {
+        let source = (depth <= 32).then(|| doc.copied_row(row)).flatten()?;
+        return operand_shown(r, source, depth + 1);
+    };
+    let k = component_children(doc, list).position(|x| x == row)?;
+    let order = r.cell(*doc.prop_cells(list, "componentOrder")?.get(k)?);
+    if order.is_nan() || order < 1.0 {
+        return None;
+    }
+    let at = order as usize - 1;
+    let (of, None) = (*operands.get(at)?)? else {
+        return None;
+    };
+    let around = doc.components.operand_around.get(&(list, at as u32));
+    Some((of, around.is_some_and(|&c| hidden_by_hide(r, c))))
+}
+
+/// The item of a list over a value that joins several (`$e $h`) that `c`
+/// is, or is again, in a list that is that list again. None for any other.
+fn joined_row(doc: &Document, c: CompIdx) -> Option<CompIdx> {
+    let mut at = c;
+    for _ in 0..32 {
+        let list = doc.parent(at)?;
+        if doc.component_type(list).live_len().is_some() {
+            return None;
+        }
+        if doc.components.pieces.contains_key(&list) {
+            return Some(at);
+        }
+        let of = doc
+            .components
+            .referent(list)
+            .or_else(|| doc.components.settings_from.get(&list).copied())
+            .filter(|&of| doc.component_type(of) == doc.component_type(list))?;
+        let k = component_children(doc, list).position(|k| k == at)?;
+        at = component_children(doc, of).nth(k)?;
+    }
+    None
+}
+
+/// The component that gives row `row` of a capped list its value: the one a
+/// piece of the list (a `<repeat>` written in it) holds at the row's place,
+/// with whether one around it, up to the piece, is hidden. A copy of the
+/// list is as the list. None where no component gives it, or where the row
+/// is the list's own child, which says for itself.
+fn giver(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let list = doc.parent(row)?;
+    let Some(pieces) = doc.components.pieces.get(&list) else {
+        let source = (depth <= 32).then(|| doc.copied_row(row)).flatten()?;
+        return giver(r, source, depth + 1);
+    };
+    if pieces.contains(&Some(row)) {
+        return None;
+    }
+    let mut j = component_children(doc, list).position(|k| k == row)? as u32;
+    for piece in pieces {
+        match piece {
+            Some(of) => {
+                if let Some(given) = given_by(r, *of, &mut j) {
+                    return Some(given);
+                }
+            }
+            None if j == 0 => return None,
+            None => j -= 1,
+        }
+    }
+    None
+}
+
+/// The component that is entry `j` (0-based) of `c` read whole into a list,
+/// as `Document::entry_component` finds it, with whether one around it, `c`
+/// the last, is hidden. Counts `j` down by the entries `c` gives, and is
+/// None when it gives no such entry.
+fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let ty = doc.component_type(c);
+    if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
+        let live = ty
+            .live_len()
+            .and_then(|pi| doc.comp_cells(c).get(pi).copied())
+            .and_then(|cell| r.kept(cell))
+            .map_or(usize::MAX, |n| n.max(0.0) as usize);
+        for k in component_children(doc, c).take(live) {
+            if let Some((of, around)) = given_by(r, k, j) {
+                return Some((of, around || hidden_by_hide(r, c)));
+            }
+        }
+        return None;
+    }
+    if *j == 0 {
+        return Some((c, false));
+    }
+    *j -= 1;
+    None
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
@@ -368,7 +511,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if let Some(p) = doc.parent(c)
         && is_tag(doc, p, "collect")
     {
-        let v = r.num(p, "hide");
+        let v = r.kept_prop(p, "hide").unwrap_or(f64::NAN);
         if !v.is_nan() && v != 0.0 {
             return true;
         }
@@ -380,7 +523,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     // `hide` is computed (a module copy's element, its source's `hide`
     // read where the copy is) says for itself: its source's, read with
     // the source's attributes, is not its (CORE-REQUESTS row 166).
-    let own = r.prop_cell(c, "hide").map(|cell| (cell, r.cell(cell)));
+    let own = r
+        .prop_cell(c, "hide")
+        .map(|cell| (cell, r.kept(cell).unwrap_or(f64::NAN)));
     // A capped list's row (ADR 0129) is hidden past its own live length,
     // whatever its source's is: a module copy's list attribute (ADR 0117,
     // amended) holds its own count of entries, not its original's.
@@ -394,6 +539,18 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden_by_hide(r, source);
     }
+    // So is an item of a list over a value that joins several (`$e $h`).
+    let joined = (!capped_row).then(|| joined_row(doc, c)).flatten();
+    // A capped list's live row is hidden while what gives it is: a
+    // component an iteration writes, or the repeat (LISTS-1.5).
+    if (capped_row || joined.is_some())
+        && own.is_none_or(|(_, v)| v == 0.0 || v.is_nan())
+        && let Some((of, around)) =
+            giver(r, joined.unwrap_or(c), 0).or_else(|| operand_shown(r, c, 0))
+        && (around || hidden_by_hide(r, of))
+    {
+        return true;
+    }
     // A row a component written or named in its list gives (`$h`, a list
     // written in it) is hidden while that component is, or while the
     // component's own row at its place is (#4278).
@@ -402,6 +559,11 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && let Some(&(mut of, j)) = doc.components.hidden_with.get(&c)
     {
         if hidden_by_hide(r, of) {
+            return true;
+        }
+        if let Some(&choice) = doc.components.hidden_around.get(&c)
+            && hidden_by_hide(r, choice)
+        {
             return true;
         }
         // Or while the component in a `<group>` of one is.
@@ -429,6 +591,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden;
     }
+    // A row of a list an entry of another gives (`<list>$l[2]</list>`) is
+    // hidden as that entry is; a property of the entry is a value, shown.
+    if no_own
+        && doc.entry_list(c).is_some()
+        && let Some(&(list, k)) = doc.components.row_of_entry.get(&c)
+        && let Some(true) = list_entry_hidden(r, list, k as usize, 0)
+    {
+        return true;
+    }
     // A reference to an entry of a list (`$s[k]`) is hidden while the entry
     // is by its own hide, not by what is around it (LISTS-1.5, LISTS-2.4,
     // #2982).
@@ -455,7 +626,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         let Some(cell) = r.prop_cell(at, "hide") else {
             return false;
         };
-        let v = r.cell(cell);
+        let v = r.kept(cell).unwrap_or(f64::NAN);
         if !v.is_nan() {
             return v != 0.0;
         }
@@ -481,4 +652,33 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         k = referent;
     }
     false
+}
+
+/// The cells the view read that the load doesn't keep: a value the view
+/// sends must be one the pruned load computes, or the reader sees another
+/// than the author wrote. A test takes them after describing a document.
+#[cfg(feature = "testing")]
+pub mod unkept {
+    use crate::document::{CellIdx, Document};
+    use std::cell::RefCell;
+    use std::panic::Location;
+
+    thread_local! {
+        static READS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Record a read of `cell` where the load doesn't keep it.
+    #[track_caller]
+    pub(super) fn note(doc: &Document, cell: CellIdx) {
+        if !doc.keeps(cell) {
+            let at = Location::caller();
+            READS.with_borrow_mut(|r| r.push(format!("{}:{}", at.file(), at.line())));
+        }
+    }
+
+    /// The reads recorded on this thread since the last take: where in
+    /// the view each is.
+    pub fn take() -> Vec<String> {
+        READS.with_borrow_mut(std::mem::take)
+    }
 }

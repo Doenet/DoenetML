@@ -19,7 +19,7 @@ component! {
     /// covers, rounded. Where it lands (`rowNum`, `colNum`) is
     /// presentation, as written (ADR 0089).
     tags: ["cell"],
-    flags: [container, text_drawn],
+    flags: [container, text_drawn, gathered_whole],
     props {
         text: by_planner { text },
         // The text a `prefill` of references shows, which the view sends

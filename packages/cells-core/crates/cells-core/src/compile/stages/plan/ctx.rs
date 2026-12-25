@@ -88,18 +88,18 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
     }
 }
 
-/// What a reference in a math's content may name, for
-/// [`PlanCtx::ref_content_one_number`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Numbers {
-    /// Anything but an input (ADR 0141): the math may still be symbolic.
-    Exact,
-    /// Nothing: no reference at all (`<math>2</math>`), a math the build
-    /// lowers whatever else.
-    Literal,
-    /// A number, or a math of the same kind: a math the build lowers to a
-    /// chain of numbers.
-    Lowered,
+/// A capped list a reference names whole ([`PlanCtx::names_capped`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct NamesCapped {
+    /// Whether it is a named sequence, not the component's own list.
+    pub sequence: bool,
+    /// How many entries it has, live or not, where the records tell.
+    pub entries: Option<usize>,
+    /// Whether it is of a choice input that selects several.
+    pub several: bool,
+    /// Whether it is named in every branch of a choice (`$cc.x`), its
+    /// length the shown one's.
+    pub in_cases: bool,
 }
 
 impl<'a> PlanCtx<'_, 'a> {
@@ -260,6 +260,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     number: false,
                     hide: false,
                     entry_hide: None,
+                    words: None,
                 }),
             ),
             None => {
@@ -268,7 +269,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 };
                 // Its own text where it has one (a `<math>`'s, rounded as
                 // it shows), else its value's (a `<function>`'s formula).
-                match RefProp::named(ty, if latex { "latex" } else { "text" }) {
+                let own = if latex {
+                    RefProp::named(ty, "latex")
+                } else {
+                    shown_text(ty)
+                };
+                match own {
                     Some(own) => (own, None),
                     None => match ty.def().default_prop.and_then(|d| RefProp::named(ty, d)) {
                         Some(prop) => (
@@ -279,6 +285,7 @@ impl<'a> PlanCtx<'_, 'a> {
                                 number: false,
                                 hide: false,
                                 entry_hide: None,
+                                words: None,
                             }),
                         ),
                         None => return,
@@ -1242,14 +1249,22 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether a reference to the element alone (`$m`, or an extend of
-    /// it) is written anywhere: one with its name as its whole path. Over
-    /// the document, not resolved, so it may plan what no one reads.
+    /// it), or to the list of components it is an item of, is written
+    /// anywhere: one with its name as its whole path. Over the document,
+    /// not resolved, so it may plan what no one reads.
     pub(crate) fn named_by_bare_reference(&self) -> bool {
-        let name = self.elem().name;
+        let list = self
+            .p
+            .rd
+            .enclosing_row(self.t, self.e)
+            .map(|(_, _, row)| row)
+            .filter(|row| row.component_type.plays(Role::ItemList));
+        let names = [Some(self.elem().name), list.map(|row| row.name)];
+        let named = |name: StrId| name != StrId::NONE && names.contains(&Some(name));
         let d = self.p.rd.dast;
-        name != StrId::NONE
+        names.iter().flatten().any(|&name| name != StrId::NONE)
             && (0..d.len()).map(NodeId::from_index).any(|n| {
-                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if *part == name)
+                d.kind(n) == NodeKind::Macro && matches!(d.macro_path(n), [part] if named(*part))
             })
     }
 
@@ -1366,6 +1381,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_with_args(node, code, message, all)
     }
 
+    /// That the element's content isn't used, its attributes giving all it
+    /// would: a warning, or an info where the content reads an input, which
+    /// decides how much it would give (VALUES-2.6, DIAGNOSTICS-2.2, #4608).
+    pub(crate) fn report_unused_content(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        let rd = &self.p.rd;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        if node == NodeId::NONE || !rd.reads_an_input(self.t, scope, rd.dast.children(node)) {
+            self.warn_listing(None, code, message, args, lists);
+            return;
+        }
+        let mut d = Diagnostic::info(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        let lists = lists.into_iter();
+        (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
+        self.p.ar.report(d);
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it
@@ -1441,6 +1480,8 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(coords);
         }
         match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            // A list in place of them is one blank coordinate.
+            Ok([blank, _]) if blank.is_blank_constant() => Ok(vec![blank]),
             Ok(xy) => Ok(xy.into()),
             Err(e @ Error::BadMath { .. }) => {
                 match self
@@ -1454,6 +1495,59 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// The coordinates `xs` gives as planned, each list among them its
+    /// items (`xs="$l 7"`). One whose count follows a value is refused.
+    pub(crate) fn coords_of_items(&mut self, xs: Vec<Source>) -> Result<Vec<Source>> {
+        let mut out = Vec::with_capacity(xs.len());
+        for x in xs {
+            let named = match &x {
+                Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+                Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::Symbol(id)) => {
+                    match self.p.ar.arena.get(*id) {
+                        Expr::Cell(p) => Some(*p),
+                        _ => None,
+                    }
+                }
+                // A coordinate that may be math: the reference as written
+                // is the last it reads (`plan_coord`).
+                Source::Flow(Flow::Op(_, args)) => match args[..] {
+                    [.., Arg::Ref(p, Sel::Whole)] => Some(p),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = named.filter(|&p| self.p.rd.names_a_whole_list(&self.p.ar, self.t, p))
+            else {
+                out.push(x);
+                continue;
+            };
+            let Some(entries) = self.fixed_entries(p)? else {
+                if !self.p.rd.names_a_list_of_no_values(&self.p.ar, self.t, p) {
+                    return Err(Error::Unsupported(
+                        "a list in `xs` whose count follows a value".into(),
+                    ));
+                }
+                // A list of components has no value to read: the build says
+                // so.
+                out.push(x);
+                continue;
+            };
+            for q in entries {
+                out.push(match self.p.rd.coord_may_be_math(&self.p.ar, self.t, q) {
+                    true => {
+                        let id = self.p.ar.arena.push(Expr::Cell(q));
+                        self.p.rd.plan_coord(&mut self.p.ar, self.t, id, &[])
+                    }
+                    false => Source::reference(q),
+                });
+            }
+        }
+        if out.is_empty() {
+            out.push(Source::constant(crate::program::MISSING));
+        }
+        Ok(out)
     }
 
     /// Whether the list reference `p` names holds, written as a child, a
@@ -1637,7 +1731,8 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// Refuses coordinates of which more than a point has are there
     /// whatever its live lists hold (`(1, 2, 3, 4, $s)`): each entry that
-    /// is no list, and the entries of a list the DoenetML fixes.
+    /// is no list, and the entries of a list the DoenetML fixes. An info
+    /// where a reader's entry decides whether there are.
     fn refuse_too_many(&mut self, scope: ElemId, nodes: &[NodeId]) -> Result<()> {
         let n_refs = self.p.ar.refs.len();
         let (toks, _) = self
@@ -1645,6 +1740,7 @@ impl<'a> PlanCtx<'_, 'a> {
             .rd
             .math_tokens(&mut self.p.ar, self.t, scope, nodes)?;
         let mut least = 0;
+        let mut live = Vec::new();
         for part in expr::bracket_parts(&toks).map_or(vec![], |(_, parts)| parts) {
             least += match part[..] {
                 [Token::Cell(p)] => {
@@ -1652,6 +1748,9 @@ impl<'a> PlanCtx<'_, 'a> {
                     if rd.names_a_collect(&self.p.ar, self.t, p)
                         || rd.names_iterations(&self.p.ar, self.t, p, false)
                     {
+                        let node = self.p.ar.refs[p.index()].node;
+                        let count = rd.count_from_input(&self.p.ar, self.t, p);
+                        live.extend(count.map(|count| (node, count)));
                         0
                     } else if rd.names_a_list(&self.p.ar, self.t, p) {
                         self.fixed_entries(p)?.map_or(0, |refs| refs.len())
@@ -1661,6 +1760,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 }
                 _ => 1,
             };
+        }
+        // A list whose count a reader gives may give more than the point
+        // has, as the document runs: an info from the start (ADR 0013).
+        for (node, count) in live {
+            let display = self.p.rd.dast.macro_display(node);
+            let shown = match display.starts_with('<') {
+                true => display,
+                false => format!("${display}"),
+            };
+            let most = crate::limits::MAX_POINT_DIMS;
+            self.p.ar.report(Diagnostic::info(
+                "cells-unsupported",
+                Some(node),
+                format!(
+                    "how many items `{shown}` has is read from `${count}`, which a reader enters: while there are more than {most} coordinates, which this core does not support, each shows a blank"
+                ),
+            ));
         }
         self.p.ar.truncate_refs(n_refs);
         match least > crate::limits::MAX_POINT_DIMS {
@@ -1744,13 +1860,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// parameter (ADR 0049). Its text for the engine is spelled from the
     /// tokens.
     pub(crate) fn sym_tokens(&mut self, toks: &[Token]) -> Result<Source> {
+        let id = self.sym_tokens_id(toks)?;
+        Ok(Source::sym_expr(id, crate::program::Post::None))
+    }
+
+    /// [`Self::sym_tokens`]' expression.
+    pub(crate) fn sym_tokens_id(&mut self, toks: &[Token]) -> Result<ExprId> {
         let src = MathSrc(&[]);
         let id = self.p.rd.parse_tokens(&mut self.p.ar, toks, src)?;
         self.p
             .ar
             .sym_text
             .insert(id, SymText::Spelled(crate::compile::read::spelled(toks)));
-        Ok(Source::sym_expr(id, crate::program::Post::None))
+        Ok(id)
     }
 
     /// The objects `nodes` name, each a reference to it: an element
@@ -1840,6 +1962,17 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.refs[p.index()].prop.map(|rp| rp.name())
     }
 
+    /// The prop of this very element that `p` names whole
+    /// (`$(v.head)` on `v`).
+    pub(crate) fn own_prop_named(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
+        let plan = &self.p.ar.refs[p.index()];
+        let own = plan.hops == 0
+            && plan.entries.is_empty()
+            && plan.then.is_none()
+            && self.p.rd.static_target(&self.p.ar, self.t, p) == Some((self.t, self.e));
+        self.ref_prop_name(p).filter(|_| own)
+    }
+
     /// How a reference breaks its text when it names a text's
     /// `characters`, `words` or `list` whole, no index (#2988).
     pub(crate) fn ref_pieces(&self, p: RefId) -> Option<crate::program::text_ops::SplitBy> {
@@ -1858,6 +1991,60 @@ impl<'a> PlanCtx<'_, 'a> {
     /// case. None for any other reference.
     pub(crate) fn stand_in(&mut self, p: RefId) -> Option<RefId> {
         self.p.rd.stand_in_plan(&mut self.p.ar, self.t, p)
+    }
+
+    /// The one value the conditional reference `p` names bare shows, no
+    /// list, whichever case is shown (CHOICES-1.8).
+    pub(crate) fn value_shown(&mut self, p: RefId) -> Option<RefId> {
+        let q = self.p.rd.shown_by_choice(&mut self.p.ar, self.t, p)?;
+        self.is_one_argument(q).then_some(q)
+    }
+
+    /// The list the conditional reference `p` names bare shows, each case
+    /// holding one, all of a length; None for anything else.
+    pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
+        self.p.list_shown(self.t, p)
+    }
+
+    /// Whether reference `p`, given to a function, is one argument: an
+    /// entry, a value or a point, no list or collection (LISTS-1.7).
+    pub(crate) fn is_one_argument(&self, p: RefId) -> bool {
+        let rd = &self.p.rd;
+        let ar = &self.p.ar;
+        matches!(
+            rd.ref_value_kind(ar, self.t, p),
+            Some(k) if k != ValueKind::List
+        ) && !rd.names_a_list_value(ar, self.t, p)
+            && !rd.names_iterations(ar, self.t, p, false)
+            && !rd.names_a_collect(ar, self.t, p)
+    }
+
+    /// The items of the list of `<m>`s reference `p` names whole, each a
+    /// math (REFERENCES-2.2); None for anything else.
+    pub(crate) fn maths_shown_by_items(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        use crate::components::types::StandsIn;
+        let items = self.p.item_refs(self.t, p)?;
+        let mut maths = Vec::with_capacity(items.len());
+        for q in items {
+            let ty = self.reference_type(q).ok()??;
+            let stands_in = ty.typing()?.stands_in?;
+            if !matches!(stands_in, StandsIn::Shows { prop: "math", .. }) {
+                return None;
+            }
+            maths.push(self.with_prop(q, "math").ok()?);
+        }
+        (!maths.is_empty()).then_some(maths)
+    }
+
+    /// Whether reference `p` reads what a conditional with no `<else>`
+    /// shows, missing while no case is.
+    pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].steps.iter().any(|s| {
+            matches!(s, Step::Iface(cid, _) if {
+                let def = self.p.rd.choice(*cid);
+                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+            })
+        })
     }
 
     /// The case the `<conditionalContent>` written at `node` in this
@@ -1988,6 +2175,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.target_through_one(self.t, p)
     }
 
+    /// Whether `p` names whole what holds several maths, one value here: a
+    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let [Step::Elem(x)] = r.steps[..] else {
+            return false;
+        };
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && self
+                .p
+                .rd
+                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
+    }
+
+    /// Reference `p` to a select of one whose pick is one list written
+    /// whole, as that list; None for any other.
+    pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
+        self.p.one_pick_whole(self.t, p)
+    }
+
     /// How a point is constrained to what `p` names: its type's
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
@@ -2014,13 +2222,23 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(declared);
         };
         // Decided by what the element is (ADR 0087), from its record.
-        let (rt, re) = self
-            .p
-            .rd
-            .static_target(&self.p.ar, self.t, p)
+        let (_, record) = self
+            .target_record(p)?
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
-        let record = self.p.parsed.record(rt, re)?;
         (decide.0)(self, &record)
+    }
+
+    /// The type and the record of the element `p` names, None where it
+    /// names none by its names alone.
+    pub(crate) fn target_record(
+        &mut self,
+        p: RefId,
+    ) -> Result<Option<(ComponentType, record::Record)>> {
+        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return Ok(None);
+        };
+        let ty = self.p.rd.referent_row(rt, re).component_type;
+        Ok(Some((ty, self.p.parsed.record(rt, re)?)))
     }
 
     /// Math text as tokens, `$ref`s as cell leaves, and where its text came
@@ -2037,6 +2255,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// numeric, else symbolic.
     pub(crate) fn plan_expr(&mut self, id: ExprId) -> Source {
         self.p.rd.plan_from_expr(&self.p.ar, id)
+    }
+
+    /// `source`, planned of the text `id`: a number written as more than a
+    /// decimal, `1/3`, has its exact number beside it (ADR 0141).
+    pub(crate) fn exact_entry(&mut self, source: Source, id: ExprId) -> Source {
+        match self.source_text(&Source::math(id)) {
+            Some(text) => self.p.rd.exact_text(&mut self.p.ar, source, &text),
+            None => source,
+        }
     }
 
     /// Whether math text `id` has no free symbols, so the build lowers it
@@ -2378,13 +2605,16 @@ impl<'a> PlanCtx<'_, 'a> {
             return self.with_prop(p, "text").ok();
         }
         // Its `text` is made only where read (ADR 0127): else its value.
-        if ty
-            .prop_index("text")
-            .is_some_and(|i| crate::compile::unread_derived(&ty.prop_defs()[i]))
+        let shown = shown_text(ty)?;
+        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
+            && crate::compile::unread_derived(&ty.prop_defs()[i])
         {
             return None;
         }
-        self.with_prop(p, "text").ok()
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(shown);
+        plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -2480,6 +2710,22 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let rd = &self.p.rd;
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// Whether the brackets in the element's own text, or in that of its
+    /// attribute `name`, don't balance, so they are ignored: a piece they
+    /// leave unreadable is a blank, with nothing more said than the lint
+    /// does (LISTS-1.6, #4691).
+    pub(crate) fn brackets_ignored(&self, name: Option<&str>) -> bool {
+        use crate::components::values::list::brackets_ignored;
+        let node = self.node();
+        let d = self.p.rd.dast;
+        match name {
+            Some(name) => self
+                .written_attr_nodes(name)
+                .is_some_and(|nodes| brackets_ignored(d, &nodes)),
+            None => node != NodeId::NONE && brackets_ignored(d, d.children(node)),
+        }
     }
 
     /// Whether attribute `name`, which takes a number, is written as
@@ -2712,15 +2958,20 @@ impl<'a> PlanCtx<'_, 'a> {
             c.ar.arena.push(Expr::Sub(lhs, rhs))
         };
         let diff = c.inline_symbolic_maths(t, e, diff)?;
-        Ok(
-            super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy).map(|[a, b, k]| {
-                [
-                    c.rd.plan_from_expr(&c.ar, a),
-                    c.rd.plan_from_expr(&c.ar, b),
-                    c.rd.plan_from_expr(&c.ar, k),
-                ]
-            }),
-        )
+        let Some([a, b, k]) = super::expr::linear_coeffs(&mut c.ar.arena, diff, vx, vy) else {
+            return Ok(None);
+        };
+        // One written with neither variable left (`1 = 2`, `x = x`) holds
+        // nowhere or everywhere: no line (DIAGNOSTICS-2.2, #4164).
+        let zero = |id| super::display::constant_expr(&c.ar.arena, id) == Some(0.0);
+        if zero(a) && zero(b) {
+            return Ok(None);
+        }
+        Ok(Some([
+            c.rd.plan_from_expr(&c.ar, a),
+            c.rd.plan_from_expr(&c.ar, b),
+            c.rd.plan_from_expr(&c.ar, k),
+        ]))
     }
 
     /// An equation whose math text is one reference and nothing else
@@ -2904,6 +3155,11 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.point_entries(self.t, self.e, pieces, max)
     }
 
+    /// Whether `p` names whole a list of points whose count is a cell.
+    pub(crate) fn names_live_points(&self, p: RefId) -> bool {
+        self.p.rd.names_live_points(&self.p.ar, self.t, p)
+    }
+
     /// Record which of the element's `n` entries, from its children
     /// `pieces`, are its element children as they stand, each its own
     /// row (ADR 0041, decision 4): a value list's, whose entries are its
@@ -2918,6 +3174,27 @@ impl<'a> PlanCtx<'_, 'a> {
 
     pub(crate) fn element_rows(&mut self, pieces: &[ListPiece], n: usize, wide: bool) {
         self.p.element_rows(self.t, self.e, pieces, n, wide);
+    }
+
+    /// Record the operands of a list that orders them itself, whose
+    /// display settings the rows that show them take (#3857).
+    pub(crate) fn operand_rows(&mut self, operands: impl Iterator<Item = Option<RefId>>) {
+        let rows = (0..).zip(operands);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, p)| p.map(|p| (k, EntryOf::Operand(p))))
+            .collect();
+    }
+
+    /// Record what each of a list's `pieces` names, whose display settings
+    /// the entries it gives take (#4658).
+    pub(crate) fn piece_rows(&mut self, pieces: &[ListPiece]) {
+        let rows = (0..).zip(pieces);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, piece)| match piece {
+                ListPiece::Reference(p) | ListPiece::Element(p) => Some((k, EntryOf::Piece(*p))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            })
+            .collect();
     }
 
     /// A list of components' rows: its children as they stand, the
@@ -2948,6 +3225,25 @@ impl<'a> PlanCtx<'_, 'a> {
     /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
     pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
         self.p.names_group_of_several(self.t, p)
+    }
+
+    /// How many components the `<group>` of several reference `p` names,
+    /// or each iteration of the repeat it names is, holds, and the tag of the first; None for anything else.
+    pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
+        self.p.held_by_group(self.t, p)
+    }
+
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
+    /// Whether reference `p` names a repeat whose iterations each hold a
+    /// component and text beside it, of which a reader of values would
+    /// leave the text out.
+    pub(crate) fn repeats_with_text(&self, p: RefId) -> bool {
+        self.p.repeats_with_text(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -3042,7 +3338,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// alone (no prop, no entry), as the records tell, or by a path
     /// through a repeat's iteration to an element of it (`$r[2].eq`), as
     /// outlining made it: None for any other reference.
-    fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
+    pub(crate) fn ref_elem_type(&self, p: RefId) -> Option<ComponentType> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
@@ -3103,6 +3399,32 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
+    /// The plain text element child `p`, one the element holds itself,
+    /// writes as its content (`<number>1</number>` in a `<tally>`),
+    /// trimmed, for a tag that writes nothing else: None for a reference to
+    /// an element elsewhere, or content that is no text alone. Beside it,
+    /// whether it is a `<text>`, whose text is as written.
+    pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
+        let row = self.ref_written_row(p)?;
+        let d = self.p.rd.dast;
+        let node = row.node;
+        let own = self.node();
+        if own == NodeId::NONE
+            || !d.children(own).contains(&node)
+            || !matches!(d.str(node), "number" | "math" | "text")
+            || d.attrs(node).next().is_some()
+        {
+            return None;
+        }
+        let kids = d.children(node);
+        kids.iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .map(|text| (d.str(node) == "text", text))
+    }
+
     /// Whether the element reference `p` names by a path of names alone
     /// writes one number as its content, references in it or not (`2$a`):
     /// no tuple (`(2$n+1, 1)`, `$n(3,4)`), no free symbol (`y + x`), nothing
@@ -3117,100 +3439,47 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        self.content_one_number(rt, scope, row.node, numbers, 8)
+        self.p
+            .rd
+            .content_one_number(rt, scope, row.node, numbers, 8)
     }
 
-    /// [`ref_content_one_number`](Self::ref_content_one_number) of the
-    /// `<math>` written at `node`, element `scope` of template `rt`, at most
-    /// `depth` references deep.
-    fn content_one_number(
-        &self,
-        rt: TemplateId,
-        scope: ElemId,
-        node: NodeId,
-        numbers: Numbers,
-        depth: u32,
-    ) -> bool {
-        let rd = &self.p.rd;
-        let d = rd.dast;
-        if node == NodeId::NONE || depth == 0 {
-            return false;
+    /// The `<math>` reference `p` names, as math, where the build lowers it
+    /// to numbers (ADR 0005): as written (math.content), its value written
+    /// by a request, run back through its formula (INTERACTION-1.3). One
+    /// that is a number written takes a math that is no number too, as a
+    /// symbolic number (ADR 0139, amended). None for any other referent.
+    pub(crate) fn lowered_math(&mut self, p: RefId) -> Option<Source> {
+        if self.ref_written_tag(p) != Some("math") {
+            return None;
         }
-        // Its value is what it extends or copies, whatever it writes.
-        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
-            return false;
+        let symbolic = self.ref_content_one_number(p, Numbers::Literal);
+        if !symbolic && !self.ref_content_one_number(p, Numbers::Lowered) {
+            return None;
         }
-        self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
+        let whole = |p| Arg::Ref(p, crate::compile::ir::Sel::Whole);
+        let ty = self.ref_elem_type(p)?;
+        // `written` is private, no name an author's reference resolves.
+        let mut cell = |name: &str| {
+            let at = ty.prop_defs().iter().position(|d| d.name == name)?;
+            let mut plan = self.p.ar.refs[p.index()].clone();
+            plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+            Some(self.p.ar.push_ref(plan))
+        };
+        let (written, expr) = (cell("written")?, cell("expr")?);
+        Some(Source::op(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic }),
+            vec![whole(p), whole(written), whole(expr)],
+        ))
     }
 
     /// Whether the element's own content `nodes` is one number, as
     /// [`ref_content_one_number`](Self::ref_content_one_number) says of a
     /// `<math>`'s: a `<mathInput>2$n+1</mathInput>`'s formula.
     pub(crate) fn own_one_number(&self, nodes: &[NodeId], numbers: Numbers) -> bool {
-        self.nodes_one_number(self.t, self.scope_for(nodes), nodes, numbers, 8)
-    }
-
-    /// [`content_one_number`](Self::content_one_number) of content `nodes`,
-    /// its names looked up from `scope`.
-    fn nodes_one_number(
-        &self,
-        rt: TemplateId,
-        scope: ElemId,
-        nodes: &[NodeId],
-        numbers: Numbers,
-        depth: u32,
-    ) -> bool {
-        use crate::compile::expr::{Token, named_constant};
-        let rd = &self.p.rd;
-        let d = rd.dast;
-        let Ok(mt) = self.math_text(nodes) else {
-            return false;
-        };
-        // What a reference in it names.
-        let names_ok = |m: NodeId| {
-            if d.kind(m) != NodeKind::Macro {
-                return false;
-            }
-            let names = d.macro_path(m);
-            let Some(&first) = names.first() else {
-                return false;
-            };
-            let Ok(Some((hops, e))) = rd.lookup(rt, scope, first) else {
-                return false;
-            };
-            let t = rd.template_up(rt, hops);
-            let row = rd.referent_row(t, e);
-            let ty = row.component_type;
-            match numbers {
-                Numbers::Literal => false,
-                // An input's value is the expression entered: a math, not a
-                // number.
-                Numbers::Exact => !ty.def().flags.worked,
-                // A number, or a math the build lowers in its turn.
-                Numbers::Lowered => {
-                    names.len() == 1
-                        && (crate::components::PropType::Is(ty).value_kind()
-                            == Some(crate::compile::api::ValueKind::Number)
-                            || (d.str(row.node) == "math"
-                                && self.content_one_number(t, e, row.node, numbers, depth - 1)))
-                }
-            }
-        };
-        if !mt.macros.iter().all(|&m| names_ok(m)) {
-            return false;
-        }
-        let toks = mt.tokens().to_vec();
-        // Nothing written is the blank, no number, and so is a formula
-        // holding one (`2+()`): that shows its formula, not a number.
-        !toks.is_empty()
-            && !crate::compile::ir::expr::holds_blank(&toks)
-            && toks.iter().enumerate().all(|(i, t)| match t {
-                Token::Comma | Token::Opaque(_) | Token::Open(_) | Token::Close(_) => false,
-                Token::Ident(name) => {
-                    named_constant(name).is_some() || toks.get(i + 1) == Some(&Token::LParen)
-                }
-                _ => true,
-            })
+        self.p
+            .rd
+            .nodes_one_number(self.t, self.scope_for(nodes), nodes, numbers, 8)
     }
 
     /// Whether the `<conditionalContent>` reference `p` names by a path of
@@ -3561,6 +3830,7 @@ impl<'a> PlanCtx<'_, 'a> {
                             number: false,
                             hide: false,
                             entry_hide: Some(EntryHide::Own),
+                            words: None,
                         });
                         self.p.ar.push_ref(one)
                     })
@@ -3764,6 +4034,74 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// How many items the element reads of each collection whose count only
+    /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
+    /// (`LiveNeeds`), up to what an operator reads.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    pub(crate) fn live_cap(&self) -> usize {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
+        self.p
+            .host
+            .live_needs
+            .get(&self.node())
+            .map_or(MAX_LIVE_ITEMS, |&n| {
+                usize::try_from(n)
+                    .unwrap_or(usize::MAX)
+                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+            })
+    }
+
+    /// How many items the repeat `p` names whole makes, where the DoenetML
+    /// fixes it.
+    pub(crate) fn written_items(&self, p: RefId) -> Option<usize> {
+        self.p.written_items(self.t, p, &mut Vec::new(), false)
+    }
+
+    /// The capped list `p` names whole, one [`Self::capped_items`] reads: a
+    /// list of a live length (ADR 0129), or a named sequence of one
+    /// (`$ci.selectedValues`, a bare `$ci` that selects several, #3691).
+    pub(crate) fn names_capped(&mut self, p: RefId) -> Option<NamesCapped> {
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            return Some(NamesCapped {
+                sequence: true,
+                entries: seq.entries,
+                several: seq.several,
+                in_cases: false,
+            });
+        }
+        if self.ref_prop_name(p).is_some() {
+            return None;
+        }
+        let in_cases = self.names_in_cases(p);
+        if in_cases {
+            self.named_type(p)?.live_len()?;
+        } else {
+            self.reference_type(p).ok().flatten()?.live_len()?;
+        }
+        Some(NamesCapped {
+            sequence: false,
+            entries: None,
+            several: false,
+            in_cases,
+        })
+    }
+
+    /// Whether `p` names whole what every branch of a choice declares, by
+    /// that name (`$cc.x`).
+    fn names_in_cases(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
+                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+    }
+
+    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    fn named_type(&self, p: RefId) -> Option<ComponentType> {
+        (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
+    }
+
     /// The capped list `p` names whole by a path of names alone (a
     /// selection of a computed count, a list operator over a collection
     /// whose count is a cell; ADR 0129, amended): a reference to its live
@@ -3771,11 +4109,38 @@ impl<'a> PlanCtx<'_, 'a> {
     /// missing value past its end. None for anything else.
     pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
+        // One every branch of a choice declares is what stands for them, by
+        // the name (ADR 0143).
+        if self.names_in_cases(p) {
+            let ty = self.named_type(p)?;
+            let mut count = r.clone();
+            count.prop = Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.live_len()?)),
+            ));
+            let count = self.p.ar.push_ref(count);
+            let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+            return Some((count, items));
+        }
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
         if let Some(found) = self.iterates_items(p, cap) {
             return Some(found);
+        }
+        if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
+            // More than are read is refused where it is one value.
+            if cap > 0 && seq.entries.is_some_and(|n| n > cap) {
+                return None;
+            }
+            let mut whole = self.p.ar.refs[p.index()].clone();
+            let mut count = whole.clone();
+            (whole.prop, count.prop) = (Some(seq.prop), Some(seq.live));
+            let (whole, count) = (self.p.ar.push_ref(whole), self.p.ar.push_ref(count));
+            let items = (1..=cap)
+                .map(|k| self.p.entry_ref(self.t, whole, k))
+                .collect();
+            return Some((count, items));
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
@@ -3799,11 +4164,12 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans `p` names whole by a path of
-    /// names alone, as a capped list's items (#3847): a reference to how
-    /// many it gathers, one to each of its first `cap` (`$c[k]`), the
-    /// missing value past its end, and one to each one's `hide`. None for
-    /// anything else.
+    /// The `<collect>` of texts or booleans, or the repeat or sequence of
+    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// items (#3847): a reference to how many it holds; one to each of its
+    /// first `cap` (`$c[k]`), the missing value past its end, or to as many
+    /// as the DoenetML writes, up to what a join reads; and one to each
+    /// one's `hide`, where it has one. None for anything else.
     #[allow(clippy::type_complexity)]
     pub(crate) fn collect_value_items(
         &mut self,
@@ -3821,8 +4187,10 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
-        let Body::Collect { component_type } = self.p.rd.referent_row(rt, x).body else {
-            return None;
+        let component_type = match self.p.rd.referent_row(rt, x).body {
+            Body::Collect { component_type } => component_type,
+            Body::Repeat { .. } => return self.repeat_value_items(p, cap),
+            _ => return None,
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
@@ -3844,6 +4212,48 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.p.ar.push_ref(plan)
             })
             .collect();
+        Some((count, items, hides))
+    }
+
+    /// [`Self::collect_value_items`] of a repeat or a sequence `p` whose
+    /// iterations are each one value.
+    #[allow(clippy::type_complexity)]
+    fn repeat_value_items(
+        &mut self,
+        p: RefId,
+        cap: usize,
+    ) -> Option<(RefId, Vec<RefId>, Vec<RefId>)> {
+        let count = self.items_count(p)?;
+        let n = self
+            .written_items(p)
+            .filter(|&n| n < crate::limits::MAX_VEC_IN)
+            .unwrap_or(cap);
+        let first = self.item_ref(p, 1)?;
+        if !matches!(
+            self.entry_kind(&ListEntry::Ref(first)),
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
+        ) {
+            return None;
+        }
+        let items = (1..=n)
+            .map(|k| self.item_ref(p, k))
+            .collect::<Option<Vec<_>>>()?;
+        // The component of each iteration, read for its `hide`.
+        let hides = match self.p.first_repeat_objects(self.t, p, n) {
+            Some((ty, refs)) => ty
+                .resolve_prop("hide")
+                .map(|hide| {
+                    refs.into_iter()
+                        .map(|q| {
+                            let mut plan = self.p.ar.refs[q.index()].clone();
+                            plan.prop = Some(RefProp::of(ty, hide));
+                            self.p.ar.push_ref(plan)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default(),
+            None => Vec::new(),
+        };
         Some((count, items, hides))
     }
 
@@ -4099,6 +4509,27 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.static_entries(self.t, p)
     }
 
+    /// How many points the list of points reference `p` names whole has, a
+    /// shape's (`$pg.vertices`) among them, as many as the source counts.
+    pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
+        self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many points the list of points `p` names whole
+    /// has, by the prop that says (`$pg.numVertices`).
+    pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let whole = match r.prop {
+            None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
+            Some(rp) => rp == RefProp::of(ty, PropSel::At(PropAt::List)),
+        };
+        if !whole || !r.entries.is_empty() || !ty.lists_points() {
+            return None;
+        }
+        self.ref_prop(p, ty.list_len_prop()?)
+    }
+
     /// Whether reference `p` names a combined prop read as a list of its
     /// parts (a point's `xs`, #2989), with no index after it.
     pub(crate) fn ref_list_parts(&self, p: RefId) -> bool {
@@ -4151,6 +4582,52 @@ impl<'a> PlanCtx<'_, 'a> {
             ),
             Splice::Value | Splice::Nothing => None,
         }
+    }
+
+    /// Whether reference `p` names whole a point or a vector the DoenetML
+    /// gives three coordinates (#2989).
+    pub(crate) fn names_three(&mut self, p: RefId) -> bool {
+        self.p.rd.names_three(&mut self.p.ar, self.t, p, 0)
+    }
+
+    /// The third coordinate and the count of coordinates of the point `p`
+    /// names, where that count is a value's: an entry of a list over a
+    /// value (#2989). None for any other.
+    pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[Source; 2]>> {
+        let (rd, ar) = (&self.p.rd, &mut self.p.ar);
+        if let Some(vertex) = rd.live_vertex(ar, self.t, p, 0) {
+            return Ok(Some(vertex.map(Source::reference)));
+        }
+        if !rd.names_live_entry(ar, self.t, p, 0) {
+            return Ok(None);
+        }
+        // A math's third entry, and how many it has: a point that is no
+        // more than a math reads the math, so its count is its shape's.
+        // An entry of a list has its own props, below.
+        let math = self.p.point_math(self.t, p);
+        let (rd, ar) = (&self.p.rd, &mut self.p.ar);
+        let math = math.filter(|q| ar.refs[q.index()].prop.is_none());
+        let math = math.unwrap_or(p);
+        if rd.names_live_math(ar, self.t, math) {
+            return Ok(Some([Source::coord(math, 2), Source::dims(math)]));
+        }
+        Ok(Some([
+            Source::reference(rd.plan_with_prop(ar, self.t, p, "z")?),
+            Source::reference(rd.plan_with_prop(ar, self.t, p, "numDimensions")?),
+        ]))
+    }
+
+    /// Whether `p` names one math whose value may be a point of any number
+    /// of coordinates (#2989).
+    pub(crate) fn names_live_math(&self, p: RefId) -> bool {
+        self.p.rd.names_live_math(&self.p.ar, self.t, p)
+    }
+
+    /// The point or the points `p` names whole of a shape whose dimension
+    /// is a value's points', as math, a reference each (ADR 0137).
+    pub(crate) fn live_shape_points(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        let n = self.static_points(p).unwrap_or(1);
+        self.p.rd.live_shape_points(&mut self.p.ar, self.t, p, n)
     }
 
     /// The count of coordinates of the element of type `ty` that reference
@@ -4454,8 +4931,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (LISTS-1.7, #4458). None for anything else.
     pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
         let rd = &self.p.rd;
-        rd.names_a_list_value(&self.p.ar, self.t, p)
-            .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
+        let ar = &self.p.ar;
+        // A list property (a cobweb's `correctVertices`), and a repeat,
+        // are lists too.
+        (rd.names_a_list_value(ar, self.t, p)
+            || rd.names_iterations(ar, self.t, p, false)
+            || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
+        .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
+    }
+
+    /// Whether reference `p` names nothing, as an item in error does.
+    pub(crate) fn is_nothing(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].names_nothing()
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.
@@ -4688,7 +5175,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => {
                 Some(crate::sym::engine::number_text(*v))
             }
-            Source::Flow(Flow::Math(id)) => match self.p.ar.sym_text.get(id)? {
+            Source::Flow(Flow::Math(id) | Flow::Symbol(id)) => match self.p.ar.sym_text.get(id)? {
                 text @ SymText::Nodes {
                     plans, opts: None, ..
                 } if plans.is_empty() => Some(text.spell(self.p.rd.dast)),
@@ -4707,7 +5194,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let ar = &mut self.p.ar;
         Some(match source {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => ar.arena.push(Expr::Num(*v)),
-            Source::Flow(Flow::Math(id)) => *id,
+            Source::Flow(Flow::Math(id) | Flow::Symbol(id)) => *id,
             Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => {
                 let id = ar.arena.push(Expr::Cell(*p));
                 ar.sym_text.insert(id, SymText::Leaf(*p));
@@ -4728,6 +5215,20 @@ impl<'a> PlanCtx<'_, 'a> {
             Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
             _ => false,
         }
+    }
+
+    /// Whether math `id` is an expression around a reference that names
+    /// nothing (a type mix's, #4315), a blank it shows in its place.
+    pub(crate) fn around_nothing(&self, id: ExprId) -> bool {
+        let arena = &self.p.ar.arena;
+        if matches!(arena.get(id), Expr::Cell(_)) {
+            return false;
+        }
+        let mut leaves = Vec::new();
+        arena.cell_leaves(id, &mut leaves);
+        leaves
+            .iter()
+            .any(|p| self.p.ar.refs[p.index()].names_nothing())
     }
 
     /// What math `id` is as written, for `valueOnBlank` (VALUES-2.5): a
@@ -4920,12 +5421,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        let mut n = 0;
+        self.child_count_of(self.e)
+    }
+
+    /// The most components a `held_by` among the element's children
+    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
+    /// children, or of such a one's, is one it can't count
+    /// ([`Self::child_count`]) or a reference.
+    pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
+        let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
             match c {
                 Child::Text(_) => {}
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty == held_by {
+                        most = most.max(self.child_count_of(k)?);
+                    } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(most)
+    }
+
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, e, k).component_type;
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }
@@ -5716,7 +6245,7 @@ pub(crate) struct Correctness {
 
 /// The LaTeX of the math in port `math`, written as a math with no
 /// display settings writes it.
-fn math_latex(math: Port) -> Source {
+pub(crate) fn math_latex(math: Port) -> Source {
     let mut args = vec![Arg::Own(math), Arg::Own(math)];
     args.extend(std::iter::repeat_n(Arg::Const(f64::NAN), 6));
     Source::op(
@@ -5724,6 +6253,7 @@ fn math_latex(math: Port) -> Source {
             latex: true,
             number: false,
             rounded: false,
+            plain: false,
         }),
         args,
     )
@@ -5780,4 +6310,16 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
         || text
             .split(|ch: char| !ch.is_alphanumeric())
             .any(|w| matches!(w, "and" | "or" | "not"))
+}
+
+/// The prop holding what a text of a value of type `ty` shows: its `text`,
+/// or a math input's private `shownText`, its scripts in Unicode where its
+/// `text` writes them with `_` and `^` (#3603).
+fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+    use crate::compile::ir::RefProp;
+    use crate::components::{PropAt, PropSel};
+    match ty.prop_index("shownText") {
+        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
+        None => RefProp::named(ty, "text"),
+    }
 }

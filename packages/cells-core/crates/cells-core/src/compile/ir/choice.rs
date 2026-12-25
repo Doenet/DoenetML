@@ -36,6 +36,9 @@ pub(crate) struct ChoiceDef {
     /// is a literal; every build reads the number the check found
     /// ([`Plans::num_to_select`], ADR 0037).
     pub(crate) num_to_select: Option<u32>,
+    /// The `numToSelect` it picks by, its own or the one it takes from the
+    /// select it is made from; None when no one wrote it.
+    pub(crate) count_at: Option<AttrId>,
     pub(crate) with_replacement: bool,
     pub(crate) weights: Vec<f64>,
     /// Load-time: each option's `selectForVariants`, lower case, the

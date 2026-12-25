@@ -569,6 +569,29 @@ export function isDiagnosticCode(code: string): code is DiagnosticCode {
 }
 
 /**
+ * Codes the cells core sends for a situation their catalog entry doesn't
+ * describe (#4042): a diagnostic with one of these shows the core's own
+ * `message` in every language, as one whose args leave a placeholder of
+ * its entry empty does, since the entry, translated, would say what isn't
+ * so. Each keeps its code; its entry is to choose the sentence for the
+ * cells situation by an arg, today's sentence the default (#4800), and it
+ * comes off this list when the core sends that arg.
+ */
+export const CORE_MESSAGE_ONLY_CODES: ReadonlySet<DiagnosticCode> =
+    new Set<DiagnosticCode>([
+        // A reference to a group or a list of several components, where one
+        // value is read; the entry is about a number read as a boolean.
+        "doenet-w0203",
+        // An input in an answer with a label of its own, which the answer's
+        // label doesn't show over; the entry is about an answer of several
+        // inputs, which its label labels none of.
+        "doenet-w0209",
+        // A write to a target that can never take one, a fixed list among
+        // them; the entry names only entries computed from other values.
+        "doenet-w0223",
+    ]);
+
+/**
  * A list argument, joined by `Intl.ListFormat` at format time rather than by
  * the code that produced it.
  *
@@ -754,4 +777,49 @@ export function formatEnglishDiagnostic(
     const key = DIAGNOSTIC_CODES[code];
     enTranslator ??= createTranslator([], {});
     return enTranslator(key, lowerArgs(args, DEFAULT_LOCALE), code);
+}
+
+/**
+ * The English translator {@link missingDiagnosticArgs} formats with, and the
+ * variables it last found missing: Fluent reports each it can't find, in a
+ * message's text, its selectors and the terms it references, through
+ * `onError`.
+ */
+let checkingTranslator: Translator | undefined;
+let unknownVariables: string[] = [];
+
+/**
+ * The variables a code's English entry reads that `args` doesn't supply, in
+ * its text, its selectors (`{ $hasSuggestion -> … }`, which fall to their
+ * default branch without one) and the terms it references; empty when the
+ * args fill it all, or the code is no registry code. A diagnostic whose
+ * args leave one empty is shown by its core's `message` in every language
+ * (#4042): the entry, translated, would say less than the message, or show
+ * its blanks. Every locale's entry reads the variables the English one does.
+ */
+export function missingDiagnosticArgs(
+    code: string,
+    args?: DiagnosticArgs | null,
+): string[] {
+    if (!isDiagnosticCode(code)) {
+        return [];
+    }
+    checkingTranslator ??= createTranslator(
+        [],
+        {},
+        {
+            useIsolating: false,
+            onError: (error) => {
+                const unknown = /Unknown variable: \$(\w+)/.exec(String(error));
+                if (unknown) unknownVariables.push(unknown[1]);
+            },
+        },
+    );
+    unknownVariables = [];
+    checkingTranslator(
+        DIAGNOSTIC_CODES[code],
+        lowerArgs(args, DEFAULT_LOCALE),
+        code,
+    );
+    return [...new Set(unknownVariables)].sort();
 }

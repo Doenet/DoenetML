@@ -642,3 +642,498 @@ fn a_blank_point_is_nothing_to_a_vector_that_does_not_use_it() {
         assert_eq!(text(&doc, "p"), shown, "{vector}");
     }
 }
+
+/// A shape whose points are references to points of three coordinates is in
+/// space as if they were written in it (#2989, ADR 0137).
+#[test]
+fn a_shape_keeps_every_coordinate_of_a_point_named_in_it() {
+    let points = r#"<point name="F">(5,6,7)</point><point name="E" extend="$F"/>
+<point name="C">$F</point><point name="Z" x="1" y="2" z="3"/><point name="T">(1,1)</point>
+<list name="l" type="point">(1,2) (4,5,6) $F</list>"#;
+    let shown = |attrs: &str, read: &str| {
+        let src = format!("{points}<graph>{attrs}</graph><p name=\"p\">{read}</p>");
+        common::text(&load(&src).unwrap(), "p")
+    };
+    let read = "$g.numDimensions $g.vertices[1][3] $g.vertices[2][3]";
+    for (vertices, expected) in [
+        ("$F (1,2,3)", "3 7 3"),
+        ("$E $C", "3 7 7"),
+        ("$Z $T", "3 3 0"),
+        ("$l[2] $l[3]", "3 6 7"),
+        ("$T (1,2)", "2 ＿ ＿"),
+    ] {
+        for tag in ["polyline", "polygon", "triangle"] {
+            let shape = format!(r#"<{tag} name="g" vertices="{vertices}"/>"#);
+            assert_eq!(shown(&shape, read), expected, "{tag} {vertices}");
+        }
+    }
+    let read = "$g.numDimensions $g.endpoints[1][3] $g.endpoints[2][3]";
+    for (attrs, expected) in [
+        (r#"endpoints="$F $Z""#, "3 7 3"),
+        (r#"endpoints="$F" midpoint="$Z""#, "3 7 -1"),
+        (r#"endpoints="$T" midpoint="$Z""#, "3 0 6"),
+    ] {
+        let shape = format!(r#"<lineSegment name="g" {attrs}/>"#);
+        assert_eq!(shown(&shape, read), expected, "{attrs}");
+    }
+}
+
+/// A shape in the plane reads the first two coordinates of a point of
+/// three, written or named by a reference, with a warning at the attribute
+/// that names the point (#2989, #4072): never silently.
+#[test]
+fn a_shape_in_the_plane_warns_of_a_third_coordinate_it_drops() {
+    for (tag, attr, before, read, expected) in [
+        ("circle", "through", "(1,2)", "center", "(3, 4)"),
+        ("circle", "center", "", "center", "(5, 6)"),
+        ("regularPolygon", "center", "", "center", "(5, 6)"),
+        (
+            "regularPolygon",
+            "vertices",
+            "(1,2)",
+            "vertices[2]",
+            "(5, 6)",
+        ),
+        ("rectangle", "vertices", "(1,2)", "vertices[3]", "(5, 6)"),
+        ("rectangle", "center", "", "center", "(5, 6)"),
+        ("parabola", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
+        ("parabola", "vertex", "", "vertex", "(5, 6)"),
+        ("angle", "through", "(1,2)", "vertex", "(5, 6)"),
+        ("curve", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
+    ] {
+        for point in ["(5,6,7)", "$F", "$E"] {
+            let src = format!(
+                r#"<point name="F">(5,6,7)</point><point name="E" extend="$F"/>
+<graph><{tag} name="s" {attr}="{before} {point}"/></graph><p name="p">$s.{read}</p>"#
+            );
+            let doc = load(&src).unwrap();
+            let dropped = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| d.code == "cells-dropped-coordinate")
+                .count();
+            assert_eq!(dropped, 1, "{src}");
+            if tag != "angle" {
+                assert_eq!(common::text(&doc, "p"), expected, "{src}");
+            }
+        }
+    }
+}
+
+/// A list of points that can't keep a point of three coordinates beside
+/// the others (one written as a component, or beside a pair holding a
+/// reference) warns that it drops the third (#2989).
+#[test]
+fn a_list_of_pairs_warns_of_a_third_coordinate_it_drops() {
+    let points = r#"<point name="F">(5,6,7)</point><number name="n">2</number>"#;
+    for (list, expected, warns) in [
+        (
+            r#"<list type="point"><point>(1,2,3)</point> (3,4)</list>"#,
+            "(1, 2), (3, 4)",
+            1,
+        ),
+        (
+            r#"<list type="point">$F ($n,2)</list>"#,
+            "(5, 6), (2, 2)",
+            1,
+        ),
+        (
+            r#"<list type="vector"><vector>(1,2,3)</vector></list>"#,
+            "(1, 2)",
+            1,
+        ),
+        (
+            r#"<list type="point"><point>(1,2)</point> (3,4)</list>"#,
+            "(1, 2), (3, 4)",
+            0,
+        ),
+        (
+            r#"<list type="point">$F (3,4)</list>"#,
+            "(5, 6, 7), (3, 4)",
+            0,
+        ),
+    ] {
+        let doc = load(&format!("{points}<p name=\"p\">{list}</p>")).unwrap();
+        assert_eq!(common::text(&doc, "p"), expected, "{list}");
+        let dropped = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-dropped-coordinate")
+            .count();
+        assert_eq!(dropped, warns, "{list}");
+    }
+}
+
+/// A `<regularPolygon>`'s vertices are points in a list, by content or by
+/// `extend`, typed or not (CORE-REQUESTS row 230); beside another point,
+/// where the count can't be followed, they are reported.
+#[test]
+fn a_regular_polygons_vertices_are_points_of_a_list() {
+    let polygon = r#"<graph decorative><regularPolygon name="s" numSides="4" vertices="(0,0) (3,1)"/></graph>"#;
+    for list in [
+        r#"<list name="l" type="point">$s.vertices</list>"#,
+        r#"<list name="l" type="point" extend="$s.vertices"/>"#,
+        r#"<list name="l" extend="$s.vertices"/>"#,
+        r#"<list name="l">$s.vertices</list>"#,
+    ] {
+        let doc = load(&format!(
+            "{polygon}<p name=\"p\">{list}</p><p name=\"q\">$l[2] $l.numItems</p>"
+        ))
+        .unwrap();
+        assert_eq!(
+            common::text(&doc, "p"),
+            "(0, 0), (3, 1), (2, 4), (-1, 3)",
+            "{list}"
+        );
+        assert_eq!(common::text(&doc, "q"), "(3, 1) 4", "{list}");
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    }
+    let reported = |ml: &str| {
+        !load(&format!("{polygon}{ml}"))
+            .unwrap()
+            .diagnostics()
+            .is_empty()
+    };
+    assert!(reported(
+        r#"<graph decorative><polygon vertices="$s.vertices (9,9)"/></graph>"#
+    ));
+    assert!(reported(r#"<list type="point">$s</list>"#));
+}
+
+/// A `<bestFitLine>`'s `data` is a list of its points (CORE-REQUESTS row
+/// 229), none with no data.
+#[test]
+fn a_best_fit_lines_data_is_a_list_of_points() {
+    let mut doc = load(
+        r#"<graph name="g" decorative><point name="A">(1,2)</point>
+            <bestFitLine name="l" data="$A (3,4)"/><list extend="$l.data"/></graph>
+        <bestFitLine name="none"/>
+        <p name="p"><list name="k" extend="$l.data"/>|$k.numItems|$l.data[2]|$l.data|$none.data</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let shown = |first: &str| format!("{first}, (3, 4)|2|(3, 4)|{first}, (3, 4)|");
+    assert_eq!(common::text(&doc, "p"), shown("(1, 2)"));
+    common::set(&mut doc, "A", "x", 0.0);
+    common::set(&mut doc, "A", "y", 5.0);
+    assert_eq!(common::text(&doc, "p"), shown("(0, 5)"));
+}
+
+/// A `<controlVectors>` reads `<vector>` elements, by any of what gives a
+/// displacement, and has its attributes as props where it is named
+/// (CORE-REQUESTS row 233); out of its place it is still reported.
+#[test]
+fn control_vectors_read_vectors_and_have_props_where_named() {
+    let curve = |inside: &str| {
+        format!(
+            r#"<number name="n">5</number><text name="way">None</text><graph decorative>
+            <curve name="c" through="(7,1) (1,7) (0,0)">{inside}</curve></graph>"#
+        )
+    };
+    let given = curve(
+        r#"<bezierControls>
+            <controlVectors name="a"><vector xs="$n 0"/></controlVectors>
+            <controlVectors name="b" direction="Both">
+              <vector displacement="(4,-2)"/><vector x="1" y="3"/></controlVectors>
+            <controlVectors name="d" direction="$way" pointNumber="3"/>
+        </bezierControls>"#,
+    );
+    let doc = load(&format!(
+        r#"{given}<p name="p">$c.controlVectors[1][1]|$c.controlVectors[2][1]|$c.controlVectors[2][2]</p>
+        <p name="q">$a.direction, $b.direction, $d.direction|$d.pointNumber</p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(5, 0)|(4, -2)|(1, 3)");
+    assert_eq!(common::text(&doc, "q"), "symmetric, both, none|3");
+    for bad in [
+        r#"<controlVectors name="v">(4,1)</controlVectors>"#,
+        r#"<bezierControls><controlVectors><vector xs="1 2 3"/></controlVectors></bezierControls>"#,
+        r#"<bezierControls><controlVectors><vector head="(1,2)"/></controlVectors></bezierControls>"#,
+    ] {
+        let doc = load(&curve(bad)).unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{bad}");
+    }
+}
+
+/// #2989: a shape's dimension follows a list input's points, one of two
+/// padded with a 0 beside one of three; a line's and a segment's slope is
+/// only in the plane.
+#[test]
+fn a_shape_of_a_list_inputs_points_has_their_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="li" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="pl" type="point">$li</list>
+        <graph name="g" decorative><polygon name="s" vertices="$pl[1] $pl[2] $pl[3]"/>
+            <line name="l" through="$pl[1] $pl[2]"/>
+            <lineSegment name="e" endpoints="$pl[1] $pl[2]"/></graph>
+        <p name="p">$s.vertices|$s.vertices[2]|$s.numDimensions</p>
+        <p name="q">$s.center|$l.points|$l.slope|$l.numDimensions</p>
+        <p name="r">$e.endpoints|$e.midpoint|$e.slope|$e.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = [
+        "(1, 2), (4, 5), (7, 0)|(4, 5)|2",
+        "(4, 2.33)|(1, 2), (4, 5)|1|2",
+        "(1, 2), (4, 5)|(2.5, 3.5)|1|2",
+    ];
+    let shown = |doc: &_| ["p", "q", "r"].map(|n| common::text(doc, n));
+    assert_eq!(shown(&doc), plane);
+    common::type_into(&mut doc, "li", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(
+        shown(&doc),
+        [
+            "(1, 2, 0), (4, 5, 6), (7, 0, 0)|(4, 5, 6)|3",
+            "(4, 2.33, 2)|(1, 2, 0), (4, 5, 6)|＿|3",
+            "(1, 2, 0), (4, 5, 6)|(2.5, 3.5, 3)|＿|3",
+        ]
+    );
+    common::type_into(&mut doc, "li", "(1,2), (4,5), (7,0)");
+    assert_eq!(shown(&doc), plane);
+}
+
+/// #4803: a point, the points and the center of a shape written in space
+/// have three coordinates in text and math; elsewhere one is refused.
+#[test]
+fn a_shape_in_space_shows_its_points_whole() {
+    let doc = load(
+        r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/>
+            <line name="l" through="(1,2,3) (4,5,6)"/></graph>
+        <p name="p">$s.vertices|$s.vertices[2]|$s.center|<math>$s.center</math>|$l.slope|$l.equation</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 3), (4, 5, 6), (7, 2, 0)|(4, 5, 6)|(4, 3, 3)|(4, 3, 3)|＿|＿"
+    );
+    let doc = load(
+        r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
+        <p><point extend="$s.vertices[2]"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("three dimensions whole")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A ray given points of three coordinates keeps them (ADR 0137), and two
+/// of different numbers of coordinates give it no value, with a warning.
+#[test]
+fn a_ray_in_space_keeps_its_third_coordinates() {
+    for (attrs, shows) in [
+        (
+            r#"endpoint="(1,2,3)" through="(4,5,7)""#,
+            "(1, 2, 3)|(4, 5, 7)|(3, 3, 4)|3|3",
+        ),
+        (
+            r#"endpoint="$A" direction="$v""#,
+            "(1, 2, 3)|(2, 3, 5)|(1, 1, 2)|3|3",
+        ),
+        (
+            r#"through="(1,2,3)" direction="(1,1,2)""#,
+            "(0, 1, 1)|(1, 2, 3)|(1, 1, 2)|3|1",
+        ),
+        (
+            r#"endpoint="(1,2)" through="(4,5)""#,
+            "(1, 2)|(4, 5)|(3, 3)|2|",
+        ),
+    ] {
+        let third = if shows.ends_with('|') {
+            ""
+        } else {
+            "$s.endpoint[3]"
+        };
+        let doc = load(&format!(
+            r#"<graph name="g" decorative><point name="A">(1,2,3)</point><vector name="v" displacement="(1,1,2)"/><ray name="s" {attrs}/></graph>
+            <p name="p">$s.endpoint|$s.through|$s.direction|$s.numDimensions|{third}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(common::text(&doc, "p"), shows, "{attrs}");
+    }
+    let doc = load(
+        r#"<graph name="g" decorative><ray name="s" endpoint="(1,2)" through="(4,5,7)"/></graph><p name="p">$s.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0006"));
+}
+
+/// A ray given a list input's points has their dimension, and no value
+/// while they disagree (ADR 0137).
+#[test]
+fn a_ray_of_a_list_inputs_points_has_their_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph name="g" decorative><ray name="s" endpoint="$l[1]" through="$l[2]"/></graph>
+        <p name="p">$s.endpoint|$s.through|$s.direction|$s.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = "(1, 2)|(4, 5)|(3, 3)|2";
+    assert_eq!(common::text(&doc, "p"), plane);
+    for (typed, shows) in [
+        ("(1,2,3), (4,5,7)", "(1, 2, 3)|(4, 5, 7)|(3, 3, 4)|3"),
+        ("(1,2,3), (4,5)", "＿|＿|＿|＿"),
+        ("(1,2), (4,5)", plane),
+    ] {
+        common::type_into(&mut doc, "n", typed);
+        assert_eq!(common::text(&doc, "p"), shows, "{typed}");
+    }
+}
+
+/// What is given a point of a shape whose dimension is a list input's has
+/// that point's third coordinate (ADR 0137), and warns of nothing.
+#[test]
+fn a_point_of_a_shape_of_a_list_inputs_points_has_its_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph name="g" decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="t" vertices="$s.vertices[1] $s.vertices[2] (1,1)"/>
+            <point name="Q">$s.vertices[2]</point><point name="E" extend="$s.center"/>
+            <vector name="v">$s.vertices[2]</vector>
+            <ray name="y" endpoint="$s.vertices[1]" through="$t.vertices[2]"/></graph>
+        <p name="p">$t.vertices|$Q|$Q.numDimensions|$E|$v.head|$y.direction</p>
+        <p name="q"><number>$Q.z+1</number></p>
+        <mathInput name="x" bindValueTo="$Q.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = "(1, 2), (4, 5), (1, 1)|(4, 5)|2|(4, 2.33)|(4, 5)|(3, 3)";
+    assert_eq!(common::text(&doc, "p"), plane);
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 0), (4, 5, 6), (1, 1, 0)|(4, 5, 6)|3|(4, 2.33, 2)|(4, 5, 6)|(3, 3, 6)"
+    );
+    assert_eq!(common::text(&doc, "q"), "7");
+    common::type_into(&mut doc, "n", "(1,2), (4,5), (7,0)");
+    assert_eq!(common::text(&doc, "p"), plane);
+    // A change of the point still reaches the list.
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5), (7, 0)");
+}
+
+/// A list of the points of a shape whose dimension is a value's, and what
+/// is given a plain input's value, show every coordinate it has; a change
+/// through them reaches the input once (#2989, ADR 0137, ADR 0026).
+#[test]
+fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <mathInput name="m" prefill="(4,5)"><label>Point</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="t" vertices="$s.vertices[2] (1,1)"/>
+            <polygon name="u" vertices="$m (1,2) (0,0)"/></graph>
+        <list name="k" extend="$s.vertices"/><list name="kt" type="point">$t.vertices (3,3)</list>
+        <list name="j" type="point">$m (7,8)</list>
+        <p name="p">$k[2]|$kt|$kt.numItems|$u.vertices|$j</p>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$kt[1].y"><label>y</label></mathInput>
+        <mathInput name="z" bindValueTo="$j[1].x"><label>z</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5)|(4, 5), (1, 1), (3, 3)|3|(4, 5), (1, 2), (0, 0)|(4, 5), (7, 8)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    common::type_into(&mut doc, "m", "(4,5,6)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(4, 5, 6)|(4, 5, 6), (1, 1, 0), (3, 3)|3|(4, 5, 6), (1, 2, 0), (0, 0, 0)|(4, 5, 6), (7, 8)"
+    );
+    for (input, to) in [("x", 9.0), ("y", 8.0), ("z", 7.0)] {
+        common::set(&mut doc, input, "value", to);
+    }
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 8, 6), (7, 0)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(9, 8, 6)|(9, 8, 6), (1, 1, 0), (3, 3)|3|(7, 5, 6), (1, 2, 0), (0, 0, 0)|(7, 5, 6), (7, 8)"
+    );
+}
+
+/// A repeat over a shape's points has an item for each, a point with the
+/// shape's coordinates, which writes back; a shape made from an item, or
+/// from a point of an iteration, has them too (#2989).
+#[test]
+fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="f" vertices="(3,4,1) (1,2) (5,0)"/>
+            <lineSegment name="g" endpoints="(3,4) (1,2)"/>
+            <repeat name="r" for="$s.vertices" valueName="v">
+                <polygon name="t" vertices="$v (0,0)"/></repeat>
+            <repeat name="c" for="1 2" valueName="i"><point name="A">($i,2,3)</point></repeat>
+            <polygon name="u" vertices="$c[1].A $c[2].A"/></graph>
+        <p name="p"><repeat for="$s.vertices" valueName="v">$v</repeat></p>
+        <p name="q"><repeat for="$f.vertices" valueName="v">$v</repeat></p>
+        <p name="e"><repeat for="$g.endpoints" valueName="v">$v</repeat></p>
+        <p name="w">$r[2].t.vertices|$u.vertices</p>
+        <repeat name="b" for="$g.endpoints" valueName="v"><point name="P">$v</point></repeat>
+        <mathInput name="x" bindValueTo="$b[2].P.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(1, 2), (4, 5), (7, 0)");
+    assert_eq!(common::text(&doc, "q"), "(3, 4, 1), (1, 2, 0), (5, 0, 0)");
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (1, 2)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5), (0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(common::text(&doc, "p"), "(1, 2, 0), (4, 5, 6), (7, 0, 0)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5, 6), (0, 0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
+}
+
+/// A reference that is a coordinate of a written point is no point: a
+/// shape with one keeps two dimensions.
+#[test]
+fn a_reference_inside_a_written_point_gives_no_dimension() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="7"><label>n</label></mathInput>
+        <graph decorative><polygon name="t" vertices="($n,2) (0,0)"/></graph>
+        <p name="p">$t.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(7, 2), (0, 0)");
+    common::type_into(&mut doc, "n", "9");
+    assert_eq!(common::text(&doc, "p"), "(9, 2), (0, 0)");
+}
+
+/// A change of one entry of a list reaches the input several entries read
+/// along that entry's path alone (ADR 0026, amended); a change that would
+/// reach it along two through one entry is refused.
+#[test]
+fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <mathInput name="a" prefill="1"><label>a</label></mathInput>
+        <list name="l" type="point">$n</list><math name="m">$a*$a</math>
+        <point name="A">$l[1]</point><point name="P">($m,$a)</point>
+        <list name="k">$A $l[2]</list><list name="q">$P $l[2]</list>
+        <mathInput name="x" bindValueTo="$k[2].x"><label>x</label></mathInput>
+        <mathInput name="y" bindValueTo="$q[1].x"><label>y</label></mathInput>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5)");
+    common::set_unchecked(&mut doc, "y", "value", 9.0);
+    assert_eq!(common::text(&doc, "a"), "1");
+}

@@ -179,15 +179,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // `excludeCombinations` and on letters or math (ADR 0079).
     let mut coprime = attrs.coprime;
     if coprime && kind != SeqKind::Number {
-        ctx.warn(
+        ctx.warn_at_attribute(
+            "coprime",
             "doenet-w0051",
             "coprime ignored since not selecting numbers",
+            &[],
         );
         coprime = false;
     } else if coprime && has_combos {
-        ctx.warn(
+        ctx.warn_at_attribute(
+            "coprime",
             "doenet-w0052",
             "coprime ignored since excludeCombinations specified",
+            &[],
         );
         coprime = false;
     }

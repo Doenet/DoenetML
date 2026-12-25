@@ -77,7 +77,12 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::of(own_type);
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
-            let hide = Source::constant(if by_iteration { 1.0 } else { 0.0 });
+            // Another is hidden as the one it follows is (INHERITANCE-2.4).
+            let hide = match self.referent_hide(t, e)? {
+                _ if by_iteration => Source::constant(1.0),
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            };
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
             wiring.set_public_sources(conditional_content::Props {
@@ -132,20 +137,24 @@ impl<'a> Planning<'a> {
             // referent.
             let made_again = self.rd.own_row(t, e).source != NodeId::NONE
                 && d.attr_peek(node, "numToSelect").is_none();
-            let num = match d.attr(node, "numToSelect") {
-                None if made_again && let Some(n) = self.rd.choice(cid).num_to_select => {
-                    Source::constant(f64::from(n))
-                }
-                Some(a) => {
-                    match self
-                        .rd
-                        .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
-                    {
-                        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
-                        num => num,
+            let (settled, taken) = {
+                let def = self.rd.choice(cid);
+                (def.num_to_select, def.count_at)
+            };
+            let num = match (d.attr(node, "numToSelect"), settled) {
+                (None, Some(n)) if made_again => Source::constant(f64::from(n)),
+                (own, _) => match own.or(taken.filter(|_| made_again)) {
+                    Some(a) => {
+                        match self
+                            .rd
+                            .plan_scalar(&mut self.ar, t, scope, d.attr_children(a))?
+                        {
+                            Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
+                            num => num,
+                        }
                     }
-                }
-                None => Source::constant(1.0),
+                    None => Source::constant(1.0),
+                },
             };
             let mut props = prop::select::Props {
                 hide,

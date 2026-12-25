@@ -41,6 +41,13 @@ component! {
 /// `annotations` reads its targets by (`Document::linked`).
 pub(crate) const REF: u16 = attr::r#ref.index() as u16;
 
+/// Whether attribute `name` of a component of type `ty` may name several
+/// components, each a link of its own: an annotation's `ref`, of which the
+/// renderer uses the first (CORE-REQUESTS row 238).
+pub(crate) fn links_several(ty: crate::components::ComponentType, name: &str) -> bool {
+    ty == crate::components::ComponentType::Annotation && name == "ref"
+}
+
 /// Its texts and its two settings, as written.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());

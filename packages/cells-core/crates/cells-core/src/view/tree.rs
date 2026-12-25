@@ -981,9 +981,9 @@ fn lead_props(r: &mut Reader<'_>, c: CompIdx, props: &mut Props) {
         };
         for child in doc.children(parent).collect::<Vec<_>>() {
             if let Child::Component(k) = child
-                && r.prop_cell(k, "hide").is_some()
+                && let Some(cell) = r.prop_cell(k, "hide")
             {
-                r.num(k, "hide");
+                r.follow(cell);
             }
         }
         at = parent;

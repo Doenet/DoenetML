@@ -480,11 +480,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is NaN, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4164"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -502,11 +497,6 @@ expectedFailures:
         reason: "the slope of an equation that is no line is NaN, not blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4164"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<line name=\"l\"'
 ```
 
 ```yaml case
@@ -957,12 +947,6 @@ name: a line written as an equation, outside a graph, shows it as written
 doenetML: <line>y = 2x - 4</line>
 expect:
     shows: "y = 2 x - 4"
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the equation is shown rearranged"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Drawing
@@ -1114,7 +1098,7 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
             - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
     cells:
-        ref: "#4210"
+        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the reference is blank"
         fails:
             - 'after the load: no info at "labelPosition=\"$ci\""'

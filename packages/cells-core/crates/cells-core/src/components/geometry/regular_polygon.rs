@@ -81,7 +81,7 @@ component! {
     // Its style overrides (ADR 0084), over its style's.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     attributes {
-        vertices: Points,
+        vertices: PlanarPoints,
         center: Point,
         numVertices: Scalar,
         numSides: Scalar,
@@ -165,7 +165,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attr::verticesDraggable,
         at.draggable,
     );
-    let center = attrs.center.map(PointAttr::point).transpose()?;
+    let center = super::in_plane(ctx, "center", attrs.center)?;
     let vertices = attrs.vertices;
     // The circumradius from the first size given.
     let circumradius = |wiring: &mut ElemWiring| -> Port {

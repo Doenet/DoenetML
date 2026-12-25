@@ -823,12 +823,6 @@ expectedFailures:
         fails:
             - 'no warning at "triggerWith=\"$a\""'
             - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
-    cells:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'no warning at "triggerWith=\"$a\""'
-            - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
 ```
 
 ```yaml case
@@ -870,14 +864,6 @@ steps:
           diagnostics: *w
 expectedFailures:
     js:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'after the load: no warning at "triggerWith=\"$a\""'
-            - 'after step 1 (click): no warning at "triggerWith=\"$a\""'
-            - 'after step 2 (setBoolean): no warning at "triggerWith=\"$a\""'
-            - 'after step 3 (click): no warning at "triggerWith=\"$a\""'
-    cells:
         ref: "#4114"
         reason: "the ignored triggers are silent: no warning"
         fails:
@@ -1712,10 +1698,9 @@ expectedFailures:
         fails:
             - 'no warning at "type=\"Text\""'
     cells:
-        ref: "#4099, #4567"
-        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank; and a type in another case is applied with no warning"
+        ref: "#4099"
+        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank"
         fails:
-            - 'no warning at "type=\"Text\""'
             - "after step 2 (click): shows"
             - "after step 3 (click): shows"
 ```
@@ -2202,14 +2187,6 @@ steps:
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z" }] } }
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list of texts reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $m.numItems is"
-            - "after step 2 (click): t shows"
-            - "after step 3 (reload): t shows"
 ```
 
 ```yaml case
@@ -2224,14 +2201,6 @@ steps:
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z" }] } }
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $l.numItems is"
-            - "after step 2 (click): u shows"
-            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
@@ -2419,20 +2388,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$s.n"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$s.n"'
-    cells:
-        ref: "#4333"
-        reason: "$s.n makes the whole updateValue an error box (cells-banned), and $s[2].n is refused (w0223)"
-        fails:
-            - 'after the load: no error at "$s.n" quoting'
-            - 'after the load: unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "$s.n" quoting'
-            - 'after step 1 (click): unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no error at "$s.n" quoting ["$s.n"]'
-            - "after step 2 (click): unexpected error cells-banned at \"<updateValue name=\\\"uv1\\\" target=\\\"$s.n\\\" newValue=\\\"7\\\"/>\""
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$s[2].n\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case
@@ -3158,30 +3113,26 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u4\"'
     cells:
         ref: "#4106, #4112"
-        reason: "a list of points from elsewhere as a target is an arity error, the extend of a list of maths can never take a change, and u4 is no error at load"
+        reason: "a list of points from elsewhere as a target is an arity error, and u4 is no error at load"
         fails:
             - 'after the load: no error at "<updateValue name=\"u4\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$ple\" newValue=\"(5,6)\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$ple2\" newValue=\"(1,1) (2,2) (3,3)\"/>"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"u3\" target=\"$mle\" newValue=\"9\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u4\" target=\"$ple\" newValue=\"(5,6) (7,8)\"/>"'
             - 'after step 1 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
             - "after step 1 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 1 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
             - 'after step 2 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
             - "after step 2 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 2 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
-            - 'after step 3 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
+            - 'after step 3 (click): v shows "( 9, 2 ) | ( 9, 2 ) | ( 9, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 9, 2 ), ( 3, 4'
             - "after step 3 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 3 (click): unexpected warning doenet-w0223 at \"<updateValue name=\\\"u3\\\" target=\\\"$mle\\\" newValue=\\\"9\\\"/>\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
 ```
 
@@ -3712,27 +3663,9 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cc\" target=\"$p.coords\"'
             - 'after step 2 (click): unexpected warning doenet-w0211 at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
     cells:
-        ref: "#4573, #4572"
-        reason: "an error box (cells-unsupported) whose message quotes an empty target; a movePoint on a point, or on a point in a group, is a warning (w0102, #4572)"
+        ref: "#4572"
+        reason: "a movePoint on a point, or on a point in a group, is a warning (w0102, #4572)"
         fails:
-            - 'after the load: no error at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after the load: no error at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after the load: no error at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after the load: unexpected error cells-unsupported at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-            - 'after step 1 (click): no error at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after step 1 (click): no error at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after step 1 (click): no error at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after step 1 (click): unexpected error cells-unsupported at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-            - 'after step 2 (click): no error at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after step 2 (click): no error at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after step 2 (click): no error at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"cx\" target=\"$p.x\"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"cc\" target=\"$p.coords\"'
-            - 'after step 2 (click): unexpected error cells-unsupported at "<callAction name=\"cy\" target=\"$p.xs[1]\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'
             - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"k5\" target=\"$g.q\"'
             - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"k3\" target=\"$p\"'

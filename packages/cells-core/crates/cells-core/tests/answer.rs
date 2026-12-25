@@ -2105,3 +2105,33 @@ fn the_record_of_several_responses_is_an_item_each() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "1, 2; 2; 3; (1, 2, 5); 1, 2");
 }
+
+/// An answer in an extend of a `<conditionalContent>` is the answer it
+/// extends: each submission of either, the same response again too, leaves
+/// both just submitted, and a change of the response neither, now and
+/// after a reload.
+#[test]
+fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
+    for (switch, condition) in [
+        ("", "true"),
+        (r#"<booleanInput name="b" prefill="true"/>"#, "$b"),
+    ] {
+        let src = format!(
+            r#"{switch}<conditionalContent name="cc"><case condition="{condition}"><answer name="ans"><mathInput name="mi"/><award>x</award></answer></case></conditionalContent><conditionalContent extend="$cc" name="e"/><p name="g">$e.ans.justSubmitted, $cc.ans.justSubmitted</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let shown = |doc: &Document| {
+            let mut fresh = load(&src).unwrap();
+            fresh.restore_state(&doc.save_state()).unwrap();
+            [doc, &fresh].map(|d| d.rendered_text(d.resolve_path("g").unwrap()))
+        };
+        for (name, value) in [("cc", "x"), ("e", "x"), ("e", "x"), ("cc", "y"), ("e", "y")] {
+            common::type_into(&mut doc, &format!("{name}.ans.mi"), value);
+            let answer = doc.resolve_path(&format!("{name}.ans")).unwrap();
+            doc.act(answer, "submitAnswer", &[]);
+            assert_eq!(shown(&doc), ["true, true"; 2], "{condition} {name} {value}");
+        }
+        common::type_into(&mut doc, "e.ans.mi", "x");
+        assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
+    }
+}

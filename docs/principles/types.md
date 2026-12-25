@@ -378,10 +378,9 @@ expectedFailures:
         fails:
             - "after the load: p4 shows"
     cells:
-        ref: "#4425, #3444"
-        reason: "a text made from an entry shows a tag name, and a point extending an entry of no categories is (＿, ＿), with no info"
+        ref: "#3444"
+        reason: "a point extending an entry of no categories is (＿, ＿), with no info"
         fails:
-            - "after the load: p3 shows"
             - "after the load: p4 shows"
             - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
 ```
@@ -781,11 +780,9 @@ expectedFailures:
             - "after step 5 (submit): p shows"
     cells:
         ref: "#4338"
-        reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
+        reason: "a choice input's place not chosen yet is recorded, and shown, as no number response"
         fails:
             - "after step 5 (submit): p shows"
-            - "after step 5 (submit): q shows"
-            - "after step 11 (submit): q shows"
 ```
 
 ```yaml case
@@ -929,20 +926,6 @@ steps:
     - { do: submit, name: c, expect: { showsOf: [{ name: p, shows: "1 1" }, { name: q, shows: "2 2" }], diagnostics: *d } }
     - { do: submit, name: e, expect: { showsOf: [{ name: t, shows: "false" }], diagnostics: *d } }
     - { do: submit, name: d, expect: { showsOf: [{ name: s, shows: "false 0" }], diagnostics: *d } }
-expectedFailures:
-    cells:
-        ref: "#4457, #3680"
-        reason: "a boolean made from a conditionalContent is refused, and a considerAsResponses naming one too, so each answer is an error"
-        fails:
-            - 'after the load: no info at "<boolean name=\"k\" extend=\"$cc\"/>"'
-            - 'after the load: no info at "<boolean extend=\"$cc\"/>"'
-            - 'after the load: no info at "<boolean name=\"m\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"k\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - 'after the load: unexpected error doenet-e0065 at "<boolean name=\"m\" extend=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"d\"'
-            - "after step 1 (submit): Error"
-            - "after the load: unexpected error doenet-e0065 at \"<boolean extend=\\\"$cc\\\"/>\""
 ```
 
 ### TYPES-2.3: a type that can't be decided is an error at load
@@ -1262,16 +1245,6 @@ expectedFailures:
             - 'after the load: no warning at "type=\"letterS\""'
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"Number\">1 1</shuffle>"'
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
-    cells:
-        ref: "#4567"
-        reason: "the type is applied with no warning"
-        fails:
-            - 'after the load: no warning at "type=\"LETTERS\""'
-            - 'after the load: no warning at "type=\"Letters\""'
-            - 'after the load: no warning at "type=\"lEtters\""'
-            - 'after the load: no warning at "type=\"Number\""'
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: no warning at "type=\"letterS\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

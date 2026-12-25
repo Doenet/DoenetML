@@ -634,14 +634,6 @@ expectedFailures:
             - "after the load: p shows"
             - "after step 1 (typeMath): shows"
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#3602"
-        reason: "the prefill is followed, but its value is not read again with the input's removeStrings, so the unit stays"
-        fails:
-            - "after the load: shows"
-            - "after the load: p shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -861,18 +853,6 @@ steps:
     - { do: editMath, name: mi, value: "xy", expect: { showsOf: [{ name: mi, shows: "[xy]" }, { name: mi2, shows: "[xy]" }, { name: mc, shows: "[3x + 1]" }, { name: p, shows: "3 x + 1|3 x|3 x + 1|3 x + 1|3 x + 1" }] } }
     - { do: typeMath, name: mi2, value: "qr", expect: { showsOf: [{ name: mi, shows: "[q r]" }, { name: mi2, shows: "[q r]" }, { name: mc, shows: "[q r]" }, { name: p, shows: "q r|q r - 1|q r|q r|q r" }] } }
     - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
-expectedFailures:
-    cells:
-        ref: "#3821"
-        reason: "an entry doesn't reach a math nested in the bound one, so the box shows the value"
-        fails:
-            - "after step 2 (typeMath): mi shows"
-            - "after step 2 (typeMath): mi2 shows"
-            - "after step 2 (typeMath): mc shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): mi shows"
-            - "after step 3 (typeMath): mc shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -1019,14 +999,6 @@ expectedFailures:
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
 ```
 
 ```yaml case
@@ -1149,28 +1121,6 @@ steps:
     - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
     - { do: typeMath, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
     - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4434"
-        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
-        fails:
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (setBoolean): shows"
-            - "after step 11 (editMath): shows"
-            - "after step 19 (typeMath): shows"
-            - "after step 20 (reload): shows"
-            - "after step 21 (setBoolean): shows"
-            - "after step 22 (editMath): shows"
-            - "after step 26 (reload): shows"
-            - "after step 27 (setBoolean): shows"
-            - "after step 42 (typeMath): shows"
-            - "after step 43 (setBoolean): shows"
-            - "after step 44 (editMath): shows"
-            - "after step 52 (typeMath): shows"
-            - "after step 53 (reload): shows"
-            - "after step 54 (setBoolean): shows"
-            - "after step 59 (reload): shows"
-            - "after step 58 (typeMath): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit
@@ -1399,12 +1349,6 @@ expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] }
 steps:
     - { do: typeMath, name: mj, value: "0.0000000007", expect: { showsOf: [{ name: mj, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|＿" }] } }
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3603"
-        reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`

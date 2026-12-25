@@ -265,6 +265,14 @@ impl ListShape {
         (k >= 1 && k <= slots.len()).then(|| slots.start + k - 1)
     }
 
+    /// The position of the cell that says whether entry `k` (1-based) is
+    /// hidden by a hide of its own, not by its list's
+    /// ([`Self::own_hide_slots`]).
+    pub fn row_own_hide_slot(self, n_props: usize, k: usize) -> Option<usize> {
+        let slots = self.own_hide_slots(n_props);
+        (k >= 1 && k <= slots.len()).then(|| slots.start + k - 1)
+    }
+
     /// The cell of an element of shape `of` with `of_props` props that is
     /// prop `pi` of one of this shape with `n_props`: a table prop at the
     /// same position, a list's entry or named sequence's entry at the same

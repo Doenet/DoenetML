@@ -29,11 +29,11 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
-pub(in crate::compile) use points::{CollectPoints, PointDims, collect_as_points};
+pub(in crate::compile) use points::{CollectPoints, PointDims, collect_as_points, live_points};
 mod reader;
 mod rebase;
 mod refs;
-pub(in crate::compile) use refs::is_names_nothing;
+pub(in crate::compile) use refs::{Written, is_names_nothing, same_index};
 pub(in crate::compile) mod same_as;
 mod source;
 mod types;
@@ -45,11 +45,12 @@ mod written;
 pub(in crate::compile) use super::ir::expr::spelled;
 pub(in crate::compile) use answer::{AnswerType, AwardForm, ValueKey};
 pub(in crate::compile) use flat_path::Place;
+pub(crate) use maths::Numbers;
 pub(in crate::compile) use maths::{
     boolean_as_number, list_as_one_value, list_in_math, not_a_boolean, note_brackets,
 };
 pub(in crate::compile) use reader::{Arenas, Reader, SourceReader};
-pub(in crate::compile) use rebase::{Rebaser, enters_template};
+pub(in crate::compile) use rebase::{Rewriter, enters_template};
 pub(in crate::compile) use refs::{
     GridLines, is_index_expr, names_an_entry, names_whole_grid, record_read,
 };
@@ -57,3 +58,4 @@ pub(in crate::compile) use types::Typed;
 pub(in crate::compile) use value_elems::shows_notation;
 pub(crate) use values::ValueKind;
 pub(in crate::compile) use values::literal_value;
+pub(in crate::compile) use values::{joined_kind, literals_kind};

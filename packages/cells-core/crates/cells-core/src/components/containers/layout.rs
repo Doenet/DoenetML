@@ -187,17 +187,85 @@ pub(crate) fn counted_name(
 
 /// The definition of `<sbsGroup>`.
 mod sbs_group {
+    use super::super::table_layout::{
+        fit_panels, margins_written, valigns_written, widths_written,
+    };
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// A group of `<sideBySide>`s, one above the other, sharing the
         /// widths, margins and alignments a side-by-side gives none of:
         /// presentation, as written (ADR 0089).
         tags: ["sbsGroup"],
-        flags: [container],
+        flags: [container, gathered_whole],
         structure: Transparent,
+        // The layout it gives a row of as many panels as its widest, read
+        // back as the current core's.
+        sequence: [widths, vAligns] quiet [widths, vAligns],
+        props {
+            margin1: by_planner,
+            margin2: by_planner,
+            gapWidth: by_planner,
+            // Sizes are percents here, as a side-by-side's.
+            absoluteMeasurements: echo("false"),
+        }
+        combined_props {
+            margins: [margin1, margin2],
+        }
         presentation { width, widths, margins, valign, valigns }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// Its layout from its attributes as written, in rows of as many
+    /// panels as its widest `<sideBySide>`; absent where it can't count
+    /// them.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let ty = ComponentType::SbsGroup;
+        let Some(n) = ctx.most_held_by(ComponentType::SideBySide) else {
+            let mut wiring = ElemWiring::with_list(ty, 0);
+            wiring.set_planned(Planned {
+                margin1: Wire::absent(),
+                margin2: Wire::absent(),
+                gapWidth: Wire::absent(),
+            });
+            return Ok(wiring);
+        };
+        let written = |name: &str| ctx.written_attr_text(name);
+        let widths: Vec<Option<f64>> =
+            widths_written(written("widths").as_deref(), written("width").as_deref(), n)
+                .into_iter()
+                .map(Option::flatten)
+                .collect();
+        let margins =
+            margins_written(written("margins").as_deref()).unwrap_or_else(|| vec![None, None]);
+        let valigns = valigns_written(
+            written("valigns").as_deref(),
+            written("valign").as_deref(),
+            n,
+        );
+        let (widths, margins, gap) = fit_panels(n, &widths, &margins);
+        let mut wiring = ElemWiring::with_list(ty, n);
+        wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
+        let valigns = valigns
+            .iter()
+            .map(|v| {
+                super::super::side_by_side::fixed_text(
+                    ctx,
+                    &mut wiring,
+                    v.as_deref().unwrap_or("top"),
+                )
+            })
+            .collect();
+        wiring.set_sequence("vAligns", valigns);
+        wiring.set_planned(Planned {
+            margin1: Wire::constant(margins[0]),
+            margin2: Wire::constant(margins[1]),
+            gapWidth: Wire::constant(gap),
+        });
+        Ok(wiring)
     }
 }
 
@@ -406,7 +474,7 @@ pub(crate) mod axis_label {
         /// and its graph's `xLabel` or `yLabel` (#3000).
         tags: ["xLabel", "yLabel"],
         // A bare reference reads its value, as a `<title>`'s does.
-        flags: [container, copyable],
+        flags: [container, copyable, drawn_by_parent],
         renders: Never,
         reads_as: Text,
         default_prop: value,
@@ -420,6 +488,12 @@ pub(crate) mod axis_label {
             latex: by_planner { text, derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // A label's anchor, read back: its graph draws it at its axis.
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            ..anchor
+        }
+        combined_props {
+            anchor: [anchorX, anchorY],
         }
         // Its text, as the current core's (`$yl.text`).
         alternate_names {
@@ -530,7 +604,8 @@ pub(crate) fn absolute_sizes(
                 return false;
             }
             let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split_whitespace()
+            text.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|size| !size.is_empty())
                 .take(at_most)
                 .any(|size| size_is_absolute(size) == Some(true))
         })
@@ -538,18 +613,24 @@ pub(crate) fn absolute_sizes(
     let tag = component_type.tag();
     let mut out = Vec::new();
     if absolute(&["widths", "width"], usize::MAX) {
-        out.push(Diagnostic::warning(
-            "doenet-w0018",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
-        ));
+        out.push(Diagnostic {
+            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            ..Diagnostic::warning(
+                "doenet-w0018",
+                Some(el),
+                format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
+            )
+        });
     }
     if absolute(&["margins"], 2) {
-        out.push(Diagnostic::warning(
-            "doenet-w0019",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
-        ));
+        out.push(Diagnostic {
+            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            ..Diagnostic::warning(
+                "doenet-w0019",
+                Some(el),
+                format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
+            )
+        });
     }
     out
 }

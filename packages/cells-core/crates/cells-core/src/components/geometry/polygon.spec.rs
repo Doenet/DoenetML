@@ -202,4 +202,20 @@ spec! {
         doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (0,1)" allowReflection="false"/><triangle name="t"/><polyline name="l"/></graph>"#;
         expect { "p.allowReflection" = 0, "t.allowReflection" = 1, "l.allowReflection" = 1 }
     }
+
+    // How many vertices, a property of the list of them (#3852).
+    case "its vertices count themselves" {
+        doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (1,1) (0,1)"/><polyline name="l" vertices="(0,0) (1,0)"/></graph>
+                  <number name="n">$p.vertices.numItems + 10 $l.vertices.numItems</number>"#;
+        expect { "n.value" = 24 }
+    }
+
+    // A shape that names two of its own points, or two that name each
+    // other's, is asked of once, not twice as often at each step (fuzz
+    // round 5: the load ran out of memory).
+    case "vertices that name the shape's own load" {
+        doenet r#"<graph><polygon name="q" vertices="(1,2) (3,4) (5, $q.vertices[2]+$q.vertices[1])"/>
+                  <polygon name="a" vertices="$b.vertices[1] $b.vertices[2]"/><polygon name="b" vertices="$a.vertices[1] $a.vertices[2]"/></graph>"#;
+        diagnostics["cells-bad-math", "doenet-e0005", "doenet-e0005", "doenet-e0005", "doenet-e0005"]
+    }
 }

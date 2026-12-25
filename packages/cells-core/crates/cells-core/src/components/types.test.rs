@@ -2,7 +2,7 @@
 //! step 1), and [`fit`] gives REFERENCES-2.2's answers and ADR 0064's (step 2).
 
 use super::*;
-use crate::components::{ChildrenKind, EntryKind, PropAt, PropSel, ResponseKind, TextKind};
+use crate::components::{ChildrenKind, EntryKind, PropAt, PropSel, ResponseKind, Role, TextKind};
 use ComponentType as C;
 
 fn tag(t: ComponentType) -> AuthorType {
@@ -57,7 +57,10 @@ fn a_stand_in_is_what_reads_as_says() {
                 // a fact about the list it presents.
                 // A list the core computes (a `<functionIterates>`' iterates)
                 // reads as the math value holding them.
+                // A list over a text reads as that text, likewise (#4531).
                 let over_value = t.is_over_value()
+                    || t.plays(Role::WrittenTexts)
+                    || t.plays(Role::WrittenBooleans)
                     || (t.reads_as() == Some(ComponentType::MathValue)
                         && t.default_prop().and_then(|p| t.prop_type(p))
                             == Some(PropType::Is(ComponentType::Math)));
@@ -864,4 +867,37 @@ fn a_type_read_as_an_expression_has_one() {
         })
         .collect();
     assert!(without.is_empty(), "{without:?}");
+}
+
+/// What is found once for each type is what its definition says, however
+/// many props its element has.
+#[test]
+fn what_is_found_once_agrees_with_the_definitions() {
+    for &t in ComponentType::ALL {
+        assert_eq!(
+            PropType::Is(t).value_kind(),
+            PropType::Is(t).finds_value_kind(),
+            "{t:?}'s value"
+        );
+        let table = t.prop_defs().len();
+        for n in [table, table + 1, table + 7] {
+            for pi in 0..n {
+                assert_eq!(
+                    t.is_input_prop(n, pi),
+                    t.finds_input_prop(n, pi),
+                    "{t:?}'s prop {pi} of {n}, as an input"
+                );
+                assert_eq!(
+                    t.is_root_prop(n, pi),
+                    t.finds_root_prop(n, pi),
+                    "{t:?}'s prop {pi} of {n}, as a root"
+                );
+            }
+        }
+        for d in t.prop_defs() {
+            if let crate::components::PropFrom::Aggregate(a) = d.from {
+                assert!(t.aggregate_prop(a.op, a.over).is_some(), "{t:?}: {a:?}");
+            }
+        }
+    }
 }

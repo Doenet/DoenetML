@@ -739,7 +739,7 @@ fn for_variants_error(
         return None;
     }
     let literal_num = match dast.attr_peek(node, "numToSelect") {
-        None => Some(1),
+        None => def.num_to_select,
         Some(a) => {
             let text: String = dast
                 .attr_children(a)
@@ -1265,9 +1265,10 @@ impl<'a> Analysis<'a> {
         let d = self.rd.dast;
         let branches = def.branches.clone();
         let weighted = def.weights.iter().any(|&w| w != 1.0) || !def.for_variants.is_empty();
-        // Literal `numToSelect` and `withReplacement` only.
+        // Literal `numToSelect` and `withReplacement` only, its own or
+        // those it takes from the select it is made from.
         let num = match d.attr_peek(n, "numToSelect") {
-            None => Some(1.0),
+            None => def.num_to_select.map(f64::from),
             Some(a) => self
                 .rd
                 .attr_text(a)
@@ -1275,7 +1276,7 @@ impl<'a> Analysis<'a> {
                 .filter(|v| *v >= 0.0 && v.fract() == 0.0),
         };
         let with_replacement = match d.attr_peek(n, "withReplacement") {
-            None => Some(false),
+            None => Some(def.with_replacement),
             Some(a) => self.rd.attr_text(a).and_then(|t| {
                 let t = t.trim().to_lowercase();
                 match t.as_str() {

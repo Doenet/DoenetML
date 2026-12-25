@@ -45,8 +45,8 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    or perf counts move.
 2. **A point of two beside points of three is padded** with a 0 third
    coordinate, with one warning at the attribute
-   (`cells-padded-coordinate`, #4072). A point given by a reference keeps
-   two coordinates, and the blank third.
+   (`cells-padded-coordinate`, #4072). A point given by a reference has
+   the coordinates of the point it names (see the second amendment).
 3. **An index reads the third coordinate.** Where the source writes the
    shape with a point of three, `$pg.vertices[k][3]`, `$l.points[$k].z`
    and `$s.endpoints[2][3]` read entry `k` of `zs`. A point of it, or its
@@ -58,11 +58,9 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    coordinates, as they draw a 3-D point. The area and perimeter of a
    polygon in space, and a polyline's length, which read pairs, are blank.
    A segment's length reads all three.
-6. **Not yet:** a shape whose points are references to points of three, a
-   segment placed by a midpoint in space, and lists of points of mixed
-   dimension (a list, a sort, a list input) keep two cells per entry. A
-   follow-up decides whether a list of points holds each entry's
-   dimension or the list's largest.
+6. **Not yet, at first:** a shape whose points are references to points of
+   three, a segment placed by a midpoint in space, and lists of points of
+   mixed dimension. The two amendments below settle these.
 7. **Not yet:** a point of more than three coordinates (`<point>(s,t,u,v)</point>`,
    which tags/sort.md sorts by a property) is refused: a point holds an
    `x`, a `y` and a `z` cell only. Holding more would need a point's
@@ -103,3 +101,85 @@ point of two never shows a blank third anywhere a reader sees it.
 - **Not yet:** a `<list type="vector">` of mixed dimension, and a write
   to one entry of a list of points that would change its dimension (an
   error at load, ACTIONS-1.3).
+
+## Amendment: a shape's points given by reference (2026-12-24)
+
+- **A reference to a point of three gives a shape its three coordinates**
+  (#2989). Whether it has three is read from the DoenetML
+  (`SourceReader::names_three`): its `z`, the coordinates it writes, the
+  point its content or its `extend` names, or an entry of a list written as
+  its own pieces. The shape is then in space as if the point were written
+  in it, and an index into it reads the third coordinate.
+- **A segment of one endpoint and a midpoint** is in space where either is,
+  the other padded with 0 (decision 2). A slope and a length place a segment
+  in the plane, with a warning that the third coordinate is dropped.
+- **A rectangle or another shape of the plane** warns of a third coordinate
+  it drops from a point named as it does of one written in it.
+- **Not yet:** a point whose count of coordinates follows a value (an entry
+  of a list input) gives a shape two, or, beside a point of three, a blank
+  third. The midpoint or center of a shape in space, read whole, is refused.
+
+## Amendment: a shape in space holds its points whole (2026-12-24)
+
+This replaces `zs` in decisions 1 and 3, following the JavaScript core where
+the spec is silent (#4803).
+
+- **`inSpace` replaces `zs`.** The one unnamed port holds a tuple of two:
+  the shape's points, a list of tuples, and its center or midpoint (blank
+  for a line). `$pg.vertices[2]`, `$pg.vertices`, `$pg.center` and
+  `$s.midpoint` show three coordinates in text and in math, and a third
+  coordinate read by an index is that of the entry.
+- **Elsewhere one is still refused**: a `<point>`, a `<list>` or an
+  attribute given a whole point of a shape always in space reads two cells
+  per point, so it is an error at the reference.
+- **A shape's dimension follows its points'.** One whose points are
+  entries of a list over a value (a list input's) is in space while any of
+  them has three coordinates, the others padded with 0. Nothing can tell
+  this at the load, so no diagnostic says so (ADR 0013). Its area,
+  perimeter, slope, equation and intercepts are blank while it is in space.
+- **A point, a vector's content or another shape given one of its points or
+  its center** follows it: its third coordinate is the one `inSpace` holds,
+  read one-way, and its count of coordinates the shape's (2026-12-25).
+- **A list given its points** (`<list extend="$pg.vertices"/>`, or as
+  pieces among others) is a list over their math, each entry with the
+  shape's count of coordinates (2026-12-25). A vertex that is one math is
+  read whole (`SymKind::PointInSpace`: padded with 0 to the shape's count,
+  and written back without the padding), so a change through the list
+  reaches the math once.
+- **One math is one point of as many coordinates as its value**: a plain
+  `<mathInput>`, or a `<math>` not written as a tuple of another count than
+  three, given as a point, a vertex, or a piece of a list of points. It was
+  read as a point of two, its third dropped with nothing said.
+- A `<repeat>` over a shape's points (`for="$pg.vertices"`, #2989) has a
+  point per vertex, its third coordinate and its `numDimensions` read from
+  `inSpace` and the shape. A shape made from such an item, or from a point
+  inside an iteration (`$r[2].A`), follows its dimension; one made from a
+  whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
+  gap to close.
+- **Gaps to close, not accepted differences** (the JavaScript core shows
+  each with three coordinates): a vector given such a vertex as its tail or
+  head has no value; a `copy` of a vertex is an error at load; an `extend`,
+  a `<vector>`, a `coords` of a circle's center or the like given a
+  `<math>` written `(1,2,3)` is blank, with an info (`doenet-i0053`); and a
+  vertex given a value of four coordinates shows its first two, with
+  nothing said (#4315).
+- **No cost in the plane:** `inSpace` is planned only for a shape with a
+  point of three, or one given by an entry of a list over a value.
+
+## Amendment: a ray in space (2026-12-25)
+
+- **A `<ray>` given a point or a direction of three coordinates is in
+  space** (#2989), as in the JavaScript core. Its `inSpace` holds a tuple
+  whose entries after the first, its list of points, which it has none of,
+  are its endpoint, its through point and its direction.
+- **What isn't given is at its default**, with a third coordinate of 0:
+  the endpoint at the origin and the direction `(1, 0, 0)`.
+- **Two of them with different numbers of coordinates give no value**, with
+  a warning (`doenet-w0006`), as for a `<vector>`: nothing is padded, unlike
+  the points of a polygon.
+- **A ray given entries of a list over a value follows them**: two
+  coordinates, three, or no value while they disagree, when all of it is
+  blank. Nothing can tell this at the load, so no diagnostic says so (ADR
+  0013).
+- A plain `<mathInput>`'s point counts as many coordinates as its value
+  has in a ray too (2026-12-25).

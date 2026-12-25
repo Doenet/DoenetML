@@ -90,6 +90,10 @@ impl AwardForm {
 /// Reading the source, an `<answer>`: the attributes out of scope, each award's
 /// form and the input a reference names. Read-only; run by outlining and
 /// planning.
+/// A diagnostic of an answer's `type`: its code, its message and the
+/// values that fill its entry's blanks.
+type TypeDiagnostic = (&'static str, String, Vec<(&'static str, String)>);
+
 impl SourceReader<'_> {
     /// The type an answer's `type` names, trimmed and in any case (a case
     /// other than the type's is a warning the planner reports,
@@ -135,7 +139,7 @@ impl SourceReader<'_> {
         t: TemplateId,
         e: ElemId,
         el: NodeId,
-    ) -> Vec<(&'static str, String)> {
+    ) -> Vec<TypeDiagnostic> {
         let Some(a) = self.dast.attr_peek(el, "type") else {
             return Vec::new();
         };
@@ -147,7 +151,11 @@ impl SourceReader<'_> {
             return Vec::new();
         }
         let Some(written) = self.written_answer_type(el) else {
-            return vec![("doenet-w0078", format!("Invalid type for answer: {raw}"))];
+            return vec![(
+                "doenet-w0078",
+                format!("Invalid type for answer: {raw}"),
+                vec![("type", raw.clone())],
+            )];
         };
         let mut out = Vec::new();
         if trimmed != lower {
@@ -156,6 +164,13 @@ impl SourceReader<'_> {
                 format!(
                     "Names are case-sensitive: write `type=\"{lower}\"`, not `type=\"{trimmed}\"`, on an `<answer>`. It is applied for now, but will be an error in a later release."
                 ),
+                vec![
+                    ("kind", "value".to_string()),
+                    ("attribute", "type".to_string()),
+                    ("suggestion", lower.clone()),
+                    ("value", trimmed.to_string()),
+                    ("componentType", "answer".to_string()),
+                ],
             ));
         }
         let input = match self.answer_inputs_kind(t, e, el) {
@@ -185,6 +200,12 @@ impl SourceReader<'_> {
                     name(input),
                     name(written),
                 ),
+                vec![
+                    ("typeWritten", trimmed.to_string()),
+                    ("input", tag.to_string()),
+                    ("inputType", name(input).to_string()),
+                    ("type", name(written).to_string()),
+                ],
             ));
         }
         out
@@ -833,6 +854,39 @@ impl SourceReader<'_> {
         }
         if let Some((at, x, prop)) = self.value_target(ar, t, p) {
             return Some(ValueKey::Static(at, x, prop));
+        }
+        self.path_key(ar, t, p, 0).map(ValueKey::Path)
+    }
+
+    /// [`value_key`](Self::value_key) of a value a `<considerAsResponses>`
+    /// holds, where a list of maths, numbers or points is one too: one
+    /// response holding the list, whatever its length as the document runs
+    /// (answer.consider-as-responses). None for a list of texts or of
+    /// booleans, which a math doesn't hold.
+    pub(in crate::compile) fn considered_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::List) {
+            return self.value_key(ar, t, p);
+        }
+        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+            return None;
+        };
+        use crate::components::PropType;
+        // Its items' type: a prop's (`vertices`), or a list tag's.
+        let item = match ty {
+            PropType::ListOf(item) => item,
+            PropType::Is(ty) => ty.list_item_type()?,
+            _ => return None,
+        };
+        if !matches!(
+            PropType::Is(item).value_kind(),
+            Some(ValueKind::Math | ValueKind::Number | ValueKind::Point)
+        ) {
+            return None;
         }
         self.path_key(ar, t, p, 0).map(ValueKey::Path)
     }

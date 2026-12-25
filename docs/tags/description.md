@@ -62,11 +62,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$d"'
             - 'after the load: unexpected warning doenet-w0107 at "<p>Text $d more</p>"'
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "$d"'
 ```
 
 ## Setup

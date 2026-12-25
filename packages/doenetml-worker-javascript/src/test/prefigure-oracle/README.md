@@ -73,7 +73,9 @@ upstream.
   `<constrainTo>`) again, as shapes of their own, so its drawing holds a shape
   twice. Its graph renderer draws them once, as the cells core does. Found by
   `withoutRepeatedShapes`: a case matches once each repeated self-closing
-  shape (but for its handle) is dropped from the JS side.
+  shape is dropped from the JS side, a repeat being the same shape but for
+  its handle and its stroke and fill: the JS core draws the target again in
+  the style of the point the constraint is on (`styleNumber="2"`).
 - **Scientific notation in an attribute** (cause "scientific notation in an
   attribute (known JS difference, VALUES-2.8, #1849)"): the JS core reads an
   attribute such as `dx="1e-20"` as 10 to the power, where VALUES-2.8 reads

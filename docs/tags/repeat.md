@@ -248,12 +248,15 @@ expectedFailures:
             - 'no info at "$m1[2].pt"'
             - "unexpected warning doenet-w0181"
     cells:
-        ref: "#4642"
-        reason: "an index past the end of a repeat over a sequence whose length reads an input gives no info"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is given at load, for the length an input sets, and stays while the index names an item: the core's diagnostics are the compile stage's"
         fails:
-            - 'no info at "$m2[2]"'
-            - 'no info at "$m2[2].pt"'
-            - 'no info at "$m1[2].pt"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2]"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m2[2].pt"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$m1[2].pt"'
 ```
 
 ### repeat.type: `type` says how to read literal text in `for`, and types every item when written
@@ -1203,14 +1206,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
-        fails:
-            - 'after the load: renders r[2].P: coords'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): renders r[2].P: coords'
-            - 'after step 2 (drag): shows'
 ```
 
 ```yaml case

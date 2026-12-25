@@ -13,7 +13,7 @@ component! {
     /// with a 0/1 `stable` (1 by default), which the renderer's switch
     /// requests.
     tags: ["equilibriumLine"],
-    flags: [copyable, located],
+    flags: [copyable, located, value_in_text],
     props {
         // A line's props (`line.rs`), then `stable`.
         x1: by_planner { rendered },
@@ -41,7 +41,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         switchable: echo("false"),
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
@@ -59,12 +59,12 @@ component! {
         avoidScientificNotation: display,
         displayBlanks: display,
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false, plain: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
@@ -88,7 +88,7 @@ component! {
     // A point constrained to it is projected onto it.
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         slope: Scalar,
         parallelTo: Point,
         perpendicularTo: Point,

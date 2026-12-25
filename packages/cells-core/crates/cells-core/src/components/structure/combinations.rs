@@ -33,6 +33,18 @@ pub(crate) fn parse(
     n: usize,
 ) -> Result<Vec<Vec<ComboEntry>>> {
     let tag = ctx.component_type().tag();
+    // Brackets that don't balance are ignored, which leaves no combination
+    // to read (LISTS-1.6, #4691).
+    if ctx.brackets_ignored(Some("excludeCombinations")) {
+        return Err(Error::UnusableParameters {
+            code: "cells-bad-attribute-value",
+            attr: Some("excludeCombinations".into()),
+            message: format!(
+                "the brackets in the `excludeCombinations` of `<{tag}>` don't all match, so it names no combinations: write each in brackets of its own, as in `(1 2) (2 1)`"
+            ),
+            args: Vec::new(),
+        });
+    }
     let text_entries = |text: &str, out: &mut Vec<ComboEntry>| {
         for token in text.split(|c: char| c.is_whitespace() || c == ',') {
             match token {

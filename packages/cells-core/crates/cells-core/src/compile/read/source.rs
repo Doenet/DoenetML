@@ -17,7 +17,10 @@ impl SourceReader<'_> {
 
     /// Whether a child node is presentation a renderer reads rather than
     /// content a planner does: a `<label>`, `<shortDescription>` or
-    /// `<description>` element (the last added by the markup-text group).
+    /// `<description>` element (the last added by the markup-text group),
+    /// or a child its element leaves out ([`Settled::left_out`]).
+    ///
+    /// [`Settled::left_out`]: crate::compile::ir::Settled
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
         (self.dast.kind(n) == NodeKind::Element
             && matches!(
@@ -26,6 +29,7 @@ impl SourceReader<'_> {
             )
             && !self.settled.content_labels.contains(&n))
             || self.names_description(n)
+            || self.settled.left_out.contains(&n)
     }
 
     /// Whether `n` is a reference to a `<description>` (`$d`), told from

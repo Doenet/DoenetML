@@ -54,6 +54,9 @@ export type StyleProps = {
      * is drawn at `10 * layer` above the offset its kind is drawn at, as
      * `DoenetViewer`'s. */
     layer?: number;
+    /** False when its coordinates don't show while it is dragged (sent
+     * only then; shown by default). */
+    showCoordsWhenDragging?: boolean;
 };
 
 /** Whether `fixed` or `fixLocation` holds the object in place: neither it
@@ -400,6 +403,27 @@ export function applyStyle(
             o.setAttribute({ fixed: true });
         }
     }
+    // A point's coordinates show while it is dragged, as DoenetViewer's
+    // `showInfoBox: SVs.showCoordsWhenDragging`: on a point, and on a
+    // shape's handles and parts (its vertices, an end, a curve's points
+    // and controls), unless written false; never
+    // on one that can't be dragged, nor on a point drawn at the board's
+    // edge for being off it.
+    const coords = props.showCoordsWhenDragging !== false;
+    for (const o of new Set([
+        ...(targets.handles ?? []),
+        ...(targets.parts ?? []),
+    ])) {
+        setInfobox(o, coords && o.getAttribute("fixed") !== true);
+    }
+    if (targets.marker) {
+        setInfobox(
+            targets.marker,
+            coords &&
+                targets.marker.getAttribute("fixed") !== true &&
+                !(targets.offSides?.[0] || targets.offSides?.[1]),
+        );
+    }
     // What a drag cannot move is not lit under the pointer, as
     // DoenetViewer's `highlight: !fixLocation`; lit again once it can be.
     const still = held || props.movable === false;
@@ -414,9 +438,26 @@ export function applyStyle(
     }
 }
 
+/** Show `o`'s coordinates while it is dragged, or don't. */
+function setInfobox(o: JSG.GeometryElement, show: boolean) {
+    if (o.getAttribute("showInfobox") !== show) {
+        // A point's attribute, which the element types don't list.
+        o.setAttribute({ showInfobox: show } as JSG.GeometryElementAttributes);
+    }
+}
+
 /** The objects `applyStyle` stopped lighting because they could not be
  * moved. */
 const unlit = new WeakSet<object>();
+
+/** `layer` as one JSXGraph can draw on: an author's layer can be
+ * negative or no number (`layer="-1"`), and JSXGraph's `setLayer`, which
+ * clamps a layer above its last itself, throws on one below 0 or one that
+ * is no number. */
+export function boardLayer(layer: number): number {
+    if (Number.isNaN(layer)) return 0;
+    return Math.max(layer, 0);
+}
 
 /** Draw every object of `targets` on `layer`, each keeping the offset its
  * kind is drawn at (`LAYER_OFFSETS`, under 10). */
@@ -434,7 +475,7 @@ function setLayers(targets: StyleTargets, layer: number) {
     for (const o of objects) {
         const current = o.getAttribute("layer");
         if (typeof current !== "number") continue;
-        const wanted = 10 * layer + (((current % 10) + 10) % 10);
+        const wanted = boardLayer(10 * layer + (((current % 10) + 10) % 10));
         if (current !== wanted) o.setAttribute({ layer: wanted });
     }
 }

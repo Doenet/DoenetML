@@ -15,15 +15,15 @@ component! {
     /// `<sideBySide>`: its children in columns, `widths` wide, between
     /// `margins`, aligned by `valigns`.
     tags: ["sideBySide"],
-    flags: [container],
+    flags: [container, gathered_whole],
     list_item: Panels,
-    sequence: [widths, vAligns] quiet [widths, vAligns],
+    sequence: [widths, vAligns],
     props {
         // Each margin, left and right, and the gap between panels, in
         // percent of the row.
-        margin1: by_planner,
-        margin2: by_planner,
-        gapWidth: by_planner,
+        margin1: by_planner { rendered },
+        margin2: by_planner { rendered },
+        gapWidth: by_planner { rendered },
         // Sizes are percents here, as the current core's always are.
         absoluteMeasurements: echo("false"),
     }
@@ -233,7 +233,7 @@ mod spec;
 
 /// A text no reader's change reaches (ATTRIBUTES-2.1): the given text
 /// joined, which has no way back.
-fn fixed_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, text: &str) -> Wire {
+pub(super) fn fixed_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, text: &str) -> Wire {
     let id = ctx.intern(text);
     let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
     crate::components::values::join(vec![given], false).into()

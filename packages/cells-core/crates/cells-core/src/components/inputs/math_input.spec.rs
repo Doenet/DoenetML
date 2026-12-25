@@ -84,7 +84,8 @@ spec! {
 
     // Its own defaults: 10 significant digits, and no small number shown
     // as zero; one written as zero there is. A math holding it takes
-    // none of its defaults, only what it writes (#3630).
+    // none of its defaults, only what it writes (#3630). Its own `text`
+    // writes the power with `^` (#3603).
     case "a small number shows, not as zero, unless written so" {
         doenet r#"<mathInput name="mi"/><mathInput name="mz" displaySmallAsZero="false"/>
                   <text name="t" extend="$mi.text"/>
@@ -92,7 +93,7 @@ spec! {
                   <math name="n">$mz</math><text name="v" extend="$n.text"/>"#;
         request { "mi.expr" = "0.00000000000000004736286523434185" }
         request { "mz.expr" = "0.00000000000000004736286523434185" }
-        expect { "t.value" = "4.736286523 * 10⁻¹⁷", "u.value" = "0", "v.value" = "4.74 * 10⁻¹⁷" }
+        expect { "t.value" = "4.736286523 * 10^(-17)", "u.value" = "0", "v.value" = "4.74 * 10⁻¹⁷" }
     }
 
     case "unbound: what is typed, its value the number it is" {
@@ -231,7 +232,6 @@ spec! {
     // power has no way back and is left (INTERACTION-2.4).
     case "a typed tuple writes the entries that run backward" {
         doenet r#"<number name="a">2</number><number name="b">3</number><math name="m">($a^2,$b)</math><mathInput name="mi">$m</mathInput>"#;
-        diagnostics["cells-request-meets-no-inverse", "cells-request-meets-no-inverse"]
         request { "mi.expr" = "(5,6)" }
         dropped(1)
         expect { "a.value" = 2, "b.value" = 6 }

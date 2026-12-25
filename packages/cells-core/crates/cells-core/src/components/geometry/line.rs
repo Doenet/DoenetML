@@ -14,7 +14,7 @@ component! {
     /// Drawn in a graph, and in text as its equation, which a renderer
     /// writes from its two points.
     tags: ["line"],
-    flags: [copyable, located],
+    flags: [copyable, located, value_in_text],
     props {
         // The first four props are the line's own points (ADR 0006).
         // `basedOnDirection` is 1 when the second point is derived from a slope or
@@ -60,18 +60,19 @@ component! {
         avoidScientificNotation: display,
         displayBlanks: display,
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false, plain: false }),
             [equation, equation, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
-        // The third coordinates of its points, a math tuple, in a shape in
-        // space (ADR 0137); read by an index, never planned in the plane.
-        zs: by_planner { unnamed },
+        // Its points and its center in a shape in space, as math (ADR
+        // 0137, amended); read by a reference to one whole or to its
+        // third coordinate, never planned in the plane.
+        inSpace: by_planner { unnamed },
         // Its equation's variables, as `variables` names them, `x` and
         // `y` unless two are written.
         variables: by_planner,
@@ -119,10 +120,8 @@ component! {
 
 /// Variable names of the equation (`variables="(s,t)"` or `"s t"`), `x`
 /// and `y` unless exactly two are given.
-fn variables(attrs: &Attrs) -> (String, String) {
-    let names: Vec<String> = attrs
-        .variables
-        .as_ref()
+pub(crate) fn variables(written: Option<&str>) -> (String, String) {
+    let names: Vec<String> = written
         .map(|text| {
             text.split(|c: char| !c.is_alphanumeric())
                 .filter(|s| !s.is_empty())
@@ -162,7 +161,7 @@ fn drag_by_first_point(
 /// made into as a math, and shows in text.
 fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Wire {
     let at = Props::PORTS;
-    let (vx, vy) = variables(attrs);
+    let (vx, vy) = variables(attrs.variables.as_deref());
     let vx = wiring.hidden(ctx.symbol(&vx));
     let vy = wiring.hidden(ctx.symbol(&vy));
     Wire::computed(
@@ -174,7 +173,7 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
 /// Its variables at `port`, a list of two symbols: `variables`'s, else
 /// `x` and `y`. A line's, and an equilibrium line's.
 pub(crate) fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, port: Port) {
-    let (vx, vy) = variables(&Attrs::of(ctx.record()));
+    let (vx, vy) = variables(Attrs::of(ctx.record()).variables.as_deref());
     let mut args = Vec::with_capacity(4);
     for name in [vx, vy] {
         args.push(wiring.hidden(ctx.symbol(&name)));
@@ -191,23 +190,30 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
     plan_variables(ctx, &mut wiring, Props::PORTS.variables);
-    // In space (ADR 0137): three coordinates, the third a tuple of its own.
-    let zs: Vec<Option<Source>> = Attrs::of(ctx.record())
-        .through
-        .iter()
-        .take(2)
-        .map(GivenPoint::z)
-        .collect();
-    if zs.iter().any(Option::is_some) {
-        let mut zs = zs;
-        zs.resize(2, None);
-        let zs = super::polygon::z_tuple(&mut wiring, zs)?;
-        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(3.0));
-        wiring.set_prop(Props::PORTS.zs, zs);
-    } else {
-        wiring.set_prop(Props::PORTS.numDimensions, Wire::constant(2.0));
-        wiring.set_prop(Props::PORTS.zs, Wire::absent());
-    }
+    // In space (ADR 0137): three coordinates, its points held as math.
+    let through = Attrs::of(ctx.record()).through;
+    let at = Props::PORTS;
+    let xy = [[at.x1, at.y1], [at.x2, at.y2]];
+    let given = &through[..through.len().min(2)];
+    let space = super::polygon::in_space(ctx, &mut wiring, given, &xy, None)?;
+    // Its equation, slope and intercepts are a line's in the plane
+    // (line.dimensions).
+    super::polygon::only_in_the_plane(
+        &mut wiring,
+        space.as_ref(),
+        [
+            at.slope,
+            at.xIntercept,
+            at.yIntercept,
+            at.coeffvar1,
+            at.coeffvar2,
+            at.coeff0,
+            at.equation,
+        ],
+    );
+    let (num_dimensions, in_space) = super::polygon::Space::wires(space);
+    wiring.set_prop(at.numDimensions, num_dimensions);
+    wiring.set_prop(at.inSpace, in_space);
     Ok(wiring)
 }
 
@@ -281,7 +287,7 @@ pub(super) fn plan_as(
 
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
-        let (vx, vy) = variables(&attrs);
+        let (vx, vy) = variables(attrs.variables.as_deref());
         let value = ctx.equation_value(&equation, &vx, &vy)?;
         // The equation as written: the math value a reference names, else
         // the text.
@@ -330,7 +336,7 @@ pub(super) fn plan_as(
             vec![at.coeffvar1, at.coeffvar2],
         ));
         // From its coefficients, which keep the scale it was written in.
-        let (vx, vy) = variables(&attrs);
+        let (vx, vy) = variables(attrs.variables.as_deref());
         let vx = wiring.hidden(ctx.symbol(&vx));
         let vy = wiring.hidden(ctx.symbol(&vy));
         // As written while its coefficients are those it was written with
@@ -384,7 +390,7 @@ pub(super) fn plan_as(
                 displayBlanks: Wire::absent(),
                 text: Wire::absent(),
                 latex: Wire::absent(),
-                zs: Wire::absent(),
+                inSpace: Wire::absent(),
                 variables: Wire::absent(),
             }
             .into_iter()
@@ -493,7 +499,7 @@ pub(super) fn plan_as(
             displayBlanks: Wire::absent(),
             text: Wire::absent(),
             latex: Wire::absent(),
-            zs: Wire::absent(),
+            inSpace: Wire::absent(),
             variables: Wire::absent(),
         }
         .into_iter()

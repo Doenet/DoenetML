@@ -4,6 +4,7 @@
 //! [`Tree`] enters the engine through [`Engine::import`]. A compiled curve
 //! tape samples a constant-shape expression without the engine.
 
+pub(crate) mod applied;
 pub(crate) mod brent;
 pub(crate) mod compare;
 pub(crate) mod display;
@@ -39,7 +40,7 @@ pub use engine::Engine;
 pub use extract::Extract;
 pub use parse_opts::{InputLatex, ParseOpts};
 pub use subset::SubsetPart;
-pub use tree::{Bracketed, Brackets, Leaf, Shape, Tree};
+pub use tree::{Bracketed, Brackets, Connective, Leaf, Relations, Shape, Tree};
 // chemistry group
 pub use chemistry::{Chem, Column, CompoundPart, IonPart};
 // math-operators group

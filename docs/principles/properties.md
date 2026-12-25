@@ -551,7 +551,7 @@ expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\f
 expectedFailures:
     cells:
         ref: "#4417, #2987"
-        reason: "a coordinate after a point's coords is refused as too deep, and a point's coordinates are numbers, so 1/2 shows as 0.5"
+        reason: "a coordinate after a vertex's coords, in an attribute, is refused as too deep"
         fails:
             - "after the load: renders R: coords is"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
@@ -609,29 +609,27 @@ steps:
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#3477, #2987"
-        reason: "an index from an input gives an info at each reference, and a copy of a point's coords through it is refused"
+        ref: "#2987"
+        reason: "an index from an input gives an info at each reference"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 2 (typeMath): q shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case

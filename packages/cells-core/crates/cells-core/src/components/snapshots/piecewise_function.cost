@@ -1,11 +1,11 @@
 an evaluate of one whose pieces are in t, and outside its domain: cells 42 · essential 0 · constant 42 · instrs 0 · components 11
-a step: each piece on its domain, the last everywhere else: cells 232 · essential 4 · constant 26 · instrs 2 · components 5
-its domain is its pieces' hull, closed where one closes it: cells 233 · essential 4 · constant 27 · instrs 2 · components 6
-a piece whose domain is no number is left out: cells 236 · essential 4 · constant 30 · instrs 2 · components 5
-its own domain cuts its pieces: cells 227 · essential 4 · constant 21 · instrs 2 · components 4
-pieces in variables of their own: cells 234 · essential 4 · constant 28 · instrs 2 · components 5
-its formula is its pieces as cases, in its variable (ADR 0104): cells 233 · essential 4 · constant 27 · instrs 2 · components 5
-a math reads its formula: cells 233 · essential 4 · constant 27 · instrs 2 · components 5
+a step: each piece on its domain, the last everywhere else: cells 233 · essential 4 · constant 27 · instrs 2 · components 5
+its domain is its pieces' hull, closed where one closes it: cells 234 · essential 4 · constant 28 · instrs 2 · components 6
+a piece whose domain is no number is left out: cells 237 · essential 4 · constant 31 · instrs 2 · components 5
+its own domain cuts its pieces: cells 228 · essential 4 · constant 22 · instrs 2 · components 4
+pieces in variables of their own: cells 235 · essential 4 · constant 29 · instrs 2 · components 5
+its formula is its pieces as cases, in its variable (ADR 0104): cells 234 · essential 4 · constant 28 · instrs 2 · components 5
+a math reads its formula: cells 234 · essential 4 · constant 28 · instrs 2 · components 5
 its extrema: its pieces' and its corners' (ADR 0061): cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 math reads its formula, and a copy is one: cells 12 · essential 0 · constant 12 · instrs 0 · components 6
 an evaluation is the number of the piece at the input: cells 35 · essential 0 · constant 35 · instrs 0 · components 12

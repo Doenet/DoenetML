@@ -11,7 +11,8 @@ use math_expressions as me;
 use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptions};
 
 use super::compare::CompareOpts;
-use super::{Handle, Leaf, Shape, Tree};
+use super::{Connective, Handle, Leaf, Relations, Shape, Tree};
+
 use crate::program::Reduction;
 
 /// The symbolic engine: every math expression a document holds, by handle, and
@@ -29,6 +30,9 @@ pub struct Engine {
     eq: EqOptions,
     /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
     odes: super::ode::Cache,
+    /// What the inputs of each operator of more than a kinds mask holds
+    /// hold, each once ([`Engine::keep_kinds`]).
+    wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
 }
@@ -80,6 +84,7 @@ impl Clone for Engine {
             parser: parser(),
             eq: self.eq.clone(),
             odes: self.odes.clone(),
+            wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
         }
     }
@@ -140,6 +145,29 @@ fn exp_below_floor(e: &Expr) -> bool {
     }
 }
 
+/// Whether `e` holds a unit (`50%`, `180 deg`, `$5`). By hand for the
+/// common shapes, which allocate nothing: every constant the core folds is
+/// walked, and few hold a unit.
+fn has_unit(e: &Expr) -> bool {
+    match e {
+        Expr::OtherOp(name, _) if name.name() == "unit" => true,
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::OtherOp(_, xs) => {
+            xs.iter().any(has_unit)
+        }
+        Expr::Apply(f, xs) => has_unit(f) || xs.iter().any(has_unit),
+        Expr::Div(a, b) | Expr::Pow(a, b) => has_unit(a) || has_unit(b),
+        Expr::Neg(x) => has_unit(x),
+        _ => e.children().into_iter().any(has_unit),
+    }
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -149,7 +177,7 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
     // desugaring leaves a factor, only marks its value). A unit with no
     // value (`circ`) stays.
-    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+    if has_unit(e) {
         let plain = me::desugar_units(e);
         if plain != *e {
             let dollar = HashMap::from([("$".to_string(), number(1.0))]);
@@ -312,10 +340,35 @@ impl Engine {
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
+            wide_kinds: Vec::new(),
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
             },
+        }
+    }
+
+    /// Keep what the inputs of an operator hold, `types`, of more of them
+    /// than a kinds mask holds: what [`Engine::kinds`] finds them by.
+    pub(crate) fn keep_kinds(
+        &mut self,
+        types: impl Iterator<Item = crate::program::ValueType>,
+    ) -> u128 {
+        let kinds = crate::program::texts::Kinds::of(types);
+        let at = self.wide_kinds.iter().position(|k| *k == kinds);
+        at.unwrap_or_else(|| {
+            self.wide_kinds.push(kinds);
+            self.wide_kinds.len() - 1
+        }) as u128
+    }
+
+    /// What each of the `n` inputs of an operator told `kinds` holds.
+    pub(crate) fn kinds(&self, kinds: u128, n: usize) -> crate::program::texts::Kinds {
+        use crate::program::texts::{KINDS_IN_MASK, Kinds};
+        if n > KINDS_IN_MASK {
+            self.wide_kinds[kinds as usize].clone()
+        } else {
+            Kinds::Mask(kinds)
         }
     }
 
@@ -477,7 +530,8 @@ impl Engine {
     /// coordinates (`Vector.js`: `tailX.add(x).simplify()`), as a symbolic
     /// number.
     pub(crate) fn coordinate_value(&mut self, e: &Expr) -> f64 {
-        crate::program::symbolic(self.push(me::simplify(e)).get())
+        let h = self.push(me::simplify(e));
+        self.symbolic_number(h)
     }
 
     /// Bring a builder tree in. Cell leaves are kept as leaves, by number:
@@ -623,6 +677,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1007,6 +1062,47 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with its entries as a matrix ([`Engine::as_matrix`]) those of
+    /// `d`, its shape kept; none for a `d` of another size.
+    pub fn with_matrix(&mut self, h: Handle, d: Handle) -> Option<Handle> {
+        if self.matrix_size(h) != self.matrix_size(d) {
+            return None;
+        }
+        let d = self.as_matrix(d);
+        let Expr::Matrix(m) = &self.exprs[d.index()] else {
+            return None;
+        };
+        let e = match &self.exprs[h.index()] {
+            Expr::Matrix(_) => return Some(d),
+            e => with_vector_entries(e, m.entries().to_vec())?,
+        };
+        Some(self.push(e))
+    }
+
+    /// `h` with its rows, or with `cols` its columns
+    /// ([`Engine::matrix_lines`]), those listed in `d`, each a matrix of
+    /// one row or column or a vector of as many entries; its shape kept,
+    /// none for another size.
+    pub fn with_matrix_lines(&mut self, h: Handle, d: Handle, cols: bool) -> Option<Handle> {
+        let (r, c) = self.matrix_size(h);
+        let (n, len) = if cols { (c, r) } else { (r, c) };
+        let lines = Self::list_items(&self.exprs[d.index()])?;
+        let lines: Vec<Vec<Expr>> = lines.iter().map(vector_entries).collect();
+        if lines.len() != n as usize || lines.iter().any(|l| l.len() != len as usize) {
+            return None;
+        }
+        let at = |i: u32, j: u32| {
+            let (line, k) = if cols { (j, i) } else { (i, j) };
+            lines.get(line as usize)?.get(k as usize).cloned()
+        };
+        let entries: Option<Vec<Expr>> = (0..r)
+            .flat_map(|i| (0..c).map(move |j| (i, j)))
+            .map(|(i, j)| at(i, j))
+            .collect();
+        let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
+        self.with_matrix(h, m)
+    }
+
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
     /// each a matrix of one row; with `cols`, of its columns, each a matrix
     /// of one column: a matrix's `rows` and `columns` (CORE-REQUESTS row
@@ -1159,73 +1255,6 @@ impl Engine {
         }
     }
 
-    /// What each cell leaf of `template` is in `desired`, as (cell, is
-    /// math, expression): the part of `desired` where the template has the
-    /// leaf, when the template with each leaf so replaced is `desired`
-    /// syntactically, and each number leaf's part a number. None for a
-    /// template of another shape, a leaf at two places given two values,
-    /// a number leaf given what is no number, a template of no leaf, or
-    /// one that is a leaf alone (a reference standing for its referent,
-    /// which a box bound to it splits as its own: a `<fractionInput>`'s). What a `<math>`
-    /// holding maths or references is set to writes through to them, as
-    /// the current core's does (CORE-REQUESTS row 77): `x + y`, its `y` a
-    /// `<math>`, set to `x + 2` writes `2` to it.
-    pub fn template_binds(
-        &mut self,
-        template: Handle,
-        desired: Handle,
-    ) -> Option<Vec<(u32, bool, Handle)>> {
-        fn walk<'a>(t: &'a Expr, d: &'a Expr, out: &mut Vec<(String, &'a Expr)>) -> bool {
-            if let Expr::Sym(s) = t {
-                let name = s.name().to_string();
-                if leaf_of(&name).is_some() {
-                    out.push((name, d));
-                    return true;
-                }
-            }
-            if std::mem::discriminant(t) != std::mem::discriminant(d) {
-                return false;
-            }
-            let (tc, dc) = (t.children(), d.children());
-            tc.len() == dc.len() && tc.iter().zip(&dc).all(|(a, b)| walk(a, b, out))
-        }
-        let t = self.exprs[template.index()].clone();
-        if matches!(&t, Expr::Sym(s) if leaf_of(&s.name()).is_some()) {
-            return None;
-        }
-        // A value that names no expression (a number asked of a math
-        // cell) matches nothing.
-        let d = self.exprs.get(desired.index())?.clone();
-        let mut found = Vec::new();
-        if !walk(&t, &d, &mut found) {
-            return None;
-        }
-        let mut subs: HashMap<String, Expr> = HashMap::new();
-        for (name, e) in found {
-            match subs.get(&name) {
-                Some(prev) if prev != e => return None,
-                _ => {
-                    subs.insert(name, e.clone());
-                }
-            }
-        }
-        if subs.is_empty() {
-            return None;
-        }
-        let back = me::substitute(&t, &subs);
-        let back = self.push(back);
-        if !self.equals_syntax(back, desired) {
-            return None;
-        }
-        subs.into_iter()
-            .map(|(name, e)| {
-                let (cell, math) = leaf_of(&name)?;
-                let h = self.push(e);
-                (math || self.evaluate(h, None).is_finite()).then_some((cell, math, h))
-            })
-            .collect()
-    }
-
     /// The cell leaves of `template`, as (cell, is math), one for each place
     /// a leaf stands.
     pub fn template_leaves(&self, template: Handle) -> Vec<(u32, bool)> {
@@ -1249,18 +1278,17 @@ impl Engine {
     /// negations and division by a constant, however nested, and a constant
     /// or an entry may be an expression (INTERACTION-1.3): `2$a+1` set to 11
     /// gives `a` 5, and set to `y`, `y/2 - 1/2`. A tuple (or list) set to one
-    /// of as many entries is solved entry by entry (INTERACTION-2.4), an
-    /// entry first matched as [`Self::template_binds`] does when it is
-    /// `as_written`; one that is already what is asked keeps its leaf, and
+    /// of as many entries is solved entry by entry (INTERACTION-2.4), a tuple
+    /// in it too; an entry that is already what is asked keeps its leaf, and
     /// a leaf two entries give takes the first. Empty when nothing is
     /// solved: no changeable leaf or more than one, a power, a factor of
-    /// zero or with a vector (INTERACTION-2.2). A decimal typed is that
-    /// decimal unless `exact` (ADR 0141).
+    /// zero or with a vector (INTERACTION-2.2), or a tuple of another count
+    /// anywhere in it. A decimal typed is that decimal unless `exact` (ADR
+    /// 0141). [`Self::template_reach`] says which leaves that can be.
     pub fn solve_template(
         &mut self,
         template: Handle,
         desired: Handle,
-        as_written: bool,
         exact: bool,
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
@@ -1269,43 +1297,101 @@ impl Engine {
         let Some(d) = self.exprs.get(desired.index()).cloned() else {
             return Vec::new();
         };
-        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
+        if entries_of(&t).is_none() {
             return self
                 .solve_scalar(&t, &d, exact, changeable, value_of)
                 .into_iter()
                 .collect();
-        };
-        if tk != dk || ts.len() != ds.len() {
-            return Vec::new();
         }
-        let mut out: Vec<(u32, bool, Handle)> = Vec::new();
+        let mut out = Vec::new();
+        if self.template_fits(template, desired) {
+            self.solve_entries(&t, &d, exact, changeable, value_of, &mut out);
+        }
+        out
+    }
+
+    /// [`Self::solve_template`] of a tuple `t`, what it writes added to
+    /// `out`, for a `d` it fits.
+    fn solve_entries(
+        &mut self,
+        t: &Expr,
+        d: &Expr,
+        exact: bool,
+        changeable: &dyn Fn(u32) -> bool,
+        value_of: &dyn Fn(u32) -> Option<f64>,
+        out: &mut Vec<(u32, bool, Handle)>,
+    ) {
+        let (Some((_, ts)), Some((_, ds))) = (entries_of(t), entries_of(d)) else {
+            return;
+        };
         for (te, de) in ts.iter().zip(ds) {
+            if entries_of(te).is_some() {
+                self.solve_entries(te, de, exact, changeable, value_of, out);
+                continue;
+            }
             let dh = self.push(de.clone());
             let leaf = match te {
                 Expr::Sym(s) => leaf_of(&s.name()),
                 _ => None,
             };
-            let binds = if let Some((cell, math)) = leaf {
-                (math || self.evaluate(dh, None).is_finite()).then(|| vec![(cell, math, dh)])
-            } else if as_written {
-                let th = self.push(te.clone());
-                self.template_binds(th, dh)
-            } else {
-                None
-            };
-            let binds = binds.unwrap_or_else(|| {
-                let solved = self.solve_scalar(te, de, exact, changeable, value_of);
-                // An entry a write only carries is what it was.
-                let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
-                solved.filter(|_| !kept).into_iter().collect()
-            });
-            for b in binds {
-                if out.iter().all(|&(cell, _, _)| cell != b.0) {
-                    out.push(b);
+            let bind = match leaf {
+                Some((cell, math)) if math || self.evaluate(dh, None).is_finite() => {
+                    Some((cell, math, dh))
                 }
+                _ => {
+                    let solved = self.solve_scalar(te, de, exact, changeable, value_of);
+                    // An entry a write only carries is what it was.
+                    let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
+                    solved.filter(|_| !kept)
+                }
+            };
+            if let Some(b) = bind
+                && out.iter().all(|&(cell, _, _)| cell != b.0)
+            {
+                out.push(b);
+            }
+        }
+    }
+
+    /// Whether `desired` has the entries `template` has, in each tuple in it
+    /// too: what [`Self::solve_template`] solves entry by entry.
+    pub fn template_fits(&self, template: Handle, desired: Handle) -> bool {
+        fn fits(t: &Expr, d: &Expr) -> bool {
+            let list = |k| k == me::expr::SeqKind::List;
+            match (entries_of(t), entries_of(d)) {
+                (None, _) => true,
+                (Some((tk, ts)), Some((dk, ds))) => {
+                    list(tk) == list(dk)
+                        && ts.len() == ds.len()
+                        && ts.iter().zip(ds).all(|(t, d)| fits(t, d))
+                }
+                _ => false,
+            }
+        }
+        self.exprs
+            .get(desired.index())
+            .is_some_and(|d| fits(&self.exprs[template.index()], d))
+    }
+
+    /// The places of the leaves of `template` that
+    /// [`Self::solve_template`] can write, of the leaves `changeable` (by
+    /// cell): the one of a formula, or each entry's of a tuple.
+    pub fn template_reach(&self, template: Handle, changeable: &dyn Fn(u32) -> bool) -> Vec<u32> {
+        let mut todo = vec![&self.exprs[template.index()]];
+        let mut out = Vec::new();
+        while let Some(e) = todo.pop() {
+            match entries_of(e) {
+                Some((_, xs)) => todo.extend(xs),
+                None => out.extend(reach_scalar(e, changeable)),
             }
         }
         out
+    }
+
+    /// Whether a change to `template` goes entry by entry: a tuple, a
+    /// vector or a list.
+    pub fn template_has_entries(&self, template: Handle) -> bool {
+        entries_of(&self.exprs[template.index()]).is_some()
     }
 
     /// Whether the template `t`, its leaves at their values, is the number
@@ -1357,23 +1443,11 @@ impl Engine {
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
     ) -> Option<(u32, bool, Handle)> {
-        /// The changeable leaves of `e`, one for each place.
-        fn count(e: &Expr, changeable: &dyn Fn(u32) -> bool) -> usize {
-            let own = match e {
-                Expr::Sym(s) => leaf_of(&s.name()).is_some_and(|(c, _)| changeable(c)),
-                _ => false,
-            };
-            usize::from(own)
-                + e.children()
-                    .iter()
-                    .map(|c| count(c, changeable))
-                    .sum::<usize>()
-        }
         fn any(e: &Expr, is: &dyn Fn(&Expr) -> bool) -> bool {
             is(e) || e.children().into_iter().any(|c| any(c, is))
         }
         let blank = |e: &Expr| any(e, &|e| matches!(e, Expr::Blank));
-        if count(t, changeable) != 1 || blank(d) {
+        if changeable_in(t, changeable) != 1 || blank(d) {
             return None;
         }
         let mut t = t;
@@ -1390,7 +1464,7 @@ impl Engine {
                     x
                 }
                 Expr::Add(xs) | Expr::Mul(xs) => {
-                    let at = xs.iter().position(|x| count(x, changeable) == 1)?;
+                    let at = xs.iter().position(|x| changeable_in(x, changeable) == 1)?;
                     let mut others = Vec::with_capacity(xs.len());
                     for (_, x) in xs.iter().enumerate().filter(|&(j, _)| j != at) {
                         others.push(self.filled(x, value_of)?);
@@ -1411,7 +1485,7 @@ impl Engine {
                     }
                     &xs[at]
                 }
-                Expr::Div(a, b) if count(b, changeable) == 0 => {
+                Expr::Div(a, b) if changeable_in(b, changeable) == 0 => {
                     let k = self.filled(b, value_of)?;
                     if blank(&k) || !self.divides(&k) {
                         return None;
@@ -1498,6 +1572,21 @@ impl Engine {
     /// core counts a math's dimensions.
     pub fn count(&self, h: Handle) -> usize {
         Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
+    }
+
+    /// Whether the value `h` holds has entries an author's index names
+    /// (NAMES-1.3): a list's, tuple's, vector's or array's, or a matrix's
+    /// rows. A scalar's and the blank's do not.
+    pub fn has_entries(&self, h: Handle) -> bool {
+        let e = &self.exprs[h.index()];
+        rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` holds a scalar that is not the blank: a value an
+    /// author's index names nothing of, so none is written through it. The
+    /// blank takes what is typed as its first entry.
+    pub fn is_scalar_value(&self, h: Handle) -> bool {
+        !self.has_entries(h) && !matches!(self.exprs[h.index()], Expr::Blank)
     }
 
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
@@ -1684,8 +1773,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
-        // A statistic passes over an item with no finite value.
-        if let Reduction::Statistic(_) = op {
+        // A statistic passes over an item with no finite value, and a
+        // position is one of any item.
+        if matches!(
+            op,
+            Reduction::Statistic(_)
+                | Reduction::ArgMin
+                | Reduction::ArgMax
+                | Reduction::IndexOf
+                | Reduction::SearchSorted { .. }
+        ) {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
             return if v.is_nan() {
@@ -1843,6 +1940,25 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is within what a text as written may be
+    /// ([`MAX_WRITTEN_DEPTH`](crate::limits::MAX_WRITTEN_DEPTH),
+    /// [`MAX_WRITTEN_NODES`](crate::limits::MAX_WRITTEN_NODES)), read no further.
+    pub(crate) fn is_short(&self, h: Handle) -> bool {
+        fn within(e: &Expr, depth: usize, nodes: &mut usize) -> bool {
+            let Some(left) = nodes.checked_sub(1).filter(|_| depth > 0) else {
+                return false;
+            };
+            *nodes = left;
+            e.children()
+                .into_iter()
+                .all(|x| within(x, depth - 1, nodes))
+        }
+        let mut nodes = crate::limits::MAX_WRITTEN_NODES;
+        self.exprs
+            .get(h.index())
+            .is_some_and(|e| within(e, crate::limits::MAX_WRITTEN_DEPTH, &mut nodes))
+    }
+
     /// Whether `h` is an exact number: an integer or a fraction, not a
     /// decimal (which an entry writes as a decimal) or a float a numerical
     /// evaluation made (ADR 0141).
@@ -1863,16 +1979,32 @@ impl Engine {
 
     /// The exact number `text` writes, simplified as the current core
     /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
-    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    /// text that comes to a decimal, or that is no finite number (ADR
+    /// 0141).
     pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
-        fn decimal(e: &Expr) -> bool {
-            matches!(
-                e,
-                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
-            ) || e.children().into_iter().any(decimal)
+        let tree = self.parse_tree::<crate::CellIdx>(text).ok()?;
+        let h = self.import(&tree);
+        self.exact_of(h)
+    }
+
+    /// The finite number `h`, simplified, where that is more than a decimal
+    /// or an integer: `2e`, `1/3`, `sqrt(2)`, `1.5e`, not `1.5` or `4`.
+    pub fn exact_of(&mut self, h: Handle) -> Option<Handle> {
+        fn plain(e: &Expr) -> bool {
+            match e {
+                Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal) | Number::Float(_)) => true,
+                Expr::Num(Number::Rat(..)) => false,
+                Expr::Num(_) | Expr::Blank => true,
+                Expr::Neg(x) => plain(x),
+                _ => false,
+            }
         }
-        let e = me::simplify(&self.convert_text(text).ok()?);
-        if decimal(&e) || matches!(e, Expr::Blank) {
+        let e = self.exprs.get(h.index())?;
+        if plain(e) {
+            return None;
+        }
+        let e = me::simplify(e);
+        if plain(&e) {
             return None;
         }
         let h = self.push(e);
@@ -2028,7 +2160,37 @@ impl Engine {
         // are (`symbols`), and back.
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
         let e = me::strings_to_subscripts(&me::substitute(&flat, &subs));
+        // A function with no formula applied in it, where its input is now
+        // a number, is its value there.
+        let e = super::applied::resolved(self, &e, &[], &[]).unwrap_or(e);
         self.push(as_vector(e))
+    }
+
+    /// `h` as a function applied again and again takes it (a
+    /// `<functionIterates>`): an exact number of over
+    /// [`MAX_EXACT_BITS`] bits its decimal, as the current core's is once
+    /// it is that large, since `x(1-x)` doubles its digits each time; none
+    /// for an expression of over [`MAX_INPUT_NODES`] nodes, which `x(1-x)`
+    /// doubles too.
+    pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
+        use me::num::BigNumber;
+        fn nodes(e: &Expr, left: &mut usize) -> bool {
+            *left = left.saturating_sub(1);
+            *left > 0 && e.children().into_iter().all(|k| nodes(k, left))
+        }
+        let e = &self.exprs[h.index()];
+        if let Expr::Num(Number::Big(n)) = e {
+            let bits = match &**n {
+                BigNumber::Int(i) => i.bits(),
+                BigNumber::Rat(r, _) => r.numer().bits().max(r.denom().bits()),
+            };
+            if bits > MAX_EXACT_BITS {
+                let v = Number::Big(n.clone()).to_f64();
+                return Some(self.num(v));
+            }
+            return Some(h);
+        }
+        nodes(e, &mut { MAX_INPUT_NODES }).then_some(h)
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
@@ -2044,6 +2206,11 @@ impl Engine {
             return self.num(y);
         }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
+        let e = self.exprs[h.index()].clone();
+        let h = match super::applied::resolved(self, &e, names, values) {
+            Some(e) => self.push(e),
+            None => h,
+        };
         let at = |e: &Expr| {
             if has_blank(e) {
                 f64::NAN
@@ -2428,6 +2595,21 @@ impl Engine {
         self.fraction_of(n, d)
     }
 
+    /// Whether `h` is the blank expression, and nothing else.
+    pub fn is_the_blank(&self, h: Handle) -> bool {
+        matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
+    /// The symbolic number that stands for `h` (ADR 0139), marked when it
+    /// holds a blank.
+    pub(crate) fn symbolic_number(&self, h: Handle) -> f64 {
+        if self.is_blank(h) {
+            crate::program::symbolic_with_blank(h.get())
+        } else {
+            crate::program::symbolic(h.get())
+        }
+    }
+
     /// Whether `h` is or holds the blank expression.
     pub fn is_blank(&self, h: Handle) -> bool {
         has_blank(&self.exprs[h.index()])
@@ -2437,6 +2619,31 @@ impl Engine {
     pub fn derivative(&mut self, h: Handle, var: &str) -> Handle {
         let e = me::derivative(&self.exprs[h.index()], var);
         self.push(e)
+    }
+
+    /// `f` of the expression `h`, or, when `h` is an interpolated or a
+    /// piecewise function's pieces (`evalExpr`, a list of a tuple per
+    /// piece), the pieces with `f` of the expression of each: an operator
+    /// on a function that has no formula is one on each of its pieces.
+    pub(crate) fn over_pieces(
+        &mut self,
+        h: Handle,
+        f: &mut dyn FnMut(&mut Self, Handle) -> Handle,
+    ) -> Handle {
+        use me::expr::SeqKind;
+        let Some(pieces) = super::piecewise::rows_of_pieces(&self.exprs[h.index()]) else {
+            return f(self, h);
+        };
+        let pieces = pieces
+            .into_iter()
+            .map(|mut piece| {
+                let of = self.push(piece[0].clone());
+                let of = self.over_pieces(of, f);
+                piece[0] = self.exprs[of.index()].clone();
+                Expr::Seq(SeqKind::Tuple, piece)
+            })
+            .collect();
+        self.push(Expr::Seq(SeqKind::List, pieces))
     }
 
     /// `h` with its values held between `lo` and `hi`, as `max(lo, min(hi,
@@ -2599,6 +2806,37 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with each function with no formula applied in it
+    /// ([`super::applied`]) at a number, `var` bound, its value there, one
+    /// at no number NaN; none when it holds none.
+    fn resolved(&mut self, h: Handle, var: Option<(&str, f64)>) -> Option<Handle> {
+        if !super::applied::has(&self.exprs[h.index()]) {
+            return None;
+        }
+        let (names, values): (Vec<String>, Vec<f64>) =
+            var.iter().map(|&(name, x)| (name.to_string(), x)).unzip();
+        let e = self.exprs[h.index()].clone();
+        let e = super::applied::resolved(self, &e, &names, &values)?;
+        // One left is at no number.
+        Some(if super::applied::has(&e) {
+            self.num(f64::NAN)
+        } else {
+            self.push(e)
+        })
+    }
+
+    /// `e`, which applies a function (`super::applied`), at `var` = `x`.
+    pub(crate) fn value_at(&mut self, e: &Expr, var: &str, x: f64) -> f64 {
+        if let Some(y) = super::applied::value(e, var, x) {
+            return y;
+        }
+        let e = super::applied::resolved(self, e, &[var.to_string()], &[x]);
+        let Some(e) = e.filter(|e| !super::applied::has(e) && !has_blank(e)) else {
+            return f64::NAN;
+        };
+        super::extrema::real_at(&e, &mut HashMap::new(), var, x)
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
@@ -2608,6 +2846,10 @@ impl Engine {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
             };
+        }
+        // A function with no formula applied in it, at its value.
+        if let Some(h) = self.resolved(h, var) {
+            return self.evaluate(h, var);
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
         // whose condition holds at `var`, NaN where none does, as a
@@ -2651,7 +2893,9 @@ impl Engine {
         // [`Self::evaluate`] gives it, the formula of the row whose
         // condition holds (a curve given a `<piecewiseFunction>` samples
         // it, CORE-REQUESTS row 197).
-        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some()
+            || super::applied::has(&self.exprs[h.index()])
+        {
             for (o, &x) in out.iter_mut().zip(xs) {
                 *o = self.evaluate(h, Some((var, x)));
             }
@@ -2984,6 +3228,12 @@ pub(crate) fn number_text(v: f64) -> String {
     }
 }
 
+/// The most bits an exact number a function is evaluated at has.
+const MAX_EXACT_BITS: u64 = 128;
+
+/// The most nodes an expression a function is evaluated at has.
+const MAX_INPUT_NODES: usize = 4096;
+
 /// The symbol a cell leaf becomes: `cellN<i>` for a numeric cell, `cellM<i>`
 /// for a math cell.
 pub(crate) fn leaf_name(cell: u32, math: bool) -> String {
@@ -3002,6 +3252,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
+            .map(super::workarounds::leaf_sign_apart)
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
@@ -3076,6 +3327,18 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             operands: xs,
         },
         Shape::Equation => Expr::Blank,
+        Shape::Relation(relations) if xs.len() == relations.ops().len() + 1 => Expr::Relation {
+            operands: xs,
+            ops: relations.ops().to_vec(),
+        },
+        Shape::Relation(_) => Expr::Blank,
+        Shape::And => Expr::And(xs),
+        Shape::Or => Expr::Or(xs),
+        Shape::Not => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::Not(Box::new(x)),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Connective(c) => Expr::OtherOp(me::Sym::new(c.name()), xs),
         Shape::Percent => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
@@ -3086,6 +3349,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
         },
         Shape::Dollar => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![Expr::sym("$"), x]),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Prime => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::Prime(Box::new(x)),
             Err(_) => Expr::Blank,
         },
     }
@@ -3099,6 +3366,73 @@ pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
         &convert(tree, &mut Vec::new(), &mut parser()),
         &TextOpts::default(),
     )
+}
+
+/// The one changeable leaf of the formula `t` a value asked of it is
+/// solved for: reached through sums, products, negations and division
+/// by what is constant, no factor written that can't be divided by.
+fn reach_scalar(mut t: &Expr, changeable: &dyn Fn(u32) -> bool) -> Option<u32> {
+    if changeable_in(t, changeable) != 1 {
+        return None;
+    }
+    loop {
+        t = match t {
+            Expr::Sym(s) => return leaf_of(&s.name()).map(|(cell, _)| cell),
+            Expr::Neg(x) => x,
+            Expr::Add(xs) => xs.iter().find(|x| changeable_in(x, changeable) == 1)?,
+            Expr::Mul(xs) => {
+                let at = xs.iter().position(|x| changeable_in(x, changeable) == 1)?;
+                for (_, x) in xs.iter().enumerate().filter(|&(j, _)| j != at) {
+                    if changeable_in(x, &|_| true) == 0 && never_divides(x) {
+                        return None;
+                    }
+                }
+                &xs[at]
+            }
+            Expr::Div(a, b) if changeable_in(b, changeable) == 0 => {
+                if changeable_in(b, &|_| true) == 0 && never_divides(b) {
+                    return None;
+                }
+                a
+            }
+            _ => return None,
+        };
+    }
+}
+
+/// Whether the constant `k`, as written, can't be divided by: a zero, or
+/// one with a vector or a matrix in it ([`Engine::divides`]).
+fn never_divides(k: &Expr) -> bool {
+    fn grid(e: &Expr) -> bool {
+        matches!(e, Expr::Seq(..) | Expr::Matrix(_)) || e.children().into_iter().any(grid)
+    }
+    grid(k) || me::simplify(k) == number(0.0)
+}
+
+/// The leaves of `e` whose cell is `changeable`, one for each place.
+fn changeable_in(e: &Expr, changeable: &dyn Fn(u32) -> bool) -> usize {
+    let own = match e {
+        Expr::Sym(s) => leaf_of(&s.name()).is_some_and(|(c, _)| changeable(c)),
+        _ => false,
+    };
+    usize::from(own)
+        + e.children()
+            .iter()
+            .map(|c| changeable_in(c, changeable))
+            .sum::<usize>()
+}
+
+/// The entries of a tuple, a vector or a list, which take a change each on
+/// its own (INTERACTION-1.3), with its kind: not a set's or an array's.
+fn entries_of(e: &Expr) -> Option<(me::expr::SeqKind, &[Expr])> {
+    use me::expr::SeqKind;
+    match e {
+        Expr::Seq(
+            k @ (SeqKind::Tuple | SeqKind::List | SeqKind::Vector | SeqKind::AltVector),
+            xs,
+        ) => Some((*k, xs)),
+        _ => None,
+    }
 }
 
 /// The cell leaf a symbol names, if it is one.
@@ -3393,12 +3727,31 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
-        // An equation over cells (ADR 0100); any other relation, and a
-        // constant one, only the engine reads, as written.
-        Expr::Relation { operands, ops }
-            if ops.iter().all(|op| *op == me::expr::RelOp::Eq) && !cell_leaves(e).is_empty() =>
+        // A relation or a connective over cells (ADR 0100); a constant one
+        // only the engine reads, as written.
+        Expr::Relation { .. } | Expr::And(_) | Expr::Or(_) | Expr::Not(_)
+            if cell_leaves(e).is_empty() =>
         {
-            Tree::Shape(Shape::Equation, all(operands)?)
+            return None;
+        }
+        Expr::Relation { operands, ops } => {
+            let head = if ops.iter().all(|op| *op == me::expr::RelOp::Eq) {
+                Shape::Equation
+            } else {
+                Shape::Relation(Relations::new(ops)?)
+            };
+            Tree::Shape(head, all(operands)?)
+        }
+        Expr::And(xs) => Tree::Shape(Shape::And, all(xs)?),
+        Expr::Or(xs) => Tree::Shape(Shape::Or, all(xs)?),
+        Expr::Not(x) => Tree::Shape(Shape::Not, vec![to_tree(x)?]),
+        Expr::OtherOp(name, args)
+            if Connective::named(&name.name()).is_some() && !cell_leaves(e).is_empty() =>
+        {
+            Tree::Shape(
+                Shape::Connective(Connective::named(&name.name())?),
+                all(args)?,
+            )
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
         // A unit, which a math shows as written (math.notation): a
@@ -3422,6 +3775,9 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         {
             Tree::Shape(Shape::Dollar, vec![to_tree(&args[1])?])
         }
+        // A prime of what it follows, which a math shows as written
+        // (`$f'`, #4790).
+        Expr::Prime(x) => Tree::Shape(Shape::Prime, vec![to_tree(x)?]),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

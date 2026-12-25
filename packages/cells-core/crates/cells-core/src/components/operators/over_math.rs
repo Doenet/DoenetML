@@ -162,23 +162,6 @@ pub(crate) fn names_live_items(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api
     ctx.items_count(p).is_some() || ctx.capped_items(p, 0).is_some()
 }
 
-/// Whether `pieces`, the values of an element that draws them (a
-/// `<chart>`, a `<series>`), hold a collection whose count only the run
-/// knows, which it does not read yet: an error at the element, which is
-/// made with no values.
-pub(crate) fn refuse_live_items(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListEntry]) -> bool {
-    let live = pieces
-        .iter()
-        .any(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)));
-    if live {
-        ctx.error_not_boxing(&Error::Unsupported(format!(
-            "a <{}> of a repeat, a collect or a list whose count a value gives",
-            ctx.component_type().tag()
-        )));
-    }
-    live
-}
-
 /// The list of the items of `pieces`, an operator's operands with a
 /// collection among them whose count only the run knows: each item of the
 /// collection, and each other operand, is one (LISTS-2.5). None where no
@@ -452,7 +435,11 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
         Some(ValueKind::Boolean) => &blank,
         _ => entry,
     };
-    ctx.entry_math(read).ok_or_else(|| match entry {
+    let id = match ctx.entry_math(read) {
+        None if ctx.brackets_ignored(None) => ctx.entry_math(&blank),
+        id => id,
+    };
+    id.ok_or_else(|| match entry {
         ListEntry::Text(_, text) => Error::BadMath {
             text: text.clone(),
             reason: format!(
@@ -579,7 +566,12 @@ fn one_input(
                 ctx.read_as_operand(id, operand);
                 id
             });
-            (Kind::ByOperands.expr(id, post), id.map(|id| (id, post)))
+            // A blank in an expression is math, whatever is around it.
+            let kind = match id {
+                Some(id) if ctx.around_nothing(id) => Kind::Symbolic,
+                _ => Kind::ByOperands,
+            };
+            (kind.expr(id, post), id.map(|id| (id, post)))
         }
         None => (Wire::absent(), None),
     };

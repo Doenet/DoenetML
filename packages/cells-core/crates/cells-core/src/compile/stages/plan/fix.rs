@@ -113,6 +113,54 @@ impl<'a> Planning<'a> {
     /// always, a constant 0 not at all, any other while its value is set;
     /// `fixAxes` by its own attribute, a literal or a reference.
     pub(super) fn plan_hold(&mut self, t: TemplateId, e: ElemId) -> Result<Hold> {
+        self.plan_holds(t, e, false)
+    }
+
+    /// Plan the flags of clone `e` of a copy again, for where it sits: its
+    /// plan is its original's, which takes them from where the original
+    /// sits (INHERITANCE-1.7, #3843). One its original, `of`, writes keeps
+    /// that plan, and so does a `disabled` an answer has a part in.
+    pub(super) fn hold_where_it_sits(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        of: (TemplateId, ElemId),
+    ) -> Result<()> {
+        let row = self.rd.own_row(t, e);
+        let component_type = row.component_type;
+        let n_props = self.tables[t.index()].plans[e.index()].props.len();
+        let mut again = false;
+        for (k, name) in HOLD_PROPS.into_iter().enumerate() {
+            let Some(pi) = component_type.hold_prop(k).filter(|&pi| pi < n_props) else {
+                continue;
+            };
+            let writes = |row: &Elem| {
+                let node = row.attr_node(self.rd.dast, name);
+                node != NodeId::NONE && self.rd.dast.attr(node, name).is_some()
+            };
+            if writes(row) || writes(self.rd.own_row(of.0, of.1)) {
+                continue;
+            }
+            if k == DISABLED
+                && (!component_type.takes_disabled()
+                    || !component_type.disabled_is_flag()
+                    || component_type.prop_index("closed").is_some()
+                    || self.answer_disabled(t, e)?.is_some())
+            {
+                continue;
+            }
+            self.tables[t.index()].plans[e.index()].props[pi] = Source::absent();
+            again = true;
+        }
+        if again {
+            let hold = self.plan_holds(t, e, true)?;
+            self.tables[t.index()].plans[e.index()].hold = hold;
+        }
+        Ok(())
+    }
+
+    /// [`Self::plan_hold`]; `again` keeps each flag already planned.
+    fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
         let n_props = self.tables[t.index()].plans[e.index()].props.len();
         let mut by = Vec::new();
@@ -134,8 +182,13 @@ impl<'a> Planning<'a> {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
                     continue;
                 }
-                let flag = self.plan_hold_flag(t, e, k, pi)?;
-                let flag = if k == DISABLED {
+                let planned = &self.tables[t.index()].plans[e.index()].props[pi];
+                let flag = if again && !is_absent(planned) {
+                    planned.clone()
+                } else {
+                    self.plan_hold_flag(t, e, k, pi)?
+                };
+                let flag = if k == DISABLED && !again {
                     self.disabled_closed(t, e, component_type, flag)?
                 } else {
                     flag
@@ -287,9 +340,14 @@ impl<'a> Planning<'a> {
             }
             return Ok(own);
         }
-        let around = match self.rd.nearest_attr(t, e, name, true) {
-            Some(giver) => Some(self.giver_flag(giver, name)?),
-            None => None,
+        let copied = self
+            .copy_giving_flag(t, e, name)
+            .and_then(|(at, ae, hops)| self.container_flag(at, ae, hops, name))
+            .map(Source::reference);
+        let around = match (copied, self.rd.nearest_attr(t, e, name, true)) {
+            (Some(flag), _) => Some(flag),
+            (None, Some(giver)) => Some(self.giver_flag(giver, name)?),
+            (None, None) => None,
         };
         let planned = &self.tables[t.index()].plans[e.index()];
         let given = planned.props[pi].clone();
@@ -301,6 +359,10 @@ impl<'a> Planning<'a> {
             // only by its graph gives a copy that drags.
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
                 Some(written) => written,
+                // What a tag generates is a value written in the copy's
+                // place (COPIES-1.5), which nothing generated: its own flag
+                // (#3792, #3803).
+                None if self.copies_generated(t, p, k) => Some(Source::given(0.0)),
                 None => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             },
             Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
@@ -326,15 +388,27 @@ impl<'a> Planning<'a> {
         let source_writes = !cloned
             && copy.unlinked()
             && referent.is_some_and(|p| self.referent_writes(t, p, name));
+        // A copy built whole from its referent has no value of its own for a
+        // container's literal to start: a constant (#4557, #4746).
+        let around = match around {
+            Some(Source::Leaf(Leaf::Given(v, _)))
+                if self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent =>
+            {
+                Some(Source::constant(v))
+            }
+            around => around,
+        };
         Ok(match (around, of_referent) {
             (Some(c), None) => c,
             // A component inside a copied one sits in the copy in place of
             // its original: what the copy sets decides, its original's
-            // only where nothing does.
-            (Some(c), Some(_)) if cloned => c,
+            // only where nothing does. One inside an extend is fixed while
+            // its original is, as an extend of it is (INHERITANCE-1.6,
+            // #3204).
+            (Some(c), Some(_)) if cloned && (unlinked || k == DISABLED) => c,
             (Some(_), Some(r)) if source_writes => r,
             (None, Some(r)) => r,
-            (Some(c), Some(r)) if is_constant(&c, 0.0) => r,
+            (Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))), Some(r)) if v == 0.0 => r,
             (Some(c), Some(r)) => match (as_arg(&c), as_arg(&r)) {
                 (Some(ca), Some(ra)) if !is_constant(&c, 1.0) => {
                     Source::Flow(Flow::op(OpSpec::Max, vec![ca, ra]))
@@ -344,6 +418,65 @@ impl<'a> Planning<'a> {
             (None, None) if self.flags_named[k] => Source::given(0.0),
             (None, None) => Source::constant(0.0),
         })
+    }
+
+    /// The nearest copy (`copy="$g"`) around element `e` whose source
+    /// writes flag `name` where nothing from `e` up to the copy does, and
+    /// how many templates up it is: its own flag, which its source's makes,
+    /// is what it gives `e` (INHERITANCE-1.7, #3843).
+    fn copy_giving_flag(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        name: &str,
+    ) -> Option<(TemplateId, ElemId, u32)> {
+        let (mut at, mut ae) = (t, e);
+        let mut hops = 0;
+        loop {
+            let (up, ue, row) = self.rd.enclosing_row(at, ae)?;
+            hops += u32::from(up != at);
+            (at, ae) = (up, ue);
+            let node = row.attr_node(self.rd.dast, name);
+            if node != NodeId::NONE && self.rd.dast.attr(node, name).is_some() {
+                return None;
+            }
+            let Some(from) = row.extend.filter(|_| row.copy.unlinked()) else {
+                continue;
+            };
+            if row.component_type.prop_index(name).is_some() && self.referent_writes(at, from, name)
+            {
+                return Some((at, ae, hops));
+            }
+        }
+    }
+
+    /// A reference to flag `name` of container `e` of template `t`, read
+    /// from `hops` templates inside it.
+    fn container_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        hops: u32,
+        name: &'static str,
+    ) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        let (node, tag) = (row.attr_node(self.rd.dast, name), row.component_type.tag());
+        let p = self.ar.push_ref(RefPlan {
+            then: None,
+            hops: 0,
+            steps: vec![Step::Elem(e)],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Spelled(format!("<{tag}>.{name}").into()),
+            node,
+        });
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, p, name) else {
+            return None;
+        };
+        let plan = self.ar.ref_mut(p);
+        plan.prop = Some(named);
+        plan.hops += hops;
+        Some(p)
     }
 
     /// Element `e`'s own flag `name`, a given `source`, in a hidden port
@@ -524,6 +657,38 @@ impl<'a> Planning<'a> {
         Ok(Some(Source::reference(holder)))
     }
 
+    /// Whether `p`, the referent of a copy, names a value a tag generates:
+    /// an entry of it ([`Self::generated_entries`]) or a repeat's value.
+    fn copies_generated(&mut self, t: TemplateId, p: RefId, k: usize) -> bool {
+        let mut holder = self.ar.refs[p.index()].clone();
+        // An item, or an iteration of a tag that makes one an entry.
+        let item = holder
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Item(..) | Step::Iter(_)));
+        if holder.entries.is_empty() && item.is_none() {
+            // A repeat's `valueName` or `indexName`, which no source writes.
+            return holder.prop.is_none()
+                && k == 0
+                && self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, re)| {
+                        let row = self.rd.referent_row(rt, re);
+                        row.node == NodeId::NONE && !row.cloned
+                    });
+        }
+        if let Some(i) = item {
+            holder.steps.truncate(i);
+        }
+        holder.entries.clear();
+        holder.prop = None;
+        let holder = self.ar.push_ref(holder);
+        self.rd
+            .static_target(&self.ar, t, holder)
+            .is_some_and(|(rt, re)| self.generated_entries(rt, re, k))
+    }
+
     /// Whether flag `k` holds the entries of element `e` of template `t`
     /// because its tag generates them (INHERITANCE-2.3,
     /// `Flags::generated`): nothing written on it or around it says
@@ -590,6 +755,11 @@ impl<'a> Planning<'a> {
                 case: None,
             });
         }
+        // A component inside a copied one takes what the copy sets: read at
+        // its port where the copy's source gives that, and `disabled`.
+        if (row.cloned && k == DISABLED) || self.copy_giving_flag(t, e, name).is_some() {
+            return None;
+        }
         // A copy takes its referent's own `disabled`, not what the
         // referent's containers give it (INHERITANCE-2.4).
         let around = if k == DISABLED {
@@ -638,7 +808,8 @@ impl<'a> Planning<'a> {
         };
         match (around, of_referent) {
             (Some(c), None) => c,
-            (Some(c), Some(_)) if row.cloned => c,
+            // What a copy's source writes is the copy's.
+            (Some(_), Some(r)) if row.copy.unlinked() => r,
             (None, Some(r)) => r,
             (Some(Some(0.0)), Some(r)) => r,
             (Some(Some(c)), Some(_)) => Some(c),
@@ -706,25 +877,10 @@ impl<'a> Planning<'a> {
             }
             // Planned where the container sits, then reached from the
             // element that many templates up, as a reference it wrote is.
-            let p = self.ar.push_ref(RefPlan {
-                then: None,
-                hops: 0,
-                steps: vec![Step::Elem(ge)],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Spelled(format!("<{}>.{name}", component_type.tag()).into()),
-                node,
-            });
-            let Ok(Some(named)) = self.rd.prop_named(&self.ar, at, p, name) else {
-                return Err(Error::Internal(format!(
-                    "<{}>'s '{name}'",
-                    component_type.tag()
-                )));
-            };
-            let plan = self.ar.ref_mut(p);
-            plan.prop = Some(named);
-            plan.hops += hops;
-            return Ok(Source::reference(p));
+            return self
+                .container_flag(at, ge, hops, name)
+                .map(Source::reference)
+                .ok_or_else(|| Error::Internal(format!("<{}>'s '{name}'", component_type.tag())));
         }
         let m = self.rd.single_macro(a).ok_or_else(|| Error::BadValue {
             attr: name.into(),

@@ -96,11 +96,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<label>A label</label>"'
-    cells:
-        ref: "#4128"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>A label</label>"'
 ```
 
 ```yaml case
@@ -113,11 +108,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4127"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<label>In a div</label>"'
-    cells:
-        ref: "#4128"
         reason: "no warning"
         fails:
             - 'after the load: no warning at "<label>In a div</label>"'

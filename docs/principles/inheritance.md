@@ -4518,12 +4518,6 @@ expectedFailures:
             - "after the load: $g3.fixed is"
             - "after step 1 (drag): renders A: coords"
             - "after step 1 (drag): renders g3.A: coords"
-    cells:
-        ref: "#3204"
-        reason: "the point in g3 reports fixed false and is drawn movable; the drag is refused"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after the load: $g3.A.fixed is"
 ```
 
 ```yaml case
@@ -4639,13 +4633,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "true true|true false|false true|true true|true true|true true|true true true true true true" }
-expectedFailures:
-    cells:
-        ref: "#4746"
-        reason: "an extend of a list is not fixed by the fixed paragraph, or the location-fixed group, it sits in"
-        fails:
-            - 'after the load: v shows'
-            - 'after step 1 (setBoolean): v shows'
 ```
 
 ### INHERITANCE-2.4: a reference takes its source's own attributes, and the rest from where it sits
@@ -5299,14 +5286,6 @@ steps:
               g2.A: { coords: [3, 4] }
               g3.A: { coords: [1, 2] }
               g4.A: { coords: [9, 0] }
-expectedFailures:
-    cells:
-        ref: "#3843"
-        reason: "the copy of g2 reports fixed, but the point it shows isn't fixed: drawn movable, and it drags"
-        fails:
-            - "after the load: renders g3.A: movable"
-            - "after step 2 (drag): renders g3.A: coords"
-            - "after step 3 (drag): renders g3.A: coords"
 ```
 
 ```yaml case
@@ -5513,8 +5492,7 @@ takes that value's settings: VALUES-2.1.
 
 **Status.** Known violations: #3214 (a container doesn't pass display settings down: on a
 `<section>` they are attributes the tag doesn't have); #4049 (a math's `splitSymbols` and
-`functionSymbols` don't apply to a text it reads); #4277 (the cells core: a list of maths doesn't
-give its display settings to its entries); #4657 and #4658 (in a list, the usual default digits win
+`functionSymbols` don't apply to a text it reads); #4657 and #4658 (in a list, the usual default digits win
 over what a value brings: a tag's own digits on both cores, and its source's written setting on
 the cells core, LISTS-1.5); #4283 (both cores: an extend of a list overrides an
 entry's own display settings, LISTS-1.5).
@@ -5652,17 +5630,6 @@ doenetML: |
     <p><math extend="$b.value"/>|<math extend="$z.value"/></p>
     <p><math copy="$a.value"/>|<math copy="$a.value" displayDigits="5"/>|<math copy="$b.value"/>|<math copy="$z.value"/>|<math copy="$z.value" displaySmallAsZero="true"/></p>
 expect: { shows: "8.5204|1.54 10^{-17} 8.5|8.5204|8.5204|1.54 10^{-17}|0" }
-expectedFailures:
-    cells:
-        ref: "#3477"
-        reason: "a copy of a math's value as a math is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$a.value\" displayDigits=\"5\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$z.value\" displaySmallAsZero=\"true\"/>"'
 ```
 
 ```yaml case
@@ -5672,13 +5639,6 @@ doenetML: |
     <setup><math name="b" displayDecimals="4">8.5203845251</math><math name="z" displaySmallAsZero="false">0.000000000000000015382487</math></setup>
     <p><math extend="$b.value" displayDecimals="6"/>|<math extend="$z.value" displaySmallAsZero="true"/></p><p><math copy="$b.value" displayDecimals="6"/></p>
 expect: { shows: "8.520385|0 8.520385" }
-expectedFailures:
-    cells:
-        ref: "#3477"
-        reason: "a copy of a math's value as a math is unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$b.value\" displayDecimals=\"6\"/>"'
 ```
 
 ```yaml case
@@ -5711,18 +5671,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#2987, #4378"
-        reason: "a number entry's math property, $nl[2].math, is refused as too deep, and $ev.number is an unknown property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after the load: unexpected error cells-unknown-prop at "$ev.number"'
-            - "after step 1 (typeMath): shows"
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 1 (typeMath): unexpected error cells-path-too-deep at "$nl[2].math"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$ev.number"'
 ```
 
 ### INHERITANCE-1.9: an object's label, and the label of a reference to it

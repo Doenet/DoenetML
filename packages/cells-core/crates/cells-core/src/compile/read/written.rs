@@ -80,6 +80,8 @@ impl SourceReader<'_> {
     fn written_as(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> (TemplateId, ElemId) {
         let (mut t, mut e) = (t, e);
         for _ in 0..64 {
+            // In a choice shown again, the element it is made from.
+            (t, e) = self.linked_member(ar, t, e);
             let el = self.elem(t, e);
             let own = el.node != NodeId::NONE
                 && self.dast.kind(el.node) == NodeKind::Element

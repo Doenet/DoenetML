@@ -577,6 +577,50 @@ describe("the answers a getState request heeds", () => {
         expect(inserted, JSON.stringify(inserted)).toEqual([]);
     });
 
+    it("shows both failures when the host answers before the boot gives up", async () => {
+        // DoenetViewer.lateStateError, "shows both failures" (#1741, defect
+        // 2), without its retry (#1712: none): the host says why it can't
+        // give the saved work, then the core can't be started (a handshake
+        // that fails, whose error is the pane's message). That message takes
+        // the pane, and the host's words stay, beneath it.
+        const { container } = await mount(
+            { flags: { allowLoadState: true } },
+            (worker) => {
+                worker.initialize.mockRejectedValue(new Error("no core"));
+            },
+            {
+                onPost: (data) => {
+                    if (data?.subject !== "SPLICE.getState") return;
+                    window.dispatchEvent(
+                        new MessageEvent("message", {
+                            data: {
+                                subject: "SPLICE.getState.response",
+                                message_id: data.message_id,
+                                error: {
+                                    code: 500,
+                                    message: "storage unavailable",
+                                },
+                            },
+                            origin: window.location.origin,
+                        }),
+                    );
+                },
+            },
+        );
+        await vi.waitFor(() =>
+            expect(
+                container.querySelector("[role='alert']")?.textContent,
+            ).toContain("no core"),
+        );
+        await vi.waitFor(() =>
+            expect(
+                container.querySelector("[role='alert']")?.textContent,
+            ).toContain("storage unavailable"),
+        );
+        // Still the one region, now in the pane.
+        expect(container.querySelectorAll("[role='status']")).toHaveLength(1);
+    });
+
     it("surfaces an error whose message_id is an explicit null", async () => {
         const { container } = await asked();
         await answer({

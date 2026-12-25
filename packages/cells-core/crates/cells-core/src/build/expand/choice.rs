@@ -141,18 +141,8 @@ impl<'c> Builder<'c> {
         let c = self.compiled.plans;
         let def = &c.choices[inst.cid.index()];
         let one = |b: usize, s: ScopeId| -> Option<CompIdx> {
-            let ones: Vec<ElemId> = c.templates[def.branches[b].index()]
-                .children
-                .iter()
-                .filter_map(|c| match c {
-                    &Child::Elem(y) => Some(y),
-                    _ => None,
-                })
-                .collect();
-            match ones[..] {
-                [y] => Some(self.scope_comps[s.index()][y.index()]).filter(|&c| c != CompIdx::NONE),
-                _ => None,
-            }
+            let y = c.shown_in_branch(def.branches[b])?;
+            Some(self.scope_comps[s.index()][y.index()]).filter(|&c| c != CompIdx::NONE)
         };
         if !def.reactive {
             if def.num_to_select != Some(1) || inst.scopes.len() != 1 {
@@ -206,15 +196,7 @@ impl<'c> Builder<'c> {
                 return m;
             }
             let s = inst.scopes[0];
-            let ones: Vec<ElemId> = c.templates[def.branches[inst.branch_of[0]].index()]
-                .children
-                .iter()
-                .filter_map(|c| match c {
-                    &Child::Elem(y) => Some(y),
-                    _ => None,
-                })
-                .collect();
-            let [y] = ones[..] else {
+            let Some(y) = c.shown_in_branch(def.branches[inst.branch_of[0]]) else {
                 return m;
             };
             let next = self.scope_comps[s.index()][y.index()];

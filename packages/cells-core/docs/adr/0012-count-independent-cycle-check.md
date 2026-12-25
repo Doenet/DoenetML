@@ -365,7 +365,9 @@ reader has entered nothing, a change of `$h` changes the input; an entry
 takes over for good, and the input no longer follows. So does a literal
 prefill a document reads and writes (`$mi.prefill`, INTERACTION-1.1): a
 write to the prefill moves the value until the reader enters one
-(#2996, #3602).
+(#2996, #3602). With `removeStrings`, what is followed is the prefill read
+again as an entry is (`SymKind::EntryAsMath`), as itself where its LaTeX
+holds no string to remove (mathInput.remove-strings, #3602).
 
 - The input's expression is a follow (`VecOp::Follow`) over a flag of its
   own, whether a value was written (`ENTERED`, saved; not `valueChanged`,

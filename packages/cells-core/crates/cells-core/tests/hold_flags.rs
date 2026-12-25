@@ -43,8 +43,8 @@ fn the_flags_are_values() {
     }
 }
 
-/// A component inside a copied one takes what the copy sets, its
-/// original's only where the copy sets nothing.
+/// A component inside an extend takes what the extend sets, and is fixed
+/// while its original is, whatever the extend writes (INHERITANCE-1.6).
 #[test]
 fn a_component_inside_a_copy_takes_the_copys_flag() {
     let doc = load_unpruned(
@@ -54,7 +54,7 @@ fn a_component_inside_a_copy_takes_the_copys_flag() {
            <graph><group extend="$g2" name="g4"/></graph>"#,
     )
     .unwrap();
-    for (name, fixed) in [("g.A", 0.0), ("g2.A", 1.0), ("g3.A", 0.0), ("g4.A", 1.0)] {
+    for (name, fixed) in [("g.A", 0.0), ("g2.A", 1.0), ("g3.A", 1.0), ("g4.A", 1.0)] {
         assert_eq!(v(&doc, name, "fixed"), fixed, "{name}");
     }
 }
