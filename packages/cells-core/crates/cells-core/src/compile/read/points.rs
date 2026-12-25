@@ -2,6 +2,7 @@
 //! or a polygon's `vertices` (bare references, tuples, and list props, one
 //! point per item), and how many a list holds, known at compile time.
 
+use super::Numbers;
 use crate::compile::*;
 
 /// What a point list keeps of a point written with three coordinates.
@@ -446,6 +447,10 @@ impl<'a> SourceReader<'a> {
         let node = self.elem(mt, me).node;
         if node == NodeId::NONE {
             return true;
+        }
+        // One number is one coordinate, and has no entries to read.
+        if d.str(node) == "math" && self.content_one_number(mt, me, node, Numbers::Lowered, 8) {
+            return false;
         }
         // A list input's value is its items.
         let listed = d.attr_peek(node, "list").is_some_and(|a| {
