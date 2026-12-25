@@ -483,12 +483,12 @@ fn plan_and_check<T>(
                 continue;
             }
             // Lists of different lengths: compiled again with live ones.
-            if let Error::BranchListsDiffer { cap, .. } = &f.error
-                && cap
-                    .iter()
-                    .fold(false, |new, &n| live_lists.insert(n) || new)
-            {
-                continue;
+            if let Error::BranchListsDiffer { cap, .. } = &f.error {
+                let known = live_lists.len();
+                live_lists.extend(cap);
+                if live_lists.len() > known {
+                    continue;
+                }
             }
             // One read where a value is that names a component with none is
             // a warning at it, and names nothing from now on: what reads

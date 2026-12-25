@@ -646,6 +646,35 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     }
 }
 
+/// A tag that makes its own content isn't made from what a choice shows,
+/// however the branches' lists compare, by an extend or a copy: an error at
+/// load at it, where a reference to what is shown and a new tag that holds
+/// it are none (REFERENCES-1.9, COPIES-2.4, #4743).
+#[test]
+fn a_tag_that_makes_its_content_is_not_made_from_what_a_choice_shows() {
+    for (tag, one, other) in [
+        ("sort", ">3 1 2<", ">9 8<"),
+        ("sort", ">3 1 2<", ">9 8 7<"),
+        ("shuffle", ">3 1 2<", ">9 8<"),
+        ("sequence", r#" to="3"><"#, r#" to="5"><"#),
+        ("selectFromSequence", r#" to="3"><"#, r#" to="5"><"#),
+    ] {
+        for by in ["extend", "copy"] {
+            let doc = load(&format!(
+                r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><{tag} name="c"{one}/{tag}></case><else><{tag} name="c"{other}/{tag}></else></conditionalContent><conditionalContent name="cw"><case condition="$b"><{tag}{one}/{tag}></case><else><{tag}{other}/{tag}></else></conditionalContent><conditionalContent name="cd" condition="$b"><{tag} name="c"{one}/{tag}></conditionalContent><select name="s"><option><{tag}{one}/{tag}></option></select><p><{tag} {by}="$cc.c"/><{tag} {by}="$cw"/><{tag} {by}="$cd.c"/><{tag} {by}="$s"/></p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), ["doenet-e0071"; 4], "{by} {tag} {one} {other}");
+        }
+    }
+    let doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><sort name="c">3 1 2</sort></case><else><sort name="c">9 8</sort></else></conditionalContent><section name="sec"><sort name="c">6 5</sort></section><p name="p">$cc.c;<sort>$cc.c</sort>;<sort extend="$sec.c"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "8, 9;8, 9;5, 6");
+}
+
 /// So is one that extends a list elsewhere, whose own references are as
 /// before, an index past its end an error at load.
 #[test]
