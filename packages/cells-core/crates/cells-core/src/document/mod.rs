@@ -364,9 +364,10 @@ impl Loaded {
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
-            style_source: (compiled.plans.style_overrides.values().flatten())
-                .any(|&(k, _)| crate::style::is_scope_setting(k))
-                .then(|| compiled.clone()),
+            style_source: (!compiled.styles.placed.is_empty()
+                || (compiled.plans.style_overrides.values().flatten())
+                    .any(|&(k, _)| crate::style::is_scope_setting(k)))
+            .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,
