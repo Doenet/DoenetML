@@ -2196,6 +2196,15 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_from_expr(&self.p.ar, id)
     }
 
+    /// `source`, planned of the text `id`: a number written as more than a
+    /// decimal, `1/3`, has its exact number beside it (ADR 0141).
+    pub(crate) fn exact_entry(&mut self, source: Source, id: ExprId) -> Source {
+        match self.source_text(&Source::math(id)) {
+            Some(text) => self.p.rd.exact_text(&mut self.p.ar, source, &text),
+            None => source,
+        }
+    }
+
     /// Whether math text `id` has no free symbols, so the build lowers it
     /// to numbers.
     pub(crate) fn expr_is_numeric(&self, id: ExprId) -> bool {

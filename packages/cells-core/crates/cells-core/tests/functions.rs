@@ -216,3 +216,55 @@ fn an_evaluation_in_math_of_any_formula() {
         assert_eq!(common::text(&doc, "p"), shows, "{function}");
     }
 }
+
+/// A function of one with a domain is the blank outside it, shows its
+/// formula, and has its extrema; so is a curve or a piece written with it.
+#[test]
+fn a_function_of_one_on_a_domain_or_with_no_formula() {
+    const F: &str = r#"<function name="f" maxima="(2,5)" minima="(-2,-3)"/>"#;
+    const D: &str = r#"<function name="f" domain="(-1,3]">x^2-2</function>"#;
+    for (given, shown, shows) in [
+        (
+            format!("{D}<function name=\"g\">$$f(x)+1</function>"),
+            "$$g(5)|$$g(2)|$$g(-1)|<math>$g.formula</math>|<number>$$g(5)</number>|$g.minima",
+            "＿ + 1|3|＿ + 1|x² - 2 + 1|＿|(0, -1)",
+        ),
+        (
+            format!("{D}<function name=\"g\">$$f(x-2)+1</function>"),
+            "$$g(5)|$$g(6)|$g.minima",
+            "8|＿ + 1|(2, -1)",
+        ),
+        (
+            format!(
+                "{D}<function name=\"g\">$$f(x)+1</function><function name=\"h\">$$g(x)+1</function>"
+            ),
+            "$$h(2)|$$h(5)|<boolean>$g.formula = x^2-1</boolean>",
+            "4|＿ + 1 + 1|true",
+        ),
+        (
+            format!(
+                "{F}<function name=\"g\">$$f(2x)+1</function><derivative name=\"d\">$g</derivative>"
+            ),
+            "$$g(1.5)|$g.maxima|$g.minima|<math>$g.formula</math>|<math>$d.formula</math>|<number>$$d(1.5)</number>",
+            "5|(1, 6)|(-1, -2)|＿|＿|NaN",
+        ),
+        (
+            format!(
+                "{F}<graph><curve name=\"c\">$$f(x)+1</curve><point name=\"P\" x=\"1.5\" y=\"0\"><constrainTo>$c</constrainTo></point></graph>"
+            ),
+            "$P",
+            "(1.5, 5.66)",
+        ),
+        (
+            format!(
+                "{F}<piecewiseFunction name=\"g\"><function domain=\"[0,2]\">$$f(x)+1</function></piecewiseFunction>"
+            ),
+            "$$g(1.5)",
+            "5.66",
+        ),
+    ] {
+        let doc = load(&format!(r#"{given}<p name="p">{shown}</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), shows, "{given}");
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+}
