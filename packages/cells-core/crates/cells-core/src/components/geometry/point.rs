@@ -1255,6 +1255,20 @@ impl Program {
             };
             match ctx.constrain_target(p) {
                 Ok(target) => resolved.push(Resolved::Target(p, target)),
+                // A list of points of a live length (an `<intersection>`):
+                // each point it holds a target, the nearest one winning, and
+                // a place past its end none.
+                Err(Error::Unsupported(_))
+                    if ctx.names_live_points(p)
+                        && let read = ctx.live_cap()
+                        && let Some((count, items)) = ctx.capped_items(p, read) =>
+                {
+                    let count = wiring.hidden(Source::reference(count));
+                    let most = crate::components::operators::sort::MAX_READ_ITEMS;
+                    wiring.caps(count, read, most);
+                    let points = items.into_iter().map(GivenPoint::Ref).collect();
+                    resolved.push(Resolved::Points(points));
+                }
                 Err(error @ Error::Unsupported(_)) => {
                     let points = ctx
                         .point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)
@@ -1265,7 +1279,11 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if spliced {
+                    // Or one point of a shape or of a list (`$i[2]`,
+                    // `$s.vertices[1]`).
+                    let one = matches!(points[..], [GivenPoint::Ref(_)])
+                        && ctx.ref_kind(p) == Some(ValueKind::Point);
+                    if spliced || one {
                         resolved.push(Resolved::Points(points));
                         continue;
                     }
