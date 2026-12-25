@@ -426,6 +426,39 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// The prop that counts the pieces reference `p` names whole, by a path
+    /// of names alone: `numListItems` for a text's `list`, `numWords` for
+    /// its `words`, `numCharacters` for a text input's `characters`
+    /// (#2988). A list
+    /// that reads them has each as an entry (LISTS-2.5). None for anything
+    /// else.
+    pub(in crate::compile) fn pieces_count(&self, ar: &Arenas, p: RefId) -> Option<&'static str> {
+        use crate::program::text_ops::SplitBy;
+        let plan = &ar.refs[p.index()];
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let rp = plan.prop?;
+        match crate::components::operators::split::pieces::split_of(rp.of, &rp.name())? {
+            SplitBy::ListItem => Some("numListItems"),
+            SplitBy::TextWord => Some("numWords"),
+            // A `<text>`'s count is of the text as shown, each run of
+            // spaces one, and its pieces are of the text as held.
+            SplitBy::Character
+                if matches!(
+                    rp.of.response(),
+                    Some(crate::components::ResponseKind::Text(_))
+                ) =>
+            {
+                Some("numCharacters")
+            }
+            _ => None,
+        }
+    }
+
     /// Has reference `p` of template `t`, read as a value, name the list of
     /// the values chosen where it is a bare one to a choice input that
     /// selects several (choiceInput.select-multiple, #3691), so what takes

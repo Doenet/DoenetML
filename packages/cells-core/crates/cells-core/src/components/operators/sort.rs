@@ -398,7 +398,7 @@ pub(crate) fn live_operands_of(
             last = true;
         } else if let ListEntry::Ref(p) = entry
             && capped
-            && let Some((q, items)) = ctx.capped_items(p, cap)
+            && let Some((q, items)) = ctx.capped_items(p, cap).or_else(|| ctx.piece_items(p, cap))
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
