@@ -4,7 +4,7 @@
 //! can write, which a reference reads as an interface name.
 
 use super::*;
-use crate::compile::read::{Typed, Written};
+use crate::compile::read::{Typed, Written, response_names};
 use crate::compile::{BranchItem, BranchProp};
 use crate::components::PropType;
 
@@ -408,13 +408,55 @@ impl Outlining<'_> {
         out
     }
 
+    /// Make what each reference to a response of an answer in a choice's
+    /// branches reads (`$cc.a.submittedResponse`, ANSWERS-1.2): in each
+    /// branch an element extending that response there, once the answers
+    /// have theirs.
+    pub(super) fn make_branch_responses(&mut self) {
+        let d = self.dast;
+        if self.settled.choices.is_empty() {
+            return;
+        }
+        for k in 0..d.len() {
+            let m = NodeId::from_index(k);
+            if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+                continue;
+            }
+            let names = d.macro_path(m);
+            if !(names.iter().skip(1)).any(|&n| response_names(d.strings.get(n)).is_some()) {
+                continue;
+            }
+            for i in 0..names.len().saturating_sub(1) {
+                for c in 0..self.settled.choices.len() {
+                    let cid = ChoiceId::from_index(c);
+                    let at = self.settled.choices[c].at;
+                    if self.tables[at.0.index()].is_box(at.1) {
+                        continue;
+                    }
+                    if !self.rd().response_in_branches(cid, &names[i..]) {
+                        continue;
+                    }
+                    // `submittedResponse` is no component's name.
+                    let path: Box<[NameId]> = (names[i..].iter())
+                        .map(|&n| self.made_name(d.strings.get(n).trim().into()))
+                        .collect();
+                    if !(self.settled.inner_names).contains_key(&(cid, path.clone())) {
+                        self.make_inner_parts(cid, &path, m, i);
+                    }
+                }
+            }
+        }
+    }
+
     /// Make the element for interface path `path` of choice `cid`, written
     /// from place `i` of reference `m`, in each branch: whether every
     /// branch has it, of types that join.
     fn make_inner_name(&mut self, cid: ChoiceId, path: &[NameId], m: NodeId, i: usize) -> bool {
-        if !self.rd().inner_types_join(cid, path) {
-            return false;
-        }
+        self.rd().inner_types_join(cid, path) && self.make_inner_parts(cid, path, m, i)
+    }
+
+    /// [`Self::make_inner_name`], for a path not known to be in each branch.
+    fn make_inner_parts(&mut self, cid: ChoiceId, path: &[NameId], m: NodeId, i: usize) -> bool {
         let branches = self.settled.choices[cid.index()].branches.clone();
         let warned = self.ar.warnings.len();
         let mut given = Vec::new();
