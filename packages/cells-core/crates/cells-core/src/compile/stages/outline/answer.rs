@@ -35,6 +35,16 @@ impl Outlining<'_> {
             .collect();
         self.collect_for_answer();
         for (t, e) in answers {
+            // An extend expanded already, for what reads a part of it (an
+            // award of its referent, `<math extend="$y"/>`): its awards are
+            // clones, written nowhere, and what is made for them is their
+            // originals'.
+            if self.rd().elem_children(t, e).into_iter().any(|k| {
+                let k = &self.outlined(t).elems[k.index()];
+                k.cloned && k.written() == NodeId::NONE && k.component_type.plays(Role::Award)
+            }) {
+                continue;
+            }
             // An answer the planner refuses is boxed then; what is made
             // for it here dies with it.
             let _ = self.add_answer_children_of(t, e);

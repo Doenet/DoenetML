@@ -106,7 +106,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Bound to a `<math>` the build lowers to numbers (`$n+1`): that math as
     // written, which an entry is written through (INTERACTION-1.3).
     let mut lowered = None;
-    let value: Wire = match (attrs.children.value, attrs.bindValueTo) {
+    let mut written = None;
+    let value: Wire = match (&attrs.children.value, &attrs.bindValueTo) {
         _ if element => {
             if let Some(error) = ctx.input_as_content() {
                 return Err(error);
@@ -116,6 +117,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
         (ChildValue::Reference(p), _) | (ChildValue::Blank, Some(p)) => {
+            let p = *p;
             lowered = lowered_text(ctx, p)?;
             match lowered {
                 Some(_) => Wire::absent(),
@@ -153,10 +155,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             Wire::given_text(given, id)
         }
-        _ => {
-            return Err(Error::Unsupported(
-                "<textInput> with content other than one reference".into(),
-            ));
+        // Text written in place is a value it is bound to, comes before
+        // `bindValueTo`, and can be changed (INTERACTION-1.1, #3634).
+        (ChildValue::Text { text, .. }, _) => {
+            let id = ctx.intern(text);
+            Wire::given_text(GivenId::Children(0), id)
+        }
+        // Text and references, `hello $x`: what they show, joined, which
+        // takes no entry.
+        (ChildValue::Math, _) => {
+            written = Some(attrs.children.clone());
+            Wire::absent()
         }
     };
     let empty = ctx.intern("");
@@ -198,6 +207,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some((spec, math, mut args)) = lowered {
         args[0] = Arg::Own(wiring.hidden(math));
         wiring.replace(at.value, Source::op(spec, args));
+    }
+    if let Some(written) = written {
+        let text_of = crate::components::values::text::text_of;
+        let Some(joined) = ctx.content_joined(&written, &mut wiring, text_of)? else {
+            return Err(Error::Unsupported(
+                "<textInput> with content that shows in no text".into(),
+            ));
+        };
+        wiring.replace(at.value, joined);
     }
     // Following its prefill (ADR 0012, amended): the prefill until a value
     // is written, else what was written, held as its own; any write lands

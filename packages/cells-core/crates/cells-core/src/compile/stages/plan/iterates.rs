@@ -684,7 +684,7 @@ impl<'a> Planning<'a> {
         // One of several entries is one instruction, whose outputs are the
         // tuple and its entries: a long run of them stays small.
         let step = OpSpec::Sym(if n == 1 {
-            SymKind::SubstituteFunction { k: 1 }
+            SymKind::SubstituteFunction { k: 1, lists: 0 }
         } else {
             SymKind::IterateFunction {
                 n: crate::limits::byte(n),
