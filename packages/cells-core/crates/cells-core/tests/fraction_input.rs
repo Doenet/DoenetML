@@ -190,3 +190,33 @@ fn a_reading_setting_written_with_a_reference_is_an_error_at_it() {
     assert_eq!(follows.component_type(b), ComponentType::TextInput);
     assert_eq!(follows.rendered_text(b), "hi");
 }
+
+/// The renderer is sent where its label sits, the start unless the author
+/// says the end (#2996).
+#[test]
+fn its_label_sits_where_the_author_says() {
+    for (attrs, want) in [
+        ("", "start"),
+        (r#" labelPosition="end""#, "end"),
+        (r#" labelPosition="END""#, "end"),
+        (r#" labelPosition="above""#, "start"),
+    ] {
+        let doc = load(&format!(
+            "<fractionInput{attrs}><label>L</label></fractionInput>"
+        ))
+        .unwrap();
+        let mut view = cells_core::view::View::new(
+            &doc,
+            cells_core::view::DisplayFlags::default(),
+            Default::default(),
+        );
+        let json = serde_json::to_value(view.flat_dast(&doc)).unwrap();
+        let sent = json["elements"]
+            .as_object()
+            .unwrap()
+            .values()
+            .find(|e| e["name"] == "fractionInput")
+            .map(|e| e["data"]["props"]["labelPosition"].clone());
+        assert_eq!(sent.unwrap(), want, "{attrs}");
+    }
+}
