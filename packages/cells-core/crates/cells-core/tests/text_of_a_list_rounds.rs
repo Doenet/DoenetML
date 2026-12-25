@@ -132,3 +132,29 @@ fn a_list_that_extends_one_reads_its_items_after_the_others() {
         "1.235",
     );
 }
+
+#[test]
+fn a_blank_item_reads_as_the_blank_until_it_is_typed() {
+    let mi = r#"<mathInput name="mi"/>"#;
+    reads(
+        &format!(r#"{mi}<list name="f">$mi 2</list>"#),
+        "＿, 2",
+        "＿",
+    );
+    reads(
+        &format!(r#"{mi}<list name="f" type="number">$mi 2</list>"#),
+        "＿, 2",
+        "＿",
+    );
+    reads(
+        &format!(r#"{mi}<list name="f" type="text">$mi x</list>"#),
+        "＿, x",
+        "＿",
+    );
+    // What is typed, as written.
+    reads(
+        r#"<mathInput name="mi" prefill="0/0"/><list name="f">$mi 2</list>"#,
+        "0/0, 2",
+        "0/0",
+    );
+}

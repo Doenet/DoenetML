@@ -655,7 +655,9 @@ fn as_displayed(
     };
     let not_given = wiring.hidden(Source::constant(NO_VALUE));
     let value = match math {
-        Some(math) => math,
+        // The number it is: of a blank the missing value, not the NaN a
+        // math cell holds for one.
+        Some(math) => wiring.hidden(Source::value_of(math, math)),
         None => wiring.hidden(Source::reference(p)),
     };
     let mut args = vec![math.unwrap_or(not_given), value];
