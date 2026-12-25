@@ -88,7 +88,7 @@ impl Document {
 
     /// An answer's `response` components, in order: its own children,
     /// and those in the iterations of a `<repeat>` in it (ANSWERS-1.2).
-    fn response_components(&self, answer: CompIdx) -> Vec<CompIdx> {
+    pub(crate) fn response_components(&self, answer: CompIdx) -> Vec<CompIdx> {
         let kids = |c: CompIdx| {
             let mut kids: Vec<CompIdx> = self
                 .children(c)
@@ -306,6 +306,17 @@ impl Document {
             .collect()
     }
 
+    /// Which iteration of `c`, a repeat, its child `below` is in, from 1;
+    /// none for any other `c`.
+    pub(crate) fn iteration_of(&self, c: CompIdx, below: CompIdx) -> Option<usize> {
+        let r = self.structure.repeats.iter().find(|r| r.comp == c)?;
+        let scope = self.components.scope[below.index()];
+        r.iter_scopes
+            .iter()
+            .position(|&s| s == scope)
+            .map(|k| k + 1)
+    }
+
     /// The name of `input` as a field of `answer`'s responses reaches it
     /// (ANSWERS-1.2); `None` for an input with no name.
     fn response_name(&self, answer: CompIdx, input: CompIdx) -> Option<String> {
@@ -320,18 +331,8 @@ impl Document {
             }
             if let Some(n) = self.name(c) {
                 // A repeat: the iteration the input is in, `r[2]`.
-                let k = self
-                    .structure
-                    .repeats
-                    .iter()
-                    .find(|r| r.comp == c)
-                    .and_then(|r| {
-                        r.iter_scopes
-                            .iter()
-                            .position(|&s| s == self.components.scope[below.index()])
-                    });
-                path.push(match k {
-                    Some(k) => format!("{n}[{}]", k + 1),
+                path.push(match self.iteration_of(c, below) {
+                    Some(k) => format!("{n}[{k}]"),
                     None => n.to_string(),
                 });
             }

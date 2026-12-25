@@ -1950,6 +1950,10 @@ pub mod response {
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // Of a value the answer records, no input's: the type a host
+            // is told it is, and the name of the component it is the value
+            // of, a space between.
+            recorded: by_planner { text, private, read_by_action },
         }
         actions { submit: submit }
         owner: Answer,

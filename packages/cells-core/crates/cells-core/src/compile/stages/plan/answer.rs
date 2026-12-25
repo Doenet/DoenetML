@@ -3582,11 +3582,13 @@ impl<'a> Planning<'a> {
             let mut planned = planned.into_iter();
             let mut next = || planned.next().unwrap_or_else(Source::absent);
             let (response, submitted, value) = (next(), next(), next());
+            let recorded = planned.nth(1).unwrap_or_else(Source::absent);
             w.set_public_sources(response::Props {
                 response,
                 submitted,
                 value,
                 creditAchieved: Source::computed(OpSpec::Div, vec![earned, most]),
+                recorded,
             });
             self.tables[t.index()].plans[r.index()].props = w.finish().0;
         }
@@ -3931,6 +3933,64 @@ impl<'a> Planning<'a> {
             .ok_or_else(|| Error::Internal("a response outlining did not make".into()))
     }
 
+    /// What a host is told of the value reference `p` reads, recorded by an
+    /// answer: its type, and after a space the name of the component it is
+    /// the value of, where it is a component's own value (TYPES-2.2,
+    /// ANSWERS-1.2). None where the type isn't known when compiled.
+    fn recorded_as(&mut self, t: TemplateId, p: RefId) -> Option<StrId> {
+        use crate::compile::read::Typed;
+        use crate::components::PropType;
+        let read = match self.rd.ref_type(&self.ar, t, p) {
+            Typed::Is(read) => read,
+            _ => return None,
+        };
+        let plan = &self.ar.refs[p.index()];
+        let whole = (plan.prop.is_none() && plan.entries.is_empty())
+            .then(|| self.rd.static_target(&self.ar, t, p))
+            .flatten()
+            .map(|(rt, x)| self.rd.own_row(rt, x));
+        let mut told = match (read, whole, plan.prop) {
+            // Held as its equation.
+            (PropType::Is(ty), ..) if ty.shows_equation() => "math".to_string(),
+            // A value of several parts, by its tag, as that core has it.
+            (_, Some(row), _) if matches!(row.component_type.tag(), "matrix" | "interval") => {
+                row.component_type.tag().to_string()
+            }
+            // A coordinate is a math in that core, and a point's
+            // `coords` their own type.
+            (PropType::Is(_), _, Some(prop)) if is_coordinate(&prop.name()) => "math".to_string(),
+            (_, _, Some(prop)) if prop.name() == "coords" => "coords".to_string(),
+            (PropType::Is(ty), ..) => ty.tag().to_string(),
+            // A property's entries are a response each in that core.
+            (PropType::ListOf(ty), _, Some(_)) => format!("each {}", ty.tag()),
+            // There is no list tag of anything else.
+            (PropType::ListOf(ty), ..) => match ty.tag() {
+                "number" | "integer" => "numberList",
+                "text" => "textList",
+                "boolean" => "booleanList",
+                _ => "mathList",
+            }
+            .to_string(),
+            _ => return None,
+        };
+        // An object drawn, a function and a list have no value of their own
+        // there, so no name is told.
+        let valued = |ty: ComponentType| {
+            !ty.shows_equation()
+                && ty.tag() != "function"
+                && !matches!(told.as_str(), "point" | "vector")
+                && !told.ends_with("List")
+        };
+        if let Some(row) = whole.filter(|row| valued(row.component_type)) {
+            let name = row.name;
+            if name != StrId::NONE {
+                told.push(' ');
+                told.push_str(self.rd.dast.strings.get(name));
+            }
+        }
+        Some(self.ar.intern_literal(self.rd.dast, &told))
+    }
+
     /// Response `r` for the value reference `p` reads (ADR 0098): a
     /// number or a boolean as it is, a math or a point as an expression (a
     /// point's the tuple of its coordinates), the submitted copy one of
@@ -3940,6 +4000,7 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items);
             return Ok(());
         }
+        let recorded = Source::Leaf(Leaf::GivenText(self.recorded_as(t, p)));
         // A line: its equation, as a math reads it (#4481).
         let object = self.rd.object_read(&self.ar, t, p);
         let p = match object.and_then(|(_, _, ty)| RefProp::named(ty, "equation")) {
@@ -3988,6 +4049,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                recorded: recorded.clone(),
             },
             // A list (`<list isResponse>`), one math holding its values
             // (#3668), as a list reads in math.
@@ -4005,6 +4067,7 @@ impl<'a> Planning<'a> {
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
+                    recorded: recorded.clone(),
                 }
             }
             // A text (a `<label>`'s, a `<text>`'s), its submitted copy a
@@ -4035,6 +4098,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                recorded: recorded.clone(),
             },
             _ => {
                 return Err(Error::Unsupported("a response that is a list".into()));
@@ -4114,12 +4178,15 @@ impl<'a> Planning<'a> {
         };
         let response_joined = joined(&mut w, live);
         let submitted_joined = joined(&mut w, submitted);
+        let told = if booleans { "booleanList" } else { "textList" };
+        let told = self.ar.intern_literal(self.rd.dast, told);
         let at = response::Props::PORTS;
         w.set_public_sources(response::Props {
             response: response_joined,
             submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
+            recorded: Source::Leaf(Leaf::GivenText(Some(told))),
         });
         let (props, list) = w.finish();
         let plan = &mut self.tables[t.index()].plans[r.index()];
@@ -4200,6 +4267,7 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
+            recorded: Source::absent(),
         }
         .into_vec();
         // A boolean input's response is a boolean where it is named
@@ -5196,4 +5264,12 @@ fn text_value_prop(ty: ComponentType) -> Result<usize> {
             ty.tag()
         ))),
     }
+}
+
+/// Whether prop `name` is a coordinate: `x`, `y`, `z`, `x1`.
+fn is_coordinate(name: &str) -> bool {
+    matches!(name, "x" | "y" | "z")
+        || name
+            .strip_prefix('x')
+            .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
 }
