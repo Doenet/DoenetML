@@ -269,7 +269,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 };
                 // Its own text where it has one (a `<math>`'s, rounded as
                 // it shows), else its value's (a `<function>`'s formula).
-                match RefProp::named(ty, if latex { "latex" } else { "text" }) {
+                let own = if latex {
+                    RefProp::named(ty, "latex")
+                } else {
+                    shown_text(ty)
+                };
+                match own {
                     Some(own) => (own, None),
                     None => match ty.def().default_prop.and_then(|d| RefProp::named(ty, d)) {
                         Some(prop) => (
@@ -2600,13 +2605,16 @@ impl<'a> PlanCtx<'_, 'a> {
             return self.with_prop(p, "text").ok();
         }
         // Its `text` is made only where read (ADR 0127): else its value.
-        if ty
-            .prop_index("text")
-            .is_some_and(|i| crate::compile::unread_derived(&ty.prop_defs()[i]))
+        let shown = shown_text(ty)?;
+        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
+            && crate::compile::unread_derived(&ty.prop_defs()[i])
         {
             return None;
         }
-        self.with_prop(p, "text").ok()
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(shown);
+        plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -2702,6 +2710,22 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let rd = &self.p.rd;
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
+    }
+
+    /// Whether the brackets in the element's own text, or in that of its
+    /// attribute `name`, don't balance, so they are ignored: a piece they
+    /// leave unreadable is a blank, with nothing more said than the lint
+    /// does (LISTS-1.6, #4691).
+    pub(crate) fn brackets_ignored(&self, name: Option<&str>) -> bool {
+        use crate::components::values::list::brackets_ignored;
+        let node = self.node();
+        let d = self.p.rd.dast;
+        match name {
+            Some(name) => self
+                .written_attr_nodes(name)
+                .is_some_and(|nodes| brackets_ignored(d, &nodes)),
+            None => node != NodeId::NONE && brackets_ignored(d, d.children(node)),
+        }
     }
 
     /// Whether attribute `name`, which takes a number, is written as
@@ -3373,6 +3397,32 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// The plain text element child `p`, one the element holds itself,
+    /// writes as its content (`<number>1</number>` in a `<tally>`),
+    /// trimmed, for a tag that writes nothing else: None for a reference to
+    /// an element elsewhere, or content that is no text alone. Beside it,
+    /// whether it is a `<text>`, whose text is as written.
+    pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
+        let row = self.ref_written_row(p)?;
+        let d = self.p.rd.dast;
+        let node = row.node;
+        let own = self.node();
+        if own == NodeId::NONE
+            || !d.children(own).contains(&node)
+            || !matches!(d.str(node), "number" | "math" | "text")
+            || d.attrs(node).next().is_some()
+        {
+            return None;
+        }
+        let kids = d.children(node);
+        kids.iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .map(|text| (d.str(node) == "text", text))
     }
 
     /// Whether the element reference `p` names by a path of names alone
@@ -6203,6 +6253,7 @@ pub(crate) fn math_latex(math: Port) -> Source {
             latex: true,
             number: false,
             rounded: false,
+            plain: false,
         }),
         args,
     )
@@ -6259,4 +6310,16 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
         || text
             .split(|ch: char| !ch.is_alphanumeric())
             .any(|w| matches!(w, "and" | "or" | "not"))
+}
+
+/// The prop holding what a text of a value of type `ty` shows: its `text`,
+/// or a math input's private `shownText`, its scripts in Unicode where its
+/// `text` writes them with `_` and `^` (#3603).
+fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+    use crate::compile::ir::RefProp;
+    use crate::components::{PropAt, PropSel};
+    match ty.prop_index("shownText") {
+        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
+        None => RefProp::named(ty, "text"),
+    }
 }

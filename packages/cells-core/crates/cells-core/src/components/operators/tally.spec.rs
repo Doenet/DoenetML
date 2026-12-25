@@ -53,6 +53,7 @@ spec! {
     case "a value that is no number equals no category" {
         doenet r#"<tally name="t" categories="1 2"><number>1</number><number>x</number><number>2</number></tally>
                   <tally name="n" type="text" categories="NaN fig"><number>x</number><text>fig</text></tally>"#;
+        diagnostics["doenet-i0050"]
         expect { "t.numbers" = [1, 1], "n.numbers" = [0, 1] }
     }
 
