@@ -242,6 +242,33 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     let letters = kind == SeqKind::Letters;
     let mut wiring = ElemWiring::of(ComponentType::AnimateFromSequence);
+    // An interval of 0 or less is an error as written, and wherever it
+    // comes from it is read as not written (#4173).
+    let interval = match attrs.animationInterval.take() {
+        Some(Source::Leaf(Leaf::Given(v, _))) if v <= 0.0 => {
+            ctx.error_not_boxing(&Error::BadParameter {
+                attr: "animationInterval".into(),
+                text: ctx
+                    .written_attr_text("animationInterval")
+                    .unwrap_or_default(),
+                wanted: crate::error::Wanted::Positive,
+            });
+            Wire::attr(attr::animationInterval, Some(Source::given(1000.0)))
+        }
+        Some(given @ Source::Leaf(_)) => Wire::attr(attr::animationInterval, Some(given)),
+        Some(read) => {
+            let v = wiring.hidden(read);
+            let above = wiring.hidden(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(v)]));
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, above, 1.0));
+            let default = wiring.hidden(Source::constant(1000.0));
+            Some(Wire::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, default, v],
+            ))
+        }
+        None => None,
+    }
+    .unwrap_or(Wire::constant(1000.0));
     let mut lowercase = 1.0;
     let exclude: Vec<Source> = if letters {
         let text = |ctx: &PlanCtx<'_, '_>, name: &str, s: &Option<Source>| match s {
@@ -435,8 +462,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         lowercase: Wire::constant(lowercase),
         animationOn: Wire::scalar(attrs.animationOn, GivenId::Attr(attr::animationOn, 0)),
         hide: Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
-        animationInterval: Wire::attr(attr::animationInterval, attrs.animationInterval)
-            .unwrap_or(Wire::constant(1000.0)),
+        animationInterval: interval,
         lastStepAt: Wire::from(Source::given(NO_VALUE)),
         direction: Wire::from(Source::given(NO_VALUE)),
         currentAnimationDirection: current_direction,

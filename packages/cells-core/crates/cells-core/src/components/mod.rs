@@ -2684,12 +2684,11 @@ pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
-/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
-/// a text, a list or a keyword written empty is a value of its own, but a
-/// style's setting on what it styles. One
-/// holding only `spaces` is written empty, a boolean's too
-/// (ATTRIBUTES-1.1, #4588).
-pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
+/// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, but
+/// `quoted` with nothing or spaces in it, it is written empty too
+/// (ATTRIBUTES-1.1, #4588, #4615); a text, a list or a keyword written
+/// empty is a value of its own, but a style's setting on what it styles.
+pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, quoted: bool) -> bool {
     use crate::compile::api::ValueKind as K;
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
@@ -2703,8 +2702,9 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
         return true;
     }
     let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
-    if spaces
+    if quoted
         && (attr.eq_ignore_ascii_case("isResponse")
+            || attr.eq_ignore_ascii_case("convertBoolean")
             || ty
                 .prop_defs()
                 .iter()

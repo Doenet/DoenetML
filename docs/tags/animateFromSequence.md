@@ -452,16 +452,6 @@ expectedFailures:
             - 'after the load: no error at "animationInterval=\"-100\""'
             - "after step 3 (wait): o shows"
             - "after step 4 (wait): o shows"
-    cells:
-        ref: "#4173"
-        reason: "no error; the interval stays as written, and it never steps"
-        fails:
-            - "after the load: dpa shows"
-            - "after the load: dpb shows"
-            - "after the load: i shows"
-            - 'after the load: no error at "animationInterval=\"0\""'
-            - 'after the load: no error at "animationInterval=\"-100\""'
-            - "after step 4 (wait): o shows"
 ```
 
 ```yaml case
