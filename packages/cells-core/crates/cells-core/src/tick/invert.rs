@@ -29,7 +29,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, SymKind, VecOp};
+use crate::program::{Op, SymKind, TextRead, VecOp};
 use crate::sym::Handle;
 use crate::tick::Request;
 
@@ -1934,13 +1934,19 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath
+                        SymKind::TextAsMath
+                            | SymKind::TextAsMathIn(_)
+                            | SymKind::TextListAsMath
+                            | SymKind::LatexAsMath
                     ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let text = match self.program.syms[s.index()].kind {
-                        SymKind::LatexAsMath => self.sym.engine.latex(Handle::from_value(d)),
+                        SymKind::LatexAsMath
+                        | SymKind::TextAsMathIn(TextRead { latex: true, .. }) => {
+                            self.sym.engine.latex(Handle::from_value(d))
+                        }
                         _ => self.sym.engine.text(Handle::from_value(d)),
                     };
                     match self.sym.texts.as_mut() {

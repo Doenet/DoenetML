@@ -25,7 +25,7 @@ pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
     ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -1539,6 +1539,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
+        | SymKind::TextAsMathIn(_)
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
@@ -2372,6 +2373,26 @@ fn run_text(
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::TextAsMathIn(read) => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let texts = texts.as_deref();
+                let text = texts.and_then(|t| t.get(v(0))).unwrap_or("");
+                let functions = read.functions.map(|id| {
+                    let words = texts.and_then(|t| t.get(id.to_value())).unwrap_or("");
+                    words.split_whitespace().map(str::to_string).collect()
+                });
+                let opts = crate::sym::ParseOpts {
+                    latex: read.latex,
+                    no_split: read.no_split,
+                    scientific: read.scientific,
+                    function_symbols: functions,
+                    ..Default::default()
+                };
+                engine.math_of_text_as(text, &opts).to_value()
             };
         }
         SymKind::TextListAsMath => {

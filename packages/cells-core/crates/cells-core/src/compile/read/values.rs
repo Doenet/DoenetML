@@ -6,6 +6,7 @@
 use super::types::Typed;
 use crate::compile::*;
 use crate::components::PropType;
+use crate::program::TextRead;
 
 /// Reading the source, a value from its text: a literal or a reference, a math,
 /// a tuple, a point. Run by parsing for every record, and by a planner for what
@@ -993,7 +994,13 @@ impl<'a> SourceReader<'a> {
             // Of a conditional, the case shown (CHOICES-1.8).
             let p = self.shown_by_choice(ar, t, p).unwrap_or(p);
             if self.reads_latex(ar, t, p, false) {
-                ar.latex_texts.insert(p);
+                ar.text_reads.insert(
+                    p,
+                    TextRead {
+                        latex: true,
+                        ..Default::default()
+                    },
+                );
             }
             // Of a value whose number is its expression evaluated (a math
             // input's `value`), the expression, and the number for a

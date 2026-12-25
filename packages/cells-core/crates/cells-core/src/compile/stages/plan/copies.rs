@@ -9,6 +9,7 @@ use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
 use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
+use crate::program::TextRead;
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -722,7 +723,13 @@ impl<'a> Planning<'a> {
         // the math its LaTeX writes (VALUES-2.7, #4336), as one in a math
         // is.
         if self.rd.reads_latex(&self.ar, t, p, false) {
-            self.ar.latex_texts.insert(p);
+            self.ar.text_reads.insert(
+                p,
+                TextRead {
+                    latex: true,
+                    ..Default::default()
+                },
+            );
         }
         let id = self.ar.arena.push(Expr::Cell(p));
         self.ar.sym_text.insert(id, SymText::Leaf(p));

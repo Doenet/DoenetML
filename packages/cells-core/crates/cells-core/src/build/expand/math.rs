@@ -563,10 +563,12 @@ impl<'c> Builder<'c> {
         *math = !self.compiled.plans.coord_maths.is_empty()
             && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
         if self.value_type(slot) == ValueType::Text {
-            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // A text read as LaTeX, or by the math's settings (VALUES-2.7,
+            // #4336, #4049): the number the math
             // it writes evaluates to.
-            if self.compiled.plans.latex_texts.contains(&plan) {
-                let math = self.op_slot(OpSpec::Sym(SymKind::LatexAsMath), &[slot], scope);
+            if self.compiled.plans.text_reads.contains_key(&plan) {
+                let parse = self.compiled.plans.parse_of_text(plan);
+                let math = self.op_slot(parse, &[slot], scope);
                 return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[math], scope));
             }
             return Ok(self.op_slot(

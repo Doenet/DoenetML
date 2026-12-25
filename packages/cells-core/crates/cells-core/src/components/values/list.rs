@@ -282,7 +282,7 @@ pub(super) fn entry_ports(
             // A text is the expression it writes (REFERENCES-2.2).
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
                 let text = wiring.hidden(Source::reference(*q));
-                Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+                Source::computed(OpSpec::Sym(ctx.read_text_as_written(*q)), vec![text])
             }
             // A boolean is no number (VALUES-1.4).
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {

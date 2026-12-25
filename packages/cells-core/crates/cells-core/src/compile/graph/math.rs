@@ -78,10 +78,12 @@ impl<'c> Stamp<'c> {
         *math = !self.c.plans.coord_maths.is_empty()
             && (self.value_type(target) == PortType::Text || self.math_target(target).is_some());
         if self.value_type(target) == PortType::Text {
-            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // A text read as LaTeX, or by the math's settings (VALUES-2.7,
+            // #4336, #4049): the number the math
             // it writes evaluates to.
-            let number = if self.c.plans.latex_texts.contains(&p) {
-                let math = self.op(t, OpSpec::Sym(SymKind::LatexAsMath), vec![target]);
+            let number = if self.c.plans.text_reads.contains_key(&p) {
+                let parse = self.c.plans.parse_of_text(p);
+                let math = self.op(t, parse, vec![target]);
                 self.label(math, target, &label);
                 self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![math])
             } else {

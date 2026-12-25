@@ -930,7 +930,7 @@ impl Compiler {
             warnings,
             list_answers,
             for_answers,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             style_zero,
@@ -962,7 +962,7 @@ impl Compiler {
             entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))

@@ -14,6 +14,28 @@ const _: () = assert!(
     "`Op::Sym` keeps its outputs in a byte"
 );
 
+/// How a math reads a text in it, by its own settings
+/// ([`SymKind::TextAsMathIn`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct TextRead {
+    /// As LaTeX, not text.
+    pub latex: bool,
+    /// `splitSymbols="false"`: a word is one symbol.
+    pub no_split: bool,
+    /// `parseScientificNotation`.
+    pub scientific: bool,
+    /// `functionSymbols`, a string of them with spaces between; none
+    /// where the math writes none.
+    pub functions: Option<crate::dast::StrId>,
+}
+
+impl TextRead {
+    /// Whether it reads as a math of no settings does, but for LaTeX.
+    pub fn is_plain(&self) -> bool {
+        !self.no_split && !self.scientific && self.functions.is_none()
+    }
+}
+
 /// A symbolic instruction: it calls the document's symbolic engine. Inputs are
 /// cells holding numbers or expression handles; every input is in
 /// [`Program::operands`](crate::program::Program::operands). Each one keeps the input values it last ran on and its
@@ -712,6 +734,11 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// The expression the text of input 0 (a string id) is, read by the
+    /// settings of the math that reads it (`splitSymbols`,
+    /// `functionSymbols`, VALUES-2.7, #4049), as a handle; else as
+    /// [`SymKind::TextAsMath`] and [`SymKind::LatexAsMath`].
+    TextAsMathIn(TextRead),
     /// Math 0 (a handle) read again as a math input reads an entry, where
     /// its LaTeX, text 1, holds one of the strings the input takes out,
     /// text 2, separated by spaces: a prefill followed with
@@ -1854,7 +1881,10 @@ impl SymKind {
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1); one read
             // as LaTeX, its LaTeX.
-            SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath => 1,
+            SymKind::TextAsMath
+            | SymKind::TextAsMathIn(_)
+            | SymKind::TextListAsMath
+            | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -1988,6 +2018,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
@@ -2106,6 +2137,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
@@ -2335,7 +2367,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
-            OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::TextAsMath | SymKind::TextAsMathIn(_)) => 1,
             OpSpec::Sym(SymKind::BooleanWord { .. }) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
             OpSpec::Sym(SymKind::TextListAsMath) => 1,
@@ -2740,6 +2772,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
             OpSpec::Sym(SymKind::BooleanWord { local: false }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
@@ -2991,6 +3024,7 @@ mod arity {
                     SymKind::FractionPart { .. } => 55,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
+                    SymKind::TextAsMathIn(_) => 159,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
@@ -3092,7 +3126,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 187;
+    const N_TAGS: usize = 188;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

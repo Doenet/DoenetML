@@ -1,6 +1,7 @@
 //! Math text: tokenizing it, planning its `$ref`s and parsing it.
 
 use crate::compile::*;
+use crate::program::TextRead;
 use crate::sym::Shape;
 
 /// What a reference in a math's content may name, for
@@ -1164,9 +1165,18 @@ impl SourceReader<'_> {
         // A text read as LaTeX (VALUES-2.7): a reference, or an element
         // written in it (a `<text isLatex>`, #4336).
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        // By the math's own settings, as if written there (#4049).
+        let settings = match &opts {
+            Some(o) => ar.text_read(self.dast, o),
+            None => TextRead::default(),
+        };
         for &p in &plans {
-            if self.reads_latex(ar, t, p, latex) {
-                ar.latex_texts.insert(p);
+            let read = TextRead {
+                latex: self.reads_latex(ar, t, p, latex),
+                ..settings
+            };
+            if read != TextRead::default() {
+                ar.text_reads.insert(p, read);
             }
         }
         // Text holding an evaluation is its inlined tokens (ADR 0088),

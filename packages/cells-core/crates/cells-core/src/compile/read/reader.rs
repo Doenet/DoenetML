@@ -3,6 +3,7 @@
 //! append to (ADR 0031, "Code more than one stage runs").
 
 use crate::compile::*;
+use crate::program::TextRead;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
 /// choices, the name table), read-only. The readers in `refs`, `source`,
@@ -147,8 +148,9 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
-    /// format="latex">` reads in its own notation.
-    pub(in crate::compile) latex_texts: crate::fx::HashSet<RefId>,
+    /// format="latex">` reads in its own notation; or by the settings of
+    /// the math that reads it (#4049).
+    pub(in crate::compile) text_reads: crate::fx::FxMap<RefId, TextRead>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
@@ -570,6 +572,21 @@ impl Arenas {
         }
         self.prop_sels[i] = Some((ty, sel));
         sel
+    }
+
+    /// How a math read with `opts` reads a text in it (#4049), as text.
+    pub(in crate::compile) fn text_read(
+        &mut self,
+        dast: &Dast,
+        opts: &crate::sym::ParseOpts,
+    ) -> TextRead {
+        TextRead {
+            latex: false,
+            no_split: opts.no_split,
+            scientific: opts.scientific,
+            functions: (opts.function_symbols.as_ref())
+                .map(|words| self.intern_literal(dast, &words.join(" "))),
+        }
     }
 
     /// The canonical string id of `text`: the DAST's if it has one, else
