@@ -1,6 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
+use crate::sym::engine::too_long;
 use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
@@ -1749,6 +1750,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
+            // An iterate's entries, of one too long: it is that too.
+            if matches!(kind, SymKind::Tuple { .. })
+                && !hs.is_empty()
+                && hs.iter().all(|&h| h == too_long())
+            {
+                out[0] = too_long().to_value();
+                return;
+            }
             out[0] = match kind {
                 SymKind::ListOf { .. } => engine.list(&hs),
                 // A list input's binding keeps a blank as one entry, as a
@@ -2901,14 +2910,21 @@ pub fn eval_function_at(
         };
     }
     if symbolic {
+        if xs.contains(&too_long()) {
+            return too_long();
+        }
         let Some(xs) = xs
             .into_iter()
             .map(|x| engine.bounded_input(x))
             .collect::<Option<Vec<_>>>()
         else {
-            return blank;
+            return too_long();
         };
         let h = engine.substitute_all(e, &names, &xs);
+        // Too long to simplify, and of no number.
+        if values.iter().any(|v| v.is_nan()) && !engine.is_bounded(h) {
+            return too_long();
+        }
         post.apply(engine, h)
     } else {
         engine.evaluate_all(e, &names, &values)
