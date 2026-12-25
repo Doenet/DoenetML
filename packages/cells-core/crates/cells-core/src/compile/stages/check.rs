@@ -56,7 +56,7 @@ pub(in crate::compile) fn check(
         let warning = Diagnostic::warning(
             "cells-spreadsheet-cell-displaced",
             Some(node),
-            "this <cell> is not shown: a later cell is placed at the same row and column".into(),
+            "This `<cell>` is not shown, because a later cell is placed at the same row and column.".into(),
         );
         if !warnings.contains(&warning) {
             warnings.push(warning);

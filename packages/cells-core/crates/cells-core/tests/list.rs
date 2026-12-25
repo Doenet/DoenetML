@@ -910,7 +910,7 @@ fn a_shape_in_space_shows_its_points_whole() {
     );
     let doc = load(
         r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
-        <p><point extend="$s.vertices[2]"/></p>"#,
+        <circle center="$s.vertices[2]"/>"#,
     )
     .unwrap();
     assert!(
@@ -1151,6 +1151,93 @@ fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
     assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
 }
 
+/// A shape over a list of points whose length a value gives (a cobweb's
+/// vertices) has a vertex for each, which writes back; one over a
+/// repeat's points has as many coordinates as they do (#2989).
+#[test]
+fn a_shape_over_points_a_value_counts_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f">x/2+1</function>
+        <mathInput name="n" prefill="3"><label>n</label></mathInput>
+        <graph decorative>
+            <cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/>
+            <polyline name="L" vertices="$cw.vertices"/>
+            <repeat name="r" for="1 2 3" valueName="i"><point name="P">($i,2,3)</point></repeat>
+            <polygon name="g" vertices="$r"/></graph>
+        <mathInput name="b" bindValueTo="$L.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$L.numVertices|$L.vertices[2]|$g.vertices[2]</p><p name="q">$cw.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "3|(0, 0)|(2, 2, 3)");
+    common::type_into(&mut doc, "n", "4");
+    common::set(&mut doc, "b", "value", 7.0);
+    assert_eq!(common::text(&doc, "p"), "4|(7, 0)|(2, 2, 3)");
+    assert_eq!(common::text(&doc, "q"), "(1, 0), (7, 0), (0, 0), (0, 0)");
+}
+
+/// A shape over one math that is a list of points, a function's `extrema` or
+/// a list input, has a vertex for each it holds, of its dimension (#2989).
+#[test]
+fn a_shape_over_a_math_that_lists_points_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f" domain="(-8,8)">sin(x)</function><function name="h">x</function>
+        <mathInput name="n" list prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <graph decorative><polyline name="s" vertices="$f.maxima"/><polygon name="g" vertices="$f.extrema"/>
+        <polyline name="none" vertices="$h.maxima"/><polyline name="l" vertices="$n"/></graph>
+        <mathInput name="b" bindValueTo="$l.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.numVertices|$s.vertices[2]|$g.numVertices|$none.numVertices</p>
+        <p name="q">$l.numVertices|$l.vertices[1]|$l.vertices[2]|$n</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "3|(1.57, 1)|6|0");
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(common::text(&doc, "q"), "2|(1, 2)|(9, 5)|(1, 2), (9, 5)");
+    common::type_into(&mut doc, "n", "(1,2,3), (4,5), (6,7)");
+    assert_eq!(
+        common::text(&doc, "q"),
+        "3|(1, 2, 3)|(4, 5)|(1, 2, 3), (4, 5), (6, 7)"
+    );
+}
+
+/// A list of maths written as pairs is a point from each where points are
+/// read; one that isn't, or whose count a value gives, is refused, never
+/// one point or a third coordinate dropped (#2989).
+#[test]
+fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
+    let mut doc = load(
+        r#"<list name="a">(1,2) (3,4)</list><list name="y">$a (5,5)</list>
+        <graph decorative><polygon name="s" vertices="$y"/></graph>
+        <list name="k" type="point">$y</list>
+        <mathInput name="b" bindValueTo="$s.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.vertices|$k|$k[2]|$k.numItems|$a</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (3, 4), (5, 5)|(1, 2), (3, 4), (5, 5)|(3, 4)|3|(1, 2), (3, 4)"
+    );
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (9, 4), (5, 5)|(1, 2), (9, 4), (5, 5)|(9, 4)|3|(1, 2), (9, 4)"
+    );
+    for given in ["$t", "$n (0,0)", "$f.maxima (0,0)"] {
+        let doc = load(&format!(
+            r#"<list name="t">(1,2) (3,4,5)</list><function name="f">sin(x)</function>
+            <mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+            <graph decorative><polyline name="s" vertices="{given}"/></graph>"#
+        ))
+        .unwrap();
+        let said = format!("{:?}", doc.diagnostics());
+        assert!(
+            said.contains("a list of maths read as points"),
+            "{given}: {said}"
+        );
+    }
+}
+
 /// A reference that is a coordinate of a written point is no point: a
 /// shape with one keeps two dimensions.
 #[test]
@@ -1185,4 +1272,40 @@ fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
     assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5)");
     common::set_unchecked(&mut doc, "y", "value", 9.0);
     assert_eq!(common::text(&doc, "a"), "1");
+}
+
+/// A list extending a whole repeat whose iterations hold lists is refused
+/// (`doenet-e0065`), its props not aliased to the repeat's by position,
+/// which panicked a debug build in the seal's type check: the document of
+/// references.md that indexes into what each reads.
+#[test]
+fn a_list_extending_a_repeat_of_lists_loads() {
+    for src in [
+        r#"<list name="x">1 2 3</list><repeat name="rr" for="1 2" valueName="v">$x</repeat><p><list name="e" extend="$rr"/> $e.numItems</p>"#,
+        r##"<booleanInput name="b"/>
+<setup>
+    <list name="x">1 2 3</list>
+    <repeat name="r" for="1" valueName="v">$x</repeat>
+    <repeat name="r2" for="1" valueName="v"><list>1 2</list></repeat>
+    <conditionalContent name="cc"><case condition="$b"><list name="y">1 2 3</list></case><else><list name="y">4 5</list></else></conditionalContent>
+    <repeat name="r3" for="1" valueName="v">$cc.y</repeat>
+    <group name="h">$x</group>
+    <conditionalContent name="cc3"><case condition="true"><list>1 2</list></case></conditionalContent>
+    <group name="g"><list>1 2 3</list><math>4</math></group>
+    <repeat name="r6" for="1" valueName="v"><list>1 2</list><math>3</math></repeat>
+    <group name="g1"><list>1</list><math>2</math></group>
+    <conditionalContent name="cc2"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent>
+    <select name="s"><option>$x</option><option><math>5</math></option></select>
+    <repeat name="rr" for="1 2" valueName="v">$x</repeat>
+</setup>
+<p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>"##,
+    ] {
+        let doc = load(src).unwrap();
+        let refused = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0065" && d.message.contains("(extend=\"$rr\")"))
+            .count();
+        assert_eq!(refused, 1, "{src}");
+    }
 }

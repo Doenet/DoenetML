@@ -255,6 +255,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         content = lone_cell(ctx, nodes);
         let coords = match content {
             Some(p) if let Some(three) = spatial(ctx, p)? => three,
+            Some(p) if ctx.names_live_math(p) => vec![Source::coord(p, 0), Source::coord(p, 1)],
             _ => ctx.coords(nodes)?,
         };
         (
@@ -399,14 +400,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
-    // Two pieces of different dimensions: no value, with a warning
-    // (`doenet-w0008`), the first named as written.
-    let mismatch = match (len(&displacement), len(&tail), len(&head)) {
-        (Some(d), Some(t), _) if d != t => Some((displacement_named, d, "tail", t)),
-        (Some(d), None, Some(h)) if d != h => Some((displacement_named, d, "head", h)),
-        (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
-        _ => None,
-    };
     // Content that is one reference to a math whose tuple is known only as
     // the document runs, while it is wholly blank: the vector is the blank,
     // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).
@@ -416,6 +409,60 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         } else {
             lone_blank(ctx, &mut wiring, attrs.children.as_deref(), last_given)?
         };
+    // A tail or a head that has as many coordinates as a value gives, such as
+    // a vertex of a shape in space (#2989, ADR 0137).
+    let ends = match (&displacement, &tail, &head) {
+        (Some(_), Some(_), _) => [whole[0], whole[1], None],
+        _ => whole,
+    };
+    let mut lives: [Option<[Source; 2]>; 3] = [None, None, None];
+    if live.is_none() && gate_by.is_none() && blank.is_none() && !coordinate_given.contains(&true) {
+        let ends = [ends[0].or(content), ends[1], ends[2]];
+        for (live, p) in lives.iter_mut().zip(ends) {
+            // One that is its displacement alone follows a point it is (its
+            // `follow_dims`), but a math only here.
+            if let Some(p) = p.filter(|&p| {
+                ctx.own_prop_named(p).is_none() && (!displaced || ctx.names_live_math(p))
+            }) {
+                *live = ctx.live_point(p)?;
+            }
+        }
+    }
+    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
+    let draggable_flags = |wiring: &mut ElemWiring| {
+        let [draggable, head_draggable] = super::drag::flags(
+            own_draggable.clone(),
+            attr::draggable,
+            attrs.headDraggable.clone(),
+            attr::headDraggable,
+            at.draggable,
+        );
+        let tail_draggable = Wire::attr(attr::tailDraggable, attrs.tailDraggable.clone())
+            .unwrap_or(Wire::own(at.draggable));
+        let _ = wiring;
+        (draggable, head_draggable, tail_draggable)
+    };
+    if lives.iter().any(Option::is_some)
+        && [&displacement, &tail, &head]
+            .iter()
+            .all(|p| len(p).is_none_or(|n| n == 2 || n == 3))
+    {
+        return plan_live(
+            ctx,
+            wiring,
+            [displacement, tail, head],
+            lives,
+            draggable_flags,
+        );
+    }
+    // Two pieces of different dimensions: no value, with a warning
+    // (`doenet-w0008`), the first named as written.
+    let mismatch = match (len(&displacement), len(&tail), len(&head)) {
+        (Some(d), Some(t), _) if d != t => Some((displacement_named, d, "tail", t)),
+        (Some(d), None, Some(h)) if d != h => Some((displacement_named, d, "head", h)),
+        (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
+        _ => None,
+    };
     // Each piece's coordinate times 1 while the input's count is `n`,
     // else blank.
     let (tail, displacement, head) = match gate_by {
@@ -455,20 +502,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             (Some(tail), Some(displacement), None)
         }
         (_, tail, head) => (tail, displacement, head),
-    };
-    let own_draggable = ctx.draggable(attrs.draggable.clone())?;
-    let draggable_flags = |wiring: &mut ElemWiring| {
-        let [draggable, head_draggable] = super::drag::flags(
-            own_draggable.clone(),
-            attr::draggable,
-            attrs.headDraggable.clone(),
-            attr::headDraggable,
-            at.draggable,
-        );
-        let tail_draggable = Wire::attr(attr::tailDraggable, attrs.tailDraggable.clone())
-            .unwrap_or(Wire::own(at.draggable));
-        let _ = wiring;
-        (draggable, head_draggable, tail_draggable)
     };
     if let Some((first, first_count, second, second_count)) = mismatch {
         // One cause, one diagnostic (DIAGNOSTICS-2.4): at the vector that
@@ -924,6 +957,147 @@ fn plan_dims(
     Ok(wiring)
 }
 
+/// Plans a vector of which one of its `pieces` (its displacement, tail and
+/// head) has as many coordinates as a value gives, its third and its count
+/// in `lives` (#2989): two coordinates as `plan_pair` plans them, a third
+/// while each piece has three, and no count, so no value, while they differ.
+fn plan_live(
+    ctx: &mut PlanCtx<'_, '_>,
+    mut wiring: ElemWiring,
+    pieces: [Option<Vec<Wire>>; 3],
+    lives: [Option<[Source; 2]>; 3],
+    draggable_flags: impl Fn(&mut ElemWiring) -> (Wire, Wire, Wire),
+) -> Result<ElemWiring> {
+    use crate::program::SymKind;
+    const BLANK: f64 = crate::program::MISSING;
+    let at = Props::PORTS;
+    // A head beside a tail and a displacement isn't used.
+    let unused_head = pieces[0].is_some() && pieces[1].is_some();
+    let mut thirds: [Option<Port>; 3] = [None; 3];
+    let mut counts = Vec::new();
+    let mut pairs: [Option<[Wire; 2]>; 3] = [None, None, None];
+    for (k, (piece, live)) in pieces.into_iter().zip(lives).enumerate() {
+        let Some(piece) = piece else { continue };
+        let mut coords = piece.into_iter();
+        pairs[k] = coords.next().zip(coords.next()).map(|(x, y)| [x, y]);
+        if k == 2 && unused_head {
+            continue;
+        }
+        let (third, count) = match (live, coords.next()) {
+            (Some([z, dims]), _) => {
+                let count = wiring.hidden(dims.clone());
+                (super::polygon::live_third(&mut wiring, [z, dims])[0], count)
+            }
+            (None, Some(z)) => (wiring.hidden_wire(z), wiring.hidden(Source::constant(3.0))),
+            (None, None) => (
+                wiring.hidden(Source::constant(0.0)),
+                wiring.hidden(Source::constant(2.0)),
+            ),
+        };
+        thirds[k] = Some(third);
+        counts.push(count);
+    }
+    // Two or three, as many as every piece has; else none.
+    let [blank, two, three] = [BLANK, 2.0, 3.0].map(|v| wiring.hidden(Source::constant(v)));
+    let mut num_dims = wiring.hidden(Source::vector(
+        VecOp::Choose { n: 3 },
+        vec![counts[0], blank, two, three],
+    ));
+    for &count in &counts[1..] {
+        let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![counts[0], count]));
+        let gate = wiring.hidden(Source::computed_k(OpSpec::ZeroTo, same, BLANK));
+        num_dims = wiring.hidden(Source::computed(OpSpec::Mul, vec![num_dims, gate]));
+    }
+    let [offset, start, end] = pairs;
+    let default = |a, x: Param, y: Param, v| Wire::point_or_default(None, a, 0, ([x, y], v));
+    let given = PairGiven {
+        start,
+        end,
+        offset,
+        start_default: default(attr::tail, param::TAILX, param::TAILY, [0.0, 0.0]),
+        offset_default: default(
+            attr::displacement,
+            param::DISPLACEMENTX,
+            param::DISPLACEMENTY,
+            [1.0, 0.0],
+        ),
+    };
+    let [tx, ty, hx, hy, x, y] = plan_pair(
+        ctx,
+        &mut wiring,
+        [at.tailX, at.tailY, at.headX, at.headY, at.x, at.y],
+        given,
+        OVERPRESCRIBED,
+    );
+    // The third coordinates likewise, 0 where nothing gives one.
+    let zero = wiring.hidden(Source::constant(0.0));
+    let [offset, start, end] = thirds;
+    let mut pair =
+        |by, from, offset| wiring.hidden_vector(VecOp::Pair { by, dim: 1 }, vec![from, offset]);
+    let [tail_z, head_z, z] = match (offset, start, end) {
+        (Some(o), None, Some(e)) => {
+            let ends = pair(PairBy::Back, e, o);
+            [ends[0], ends[1], o]
+        }
+        (None, start, Some(e)) => {
+            let start = start.unwrap_or(zero);
+            [
+                start,
+                e,
+                wiring.hidden(Source::computed(OpSpec::SubCoord, vec![e, start])),
+            ]
+        }
+        (offset, start, _) => {
+            let offset = offset.unwrap_or(zero);
+            let ends = pair(PairBy::Offset, start.unwrap_or(zero), offset);
+            [ends[0], ends[1], offset]
+        }
+    };
+    let has_third = wiring.hidden(Source::computed(OpSpec::Eq, vec![num_dims, three]));
+    let gate = wiring.hidden(Source::computed_k(OpSpec::ZeroTo, has_third, BLANK));
+    // One-way: a change of it would reach the value through the coordinate
+    // and the count both.
+    let [tail_z, head_z, z] = [tail_z, head_z, z].map(|c| {
+        let shown = wiring.hidden(Source::computed(OpSpec::Mul, vec![c, gate]));
+        let as_math = SymKind::NumberAsMath {
+            writes: false,
+            symbolic: false,
+        };
+        let math = wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![shown]));
+        Wire::from(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]))
+    });
+    let circle = wiring.hidden_vector(
+        VecOp::CircleCenterPoint,
+        vec![at.tailX, at.tailY, at.headX, at.headY],
+    );
+    let in_space = length(&mut wiring, &[at.x, at.y, at.z]);
+    let in_space = wiring.hidden(in_space);
+    let magnitude = Source::vector(
+        VecOp::Choose { n: 3 },
+        vec![num_dims, blank, circle[2], in_space],
+    );
+    let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
+    let angle_brackets = angle_brackets(ctx);
+    wiring.set_planned(Planned {
+        displayWithAngleBrackets: angle_brackets,
+        tailX: tx,
+        tailY: ty,
+        headX: hx,
+        headY: hy,
+        x,
+        y,
+        magnitude: magnitude.into(),
+        draggable,
+        headDraggable: head_draggable,
+        tailDraggable: tail_draggable,
+        tailZ: tail_z,
+        headZ: head_z,
+        z,
+        numDimensions: Wire::own(num_dims),
+    });
+    Ok(wiring)
+}
+
 /// `n`, or with content of a size known only as the document runs, its
 /// count, at least the last coordinate attribute given and at most `n`,
 /// and the blank while it is wholly blank (`blank`: that flag and that
@@ -958,7 +1132,7 @@ fn lone_cell(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option
 /// where it has three, fixed at the load (#2989).
 fn spatial(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Option<Vec<Source>>> {
     if ctx.ref_kind(p) != Some(ValueKind::Point)
-        || ctx.referent_dims(p, ComponentType::Vector) != Some(3)
+        || ctx.referent_dims(p, ComponentType::Vector) != Some(3) && !ctx.names_three(p)
     {
         return Ok(None);
     }

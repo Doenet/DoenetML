@@ -374,11 +374,37 @@ fn iterates_too_long_to_compute_are_said() {
         doc.diagnostics().iter().map(|d| d.code).collect()
     };
     for from in ["b", "$m"] {
-        assert_eq!(codes("x(1-x)", from, 30), ["cells-iterates-too-long"]);
+        assert_eq!(codes("x(1-x)", from, 30), ["cells-limit-reached"]);
         assert!(codes("x(1-x)", from, 8).is_empty());
         assert!(codes("2x+x/3", from, 30).is_empty());
         assert!(codes("x^2+1", from, 30).is_empty());
     }
-    assert_eq!(codes("x^2+c x", "1", 30), ["cells-iterates-too-long"]);
+    assert_eq!(codes("x^2+c x", "1", 30), ["cells-limit-reached"]);
     assert!(codes("x(1-x)", "1/3", 30).is_empty());
+}
+
+/// The iterates after one too long are blank too, an entry of one among
+/// them: a function of a blank is an expression of the blank, which grew
+/// again, so a load took half a minute.
+#[test]
+fn an_iterate_after_one_too_long_is_blank() {
+    for (f, from, read) in [
+        (r#"<function name="f">x(1-x)</function>"#, "b", ""),
+        (
+            r#"<function name="f" variables="S I">(S-0.2 S I, I+0.2 S I)</function>"#,
+            "(b, 10)",
+            "[2]",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="n" prefill="200"/>{f}
+               <functionIterates name="i" function="$f" initialValue="{from}" numIterates="$n"/>
+               <math name="a">$i.iterates[2]{read}</math><math name="b">$i.iterates[20]{read}</math>
+               <math name="c">$i.iterates[21]{read}</math><math name="d">$i.iterates[200]{read}</math>"#
+        ))
+        .unwrap();
+        let shown = |m: &str| doc.rendered_text(doc.resolve_path(m).unwrap());
+        assert!(shown("a").contains('b'), "{f}: {}", shown("a"));
+        assert_eq!(["b", "c", "d"].map(shown), ["\u{ff3f}"; 3], "{f}");
+    }
 }

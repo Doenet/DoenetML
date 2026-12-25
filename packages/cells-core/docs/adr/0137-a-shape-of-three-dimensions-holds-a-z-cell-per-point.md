@@ -156,6 +156,28 @@ the spec is silent (#4803).
   inside an iteration (`$r[2].A`), follows its dimension; one made from a
   whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
   gap to close.
+- A shape over a repeat's points (ADR 0075) has, in each vertex, the
+  coordinates of that iteration's point. So has one over a list of points
+  whose length a value gives (`vertices="$cobweb.vertices"`), two each: it
+  is a shape over iterations too, its count the list's live length.
+  `$L.vertices` of such a shape, read whole, is still refused.
+- A list of maths where points are read (`vertices="$l"`, `<list
+  type="point">$l</list>`) is a point from each when each is written as a
+  pair. A polyline or a polygon whose `vertices` are one math that lists
+  points (a function's `maxima`, a `<mathInput list>`) is a shape over
+  iterations, a vertex for each entry the math holds, of its dimension.
+  Any other (a triple among the written ones, such a math beside other
+  points or in a line) is refused at load, a gap to close: it was read as
+  one point, or lost a coordinate, with nothing said.
+- A point or a vector whose content, `extend` or attribute is a math has as
+  many coordinates as the math has entries, up to three; a circle's
+  `center` its first two, with the warning of a dropped coordinate.
+- A point or a vector made from one vertex of a shape in space (its
+  content, `extend`, `copy`, `coords`, a vector's `tail` or `head`), and a
+  polygon or a polyline with one among its `vertices`, has all its
+  coordinates. A vector between two ends whose counts values give has the
+  count they share, and no value while they differ. A line, a segment, a
+  circle and any other reader of one still refuse it: a gap to close.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,
