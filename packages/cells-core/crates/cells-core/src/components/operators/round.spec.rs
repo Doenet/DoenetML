@@ -87,4 +87,14 @@ spec! {
         doenet r#"<round name="r">2.6</round><text name="t">[$r.numDigits]</text>"#;
         expect { "t.value" = "[＿]" }
     }
+
+    // A number of places or digits that isn't whole is rounded to the
+    // nearest one, over a number, math and a value alike (#4231).
+    case "places that are not whole are rounded" {
+        doenet r#"<number name="n">1.5</number><round name="a" numDecimals="1.5">3.14159</round>
+                  <round name="b" numDecimals="$n">3.14159</round><round name="c" numDecimals="1.5">3.14159x</round>
+                  <round name="d" numDigits="2.6">3.14159</round><round name="e" numDecimals="1.4">3.14159</round>
+                  <text name="t">$c</text>"#;
+        expect { "a.value" = 3.14, "b.value" = 3.14, "t.value" = "3.14 x", "d.value" = 3.14, "e.value" = 3.1 }
+    }
 }

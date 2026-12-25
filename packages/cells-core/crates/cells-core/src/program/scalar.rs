@@ -199,13 +199,14 @@ fn small_to_zero(a: f64, t: f64) -> f64 {
 /// `a` rounded to `d` decimal places (a negative `d` to tens, hundreds,
 /// ...), halves away from zero, through the number's shortest decimal
 /// spelling, as the math engine's `round_numbers_to_decimals`: `0.5555` to
-/// three places is `0.556`. `d` is truncated to an integer.
+/// three places is `0.556`. `d` is rounded to a whole number (ATTRIBUTES-1.1,
+/// #4231).
 pub(crate) fn round_to_decimals(a: f64, d: f64) -> f64 {
     if !a.is_finite() {
         return a;
     }
     math_expressions::Number::from_f64(a)
-        .round_to_decimals(d as i32)
+        .round_to_decimals(js_round(d) as i32)
         .to_f64()
 }
 
@@ -222,9 +223,9 @@ pub(crate) fn log10(a: f64) -> f64 {
 
 /// `a` rounded to `digits` significant digits, as the math engine's
 /// `round_numbers_to_precision`: unchanged when `digits` is below 1 or `a`
-/// is 0. `digits` is truncated to an integer.
+/// is 0. `digits` is rounded to a whole number.
 pub(super) fn round_to_digits(a: f64, digits: f64) -> f64 {
-    let digits = digits as i32;
+    let digits = js_round(digits) as i32;
     if !a.is_finite() || a == 0.0 || digits < 1 {
         return a;
     }
