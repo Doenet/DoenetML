@@ -377,11 +377,10 @@ impl SourceReader<'_> {
             }
             // An evaluation of a plain function is inlined; any other
             // was built as an `<evaluate>`, read as the value it is (ADR
-            // 0088, amended). In a condition every one takes the inlining
-            // path, which refuses it (PLACEMENT-1.1).
+            // 0088, amended).
             if self.dast.kind(m) == NodeKind::Element
                 && self.dast.str(m) == "evaluate"
-                && (ar.booleans_in_math || self.value_elem(t, m).is_none())
+                && self.value_elem(t, m).is_none()
             {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
                 ar.inlined_refs.extend(read.iter().copied());
@@ -816,10 +815,6 @@ impl SourceReader<'_> {
                  <evaluate> and write its value as a reference"
             ))
         };
-        // A condition reads no element (PLACEMENT-1.1).
-        if ar.booleans_in_math {
-            return Err(refuse("inside a condition".into()));
-        }
         if depth >= MAX_INLINED_DEPTH {
             return Err(refuse(format!(
                 "nested more than {MAX_INLINED_DEPTH} deep, or of a function that evaluates itself"

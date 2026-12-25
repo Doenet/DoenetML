@@ -378,7 +378,7 @@ spec! {
     case "a name through a boxed choice is the missing value" {
         doenet r#"<textInput name="t"/><number name="one">1</number>
                   <conditionalContent name="cc">
-                    <case condition="$t=$one"><math name="x">3</math></case>
+                    <case condition="$t=$one+1"><math name="x">3</math></case>
                     <else><math name="x">1</math></else>
                   </conditionalContent>
                   <math name="m">$cc.x</math>"#;

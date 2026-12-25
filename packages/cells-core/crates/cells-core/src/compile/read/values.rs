@@ -1327,7 +1327,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether reference `p` names whole a property of several values
-    /// (`$pg.vertices`, `$sbs.widths`).
+    /// (`$pg.vertices`, `$sbs.widths`), written: a choice input that
+    /// selects several, named bare, is its value there (`<math>$ci</math>`).
     pub(in crate::compile) fn names_a_list_prop(
         &self,
         ar: &Arenas,
@@ -1335,7 +1336,16 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> bool {
         let plan = &ar.refs[p.index()];
-        plan.prop.is_some()
+        let Some(prop) = plan.prop else {
+            return false;
+        };
+        let bare_input =
+            prop.of.is_input()
+                && self.dast.kind(plan.node) == NodeKind::Macro
+                && self.dast.macro_path(plan.node).last().is_none_or(|&last| {
+                    prop.of.resolve_prop(self.dast.strings.get(last)).is_none()
+                });
+        !bare_input
             && plan.entries.is_empty()
             && matches!(
                 self.ref_type(ar, t, p),

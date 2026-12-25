@@ -342,6 +342,12 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
             return Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
         }
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
+        // A shape's points (`$rect.vertices`) have no text here.
+        if kind == Some(ValueKind::Point)
+            && let Some(refused) = unjoined_list(ctx, p)
+        {
+            return refused;
+        }
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
             return source;
         }

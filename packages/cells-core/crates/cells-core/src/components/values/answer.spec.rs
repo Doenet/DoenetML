@@ -1664,4 +1664,72 @@ spec! {
                   <sum name="s">$a.creditByAttempt</sum><max name="m">$a.creditByAttempt 3</max>"#;
         expect { "s.value" = 1.7, "m.value" = 3 }
     }
+
+    case "a value in a text answer's <text> is the text it shows" {
+        doenet r#"<number name="n" displayDigits="5">1/3</number><math name="m">x+1</math><boolean name="b">true</boolean>
+                  <answer name="a"><textInput name="ti"/><award><text>$n</text></award>
+                  <award credit="0.5"><text>a$n</text></award><award credit="0.25"><text>$m</text></award>
+                  <award credit="0.125"><text>$b</text></award></answer>"#;
+        request { "ti.value" = "0.33333" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1 }
+        request { "ti.value" = "a0.33333" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.5 }
+        request { "ti.value" = "x + 1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.25 }
+        request { "ti.value" = "true" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0.125 }
+    }
+
+    case "an evaluation of a function is an answer's or an award's content" {
+        doenet r#"<function name="f">x^2</function>
+                  <answer name="a"><mathInput name="mi"/>$$f(2)</answer>
+                  <answer name="b"><mathInput name="mj"/><award>x+$$f(2)</award></answer>"#;
+        request { "mi.expr" = "4", "mj.expr" = "x+4" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+    }
+
+    // Its argument is the submitted response, of a plain function, which
+    // is inlined, and of any other.
+    case "a when evaluates a function" {
+        doenet r#"<function name="f">x^2</function><function name="g" symbolic="false">x^2</function>
+                  <mathInput name="mi"/>
+                  <answer name="a"><award><when>$mi = $$f(3)</when></award></answer>
+                  <answer name="b"><award><when>$$f($mi) = 81</when></award></answer>
+                  <answer name="c"><award><when>$$g($mi) = 81</when></award></answer>"#;
+        request { "mi.expr" = "9" }
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 0 }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        request { "mi.expr" = "5" }
+        expect { "a.credit" = 1, "b.credit" = 1, "c.credit" = 1 }
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0, "c.credit" = 0 }
+    }
+
+    case "a text never equals a math" {
+        doenet r#"<text name="t">x</text><answer name="a"><mathInput name="mi"/>
+                  <award><when>$mi = $t</when></award></answer>"#;
+        request { "mi.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0 }
+    }
+
+    case "an answer that can't be built earns nothing, so its document has not full credit" {
+        doenet r#"<document name="d"><section name="s" aggregateScores>
+                  <answer><award><when><mathInput/> = 3</when></award></answer></section>
+                  <answer name="b"><mathInput name="mi"/>3</answer></document>"#;
+        diagnostics["cells-unsupported"]
+        expect { "s.creditAchieved" = 0, "d.creditAchieved" = 0 }
+        request { "mi.expr" = "3" }
+        act("b", "submitAnswer")
+        expect { "d.creditAchieved" = 0.5 }
+    }
 }
