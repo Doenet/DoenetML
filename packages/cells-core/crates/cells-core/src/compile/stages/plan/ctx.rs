@@ -721,6 +721,29 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
+    /// A reference to the one thing `v` holds, when that is a text written
+    /// there (`<text><text>a</text></text>`).
+    pub(crate) fn sole_text_child(&mut self, v: &ValueChildren) -> Option<RefId> {
+        let &[n] = &v.nodes[..] else {
+            return None;
+        };
+        if self.p.rd.dast.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let k = self.built_child(n)?;
+        let row = self.p.rd.own_row(self.t, k);
+        let ty = row.component_type;
+        if !ty.plays(Role::TextValue) || !matches!(row.body, Body::Plain) {
+            return None;
+        }
+        Some(self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        )))
+    }
+
     /// The element child built for node `n` (a `<text>`'s element child,
     /// [`Flags::joins_elements`](crate::components::Flags::joins_elements)).
     fn built_child(&self, n: NodeId) -> Option<ElemId> {

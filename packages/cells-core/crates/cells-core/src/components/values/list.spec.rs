@@ -282,4 +282,37 @@ spec! {
                   <list displayDigits="3">1.23456 2</list><list displayDigits="2"><group><number>1.234</number></group></list>"#;
         diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
     }
+
+    // An object's tag, or `content`, is a list's type in any letter case,
+    // with a warning (LISTS-2.8, TYPES-2.5; #4692).
+    case "an object tag or content in another letter case" {
+        doenet r#"<list name="a" type="Atom"><atom symbol="H"/></list><list name="c" type="Content"><p>one</p></list>"#;
+        expect { "a.numItems" = 1, "c.numItems" = 1 }
+        diagnostics["doenet-w0197", "doenet-w0197"]
+    }
+
+    // A list of content takes no value and no object (#4692), and neither
+    // it nor a list of objects reads text (#4693).
+    case "what a list of content or of objects doesn't take" {
+        doenet r#"<list type="content"><p>one</p><math>x</math></list><list type="content"><p>a</p><atom symbol="H"/></list>
+                  <list type="atom"><atom symbol="H"/> hello</list><list type="line">a b</list>"#;
+        diagnostics["doenet-e0076", "doenet-e0076", "doenet-e0076", "doenet-e0076"]
+    }
+
+    // A list of objects read in another, by a reference, written in it or
+    // by an extend of it, is of its type, empty too (TYPES-2.1; #4694).
+    case "a list of objects read in another has its type" {
+        doenet r#"<list name="l" type="polygon"><triangle/></list><list name="ea" type="atom"/><list name="ee" extend="$ea"/>
+                  <list name="ok" type="polygon">$l <list type="triangle"><triangle/></list></list>
+                  <list name="h">$ea <atom symbol="H"/></list>"#;
+        expect { "ok.numItems" = 2, "h.numItems" = 1 }
+        diagnostics []
+    }
+
+    case "a list of objects read in one of another type" {
+        doenet r#"<list name="l" type="polygon"><triangle/></list><list name="ea" type="atom"/><list name="ee" extend="$ea"/>
+                  <list type="triangle">$l</list><list type="triangle"><list type="polygon"><triangle/></list></list>
+                  <list>$ea <p>a</p></list><list>$ee <p>a</p></list>"#;
+        diagnostics["doenet-e0076", "doenet-e0076", "doenet-e0076", "doenet-e0076"]
+    }
 }
