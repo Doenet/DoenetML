@@ -530,14 +530,6 @@ expect:
         s1.A: { style: { markerColor: green } }
         s2.B: { style: { markerColor: green } }
         s3.C: { style: { markerColor: green } }
-expectedFailures:
-    cells:
-        ref: "#4195"
-        reason: "a definition a group, a repeat or a case puts in a section is ignored: style 2's red"
-        fails:
-            - "after the load: renders s1.A: style.markerColor"
-            - "after the load: renders s2.B: style.markerColor"
-            - "after the load: renders s3.C: style.markerColor"
 ```
 
 ```yaml case

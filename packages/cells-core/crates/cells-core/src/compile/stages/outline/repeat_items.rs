@@ -237,7 +237,8 @@ impl Outlining<'_> {
                     .ok()
                     .flatten()
                     .is_some_and(|ty| crate::compile::stages::plan::is_value_list(ty, false));
-            if indexed_list {
+            // The coordinates of a point (`$P.xs`): each a math.
+            if indexed_list || rd.names_coordinates(&self.ar, p) {
                 if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
                     let item = crate::compile::stages::plan::item_type(kind);
                     let it = &mut self.outlined_mut(sub).elems[0];
@@ -1356,6 +1357,11 @@ impl Outlining<'_> {
             return self.group_item_tys(rt, re, out);
         }
         let rd = Reader::new(self.dast, &self.settled);
+        // A point's coordinates (`$P.xs`), each a math.
+        if rd.names_coordinates(&self.ar, q) {
+            out.push(ItemTy::Value(crate::components::EntryKind::Math));
+            return true;
+        }
         match rd.ref_type(&self.ar, t, q) {
             Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => match item_ty(x) {
                 Some(ty) => {

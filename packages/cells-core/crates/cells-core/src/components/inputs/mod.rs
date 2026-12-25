@@ -23,6 +23,32 @@ pub(crate) fn boxes_reading(
     }
 }
 
+/// The least width of each box of a fraction or a matrix input, in pixels
+/// (`minComponentWidth`): a whole number from 0, as the current core's
+/// integer clamped, 0 where none is written, and what a reference in it
+/// gives now.
+pub(crate) fn min_component_width(
+    wiring: &mut crate::compile::api::ElemWiring,
+    written: Option<crate::compile::api::Source>,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Source, Wire};
+    use crate::program::OpSpec;
+    match written {
+        None => Wire::constant(0.0),
+        // `max` of a NaN and 0 is 0.
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Wire::constant(v.round().max(0.0))
+        }
+        Some(source) => {
+            let raw = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
+            let zero = wiring.hidden(Source::constant(0.0));
+            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
+            Source::computed_k(OpSpec::Max, number, 0.0).into()
+        }
+    }
+}
+
 /// Literal math `text`, read as `opts` say, at build time.
 pub(crate) fn literal_math(
     text: &str,
