@@ -367,10 +367,9 @@ error), #1499 (an index past the end of a list whose length can change is silent
 action's target with an index after a property, an index then a property, a vector's value), #2854
 (a property after a pick that may hold nothing is a silent blank), #3241 (a row of a matrix is a 1×n
 matrix, not a vector), #4470 (the cells core: in a repeat, an index into a list of points picks by
-the iteration, not by its value), #4545 (the cells core refuses a second index into nested tuples),
-#4546 (an index after an entry of a list of points is a silent blank), #4547 (an index into one
-value is ignored), #4549 (an entry of a matrix input takes no change), #4551 (an index after an
-answer's one response is refused), #4572 (a `<callAction>` that moves a point, named through an
+the iteration, not by its value), #4546 (an index after an entry of a list of points is a silent
+blank), #4547 (an index into one value is ignored), #4551 (an index after an answer's one response is
+refused), #4572 (a `<callAction>` that moves a point, named through an
 extend or a copy too, is a warning, `w0102`).
 
 **Cases.**
@@ -715,12 +714,6 @@ steps:
     - { do: typeMath, name: w3, value: '7', expect: {} }
     - { do: typeMath, name: w4, value: 'x', expect: {} }
     - { do: typeMath, name: w5, value: '5', expect: { showsOf: [{ name: q, shows: '1 7 3 4|1 2 3 x|1 2 5 4' }] } }
-expectedFailures:
-    cells:
-        ref: "#4545, #4549, #4550"
-        reason: "a second index into nested tuples is refused, an entry of a matrix input takes no change, and a change to a matrix is lost at a reload"
-        fails:
-            - 'after step 5 (typeMath): q shows'
 ```
 
 ```yaml case
@@ -735,16 +728,6 @@ steps:
     - { do: drag, name: P, to: [5, 6], expect: {} }
     - { do: drag, name: Q, to: [5, 6], expect: {} }
     - { do: drag, name: R, to: [7, 8], expect: { showsOf: [{ name: p, shows: '(((5, 6), 3), 4)|(5, 6), 3|(7, 8), 3' }] } }
-expectedFailures:
-    cells:
-        ref: "#4545, #4548, #4378, #3462"
-        reason: "an index into nested tuples is refused, only one of two writes to a list entry is kept, and it is lost at a reload"
-        fails:
-            - 'after the load: unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 1 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 2 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
-            - 'after step 3 (drag): p shows'
-            - 'after step 3 (drag): unexpected error cells-path-too-deep at "$b[1].x"'
 ```
 
 ```yaml case
@@ -2724,12 +2707,6 @@ doenetML: <list name="pl" type="point"><point>(<math>$pl[1].y</math>, 5)</point>
 expect:
     diagnostics:
         - { level: error, marks: "$pl[1].y", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4431"
-        reason: "no cycle: the point is (5, 5), with no error"
-        fails:
-            - 'after the load: no error at "$pl[1].y"'
 ```
 
 ```yaml case
