@@ -1880,6 +1880,13 @@ impl SymKind {
             SymKind::ListJoin { writes: true, .. } | SymKind::Bracketed { .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
+            // Nor the flag that says its brackets.
+            SymKind::LiveList {
+                n,
+                width: 1,
+                bracket: Bracketed::Angled,
+                ..
+            } => !1 & !(1u64.checked_shl(u32::from(n) + 1).unwrap_or(0)),
             SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
             SymKind::NumberAsMath { writes: true, .. } => 1,
@@ -2047,6 +2054,21 @@ impl SymKind {
             *kinds = told;
         }
         self
+    }
+
+    /// What makes the tuple of the `n` coordinates a point or a vector can
+    /// have of those it has (#2989), its brackets as a flag says where
+    /// `angled` (#3428).
+    pub(crate) fn live_coords(n: usize, angled: bool) -> SymKind {
+        SymKind::LiveList {
+            n: crate::limits::byte(n),
+            width: 1,
+            bracket: match angled {
+                true => Bracketed::Angled,
+                false => Bracketed::Alone(crate::sym::Shape::Tuple),
+            },
+            kinds: 0,
+        }
     }
 
     /// Whether output `k`, past the first, is an expression handle too: a
@@ -2369,7 +2391,9 @@ impl OpSpec {
                 | SymKind::ListJoin { n, .. }
                 | SymKind::Bracketed { n, .. },
             ) => *n as usize,
-            OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
+            OpSpec::Sym(SymKind::LiveList {
+                n, width, bracket, ..
+            }) => 1 + *n as usize * *width as usize + matches!(bracket, Bracketed::Angled) as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,

@@ -1881,6 +1881,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 [] if bracket != Bracketed::Entry => MISSING,
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
+                    let bracket = match bracket {
+                        Bracketed::Angled => {
+                            Bracketed::Alone(match inputs.last().map(|c| cells[c.index()]) {
+                                Some(1.0) => crate::sym::Shape::AltVector,
+                                _ => crate::sym::Shape::Tuple,
+                            })
+                        }
+                        other => other,
+                    };
                     let list = engine.list(&entries);
                     engine.list_among(Some(list), bracket)
                 }

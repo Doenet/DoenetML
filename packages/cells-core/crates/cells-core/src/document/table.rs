@@ -1047,8 +1047,11 @@ impl Document {
                         None => format_number(f64::NAN),
                     })
                     .collect();
+                // In angle brackets where a vector says so (#3428).
+                let angled = self.component_type(c).angle_position().and_then(value) == Some(1.0);
                 match &entries[..] {
                     [one] => out.push_str(one),
+                    _ if angled => out.push_str(&format!("⟨{}⟩", entries.join(", "))),
                     _ => out.push_str(&format!("({})", entries.join(", "))),
                 }
             }

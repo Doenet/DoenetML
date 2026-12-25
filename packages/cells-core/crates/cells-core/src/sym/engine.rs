@@ -1048,6 +1048,8 @@ impl Engine {
             (Bracketed::Entry, _) => Expr::OtherOp(me::Sym::new(ENTRIES), items),
             (_, 0) => return crate::program::MISSING,
             (Bracketed::Alone(kind), 2..) => shape_expr(kind, items),
+            // Its flag says which: `Program::eval` gives the kind.
+            (Bracketed::Angled, 2..) => shape_expr(super::Shape::Tuple, items),
             (Bracketed::None, 2..) => Expr::Seq(me::expr::SeqKind::List, items),
             (_, _) => items.into_iter().next().expect("one entry"),
         };

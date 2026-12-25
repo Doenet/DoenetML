@@ -525,6 +525,14 @@ impl<'c> Stamp<'c> {
         else {
             return (self.or_missing(None), label);
         };
+        // Whether it is in angle brackets, where a flag says (#3428).
+        let (flag, label) = match (bracket, of.angle_position()) {
+            (Bracketed::Angled, Some(k)) => {
+                let (flag, label) = self.part_of(p, &at, of, k, label, t);
+                (Some(flag), label)
+            }
+            _ => (None, label),
+        };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
         let (entries, live, label) = match sel {
@@ -544,6 +552,7 @@ impl<'c> Stamp<'c> {
         let mut inputs = Vec::with_capacity(1 + entries.len());
         inputs.push(self.or_missing(live));
         inputs.extend(entries.into_iter().map(|e| self.or_missing(e)));
+        inputs.extend(flag.map(|f| self.or_missing(f)));
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
@@ -573,13 +582,27 @@ impl<'c> Stamp<'c> {
             .map(|&pi| usize::from(pi))
             .chain([live_at])
         {
-            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
-            let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
-            nodes.push(one.first().copied().flatten());
+            let (one, l) = self.part_of(p, at, of, pi, label, t);
+            nodes.push(one);
             label = l;
         }
         let live = nodes.pop().flatten();
         (nodes, live, label)
+    }
+
+    /// The prop at table position `pi` of what `at`, of type `of`, names.
+    fn part_of(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        of: crate::components::ComponentType,
+        pi: usize,
+        label: Label,
+        t: TemplateId,
+    ) -> (Option<GraphNode>, Label) {
+        let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+        let (one, label) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+        (one.first().copied().flatten(), label)
     }
 
     /// The coordinates of a point or a vector whose count follows a value,
@@ -600,6 +623,37 @@ impl<'c> Stamp<'c> {
             .filter(|s| matches!(s, PropSel::Parts { .. }))?;
         let live_at = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))?;
         Some(self.coords_of(p, at, ty, sel, live_at, label, t))
+    }
+
+    /// What makes the coordinates of a point or a vector whose count, or
+    /// whose brackets, follow a value, and over what,
+    /// where `prop` of `at` is them, as the build finds them
+    /// (`Expander::made_coords`).
+    pub(super) fn made_coords(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        prop: RefProp,
+        label: Label,
+        t: TemplateId,
+    ) -> Option<(SymKind, Vec<Option<GraphNode>>, Label)> {
+        let c = self.component_named(at)?;
+        let ty = self.component_type(c);
+        let sel = prop
+            .sel_on(ty)
+            .filter(|s| matches!(s, PropSel::Parts { .. }))?;
+        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let (live_at, flag) = ty.made_parts(sel, props)?;
+        let (parts, live, mut label) = self.coords_of(p, at, ty, sel, live_at, label, t);
+        let kind = SymKind::live_coords(parts.len(), flag.is_some());
+        let mut inputs = vec![live];
+        inputs.extend(parts);
+        if let Some(k) = flag {
+            let (one, l) = self.part_of(p, at, ty, k, label, t);
+            inputs.push(one);
+            label = l;
+        }
+        Some((kind, inputs, label))
     }
 
     /// The type of the component `at` names, as a build finds it: an
