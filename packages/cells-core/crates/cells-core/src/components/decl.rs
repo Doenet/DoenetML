@@ -2054,8 +2054,10 @@ impl PropDef {
 pub(crate) struct CountedEntries {
     /// The pieces it counts: an attribute's, as the record parsed them.
     pub(crate) pieces: fn(&crate::compile::api::Record) -> Vec<crate::compile::api::ListPiece>,
-    /// Its count, from the record and how many entries the pieces make.
-    pub(crate) count: fn(&crate::compile::api::Record, usize) -> usize,
+    /// Its count, from the record and how many entries the pieces make;
+    /// None where only the run knows it (a `<tally>` of what is distinct),
+    /// so a reference to it is one of its live entries (ADR 0129).
+    pub(crate) count: fn(&crate::compile::api::Record, usize) -> Option<usize>,
 }
 
 /// What a reader's drag of a type's props means (ADR 0125, section 2),

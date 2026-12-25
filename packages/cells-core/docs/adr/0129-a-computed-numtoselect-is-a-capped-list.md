@@ -211,3 +211,17 @@ where that count is a constant past the cap (`check_capped`). A count a
 reader's input gives is known only as the document runs, where no
 diagnostic is given (ADR 0013): such an element shows no items, or the
 missing value, never some of them.
+
+2026-12-25 (CORE-REQUESTS row 239): a `<tally>` with no `categories` has as
+many entries as distinct operands, which only the run knows where it has
+several, so its record tells no count (`CountedEntries::count`) and what
+reads it reads its live entries, whole or by its list's name (`$t`,
+`$t.numbers`). It was spliced as one entry per operand, its empty places
+among them. A `<chart>` and a `<series>` are capped lists too, no longer
+refusing a collection whose count a value gives; a chart's `categories` is
+a named sequence, live to the length of its longest series. A list of
+numbers may hold several such collections, wherever they are written: one
+instruction packs their items (`SymKind::PackLists`), which passes no write
+to them. A text read as a number where only the type pass knows it for one
+is the number it writes (`Flow::ValueOf`), not its place in the table of
+texts.

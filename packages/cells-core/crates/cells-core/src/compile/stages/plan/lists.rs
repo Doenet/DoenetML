@@ -988,9 +988,32 @@ impl<'a> Planning<'a> {
                 };
             }
             visiting.pop();
-            return Some((counted.count)(record, n));
+            return (counted.count)(record, n);
         }
         let pieces = record.list_pieces();
+        // Of a type some of whose children are no entries (a chart's title),
+        // those that are.
+        let kept: Vec<ListPiece>;
+        let types = || {
+            let of = |piece: &ListPiece| match piece {
+                ListPiece::Element(q) => self
+                    .fixed_target(t, *q)
+                    .map(|at| self.rd.referent_row(at.template, at.elem).component_type),
+                _ => None,
+            };
+            pieces.iter().map(of).collect::<Vec<_>>()
+        };
+        let pieces =
+            match crate::components::values::chart::which_are_values(el.component_type, types) {
+                None => pieces,
+                Some(which) => {
+                    kept = (pieces.iter().zip(which))
+                        .filter(|&(_, is)| is)
+                        .map(|(p, _)| p.clone())
+                        .collect();
+                    &kept[..]
+                }
+            };
         let n = match (pieces, el.extend) {
             // A copy with no children of its own has its referent's.
             ([], Some(q)) => match self.splice_within(t, q, visiting, points) {

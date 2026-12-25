@@ -1510,6 +1510,24 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = nearest_along(engine, &vals, flipped);
         }
+        SymKind::PackLists { lists, .. } => {
+            use crate::components::operators::sort::MAX_LIVE_ITEMS;
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let (of_lists, numbers) = vals.split_at(2 * lists as usize);
+            out.fill(MISSING);
+            if of_lists.iter().all(|v| v.is_finite()) {
+                let past = |i: usize| {
+                    of_lists.as_chunks::<2>().0.iter().any(|&[at, live]| {
+                        let at = at as usize;
+                        (at..at + MAX_LIVE_ITEMS).contains(&i) && i - at >= live as usize
+                    })
+                };
+                let kept = (0..numbers.len()).filter(|&i| !past(i));
+                for (o, i) in out.iter_mut().zip(kept) {
+                    *o = numbers[i];
+                }
+            }
+        }
         SymKind::SampleFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let (lo, hi) = (vals[0], vals[1]);

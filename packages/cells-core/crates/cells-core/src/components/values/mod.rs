@@ -8,7 +8,7 @@
 
 use super::define::*;
 use crate::compile::api::{
-    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, RefId, Source,
+    ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, Port, RefId, Source,
     ValueKind, Wire,
 };
 use crate::components::EntryKind;
@@ -286,20 +286,19 @@ pub(crate) fn plan_list_as(
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
     let mut wide = true;
-    // Where the items of a collection before other items start: what follows moves up to its count (#3847).
+    // Where the items of each collection start, when other items follow
+    // one: what follows moves up to its count (#3847).
     let mut packed = None;
     let (entries, counts) = if component_type.live_len().is_some() {
         use crate::components::operators::sort::live_operands_of;
         let (mut entries, mut counts, mut trailing, at) =
             live_operands_of(ctx, entries.clone(), true);
-        let packs = match kind {
-            EntryKind::Text | EntryKind::Boolean => true,
-            EntryKind::Number | EntryKind::Math => pieces
-                .iter()
-                .any(|p| matches!(p, ListPiece::Element(q) if ctx.items_count(*q).is_some())),
-            _ => false,
-        };
-        if !trailing && counts.len() == 1 && packs {
+        let packs = matches!(
+            kind,
+            EntryKind::Text | EntryKind::Boolean | EntryKind::Number | EntryKind::Math
+        );
+        let packs = packs && (counts.len() == 1 || kind == EntryKind::Number);
+        if !trailing && packs {
             packed = Some(at);
             trailing = true;
         }
@@ -445,9 +444,12 @@ pub(crate) fn plan_list_as(
         .chain(std::iter::repeat_with(Wire::missing))
         .take(n)
         .collect();
-    let entries = match (packed, &counts[..]) {
-        (Some(at), &[count]) => packed_entries(&mut wiring, entries, at, count)?,
-        _ => entries,
+    let entries = match packed {
+        Some(at) if kind == EntryKind::Number && counts.len() > 1 => {
+            packed_numbers(&mut wiring, entries, &at, &counts)
+        }
+        Some(at) => packed_entries(&mut wiring, entries, &at, &counts)?,
+        None => entries,
     };
     wiring.set_entries(entries);
     if component_type.live_len().is_some() {
@@ -460,55 +462,155 @@ pub(crate) fn plan_list_as(
         };
         let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
         wiring.set_live(live);
+        if !counts.is_empty() {
+            wiring.length_varies();
+        }
     }
     Ok((wiring, n))
 }
 
-/// `entries`, those of a list with a collection's items at `at` and other
-/// items after them, each of those moved up to follow the last of the
-/// `count` items there are: entry `j` from `at` on is the collection's
-/// item `j` while there is one, else the other item as far past them.
-fn packed_entries(
+/// [`packed_entries`] of numbers, however many collections are among them:
+/// one instruction, which passes no write to the collections' items.
+pub(crate) fn packed_numbers(
+    wiring: &mut ElemWiring,
+    entries: Vec<Wire>,
+    at: &[usize],
+    counts: &[RefId],
+) -> Vec<Wire> {
+    use crate::program::OpSpec;
+    let n = entries.len();
+    let mut args = Vec::with_capacity(n + 2 * counts.len());
+    for (&at, &count) in at.iter().zip(counts) {
+        args.push(wiring.hidden(Source::constant(at as f64)));
+        args.push(wiring.hidden(Source::reference(count)));
+    }
+    args.extend(entries.into_iter().map(|w| wiring.hidden_wire(w)));
+    let head = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::PackLists {
+            n: crate::limits::byte(n),
+            lists: crate::limits::byte(counts.len()),
+        }),
+        args,
+    ));
+    wiring.outputs(head, n).into_iter().map(Wire::own).collect()
+}
+
+/// The most entries a list with items after a collection's makes: each
+/// chooses among all that may stand there.
+const MAX_PACKED: usize = 4 * crate::components::operators::sort::MAX_LIVE_ITEMS + 32;
+
+/// `entries`, those of a list with a collection's items at each of `at`,
+/// `counts` of them live, and other items among them, each one after a
+/// collection moved up to follow the last of the items it has: from where
+/// a collection starts, entry `j` is its item `j` while there is one, else
+/// the other entry as far past them.
+pub(crate) fn packed_entries(
     wiring: &mut ElemWiring,
     mut entries: Vec<Wire>,
-    at: usize,
-    count: RefId,
+    at: &[usize],
+    counts: &[RefId],
 ) -> crate::error::Result<Vec<Wire>> {
     use crate::components::operators::sort::MAX_LIVE_ITEMS;
-    use crate::program::{OpSpec, VecOp};
-    let mut items = entries.split_off(at);
-    let after = items.split_off(MAX_LIVE_ITEMS);
-    let n = after.len() + 1;
-    if n >= crate::limits::MAX_VEC_IN {
+    use crate::program::OpSpec;
+    if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
-            "a <list> of more than {} items after a collection whose count a value gives",
-            crate::limits::MAX_VEC_IN - 2
+            "a list of more than {MAX_PACKED} items, some after a collection whose count a value gives"
         )));
     }
-    let count = wiring.hidden(Source::reference(count));
     let one = wiring.hidden(Source::constant(1.0));
-    let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
-    let slots = MAX_LIVE_ITEMS + after.len();
-    let items = items
-        .into_iter()
-        .chain(std::iter::repeat_with(Wire::missing));
-    for (j, item) in items.take(slots).enumerate() {
-        let item = wiring.hidden_wire(item);
-        let j = wiring.hidden(Source::constant((j + 1) as f64));
-        // 1 for the item, 2 on for the others.
-        let past = wiring.hidden(Source::computed(OpSpec::Sub, vec![j, count]));
-        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
-        let pick = wiring.hidden(Source::computed(OpSpec::Max, vec![one, pick]));
-        let mut args = vec![pick, item];
-        args.extend(&after);
-        entries.push(Wire::computed(
-            OpSpec::Vec(VecOp::Choose {
-                n: crate::limits::byte(n),
-            }),
-            args,
-        ));
+    for (&at, &count) in at.iter().zip(counts).rev() {
+        let mut items = entries.split_off(at);
+        let after = items.split_off(MAX_LIVE_ITEMS);
+        if after.is_empty() {
+            entries.append(&mut items);
+            continue;
+        }
+        let count = wiring.hidden(Source::reference(count));
+        let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+        let slots = MAX_LIVE_ITEMS + after.len();
+        let items = items
+            .into_iter()
+            .chain(std::iter::repeat_with(Wire::missing));
+        for (j, item) in items.take(slots).enumerate() {
+            let item = wiring.hidden_wire(item);
+            let j = wiring.hidden(Source::constant((j + 1) as f64));
+            // 1 for the item, 2 on for the others.
+            let past = wiring.hidden(Source::computed(OpSpec::Sub, vec![j, count]));
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+            let pick = wiring.hidden(Source::computed(OpSpec::Max, vec![one, pick]));
+            let mut among = vec![item];
+            among.extend(&after);
+            entries.push(chosen(wiring, pick, among));
+        }
     }
     Ok(entries)
+}
+
+/// Entry `pick` (from 1) of `among`, the missing value past them: one
+/// choice, or a choice of the first [`MAX_VEC_IN`](crate::limits::MAX_VEC_IN)
+/// or of the rest.
+fn chosen(wiring: &mut ElemWiring, pick: Port, mut among: Vec<Port>) -> Wire {
+    use crate::program::{OpSpec, VecOp};
+    let choose = |pick, among: Vec<Port>| {
+        let n = crate::limits::byte(among.len());
+        let mut args = vec![pick];
+        args.extend(among);
+        Wire::computed(OpSpec::Vec(VecOp::Choose { n }), args)
+    };
+    const MOST: usize = crate::limits::MAX_VEC_IN - 1;
+    if among.len() <= MOST {
+        return choose(pick, among);
+    }
+    let rest = among.split_off(MOST);
+    let most = wiring.hidden(Source::constant(MOST as f64));
+    let past = wiring.hidden(Source::computed(OpSpec::Sub, vec![pick, most]));
+    let rest = chosen(wiring, past, rest);
+    let (first, rest) = (choose(pick, among), rest);
+    let (first, rest) = (wiring.hidden_wire(first), wiring.hidden_wire(rest));
+    let one = wiring.hidden(Source::constant(1.0));
+    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![most, pick]));
+    let which = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
+    choose(which, vec![first, rest])
+}
+
+/// `entries`, what the attribute `attr` lists (a chart's `categories`), as
+/// a list of texts reads them: each a text, a number or a boolean its
+/// text; and how many are live, a cell where only the run knows.
+pub(crate) fn texts_of_attribute(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attr: crate::compile::api::Attr,
+    pieces: Vec<ListPiece>,
+) -> crate::error::Result<(Vec<Port>, Option<Port>)> {
+    use crate::components::operators::sort::{MAX_LIVE_ITEMS, live_count, live_operands_of};
+    let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    let (entries, counts, trailing, at) = live_operands_of(ctx, entries, true);
+    let n = entries.len();
+    let mut wires = Vec::with_capacity(n);
+    for (j, entry) in entries.into_iter().enumerate() {
+        wires.push(match entry {
+            ListEntry::Text(_, text) => {
+                Wire::given_text(GivenId::Attr(attr, j as u32), ctx.intern(text.trim()))
+            }
+            ListEntry::Ref(p) => match fit_entry(ctx, wiring, EntryKind::Text, p)? {
+                Some(source) => source.into(),
+                None => entry_wire(ctx, wiring, EntryKind::Text, false, entry),
+            },
+            ListEntry::Math(_) => {
+                return Err(crate::error::Error::Unsupported(format!(
+                    "a reference inside brackets among the texts an attribute of <{}> lists",
+                    ctx.component_type().tag()
+                )));
+            }
+        });
+    }
+    if !trailing {
+        wires = packed_entries(wiring, wires, &at, &counts)?;
+    }
+    let live = (!counts.is_empty())
+        .then(|| live_count(wiring, n - counts.len() * MAX_LIVE_ITEMS, &counts));
+    let ports = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    Ok((ports, live))
 }
 
 /// The number math text `id` is, an entry of a number list: `i^2` as the
@@ -759,7 +861,7 @@ pub(crate) fn joined_as(
 }
 
 /// `ports` joined into one text, as a list's text joins its entries.
-pub(crate) fn join(ports: Vec<crate::compile::api::Port>, booleans: bool) -> Source {
+pub(crate) fn join(ports: Vec<Port>, booleans: bool) -> Source {
     let op = crate::program::OpSpec::Sym(SymKind::Join {
         n: crate::limits::byte(ports.len()),
         kinds: 0,

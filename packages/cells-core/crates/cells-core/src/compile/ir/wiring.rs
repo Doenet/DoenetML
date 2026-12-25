@@ -288,6 +288,8 @@ pub(crate) struct ElemWiring {
     /// Which ports hold the count of a collection read up to a cap
     /// (`ElemPlan::capped`).
     capped: Vec<Port>,
+    /// Whether only the run knows the list's live length.
+    varies: bool,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -373,6 +375,7 @@ impl ElemWiring {
             given: HashMap::default(),
             draw_on: None,
             capped: Vec::new(),
+            varies: false,
         }
     }
 
@@ -562,9 +565,6 @@ impl ElemWiring {
         self.set_hides(hides);
     }
 
-    /// A capped list's live length `live` (ADR 0041 decision 2), which
-    /// its live prop aliases, each row hidden past it or with the list
-    /// (its `hide`).
     /// The element's own `hide`, where its type has one: what a capped
     /// list's rows hide with.
     pub(crate) fn own_hide(&self) -> Option<Port> {
@@ -582,6 +582,20 @@ impl ElemWiring {
         &self.capped
     }
 
+    /// Whether the live length of the list is one only the run knows
+    /// ([`length_varies`](Self::length_varies)).
+    pub(crate) fn varies(&self) -> bool {
+        self.varies
+    }
+
+    /// Says a collection whose count a value gives is among the entries.
+    pub(crate) fn length_varies(&mut self) {
+        self.varies = true;
+    }
+
+    /// A capped list's live length `live` (ADR 0041 decision 2), which
+    /// its live prop aliases, each row hidden past it or with the list
+    /// (its `hide`).
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {

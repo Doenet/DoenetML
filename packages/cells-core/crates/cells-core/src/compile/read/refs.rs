@@ -290,13 +290,11 @@ impl<'a> SourceReader<'a> {
             Some(rp) if rp.of == ty => rp.sel,
             _ => return None,
         };
-        // The list of points of a type that shows as many as a count says
-        // is one too (a cobweb's `vertices`).
-        let points = sel == PropSel::At(PropAt::List)
-            && ty.lists_points()
-            && plan.entries.is_empty()
-            && plan.prop.is_some();
-        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !points {
+        // The list of a type that has as many as a count says is one too,
+        // by its name (a cobweb's `vertices`, a tally's `values`).
+        let list =
+            sel == PropSel::At(PropAt::List) && plan.entries.is_empty() && plan.prop.is_some();
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !list {
             return None;
         }
         let shape = crate::components::ListShape::new(ty, None);

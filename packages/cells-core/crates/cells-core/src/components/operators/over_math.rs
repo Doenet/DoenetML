@@ -162,23 +162,6 @@ pub(crate) fn names_live_items(ctx: &mut PlanCtx<'_, '_>, p: crate::compile::api
     ctx.items_count(p).is_some() || ctx.capped_items(p, 0).is_some()
 }
 
-/// Whether `pieces`, the values of an element that draws them (a
-/// `<chart>`, a `<series>`), hold a collection whose count only the run
-/// knows, which it does not read yet: an error at the element, which is
-/// made with no values.
-pub(crate) fn refuse_live_items(ctx: &mut PlanCtx<'_, '_>, pieces: &[ListEntry]) -> bool {
-    let live = pieces
-        .iter()
-        .any(|piece| matches!(*piece, ListEntry::Ref(p) if names_live_items(ctx, p)));
-    if live {
-        ctx.error_not_boxing(&Error::Unsupported(format!(
-            "a <{}> of a repeat, a collect or a list whose count a value gives",
-            ctx.component_type().tag()
-        )));
-    }
-    live
-}
-
 /// The list of the items of `pieces`, an operator's operands with a
 /// collection among them whose count only the run knows: each item of the
 /// collection, and each other operand, is one (LISTS-2.5). None where no
