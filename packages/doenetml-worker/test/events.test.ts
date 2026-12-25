@@ -1171,3 +1171,80 @@ it("submits the whole document again only after a change", async () => {
         [2, 1, 1],
     ]);
 });
+
+/** A container's check work (a section's button, the host's submit of the
+ * whole document) sends a `submitted` event of its own, before its
+ * answers': its credit, its press and its attempts, as JavaScript sends. */
+it("sends a container's check work as JavaScript does", async () => {
+    const source = `<section name="s" sectionWideCheckWork maxNumAttempts="2"><answer name="a"><booleanInput name="b"/><award><when>$b</when></award></answer><answer name="c"><booleanInput name="d"/><award><when>$d</when></award></answer></section><answer name="e"><booleanInput name="f"/><award><when>$f</when></award></answer>`;
+    const sent: any = {};
+    for (const kind of ["javascript", "cells"] as const) {
+        const w: any =
+            kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+        w.setCoreType(kind);
+        await w.setSource({
+            source,
+            dast: normalizeDocumentDast(
+                lezerToDast(source),
+                kind === "javascript",
+            ),
+        });
+        const events: any[] = [];
+        w.setEventSender((e: any) => events.push(e));
+        w.setStateReporter(() => {});
+        await w.initialize({
+            flags: FLAGS,
+            activityId: "a",
+            docId: "d",
+            attemptNumber: 1,
+        });
+        const elements = (await w.returnDast()).elements;
+        const find = (name: string) =>
+            elements.find((e: any) => e?.name === name);
+        // A section is rendered as a division.
+        const section = find("division");
+        const inputs = elements.filter((e: any) => e?.name === "booleanInput");
+        const press = () =>
+            w.dispatchAction({
+                component: "section",
+                componentIdx: section.data.id,
+                actionName: "submitAllAnswers",
+                args: {},
+            });
+        await w.dispatchAction({
+            component: "booleanInput",
+            componentIdx: inputs[0].data.id,
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        await press();
+        await w.dispatchAction({
+            component: "booleanInput",
+            componentIdx: inputs[1].data.id,
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        await press();
+        // Its attempts are used up: a third press submits nothing.
+        await press();
+        await w.submitAllAnswers();
+        await new Promise((ok) => setTimeout(ok, 50));
+        const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+        sent[kind] = events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => [p(e.object).componentType, p(e.result)])
+            .map(([type, r]) => [
+                type,
+                r.creditAchieved,
+                r.numSubmissions,
+                // An answer in a container with check work: JavaScript
+                // sends its own `maxNumAttempts` (none), the cells core the
+                // container's, whose attempts it reports left.
+                type === "answer" ? undefined : r.maxNumAttempts,
+                r.numAttemptsLeft,
+            ]);
+    }
+    expect(sent.cells).toEqual(sent.javascript);
+    expect(sent.cells.map(([type]: any) => type)).toContain("section");
+    expect(sent.cells.map(([type]: any) => type)).toContain("document");
+});

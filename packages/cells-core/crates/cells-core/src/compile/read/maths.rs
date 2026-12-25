@@ -1246,10 +1246,22 @@ impl SourceReader<'_> {
             return Ok(id);
         }
         let constant = plans.is_empty();
-        let text = SymText::Nodes {
-            nodes: mt.nodes.clone(),
-            plans: plans.clone().into(),
-            opts: opts.clone().map(Box::new),
+        // One item of a list's text (`variances="$a+1 $b"`) has not all the
+        // references of its nodes: spelled as its tokens.
+        let is_whole = mt.read.is_some()
+            || spliced(d, &mt.nodes)
+                .iter()
+                .filter(|&&n| matches!(d.kind(n), NodeKind::Macro | NodeKind::Element))
+                .count()
+                == plans.len();
+        let text = if is_whole {
+            SymText::Nodes {
+                nodes: mt.nodes.clone(),
+                plans: plans.clone().into(),
+                opts: opts.clone().map(Box::new),
+            }
+        } else {
+            SymText::Spelled(spelled(&toks))
         };
         // A `<math>` keeps `mod(a, b)` as written, as the current core does
         // (`mod(17, 3)`, no number): the engine's to read; where a number

@@ -264,6 +264,8 @@ impl<'a> Planning<'a> {
         let component_type = self.rd.own_row(t, e).component_type;
         let n_props = self.tables[t.index()].plans[e.index()].props.len();
         let mut by = Vec::new();
+        // The hidden ports each flag is made of.
+        let mut made: Vec<(usize, std::ops::Range<usize>)> = Vec::new();
         for row in HOLD_ATTRS {
             let holds = (row.holds)(component_type);
             if let Some(k) = row.prop {
@@ -282,6 +284,7 @@ impl<'a> Planning<'a> {
                     self.tables[t.index()].plans[e.index()].props[pi] = Source::constant(0.0);
                     continue;
                 }
+                let before = self.tables[t.index()].plans[e.index()].props.len();
                 let planned = &self.tables[t.index()].plans[e.index()].props[pi];
                 let flag = if again && !is_absent(planned) {
                     planned.clone()
@@ -293,6 +296,10 @@ impl<'a> Planning<'a> {
                 } else {
                     flag
                 };
+                made.push((
+                    pi,
+                    before..self.tables[t.index()].plans[e.index()].props.len(),
+                ));
                 let held = match &flag {
                     _ if !holds => None,
                     f if is_constant(f, 0.0) => None,
@@ -325,7 +332,7 @@ impl<'a> Planning<'a> {
                 // An expression is a condition (ATTRIBUTES-1.3), through
                 // hidden ports after the element's.
                 Some(giver)
-                    if (giver.t, giver.e) == (t, e) && self.is_attr_expression(giver.attr) =>
+                    if (giver.t, giver.e) == (t, e) && self.is_flag_condition(giver.attr) =>
                 {
                     let scope = self.rd.own_row(t, e).name_scope;
                     let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -383,6 +390,15 @@ impl<'a> Planning<'a> {
             let spares = self.all_but_bounds(t, e);
             by.push(HoldBy { flag, spares });
         }
+        // What spares a flag spares the ports it is made of, so what fixed
+        // an element can release it.
+        for by in &mut by {
+            for (pi, ports) in &made {
+                if by.spares.contains(&(*pi as u16)) {
+                    by.spares.extend(ports.clone().map(|port| port as u16));
+                }
+            }
+        }
         Ok(Hold(by))
     }
 
@@ -414,7 +430,7 @@ impl<'a> Planning<'a> {
         {
             // An expression is a condition (ATTRIBUTES-1.3, ADR 0113), through
             // hidden ports after the element's.
-            if self.is_attr_expression(attr) {
+            if self.is_flag_condition(attr) {
                 let scope = row.name_scope;
                 let component_type = row.component_type;
                 let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -479,7 +495,19 @@ impl<'a> Planning<'a> {
             .copy_giving_flag(t, e, name)
             .and_then(|(at, ae, hops)| self.container_flag(at, ae, hops, name))
             .map(Source::reference);
-        let around = match (copied, self.rd.nearest_attr(t, e, name, true)) {
+        let handed_down = match copied {
+            None => match self.named_giver(t, e, k) {
+                Some((at, ae, hops)) => {
+                    (self.container_flag(at, ae, hops, name)).map(Source::reference)
+                }
+                None => None,
+            },
+            Some(_) => None,
+        };
+        let around = match (
+            copied.or(handed_down),
+            self.rd.nearest_attr(t, e, name, true),
+        ) {
             (Some(flag), _) => Some(flag),
             (None, Some(giver)) => Some(self.giver_flag(giver, name)?),
             (None, None) => None,
@@ -534,6 +562,14 @@ impl<'a> Planning<'a> {
             around => around,
         };
         Ok(match (around, of_referent) {
+            // A change to its own is its own from then on (INHERITANCE-1.5):
+            // a value that holds none until then.
+            (Some(c @ Source::Flow(_)), None) if self.is_among(t, e, &self.flag_holders[k]) => {
+                let own = self.hidden_given_flag(t, e, name, Source::given(f64::NAN));
+                let component_type = self.rd.own_row(t, e).component_type;
+                let c = self.flag_arg(t, e, component_type, c);
+                Source::Flow(Flow::op(OpSpec::NanTo, vec![own, c]))
+            }
             (Some(c), None) => c,
             // A component inside a copied one sits in the copy in place of
             // its original: what the copy sets decides, its original's
@@ -561,6 +597,39 @@ impl<'a> Planning<'a> {
             (None, None) if self.flags_named[k] => Source::given(0.0),
             (None, None) => Source::constant(0.0),
         })
+    }
+
+    /// The container of element `e` that hands flag `k` of [`HOLD_PROPS`]
+    /// down to it, and how many repeats and choices around, where a
+    /// reference names that container's flag, which a write may then change
+    /// for all inside (INHERITANCE-1.5): the nearest that writes it or is so
+    /// named. None where the nearest that writes it isn't named, whose flag
+    /// no write changes.
+    fn named_giver(&self, t: TemplateId, e: ElemId, k: usize) -> Option<(TemplateId, ElemId, u32)> {
+        if self.flag_holders[k].is_empty() {
+            return None;
+        }
+        let writer = self.rd.nearest_attr(t, e, HOLD_PROPS[k], true);
+        let writes = |at: (TemplateId, ElemId), by_case: bool| {
+            (writer.as_ref()).is_some_and(|w| w.case.is_some() == by_case && (w.t, w.e) == at)
+        };
+        let (mut at, mut hops) = ((t, e), 0);
+        loop {
+            let (up, ue, row) = self.rd.enclosing_row(at.0, at.1)?;
+            // A `<case>`'s, written on no element.
+            if up != at.0 && writes((up, ue), true) {
+                return None;
+            }
+            hops += u32::from(up != at.0);
+            at = (up, ue);
+            let holds = k != DISABLED || row.component_type.takes_disabled();
+            if holds && self.is_among(up, ue, &self.flag_holders[k]) {
+                return Some((up, ue, hops));
+            }
+            if writes(at, false) {
+                return None;
+            }
+        }
     }
 
     /// The nearest copy (`copy="$g"`) around element `e` whose source
@@ -676,7 +745,7 @@ impl<'a> Planning<'a> {
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));
         };
-        if self.is_attr_expression(attr) {
+        if self.is_flag_condition(attr) {
             return Ok(None);
         }
         let giver = Giver {
@@ -911,12 +980,25 @@ impl<'a> Planning<'a> {
     ) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
-            self.rd.attr_text(giver.attr).map(|_| {
-                let node = giver.case.unwrap_or(giver.row.node);
-                f64::from(u8::from(self.rd.attr_flag(node, name)))
-            })
+            let text = self.rd.attr_text(giver.attr);
+            text.filter(|_| !self.is_flag_condition(giver.attr))
+                .map(|_| {
+                    let node = giver.case.unwrap_or(giver.row.node);
+                    f64::from(u8::from(self.rd.attr_flag(node, name)))
+                })
         };
         let row = self.rd.referent_row(t, e);
+        // One a reference names, a write may change (ATTRIBUTES-2.4). A
+        // `disabled` its container gives is not its own to give a copy.
+        let its_own = || {
+            k != DISABLED
+                || (row.node != NodeId::NONE && self.rd.dast.attr(row.node, name).is_some())
+                || (self.rd.nearest_attr(t, e, name, true).is_none()
+                    && self.named_giver(t, e, k).is_none())
+        };
+        if self.is_among(t, e, &self.flag_holders[k]) && its_own() {
+            return None;
+        }
         if row.node != NodeId::NONE
             && let Some(attr) = self.rd.dast.attr(row.node, name)
         {
@@ -931,7 +1013,10 @@ impl<'a> Planning<'a> {
         }
         // A component inside a copied one takes what the copy sets: read at
         // its port where the copy's source gives that, and `disabled`.
-        if (row.cloned && k == DISABLED) || self.copy_giving_flag(t, e, name).is_some() {
+        if (row.cloned && k == DISABLED)
+            || self.copy_giving_flag(t, e, name).is_some()
+            || (k != DISABLED && self.named_giver(t, e, k).is_some())
+        {
             return None;
         }
         // A copy takes its referent's own `disabled`, not what the
@@ -1019,7 +1104,7 @@ impl<'a> Planning<'a> {
         // value of the element's own, which a change goes through to: a
         // bound input, an action (INHERITANCE-1.1). From a container's, the
         // item's own from then on, beating the container (INHERITANCE-1.5).
-        if self.rd.attr_text(a).is_some() {
+        if self.rd.attr_text(a).is_some() && !self.is_flag_condition(a) {
             let on = if self.rd.attr_flag(node, name) {
                 1.0
             } else {
@@ -1037,7 +1122,7 @@ impl<'a> Planning<'a> {
         }
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.
-        if self.is_attr_expression(a) {
+        if self.is_flag_condition(a) {
             if case.is_some() {
                 return Err(Error::Unsupported(format!(
                     "'{name}' written as an expression on a <case>: write it on each element it should hold"

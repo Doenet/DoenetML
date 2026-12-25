@@ -1759,9 +1759,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "1 and true"'
-            - 'after the load: no warning at "<answer>2 and true<label>M</label><booleanInput/></answer>"'
             - 'after the load: unexpected error cells-unsupported at "<answer><booleanInput/><label>L</label>'
-            - 'after the load: unexpected warning doenet-w0203 at "2 and true'
 ```
 
 ```yaml case

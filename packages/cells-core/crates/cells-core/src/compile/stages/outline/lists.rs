@@ -25,42 +25,54 @@ impl Outlining<'_> {
                 continue;
             }
             for (i, el) in self.outlined(b0).elems.iter().enumerate() {
-                if el.name == StrId::NONE {
-                    continue;
-                }
-                let ty0 = el.component_type;
-                if ty0.numeric_list_item().is_none() {
+                if el.name == StrId::NONE || el.component_type.numeric_list_item().is_none() {
                     continue;
                 }
                 let name = self.dast.strings.get(el.name).trim();
                 if !matches!(names.at(b0, ROOT_SCOPE, name), NameHit::One(x) if x.index() == i) {
                     continue;
                 }
-                let per_branch: Option<Vec<(TemplateId, ElemId, ComponentType)>> = def
-                    .branches
-                    .iter()
-                    .map(|&b| match names.at(b, ROOT_SCOPE, name) {
-                        NameHit::One(x) => {
-                            Some((b, x, self.outlined(b).elems[x.index()].component_type))
-                        }
+                out.extend(self.list_joins(
+                    &def.branches,
+                    &|b| match names.at(b, ROOT_SCOPE, name) {
+                        NameHit::One(x) => Some(x),
                         _ => None,
-                    })
-                    .collect();
-                let Some(per_branch) = per_branch else {
-                    continue;
-                };
-                let types: Vec<ComponentType> = per_branch.iter().map(|p| p.2).collect();
-                if let Some(j) = crate::components::types::join_lists(&types) {
-                    out.extend(
-                        per_branch
-                            .iter()
-                            .filter(|p| p.2 != j)
-                            .map(|&(b, x, _)| ((b, x), j)),
-                    );
-                }
+                    },
+                ));
             }
         }
+        // The lists made of what a name names in each branch, joined alike.
+        let made = (self.settled.ordered_lists.iter()).map(|((cid, _), made)| (cid, made.list));
+        let made = made.chain((self.settled.case_lists.iter()).map(|((cid, _), &id)| (cid, id)));
+        #[allow(clippy::iter_over_hash_type, reason = "each is of its own lists")]
+        for (cid, id) in made {
+            let branches = &self.settled.choices[cid.index()].branches;
+            out.extend(self.list_joins(branches, &|b| names.entry(b, ROOT_SCOPE, id)));
+        }
         out
+    }
+
+    /// Of the lists `named` finds in `branches`, one in each, those that
+    /// are not of the type they all join at, with that type.
+    fn list_joins(
+        &self,
+        branches: &[TemplateId],
+        named: &dyn Fn(TemplateId) -> Option<ElemId>,
+    ) -> Vec<((TemplateId, ElemId), ComponentType)> {
+        let lists: Option<Vec<(TemplateId, ElemId)>> =
+            branches.iter().map(|&b| Some((b, named(b)?))).collect();
+        let Some(lists) = lists else {
+            return Vec::new();
+        };
+        let type_of = |&(b, x): &(TemplateId, ElemId)| -> ComponentType {
+            self.outlined(b).elems[x.index()].component_type
+        };
+        let types: Vec<ComponentType> = lists.iter().map(type_of).collect();
+        let Some(j) = crate::components::types::join_lists(&types) else {
+            return Vec::new();
+        };
+        let unlike = lists.into_iter().filter(|at| type_of(at) != j);
+        unlike.map(|at| (at, j)).collect()
     }
 
     /// Settle each `<list>` outlining found. A list's items may name
@@ -729,8 +741,9 @@ impl Outlining<'_> {
     }
 
     /// The `extend` of list `e` of template `t`, one of components, when it
-    /// names whole a repeat or a select of several: the list's items are
-    /// those, the reference its content (LISTS-1.8, #3840).
+    /// names whole a repeat, a select of several, or a sort or a shuffle of
+    /// components: the list's items are those, the reference its content
+    /// (LISTS-1.8, #3840).
     fn items_extended(&mut self, t: TemplateId, e: ElemId) -> Option<crate::dast::AttrId> {
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
@@ -743,13 +756,32 @@ impl Outlining<'_> {
         self.ar.whole_select = true;
         let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.whole_select = false;
-        let named = p
-            .ok()
-            .and_then(|p| self.components_named_whole(t, p))
-            .is_some();
+        let named = p.is_ok_and(|p| {
+            self.components_named_whole(t, p).is_some() || self.names_components_ordered(t, p)
+        });
         self.ar.truncate_refs(n);
         // Read as its content, so the attribute is not one nothing reads.
         named.then(|| self.dast.attr(node, "extend")).flatten()
+    }
+
+    /// Whether reference `p` of template `t` names whole a sort or a
+    /// shuffle of components, its operands read as written.
+    fn names_components_ordered(&mut self, t: TemplateId, p: RefId) -> bool {
+        let Some((rt, x)) = self.rd().names_an_order(&self.ar, t, p) else {
+            return false;
+        };
+        let d = self.dast;
+        let mut refs = Vec::new();
+        for &m in d.children(self.outlined(rt).elems[x.index()].node) {
+            if d.kind(m) == NodeKind::Macro {
+                match Reader::new(d, &self.settled).plan_ref_naming(&mut self.ar, rt, x, m) {
+                    Ok(q) => refs.push(q),
+                    Err(_) => return false,
+                }
+            }
+        }
+        self.order_items(rt, x, &refs)
+            .is_some_and(|ty| is_component(ty) || ty.plays(Role::Group))
     }
 
     /// Each reference written in a list of components that names a repeat
@@ -1480,6 +1512,39 @@ impl Outlining<'_> {
         (!kinds.iter().any(points)).then(|| joined_kind(&kinds))
     }
 
+    /// What the sort or shuffle `el` of template `t`, its reference children
+    /// `refs`, orders, where each operand is a component with no value or a
+    /// list of them: the first one's type (LISTS-2.5).
+    fn component_ordered(&self, t: TemplateId, el: &Elem, refs: &[RefId]) -> Option<ComponentType> {
+        let mut held = Vec::new();
+        for c in &el.children {
+            if let Child::Elem(k) = *c {
+                held.push((t, k));
+            }
+        }
+        for &p in refs {
+            if self.ar.refs[p.index()].prop.is_some() {
+                return None;
+            }
+            held.push(self.rd().static_target(&self.ar, t, p)?);
+        }
+        let mut first = None;
+        for (at, x) in held {
+            let ty = self.outlined(at).elems[x.index()].component_type;
+            // A group of several is one item (LISTS-2.11).
+            let group = ty.plays(Role::Group) && self.rd().elem_children(at, x).len() > 1;
+            if !is_component(ty) && !group {
+                return None;
+            }
+            let item = match ty.plays(Role::ItemList) {
+                true => self.rd().item_type(at, x),
+                false => Some(ty),
+            };
+            first = first.or(item);
+        }
+        first
+    }
+
     /// The type of the entries of the sort or shuffle `e` of template `t`,
     /// its reference children `refs`, where every operand's own type tells
     /// it: points (a vector is read by its displacement), booleans, or
@@ -1498,6 +1563,9 @@ impl Outlining<'_> {
                 .any(|&n| d.kind(n) == NodeKind::Text && !d.str(n).trim().is_empty())
         {
             return None;
+        }
+        if let Some(x) = self.component_ordered(t, el, refs) {
+            return Some(x);
         }
         let kind = |ty: ComponentType| {
             if ty.resolve_prop("displacement").is_some() {

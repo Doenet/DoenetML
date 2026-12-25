@@ -809,7 +809,6 @@ expectedFailures:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
             - "after step 16 (submit): c shows"
-            - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""

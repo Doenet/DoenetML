@@ -2454,9 +2454,10 @@ impl<'t> CondParser<'t> {
         cp.sym_operand(wiring, text, post)
     }
 
-    /// The tag holding the condition, when operand `a`, standing alone
-    /// where a boolean is read, is written with no reference and is not
-    /// `true` or `false`: a word, a symbol or a number.
+    /// The condition's first node, when operand `a`, standing alone where a
+    /// boolean is read, is written with no reference and is not `true` or
+    /// `false`: a word, a symbol or a number. A warning at it is told at the
+    /// tag or the attribute that holds it (`compile::tell_at_owners`).
     fn literal_not_boolean(&self, a: &Operand) -> Option<NodeId> {
         let toks = &self.toks[a.span.clone()];
         if toks.iter().any(|t| matches!(t, Token::Cell(_)))
@@ -2465,10 +2466,7 @@ impl<'t> CondParser<'t> {
         {
             return None;
         }
-        let first = *self.src.0.first()?;
-        let d = self.dast;
-        NodeId::below(d.len())
-            .find(|&k| d.kind(k) == NodeKind::Element && d.children(k).contains(&first))
+        self.src.0.first().copied()
     }
 
     /// Whether operand `a` is one reference to a list.
