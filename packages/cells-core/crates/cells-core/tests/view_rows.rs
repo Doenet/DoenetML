@@ -74,6 +74,8 @@ fn a_label_position_is_sent() {
         ("circle", ""),
         ("parabola", ""),
         ("point", "(1,2)"),
+        ("bestFitLine", ""),
+        ("piecewiseFunction", "<function>x</function>"),
     ] {
         let source = format!(
             r#"<graph><{tag} labelPosition="lowerLeft">{inner}<label>P</label></{tag}></graph>"#
@@ -103,5 +105,35 @@ fn displayed_math_is_in_its_styles_color() {
             json!("#D4042D"),
             "<{tag}>"
         );
+    }
+}
+
+/// A line in text shows its equation: as written where it is, else from
+/// its points, in its variables and its number-display settings.
+#[test]
+fn a_line_in_text_shows_its_equation() {
+    for (line, latex) in [
+        ("<line>x+5y/2=3</line>", "x + \\frac{5 y}{2} = 3"),
+        ("<line equation=\"2s=t\" variables=\"s t\"/>", "2 s = t"),
+        ("<line through=\"(0,0) (1,1)\"/>", "0 = -x + y"),
+        (
+            "<line through=\"(0,2) (1,2)\" variables=\"s t\"/>",
+            "0 = t - 2",
+        ),
+        ("<line through=\"(1,1) (1,1)\"/>", "\u{ff3f}"),
+        ("<line through=\"(0,0) (3,1.5)\"/>", "0 = -1.5 x + 3 y"),
+        (
+            "<line displayDigits=\"3\" through=\"(0,0) (3,1)\"/>",
+            "0 = -x + 3 y",
+        ),
+        (
+            "<bestFitLine data=\"(0,0) (1,1) (2,3)\"/>",
+            "y = 1.5 x - 0.167",
+        ),
+        ("<equilibriumLine>x=2</equilibriumLine>", "x = 2"),
+    ] {
+        let p = props(&format!("<p>{line}</p>"), None);
+        let sent = p.iter().find_map(|p| p.get("latex")).unwrap();
+        assert_eq!(sent, &json!(latex), "{line}");
     }
 }

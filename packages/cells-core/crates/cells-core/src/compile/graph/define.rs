@@ -73,7 +73,7 @@ impl<'a> CellDef<'a> {
         reads
             .iter()
             .enumerate()
-            .filter(move |&(k, _)| k < 64 && mask & (1 << k) != 0)
+            .filter(move |&(k, _)| crate::program::writes_input(mask, k))
             .map(|(_, &n)| n)
     }
 }

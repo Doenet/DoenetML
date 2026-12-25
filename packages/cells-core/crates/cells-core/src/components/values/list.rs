@@ -230,29 +230,16 @@ pub(super) fn entry_ports(
             // An entry that holds math: its expression, which a write
             // through it writes, as a bound math input's (a symbolic
             // `<math>`'s value is no number).
+            // A math the build lowers to numbers (ADR 0005), as written,
+            // which a write through it writes as its number.
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                if let Some(source) = ctx.lowered_math(*q) {
+                    ports.push(wiring.hidden(source));
+                    continue;
+                }
                 // As a bound math input reads it: the referent's expression,
                 // a lowered math's number as math (#4324).
                 match ctx.operand_expr(&Source::reference(*q)) {
-                    // A math the build lowers to a number (ADR 0005), one
-                    // number written, whose expression is NaN: its number
-                    // as math, which a write through it writes as its
-                    // number, or a symbolic number (ADR 0139, amended).
-                    Some(_)
-                        if ctx.ref_written_tag(*q) == Some("math")
-                            && ctx.ref_content_one_number(
-                                *q,
-                                crate::compile::api::Numbers::Literal,
-                            ) =>
-                    {
-                        Source::op(
-                            OpSpec::Sym(SymKind::NumberAsMath {
-                                writes: true,
-                                symbolic: true,
-                            }),
-                            vec![Arg::Ref(*q, crate::compile::ir::Sel::Whole)],
-                        )
-                    }
                     Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
@@ -280,8 +267,9 @@ pub(super) fn entry_ports(
 pub(crate) struct Settled {
     /// The typed list it is.
     pub ty: ComponentType,
-    /// A `type` written in another letter case (`Text`), applied.
-    pub case_warning: Option<String>,
+    /// A `type` written in another letter case (`Text`), applied: the
+    /// type it names, and the `type` as written.
+    pub case_warning: Option<(String, String)>,
     /// A `type` naming no type of list (`doenet-e0099`), ignored.
     pub unknown_type: Option<String>,
 }
@@ -300,7 +288,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         match TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w)) {
             Some((t, ty)) => {
                 if *t != w {
-                    out.case_warning = Some((*t).to_string());
+                    out.case_warning = Some(((*t).to_string(), w.to_string()));
                 }
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
@@ -309,7 +297,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             // each its own item, shown one after another.
             None if w.eq_ignore_ascii_case("content") => {
                 if w != "content" {
-                    out.case_warning = Some("content".into());
+                    out.case_warning = Some(("content".into(), w.to_string()));
                 }
                 out.ty = ComponentType::ItemList;
                 return Ok(out);

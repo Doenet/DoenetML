@@ -14,7 +14,7 @@ component! {
     /// fitting the points whose coordinates are numbers, as the current
     /// core fits it; with none, no line.
     tags: ["bestFitLine"],
-    flags: [copyable],
+    flags: [copyable, value_in_text],
     props {
         // Two points of the line, as a line's from its equation.
         x1: by_planner { rendered },
@@ -46,6 +46,9 @@ component! {
         // variables.
         equation: by_planner { expr_of: equation },
         variables: by_planner,
+        // Its data points, as one math (CORE-REQUESTS row 229): a list made
+        // of it, or a reference drawn in a graph, has a point for each.
+        data: by_planner { derived, expr_when: data },
         // How its equation's numbers show (ADR 0058), and its equation as
         // text and as LaTeX, rounded as they ask, derived (ADR 0127), as
         // a line's.
@@ -94,12 +97,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
     let data = Attrs::of(ctx.record()).data;
     let n = data.len();
-    let counted = |p: &GivenPoint| matches!(p, GivenPoint::Ref(r) if ctx.names_points_collect(*r));
+    let reads_data = ctx.reads_prop("data");
+    let mut points = None;
+    // Which of them are a collect whose count a build decides.
+    let counted: Vec<bool> = data
+        .iter()
+        .map(|p| matches!(p, GivenPoint::Ref(r) if ctx.names_points_collect(*r)))
+        .collect();
     let [m, b, k] = if n == 0 {
         // No data: no line, as the current core's blank equation.
         [Wire::absent(), Wire::absent(), Wire::absent()]
-    } else if data.iter().any(counted) {
-        fit_of_lists(&mut wiring, &data, counted)?
+    } else if counted.contains(&true) {
+        let joined = joined_points(&mut wiring, &data, &counted)?;
+        points = Some(joined);
+        let head = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::FitPoints),
+            vec![joined],
+        ));
+        let made = wiring.outputs(head, 3);
+        [0, 1, 2].map(|k| Wire::computed(OpSpec::Copy, vec![made[k]]))
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-best-fit-line-too-many-points",
@@ -120,6 +136,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             VecOp::BestFitLine { n: byte(n) },
             args,
         )
+    };
+    let points = match points {
+        None if reads_data => Some(joined_points(&mut wiring, &data, &counted)?),
+        made => made,
     };
     let [x1, y1, x2, y2] = ElemWiring::vector(
         [at.x1, at.y1, at.x2, at.y2],
@@ -153,31 +173,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         coeff0: k,
         equation,
         variables,
+        data: points.map_or_else(Wire::absent, Wire::own),
     });
     Ok(wiring)
 }
 
-/// The fit through `data` with a collect among it whose count a build
-/// decides (points an action adds), which `counted` tells: through every
-/// point of the list its value is, however many, and the others.
-fn fit_of_lists(
-    wiring: &mut ElemWiring,
-    data: &[GivenPoint],
-    counted: impl Fn(&GivenPoint) -> bool,
-) -> Result<[Wire; 3]> {
+/// The points of `data` as one list of math, a collect among it whose
+/// count a build decides (points an action adds), as `counted` tells,
+/// giving every point of the list its value is, however many.
+fn joined_points(wiring: &mut ElemWiring, data: &[GivenPoint], counted: &[bool]) -> Result<Port> {
     /// The parts a join takes: a bit of `lists` each.
     const MOST: usize = 64;
     if data.len() > MOST {
         return Err(Error::Unsupported(format!(
-            "a best-fit line through a collect whose count changes and more than {} other points",
-            MOST - 1
+            "the data of a best-fit line of more than {MOST} points, read or gathered as the document runs"
         )));
     }
     let mut lists = 0;
     let mut parts = Vec::with_capacity(data.len());
     for (k, p) in data.iter().enumerate() {
         parts.push(match p {
-            GivenPoint::Ref(r) if counted(p) => {
+            GivenPoint::Ref(r) if counted[k] => {
                 lists |= 1 << k;
                 wiring.hidden(Source::reference(*r))
             }
@@ -190,7 +206,7 @@ fn fit_of_lists(
             }
         });
     }
-    let points = wiring.hidden(Source::computed(
+    Ok(wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::ListJoin {
             n: byte(parts.len()),
             lists,
@@ -198,13 +214,7 @@ fn fit_of_lists(
             writes: false,
         }),
         parts,
-    ));
-    let head = wiring.hidden(Source::computed(
-        OpSpec::Sym(SymKind::FitPoints),
-        vec![points],
-    ));
-    let made = wiring.outputs(head, 3);
-    Ok([0, 1, 2].map(|k| Wire::computed(OpSpec::Copy, vec![made[k]])))
+    )))
 }
 
 #[cfg(all(test, feature = "testing"))]

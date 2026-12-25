@@ -47,12 +47,15 @@ component! {
         addControls: echo_choice(&["center", "none", "true=center", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
-        // Its points' coordinates: two, as its points' are here (#2989).
-        numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        // Its points' coordinates: two, or three where a vertex is given
+        // with three (ADR 0137).
+        numDimensions: by_planner,
         // How a drag may move it, as `rigid` decides them over what is
         // written (`plan_vertices`).
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
+        // The third coordinates of its vertices, as a polygon's (ADR 0137).
+        zs: by_planner { unnamed },
     }
     combined_props {
         center: [cx, cy],
@@ -78,7 +81,7 @@ component! {
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true, vertices: 3 }
     attributes {
-        vertices: Points,
+        vertices: SpatialPoints,
         rigid: Bool(false),
         preserveSimilarity: Bool(false),
         rotationCenter: Point,

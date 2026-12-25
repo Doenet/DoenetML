@@ -99,6 +99,12 @@ impl PortAttrs {
     pub(crate) fn has(self, a: PortAttrs) -> bool {
         self.0 & a.0 == a.0
     }
+
+    /// Its facts but those of `a`.
+    #[cfg(test)]
+    pub(crate) fn without(self, a: PortAttrs) -> PortAttrs {
+        PortAttrs(self.0 & !a.0)
+    }
 }
 
 impl std::ops::BitOrAssign for PortAttrs {
