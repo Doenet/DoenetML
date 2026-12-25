@@ -3290,7 +3290,14 @@ impl<'c> Builder<'c> {
                     } else if !self.is_symbolic(comp)
                         && let Some(form) = self.referent_form(*expr, inst.scope)
                     {
-                        BuiltSource::Alias(form)
+                        // By this math's own `simplify` and `expand`, as a
+                        // formula is (math.simplify).
+                        match *post {
+                            Post::None => BuiltSource::Alias(form),
+                            post => {
+                                self.op_source(OpSpec::Sym(SymKind::Normalize { post }), &[form])
+                            }
+                        }
                     } else {
                         BuiltSource::Const(f64::NAN)
                     }
@@ -3329,6 +3336,15 @@ impl<'c> Builder<'c> {
                     {
                         let expr = self.slot(comp, expr.index());
                         self.op_source(OpSpec::Sym(SymKind::Evaluate), &[expr])
+                    } else if self.compiled.plans.port_type(
+                        inst.template.index(),
+                        slot_off_of(self, inst).offset(numeric.index()),
+                    ) == PortType::Text
+                    {
+                        // A text is the number it writes (LISTS-2.5), not
+                        // its place in the table.
+                        let text = self.slot(comp, numeric.index());
+                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }

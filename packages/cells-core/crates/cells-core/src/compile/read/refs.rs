@@ -290,13 +290,11 @@ impl<'a> SourceReader<'a> {
             Some(rp) if rp.of == ty => rp.sel,
             _ => return None,
         };
-        // The list of points of a type that shows as many as a count says
-        // is one too (a cobweb's `vertices`).
-        let points = sel == PropSel::At(PropAt::List)
-            && ty.lists_points()
-            && plan.entries.is_empty()
-            && plan.prop.is_some();
-        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !points {
+        // The list of a type that has as many as a count says is one too,
+        // by its name (a cobweb's `vertices`, a tally's `values`).
+        let list =
+            sel == PropSel::At(PropAt::List) && plan.entries.is_empty() && plan.prop.is_some();
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !list {
             return None;
         }
         let shape = crate::components::ListShape::new(ty, None);
@@ -1672,6 +1670,59 @@ impl<'a> SourceReader<'a> {
     /// reads its count from an input: one of its attributes `count`
     /// holding a reference to one (`length="$n"` of a `<mathInput
     /// name="n">`). None when none reads an input.
+    /// Whether what is written at `nodes`, in the scope of element `scope`
+    /// of template `t`, reads an input, by any chain of references: a
+    /// reader changes it (DIAGNOSTICS-2.2). Follows a bounded number of
+    /// references, and says no past them.
+    pub(in crate::compile) fn reads_an_input(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+    ) -> bool {
+        let d = self.dast;
+        let mut seen: Vec<(TemplateId, ElemId)> = Vec::new();
+        let mut todo: Vec<(TemplateId, ElemId, NodeId)> =
+            nodes.iter().map(|&n| (t, scope, n)).collect();
+        while let Some((t, scope, n)) = todo.pop() {
+            match d.kind(n) {
+                NodeKind::Element => {
+                    if crate::components::ComponentType::from_tag(d.str(n))
+                        .is_some_and(|ty| ty.is_input())
+                    {
+                        return true;
+                    }
+                    todo.extend(d.children(n).iter().map(|&c| (t, scope, c)));
+                    for a in d.attrs(n) {
+                        todo.extend(d.attr_children(a).iter().map(|&c| (t, scope, c)));
+                    }
+                }
+                NodeKind::Macro => {
+                    for part in d.macro_parts(n) {
+                        for index in d.part_indices(part) {
+                            todo.extend(index.iter().map(|&c| (t, scope, c)));
+                        }
+                    }
+                    let Ok(Some((hops, e))) = self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0)
+                    else {
+                        continue;
+                    };
+                    let at = (self.template_up(t, hops), e);
+                    let el = self.elem(at.0, e);
+                    if el.component_type.is_input() {
+                        return true;
+                    }
+                    if el.node != NodeId::NONE && !seen.contains(&at) && seen.len() < 64 {
+                        seen.push(at);
+                        todo.push((at.0, el.name_scope, el.node));
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     fn length_from_input(&self, t: TemplateId, x: ElemId, count: &[&str]) -> Option<String> {
         let d = self.dast;
         let el = self.elem(t, x);
