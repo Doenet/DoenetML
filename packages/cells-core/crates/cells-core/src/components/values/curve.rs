@@ -497,6 +497,9 @@ pub(crate) fn plan_domains(
     let Some(nodes) = nodes else {
         return Ok((whole(), false));
     };
+    if let Some(domains) = referenced_domains(ctx, wiring, nodes, n)? {
+        return Ok((domains, true));
+    }
     let intervals = ctx.intervals(nodes)?.filter(|v| v.len() == n);
     let Some(intervals) = intervals else {
         let message = if n == 1 {
@@ -511,8 +514,7 @@ pub(crate) fn plan_domains(
         };
         // Written as literal text, an error at it, or, written blank, as if
         // not written with a warning (DIAGNOSTICS-2.8). One that reads a
-        // value the compile can't read as intervals (an `<interval>`
-        // referenced, #4298) stays a warning.
+        // value that is no interval (a math referenced) stays a warning.
         match ctx.literal_text(nodes) {
             Some(text) if !text.trim().is_empty() => {
                 ctx.error_not_boxing(&Error::BadDomain {
@@ -529,8 +531,21 @@ pub(crate) fn plan_domains(
         }
         return Ok((whole(), false));
     };
-    // An endpoint that is no number stays one: no bound for the function
-    // itself, a piece left out of a piecewise function.
+    let mut out = Vec::with_capacity(n);
+    for (i, iv) in intervals.into_iter().enumerate() {
+        out.push(interval_wires(wiring, iv, 2 * i as u32));
+    }
+    Ok((out, true))
+}
+
+/// An interval written, as four wires; `k` its lower endpoint's place among
+/// the attribute's. An endpoint that is no number stays one: no bound for
+/// the function itself, a piece left out of a piecewise function.
+fn interval_wires(
+    wiring: &mut ElemWiring,
+    iv: crate::compile::ir::IntervalAttr,
+    k: u32,
+) -> [Wire; 4] {
     let mut end = |source: Source, k: u32| -> Wire {
         match source {
             Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if !v.is_nan() => Wire::constant(v),
@@ -546,14 +561,84 @@ pub(crate) fn plan_domains(
         }
     };
     let flag = |closed: bool| Wire::constant(if closed { 1.0 } else { 0.0 });
-    let mut out = Vec::with_capacity(n);
-    for (i, iv) in intervals.into_iter().take(n).enumerate() {
-        let k = 2 * i as u32;
-        let lo = end(iv.lo, k);
-        let hi = end(iv.hi, k + 1);
-        out.push([lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]);
+    let (lo, hi) = (end(iv.lo, k), end(iv.hi, k + 1));
+    [lo, hi, flag(iv.lo_closed), flag(iv.hi_closed)]
+}
+
+/// The domains of a function of `n` variables whose `domain` names an
+/// interval (`$i`), a list of them or another function's `domain`, alone or
+/// among others and intervals written (`$i (0, 1]`): read as the document
+/// runs, the whole line while they aren't intervals (#4298). None where it
+/// names none, or something else.
+fn referenced_domains(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    nodes: &[crate::dast::NodeId],
+    n: usize,
+) -> Result<Option<Vec<[Wire; 4]>>> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    // What is outside any bracket names one; the runs between are written.
+    let mut depth = 0i32;
+    let mut named = false;
+    let mut parts: Vec<(Option<RefId>, Vec<Token>)> = Vec::new();
+    for tok in toks {
+        match tok {
+            Token::Cell(p) if depth == 0 => {
+                if !ctx.names_intervals(p) {
+                    return Ok(None);
+                }
+                named = true;
+                parts.push((Some(p), Vec::new()));
+            }
+            tok => {
+                if tok.opens() {
+                    depth += 1;
+                } else if tok.closes() {
+                    depth -= 1;
+                }
+                match parts.last_mut() {
+                    Some((None, run)) => run.push(tok),
+                    _ => parts.push((None, vec![tok])),
+                }
+            }
+        }
     }
-    Ok((out, true))
+    if !named {
+        return Ok(None);
+    }
+    let mut maths = Vec::new();
+    for (named, run) in parts {
+        let Some(p) = named else {
+            let Some(written) = ctx.intervals_of(&run)? else {
+                return Ok(None);
+            };
+            for iv in written {
+                let k = 1000 + 2 * maths.len() as u32;
+                let ends = interval_wires(wiring, iv, k).map(|w| wiring.hidden_wire(w));
+                maths.push(wiring.hidden_wire(domain_of(ends.into())));
+            }
+            continue;
+        };
+        for entry in ctx.list_entries(vec![ListPiece::Reference(p)], f64::INFINITY)? {
+            let ListEntry::Ref(q) = entry else {
+                return Ok(None);
+            };
+            let math = ctx.sym_tokens(&[Token::Cell(q)])?;
+            maths.push(wiring.hidden(math));
+        }
+    }
+    let (Ok(count), Ok(vars)) = (u8::try_from(maths.len()), u8::try_from(n)) else {
+        return Err(Error::Unsupported("a domain of this many intervals".into()));
+    };
+    let ends = OpSpec::Sym(SymKind::IntervalEnds { n: count, vars });
+    let head = wiring.hidden(Source::computed(ends, maths));
+    let ports = wiring.outputs(head, 4 * n);
+    Ok(Some(
+        ports
+            .chunks_exact(4)
+            .map(|d| [d[0], d[1], d[2], d[3]].map(Wire::own))
+            .collect(),
+    ))
 }
 
 /// The domains of a function, four ports per variable, as one math cell
