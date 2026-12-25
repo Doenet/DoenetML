@@ -343,6 +343,29 @@ fn holds_none(e: &Expr) -> bool {
     *e == Expr::sym(NO_COORDINATE) || e.children().into_iter().any(holds_none)
 }
 
+/// What a line through two points has, but its equation
+/// ([`Engine::line_math`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum LineMath {
+    /// Its slope, Infinity for a vertical one.
+    Slope,
+    /// Where it crosses the horizontal axis.
+    XIntercept,
+    /// Where it crosses the vertical axis.
+    YIntercept,
+    /// The coefficient of its first variable in `0 = a x + b y + c`.
+    A,
+    /// The coefficient of its second.
+    B,
+    /// The constant.
+    C,
+}
+
+/// Whether `e` is the number 0.
+fn is_zero(e: &Expr) -> bool {
+    matches!(e, Expr::Num(_)) && evaluate_to_constant(e).is_some_and(|z| z.re == 0.0)
+}
+
 impl Engine {
     /// Take the words of a document whose language isn't English: its words
     /// for true and false (`boolean-true`, `boolean-false`), each English
@@ -797,10 +820,88 @@ impl Engine {
     /// points are not two finite and distinct ones.
     pub fn line_equation(&mut self, p: [f64; 4], vx: &str, vy: &str) -> Handle {
         let [x1, y1, x2, y2] = p;
+        if let Some([a, b, c]) = self.line_math_coeffs(p) {
+            let term = |k: Expr, v: &str| Expr::Mul(vec![k, Expr::sym(v)]);
+            let e = Expr::Relation {
+                ops: vec![me::expr::RelOp::Eq],
+                operands: vec![Expr::Add(vec![term(a, vx), term(b, vy), c]), number(0.0)],
+            };
+            return self.push(me::simplify(&e));
+        }
         if !p.iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
             return self.blank();
         }
         self.line_equation_of([y1 - y2, x2 - x1, x1 * y2 - y1 * x2], vx, vy)
+    }
+
+    /// The coefficients `[a, b, c]` of a line through the points `[x1, y1,
+    /// x2, y2]` as math, each simplified, as the current core's `Line.js`
+    /// makes them: `[b - d, c - a, a d - b c]` of `(a,b)` and `(c,d)`. None
+    /// where every coordinate is a number, one is none, or the points are
+    /// one.
+    fn line_math_coeffs(&mut self, p: [f64; 4]) -> Option<[Expr; 3]> {
+        if p.iter()
+            .all(|&v| crate::program::symbolic_handle(v).is_none())
+        {
+            return None;
+        }
+        let xs = p
+            .iter()
+            .map(|&v| self.coordinate_expr(v).filter(|e| !has_blank(e)))
+            .collect::<Option<Vec<Expr>>>()?;
+        let [x1, y1, x2, y2] = <[Expr; 4]>::try_from(xs).ok()?;
+        let minus = |a: Expr, b: Expr| Expr::Add(vec![a, Expr::Neg(Box::new(b))]);
+        let a = me::simplify(&minus(y1.clone(), y2.clone()));
+        let b = me::simplify(&minus(x2.clone(), x1.clone()));
+        if is_zero(&a) && is_zero(&b) {
+            return None;
+        }
+        let c = me::simplify(&minus(Expr::Mul(vec![x1, y2]), Expr::Mul(vec![y1, x2])));
+        Some([a, b, c])
+    }
+
+    /// What a line through the points `[x1, y1, x2, y2]` has, as a
+    /// symbolic number, or the number its math is ([`LineMath`]).
+    pub(crate) fn line_math(&mut self, p: [f64; 4], of: LineMath) -> f64 {
+        let symbolic = |v: f64| crate::program::symbolic_handle(v).is_some();
+        // A point the line's slope or direction can't place is a blank.
+        if p.iter()
+            .any(|&v| crate::program::is_blank_number(v) || (v.is_nan() && !symbolic(v)))
+        {
+            return crate::program::MISSING;
+        }
+        let Some([a, b, c]) = self.line_math_coeffs(p) else {
+            // One point twice is no line: the blank, and coefficients of 0
+            // where it is symbolic.
+            let zero = matches!(of, LineMath::A | LineMath::B | LineMath::C);
+            return if zero && p.iter().any(|&v| symbolic(v)) {
+                0.0
+            } else {
+                crate::program::MISSING
+            };
+        };
+        // `-(p/q)`: as the current core has each, but where `q` is 0 it is
+        // the infinity a vertical line's slope is, or no value.
+        let ratio = |p: Expr, q: Expr| Expr::Neg(Box::new(Expr::Div(Box::new(p), Box::new(q))));
+        let e = match of {
+            LineMath::Slope if is_zero(&b) => return f64::INFINITY,
+            LineMath::XIntercept if is_zero(&a) => return f64::NAN,
+            LineMath::YIntercept if is_zero(&b) => return f64::NAN,
+            LineMath::Slope => ratio(a, b),
+            LineMath::XIntercept => ratio(c, a),
+            LineMath::YIntercept => ratio(c, b),
+            LineMath::A => a,
+            LineMath::B => b,
+            LineMath::C => c,
+        };
+        let e = me::simplify(&e);
+        if let Expr::Num(_) = e
+            && let Some(z) = evaluate_to_constant(&e)
+        {
+            return z.re;
+        }
+        let h = self.push(e);
+        self.symbolic_number(h)
     }
 
     /// The equation `0 = a vx + b vy + c` of coefficients `[a, b, c]`, its
@@ -948,6 +1049,8 @@ impl Engine {
             (Bracketed::Entry, _) => Expr::OtherOp(me::Sym::new(ENTRIES), items),
             (_, 0) => return crate::program::MISSING,
             (Bracketed::Alone(kind), 2..) => shape_expr(kind, items),
+            // Its flag says which: `Program::eval` gives the kind.
+            (Bracketed::Angled, 2..) => shape_expr(super::Shape::Tuple, items),
             (Bracketed::None, 2..) => Expr::Seq(me::expr::SeqKind::List, items),
             (_, _) => items.into_iter().next().expect("one entry"),
         };

@@ -3301,6 +3301,12 @@ impl<'a> PlanCtx<'_, 'a> {
         ]))
     }
 
+    /// Whether a reference in the source has the part `name`
+    /// (`$g.showBorder`): where none does, nothing sets a value of it.
+    pub(crate) fn names_part(&self, name: &str) -> bool {
+        self.p.rd.dast.mentions_part(name)
+    }
+
     /// The canonical string id of `text`.
     pub(crate) fn intern(&mut self, text: &str) -> StrId {
         self.p.ar.intern_literal(self.p.rd.dast, text)
