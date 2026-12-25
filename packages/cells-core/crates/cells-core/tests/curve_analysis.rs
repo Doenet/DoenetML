@@ -264,3 +264,34 @@ fn close_points(d: &Document) {
         close(&points(d, "e", prop), &points(d, "c", prop));
     }
 }
+
+/// A written `parMin` or `parMax` cuts what is drawn of a function's graph,
+/// as the current core's renderer does, within the function's domain.
+#[test]
+fn a_function_graph_is_drawn_over_its_written_parameter_range() {
+    for (src, want) in [
+        (
+            r#"<curve name="c" parMin="-1" parMax="3"><function>x^2</function></curve>"#,
+            (-1.0, 3.0),
+        ),
+        (
+            r#"<curve name="c" parMin="2"><function>x^2</function></curve>"#,
+            (2.0, 10.0),
+        ),
+        (
+            r#"<curve name="c" parMin="-10" parMax="$b"><function domain="(-1,5)">x^2</function></curve>"#,
+            (-1.0, 4.0),
+        ),
+        (
+            r#"<curve name="c" flipFunction parMax="1"><function>x^2</function></curve>"#,
+            (-10.0, 1.0),
+        ),
+    ] {
+        let d = load(&format!(
+            r#"<number name="b">4</number><graph>{src}</graph>"#
+        ))
+        .unwrap();
+        let got = (common::v(&d, "c", "xmin"), common::v(&d, "c", "xmax"));
+        assert_eq!(got, want, "{src}");
+    }
+}
