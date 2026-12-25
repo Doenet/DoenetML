@@ -661,6 +661,7 @@ impl Error {
             ]),
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
+            Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
             Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
                 (
                     "reason",
@@ -974,9 +975,8 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) | CollectOfLists(..) | SelectOfLists(_) => {
-                "cells-list-of-lists"
-            }
+            ListOfLists | CaseOfSeveral | RepeatOfLists(_) | CollectOfLists(..)
+            | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",

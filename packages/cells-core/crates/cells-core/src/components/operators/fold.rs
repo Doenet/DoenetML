@@ -377,13 +377,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                         .or_else(|| {
                             // A text's items or words (#2988).
                             if let Some((count, _)) = ctx.piece_items(*p, 0) {
-                                return Some(count);
+                                return Some(count.of);
                             }
                             // Or a point's coordinates.
                             if !ctx.ref_list_parts(*p) {
                                 ctx.names_capped(*p)?;
                             }
-                            ctx.capped_items(*p, 0).map(|(count, _)| count)
+                            ctx.capped_items(*p, 0).map(|(count, _)| count.of)
                         })
                         // A list of components kept whole (a repeat in a
                         // `<list>`): as many as its `numItems`.
@@ -412,7 +412,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                             vec![pick, one, n],
                                         )));
                                     }
-                                    None => known += 1.0,
+                                    // What a conditional shows, none at
+                                    // times (CHOICES-1.8).
+                                    None => match ctx.count_shown(*p) {
+                                        Some(choice) => {
+                                            let n = wiring.hidden(Source::reference(choice?));
+                                            counts.push(wiring.hidden(Source::computed_k(
+                                                OpSpec::Min,
+                                                n,
+                                                1.0,
+                                            )));
+                                        }
+                                        None => known += 1.0,
+                                    },
                                 },
                             },
                         },

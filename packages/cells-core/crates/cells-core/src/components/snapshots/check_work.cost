@@ -1,5 +1,5 @@
 a paragraph with section-wide check work submits its answers at once: cells 160 · essential 49 · constant 30 · instrs 73 · components 11
-an answer is not just submitted after a change of what its credit depends on: cells 68 · essential 27 · constant 15 · instrs 25 · components 9
+an answer is not just submitted after a change of what its credit depends on: cells 69 · essential 27 · constant 16 · instrs 25 · components 9
 the attempts of a section-wide check work are its answers': cells 68 · essential 14 · constant 20 · instrs 30 · components 4
 an outer section-wide check work controls the inner one: cells 93 · essential 16 · constant 27 · instrs 42 · components 5
 an answer's own attempts outside a section-wide check work: cells 42 · essential 12 · constant 13 · instrs 16 · components 3

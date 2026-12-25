@@ -1972,15 +1972,18 @@ fn a_list_joins_the_list_a_choice_shows() {
     assert_eq!(text(&doc, "p4"), "2|3|0, 1, 2, 3");
 }
 
-/// One whose cases hold lists of different lengths is refused where it is
-/// an item, never read as one entry.
+/// One whose cases hold lists of different lengths is as many items as the
+/// shown one has (LISTS-2.4, #4273).
 #[test]
-fn a_choice_of_lists_of_different_lengths_is_no_item() {
-    let doc = load(
-        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><list name="w">$cc 9</list>"#,
+fn a_choice_of_lists_of_different_lengths_is_the_shown_ones_items() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><p name="p"><list name="w">$cc 9</list>|$w.numItems</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    assert_eq!(text(&doc, "p"), "4, 5, 9|3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3, 9|4");
 }
 
 /// A select of several written in a list gives its picks, as one named

@@ -130,3 +130,87 @@ fn two_of_the_lists_together() {
     assert_eq!(first, "1, 2, 3, 4, 5|6|5|1, 2, 3, 4, 5");
     assert_eq!(second, "3, 4, 5, 3, 4, 5|24|6|3, 3, 4, 4, 5, 5");
 }
+
+/// A repeat over the list an index names: an iteration for each entry it
+/// has now, its item that entry.
+#[test]
+fn a_repeat_over_it_has_an_iteration_for_each_entry() {
+    let body =
+        r#"<repeat for="$c[$i]" valueName="v" indexName="k"><number>$v+1</number>;$k</repeat>"#;
+    for lists in [NUMBERS, LIVE] {
+        let [first, second, past, back] = at_each(lists, body);
+        assert_eq!(first, "2;1, 3;2");
+        assert_eq!(second, "4;1, 5;2, 6;3");
+        assert_eq!(past, "＿;1");
+        assert_eq!(back, first);
+    }
+    let body = r#"<repeat for="$c[$i]" valueName="v">$v;</repeat>"#;
+    let [first, second, ..] = at_each(MATHS, body);
+    assert_eq!((&first[..], &second[..]), ("x;, 2;", "3;, y;, 5;"));
+    let [first, second, ..] = at_each(TEXTS, body);
+    assert_eq!((&first[..], &second[..]), ("b;, a;", "e;, d;, c;"));
+}
+
+/// In a repeat by its index, so one repeat's lists are of different
+/// lengths; the outer index is read from where it is.
+#[test]
+fn a_repeat_over_each_in_turn() {
+    let doc = clean(
+        NUMBERS,
+        r#"<repeat for="1 2" valueName="k"><repeat for="$c[$k]" valueName="v">$v+$k;</repeat>/</repeat>"#,
+    );
+    assert_eq!(shown(&doc), "1+1;, 2+1;/, 3+2;, 4+2;, 5+2;/");
+}
+
+/// A list written as an extend of it, and a text of it.
+#[test]
+fn an_extend_and_a_text_of_it() {
+    let body = r#"<list name="z" extend="$c[$i]"/>|$z[2]|$z.numItems|<text>$c[$i]</text>|<text>a $c[$i] b</text>"#;
+    for lists in [NUMBERS, LIVE] {
+        let [first, second, past, back] = at_each(lists, body);
+        assert!(past.ends_with("＿ b"), "{past}");
+        assert_eq!(first, "1, 2|2|2|1, 2|a 1, 2 b");
+        assert_eq!(second, "3, 4, 5|4|3|3, 4, 5|a 3, 4, 5 b");
+        assert_eq!(back, first);
+    }
+    let [first, second, ..] = at_each(REPEAT, r#"<list extend="$c[$i]"/>|<text>$c[$i]</text>"#);
+    assert_eq!((&first[..], &second[..]), ("1, 2|1, 2", "3, 4, 5|3, 4, 5"));
+}
+
+/// An entry by position of a list that holds the one named among others.
+#[test]
+fn an_entry_past_it_is_the_next_item() {
+    let body = r#"<list name="z">$c[$i] 9</list>|$z[3]"#;
+    let [first, second, ..] = at_each(NUMBERS, body);
+    assert_eq!((&first[..], &second[..]), ("1, 2, 9|9", "3, 4, 5, 9|5"));
+}
+
+/// While the index names no list it is one blank item, wherever a list is
+/// read, and what is written after it stays.
+#[test]
+fn past_the_last_list_it_is_one_blank() {
+    let body = r#"<list>$c[$i] 7</list>|<list>$c[$i] $c[$i] 8</list>|<sort>$c[$i] 7</sort>|<list extend="$c[$i]"/>|<text>a$c[$i]b</text>|<repeat for="$c[$i]" valueName="v">$v;</repeat>"#;
+    let [_, _, past, _] = at_each(NUMBERS, body);
+    assert_eq!(past, "＿, 7|＿, ＿, 8|7, ＿|＿|a＿b|＿;");
+}
+
+/// A repeat over it among other items, and over a list of a live length
+/// among them: each entry an item, not the list one item.
+#[test]
+fn a_repeat_over_a_live_list_among_other_items() {
+    let body = r#"<repeat for="8 $c[$i] 9" valueName="v" indexName="k">$v:$k;</repeat>"#;
+    let [first, second, past, back] = at_each(NUMBERS, body);
+    assert_eq!(first, "8:1;, 1:2;, 2:3;, 9:4;");
+    assert_eq!(second, "8:1;, 3:2;, 4:3;, 5:4;, 9:5;");
+    assert_eq!(past, "8:1;, ＿:2;, 9:3;");
+    assert_eq!(back, first);
+
+    let mut doc = clean(
+        LIVE,
+        r#"<list name="m" type="number"><repeatForSequence length="$n" valueName="v">$v</repeatForSequence></list>|<repeat for="7 $m 9 $m" valueName="v">$v;</repeat>"#,
+    );
+    let of = |doc: &Document| shown(doc).split_once('|').unwrap().1.to_string();
+    assert_eq!(of(&doc), "7;, 1;, 2;, 3;, 9;, 1;, 2;, 3;");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(of(&doc), "7;, 1;, 9;, 1;");
+}

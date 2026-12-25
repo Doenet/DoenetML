@@ -185,7 +185,7 @@ impl Outlining<'_> {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
                             el.planned_as = capped;
-                        } else if !refs[k].is_empty() {
+                        } else {
                             self.uncapped_lists.push((t, e, refs[k].clone()));
                         }
                     }
@@ -362,6 +362,14 @@ impl Outlining<'_> {
             if live(t, x) {
                 live_nodes.push(self.outlined(t).elems[x.index()].node);
             }
+            // A capped list written in it, its live entries (#4273).
+            let kid = self.rd().stands_in_element(t, x).unwrap_or(x);
+            capped |= self.outlined(t).elems[kid.index()]
+                .component_type
+                .live_len()
+                .is_some()
+                || written.len() == 1 && self.shows_none_at_times(t, kid)
+                || self.shows_live_list(t, kid);
         }
         for &p in refs {
             let plan = &self.ar.refs[p.index()];
@@ -420,7 +428,9 @@ impl Outlining<'_> {
             capped |= self.outlined(rt).elems[x.index()]
                 .component_type
                 .live_len()
-                .is_some();
+                .is_some()
+                || written.len() == 1 && self.shows_none_at_times(rt, x)
+                || self.shows_live_list(rt, x);
         }
         // One collection, written last: its items the list's last live
         // entries. One elsewhere, or several, stay as they were read
@@ -454,6 +464,32 @@ impl Outlining<'_> {
         capped
             || live_nodes.len() == 1
                 && (packs || as_content || written.last() == live_nodes.first())
+    }
+
+    /// Whether element `x` of template `t` is a conditional one of whose
+    /// cases holds a list of a live length alone.
+    fn shows_live_list(&self, t: TemplateId, x: ElemId) -> bool {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return false;
+        };
+        let def = self.rd().choice(cid);
+        def.reactive
+            && def.branches.iter().any(|&b| {
+                self.rd().one_elem(b).is_some_and(|x| {
+                    self.outlined(b).elems[x.index()]
+                        .component_type
+                        .live_len()
+                        .is_some()
+                })
+            })
+    }
+
+    /// Whether element `x` of template `t` is a conditional with no else,
+    /// each case of which holds one component: a list of it alone has no
+    /// items while it shows nothing (#4273).
+    fn shows_none_at_times(&self, t: TemplateId, x: ElemId) -> bool {
+        matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
+            if self.rd().one_component_each_case(cid) && !self.rd().one_component_cases(cid))
     }
 
     /// Whether reference `p` of template `t` names, by a path of names
