@@ -1628,10 +1628,14 @@ impl RequestEngine<'_> {
                         }
                     }
                 }
-                // A simplified math's expression (`SymKind::Normalize`):
-                // the value written, to the state it simplifies.
+                // A simplified math's expression (`SymKind::Normalize`), or a
+                // value showing its `valueOnBlank` where it is blank (#4492):
+                // the value written, to the state it reads.
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::Normalize { .. }) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::Normalize { .. } | SymKind::MathOnBlank | SymKind::TextOnBlank
+                    ) =>
                 {
                     let inputs = self.program.operands_at(start, 1);
                     let d = desired[0].expect("the first output is asked: checked above");
@@ -1686,6 +1690,26 @@ impl RequestEngine<'_> {
                     match self.sym.texts.as_mut() {
                         Some(texts) => {
                             let id = texts.intern(&text);
+                            produced.write(input, id);
+                            true
+                        }
+                        None => false,
+                    }
+                }
+                // A number of a text (#4452): the number asked, as text, to
+                // the text it reads; no number is refused.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextAsNumber { .. }
+                    ) =>
+                {
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut().filter(|_| d.is_finite()) {
+                        Some(texts) => {
+                            let number = self.sym.engine.num(d);
+                            let id = texts.intern(&self.sym.engine.text(number));
                             produced.write(input, id);
                             true
                         }
