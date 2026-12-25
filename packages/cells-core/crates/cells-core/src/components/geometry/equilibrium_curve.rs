@@ -42,6 +42,7 @@ component! {
         domainMax2: by_planner,
         domainMinClosed2: by_planner,
         domainMaxClosed2: by_planner,
+        evalExpr: by_planner,
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -136,8 +137,8 @@ component! {
 // Planned as a curve, whose table and attributes it starts with.
 const _: () = {
     assert!(
-        Props::AT.domainMaxClosed2 == plain::Props::AT.domainMaxClosed2
-            && Props::AT.stable == plain::Props::AT.domainMaxClosed2 + 1,
+        Props::AT.evalExpr == plain::Props::AT.evalExpr
+            && Props::AT.stable == plain::Props::AT.evalExpr + 1,
         "an equilibrium curve's props must start as a curve's"
     );
     assert!(

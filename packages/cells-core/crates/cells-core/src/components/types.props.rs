@@ -1313,6 +1313,7 @@ impl ComponentType {
                 ("domainMax2", Is(Number)),
                 ("domainMinClosed2", Is(Boolean)),
                 ("domainMaxClosed2", Is(Boolean)),
+                ("evalExpr", Code),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
                 // Its points' control directions, control vectors and

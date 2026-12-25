@@ -246,4 +246,15 @@ spec! {
                   <p>$c.controlVectors[1]</p>"#;
         diagnostics["cells-unsupported"]
     }
+
+    // It has no formula: its pieces are drawn and ridden.
+    case "the graph of an interpolated function" {
+        doenet r#"<function name="f" maxima="(2,5)" minima="(-2,-3)"/>
+                  <graph><curve name="c">$f</curve><curve name="d" flipFunction>$f</curve>
+                    <point name="P" x="2" y="8"><constrainTo>$c</constrainTo></point>
+                    <point name="Q" x="8" y="2"><constrainTo>$d</constrainTo></point></graph>"#;
+        expect { "P.x" = 2, "P.y" = 5, "Q.x" = 5, "Q.y" = 2 }
+        request { "P.x" = -2 }
+        expect { "P.x" = -2, "P.y" = -3 }
+    }
 }
