@@ -36,7 +36,7 @@ pub use scalar::{
     symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo};
-pub use texts::{TextFind, Texts, Typed};
+pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::shape_pivot;
 pub use vector::{
@@ -1390,9 +1390,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(_) => 0.0,
             }
         }
-        SymKind::SetRelation { rel, lists } => {
+        SymKind::SetRelation { rel, lists, opts } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
-                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists) => 1.0,
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists, opts) => 1.0,
                 _ => 0.0,
             }
         }
@@ -1981,11 +1981,35 @@ fn run_text(
             let words = matches!(
                 kind,
                 SymKind::JoinWith {
-                    sep: texts::Sep::Words | texts::Sep::Commas | texts::Sep::Entries,
+                    sep: texts::Sep::Words
+                        | texts::Sep::Commas
+                        | texts::Sep::Entries
+                        | texts::Sep::Rows,
                     ..
                 }
             );
             let mut joined = String::new();
+            // The items of a repeat or a listing group, texts all, as the
+            // document writes them.
+            if let SymKind::JoinWith {
+                sep: by @ (texts::Sep::Items | texts::Sep::Run | texts::Sep::Listed),
+                ..
+            } = kind
+            {
+                let held = texts.as_deref();
+                let parts: Vec<&str> = (0..n as usize)
+                    .map(|i| held.and_then(|t| t.get(v(i))).unwrap_or(""))
+                    .collect();
+                match by {
+                    texts::Sep::Listed => texts::join_listed(&parts, &mut joined),
+                    _ => texts::join_items(parts.iter().copied(), sep, &mut joined),
+                }
+                out[0] = match texts.as_deref_mut() {
+                    Some(t) => t.intern(&joined),
+                    None => f64::NAN,
+                };
+                return;
+            }
             let kinds = engine.kinds(kinds, inputs.len());
             for i in 0..n as usize {
                 let x = v(i);
@@ -2165,13 +2189,12 @@ fn run_text(
         }
         SymKind::TextEquals {
             case_insensitive,
-            exact,
+            matching,
             blanks,
         } => {
             let t = texts.as_deref();
-            if exact {
-                // As written, and no text equals a missing or NaN one, as
-                // no id did.
+            if matching != TextMatch::Answer {
+                // No text matches a missing or NaN one, as no id did.
                 let [a, b] = [0, 1].map(|i| {
                     let x = v(i);
                     (!x.is_nan()).then(|| t.and_then(|t| t.get(x)).unwrap_or(""))
@@ -2179,8 +2202,7 @@ fn run_text(
                 out[0] = match (a, b) {
                     (Some(a), Some(b))
                         if (blanks || !a.contains(BLANK))
-                            && (a == b
-                                || (case_insensitive && a.to_lowercase() == b.to_lowercase())) =>
+                            && texts::condition_match(a, b, case_insensitive, matching) =>
                     {
                         1.0
                     }

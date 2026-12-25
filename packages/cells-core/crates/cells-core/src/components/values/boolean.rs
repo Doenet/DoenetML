@@ -103,7 +103,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, &mut wiring)?,
         // A condition: comparisons and connectives.
-        (None, _) => Wire::own(ctx.condition(&children.nodes, &mut wiring)?),
+        (None, _) => match ctx.condition(&children.nodes, &mut wiring) {
+            // Content that doesn't parse (`x = `) is false, with a warning,
+            // as math that doesn't parse is a blank (boolean.content).
+            Err(error @ Error::BadMath { .. }) => {
+                ctx.warn_with(error.code(), &error.to_string(), &error.args());
+                Source::constant(0.0).into()
+            }
+            port => Wire::own(port?),
+        },
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)

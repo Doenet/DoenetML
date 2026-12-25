@@ -9,6 +9,18 @@ use crate::fmath;
 /// entry at a place (0-based) of a list.
 pub(crate) type Operand = (CompIdx, Option<u32>);
 
+/// Whose display settings a component shows by, an index that cells give
+/// choosing among several ([`ComponentTable::settings_by_cell`]).
+#[derive(Debug, Clone)]
+pub struct ChosenSettings {
+    /// What is added to the index's cells.
+    pub base: i64,
+    /// The index's cells, summed; with `true`, subtracted.
+    pub index: Vec<(CellIdx, bool)>,
+    /// What the index names at 1, 2 and so on.
+    pub of: Vec<Option<CompIdx>>,
+}
+
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
 /// each `i` in `k.prop_defs()`, then two per point of its list, up to
@@ -99,6 +111,10 @@ pub struct ComponentTable {
     /// is added to the index, and its cell: it shows by the settings of
     /// the entry there now (LISTS-1.4, #3810).
     pub entry_by_cell: crate::fx::HashMap<CompIdx, (CompIdx, i64, CellIdx)>,
+    /// Each component showing whichever of several an index cells give
+    /// names (`<math>$r[$i]</math>` of a repeat): it shows by the settings
+    /// of the one there now (VALUES-2.1).
+    pub settings_by_cell: crate::fx::HashMap<CompIdx, ChosenSettings>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -348,6 +364,12 @@ impl ComponentTable {
             + self.entry_of.capacity() * 12
             + self.row_of_entry.capacity() * 12
             + self.entry_by_cell.capacity() * 24
+            + self.settings_by_cell.capacity() * 64
+            + self
+                .settings_by_cell
+                .values()
+                .map(|s| s.of.capacity() * 8 + s.index.capacity() * 8)
+                .sum::<usize>()
             + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8
@@ -1185,8 +1207,8 @@ impl Document {
 
     /// The text of list-like `c` (`lists_items`): each item's text, its
     /// whitespace around it dropped, an empty one skipped, separated by
-    /// commas unless `asList="false"` or an item holds a block (a
-    /// container that is no structure, a `<p>` in an iteration).
+    /// commas unless `asList="false"` or an item holds a block (a `<p>` in
+    /// an iteration).
     fn push_items_text(&self, c: CompIdx, ty: ComponentType, out: &mut String) {
         let per_scope = matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }));
         let children: Vec<Child<'_>> = self.children(c).collect();
@@ -1208,7 +1230,7 @@ impl Document {
                 Child::Component(k) if self.hidden_value(k) => continue,
                 Child::Component(k) => {
                     let kt = self.component_type(k);
-                    block |= kt.container() && kt.structure_kind().is_none();
+                    block |= kt.is_block();
                     let scope = per_scope.then(|| self.components.scope[k.index()]);
                     (self.rendered_text(k), scope)
                 }
@@ -1238,37 +1260,23 @@ impl Document {
             _ if block => "",
             _ => ", ",
         };
-        let mut first = true;
-        for item in items.iter().map(|i| i.trim()).filter(|i| !i.is_empty()) {
-            if !first {
-                out.push_str(separator);
-            }
-            out.push_str(item);
-            first = false;
-        }
+        crate::program::texts::join_items(items.iter().map(String::as_str), separator, out);
     }
 
-    /// The text of a container that lists its children (`<group displayWithCommas>`),
-    /// as the current core joins a composite's replacements: each text
-    /// child and each component one part, a blank one (whitespace, or a
-    /// component that shows nothing) no item; with more than one item and
-    /// no block among them, a comma between each two items, in place of
-    /// the blanks between them, and an item a comma follows loses its
-    /// trailing whitespace. The whitespace before the first item and after
-    /// the last stays.
+    /// The text of a container that lists its children (`<group
+    /// displayWithCommas>`): each text child and each component one part of
+    /// [`join_listed`](crate::program::texts::join_listed); with a block
+    /// among them, one after the other.
     fn push_group_list_text(&self, c: CompIdx, out: &mut String) {
         if self.lists_no_case(c) {
             out.push_str(BLANK);
             return;
         }
-        let mut parts: Vec<(String, bool)> = Vec::new();
+        let mut parts: Vec<String> = Vec::new();
         let mut block = false;
         for ch in self.children(c) {
-            let text = match ch {
-                Child::Text(t) => {
-                    parts.push((t.to_string(), false));
-                    continue;
-                }
+            parts.push(match ch {
+                Child::Text(t) => t.to_string(),
                 Child::Component(k)
                     if self.never_rendered(k)
                         || self.hidden_value(k)
@@ -1285,56 +1293,19 @@ impl Document {
                         {
                             self.holds_block(k)
                         } else {
-                            kt.container()
+                            kt.is_block()
                         };
                     text
                 }
-            };
-            parts.push((text, true));
+            });
         }
-        let blank = |p: &(String, bool)| p.0.trim().is_empty();
-        let n_items = parts.iter().filter(|p| !blank(p)).count();
-        if block || n_items < 2 {
-            for (text, _) in parts {
+        if block {
+            for text in parts {
                 out.push_str(&text);
             }
             return;
         }
-        // Between the first item and the last, a blank text child goes (a
-        // comma takes its place); a blank component stays, empty.
-        let first = parts.iter().position(|p| !blank(p)).unwrap_or(0);
-        let last = parts.iter().rposition(|p| !blank(p)).unwrap_or(0);
-        let parts: Vec<String> = parts
-            .into_iter()
-            .enumerate()
-            .filter_map(|(i, (text, component))| {
-                let is_blank = text.trim().is_empty();
-                match () {
-                    _ if i <= first || i >= last => Some(text),
-                    _ if !is_blank => Some(text),
-                    _ if component => Some(String::new()),
-                    _ => None,
-                }
-            })
-            .collect();
-        let blanks: Vec<bool> = parts.iter().map(|p| p.trim().is_empty()).collect();
-        // A comma in front of every item with an item before it.
-        let mut comma_before = vec![false; parts.len()];
-        let mut item_at_or_after = false;
-        for i in (0..parts.len()).rev() {
-            item_at_or_after |= !blanks[i];
-            comma_before[i] = i > 0 && !blanks[i - 1] && item_at_or_after;
-        }
-        for (i, part) in parts.iter().enumerate() {
-            if comma_before[i] {
-                out.push_str(", ");
-            }
-            if comma_before.get(i + 1).copied().unwrap_or(false) {
-                out.push_str(part.trim_end());
-            } else {
-                out.push_str(part);
-            }
-        }
+        crate::program::texts::join_listed(&parts, out);
     }
 
     /// Whether structure `c` (a repeat in a list) shows a block among its
@@ -1346,7 +1317,7 @@ impl Document {
                 if ty.structure_kind().is_some() {
                     self.holds_block(k)
                 } else {
-                    ty.container()
+                    ty.is_block()
                 }
             }
             Child::Text(_) => false,

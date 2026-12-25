@@ -508,9 +508,9 @@ pub mod choice {
             },
         };
         // A choice of an input that selects several holds its own flag.
-        let multiple = ctx
-            .parent_record()
-            .is_some_and(super::choice_input::selects_multiple);
+        let input = ctx.choice_input_record();
+        let input = input.as_ref();
+        let multiple = input.is_some_and(super::choice_input::selects_multiple);
         let chosen = ctx.ancestor_prop(
             |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
             "selectedChoice",
@@ -519,8 +519,7 @@ pub mod choice {
         let mut live_rank = Wire::absent();
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
             (Some(Some(_)), Some(k)) if multiple => {
-                let bound = ctx
-                    .parent_record()
+                let bound = input
                     .is_some_and(super::choice_input::binds_multiple)
                     .then(|| {
                         ctx.ancestor_prop(
@@ -554,9 +553,8 @@ pub mod choice {
                     // (choiceInput.preselect, #3693), ranked by its place
                     // among those written so.
                     None => {
-                        let start = ctx
-                            .parent_record()
-                            .map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
+                        let start =
+                            input.map_or(0.0, |r| super::choice_input::preselect_rank(r, k));
                         Wire::param(param::SELECTED_RANK, start)
                     }
                 };
