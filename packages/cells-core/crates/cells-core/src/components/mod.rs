@@ -3002,7 +3002,9 @@ mod tests {
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
-        // the items of a list of components it is given by reference.
+        // the items of a list of components it is given by reference;
+        // `names_components_in_order`, a `<text>` reading a shuffle of
+        // components, which has no value.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
         // ADR 0104 added `lenient_math`, an attribute's math read as a

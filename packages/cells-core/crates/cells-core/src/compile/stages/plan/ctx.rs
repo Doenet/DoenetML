@@ -4076,6 +4076,16 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.item_refs(self.t, p)
     }
 
+    /// Whether reference `p` names whole a `<sort>` or `<shuffle>` of
+    /// components, whose entries are positions, no value of theirs
+    /// (LISTS-2.5).
+    pub(crate) fn names_components_in_order(&self, p: RefId) -> bool {
+        self.p
+            .rd
+            .names_an_order(&self.p.ar, self.t, p)
+            .is_some_and(|(rt, x)| self.p.rd.orders_components(rt, x).is_some())
+    }
+
     /// Whether reference `p` names a `<group>` holding several components,
     /// kept whole where components are listed (LISTS-2.5, LISTS-2.11).
     pub(crate) fn names_group_of_several(&self, p: RefId) -> bool {
