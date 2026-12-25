@@ -257,6 +257,11 @@ impl<'a> SourceReader<'a> {
         }
         let Some(e) = last else { return p };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        // One that shows whole, with its own display settings, stays the
+        // component (`Expander::chosen_component`).
+        if crate::components::types::chosen_by_index(ty) {
+            return p;
+        }
         let Some(prop) = ty
             .default_sel()
             .map(|sel| RefProp::of(ty, sel))
