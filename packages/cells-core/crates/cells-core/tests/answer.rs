@@ -2135,3 +2135,20 @@ fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
         assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
     }
 }
+
+/// A boolean answer whose `<when>` names its own input records it once, and
+/// several booleans among the responses are written `true` or `false`.
+#[test]
+fn a_boolean_response_is_recorded_once_and_written_as_one() {
+    let doc = load(
+        r#"<answer name="a"><booleanInput name="i"/><award><when>$i</when></award></answer>
+        <answer name="b"><booleanInput name="j"/><booleanInput name="k"/><award><when>$j and $k</when></award></answer>
+        <p name="p">$b.currentResponses</p>"#,
+    )
+    .unwrap();
+    let names = |n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    assert_eq!(names("a"), [Some("i".to_string())]);
+    assert_eq!(names("b"), [Some("j".to_string()), Some("k".to_string())]);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false, false");
+}

@@ -3162,7 +3162,8 @@ mod tests {
         // boolean, which it doesn't edit (#4317).
         // `with_private_prop`: a curve reads a function's spline, which no
         // reference names.
-        const PLAN_CTX_METHODS: usize = 239;
+        // `answer_setting`: what an input takes from its answer (#3740).
+        const PLAN_CTX_METHODS: usize = 240;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

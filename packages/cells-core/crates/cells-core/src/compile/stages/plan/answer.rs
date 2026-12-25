@@ -1000,7 +1000,17 @@ impl<'a> Planning<'a> {
             if made.len() > 1 && made.len() < crate::limits::MAX_VEC_IN {
                 let mut ports = |port: Port| -> Vec<Port> {
                     made.iter()
-                        .map(|&r| wiring.hidden(Source::alias(Arg::Elem(r, port))))
+                        .map(|&r| {
+                            let one = wiring.hidden(Source::alias(Arg::Elem(r, port)));
+                            // A boolean is `true` or `false` among them.
+                            let boolean = self.tables[t.index()].plans[r.index()].reads_as
+                                == Some(Role::BooleanValue.ty());
+                            if boolean {
+                                wiring.hidden(crate::components::values::join(vec![one], true))
+                            } else {
+                                one
+                            }
+                        })
                         .collect()
                 };
                 let live = ports(response::Props::PORTS.response);
@@ -3310,8 +3320,12 @@ impl<'a> Planning<'a> {
             // compared with nothing (#3668).
             None if self.lone_untyped_collect(&form.nodes) => wiring.hidden(Source::constant(0.0)),
             None => {
-                // Read as the award says, else its answer (ADR 0098).
+                // Read as a `<math>` that is its content says, else the
+                // award, else its answer (ADR 0098, #3704).
                 let mut els = form.attr_els();
+                if !els.contains(&form.content_el) {
+                    els.insert(0, form.content_el);
+                }
                 els.push(answer_el);
                 let id = self.answer_math(t, form.e, &els, &form.nodes)?;
                 let correct = wiring.hidden(Source::sym_expr(id, Post::None));

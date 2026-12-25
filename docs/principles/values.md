@@ -3272,14 +3272,6 @@ expectedFailures:
             - 'no warning at "$b'
             - 'unexpected warning doenet-w0203 at "<when>$bi = not ($b = 1)</when>'
             - "after step 2 (submit): shows"
-    cells:
-        ref: "#2992"
-        reason: "a <when> in an award of a boolean answer is refused"
-        fails:
-            - 'after the load: shows'
-            - 'no warning at "$b'
-            - 'after step 1 (setBoolean): Error: "bi" does not resolve: notFound'
-            - 'after the load: unexpected error cells-bad-math at "<answer name=\"a\"><booleanInput name=\"bi\"/><award><when>$bi = not ($b = 1)</when></award>'
 ```
 
 ```yaml case

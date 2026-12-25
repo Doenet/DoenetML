@@ -3989,15 +3989,6 @@ steps:
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 1" }] } }
     - { do: typeText, name: tb, value: hi, expect: {} }
     - { do: submit, name: b, expect: { showsOf: [{ name: p, shows: "0 0" }] } }
-expectedFailures:
-    cells:
-        ref: "#4488"
-        reason: "an award holding an empty text is refused"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"b\"'
-            - "after step 1 (submit): Error"
 ```
 
 ```yaml case

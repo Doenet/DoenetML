@@ -1600,4 +1600,47 @@ spec! {
         act("c", "submitAnswer")
         expect { "b.credit" = 1, "c.credit" = 1 }
     }
+
+    case "a boolean response compared with a condition (VALUES-1.3, #2992)" {
+        doenet r#"<boolean name="b">true</boolean><number name="n">3</number>
+                  <answer name="a"><booleanInput name="i"/><award><when>$i = not $b</when></award></answer>
+                  <answer name="c"><booleanInput name="j"/><award><when>$j = ($n > 2)</when></award></answer>
+                  <answer name="d"><booleanInput name="k"/><award><when>($n > 5) = $k</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "c.credit" = 0, "d.credit" = 1 }
+        request { "i.value" = 1, "j.value" = 1, "k.value" = 1 }
+        act("a", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 0, "c.credit" = 1, "d.credit" = 0 }
+    }
+
+    case "an award holding an empty text or math matches a blank with matchBlanks (#4488)" {
+        doenet r#"<answer name="a"><textInput name="i"/><award><text></text></award></answer>
+                  <answer name="b" matchBlanks><textInput name="j"/><award><text></text></award></answer>
+                  <answer name="c" matchBlanks><mathInput name="k"/><award><math></math></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 1, "c.credit" = 1 }
+    }
+
+    case "a math and an input written in the answer read math as it says (#3740, #3704)" {
+        doenet r#"<answer name="a" splitSymbols="false"><mathInput name="i" prefill="xyz"/><award><math>xyz</math></award></answer>
+                  <answer name="b"><mathInput name="j" splitSymbols="false" prefill="xyz"/><award><math splitSymbols="false">xyz</math></award></answer>
+                  <answer name="c" splitSymbols="false"><mathInput name="k" prefill="xyz"/><award splitSymbols="true">xyz</award></answer>
+                  <answer name="d" splitSymbols="false"><mathInput name="l" splitSymbols="true" prefill="xyz"/><award><math splitSymbols="true">xyz</math></award></answer>
+                  <answer name="e" parseScientificNotation><mathInput name="m" prefill="4E3"/><award><math>4000</math></award></answer>
+                  <answer name="f"><mathInput name="n" prefill="x/2"/><award><math format="latex">\frac{x}{2}</math></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        act("e", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "i.expr" = "xyz", "l.expr" = "x y z", "a.credit" = 1, "b.credit" = 1, "c.credit" = 0,
+                 "d.credit" = 1, "e.credit" = 1, "f.credit" = 1 }
+    }
 }

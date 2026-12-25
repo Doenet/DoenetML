@@ -118,3 +118,6 @@ a partly satisfied when: cells 47 · essential 12 · constant 20 · instrs 14 ·
 a when's conditionSatisfied is its value: cells 47 · essential 12 · constant 20 · instrs 14 · components 8
 nothing entered in the inputs of a repeat earns no credit: cells 166 · essential 72 · constant 29 · instrs 63 · components 34
 matchBlanks on an award is that award's: cells 95 · essential 22 · constant 26 · instrs 45 · components 17
+a boolean response compared with a condition (VALUES-1.3, #2992): cells 79 · essential 27 · constant 29 · instrs 21 · components 18
+an award holding an empty text or math matches a blank with matchBlanks (#4488): cells 92 · essential 34 · constant 25 · instrs 31 · components 13
+a math and an input written in the answer read math as it says (#3740, #3704): cells 184 · essential 72 · constant 35 · instrs 75 · components 24
