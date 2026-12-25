@@ -680,7 +680,7 @@ impl Outlining<'_> {
             .stand_in_plan(&mut self.ar, b, p)
             .unwrap_or(p);
         // A group or a choice named inside a choice, standing for what it
-        // holds, is not read through both yet.
+        // holds: read through an element made there for that.
         if let Some(Step::Iface(c, path)) = self.ar.refs[p.index()].steps.last()
             && self.ar.refs[p.index()].prop.is_none()
             && self.settled.choices[c.index()].branches.iter().any(|&ib| {
@@ -692,8 +692,14 @@ impl Outlining<'_> {
                                 .plays(Role::Group)))
             })
         {
-            self.unplan(p);
-            return (Given::Unread, false);
+            let (c, path, m) = (*c, path.clone(), self.ar.refs[p.index()].node);
+            let Some(id) = self.make_stood_for(c, &path, m) else {
+                self.unplan(p);
+                return (Given::Unread, false);
+            };
+            if let Some(last) = self.ar.ref_mut(p).steps.last_mut() {
+                *last = Step::Iface(c, Box::new([id]));
+            }
         }
         // Through a cell only a value is read, not the component; and a
         // value a repeat names (`$cc.x[1].v`) is no component of its type.
@@ -711,6 +717,58 @@ impl Outlining<'_> {
             }
         }
         (Given::Is(p, ty), group)
+    }
+
+    /// Make, in each branch of choice `c`, an element extending the one
+    /// component that what `path` names there, a group or a choice, stands
+    /// for (#3840): its name, or None where a branch's stands for none.
+    fn make_stood_for(&mut self, c: ChoiceId, path: &[NameId], m: NodeId) -> Option<NameId> {
+        let branches = self.settled.choices[c.index()].branches.clone();
+        let id = self.made_name(format!("..={}", self.settled.names.path_text(path)));
+        if self
+            .settled
+            .names
+            .by_scope
+            .contains_key(&(*branches.first()?, ROOT_SCOPE, id))
+        {
+            return Some(id);
+        }
+        let mut given = Vec::new();
+        for &b in &branches {
+            let NameHit::One(x) = self.rd().iface_hit(b, path) else {
+                break;
+            };
+            let p = self.ar.push_ref(RefPlan {
+                then: None,
+                hops: 0,
+                steps: vec![Step::Elem(x)],
+                prop: None,
+                entries: Vec::new(),
+                display: RefDisplay::Written,
+                node: m,
+            });
+            // Of a conditional with no else, nothing while it shows no
+            // case.
+            let p = Reader::new(self.dast, &self.settled)
+                .stand_in_plan_each_case(&mut self.ar, b, p)
+                .unwrap_or(p);
+            match self.component_given(b, p, false).0 {
+                Given::Is(p, ty) => given.push((p, ty)),
+                _ => break,
+            }
+        }
+        let types: Vec<ComponentType> = given.iter().map(|g| g.1).collect();
+        let joined =
+            crate::components::types::join(&types).filter(|_| given.len() == branches.len());
+        let Some(joined) = joined else {
+            for (p, _) in given {
+                self.unplan(p);
+            }
+            return None;
+        };
+        let given: Vec<Given> = given.into_iter().map(|(p, ty)| Given::Is(p, ty)).collect();
+        self.make_in_branches(&branches, &given, joined, id, m);
+        Some(id)
     }
 
     /// Make reference `p`, planned to see what it reads and read by nothing,
