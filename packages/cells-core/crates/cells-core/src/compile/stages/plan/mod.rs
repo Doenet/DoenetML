@@ -1279,6 +1279,9 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+        // A sort or a shuffle makes its items itself: an extend is the same
+        // items, and takes no more.
+        let orders = ty.resolve_prop("componentOrder").is_some();
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
@@ -1297,10 +1300,11 @@ impl<'a> Planning<'a> {
                 }),
             });
         }
-        let makes_value = !written_list
-            && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
-                || ty.is_notation()
-                || (ty.list().is_some() && kind != ChildrenKind::List));
+        let makes_value = orders
+            || !written_list
+                && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
+                    || ty.is_notation()
+                    || (ty.list().is_some() && kind != ChildrenKind::List));
         if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
@@ -1309,7 +1313,8 @@ impl<'a> Planning<'a> {
         let written = d.children(row.node).iter().any(|&k| match d.kind(k) {
             crate::dast::NodeKind::Text => !d.str(k).trim().is_empty(),
             crate::dast::NodeKind::Macro => true,
-            crate::dast::NodeKind::Element | crate::dast::NodeKind::Other => false,
+            crate::dast::NodeKind::Element => orders && !self.rd.is_presentation_child(k),
+            crate::dast::NodeKind::Other => false,
         });
         if !written {
             return Ok(());

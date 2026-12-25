@@ -455,7 +455,8 @@ fn a_choice_input_for_an_answer_takes_its_awards_credit() {
         doc.resolve_path("ci").unwrap(),
         doc.resolve_path("mi").unwrap(),
     );
-    assert_eq!(doc.answer_inputs(a), vec![mi, ci]);
+    // In the order the awards read them.
+    assert_eq!(doc.answer_inputs(a), vec![ci, mi]);
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     doc.submit(a);
     assert_eq!(doc.value("ans", "creditAchieved"), Some(0.5));

@@ -1559,11 +1559,11 @@ impl RequestEngine<'_> {
                         produced.write(input, math);
                         true
                     } else if symbolic
-                        && formula.is_some()
                         && (d.is_nan() || self.sym.engine.is_the_blank(Handle::from_value(d)))
                     {
-                        // A `<math>3</math>` takes a blank, as any math does:
-                        // the missing value, not a symbolic number.
+                        // A `<math>3</math>` or a coordinate takes a blank,
+                        // as any math does: the missing value, not a
+                        // symbolic number.
                         produced.write(input, crate::program::MISSING);
                         true
                     } else if let Some(formula) = formula
@@ -1919,7 +1919,11 @@ impl RequestEngine<'_> {
                     else {
                         unreachable!("matched above")
                     };
-                    let as_written = post.keeps_form();
+                    // A math of one other alone (`<math simplify>$m</math>`)
+                    // gives it what is asked: its own form is shown from
+                    // that, and isn't what was entered.
+                    let as_written =
+                        post.keeps_form() || self.sym.engine.template_is_one_math(template);
                     let d = desired[0].expect("the first output is asked: checked above");
                     if d.is_nan() {
                         false

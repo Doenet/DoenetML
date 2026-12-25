@@ -45,6 +45,9 @@ pub(in crate::compile) enum ItemMade {
     Pick(ElemId, ChoiceId, IndexPlan),
     /// An item of the collect, by an index into it.
     Gathered(ElemId, IndexPlan),
+    /// An item of the sort or shuffle of components, by an index into its
+    /// order, the sequence named.
+    Ordered(ElemId, PropSel, IndexPlan),
     /// Past the items, as many as this.
     PastAll(i64),
     /// After a repeat whose count only the run knows.
@@ -586,6 +589,14 @@ impl<'a> SourceReader<'a> {
             || (name != "label" && el.component_type.prop_index(name).is_some())
         {
             return None;
+        }
+        if let Some(&ty) = crate::components::DESCRIBED_THROUGH
+            .iter()
+            .find(|ty| ty.tag() == name)
+        {
+            return self
+                .described_by(t, e, ty)
+                .filter(|k| self.outlined(t).elems[k.index()].node != NodeId::NONE);
         }
         // Of several, the one its parent does not supersede (REFERENCES-1.7);
         // a label the last of those, as the current core's label is its
@@ -4739,6 +4750,20 @@ impl<'a> SourceReader<'a> {
                             }
                             at = At::Elem(child);
                         }
+                        // `$s.title` where a repeat, a select or a
+                        // conditional may hold the title: which it is, the
+                        // run decides.
+                        At::Elem(e)
+                            if !after_iface
+                                && crate::components::DESCRIBED_THROUGH
+                                    .iter()
+                                    .find(|ty| ty.tag() == name)
+                                    .is_some_and(|&ty| self.may_be_described_by(cur_t, e, ty)) =>
+                        {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' of a component whose <{name}> is made by a repeat, a select or a conditional"
+                            )));
+                        }
                         // `$P.label` of a type with no `label` prop: its
                         // `<label>` child, the last, a component of it (ADR
                         // 0024, ADR 0075), read as any reference to one is; a
@@ -6167,6 +6192,24 @@ impl<'a> SourceReader<'a> {
                     }
                     let mut index = self.plan_index(ar, t, scope, expr, display)?;
                     let items = self.list_items(cur_t, e);
+                    // The copy a `$s` of a sort of components becomes there,
+                    // as many items as it orders, isn't made yet.
+                    for c in &items {
+                        if let Child::Macro(id) = *c {
+                            let node = self.outlined(cur_t).ref_children[id.index()].node;
+                            let q = self.plan_ref_naming(ar, cur_t, e, node)?;
+                            if ar.refs[q.index()].prop.is_none()
+                                && self
+                                    .static_target(ar, cur_t, q)
+                                    .is_some_and(|(rt, x)| self.orders_components(rt, x).is_some())
+                            {
+                                return Err(Error::AwaitsClones {
+                                    template: cur_t.get(),
+                                    elem: e.get(),
+                                });
+                            }
+                        }
+                    }
                     // An item a repeat or a select among them makes: its
                     // iteration or its pick (LISTS-2.5).
                     match self.item_made_by(cur_t, &items, &index) {
@@ -6186,6 +6229,27 @@ impl<'a> SourceReader<'a> {
                         ItemMade::Gathered(x, ip) => {
                             steps.push(Step::Elem(x));
                             steps.push(Step::Item(Collection::Gathered, ip));
+                            at = At::Elem(x);
+                            continue;
+                        }
+                        ItemMade::Ordered(x, order, index) => {
+                            steps.push(Step::Elem(x));
+                            let of = self.outlined(cur_t).elems[x.index()].component_type;
+                            let q = ar.push_ref(RefPlan {
+                                then: None,
+                                hops,
+                                steps: steps.clone(),
+                                prop: Some(RefProp::of(of, order)),
+                                entries: vec![EntryIndex { index, width: 1 }],
+                                display: RefDisplay::Written,
+                                node: m,
+                            });
+                            steps.push(Step::Item(
+                                Collection::Items,
+                                IndexPlan {
+                                    terms: vec![IndexTerm::Cell(q, false)],
+                                },
+                            ));
                             at = At::Elem(x);
                             continue;
                         }
@@ -7582,9 +7646,30 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The reference adder `e` of template `t` has to the count of the
-    /// children it adds, when its target is static (ADR 0138).
-    pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
-        self.settled.added.get(&(t, e)).copied()
+    /// children it adds, when its target is static (ADR 0138): its source's
+    /// for a copy or an extend of its template that writes no target and no
+    /// children, which adds the same.
+    pub(in crate::compile) fn added_count_ref(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        mut e: ElemId,
+    ) -> Option<RefId> {
+        for _ in 0..32 {
+            if let Some(&p) = self.settled.added.get(&(t, e)) {
+                return Some(p);
+            }
+            let el = &self.outlined(t).elems[e.index()];
+            let d = self.dast;
+            if el.node != NodeId::NONE
+                && (d.attr_peek(el.node, "target").is_some()
+                    || d.children(el.node).iter().any(|&n| !self.is_blank(n)))
+            {
+                return None;
+            }
+            e = self.plan_elem_target(ar, t, el.extend?)?;
+        }
+        None
     }
 
     /// The one element wrapper `e` of template `t` holds and stands for
@@ -7990,6 +8075,12 @@ impl<'a> SourceReader<'a> {
             }
             _ => false,
         };
+        // A copy of a sort or a shuffle of components: as many as it orders.
+        let ordered = |c: &Child| match *c {
+            Child::Elem(x) => Some((x, self.orders_components(t, x)?)),
+            _ => None,
+        };
+        let several = |c: &Child| several(c) || ordered(c).is_some();
         if !items.iter().any(several) {
             return ItemMade::NoneMade;
         }
@@ -8009,6 +8100,9 @@ impl<'a> SourceReader<'a> {
         for (i, c) in items.iter().enumerate() {
             let made = match body(c) {
                 _ if !several(c) => Some(1),
+                _ if let Some((x, _)) = ordered(c) => {
+                    i64::try_from(self.elem_children(t, x).len()).ok()
+                }
                 Some((x, Body::Repeat { .. })) => self.written_iterations(t, x),
                 Some((_, Body::Choice(cid))) => self.choice(*cid).num_to_select.map(i64::from),
                 _ => None,
@@ -8017,6 +8111,7 @@ impl<'a> SourceReader<'a> {
                 let ip = IndexPlan::constant(k);
                 return match body(c) {
                     _ if !several(c) => ItemMade::Written(i as i64 + 1),
+                    _ if let Some((x, order)) = ordered(c) => ItemMade::Ordered(x, order, ip),
                     // Past a count only the run knows, another may hold it.
                     _ if made.is_none() && i + 1 < items.len() => ItemMade::NotCounted,
                     Some((x, Body::Repeat { template })) => ItemMade::Iteration(x, *template, ip),
@@ -9837,6 +9932,10 @@ impl<'a> SourceReader<'a> {
                 self.choice(cid).num_to_select.map(i64::from)
             }
             Body::Choice(_) => None,
+            // A copy of a sort of components: as many as it orders.
+            _ if self.orders_components(t, x).is_some() => {
+                i64::try_from(self.elem_children(t, x).len()).ok()
+            }
             _ => Some(1),
         }
     }

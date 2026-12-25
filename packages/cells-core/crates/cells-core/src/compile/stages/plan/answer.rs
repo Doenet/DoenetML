@@ -45,7 +45,8 @@ impl<'a> Planning<'a> {
     pub(super) fn plan_answer_reads_as(&mut self, t: TemplateId, e: ElemId) {
         let el = self.rd.own_row(t, e).written();
         let children = self.rd.elem_children(t, e);
-        let responses = self.rd.answer_responses_of(t, e).len();
+        let responses =
+            self.rd.answer_responses_of(t, e).len() + self.rd.value_responses_of(t, e).len();
         let choice = children.iter().any(|&k| {
             let ty = self.rd.owned_row(t, e, k).component_type;
             matches!(ty.response(), Some(ResponseKind::Index(_)))
