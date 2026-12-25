@@ -12,8 +12,8 @@ use crate::tick::Request;
 component! {
     /// `<codeEditor prefill="..."/>`, or with its content the text it
     /// starts with: `value` is an essential text cell holding `prefill`,
-    /// else its children written back as DoenetML, the indentation they
-    /// share removed (`CodeEditor.js`'s `prefillFromChildren`; its
+    /// else the DoenetML its children were written as, invalid markup
+    /// included, the indentation they share removed (`CodeEditor.js`'s `prefillFromChildren`; its
     /// children are not components), unless `bindValueTo` binds it to
     /// another text. `immediateValue` is the edit in progress: what
     /// `updateImmediateValue` last wrote while `value` is still the value

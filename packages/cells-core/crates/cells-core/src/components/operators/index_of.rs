@@ -118,9 +118,10 @@ fn compared_as(
     written: Option<&str>,
     read: Pieces,
     ops: &mut [Operand],
+    empty: &[ValueKind],
 ) -> Result<Mode> {
     let Some(written) = written else {
-        one_type(ty, ops, false)?;
+        one_type(ty, ops, empty, false)?;
         return mode_of(ty, ops);
     };
     if let Some(mode) = converting(written, ops) {
@@ -227,6 +228,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
         Find::Equal => Reduction::IndexOf,
         Find::Place => Reduction::SearchSorted { right, unsorted },
     };
+    let empty = ctx.empty_list_kinds(&attrs.children);
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // A collection whose count only the run knows: its first items stand
     // for it where the operands' type is read; the position is found in
@@ -239,7 +241,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // #4535), else as numbers.
     let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
     let mut ops = operands_of(ctx, pieces.clone(), read)?;
-    let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;
+    let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops, &empty)?;
     let as_text = compared == Mode::Text;
     let as_boolean = compared == Mode::Boolean;
     let as_math = compared == Mode::Math;
@@ -662,6 +664,7 @@ pub(crate) mod list {
                 other => targets.push(other),
             }
         }
+        let empty = ctx.empty_list_kinds(&attrs.children);
         let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
         // Operands from a collection whose count only the run knows (a
         // capped list read whole), written last: its items, the missing
@@ -670,7 +673,7 @@ pub(crate) mod list {
         let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let mut ops = operands_of(ctx, pieces.clone(), read)?;
-        let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;
+        let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops, &empty)?;
         let as_text = compared == Mode::Text;
         let as_boolean = compared == Mode::Boolean;
         let as_math = compared == Mode::Math;

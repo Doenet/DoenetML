@@ -93,8 +93,30 @@ impl Dast {
                     .source_docs
                     .push((NodeId::from_index(node), doc));
             }
+            // And after it the source some elements' content was written
+            // as (`Dast::content_source`), as (element, string) pairs in
+            // node order.
+            if r.pos < r.b.len() {
+                let n_contents = r.len()?;
+                let pairs = r.u32s(
+                    n_contents
+                        .checked_mul(2)
+                        .ok_or_else(|| bad("too many contents"))?,
+                )?;
+                let mut last = None;
+                for pair in pairs.chunks_exact(2) {
+                    let (node, s) = (pair[0] as usize, pair[1] as usize);
+                    if node >= n_nodes || s >= n_strings || last.is_some_and(|l| l >= node) {
+                        return Err(bad("bad contents"));
+                    }
+                    last = Some(node);
+                    dast.rare_mut()
+                        .contents
+                        .push((NodeId::from_index(node), StrId::from_index(s)));
+                }
+            }
             if r.pos != r.b.len() {
-                return Err(bad("bytes after the source documents"));
+                return Err(bad("bytes after the last section"));
             }
         }
         dast.check_strings().map_err(bad)?;
@@ -264,10 +286,18 @@ impl Dast {
         }
         // The elements another document gave, only when there are some.
         let docs = self.source_docs();
-        if !docs.is_empty() {
+        let contents = self.contents();
+        if !docs.is_empty() || !contents.is_empty() {
             out.extend_from_slice(&(docs.len() as u32).to_le_bytes());
             for &(n, doc) in docs {
                 u32s(&mut out, [n.index() as u32, doc]);
+            }
+        }
+        // The source some elements' content was written as.
+        if !contents.is_empty() {
+            out.extend_from_slice(&(contents.len() as u32).to_le_bytes());
+            for &(n, s) in contents {
+                u32s(&mut out, [n.index() as u32, s.index() as u32]);
             }
         }
         out

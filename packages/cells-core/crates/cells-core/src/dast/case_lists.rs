@@ -4,7 +4,7 @@
 //! nodes, which outlining makes in each case to read the case's collection
 //! as a list of its own.
 
-use super::{AttrId, Dast, DastWriter, DocumentPart, NodeId, NodeKind, PathPart, StrId};
+use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, PathPart, StrId};
 use crate::components::{ComponentType, PropType};
 
 /// What the tree has for lists of collections named in cases.
@@ -545,49 +545,6 @@ impl Dast {
         out
     }
 
-    /// The lists written as an extend alone of one thing by an index only
-    /// the run knows (`<list extend="$c[$i]"/>`), each with that attribute:
-    /// a list of what the index names now, as `<list>$c[$i]</list>` is
-    /// (LISTS-1.7). A `copy`, which holds what is named when it is made,
-    /// is none.
-    fn lists_by_index(&self) -> Vec<(NodeId, AttrId)> {
-        let elements = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
-        let mut out = Vec::new();
-        for n in elements().filter(|&n| self.is_in(n, LISTS)) {
-            let Some(a) = self.attr_peek(n, "extend") else {
-                continue;
-            };
-            let &[m] = self.attr_children(a) else {
-                continue;
-            };
-            if self.kind(m) != NodeKind::Macro
-                || self.extend_attr_count(n) != 1
-                || self.copy_kind(n).is_none_or(|k| k.unlinked())
-                || !self.children(n).iter().all(|&k| self.is_space(k))
-            {
-                continue;
-            }
-            let (&[name], Some(part)) = (self.macro_path(m), self.macro_parts(m).next()) else {
-                continue;
-            };
-            let mut indices = self.part_indices(part);
-            let (Some(index), None) = (indices.next(), indices.next()) else {
-                continue;
-            };
-            if !index.iter().any(|&k| self.kind(k) == NodeKind::Macro) {
-                continue;
-            }
-            let name = self.strings.get(name).trim();
-            let mut found = elements().filter(|&x| self.written_name(x) == Some(name));
-            if let (Some(x), None) = (found.next(), found.next())
-                && self.is_in(x, &["collect", "repeat", "repeatForSequence"])
-            {
-                out.push((n, a));
-            }
-        }
-        out
-    }
-
     /// What `<conditionalContent>` `n` shows, with what each of its cases
     /// that holds something holds, and that one's parent.
     /// `typed` where text in a case is an entry of a list's type.
@@ -653,18 +610,13 @@ impl Dast {
     /// which its parent joins as one written there. None where there is none.
     pub(crate) fn with_shown_items(&self) -> Option<Dast> {
         let (items, empty) = (self.shown_items(), self.empty_items());
-        let named = self.lists_by_index();
-        if items.is_empty() && empty.is_empty() && named.is_empty() || self.shown_lists().is_some()
-        {
+        if items.is_empty() && empty.is_empty() || self.shown_lists().is_some() {
             return None;
         }
         let mut made = self.clone();
         made.mark_document();
         for (parent, item) in empty {
             made.remove_child(parent, item);
-        }
-        for (n, a) in named {
-            made.attribute_as_children(n, a);
         }
         let mut b = DastWriter::resume(made);
         let list = b.intern("list");
