@@ -19,5 +19,6 @@ its control directions, vectors and points, by its points (ADR 0091): cells 899 
 a control vector or point by its side and point, or by the current core's indexing (ADR 0091): cells 477 · essential 29 · constant 21 · instrs 20 · components 9
 a list of its critical points is a list of points, as the current core's (CORE-REQUESTS row 192): cells 483 · essential 12 · constant 28 · instrs 33 · components 6
 both control vectors at a point have no list of their own: cells 449 · essential 8 · constant 25 · instrs 12 · components 5
+the settings of its controls read back, and how many vectors are given: cells 909 · essential 43 · constant 21 · instrs 34 · components 8
 all its control vectors, and points, are a list of points: cells 731 · essential 18 · constant 39 · instrs 70 · components 13
 the graph of an interpolated function: cells 703 · essential 8 · constant 71 · instrs 23 · components 7

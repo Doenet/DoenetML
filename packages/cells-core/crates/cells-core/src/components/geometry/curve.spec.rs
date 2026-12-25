@@ -247,6 +247,17 @@ spec! {
         diagnostics["cells-unsupported"]
     }
 
+    case "the settings of its controls read back, and how many vectors are given" {
+        doenet r#"<graph><curve through="(0,0) (1,2) (3,1)"><bezierControls name="b" alwaysVisible>
+                    <controlVectors name="one">(1,1)</controlVectors>
+                    <controlVectors name="two" direction="both">(1,1)<vector>(2,0)</vector></controlVectors></bezierControls></curve>
+                  <curve through="(0,0) (1,2)"><bezierControls name="e">(1,1) (2,0)</bezierControls></curve></graph>"#;
+        expect {
+            "b.alwaysVisible" = 1, "e.alwaysVisible" = 0,
+            "one.numItems" = 1, "one.numVectors" = 1, "two.numVectors" = 2,
+        }
+    }
+
     // ADR 0091, amended: every one, each point's two sides in turn.
     case "all its control vectors, and points, are a list of points" {
         doenet r#"<graph><curve name="c" through="(0,0) (1,2)"><bezierControls>(1,1) (2,0)</bezierControls></curve><curve name="f">x^2</curve></graph>

@@ -214,9 +214,24 @@ pub(crate) mod bezier_controls_tag {
         flags: [owned, owner_reads_hide],
         // Its controls drawn even when the curve is not selected: its
         // curve's `bezierControlsAlwaysVisible` (CORE-REQUESTS row 22).
+        // Read back where it is named (`named_in_owner`).
+        props {
+            alwaysVisible: by_planner { boolean },
+        }
         attributes { alwaysVisible: LiteralFlag }
         children: Math { entries: [ControlVectors] },
         owner: Curve,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its curve.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let always = Attrs::of(ctx.record()).alwaysVisible.flatten() == Some(true);
+        let mut wiring = ElemWiring::of(ComponentType::BezierControls);
+        wiring.set_planned(Planned {
+            alwaysVisible: Wire::constant(f64::from(always)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -242,6 +257,7 @@ pub(crate) mod control_vectors_tag {
             numItems: by_planner,
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
+        alternate_names { numVectors: numItems }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),
@@ -256,6 +272,11 @@ pub(crate) mod control_vectors_tag {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let a = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
+        // Those of its text, as its curve reads them, then its `<vector>`s.
+        let written = match a.children.as_deref() {
+            Some(nodes) => vectors_in(&ctx.math_tokens(nodes)?.0).len(),
+            None => 0,
+        };
         // `symmetric` unless it says, as its curve reads it.
         let direction = match a.direction {
             Some(OrRef::Ref(p)) => {
@@ -278,7 +299,7 @@ pub(crate) mod control_vectors_tag {
         wiring.set_planned(Planned {
             direction,
             pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
-            numItems: Wire::constant(a.vectors.len() as f64),
+            numItems: Wire::constant((written + a.vectors.len()) as f64),
         });
         Ok(wiring)
     }

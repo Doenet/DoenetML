@@ -543,10 +543,9 @@ impl ComponentType {
             | Point
             | Endpoint
             | EquilibriumPoint
-            | ConstrainToInterior
             | ConstrainToAngles
-            | AttractToAngles
-            | BezierControls => &[],
+            | AttractToAngles => &[],
+            BezierControls => &[("alwaysVisible", Is(Boolean))],
             ControlVectors => &[("direction", Is(Text)), ("pointNumber", Is(Number))],
             // parsons group
             Parsons => &[
@@ -1674,7 +1673,7 @@ impl ComponentType {
                 ("zOffset", Is(Number)),
                 ("zThreshold", Is(Number)),
             ],
-            ConstrainTo => &[("relativeToGraphScales", Is(Boolean))],
+            ConstrainTo | ConstrainToInterior => &[("relativeToGraphScales", Is(Boolean))],
             ConstrainToGrid => &[
                 ("dx", Is(Number)),
                 ("dy", Is(Number)),

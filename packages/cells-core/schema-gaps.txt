@@ -32,7 +32,6 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
-*.alwaysVisible                    #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.colorCorrectness                 #2866
@@ -47,7 +46,6 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 *.numComponents                    #2866
 *.numSubmittedResponses            #2866
 *.numValues                        #2866
-*.numVectors                       #2866
 *.outliers                         #2866
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
@@ -106,7 +104,6 @@ cobwebPolyline@vertices            #2866  accepted: inert on the current core, w
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-constrainToInterior.relativeToGraphScales #2866
 cobwebPolyline@verticesDraggable   #2866  waits on the bridge: it gates a cobweb's drag by draggable alone
 controlVectors@asList              #2866  accepted: a list setting that changes no curve on the current core
 controlVectors@maxNumber           #2866  accepted: a list setting that changes no curve on the current core

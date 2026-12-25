@@ -2484,8 +2484,10 @@ impl ComponentType {
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
                 | ComponentType::ConstrainTo
+                | ComponentType::ConstrainToInterior
                 | ComponentType::ConstrainToGrid
                 | ComponentType::ConstrainToGraph
+                | ComponentType::BezierControls
                 | ComponentType::ControlVectors
         )
     }
