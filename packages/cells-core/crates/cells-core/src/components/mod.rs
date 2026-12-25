@@ -1992,10 +1992,11 @@ impl ComponentType {
         self.def().flags.container
     }
 
-    /// A container never drawn (a `<setup>`): no component of the group,
-    /// iteration, pick or case that holds it (LISTS-2.4).
+    /// A container never drawn (a `<setup>`), or the response an answer
+    /// makes (in an iteration it records, #3715): no component of the
+    /// group, iteration, pick or case that holds it (LISTS-2.4).
     pub fn is_aside(self) -> bool {
-        self.container() && self.renders() == Renders::Never
+        (self.container() && self.renders() == Renders::Never) || self.plays(Role::Response)
     }
 
     /// Function, derivative and answer: planned as math cells.
