@@ -14,7 +14,7 @@ component! {
     /// fitting the points whose coordinates are numbers, as the current
     /// core fits it; with none, no line.
     tags: ["bestFitLine"],
-    flags: [copyable],
+    flags: [copyable, value_in_text],
     props {
         // Two points of the line, as a line's from its equation.
         x1: by_planner { rendered },

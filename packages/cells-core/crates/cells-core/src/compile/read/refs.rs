@@ -5359,10 +5359,13 @@ impl<'a> SourceReader<'a> {
                         }));
                     }
                     // A component with no value and no entries. A group of
-                    // one passes the index to it (NAMES-1.3).
+                    // one passes the index to it (NAMES-1.3), and a
+                    // collect or a repeat has items.
                     _ if {
                         let ty = self.outlined(cur_t).elems[e.index()].component_type;
-                        ty.default_sel().is_none() && !ty.plays(Role::Group)
+                        ty.default_sel().is_none()
+                            && !ty.plays(Role::Group)
+                            && ty.structure_kind().is_none()
                     } =>
                     {
                         return Err(Error::IndexSelectsNothing {

@@ -479,18 +479,15 @@ impl Outlining<'_> {
         ids.sort_unstable();
         ids.dedup();
         let tpl = &templates[t.index()];
+        let scope = tpl.elems[e.index()].name_scope;
+        let doc = elem_doc(self.dast, tpl, e);
         for id in ids {
-            let mut a = tpl.elems[e.index()].name_scope;
-            loop {
+            for (a, edge) in scopes_outward(self.dast, tpl, scope, doc) {
                 names
-                    .by_scope
+                    .table(edge)
                     .entry((t, a, id))
                     .and_modify(|o| *o = AMBIGUOUS)
                     .or_insert(e);
-                if a == ROOT_SCOPE {
-                    break;
-                }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
     }
@@ -527,20 +524,24 @@ impl Outlining<'_> {
         ids.sort_unstable();
         ids.dedup();
         let tpl = &templates[t.index()];
+        let scope = tpl.elems[e.index()].name_scope;
+        let doc = elem_doc(self.dast, tpl, e);
         for id in ids {
-            let mut a = tpl.elems[e.index()].name_scope;
-            while a != ROOT_SCOPE {
-                match names.by_scope.get(&(t, a, id)).copied() {
+            for (a, edge) in scopes_outward(self.dast, tpl, scope, doc) {
+                if a == ROOT_SCOPE {
+                    break;
+                }
+                let table = names.table(edge);
+                match table.get(&(t, a, id)).copied() {
                     None => {
-                        names.by_scope.insert((t, a, id), e);
+                        table.insert((t, a, id), e);
                         self.shown_names.insert((t, a, id));
                     }
                     Some(x) if x != e && self.shown_names.contains(&(t, a, id)) => {
-                        names.by_scope.insert((t, a, id), AMBIGUOUS);
+                        table.insert((t, a, id), AMBIGUOUS);
                     }
                     Some(_) => {}
                 }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
     }

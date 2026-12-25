@@ -98,8 +98,9 @@ component! {
         // iterate values, `x_0` the initial point's `x` and `x_k` vertex
         // `2 k - 1`'s `y`: each the missing value past its length.
         sequences: [correctVertices, iterateValues],
-        // As many iterate values as `numIterateValues` says.
-        sequence_live: [iterateValues: numIterateValues],
+        // As many iterate values as `numIterateValues` says, and a flag
+        // for each vertex graded.
+        sequence_live: [correctVertices: numGradedVertices, iterateValues: numIterateValues],
     }
     alternate_names {
         numVertices: numPoints,
@@ -388,7 +389,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             std::array::from_fn(|j| Wire::given(GivenId::ParamAt(param::INITIAL, j as u32), 0.0))
         }
     });
-    let mut correct: Vec<Wire> = Vec::with_capacity(cap);
+    // Whether each vertex after the first is correct, 0 past a live count;
+    // and each one's gate, for the flags shown.
+    let mut correct: Vec<Port> = Vec::with_capacity(cap);
+    let mut gates: Vec<Option<Port>> = Vec::with_capacity(cap);
     for (k, &[x, y]) in items.iter().enumerate().skip(1) {
         let [px, py] = items[k - 1];
         // Where vertex `k` belongs: under the one before on the graph, or
@@ -420,6 +424,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let shown = wiring.hidden(shown.clone());
             wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, shown, 1.0))
         });
+        gates.push(gate);
         if lock {
             // Always where it belongs; a drag is dropped, where the current
             // core's writes the original vertex, which then shows nowhere.
@@ -430,7 +435,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 };
                 Wire::computed(OpSpec::Shown, vec![a])
             }));
-            correct.push(shown.into());
+            correct.push(wiring.hidden(shown));
         } else {
             // Where the student placed it, from where a new vertex starts;
             // attracted when within the threshold of where it belongs.
@@ -462,7 +467,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
             let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
             let shown = wiring.hidden(shown);
-            correct.push(Wire::from(Source::vector(
+            correct.push(wiring.hidden(Source::vector(
                 VecOp::Reduce {
                     op: Reduction::Product,
                     n: 3,
@@ -474,12 +479,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_list(points);
     let v0 = items[0];
 
-    // Whether vertex `k + 1` is correct, entry `k`; 0 past the graded.
-    correct.push(Wire::constant(0.0));
-    wiring.set_sequence("correctVertices", correct);
-    let correct_ports = wiring.sequence_ports("correctVertices");
+    // Whether vertex `k + 1` is correct, entry `k`; missing past the
+    // graded.
+    let mut flags: Vec<Wire> = correct
+        .iter()
+        .zip(&gates)
+        .map(|(&c, gate)| match *gate {
+            Some(gate) => Wire::computed(OpSpec::Mul, vec![c, gate]),
+            None => Wire::own(c),
+        })
+        .collect();
+    flags.push(Wire::absent());
+    wiring.set_sequence("correctVertices", flags);
     let mut count: Option<Port> = None;
-    for chunk in correct_ports[..cap - 1].chunks(crate::limits::MAX_VEC_IN) {
+    for chunk in correct.chunks(crate::limits::MAX_VEC_IN) {
         let sum = wiring.hidden(Source::vector(
             VecOp::Reduce {
                 op: Reduction::Sum,
