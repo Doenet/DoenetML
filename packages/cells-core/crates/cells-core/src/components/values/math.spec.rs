@@ -124,7 +124,7 @@ spec! {
         expect { "n.expr" = "¬(1 = 1)", "a.expr" = "(1 = 1) and (x < 2)", "o.expr" = "(¬(1 = 1)) or x",
                  "c.expr" = "0 < 1 ≤ 5", "f.expr" = "1 ⟺ x", "s.expr" = "2 < 2 x", "b.value" = 1 }
         request { "i.expr" = "y" }
-        expect { "n.expr" = "¬(1 = y)", "c.expr" = "0 < y ≤ 5", "b.value" = 0 }
+        expect { "n.expr" = "¬(y = 1)", "c.expr" = "0 < y ≤ 5", "b.value" = 0 }
     }
 
     case "simplify and expand" {

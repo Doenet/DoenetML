@@ -25,4 +25,14 @@ spec! {
         request { "ti.value" = "rain" }
         expect { "a.value" = 0 }
     }
+
+    case "true or false is not blank, with no warning" {
+        doenet r#"<boolean name="b">true</boolean><booleanInput name="bi"><label>b</label></booleanInput><boolean name="be"/>
+                  <isBlank name="a">$b</isBlank><isBlank name="c">$bi</isBlank><isBlank name="d">$be</isBlank>
+                  <isBlank name="e"><boolean/></isBlank><isBlank name="f">$bi.value</isBlank><isBlank name="g">$a</isBlank>"#;
+        diagnostics[]
+        expect { "a.value" = 0, "c.value" = 0, "d.value" = 0, "e.value" = 0, "f.value" = 0, "g.value" = 0 }
+        request { "bi.value" = 1 }
+        expect { "a.value" = 0, "c.value" = 0 }
+    }
 }

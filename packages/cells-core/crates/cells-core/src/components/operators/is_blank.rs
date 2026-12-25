@@ -35,7 +35,7 @@ component! {
 }
 
 /// Its `value`: a text reference compared with the empty text (a `＿`
-/// text reads as empty), else `IsBlank` of the children held as math;
+/// text reads as empty); false for a boolean; else `IsBlank` of the children held as math;
 /// nothing at all is blank.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
@@ -52,6 +52,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }),
                 vec![text, empty],
             )
+        }
+        // True or false is never blank, a boolean input's or an empty
+        // `<boolean>`'s included, and is no number to hold as math.
+        ChildValue::Reference(p) if ctx.ref_kind(p) == Some(ValueKind::Boolean) => {
+            Wire::constant(0.0)
         }
         _ => match held_math(ctx, &mut wiring, &attrs.children)? {
             Some(held) => Wire::computed(OpSpec::Sym(SymKind::IsBlank), vec![held]),

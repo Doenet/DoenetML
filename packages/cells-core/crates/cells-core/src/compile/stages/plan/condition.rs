@@ -2522,8 +2522,16 @@ fn set_relation(w: &str) -> Option<(crate::sym::SetRel, bool)> {
 /// `cellN<plan>` leaf. Tokens are separated by spaces, which the engine
 /// reads as juxtaposition; `pi` goes back to its name so it stays exact.
 fn render_tokens(toks: &[Token]) -> String {
-    toks.iter()
-        .map(|t| match t {
+    let mut out = String::new();
+    for (i, t) in toks.iter().enumerate() {
+        // `<=`, `>=`, `!=` and `==` are one operator, which a space breaks.
+        let joined = matches!(t, Token::Eq)
+            && i > 0
+            && matches!(toks[i - 1], Token::Op('<' | '>' | '!') | Token::Eq);
+        if i > 0 && !joined {
+            out.push(' ');
+        }
+        out.push_str(&match t {
             Token::Num(v) if *v == std::f64::consts::PI => "pi".to_string(),
             Token::Num(v) => format!("{v}"),
             Token::Ident(s) => s.clone(),
@@ -2537,9 +2545,9 @@ fn render_tokens(toks: &[Token]) -> String {
             // Only a `<math>`'s own text holds one (ADR 0083), which no
             // condition reads.
             Token::Opaque(_) => "\u{ff3f}".into(),
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+        });
+    }
+    out
 }
 
 /// What an operand of `xor` is alone ([`CondParser::lone`]).

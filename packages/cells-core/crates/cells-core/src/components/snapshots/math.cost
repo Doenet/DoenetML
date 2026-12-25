@@ -9,6 +9,7 @@ a call over numbers is a number; a constant call or one over a symbol stays as w
 a call the engine reads with other arguments is the engine's: cells 14 · essential 1 · constant 9 · instrs 4 · components 6
 a call nothing reads is a warning, and the math a blank (DIAGNOSTICS-2.2): cells 13 · essential 1 · constant 12 · instrs 0 · components 7
 text that does not parse is a warning and a blank (DIAGNOSTICS-2.2); a missing operand is a blank, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
+a relation or a connective over references is held as written: cells 49 · essential 14 · constant 14 · instrs 21 · components 12
 simplify and expand: cells 12 · essential 1 · constant 7 · instrs 4 · components 5
 a tuple counts its entries: cells 16 · essential 0 · constant 16 · instrs 0 · components 4
 a text read as math in its own notation: cells 20 · essential 0 · constant 20 · instrs 0 · components 9
