@@ -143,17 +143,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     for name in written {
         ctx.warn_at_attribute(
             name,
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             &format!("{name} is ignored: the corners and center written place the rectangle"),
-            &[("attribute", name.to_string())],
+            &crate::diagnostics::ignored(name, "corners"),
         );
     }
     if vertices.len() > 2 {
         ctx.warn_at_attribute(
             "vertices",
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             "only the first two vertices are used: they are the rectangle's opposite corners",
-            &[("attribute", "vertices".to_string())],
+            &crate::diagnostics::past_the("vertices", 2),
         );
     }
     let center = super::in_plane(ctx, "center", attrs.center)?;

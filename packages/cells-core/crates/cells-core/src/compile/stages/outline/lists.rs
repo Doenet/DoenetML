@@ -1195,6 +1195,7 @@ impl Outlining<'_> {
                 return Err(Error::ListKindsMix {
                     tag: "list".into(),
                     kinds: "group, text".into(),
+                    args: Box::default(),
                 });
             }
         }

@@ -57,7 +57,7 @@ was blank where the current core's is 0.
    Its variables are list entries (`variables="q r"`,
    `variables="$v1 $v2"`, `variables="$list"`; `variable` an alias): a
    name as written, a reference the math it names, a name that is no
-   variable warned of (`cells-bad-variable`) and the default used.
+   variable warned of (`doenet-w0017`) and the default used.
    `numInputs` is its literal `numInputs`, else as many as its variables,
    at least one; `numOutputs` its literal `numOutputs`, else its tuple's
    entries. The variables not written are the current core's defaults

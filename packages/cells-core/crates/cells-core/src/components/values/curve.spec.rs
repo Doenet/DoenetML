@@ -72,7 +72,7 @@ spec! {
     case "a domain that is not one interval is an error at domain, and ignored" {
         doenet r#"<function name="f" domain="(-1,2) (0,3)">x</function>
                   <evaluate forceNumeric name="a" function="$f" input="5"/>"#;
-        diagnostics["cells-bad-domain"]
+        diagnostics["doenet-w0039"]
         expect { "f.domainMin" = f64::NEG_INFINITY, "a.value" = 5 }
     }
 
@@ -208,7 +208,7 @@ spec! {
     case "a variable that is no name is an error at variables, and the default used" {
         doenet r#"<function name="f" variables="sin(x)">x+1</function>
                   <evaluate name="a" function="$f" input="1"/>"#;
-        diagnostics["cells-bad-variable"]
+        diagnostics["doenet-w0017"]
         expect { "a.expr" = "2" }
     }
 
