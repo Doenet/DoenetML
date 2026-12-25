@@ -967,6 +967,76 @@ impl RequestEngine<'_> {
         self.cells.get(c.index()).copied().unwrap_or(f64::NAN)
     }
 
+    /// The entries `cell` is reached by, itself first, each its operator,
+    /// the cell of the value it is an entry of and its index: an entry of
+    /// an entry (`$t[1][2]`) reaches on to the value holding both, unless
+    /// the one between is itself asked or holds a value of its own.
+    fn entry_links(&self, mut cell: CellIdx) -> Vec<(SymKind, CellIdx, f64)> {
+        let mut links = Vec::new();
+        while let Some(ins) =
+            (self.program.producer_of(cell)).and_then(|p| self.program.instrs.get(p.index()))
+            && let Some(
+                kind @ (SymKind::Entry
+                | SymKind::EntryInside { .. }
+                | SymKind::CoordEntry
+                | SymKind::ListItem),
+            ) = self.sym_kind(ins.op)
+            && (links.is_empty()
+                || !self.pending.contains_key(&cell) && !self.program.holds.holds(cell, self.cells))
+        {
+            let mut inputs = ins.op.inputs(&self.program.operands);
+            let (Some(of), Some(k)) = (inputs.next(), inputs.next()) else {
+                break;
+            };
+            let k = self.cells.get(k.index()).copied().unwrap_or(f64::NAN);
+            links.push((kind, of, k));
+            cell = of;
+        }
+        links
+    }
+
+    /// The value the last of `links` ([`Self::entry_links`]) reads, with
+    /// the entry they reach replaced by `d`, and its cell: the value as the
+    /// writes before this one left it, so a point's two coordinates, each
+    /// an entry of one math, both land (#3444), however deep they are
+    /// (#4548). None where there is no such entry.
+    fn with_entry_at(
+        &mut self,
+        links: &[(SymKind, CellIdx, f64)],
+        d: f64,
+    ) -> Option<(CellIdx, f64)> {
+        let of = links.last()?.1;
+        let math = |x: f64| (!x.is_nan()).then(|| Handle::from_value(x));
+        let mut d = math(d)?;
+        let mut h = math(self.value_after(of))?;
+        let engine = &mut *self.sym.engine;
+        let mut held = Vec::with_capacity(links.len());
+        for (at, &(kind, _, k)) in links.iter().enumerate().rev() {
+            held.push((kind, k, h));
+            if at > 0 {
+                h = match kind {
+                    SymKind::ListItem => engine.list_item(h, k)?,
+                    _ => engine.entry(h, k)?,
+                };
+            }
+        }
+        for (kind, k, h) in held.into_iter().rev() {
+            let none = match kind {
+                SymKind::EntryInside { coordinate } => {
+                    engine.is_scalar_value(h) || coordinate && engine.is_a_matrix(h)
+                }
+                SymKind::CoordEntry => !engine.is_coordinates(h),
+                _ => false,
+            };
+            d = match kind {
+                _ if none => return None,
+                SymKind::ListItem => engine.with_list_item(h, k, d)?,
+                _ => engine.with_entry(h, k, d)?,
+            };
+        }
+        Some((of, d.to_value()))
+    }
+
     /// The symbolic operator of `op`, if it is one.
     fn sym_kind(&self, op: Op) -> Option<SymKind> {
         match op {
@@ -1518,6 +1588,42 @@ impl RequestEngine<'_> {
                                         }
                                     }
                                     None => {}
+                                }
+                            }
+                            true
+                        }
+                        _ => false,
+                    }
+                }
+                // A matrix input's grid (#4549): a desired matrix of its
+                // size writes each box whose entry changes; one of
+                // another size is refused.
+                Op::Sym(n_in, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::Grid =>
+                {
+                    let inputs = self.program.operands_at(start, n_in as usize);
+                    let [rows, cols, boxes @ ..] = inputs else {
+                        unreachable!("a grid reads its size first")
+                    };
+                    let [rows, cols] = [rows, cols].map(|c| self.cells[c.index()] as u32);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let want = (!d.is_nan())
+                        .then(|| {
+                            let h = Handle::from_value(d);
+                            self.sym.engine.matrix_entries(h, rows, cols)
+                        })
+                        .flatten();
+                    match want {
+                        Some(want) if want.len() == boxes.len() => {
+                            for (&w, &c) in want.iter().zip(boxes) {
+                                let now = self.cells[c.index()];
+                                let same = if now.is_nan() {
+                                    self.sym.engine.is_blank(w)
+                                } else {
+                                    self.sym.engine.equals_syntax(Handle::from_value(now), w)
+                                };
+                                if !same {
+                                    produced.write(c, w.to_value());
                                 }
                             }
                             true
@@ -2475,7 +2581,7 @@ impl RequestEngine<'_> {
                 // with that entry replaced, its head kept, to what it
                 // reads; dropped for an index that names no entry.
                 // An entry of a value read as a list's (ADR 0063) likewise.
-                Op::Sym(_, _, s, start)
+                Op::Sym(_, _, s, _)
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::Entry
@@ -2484,43 +2590,21 @@ impl RequestEngine<'_> {
                             | SymKind::ListItem
                     ) =>
                 {
-                    let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
-                    let inside = self.program.syms[s.index()].kind;
-                    let coordinate = inside == SymKind::EntryInside { coordinate: true };
-                    let inside = matches!(inside, SymKind::EntryInside { .. });
-                    let coords = self.program.syms[s.index()].kind == SymKind::CoordEntry;
-                    let inputs = self.program.operands_at(start, 2);
-                    // The value as the writes before this one left it: a
-                    // point's two coordinates, each an entry of one math,
-                    // both land (#3444).
-                    let (h, k) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let written = (!h.is_nan() && !d.is_nan())
-                        .then(|| {
-                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
-                            if as_list {
-                                self.sym.engine.with_list_item(h, k, d)
-                            } else if (inside && self.sym.engine.is_scalar_value(h))
-                                || (coordinate && self.sym.engine.is_a_matrix(h))
-                                || (coords && !self.sym.engine.is_coordinates(h))
-                            {
-                                None
-                            } else {
-                                self.sym.engine.with_entry(h, k, d)
-                            }
-                        })
-                        .flatten();
-                    match written {
-                        Some(w) => {
-                            let place = (inputs[0], k.to_bits());
+                    let links = self.entry_links(ins.out);
+                    match self.with_entry_at(&links, d) {
+                        Some((of, w)) => {
+                            // Its place in the value, by its indices.
+                            let at = (links.iter())
+                                .fold(0u64, |at, &(_, _, k)| at.rotate_left(7) ^ k.to_bits());
                             self.beside = self
                                 .entries_written
-                                .range((inputs[0], 0)..=(inputs[0], u64::MAX))
+                                .range((of, 0)..=(of, u64::MAX))
                                 .next()
                                 .is_some();
-                            self.extends = self.entries_written.insert(place)
-                                && self.write_index.contains_key(&inputs[0]);
-                            produced.write(inputs[0], w.to_value());
+                            self.extends = self.entries_written.insert((of, at))
+                                && self.write_index.contains_key(&of);
+                            produced.write(of, w);
                             true
                         }
                         None => false,

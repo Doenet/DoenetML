@@ -8,6 +8,19 @@
 use super::Outlining;
 use crate::compile::*;
 
+/// Whether `el` is a spreadsheet, whose places are its grid.
+fn is_sheet(el: &Elem) -> bool {
+    crate::components::containers::spreadsheet::placement::Sheet::of(el.component_type).is_some()
+}
+
+/// Whether `el` is a spreadsheet in a copy of what holds it (`<group
+/// copy="$g"/>`): its places are its own, unlinked from its original's
+/// (COPIES-1.1), as those of a `<spreadsheet copy="$s"/>` are. One in an
+/// extend shares its original's.
+fn copied_sheet(el: &Elem) -> bool {
+    el.cloned && el.copy.unlinked() && is_sheet(el)
+}
+
 /// Outlining, owned inputs: made for every element whose type declares
 /// them. Makes elements; plans nothing (ADR 0030).
 impl Outlining<'_> {
@@ -24,13 +37,7 @@ impl Outlining<'_> {
     /// nothing an extend settles. The rest wait for `add_inner_inputs`,
     /// which adds none twice.
     pub(super) fn add_sheet_grids(&mut self) {
-        self.add_inner_inputs_of(|el| {
-            el.extend.is_none()
-                && crate::components::containers::spreadsheet::placement::Sheet::of(
-                    el.component_type,
-                )
-                .is_some()
-        });
+        self.add_inner_inputs_of(|el| (el.extend.is_none() || copied_sheet(el)) && is_sheet(el));
     }
 
     /// Add the box of each pretzel's problem, before copies are made: the
@@ -53,8 +60,7 @@ impl Outlining<'_> {
                 let el = &self.outlined(t).elems[e.index()];
                 which(el)
                     && !el.component_type.inner().is_empty()
-                    && !el.cloned
-                    && el.node != NodeId::NONE
+                    && ((!el.cloned && el.node != NodeId::NONE) || copied_sheet(el))
                     // A linked extend that writes no element of its own is
                     // its referent again (a spreadsheet's extend shares its
                     // grid, ADR 0134): it makes none.
@@ -66,6 +72,22 @@ impl Outlining<'_> {
             .collect();
         for (t, e) in owners {
             let ty = self.outlined(t).elems[e.index()].component_type;
+            // What a copied spreadsheet was cloned from, and in which copy:
+            // one with no grid of its own, an extend, shares its source's,
+            // and so does its clone the clone of that source.
+            let original = match copied_sheet(&self.outlined(t).elems[e.index()]) {
+                false => None,
+                true => {
+                    let found = self.work.clones.of.get(&(t, e)).copied();
+                    let Some(((ft, fe), root)) = found else {
+                        continue;
+                    };
+                    let Some(grid) = self.grid_of(ft, fe) else {
+                        continue;
+                    };
+                    Some((ft, grid, root))
+                }
+            };
             for (k, inner) in ty.inner().iter().enumerate() {
                 let written = self
                     .rd()
@@ -86,8 +108,25 @@ impl Outlining<'_> {
                 // A repeat-like inner element (a spreadsheet's grid, ADR
                 // 0134) gets its item's body, as a matrix input's row does.
                 self.add_item_body(t, x);
+                // Its copy's plans read it where the original's read the
+                // original's grid.
+                if let Some((ft, grid, root)) = original {
+                    self.work.clones.of.insert((t, x), ((ft, grid), root));
+                    if let Some(map) = self.work.clones.maps.get_mut(&(t, root)) {
+                        map.elems.insert(grid, x);
+                    }
+                }
             }
         }
+    }
+
+    /// The grid outlining made in spreadsheet `e` of template `t`.
+    fn grid_of(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        use crate::components::containers::spreadsheet::placement::is_grid;
+        self.rd()
+            .elem_children(t, e)
+            .into_iter()
+            .find(|&x| is_grid(self.outlined(t).elems[x.index()].component_type))
     }
 
     /// Whether DAST element `n` has an element child, looking through the

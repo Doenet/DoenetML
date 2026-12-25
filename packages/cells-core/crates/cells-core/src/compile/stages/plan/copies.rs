@@ -572,7 +572,21 @@ impl<'a> Planning<'a> {
                     self.follow_dims
                         .push(super::FollowDims { at: (t, e), p, how });
                 }
-                wire(Source::coord(p, 0), Source::coord(p, 1))
+                let mut props = wire(Source::coord(p, 0), Source::coord(p, 1));
+                // None while what it names has none.
+                if self.rd.may_have_no_coords(&mut self.ar, t, p)
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let (Some(x), Some(y)) = (
+                        component_type.prop_index("x"),
+                        component_type.prop_index("y"),
+                    )
+                {
+                    let [x, y] = [x, y].map(Port::table);
+                    props.push(Source::computed(OpSpec::BlankTo, vec![x, y]));
+                    let either = Port::table(props.len() - 1);
+                    props[n] = Source::computed_k(OpSpec::BlankWith, either, 2.0);
+                }
+                props
             }
             Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
             // Its points are the list's, synthesized when built; its own
@@ -755,8 +769,12 @@ impl<'a> Planning<'a> {
                 .map(|a| self.rd.attr_text(a).unwrap_or_default())
         };
         let expand = written("expand").is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        let on =
+            |name: &str| written(name).is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
+        let (vectors, intervals) = (on("createVectors"), on("createIntervals"));
         let post =
-            crate::components::values::math::level_post(written("simplify").as_deref(), expand)?;
+            crate::components::values::math::level_post(written("simplify").as_deref(), expand)?
+                .with_shapes(vectors, intervals);
         Ok(wire(id, post))
     }
 
@@ -1740,7 +1758,7 @@ impl<'a> Planning<'a> {
                 }
             }
         }
-        // An extend of a math that writes `simplify` or `expand`: what its
+        // An extend of a math that writes how its content is read: what its
         // source holds, read its own way (REFERENCES-2.3), so a value
         // written to either is both's. Text that names something writes to
         // what it names, which both read already.
@@ -1758,6 +1776,18 @@ impl<'a> Planning<'a> {
                 })
         }) && self.echo_referent_type(t, e, referent) == Some(ty)
         {
+            // A tuple's state is its entries', which one with other settings
+            // may not hold alike: it is its source read as a math holding it
+            // reads it (`<math simplify>$m</math>`), which writes through.
+            if let Some(p) = extend
+                && matches!(ty.def().extend_value, Some(ExtendValue::Expr(_)))
+                && self.holds_a_tuple(ty, &wiring)
+                && !self.source_rereads(t, p)
+            {
+                let props = self.extended_expr(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].props = props;
+                return Ok(());
+            }
             for (id, port) in self.content_held(ty, &wiring) {
                 self.planned.shares.push(Share {
                     t,
@@ -1792,6 +1822,53 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// Whether `wiring`, a `<math>`'s, is of a tuple: a cell an entry, or
+    /// one expression where it makes a vector or an interval of it.
+    fn holds_a_tuple(&self, ty: ComponentType, wiring: &ElemWiring) -> bool {
+        let tuple =
+            |id| matches!(self.ar.arena.get(id), Expr::Shape(entries) if entries.len() >= 2);
+        ty.shape().sequence_position("entries").is_some()
+            && match ty.prop_index("value").map(Port::table) {
+                Some(value) => match wiring.source_of(value) {
+                    Some(&Source::Flow(Flow::MathValue(id))) => tuple(id),
+                    _ => !wiring.sequence_ports("entries").is_empty(),
+                },
+                None => false,
+            }
+    }
+
+    /// Whether what `extend` `p` of an element of template `t` names, or
+    /// what that is an extend of, writes how its content is read, or what
+    /// it is where blank: its value is then no longer its content.
+    fn source_rereads(&mut self, t: TemplateId, p: RefId) -> bool {
+        let (mut t, mut p) = (t, p);
+        for _ in 0..16 {
+            let (rt, re) = match self.extend_referent(t, p) {
+                Some(Referent::Here(re)) => (t, re),
+                Some(Referent::Path(_, rt, re)) => (rt, re),
+                None => return false,
+            };
+            let row = self.rd.referent_row(rt, re);
+            let d = self.rd.dast;
+            if row.node != NodeId::NONE
+                && d.attrs(row.node).any(|a| {
+                    let name = d.attr_name(a);
+                    rereads_content(name)
+                        || ["assumptions", "valueOnBlank"]
+                            .iter()
+                            .any(|n| n.eq_ignore_ascii_case(name))
+                })
+            {
+                return true;
+            }
+            let Some(next) = row.extend else {
+                return false;
+            };
+            (t, p) = (rt, next);
+        }
+        true
     }
 
     /// The ports of `wiring`, a `<math>`'s, that hold its text where the
@@ -2239,7 +2316,7 @@ pub(super) struct Inherited {
 /// Whether attribute `name` says how a math's content is read and leaves
 /// what it holds alone.
 fn rereads_content(name: &str) -> bool {
-    ["simplify", "expand"]
+    ["simplify", "expand", "createVectors", "createIntervals"]
         .iter()
         .any(|a| a.eq_ignore_ascii_case(name))
 }

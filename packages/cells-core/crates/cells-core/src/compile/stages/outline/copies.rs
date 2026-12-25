@@ -447,6 +447,7 @@ impl Outlining<'_> {
             self.settle_lists();
             return Ok(());
         }
+        self.wait_for_cells(rt, r)?;
         Reader::new(self.dast, &self.settled).referent_type(
             &self.ar,
             self.boxes.visible(&self.tables),
@@ -478,6 +479,40 @@ impl Outlining<'_> {
             if el.node == NodeId::NONE {
                 el.cloned = false;
             }
+        }
+        Ok(())
+    }
+
+    /// Make the clones of each cell in component `r` of template `t`, or in
+    /// the whole template for its root scope, which is about to be copied: one of a spreadsheet's cell by its address
+    /// waits for the grids, and so does the copy, which has made nothing
+    /// yet.
+    fn wait_for_cells(&mut self, t: TemplateId, r: ElemId) -> Result<()> {
+        if self.grids_made {
+            return Ok(());
+        }
+        let below = |b: &Self, x: ElemId| -> Vec<ElemId> {
+            let elem = |c: &Child| match c {
+                Child::Elem(k) => Some(*k),
+                _ => None,
+            };
+            let held = b.outlined(t);
+            let children = match x {
+                ROOT_SCOPE => &held.children,
+                x => &held.elems[x.index()].children,
+            };
+            children.iter().filter_map(elem).collect()
+        };
+        let mut todo = below(self, r);
+        while let Some(x) = todo.pop() {
+            let el = &self.outlined(t).elems[x.index()];
+            if el.clones_pending && el.component_type.tag() == "cell" {
+                self.expand_container_copy(t, x)?;
+                if self.grid_copies.contains(&(t, x)) {
+                    return Err(Error::NoGridYet(self.rd().elem_label(t, x)));
+                }
+            }
+            todo.extend(below(self, x));
         }
         Ok(())
     }
@@ -3282,7 +3317,12 @@ impl Outlining<'_> {
                 Err(Error::AwaitsClones { template, elem }) => {
                     // What the attempt planned is planned again.
                     self.ar.truncate_refs(n);
-                    self.expand_container_copy(TemplateId::new(template), ElemId::new(elem))?;
+                    let (t, e) = (TemplateId::new(template), ElemId::new(elem));
+                    self.expand_container_copy(t, e)?;
+                    // It waits for the grids, and so does what reads it.
+                    if !self.grids_made && self.grid_copies.contains(&(t, e)) {
+                        return Err(Error::NoGridYet(self.rd().elem_label(t, e)));
+                    }
                 }
                 r => return r,
             }

@@ -2089,7 +2089,7 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
     cells:
-        ref: "#3212, #3949, #4597, #4747, #4748"
+        ref: "#3212, #3949, #4597, #4747"
         reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and the info at an index a reader enters is decided at compile and kept, doenet-i0054"
         fails:
             - 'after the load: v shows'

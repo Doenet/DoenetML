@@ -542,3 +542,30 @@ fn lists_that_double_are_refused_where_they_are_too_long() {
     source += r#"<p name="q">ok</p>"#;
     shows(&source, "ok");
 }
+
+/// What reads a cell that waits for its spreadsheet's grid waits too: it
+/// asked for the cell's children for ever.
+#[test]
+fn a_reader_of_a_cell_that_waits_for_its_grid_waits_too() {
+    let sheet = r#"<spreadsheet name="v"><row><cell>1</cell><cell>2</cell></row></spreadsheet>"#;
+    shows(
+        &format!(
+            r#"<p name="q">$g.text</p><group>$f</group><cell name="f" extend="$e"/>
+               <cell name="g" extend="$f"/><cell extend="$v.cellB1" name="e"/>{sheet}"#
+        ),
+        "2",
+    );
+    // So does a copy of a group that holds one.
+    shows(
+        &format!(
+            r#"<group name="h"><cell name="k" extend="$v.cellB1"/><cell name="l" extend="$k"/></group>
+               <group copy="$h" name="h2"/>{sheet}<p name="q">$h2.l.text</p>"#
+        ),
+        "2",
+    );
+    // The cell of a spreadsheet that holds it is an error, not a wait.
+    shows(
+        r#"<spreadsheet name="v">$e</spreadsheet><cell extend="$v.cellB1" name="e"/><p name="q">ok</p>"#,
+        "ok",
+    );
+}

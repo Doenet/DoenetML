@@ -886,12 +886,6 @@ expect:
         - { ref: "$s.pointsInRows[1][1]", value: "(1,2)" }
         - { ref: "$s.pointsInColumns[1][2]", value: "(3,4)" }
         - { ref: "$s.pointsInColumn1[2]", value: "(3,4)" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a cell that is no point is a point with no coordinates, which shows as `( ＿, ＿ )`, not `＿`"
-        fails:
-            - "after the load: shows"
 ```
 
 ### spreadsheet.prefill-reference: a cell's `prefill` may be a reference, and the cell holds its text

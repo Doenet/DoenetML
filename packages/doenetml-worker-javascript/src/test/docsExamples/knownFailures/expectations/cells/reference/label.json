@@ -1,7 +1,0 @@
-{
-    "reference/label.mdx#5ddd6f3498": {
-        "ref": "#3993",
-        "reason": "the button's label is sent with labelHasLatex false, so its math shows as LaTeX source",
-        "fails": ["after the load: shows"]
-    }
-}

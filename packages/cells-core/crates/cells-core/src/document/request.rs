@@ -70,7 +70,36 @@ impl Document {
         // A student's change of an input is the input acting (ADR 0094):
         // what waits on it (`triggerWith`) is pressed after the tick.
         let acted = self.inputs_changed(requests);
-        self.tick_and_follow(requests, groups, true, &acted)
+        let stuck = |g: &Vec<PointRequest>| matches!(g[..], [p] if self.is_symbol_center(&p));
+        if !groups.iter().any(stuck) {
+            return self.tick_and_follow(requests, groups, true, &acted);
+        }
+        let (stay, groups): (Vec<_>, Vec<_>) = groups.iter().cloned().partition(stuck);
+        let mut out = self.tick_and_follow(requests, &groups, true, &acted);
+        out.dropped.extend(stay.iter().flatten().map(|p| Request {
+            cell: p.cells[0],
+            value: p.values[0],
+        }));
+        out
+    }
+
+    /// Whether `p` asks for the center of a circle that is a symbol, no
+    /// number: the whole circle, which then stays where it was
+    /// (INTERACTION-1.4, #4062). A point alone takes the number.
+    fn is_symbol_center(&self, p: &PointRequest) -> bool {
+        let symbol = |c: CellIdx| {
+            (self.cells.get(c.index()))
+                .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
+        };
+        p.cells.iter().any(|&c| symbol(c))
+            && CompIdx::below(self.components.component_type.len()).any(|c| {
+                let ty = self.components.component_type[c.index()];
+                ty.def().flags.center_in_numbers
+                    && ["cx", "cy"].iter().zip(p.cells).all(|(name, cell)| {
+                        self.prop_cells(c, name)
+                            .is_some_and(|cells| cells.first() == Some(&cell))
+                    })
+            })
     }
 
     /// A tick on any cell, without the check that it is an input's.

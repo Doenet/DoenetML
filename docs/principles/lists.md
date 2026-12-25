@@ -5010,18 +5010,12 @@ expectedFailures:
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
     cells:
-        ref: "#4180, #1965, #4624"
-        reason: "a blank equals a blank in an indexOf; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
+        ref: "#1965"
+        reason: "a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
-            - 'after the load: no info at "<tally categories=\"x $e\">x $e x</tally>"'
-            - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"x $e\">x $e x</tally>"'
-            - 'after step 1 (reload): no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after step 1 (reload): unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
 ```
 
@@ -5080,16 +5074,6 @@ expectedFailures:
             - 'after step 1 (reload): ps shows'
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
-    cells:
-        ref: "#4342, #4624"
-        reason: "NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
-        fails:
-            - 'after the load: pi shows'
-            - 'after the load: pt shows'
-            - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
-            - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): pt shows'
-            - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
 ```
 
 ```yaml case
@@ -5643,13 +5627,12 @@ expect:
         - { level: warning, marks: '<list type="point" name="pl">( $x 2</list>', code: doenet-i0058 }
 expectedFailures:
     cells:
-        ref: "#3445, #4389"
-        reason: 'unsupported: a <list type="vector">; a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
+        ref: "#4389"
+        reason: 'a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"vector\" name=\"vl\">⟨$x, 2⟩ ⟨3, $x⟩</list>"'
 ```
 
 ```yaml case
