@@ -1361,7 +1361,8 @@ impl<'a> SourceReader<'a> {
                 item_type: item,
             });
         }
-        if written_list && ty.default_prop().is_none() && ty.value_sel().is_none() {
+        if written_list {
+            let no_value = ty.default_prop().is_none() && ty.value_sel().is_none();
             let item = el.children.iter().find_map(|c| match *c {
                 Child::Elem(k) => self.elem_not_a_value(rt, k, 0).or_else(|| {
                     // Content that shows a text (a `<label>`) is no item
@@ -1369,7 +1370,8 @@ impl<'a> SourceReader<'a> {
                     let ty = self.outlined(rt).elems[k.index()].component_type;
                     ty.typing()
                         .is_some_and(|ty| {
-                            ty.kind == crate::components::types::TypeKind::Content
+                            no_value
+                                && ty.kind == crate::components::types::TypeKind::Content
                                 && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
                         })
                         .then(|| "content".to_string())
@@ -1431,7 +1433,15 @@ impl<'a> SourceReader<'a> {
     fn elem_not_a_value(&self, t: TemplateId, e: ElemId, depth: usize) -> Option<String> {
         let el = &self.outlined(t).elems[e.index()];
         let ty = el.component_type;
-        if depth > 8 || ty.plays(Role::Refused) || ty.default_prop().is_some() {
+        if depth > 8 || ty.plays(Role::Refused) {
+            return None;
+        }
+        // A function and an interval read as one where a value does, and
+        // are no argument (LISTS-1.7, #4655).
+        if ty.plays(Role::Function) || ty.tag() == "interval" {
+            return Some(ty.tag().into());
+        }
+        if ty.default_prop().is_some() {
             return None;
         }
         if crate::components::values::boolean::valueless_in_math(ty) {

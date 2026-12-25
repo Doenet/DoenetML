@@ -541,6 +541,11 @@ impl<'a> Planning<'a> {
         };
         let def = self.rd.choice(cid);
         let one = match def.reactive {
+            // Named through its interface, its reader says what it is while
+            // no case is shown (`PlanCtx::list_shown`).
+            true if matches!(plan.steps.last(), Some(Step::Iface(..))) => {
+                self.rd.one_component_each_case(cid)
+            }
             true => self.rd.one_component_cases(cid),
             false => def.num_to_select == Some(1),
         };
@@ -630,6 +635,31 @@ impl<'a> Planning<'a> {
             return self.ar.push_ref(plan);
         }
         p
+    }
+
+    /// The list the conditional reference `p` of template `t` names bare
+    /// shows, read through its interface, whether or not a case always is:
+    /// each case holds one list, all of a length.
+    pub(super) fn list_shown(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        if !self.rd.choice(cid).reactive
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !matches!(plan.steps.last(), Some(&Step::Elem(_)))
+        {
+            return None;
+        }
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        let q = self.ar.push_ref(plan);
+        matches!(
+            self.choice_entries(t, q, &mut Vec::new(), false),
+            ChoiceItem::Entries(_)
+        )
+        .then_some(q)
     }
 
     /// Whether reference `p` of template `t` is past the end of what every
