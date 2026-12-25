@@ -61,8 +61,12 @@ pub(crate) mod repeat_for_sequence {
         props {
             // Its attributes and what they make, not properties (LISTS-2.3).
             from: attr(1.0) { unnamed },
-            to: attr(NO_VALUE) { unnamed },
+            to: attr_or(tenth) { unnamed },
             step: attr(1.0) { unnamed },
+            // With no `to` and no `length`, ten values, as a `<sequence>`
+            // has (`repeatForSequence.sequence`, #3793).
+            nineSteps: computed(OpSpec::Mul, [step, (9.0)]) { unnamed },
+            tenth: computed(OpSpec::Add, [from, nineSteps]) { unnamed },
             maxNumber: attr(f64::INFINITY) { unnamed },
             span: computed(OpSpec::Sub, [to, from]) { unnamed },
             spanSteps: computed(OpSpec::Div, [span, step]) { unnamed },

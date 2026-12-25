@@ -1484,10 +1484,22 @@ impl<'a> Planning<'a> {
         // A clone (one a module's attribute gives content, ADR 0117) writes
         // nothing in the source.
         let written = el != NodeId::NONE;
+        // An extend of an input is the input again, and shares what it
+        // holds: what would start it from another value does nothing, as
+        // in the current core (REFERENCES-1.9).
+        let starts = if self.rd.own_row(t, e).copy == CopyKind::Extend
+            && self.rd.own_row(t, e).component_type.is_input()
+            && extend.is_some_and(|p| self.extend_referent(t, p).is_some())
+        {
+            INPUT_STARTS
+        } else {
+            &[]
+        };
         let own_attrs: Vec<String> = if written {
             d.attrs(el)
                 .map(|a| d.attr_name(a).to_string())
                 .filter(|n| n != "name" && !crate::dast::is_extend_attr(n))
+                .filter(|n| !starts.iter().any(|s| s.eq_ignore_ascii_case(n)))
                 .collect()
         } else {
             Vec::new()
@@ -1659,7 +1671,10 @@ impl<'a> Planning<'a> {
                 return Ok(());
             }
         }
-        let record = self.parsed.record(t, e)?;
+        let mut record = self.parsed.record(t, e)?;
+        if !starts.is_empty() {
+            record = record.without(ty, starts);
+        }
         let (record, referent, inherited) = match extend {
             Some(p) => {
                 let r = self.extend_referent(t, p).ok_or_else(|| {
@@ -2343,6 +2358,15 @@ pub(super) struct Inherited {
     /// extend's ([`record::Record::rebase`]).
     lost: record::Lost,
 }
+
+/// The attributes that say what an input starts from.
+const INPUT_STARTS: &[&str] = &[
+    "bindValueTo",
+    "initialValue",
+    "prefill",
+    "prefillLatex",
+    "preselectChoice",
+];
 
 /// The copy rules of `plan_with_extend`, against the test-only
 /// components: a bare copy aliases its referent; a copy with

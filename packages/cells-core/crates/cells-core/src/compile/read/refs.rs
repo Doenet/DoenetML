@@ -7311,10 +7311,21 @@ impl<'a> SourceReader<'a> {
                         // the repeat (a `<math>`'s, when parsing) finds it
                         // too.
                         let is_index = self.outlined(tt).elems[e.index()].is_iteration_index();
-                        if is_index {
+                        // Its value, where the sequence counts by ones: the
+                        // position too, moved (#4470).
+                        let from = match is_index || neg {
+                            true => None,
+                            false => self.counts_from(tt, e),
+                        };
+                        if is_index || from.is_some() {
                             terms.push(IndexTerm::Iter(hops));
                         }
-                        is_index
+                        if let Some(from) = from
+                            && from != 1
+                        {
+                            terms.push(IndexTerm::Const(from - 1));
+                        }
+                        is_index || from.is_some()
                     };
                     // An iteration's position subtracted is unsupported.
                     if index_name && neg {

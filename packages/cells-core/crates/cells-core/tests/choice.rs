@@ -930,6 +930,18 @@ fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_ca
     );
 }
 
+/// One whose every condition is written false gives a function no input: too
+/// few are a warning (DIAGNOSTICS-2.1, #4581), and the others are enough.
+#[test]
+fn a_conditional_that_never_shows_gives_a_function_no_input() {
+    let doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function><function name="g">x+1</function></setup><conditionalContent name="n"><case condition="false"><list>1 2</list></case></conditionalContent><p name="p">$$f($n, 4);$$g($n, 4);$$f(1, $n, 4)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿;5;5");
+    assert_eq!(told(&doc), ["doenet-w0249"]);
+}
+
 /// So it is of texts, in an iteration, and in a copy of a module, where a
 /// repeat a name stands for in a case is read too.
 #[test]
@@ -3884,4 +3896,34 @@ fn a_tag_made_from_an_answer_and_an_award_that_reads_its_extend() {
     )
     .unwrap();
     assert_eq!(text(&doc, "q"), "\u{ff3f}|\u{ff3f}");
+}
+
+/// A tag made from a component of another type, and what names that tag in
+/// turn, is refused at the tag alone: a reference to it pairs the two types'
+/// props.
+#[test]
+fn a_reference_to_a_tag_made_from_another_type_loads() {
+    for (x, y) in [
+        (
+            r#"<label name="x">a</label>"#,
+            r#"<graph name="y" extend="$x"/>"#,
+        ),
+        (
+            r#"<repeatForSequence name="x" length="2" valueName="v">$v</repeatForSequence>"#,
+            r#"<split name="y" extend="$x"/>"#,
+        ),
+        (
+            r#"<selectFromSequence name="x" length="3"/>"#,
+            r#"<answer name="y" copy="$x"/>"#,
+        ),
+    ] {
+        let doc = load(&format!(r#"{x}{y}<p name="q">a $y</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            "{y}"
+        );
+        assert_eq!(text(&doc, "q"), "a \u{ff3f}", "{y}");
+    }
 }
