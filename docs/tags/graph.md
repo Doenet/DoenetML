@@ -547,14 +547,6 @@ steps:
       expect:
           renders:
               free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
-expectedFailures:
-    cells:
-        ref: "#4067"
-        reason: "the extend is sent fixAxes false and $g2.fixAxes is 0, though the pan is refused"
-        fails:
-            - "after the load: renders g2: navigable"
-            - "after the load: renders g2: navigationBar"
-            - "after the load: $g2.fixAxes is"
 ```
 
 ```yaml case
@@ -577,16 +569,6 @@ steps:
       expect:
           renders:
               free: { xMin: 0, xMax: 4, yMin: 0, yMax: 4 }
-expectedFailures:
-    cells:
-        ref: "#4067"
-        reason: "the copy has no fixAxes, and the pan moves it"
-        fails:
-            - "after the load: renders g3: navigable"
-            - "after step 1 (navigate): renders g3: xMin"
-            - "after step 1 (navigate): renders g3: xMax"
-            - "after step 1 (navigate): renders g3: yMin"
-            - "after step 1 (navigate): renders g3: yMax"
 ```
 
 ```yaml case
@@ -1346,13 +1328,6 @@ doenetML: <graph name="g" grid="1,2"/>
 expect:
     renders:
         g: { grid: [1, 2] }
-expectedFailures:
-    cells:
-        ref: "#4069"
-        reason: "the grid is split at spaces only: no grid, with a warning"
-        fails:
-            - "after the load: renders g: grid"
-            - 'after the load: unexpected error doenet-w0119 at "grid=\"1,2\""'
 ```
 
 ```yaml case
@@ -1541,14 +1516,9 @@ steps:
     - { do: typeText, name: t, value: "none", expect: { renders: { h: { grid: none } } } }
 expectedFailures:
     cells:
-        ref: "#4069"
-        reason: "a grid with a comma is not read"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info is decided at compile, so it is there while the text gives a grid too"
         fails:
-            - "after the load: renders k: grid"
-            - 'after the load: unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
-            - 'after step 1 (setBoolean): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
-            - 'after step 2 (typeText): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
-            - 'after step 3 (typeText): unexpected error doenet-w0119 at "grid=\"pi / 2, 1\""'
             - 'after the load: unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 1 (setBoolean): unexpected info cells-setting-default at "grid=\"$t\""'
             - 'after step 2 (typeText): unexpected info cells-setting-default at "grid=\"$t\""'
@@ -3080,18 +3050,6 @@ steps:
     - { do: typeMath, name: bd, value: "(-8,-7)", expect: { renders: { d: { anchor: [6, 7] } } } }
     - { do: typeMath, name: a, value: "(1,2)", expect: { renders: { m: { anchor: [1, 2] } } } }
     - { do: typeText, name: pos, value: top, expect: { renders: { m: { positionFromAnchor: top } } } }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "an input bound to an m's, an me's or an md's positionFromAnchor doesn't write it: an echo takes no write"
-        fails:
-            - 'after step 2 (typeText): renders m2: positionFromAnchor'
-            - 'after step 4 (typeText): renders e: positionFromAnchor'
-            - 'after step 6 (typeText): renders d: positionFromAnchor'
-            - 'after step 9 (typeText): renders m2: positionFromAnchor'
-            - 'after step 11 (typeText): renders e: positionFromAnchor'
-            - 'after step 13 (typeText): renders d: positionFromAnchor'
-            - 'after step 19 (typeText): renders m2: positionFromAnchor'
 ```
 
 ```yaml case
@@ -3377,14 +3335,11 @@ steps:
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
 expectedFailures:
     cells:
-        ref: "#4238, #4237, #4665, #4666"
-        reason: "a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the math, and fixLocation doesn't refuse a bound anchor; a drag writes back only the x of an anchor from an input; a math has no draggable property (an error at the reference, and the bound input is false)"
+        ref: "#4237"
+        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - "after step 6 (typeText): renders item2: positionFromAnchor"
-            - "after step 9 (drag): renders item1: anchor"
-            - "after step 10 (drag): renders item2: anchor"
-            - "after step 22 (typeText): renders item2: positionFromAnchor"
-            - "after step 28 (typeText): renders item2: positionFromAnchor"
+            - 'after step 9 (drag): renders item1: anchor'
+            - 'after step 10 (drag): renders item2: anchor'
 ```
 
 ```yaml case
@@ -3440,14 +3395,11 @@ steps:
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
 expectedFailures:
     cells:
-        ref: "#3508, #4238, #4237, #4665"
-        reason: "a number has no anchor or draggable property (an error at each reference, and the bound inputs are empty or false); a positionFromAnchor from an input is read as center; draggable, fixed and fixLocation from inputs don't hold the number; a drag writes back only the x of an anchor from an input"
+        ref: "#4237"
+        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - 'after step 6 (typeText): renders item2: positionFromAnchor'
             - 'after step 9 (drag): renders item1: anchor'
             - 'after step 10 (drag): renders item2: anchor'
-            - 'after step 22 (typeText): renders item2: positionFromAnchor'
-            - 'after step 28 (typeText): renders item2: positionFromAnchor'
 ```
 
 ```yaml case

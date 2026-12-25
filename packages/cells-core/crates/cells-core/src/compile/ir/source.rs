@@ -434,10 +434,18 @@ pub(crate) struct HoldBy {
 /// alone).
 pub(crate) const SPARES_PAST_TABLE: u16 = u16::MAX;
 
+/// In a [`HoldBy`]'s spares with [`SPARES_PAST_TABLE`]: this and a port's
+/// number, one past the table the flag holds after all (where a value is
+/// from its anchor, kept as an echo).
+pub(crate) const HOLDS_PAST_TABLE: u16 = 1 << 15;
+
 /// Whether a flag whose spares are `spares` spares port `pi` of an element
 /// whose table has `n_table` ports.
 pub(crate) fn spared(spares: &[u16], n_table: usize, pi: usize) -> bool {
-    spares.contains(&(pi as u16)) || (pi >= n_table && spares.contains(&SPARES_PAST_TABLE))
+    spares.contains(&(pi as u16))
+        || (pi >= n_table
+            && spares.contains(&SPARES_PAST_TABLE)
+            && !spares.contains(&(HOLDS_PAST_TABLE | pi as u16)))
 }
 
 /// What a hold reads.

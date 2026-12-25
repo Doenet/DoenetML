@@ -32,9 +32,21 @@ spec! {
     }
 
     case "without a match or a replacement, the math as it is" {
-        doenet r#"<substitute name="s" match="x">x+1</substitute>
+        doenet r#"<substitute name="s" match="x" simplify>x+1+1</substitute>
                   <substitute name="t" type="text" replacement="y">x+1</substitute>"#;
-        expect { "s.expr" = "x + 1", "t.value" = "x+1" }
+        expect { "s.expr" = "x + 1 + 1", "t.value" = "x+1" }
+    }
+
+    // An empty input's blank is a replacement (VALUES-2.3), at load as after
+    // an entry is taken back.
+    case "a blank replacement takes the match's place" {
+        doenet r#"<mathInput name="mi"/><substitute name="s" match="c" replacement="$mi">a+b=c</substitute>
+                  <text name="t">$s</text>"#;
+        expect { "t.value" = "a + b = ＿" }
+        request { "mi.expr" = "d" }
+        expect { "t.value" = "a + b = d" }
+        request { "mi.expr" = "" }
+        expect { "t.value" = "a + b = ＿" }
     }
 
     case "a request writes the math back" {
