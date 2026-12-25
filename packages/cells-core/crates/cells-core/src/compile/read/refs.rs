@@ -1740,6 +1740,20 @@ impl<'a> SourceReader<'a> {
                     .is_some_and(|&name| d.strings.get(name).trim() == "xs")
     }
 
+    /// Whether reference `p` of template `t` names, as a list, coordinates
+    /// (`names_coordinates`) of a point whose tuple the source doesn't
+    /// write, so what counts them may be a value.
+    pub(in crate::compile) fn names_live_coordinates(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_coordinates(ar, p)
+            && !(self.static_target(ar, t, p))
+                .is_some_and(|(rt, e)| self.written_dims(rt, e).is_some())
+    }
+
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
     /// one of its own or a reference to one, or is another's extension that
