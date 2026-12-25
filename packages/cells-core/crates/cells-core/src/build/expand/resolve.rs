@@ -222,6 +222,13 @@ impl<'c> Builder<'c> {
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
                         let ri = self.comp_repeat[c.index()];
+                        // A repeat in error, reached through a pick, has no
+                        // iterations.
+                        if ri.is_none()
+                            && self.components.component_type[c.index()].plays(Role::Refused)
+                        {
+                            return Ok(Resolved::Missing);
+                        }
                         assert!(!ri.is_none(), "planning made an iteration step of a repeat");
                         let r = &self.repeats[ri.index()];
                         r.iter_scopes

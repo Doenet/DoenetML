@@ -124,25 +124,61 @@ pub(crate) const KIND_MATH: u128 = 2;
 /// text-reading operator ([`SymKind::Join`](super::SymKind::Join),
 /// [`SymKind::Order`](super::SymKind::Order)) is told of its inputs when
 /// it is bound, since a cell's value does not say what it is.
+///
+/// A mask holds [`KINDS_IN_MASK`] of them: an operator of more is told of
+/// them by [`Engine::keep_kinds`](crate::sym::Engine::keep_kinds), and
+/// reads them back as [`Kinds`].
 pub(crate) fn kinds_of(types: impl Iterator<Item = ValueType>) -> u128 {
     types.enumerate().fold(0, |mask, (i, ty)| {
-        let k = match ty {
-            // No bits, so any count of numbers is told.
-            ValueType::Number => return mask,
-            ValueType::Text => KIND_TEXT,
-            ValueType::Math => KIND_MATH,
-        };
-        debug_assert!(i < 64, "a mask of the kinds of 64 inputs");
-        mask | (k << (2 * i))
+        debug_assert!(i < KINDS_IN_MASK, "more kinds than a mask holds");
+        mask | (kind_of(ty) << (2 * i))
     })
+}
+
+fn kind_of(ty: ValueType) -> u128 {
+    match ty {
+        ValueType::Number => KIND_NUMBER,
+        ValueType::Text => KIND_TEXT,
+        ValueType::Math => KIND_MATH,
+    }
 }
 
 /// The kind of input `i` in mask `kinds`.
 pub(crate) fn kind_at(kinds: u128, i: usize) -> u128 {
-    if i < 64 {
-        (kinds >> (2 * i)) & 3
-    } else {
-        KIND_NUMBER
+    (kinds >> (2 * i)) & 3
+}
+
+/// How many inputs' kinds one mask holds.
+pub(crate) const KINDS_IN_MASK: usize = 64;
+
+/// What each input of an operator holds, of however many it reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Kinds {
+    /// Those a mask holds.
+    Mask(u128),
+    /// Those of more, by masks.
+    Masks(std::sync::Arc<[u128]>),
+}
+
+impl Kinds {
+    /// Those of cells of `types`, in order.
+    pub(crate) fn of(types: impl Iterator<Item = ValueType>) -> Self {
+        let mut masks = Vec::new();
+        for (i, ty) in types.enumerate() {
+            if i % KINDS_IN_MASK == 0 {
+                masks.push(0);
+            }
+            masks[i / KINDS_IN_MASK] |= kind_of(ty) << (2 * (i % KINDS_IN_MASK));
+        }
+        Kinds::Masks(masks.into())
+    }
+
+    /// The kind of input `i`.
+    pub(crate) fn at(&self, i: usize) -> u128 {
+        match self {
+            Kinds::Mask(kinds) => kind_at(*kinds, i),
+            Kinds::Masks(masks) => kind_at(masks[i / KINDS_IN_MASK], i % KINDS_IN_MASK),
+        }
     }
 }
 

@@ -29,6 +29,9 @@ pub struct Engine {
     eq: EqOptions,
     /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
     odes: super::ode::Cache,
+    /// What the inputs of each operator of more than a kinds mask holds
+    /// hold, each once ([`Engine::keep_kinds`]).
+    wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
 }
@@ -80,6 +83,7 @@ impl Clone for Engine {
             parser: parser(),
             eq: self.eq.clone(),
             odes: self.odes.clone(),
+            wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
         }
     }
@@ -335,10 +339,35 @@ impl Engine {
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
+            wide_kinds: Vec::new(),
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
             },
+        }
+    }
+
+    /// Keep what the inputs of an operator hold, `types`, of more of them
+    /// than a kinds mask holds: what [`Engine::kinds`] finds them by.
+    pub(crate) fn keep_kinds(
+        &mut self,
+        types: impl Iterator<Item = crate::program::ValueType>,
+    ) -> u128 {
+        let kinds = crate::program::texts::Kinds::of(types);
+        let at = self.wide_kinds.iter().position(|k| *k == kinds);
+        at.unwrap_or_else(|| {
+            self.wide_kinds.push(kinds);
+            self.wide_kinds.len() - 1
+        }) as u128
+    }
+
+    /// What each of the `n` inputs of an operator told `kinds` holds.
+    pub(crate) fn kinds(&self, kinds: u128, n: usize) -> crate::program::texts::Kinds {
+        use crate::program::texts::{KINDS_IN_MASK, Kinds};
+        if n > KINDS_IN_MASK {
+            self.wide_kinds[kinds as usize].clone()
+        } else {
+            Kinds::Mask(kinds)
         }
     }
 
