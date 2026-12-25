@@ -42,12 +42,6 @@ What every repeat does is stated by the principles, and checked there, with
 name: with no attributes it goes over 1 to 10
 doenetML: <p><repeatForSequence valueName="v"><number>$v</number></repeatForSequence></p>
 expect: { shows: "1, 2, 3, 4, 5, 6, 7, 8, 9, 10" }
-expectedFailures:
-    cells:
-        ref: "#3793"
-        reason: "with no from or to, the repeat shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

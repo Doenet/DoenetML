@@ -2153,8 +2153,11 @@ impl<'a> Planning<'a> {
                 return Ok(ElemShape::ByType(None));
             }
             // A case of text in a math, a math of its own read as the math
-            // it is written in (CORE-REQUESTS row 14).
-            if row.source != NodeId::NONE && row.extend.is_none() && matches!(row.body, Body::Plain)
+            // it is written in (CORE-REQUESTS row 14); or a list over a
+            // value settled again in a copied container (`settle_clones`).
+            if row.source != NodeId::NONE
+                && row.extend.is_none()
+                && (matches!(row.body, Body::Plain) || row.list_whole_again())
             {
                 return Ok(ElemShape::ByType(None));
             }
