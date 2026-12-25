@@ -140,8 +140,6 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0098": "sends no hasItems, where (principles/answers.md)",
     "doenet-e0099":
         "sends no allowed, component, suggestion, type (principles/diagnostics.md)",
-    "doenet-e0100":
-        "sends no copied, input, reason, tag (principles/diagnostics.md)",
     "doenet-e0101":
         "sends no field, reason, record, reference (principles/answers.md)",
     "doenet-e0102":
