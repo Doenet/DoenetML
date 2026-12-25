@@ -37,7 +37,7 @@ const parsers: DocumentParsers = {
             lezerToDast(source),
             externals,
         );
-        return { dast: normalizeDocumentDast(dast), missing };
+        return { dast: normalizeDocumentDast(dast, "referenced"), missing };
     },
     text: lezerToDast,
 };

@@ -811,14 +811,15 @@ impl Core {
             .collect()
     }
 
-    /// The cell that counts the submissions of `scored`, an answer or a
-    /// component scored as one block, one an extend shares with what it
-    /// extends: a submission of both is one. `u32::MAX` for any other.
-    pub fn submissions_cell(&self, scored: u32) -> u32 {
-        if (scored as usize) >= self.doc.n_components() {
-            return u32::MAX;
-        }
-        (self.doc.submissions_cell(CompIdx::new(scored))).map_or(u32::MAX, |c| c.get())
+    /// The answers, and the components scored as one block, submitted since
+    /// this was last asked, each once, in turn: of an answer and its
+    /// extends, the ones pressed, or submitted by a check work.
+    pub fn take_submitters(&mut self) -> Vec<u32> {
+        self.doc
+            .take_submitters()
+            .into_iter()
+            .map(|c| c.get())
+            .collect()
     }
 
     /// The input each response in `answer_submitted` reads, in its order:

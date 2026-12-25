@@ -510,11 +510,11 @@ impl<'c> Stamp<'c> {
         width: u8,
         bracket: Bracketed,
     ) -> (GraphNode, Label) {
-        let (nodes, label) = self.over_items(t, |this| {
+        let (node, label) = self.over_items_one(t, &|this| {
             let (node, label) = this.live_list_of_one(p, t, width, bracket);
-            (vec![Some(node)], label)
+            (Some(node), label)
         });
-        (self.or_missing(nodes[0]), label)
+        (self.or_missing(node), label)
     }
 
     /// [`Self::live_list`] in one iteration.

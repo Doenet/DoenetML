@@ -138,7 +138,7 @@ spec! {
         doenet r#"<graph name="g" />
                   <graph name="h" size="small" displayXAxis="false" showNavigation="false" />"#;
         expect {
-            "g.width" = 425, "h.width" = 255,
+            "g.width" = "425px", "h.width" = "255px",
             "g.displayXAxis" = 1, "h.displayXAxis" = 0, "h.displayYAxis" = 1,
             "g.showNavigation" = 1, "h.showNavigation" = 0, "g.showBorder" = 1,
         }
@@ -149,7 +149,7 @@ spec! {
                   <number name="m">-5</number><number name="ok">300</number>
                   <graph name="a" width="$i"/><graph name="b" width="$n"/><graph name="c" width="$z"/>
                   <graph name="d" width="$m"/><graph name="e" width="$ok"/>"#;
-        expect { "a.width" = 425, "b.width" = 425, "c.width" = 425, "d.width" = 425, "e.width" = 255 }
+        expect { "a.width" = "425px", "b.width" = "425px", "c.width" = "425px", "d.width" = "425px", "e.width" = "255px" }
     }
 
     case "a tick label shows as its ticks unless given" {

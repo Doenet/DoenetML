@@ -427,6 +427,11 @@ pub mod choice {
             // `selectedRank` as the answer last submitted it, which the
             // answer's submit copies (`submitChoice`, #3755); else 0.
             submittedRank: by_planner { written_by_action, read_by_action },
+            // Of a choice of a `selectMultiple` input whose choices come
+            // and go (#4447), where `selectedRank` is the rank of the
+            // choice shown at its place: its own rank there, 0 while not
+            // chosen and -1 while not shown. Absent for any other.
+            liveRank: by_planner { private, read_by_action },
             // Attributes read back as the current core shows them (ADR 0124).
         }
         attributes {
@@ -452,7 +457,12 @@ pub mod choice {
         _args: &[f64],
     ) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        let rank = view.value(at.selectedRank);
+        let live = view.value(at.liveRank);
+        let rank = if live.is_nan() {
+            view.value(at.selectedRank)
+        } else {
+            live
+        };
         // One that selects one holds no rank, and writes none.
         if rank == view.value(at.submittedRank) {
             return Vec::new();
@@ -506,6 +516,7 @@ pub mod choice {
             "selectedChoice",
         );
         let mut rank = Wire::constant(0.0);
+        let mut live_rank = Wire::absent();
         let selected = match (chosen, ctx.place_among(Role::Choice)) {
             (Some(Some(_)), Some(k)) if multiple => {
                 let bound = ctx
@@ -524,6 +535,7 @@ pub mod choice {
                     })
                     .flatten()
                     .flatten();
+                let bound_to_none = bound.is_none();
                 rank = match bound {
                     // Of an input bound to a text, its bit of the choices
                     // the text names (choiceInput.bind): chosen, all at
@@ -548,10 +560,30 @@ pub mod choice {
                         Wire::param(param::SELECTED_RANK, start)
                     }
                 };
-                Wire::from(Source::op(
-                    OpSpec::Lt,
-                    vec![Arg::Const(0.0), Arg::Own(Props::PORTS.selectedRank)],
-                ))
+                let own = if bound_to_none && ctx.among_live_choices() {
+                    // Its digit of the input's `liveRanks`, less 1.
+                    let all = ctx
+                        .ancestor_prop(
+                            |ty| matches!(ty.response(), Some(ResponseKind::Index(_))),
+                            "liveRanks",
+                        )
+                        .flatten()
+                        .unwrap_or(Source::constant(0.0));
+                    let all = wiring.hidden(all);
+                    let base = super::choice_input::LIVE_RANK_BASE;
+                    let shifted = wiring.hidden(Source::computed_k(
+                        OpSpec::Div,
+                        all,
+                        base.powi(k as i32 - 1),
+                    ));
+                    let whole = wiring.hidden(Source::computed(OpSpec::Floor, vec![shifted]));
+                    let digit = wiring.hidden(Source::computed_k(OpSpec::Mod, whole, base));
+                    live_rank = Source::computed_k(OpSpec::Sub, digit, 1.0).into();
+                    Props::PORTS.liveRank
+                } else {
+                    Props::PORTS.selectedRank
+                };
+                Wire::from(Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(own)]))
             }
             (Some(Some(chosen)), Some(k)) => {
                 let chosen = wiring.hidden(chosen);
@@ -662,6 +694,7 @@ pub mod choice {
             selected,
             submitted,
             selectedRank: rank,
+            liveRank: live_rank,
             disabled: Wire::param(param::DISABLED, if attrs.disabled { 1.0 } else { 0.0 }),
             submittedRank: if multiple {
                 Wire::param(param::SUBMITTED_RANK, 0.0)
@@ -679,6 +712,24 @@ pub mod choice {
 
 pub(crate) mod slider {
     use super::*;
+
+    /// A slider's own state, given by attribute `id`, `written`: read once,
+    /// where the slider starts, and never written back (COPIES-1.7,
+    /// #4232); nothing until a move where it isn't written.
+    pub(super) fn starts_at(
+        wiring: &mut crate::compile::api::ElemWiring,
+        id: crate::compile::api::Attr,
+        written: Option<crate::compile::api::Source>,
+    ) -> crate::compile::api::Wire {
+        use crate::compile::api::*;
+        match written {
+            Some(start @ (Source::Flow(_) | Source::Specialize(..))) => {
+                let start = wiring.hidden(start);
+                Wire::seeded(GivenId::Attr(id, 0), Arg::Own(start))
+            }
+            start => Wire::attr(id, start).unwrap_or_else(|| Wire::given_by(id, NO_VALUE)),
+        }
+    }
 
     component! {
         /// `<slider>` in numeric mode. Its whole value chain is computed
@@ -795,6 +846,7 @@ pub(crate) mod slider {
                 .and_then(|t| t.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite())
         };
+        super::item_slider::warn_text(ctx)?;
         let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
         let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
         if !step_ok {
@@ -863,7 +915,7 @@ pub(crate) mod slider {
         let preliminary = match (attrs.bindValueTo, expression) {
             (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
-            (None, None) => given(attr::initialValue, attrs.initialValue, NO_VALUE),
+            (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
         };
         wiring.set_planned(Planned {
             writtenFrom: given(attr::from, attrs.from, 0.0),

@@ -2148,7 +2148,7 @@ impl<'c> Stamp<'c> {
             Arg::Ref(p, Sel::Port(k)) => {
                 // A referent without the port (one of another type, which
                 // its extend has failed for) gives the missing value.
-                let (nodes, label) = self.over_items(t, |this| {
+                self.over_items_one(t, &|this| {
                     let (at, _, label) = this.resolve(p, t);
                     let node = match at {
                         walk::At::Missing => None,
@@ -2157,10 +2157,8 @@ impl<'c> Stamp<'c> {
                             .filter(|&c| this.has_port(c, k as usize))
                             .map(|c| this.slot(c, k as usize)),
                     };
-                    (vec![node], label)
-                });
-                let node = nodes.first().copied().flatten();
-                (node, label)
+                    (node, label)
+                })
             }
         };
         let target = self.or_missing(target);
