@@ -1611,7 +1611,15 @@ pub(crate) mod evaluate {
                 "an <evaluate> of more than 200 inputs".into(),
             ));
         }
-        let ty = ctx.reference_type(p)?;
+        // A function a conditional or a select chooses, or one in a group
+        // of one: that one, by its own variables and domain (CHOICES-1.8).
+        let (p, chosen) = ctx.function_chosen(p)?;
+        // While the conditional shows no case there is no function: a blank.
+        let shown = chosen.and_then(|_| ctx.may_show_none(p));
+        let ty = match ctx.reference_type(p)? {
+            Some(ty) => Some(ty),
+            None => chosen,
+        };
         let target = ty.and_then(|ty| ty.def().constrain_target);
         let reference = |ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, name| {
             Ok::<Port, crate::error::Error>(
@@ -1736,7 +1744,7 @@ pub(crate) mod evaluate {
         // While a conditional given shows nothing there is an input fewer
         // than the function takes: a blank, as of a function that is one.
         let mut f = f;
-        if miscounted || !count.at_times.is_empty() {
+        if miscounted || shown.is_some() || !count.at_times.is_empty() {
             let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
                 Some(id) => Source::sym_expr(id, Post::None),
                 None => Source::constant(crate::program::MISSING),
@@ -1744,7 +1752,7 @@ pub(crate) mod evaluate {
             if miscounted {
                 (f.expr, f.eval_expr) = (blank, blank);
             }
-            for (c, _) in &count.at_times {
+            for c in count.at_times.iter().map(|(c, _)| c).chain(&shown) {
                 let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
                 let one = constant(&mut wiring, 1.0);
                 let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));

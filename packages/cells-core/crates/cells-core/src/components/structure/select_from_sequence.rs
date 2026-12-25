@@ -501,6 +501,10 @@ fn plan_typed(
         Wire::absent()
     } else {
         wiring.set_entries(entries);
+        // As a number drawn does (INHERITANCE-2.3, #3892).
+        if ctx.written_attr_nodes("fixed").is_some() {
+            wiring.written_over_entries();
+        }
         Wire::own(wiring.entry(0))
     };
     wiring.set_planned(Planned { value, hide });
