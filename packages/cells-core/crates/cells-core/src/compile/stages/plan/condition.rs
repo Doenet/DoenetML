@@ -859,6 +859,21 @@ impl<'a> Planning<'a> {
                 let missing = Source::constant(crate::program::MISSING);
                 return Ok(two_valued(wiring, missing));
             }
+            // A text beside words or other values, with nothing that compares
+            // or tests one, is no truth value either: a type mix (#3540).
+            let relates = spelled.contains(['=', '(', '≠', '∈', '∉', '⊂', '⊆', '⊄', '⊈'])
+                || spelled.split(|c: char| !c.is_alphanumeric()).any(|w| {
+                    let w = w.to_ascii_lowercase();
+                    w.ends_with("elementof") || w.contains("subset") || w.contains("superset")
+                });
+            if !relates {
+                let at = placeholders(spelled).map(|k| refs[k]).find(|&m| {
+                    d.kind(m) == NodeKind::Macro && self.rd.node_reads_text(t, scope, m)
+                });
+                let message = "a text beside other content is not true or false: to test one, write a comparison such as `$t = hello`";
+                let mix = mix_in(self, c.nodes, at, message);
+                return Ok(two_valued(wiring, mix));
+            }
             return Err(refuse(
                 "a text value in a condition that is not one `=` or `!=`",
             ));
@@ -2464,27 +2479,7 @@ impl<'t> CondParser<'t> {
     /// holds the condition where it is of what is written there (VALUES-1.4,
     /// #4485).
     fn mix_at(&self, cp: &mut Planning, node: Option<NodeId>, message: &str) -> Source {
-        if let Some(node) = node {
-            return cp.ar.type_mix(node, message);
-        }
-        let d = self.dast;
-        let Some(&first) = self.src.0.first() else {
-            return Source::constant(crate::program::MISSING);
-        };
-        let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
-        if let Some(tag) = elements().find(|&n| d.children(n).contains(&first)) {
-            return cp.ar.type_mix(tag, message);
-        }
-        let written = elements()
-            .flat_map(|n| d.attrs(n).map(move |a| (n, a)))
-            .find(|&(_, a)| d.attr_children(a).contains(&first));
-        let Some((n, a)) = written else {
-            return cp.ar.type_mix(first, message);
-        };
-        let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
-        w.attribute = Some(d.attr_name(a).to_string());
-        cp.ar.report(w);
-        Source::constant(crate::program::MISSING)
+        mix_in(cp, self.src.0, node, message)
     }
 
     /// Whether operand `a` is one reference to a list.
@@ -2851,4 +2846,30 @@ enum Lone {
     Boolean(RefId),
     Literal(bool),
     Other,
+}
+
+/// A type mix in the condition content `nodes` writes: at reference `node`,
+/// or at the whole tag or attribute that holds it.
+fn mix_in(cp: &mut Planning, nodes: &[NodeId], node: Option<NodeId>, message: &str) -> Source {
+    if let Some(node) = node {
+        return cp.ar.type_mix(node, message);
+    }
+    let d = cp.rd.dast;
+    let Some(&first) = nodes.first() else {
+        return Source::constant(crate::program::MISSING);
+    };
+    let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
+    if let Some(tag) = elements().find(|&n| d.children(n).contains(&first)) {
+        return cp.ar.type_mix(tag, message);
+    }
+    let written = elements()
+        .flat_map(|n| d.attrs(n).map(move |a| (n, a)))
+        .find(|&(_, a)| d.attr_children(a).contains(&first));
+    let Some((n, a)) = written else {
+        return cp.ar.type_mix(first, message);
+    };
+    let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
+    w.attribute = Some(d.attr_name(a).to_string());
+    cp.ar.report(w);
+    Source::constant(crate::program::MISSING)
 }

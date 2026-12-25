@@ -2838,14 +2838,10 @@ expectedFailures:
             - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
     cells:
         ref: "#3540"
-        reason: "a text in the boolean's content is refused (cells-unsupported): an error box"
+        reason: "also a warning at the input, whose change can never land (INTERACTION-2.2), which the case doesn't list"
         fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'after the load: unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no warning at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<boolean name=\"b1\">can''t <text>update</text> <text>me</text></boolean>"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
+            - 'after step 1 (setBoolean): unexpected warning cells-request-lands-nowhere at "<booleanInput name=\"bi\" bindValueTo=\"$b1\"/>"'
 ```
 
 ```yaml case
