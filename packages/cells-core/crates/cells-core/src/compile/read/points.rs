@@ -81,7 +81,9 @@ impl<'a> SourceReader<'a> {
     /// references to list props (`$l.points`), which contribute one point
     /// per item. `dims` is what a point of three coordinates becomes.
     /// With `live`, a collect whose count a build decides is given whole,
-    /// one reference, for the planner to read.
+    /// one reference, for the planner to read. With `first`, a list last
+    /// among them whose length a value gives gives its entries up to that
+    /// many points in all.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::compile) fn plan_point_list(
         &self,
@@ -92,6 +94,7 @@ impl<'a> SourceReader<'a> {
         a: AttrId,
         dims: PointDims,
         live: bool,
+        first: Option<usize>,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
@@ -144,6 +147,16 @@ impl<'a> SourceReader<'a> {
                     // 208), none where its iterations hold nothing drawn.
                     if let Some(points) = self.repeat_iteration_points(ar, t, p) {
                         out.extend(points);
+                        continue;
+                    }
+                    // The first points of a list a value sizes, where only so
+                    // many are read and nothing follows it.
+                    if let Some(first) = first
+                        && i == toks.len()
+                        && let Some(entries) =
+                            self.first_live_points(ar, t, p, first.saturating_sub(out.len()))
+                    {
+                        out.extend(entries);
                         continue;
                     }
                     // A list prop expands to its items.
@@ -1490,6 +1503,41 @@ impl<'a> SourceReader<'a> {
                 .attr_text(a)
                 .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
         })
+    }
+
+    /// The first `n` points of the list reference `p` names whole, where a
+    /// value gives how many there are (an `<intersection>`, a function's
+    /// `maxima`): past its end each a blank. None for anything else.
+    fn first_live_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<GivenPoint>> {
+        let (prop, width) = if self.names_live_points(ar, t, p) {
+            let ty = self.ref_target_type(ar, t, p).ok()??;
+            (RefProp::of(ty, PropSel::At(PropAt::List)), 2)
+        } else {
+            let rp = ar.refs[p.index()].prop?;
+            let points = ar.refs[p.index()].entries.is_empty()
+                && ar.refs[p.index()].then.is_none()
+                && crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel));
+            if !points {
+                return None;
+            }
+            (rp, EntryIndex::IN_HANDLE)
+        };
+        let entries = (1..=n).map(|k| {
+            let mut plan = ar.refs[p.index()].clone();
+            plan.prop = Some(prop);
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width,
+            });
+            GivenPoint::Ref(ar.push_ref(plan))
+        });
+        Some(entries.collect())
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

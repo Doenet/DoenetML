@@ -78,7 +78,7 @@ component! {
     // the current core's segment is not yet clamped here).
     constrain_target { ports: [x1, y1, x2, y2], shape: Segment }
     attributes {
-        endpoints: SpatialPoints,
+        endpoints: FirstPoints(2),
         midpoint: Point,
         slope: Scalar,
         length: Scalar,

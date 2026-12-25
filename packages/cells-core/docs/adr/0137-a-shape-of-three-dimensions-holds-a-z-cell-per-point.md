@@ -166,9 +166,12 @@ the spec is silent (#4803).
   pair. A polyline or a polygon whose `vertices` are one math that lists
   points (a function's `maxima`, a `<mathInput list>`) is a shape over
   iterations, a vertex for each entry the math holds, of its dimension.
-  Any other (a triple among the written ones, such a math beside other
-  points or in a line) is refused at load, a gap to close: it was read as
-  one point, or lost a coordinate, with nothing said.
+  A line and a segment read two points, so such a math last among theirs
+  (`through="$P $f.maxima"`), or an `<intersection>`, gives its first ones,
+  a blank past its end. Any other (a triple among the written ones, such a
+  math before other points, or among a shape's or a curve's) is refused at
+  load, a gap to close: it was read as one point, or lost a coordinate,
+  with nothing said.
 - A point or a vector whose content, `extend` or attribute is a math has as
   many coordinates as the math has entries, up to three; a circle's
   `center` its first two, with the warning of a dropped coordinate. A copy
@@ -177,8 +180,9 @@ the spec is silent (#4803).
   content, `extend`, `copy`, `coords`, a vector's `tail` or `head`), and a
   polygon or a polyline with one among its `vertices`, has all its
   coordinates. A vector between two ends whose counts values give has the
-  count they share, and no value while they differ. A line, a segment, a
-  circle and any other reader of one still refuse it: a gap to close.
+  count they share, and no value while they differ. A line's `through`, a
+  segment's `endpoints` and a ray's points take one too. A circle and any
+  other reader of one still refuse it: a gap to close.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,

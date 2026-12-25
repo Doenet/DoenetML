@@ -1676,6 +1676,9 @@ impl<'a> SourceReader<'a> {
                 ("point", Some(name)) => matches!(name, "extend" | "copy" | "coords"),
                 ("vector", Some(name)) => matches!(name, "tail" | "head"),
                 ("polygon" | "polyline", Some(name)) => name == "vertices",
+                ("line", Some(name)) => name == "through",
+                ("lineSegment", Some(name)) => name == "endpoints",
+                ("ray", Some(name)) => matches!(name, "endpoint" | "through"),
                 _ => false,
             }
         })

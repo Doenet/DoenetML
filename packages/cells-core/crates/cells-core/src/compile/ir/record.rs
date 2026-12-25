@@ -2106,6 +2106,7 @@ impl Reader<'_> {
                 planar,
                 spatial,
                 live,
+                first,
                 ..
             } => {
                 use crate::compile::read::PointDims;
@@ -2114,7 +2115,7 @@ impl Reader<'_> {
                     (true, false) => PointDims::Planar,
                     (false, false) => PointDims::Any,
                 };
-                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live)?)
+                AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
                 AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
