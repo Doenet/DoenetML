@@ -66,6 +66,10 @@ pub struct ComponentTable {
     /// while the component is, or while the component's own row at that
     /// place is (#4278).
     pub hidden_with: crate::fx::HashMap<CompIdx, (CompIdx, u32)>,
+    /// Those of `hidden_with` whose component a choice picks (a `<select>`
+    /// written or named in the list), with the choice: the row is hidden
+    /// while the choice is too (INHERITANCE-2.4).
+    pub hidden_around: crate::fx::HashMap<CompIdx, CompIdx>,
     /// The pieces of each capped list with one whose count is a cell
     /// (`<list>$r</list>` of a repeat), in order: the component each
     /// names, None for a value written there. Each entry shows by the
@@ -76,6 +80,11 @@ pub struct ComponentTable {
     /// entry's place (0-based), None for a value written there. The row
     /// that shows one shows by its display settings (#3857).
     pub operands: crate::fx::HashMap<CompIdx, Vec<Option<Operand>>>,
+    /// The repeat or select each operand of `operands` is an item of, by
+    /// the list and the operand's place (0-based), but where an index
+    /// names the item alone (`$r[1]`): the row that shows the operand is
+    /// hidden with it too (INHERITANCE-2.4).
+    pub operand_around: crate::fx::HashMap<(CompIdx, u32), CompIdx>,
     /// Each component a reference to one entry of a list of values shows
     /// or extends by (`$l[2]`), with the list and the entry's place
     /// (0-based): it is hidden while the entry is by its own hide
@@ -216,6 +225,31 @@ impl ComponentTable {
         out
     }
 
+    /// The components that give lists of values their entries (`$h`, a
+    /// `<repeat>` written in one), and the choices around them.
+    pub fn givers(&self) -> impl Iterator<Item = CompIdx> + '_ {
+        let rows = self.hidden_with.values().map(|&(of, _)| of);
+        let pieces = self.pieces.values().flatten().flatten().copied();
+        let operands = self
+            .operands
+            .values()
+            .flatten()
+            .flatten()
+            .map(|&(of, _)| of);
+        let around = self
+            .hidden_around
+            .values()
+            .chain(self.operand_around.values());
+        rows.chain(pieces).chain(operands).chain(around.copied())
+    }
+
+    /// The component children of `c`, in order.
+    pub fn held(&self, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
+        let start = self.child_start[c.index()] as usize;
+        let children = &self.child_list[start..start + self.child_count[c.index()] as usize];
+        children.iter().filter_map(|e| e.as_comp())
+    }
+
     /// Per component, whether it is rendered, and whether a sticky group
     /// is above it, walking children down from `root`, as a
     /// renderer does: the root is rendered, and a child is when its parent
@@ -277,8 +311,10 @@ impl ComponentTable {
             + self.settings_from.capacity() * 8
             + self.holds_input.capacity() * 4
             + self.hidden_with.capacity() * 12
+            + self.hidden_around.capacity() * 8
             + self.pieces.capacity() * 28
             + self.operands.capacity() * 28
+            + self.operand_around.capacity() * 12
             + self.entry_of.capacity() * 12
             + self.row_of_entry.capacity() * 12
             + self.entry_by_cell.capacity() * 24

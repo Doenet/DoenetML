@@ -40,6 +40,17 @@ impl Default for Display {
     }
 }
 
+/// `e` with a `<periodicSet>`'s value, the engine's
+/// `discrete_infinite_set`, under the name DoenetML gives it.
+fn named(e: Expr) -> Expr {
+    match e {
+        Expr::OtherOp(name, args) if name.name() == "discrete_infinite_set" => {
+            Expr::OtherOp(me::Sym::new("periodic_set"), args)
+        }
+        e => e,
+    }
+}
+
 impl Display {
     /// `e` rounded for display: to `digits` significant digits but never
     /// below `decimals` places, then small numbers set to 0.
@@ -66,7 +77,7 @@ impl Display {
 
     /// `e` as LaTeX, rounded for display.
     pub fn latex(&self, e: &Expr) -> String {
-        super::piecewise::to_latex(&self.round(e), &self.latex_opts())
+        super::piecewise::to_latex(&named(self.round(e)), &self.latex_opts())
     }
 
     /// The number `v` as LaTeX, rounded for display: what a math holding
@@ -90,7 +101,7 @@ impl Display {
     /// `e` as text, rounded for display: the current core's `text` of a
     /// math (ADR 0071).
     pub fn text(&self, e: &Expr) -> String {
-        me::to_text(&self.round(e), &self.text_opts())
+        me::to_text(&named(self.round(e)), &self.text_opts())
     }
 
     /// The number `v` as text, rounded for display: the current core's
