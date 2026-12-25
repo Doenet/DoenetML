@@ -850,7 +850,8 @@ impl Planning<'_> {
         } else {
             row.component_type.style_prop()?;
             let of = &self.ar.refs[row.extend?.index()];
-            if of.prop.is_some() || !of.entries.is_empty() || of.names_nothing() {
+            let indexed = |s: &Step| matches!(s, Step::Iter(_) | Step::Item(..));
+            if of.prop.is_some() || !of.entries.is_empty() || !of.steps.iter().any(indexed) {
                 return None;
             }
             of.clone()

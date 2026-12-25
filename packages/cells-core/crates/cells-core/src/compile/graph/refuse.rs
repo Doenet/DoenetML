@@ -620,8 +620,8 @@ pub(crate) fn refuse_warnings(
                 cells.producer(n).is_none() && cells.constant(n).is_some_and(f64::is_nan)
             };
             let unfilled = cells.producer(cell).is_some_and(|p| {
-                let blanks = cells.inputs(p).filter(|&n| blank(n)).count();
-                blanks > 0 && blanks + 1 >= cells.inputs(p).count()
+                matches!(&g.defs[p.index()], Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))))
+                    && cells.inputs(p).skip(1).all(blank)
             });
             if matches!(finding, Finding::Nowhere | Finding::Unwritable { .. })
                 && !own_hold
