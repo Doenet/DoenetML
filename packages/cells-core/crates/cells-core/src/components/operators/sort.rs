@@ -527,7 +527,7 @@ pub(crate) fn wire_order(
         }
     }
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
-    let (entries, counts, trailing) = live_operands(ctx, entries);
+    let (entries, counts, trailing, starts) = live_operands_of(ctx, entries, true);
     let n = entries.len();
     let written = how.r#type.is_some();
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
@@ -652,39 +652,23 @@ pub(crate) fn wire_order(
                 .collect(),
         };
         let drawn = out == Out::Shuffled;
-        let mut order = order_ports(&mut wiring, drawn, &keys);
-        // A shuffle of live entries: those drawn holding a value first, in
-        // the order drawn (a sort's order puts the missing value last).
-        if drawn && !counts.is_empty() {
+        let order = if drawn && !counts.is_empty() {
+            // Those holding a value first, in the order drawn (an order puts
+            // the missing value last).
             let zero = wiring.hidden(Source::constant(0.0));
-            let keys: Vec<Port> = order
-                .iter()
-                .enumerate()
-                .map(|(i, &o)| {
-                    let mut args = vec![o];
-                    args.extend(cells.iter().map(|c| c[0]));
-                    let v = wiring.hidden(Source::computed(
-                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-                        args,
-                    ));
-                    let z = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, v]));
-                    let k = wiring.hidden(Source::constant((i + 1) as f64));
-                    wiring.hidden(Source::computed(OpSpec::Add, vec![k, z]))
+            let drawn = live_draws(&mut wiring, n, ctx.live_cap(), &starts);
+            let keys: Vec<Port> = drawn
+                .into_iter()
+                .zip(&cells)
+                .map(|(u, c)| {
+                    let z = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, c[0]]));
+                    wiring.hidden(Source::computed(OpSpec::Add, vec![u, z]))
                 })
                 .collect();
-            let packed = order_ports(&mut wiring, false, &keys);
-            order = packed
-                .iter()
-                .map(|&o| {
-                    let mut args = vec![o];
-                    args.extend(order.iter().copied());
-                    wiring.hidden(Source::computed(
-                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
-                        args,
-                    ))
-                })
-                .collect();
-        }
+            order_ports(&mut wiring, false, &keys)
+        } else {
+            order_ports(&mut wiring, drawn, &keys)
+        };
         if !counts.is_empty() {
             let live = {
                 let cap = ctx.live_cap();
@@ -1276,19 +1260,56 @@ fn text_of(booleans: bool) -> OpSpec {
     })
 }
 
+/// What decides the order a shuffle draws: how many operands there are,
+/// which the children give, and how bare text splits into them.
+const SHUFFLE_DRAW: DrawOn = DrawOn {
+    attrs: &[attr::r#type],
+    children: true,
+    resample: None,
+};
+
+/// A number drawn for each of a live shuffle's `n` operands, by which they
+/// are ordered: of the `cap` items of each collection, which start at
+/// `starts`, and of the operands beside them. An item's number depends on
+/// its collection and its place there, not on `cap`: the document compiled
+/// to read more items orders those it had alike (#3847).
+fn live_draws(wiring: &mut ElemWiring, n: usize, cap: usize, starts: &[usize]) -> Vec<Port> {
+    let bounds = [0.0, 1.0].map(|v| wiring.hidden(Source::constant(v)));
+    let stream = |wiring: &mut ElemWiring, seed: Port, n: usize| {
+        let op = VecOp::Draws {
+            dist: crate::program::Dist::Uniform,
+            n: byte(n),
+            n_exclude: 0,
+            counted: false,
+        };
+        wiring.hidden_vector(op, vec![seed, bounds[0], bounds[1]])
+    };
+    let draw = wiring.draw(SHUFFLE_DRAW);
+    // A seed for each collection and one for what is beside them, none of
+    // them the draw, which is the first of its own stream.
+    let seeds = stream(wiring, draw, starts.len() + 2);
+    let beside = n - starts.len() * cap;
+    let mut others = match beside {
+        0 => Vec::new(),
+        _ => stream(wiring, seeds[1], beside),
+    }
+    .into_iter();
+    let mut out = Vec::with_capacity(n);
+    for (&at, &seed) in starts.iter().zip(&seeds[2..]) {
+        out.extend(others.by_ref().take(at - out.len()));
+        out.extend(stream(wiring, seed, cap));
+    }
+    out.extend(others);
+    out
+}
+
 /// The order port: a hidden port per position, holding the 1-based
 /// operand that comes there. A sort compares the operands' keys; a
 /// shuffle shuffles the positions by a draw, a scope constant.
 fn order_ports(wiring: &mut ElemWiring, drawn: bool, keys: &[Port]) -> Vec<Port> {
     let n = keys.len();
     let spec = if drawn {
-        // What decides the order drawn: how many operands there are,
-        // which the children give, and how bare text splits into them.
-        let draw = wiring.draw(DrawOn {
-            attrs: &[attr::r#type],
-            children: true,
-            resample: None,
-        });
+        let draw = wiring.draw(SHUFFLE_DRAW);
         let mut args = vec![draw];
         args.extend((1..=n).map(|k| wiring.hidden(Source::constant(k as f64))));
         let head = wiring.hidden(Source::computed(

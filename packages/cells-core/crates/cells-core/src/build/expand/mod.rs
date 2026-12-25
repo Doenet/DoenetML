@@ -1399,29 +1399,8 @@ impl<'c> Builder<'c> {
     /// a rebuild in a copied container), a node of its element key
     /// ([`crate::compile::ir::owner_node`]), which saved state names, so
     /// two in one copy, and the same one in two copies, are keyed apart.
-    fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
-        let tpl = &self.compiled.plans.templates[t.index()];
-        loop {
-            let row = tpl.row(e);
-            if row.node != NodeId::NONE {
-                return row.node;
-            }
-            let owner = row.name_scope;
-            if !row.cloned
-                && owner != crate::compile::ir::ROOT_SCOPE
-                && owner != e
-                && tpl
-                    .row(owner)
-                    .component_type
-                    .inner()
-                    .iter()
-                    .any(|i| i.ty == row.component_type)
-            {
-                e = owner;
-                continue;
-            }
-            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
-        }
+    fn repeat_node(&self, t: TemplateId, e: ElemId) -> NodeId {
+        self.compiled.plans.repeat_node(t, e)
     }
 
     /// The reference sites that stand in template `t`, built for its
