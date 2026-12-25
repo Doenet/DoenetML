@@ -528,18 +528,20 @@ fn hiding(
     entries: &[ListEntry],
     kind: Option<ValueKind>,
 ) -> Option<Source> {
-    let hides = ctx.entry_hides(p, entries.len())?;
+    let hides = (ctx.entry_hides(p, entries.len())?.into_iter())
+        .map(Some)
+        .collect();
     hiding_by(ctx, wiring, p, entries, kind, hides)
 }
 
-/// [`hiding`], each entry's hide given.
+/// [`hiding`], each entry's hide given, None for one never hidden.
 fn hiding_by(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     p: RefId,
     entries: &[ListEntry],
     kind: Option<ValueKind>,
-    hides: Vec<RefId>,
+    hides: Vec<Option<RefId>>,
 ) -> Option<Source> {
     // A point's entry is two cells, which the hide sequence follows.
     if kind == Some(ValueKind::Point) {
@@ -564,6 +566,7 @@ fn hiding_by(
                 super::join(vec![value], booleans)
             });
             let text = wiring.hidden(text);
+            let Some(h) = h else { return Some(text) };
             let hide = wiring.hidden(Source::reference(h));
             let hidden = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
             let one = wiring.hidden(Source::constant(1.0));

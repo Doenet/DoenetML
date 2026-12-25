@@ -1246,22 +1246,33 @@ describe("events for a host", () => {
     it("records a matching's check work as the JavaScript core does, numbered with the answers", async () => {
         // CORE-REQUESTS row 102: a block scored as one submits as an
         // answer does, its type its own (`submitScoredComponentResponses`).
+        // Each premise's responses are a list, by the numbers written.
         const { worker, id, parsed } = await recording(
             `<answer name="a"><mathInput/>x</answer>
-            <matching name="m2" shuffleOrder="false"><label>L</label><match><premise>two</premise><response>dos</response></match></matching>`,
+            <matching name="m2" shuffleOrder="false" allowMultipleMatches><label>L</label>
+                <match><premise>one</premise><response>uno</response></match>
+                <match><premise>two</premise><response>dos</response></match>
+                <match><premise>three</premise><response>tres</response></match>
+                <premise>four</premise>
+            </matching>`,
         );
-        await worker.dispatchAction({
-            component: "matching",
-            actionName: "setMatch",
-            componentIdx: id("matching"),
-            args: { premiseSlot: 1, responseSlot: 1 },
-        });
-        await worker.dispatchAction({
-            component: "matching",
-            actionName: "submitAnswer",
-            componentIdx: id("matching"),
-            args: {},
-        });
+        const act = (actionName: string, args: object) =>
+            worker.dispatchAction({
+                component: "matching",
+                actionName,
+                componentIdx: id("matching"),
+                args,
+            });
+        for (const [premiseSlot, responseSlot] of [
+            [1, 3],
+            [2, 2],
+            [3, 1],
+            [3, 2],
+        ]) {
+            await act("setMatch", { premiseSlot, responseSlot });
+        }
+        await act("submitAnswer", {});
+        await act("clearMatches", {});
         const submitted = parsed().filter((e) => e.verb === "submitted");
         expect(submitted).toHaveLength(1);
         expect(submitted[0]).toMatchObject({
@@ -1272,10 +1283,9 @@ describe("events for a host", () => {
                 rootName: "m2",
             },
             result: {
-                response: [1],
-                responseText: ["dos"],
-                componentTypes: ["numberList"],
-                creditAchieved: 1,
+                response: [[3], [2], [1, 2], []],
+                responseText: ["tres", "dos", "uno, dos", ""],
+                componentTypes: Array(4).fill("numberList"),
                 numSubmissions: 1,
             },
         });

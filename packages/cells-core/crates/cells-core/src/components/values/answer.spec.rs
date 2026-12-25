@@ -133,6 +133,85 @@ spec! {
         expect { "h.justSubmitted" = 0 }
     }
 
+    // ANSWERS-1.4, #3221: a container's passes to every answer in it, at any
+    // level, but to one that writes its own.
+    case "a container's disableAfterCorrect passes to the answers in it" {
+        doenet r#"<section disableAfterCorrect>
+                    <ul><li><answer name="a"><mathInput name="ma"/>x</answer></li></ul>
+                    <div disableAfterCorrect="false"><answer name="b"><mathInput name="mb"/>x</answer></div>
+                    <answer name="c" disableAfterCorrect="false"><mathInput name="mc"/>x</answer>
+                    <conditionalContent name="cc"><case condition="true"><answer name="d"><mathInput name="md"/>x</answer></case></conditionalContent>
+                  </section>
+                  <group disableAfterCorrect><answer name="e"><mathInput name="me"/>x</answer></group>
+                  <text name="t">$a.disableAfterCorrect $b.disableAfterCorrect $c.disableAfterCorrect</text>"#;
+        expect { "t.value" = "true false false", "a.disabled" = 0 }
+        request { "ma.expr" = "y", "mb.expr" = "x", "mc.expr" = "x", "cc.md.expr" = "x", "me.expr" = "x" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("cc.d", "submitAnswer")
+        act("e", "submitAnswer")
+        expect { "a.disabled" = 0, "b.disabled" = 0, "c.disabled" = 0, "cc.d.disabled" = 1, "e.disabled" = 1 }
+        request { "ma.expr" = "x" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.disabled" = 1, "ma.disabled" = 1 }
+        request { "ma.expr" = "y" }
+        dropped(1)
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.numSubmissions" = 2 }
+    }
+
+    // Only a literal is read, as on an answer: refused, not passed over.
+    case "a container's disableAfterCorrect written with a reference is refused" {
+        doenet r#"<booleanInput name="g"/><section disableAfterCorrect="$g"><answer>x</answer></section>"#;
+        diagnostics ["cells-unsupported"]
+    }
+
+    // answer.just-submitted: a response behind a branch not picked changes no
+    // credit, so it leaves justSubmitted true; once the branch switches to
+    // the one that reads it, it clears it, and the other no longer does.
+    case "a response a branch not picked reads leaves justSubmitted true" {
+        doenet r#"<booleanInput name="g"/><mathInput name="mi"/><mathInput name="mj"/>
+                  <math name="m"><conditionalContent><case condition="$g">$mi</case><else>$mj</else></conditionalContent></math>
+                  <answer name="a"><award><when>$m = 1</when></award></answer>"#;
+        act("a", "submitAnswer")
+        request { "mi.expr" = "1" }
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "1" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "2" }
+        expect { "a.justSubmitted" = 1 }
+        request { "g.value" = 1 }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "3" }
+        expect { "a.justSubmitted" = 1 }
+        request { "mi.expr" = "1" }
+        expect { "a.credit" = 0, "a.justSubmitted" = 0 }
+    }
+
+    // One condition of an `and` or an `or` that decides nothing now still
+    // reads its response, which clears it.
+    case "a response in an undecided part of a condition clears justSubmitted" {
+        doenet r#"<booleanInput name="g"/>
+                  <answer name="a"><mathInput name="mi"/><mathInput name="mj"/><award><when>$g and $mi = 1 or not $g and $mj = 1</when></award></answer>"#;
+        request { "mj.expr" = "1" }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "1" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        request { "g.value" = 1 }
+        expect { "a.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "5" }
+        expect { "a.justSubmitted" = 0 }
+    }
+
     // An input outside an answer that has its own is read by its whens, a
     // text input's as a math input's, and credits only a submission.
     case "an outside text input is credited at the submission" {

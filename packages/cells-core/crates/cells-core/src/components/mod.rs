@@ -857,7 +857,7 @@ impl ComponentType {
     }
 
     /// Single-cell props, in declaration order.
-    pub fn prop_defs(self) -> &'static [PropDef] {
+    pub fn prop_defs(self) -> &'static [&'static PropDef] {
         self.def().props
     }
 
