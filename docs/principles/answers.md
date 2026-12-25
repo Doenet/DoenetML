@@ -3885,9 +3885,7 @@ blank (one of two inputs empty, `x + ＿`) earns credit only from a condition th
 
 **Related.** ANSWERS-1.1, VALUES-1.3.
 
-**Status.** Known violations: #4489 (the cells core credits an answer with nothing entered when its
-condition reads a boolean outside it), #4338 (and an answer whose one response is a property with no
-value now), #3509 (the JavaScript core gives no warning at a math that doesn't parse), #4606 (and
+**Status.** Known violations: #3509 (the JavaScript core gives no warning at a math that doesn't parse), #4606 (and
 credits an answer with nothing entered whose condition has a math input alone under `not` or beside
 `or`), #3210 (and marks the whole `<when>` in a type-mix warning, not the reference).
 
@@ -4161,8 +4159,8 @@ award made by `copy`, on one reached through an `extend` of what holds it, and t
 
 **Status.** Known violations: #4383 (the JavaScript core: a component the awards read twice, or
 `<considerAsResponses>` names twice, is two responses), #4454 (and in a repeat's first iteration it
-counts one response, not two), #4338 (the cells core doesn't record a reference to something other
-than an input, such as a repeat's item or a property, as a response).
+counts one response, not two), #4338 (the cells core doesn't record a reference to a whole
+`<group>`, or one a component in a `<when>` extends, as a response).
 
 **Cases.**
 

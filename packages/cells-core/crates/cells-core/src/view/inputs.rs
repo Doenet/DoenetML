@@ -18,10 +18,11 @@ use super::values::{embedded_input, is_display_math};
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
+    let has_latex = label_has_latex(&label);
     let mut out = props([
         ("clickAction", click.into()),
         ("label", label.into()),
-        ("labelHasLatex", false.into()),
+        ("labelHasLatex", has_latex.into()),
         ("disabled", r.bool(c, "disabled").into()),
         // The style DoenetViewer fills it with (its `highContrastColor`).
         ("selectedStyle", Value::Object(super::graph::style_of(r, c))),

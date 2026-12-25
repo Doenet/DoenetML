@@ -218,6 +218,9 @@ pub struct Loaded {
     /// the root, and whether the cause is a reference: where its box goes
     /// (DIAGNOSTICS-1.2, [`Document::error_boxes`]).
     pub(crate) error_chains: Arc<Vec<(usize, Vec<NodeId>, error_boxes::Cause)>>,
+    /// The elements that are copies cut from their referents (`copy`,
+    /// `copyWithState`), in node order.
+    pub(crate) unlinked: Arc<[NodeId]>,
     /// Each DAST node's tag (or text), by node: the tag an element was
     /// written with, which a type with several tags does not keep.
     pub(crate) written: Arc<Vec<StrId>>,
@@ -379,6 +382,12 @@ impl Loaded {
                 &compiled.dast,
                 &compiled.diagnostics,
             )),
+            unlinked: NodeId::below(compiled.dast.len())
+                .filter(|&n| {
+                    compiled.dast.kind(n) == crate::dast::NodeKind::Element
+                        && (compiled.dast.copy_kind(n)).is_some_and(|kind| kind.unlinked())
+                })
+                .collect(),
             written: Arc::new(
                 NodeId::below(compiled.dast.len())
                     .map(|n| compiled.dast.str_id(n))

@@ -14,6 +14,13 @@
  * memory the way summed RSS would be. On other platforms only the
  * renderer-reported JS heap is available.
  *
+ * Beside it, `totalPssAllGcMB`: the same total read again after a forced GC
+ * in every worker as well as the page. The primary figure forces it in the
+ * page only, so it also counts what idle workers have not collected (MathJax's
+ * speech worker leaves most of its start-up as garbage); the second figure is
+ * what the viewers hold once that is gone. Both are reported; the budget is
+ * read against the primary one.
+ *
  * Document-scaling scenarios (`repeat-S`) render one viewer with a generated
  * document containing S `<repeatForSequence>` iterations (~5 components plus
  * strings each), so worker-side costs that grow with component count show up.
@@ -180,6 +187,51 @@ function startServer(docs) {
             resolve({ server, port: server.address().port });
         });
     });
+}
+
+/**
+ * Force a GC in every worker the page's frames started (the core's and
+ * MathJax's speech workers), through the page target's children; resolves
+ * once each has answered or a few seconds have passed.
+ */
+async function collectGarbageInWorkers(client, page) {
+    const attached = [];
+    client.on("Target.attachedToTarget", (e) => attached.push(e));
+    const pending = new Map();
+    client.on("Target.receivedMessageFromTarget", (m) => {
+        const msg = JSON.parse(m.message);
+        pending.get(msg.id)?.();
+        pending.delete(msg.id);
+    });
+    await client.send("Target.setAutoAttach", {
+        autoAttach: true,
+        waitForDebuggerOnStart: false,
+        flatten: false,
+    });
+    await page.waitForTimeout(1_000);
+    let id = 0;
+    await Promise.all(
+        attached
+            .filter((e) => e.targetInfo.type === "worker")
+            .map(
+                (e) =>
+                    new Promise((done) => {
+                        const msgId = ++id;
+                        pending.set(msgId, done);
+                        setTimeout(done, 5_000);
+                        client
+                            .send("Target.sendMessageToTarget", {
+                                sessionId: e.sessionId,
+                                message: JSON.stringify({
+                                    id: msgId,
+                                    method: "HeapProfiler.collectGarbage",
+                                }),
+                            })
+                            .catch(done);
+                    }),
+            ),
+    );
+    return attached.filter((e) => e.targetInfo.type === "worker").length;
 }
 
 /** All pids in the process tree rooted at the given pids. */
@@ -364,6 +416,11 @@ async function runScenario({ name, url, expectInitialized }, idx) {
         if (process.platform === "linux") {
             const pids = descendants(findPidsByMarker(userDataDir));
             Object.assign(result, pssByProcessType(pids));
+            // The second figure, read after the primary one so it cannot
+            // change it: the same total once every worker has collected too.
+            result.gcWorkers = await collectGarbageInWorkers(client, page);
+            await page.waitForTimeout(POST_GC_MS);
+            result.totalPssAllGcMB = pssByProcessType(pids).totalPssMB;
         }
         return result;
     } finally {
@@ -443,13 +500,15 @@ console.log(JSON.stringify(results, null, 2));
 // Human-readable summary with per-viewer marginal costs.
 const byName = Object.fromEntries(results.map((r) => [r.name, r]));
 console.error(
-    "\nscenario     totalPSS(MB)  jsHeap(MB)  workers  speech  frames",
+    "\nscenario     totalPSS(MB)  all-GC(MB)  jsHeap(MB)  workers  speech  frames",
 );
 for (const r of results) {
     console.error(
         `${r.name.padEnd(12)} ${String(r.totalPssMB ?? "-").padStart(10)}  ${String(
-            r.mainRealmJsHeapMB ?? "-",
-        ).padStart(10)}  ${String(r.workers ?? "-").padStart(7)}  ${String(
+            r.totalPssAllGcMB ?? "-",
+        ).padStart(10)}  ${String(r.mainRealmJsHeapMB ?? "-").padStart(
+            10,
+        )}  ${String(r.workers ?? "-").padStart(7)}  ${String(
             r.speechWorkers ?? "-",
         ).padStart(6)}  ${String(r.frames ?? "-").padStart(6)}`,
     );
@@ -462,6 +521,14 @@ if (hi > lo) {
         const marginal = Math.round((b.totalPssMB - a.totalPssMB) / (hi - lo));
         console.error(
             `marginal cost per additional viewer: ~${marginal} MB (budget 20 MB)`,
+        );
+    }
+    if (a?.totalPssAllGcMB != null && b?.totalPssAllGcMB != null) {
+        const marginal = Math.round(
+            (b.totalPssAllGcMB - a.totalPssAllGcMB) / (hi - lo),
+        );
+        console.error(
+            `  with GC in every worker too: ~${marginal} MB per additional viewer`,
         );
     }
 }
