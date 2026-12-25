@@ -147,3 +147,22 @@ fn a_copied_value_shows_by_the_settings_copied_with_it() {
         assert_eq!(shown(&doc), [g, "1.235"], "{copy}");
     }
 }
+
+/// Each item of a repeat over values and references shows by the settings
+/// of what its reference names, as a repeat over one reference does.
+#[test]
+fn the_items_of_a_literal_for_show_by_their_sources() {
+    shows(
+        r#"<setup><math name="m" displayDigits="5">1.23456789</math><number name="n" displayDecimals="4">7.123456789</number><mathInput name="d" prefill="4"/><number name="k" displayDigits="$d">2.3456789</number><list name="l" displayDigits="6">1.23456789 <number displayDecimals="1">1.23456789</number></list></setup>
+        <p name="p"><repeat for="$m 2.34567" valueName="v">$v </repeat></p>
+        <p name="q"><repeat for="$n $m $k" valueName="v">$v </repeat></p>
+        <p name="r"><repeat for="$l 3" valueName="v"><math>$v</math> </repeat></p>
+        <p name="s"><repeat for="$l[2] $n" type="number" valueName="v">$v </repeat></p>"#,
+        &[
+            ("p", "1.2346, 2.35"),
+            ("q", "7.1235, 1.2346, 2.346"),
+            ("r", "1.23457, 1.2, 3"),
+            ("s", "1.2, 7.1235"),
+        ],
+    );
+}

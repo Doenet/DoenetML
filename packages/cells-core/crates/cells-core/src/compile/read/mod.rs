@@ -42,7 +42,7 @@ pub(in crate::compile) mod same_as;
 mod source;
 mod types;
 mod value_elems;
-mod values;
+pub(in crate::compile) mod values;
 mod vector_math;
 mod written;
 

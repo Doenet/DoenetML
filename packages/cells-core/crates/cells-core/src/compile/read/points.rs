@@ -37,6 +37,15 @@ pub(in crate::compile) fn collect_as_points() -> Error {
     )
 }
 
+/// Whether path `steps` goes by an index into a repeat or into what a
+/// collect gathers.
+fn goes_by_index(steps: &[Step]) -> bool {
+    use crate::components::Collection;
+    steps
+        .iter()
+        .any(|s| matches!(s, Step::Iter(_) | Step::Item(Collection::Gathered, _)))
+}
+
 /// The error of a list of points whose count is a cell (a cobweb's
 /// `vertices`) where the points are as many as the source says: not read as
 /// its first point.
@@ -163,7 +172,11 @@ impl<'a> SourceReader<'a> {
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
-                        None if self.names_live_points(ar, t, p) => return Err(live_points()),
+                        None if self.names_live_points(ar, t, p)
+                            || self.names_points_by_index(ar, t, p) =>
+                        {
+                            return Err(live_points());
+                        }
                         // A list of maths, a point from each where its
                         // source counts them.
                         None if self.names_math_list(ar, t, p) => {
@@ -1231,9 +1244,21 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         };
         // The element the path ends at, if it is in this template chain.
-        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
-            return Ok(None);
-        };
+        match self.static_target(ar, t, p) {
+            Some((rt, x)) => self.points_in_prop(ar, rt, x, prop),
+            None => Ok(None),
+        }
+    }
+
+    /// How many items list prop `prop` of element `e` of template `cur_t`
+    /// has ([`Self::array_items_of_plan`]).
+    pub(in crate::compile) fn points_in_prop(
+        &self,
+        ar: &Arenas,
+        cur_t: TemplateId,
+        e: ElemId,
+        prop: &RefProp,
+    ) -> Result<Option<usize>> {
         let el = &self.outlined(cur_t).elems[e.index()];
         let sel = prop.sel_on(el.component_type);
         // A shape holds the points its attribute gives, one by one or by a
@@ -1577,9 +1602,30 @@ impl<'a> SourceReader<'a> {
         Some(entries.collect())
     }
 
+    /// Whether reference `p` of template `t` names a list of points whole
+    /// by an index into a repeat or a collect: a `<list>` of them (`$r[$i]`), or a
+    /// shape's (`$r[$i].P.vertices`).
+    pub(in crate::compile) fn names_points_by_index(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.entries.is_empty()
+            && plan.then.is_none()
+            && goes_by_index(&plan.steps)
+            && match plan.prop {
+                None => matches!(self.ref_target_type(ar, t, p),
+                    Ok(Some(ty)) if ty.lists_points()),
+                Some(rp) => rp.of.lists_points() && rp.sel == PropSel::At(PropAt::List),
+            }
+    }
+
     /// Whether reference `p` of template `t` names whole, by a path of
     /// names alone, a list of points whose count is a cell: a cobweb's
-    /// `vertices`, an `<intersection>`'s points.
+    /// `vertices`, an `<intersection>`'s points; or a list of points by an
+    /// index (`$r[$i]`), once it has a live length.
     pub(in crate::compile) fn names_live_points(
         &self,
         ar: &Arenas,
@@ -1587,8 +1633,15 @@ impl<'a> SourceReader<'a> {
         p: RefId,
     ) -> bool {
         let plan = &ar.refs[p.index()];
-        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !plan.entries.is_empty() {
             return false;
+        }
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return plan.prop.is_none()
+                && plan.then.is_none()
+                && goes_by_index(&plan.steps)
+                && matches!(self.ref_target_type(ar, t, p),
+                    Ok(Some(ty)) if ty.lists_points() && ty.live_len().is_some());
         }
         let Some((rt, x)) = self.static_target(ar, t, p) else {
             return false;

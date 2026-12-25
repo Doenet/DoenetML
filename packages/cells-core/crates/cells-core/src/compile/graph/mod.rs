@@ -2535,7 +2535,7 @@ impl<'c> Stamp<'c> {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },

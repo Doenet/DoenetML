@@ -931,10 +931,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <when> that holds a text beside a repeat, and no comparison, is unsupported; the reference is the error"
+        reason: "a <when> that holds a text beside a repeat, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><repeat'
 ```
 
 ```yaml case
@@ -981,9 +980,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <when> that holds a math beside a select of texts, and no comparison, is refused, so the answer and its copy are error boxes"
+        reason: "a <when> that holds a text beside a math, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><math'
 ```
 
 ### TYPES-2.4: saved state never decides a type
