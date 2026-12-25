@@ -1,5 +1,6 @@
 //! [`PlanCtx`]: what every component planner is given.
 
+use super::LiveCount;
 use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
@@ -2215,6 +2216,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.is_one_argument(q).then_some(q)
     }
 
+    /// The conditional with no else that `pieces`, this list's children, are
+    /// alone: a reference to its `choice`, 0 while it shows nothing.
+    pub(crate) fn shown_at_times(&mut self, pieces: &[ListPiece]) -> Option<RefId> {
+        self.p.shown_at_times(self.t, pieces)
+    }
+
     /// The list the conditional reference `p` names bare shows, each case
     /// holding one, all of a length; None for anything else.
     pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
@@ -2249,6 +2256,13 @@ impl<'a> PlanCtx<'_, 'a> {
             maths.push(self.with_prop(q, "math").ok()?);
         }
         (!maths.is_empty()).then_some(maths)
+    }
+
+    /// For a count of what the conditional `p` names or reads shows: a
+    /// reference to its `choice`, 0 while it shows nothing. None where it is
+    /// one whatever is shown, or no conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+        self.p.count_shown(self.t, p)
     }
 
     /// Whether reference `p` reads what a conditional with no `<else>`
@@ -4646,13 +4660,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether `p` names whole what every branch of a choice declares, by
-    /// that name (`$cc.x`).
+    /// that name (`$cc.x`), or the list each case holds, by the choice's.
     fn names_in_cases(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         r.prop.is_none()
             && r.entries.is_empty()
             && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
-                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+                if (!path.is_empty() || self.p.lists_in_cases(p).is_some())
+                    && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
     /// Whether `p` names something whole by an index into a repeat or into
@@ -4689,12 +4704,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// whose count is a cell; ADR 0129, amended): a reference to its live
     /// length and one to each of its first `cap` entries (`$p[k]`), the
     /// missing value past its end. None for anything else.
-    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(LiveCount, Vec<RefId>)> {
+        let by_index = self.names_by_index(p);
         let r = &self.p.ar.refs[p.index()];
         // One every branch of a choice declares is what stands for them, by
         // the name (ADR 0143).
         // So is one list by an index into a repeat or a collect (`$r[$i]`).
-        if self.names_in_cases(p) || self.names_by_index(p) {
+        if self.names_in_cases(p) || by_index {
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -4703,18 +4719,24 @@ impl<'a> PlanCtx<'_, 'a> {
             ));
             let count = self.p.ar.push_ref(count);
             let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
-            return Some((count, items));
+            return Some((
+                LiveCount {
+                    of: count,
+                    by_index,
+                },
+                items,
+            ));
         }
         // The coordinates of a point (`$pl[2].xs`), as many as it has.
-        if let Some(found) = self.live_coordinates(p, cap) {
-            return Some(found);
+        if let Some((count, items)) = self.live_coordinates(p, cap) {
+            return Some((LiveCount::of(count), items));
         }
         let r = &self.p.ar.refs[p.index()];
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
-        if let Some(found) = self.iterates_items(p, cap) {
-            return Some(found);
+        if let Some((count, items)) = self.iterates_items(p, cap) {
+            return Some((LiveCount::of(count), items));
         }
         if let Some(seq) = self.p.rd.live_sequence(&self.p.ar, self.t, p) {
             // More than are read is refused where it is one value.
@@ -4728,13 +4750,13 @@ impl<'a> PlanCtx<'_, 'a> {
             let items = (1..=cap)
                 .map(|k| self.p.entry_ref(self.t, whole, k))
                 .collect();
-            return Some((count, items));
+            return Some((LiveCount::of(count), items));
         }
         let ty = self.ref_elem_type(p)?;
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
-        Some((count, items))
+        Some((LiveCount::of(count), items))
     }
 
     /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
@@ -4762,7 +4784,7 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The pieces of a text `p` names whole (`$t.list`, #2988): a reference
     /// to how many there are and one to each of the first `cap`.
-    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(LiveCount, Vec<RefId>)> {
         let name = self.p.rd.pieces_count(&self.p.ar, p)?;
         let mut count = self.p.ar.refs[p.index()].clone();
         let of = count.prop?.of;
@@ -4778,7 +4800,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.p.ar.push_ref(one)
             })
             .collect();
-        Some((count, items))
+        Some((LiveCount::of(count), items))
     }
 
     /// Whether `p` names whole, by a path of names alone, a collect of
@@ -6881,7 +6903,12 @@ impl Planning<'_> {
     ) -> Option<Source> {
         let checks =
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
-        self.ancestor_prop(t, e, checks, name).flatten()
+        let ((t, e), placed) = self.sits(t, e);
+        let source = self.ancestor_prop(t, e, checks, name).flatten()?;
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = &source {
+            self.keep_placed(*p, placed);
+        }
+        Some(source)
     }
 
     /// Whether element `e` of template `t`, an answer or a container that
@@ -6999,10 +7026,13 @@ impl Planning<'_> {
             let shown = match own {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
-                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
-                        .rd
-                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
+                None => match self.nearest_setting(t, e, "showCorrectness") {
+                    Some(node)
+                        if d.attr_peek(node, "showCorrectness")
+                            .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
+                    {
+                        self.rd.attr_flag(node, "showCorrectness")
+                    }
                     _ => true,
                 },
             };

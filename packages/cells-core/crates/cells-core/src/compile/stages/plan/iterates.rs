@@ -1258,8 +1258,7 @@ impl<'a> Planning<'a> {
     /// shows by that entry's display settings, then by the list's
     /// (LISTS-1.4, #3810).
     fn item_shows_by_entry(&mut self, sub: TemplateId, base: &RefPlan, q: RefId) {
-        let mut of = base.clone();
-        of.hops += 1;
+        let mut of = self.one_down(base);
         of.prop = None;
         of.entries.clear();
         of.node = NodeId::NONE;
@@ -1269,6 +1268,39 @@ impl<'a> Planning<'a> {
             from: of,
             entry: Some(q),
         }));
+    }
+
+    /// `base` as read from the body of a repeat, one template down: its
+    /// indices' references and iteration positions likewise.
+    pub(super) fn one_down(&mut self, base: &RefPlan) -> RefPlan {
+        let mut plan = base.clone();
+        plan.hops += 1;
+        plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+        for step in &mut plan.steps {
+            if let Step::Iter(index) | Step::Item(_, index) = step {
+                self.index_one_down(index);
+            }
+        }
+        for entry in &mut plan.entries {
+            for term in &mut entry.index.terms {
+                if let IndexTerm::Iter(k) = term {
+                    *k += 1;
+                }
+            }
+            self.index_one_down(&mut entry.index);
+        }
+        plan
+    }
+
+    /// The references among `index`'s terms, each [`Self::one_down`].
+    fn index_one_down(&mut self, index: &mut IndexPlan) {
+        for term in &mut index.terms {
+            if let IndexTerm::Cell(q, _) = term {
+                let cell = self.ar.refs[q.index()].clone();
+                let cell = self.one_down(&cell);
+                *q = self.ar.push_ref(cell);
+            }
+        }
     }
 
     /// A reference to the cell of the index outlining made beside a
@@ -1306,7 +1338,10 @@ impl<'a> Planning<'a> {
         sub: TemplateId,
         fp: RefId,
     ) -> Option<()> {
-        let (rt, re) = self.rd.static_target(&self.ar, t, fp)?;
+        // One list by an index (`$c[$i]`), each the same type as another.
+        let target = self.rd.static_target(&self.ar, t, fp);
+        let by_index = target.is_none();
+        let (rt, re) = target.or_else(|| self.lists_by_index(t, fp).first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
@@ -1328,8 +1363,7 @@ impl<'a> Planning<'a> {
                     return None;
                 };
                 let index = self.iteration_index(body)?;
-                let mut plan = base.clone();
-                plan.hops += 1;
+                let mut plan = self.one_down(&base);
                 plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries.push(EntryIndex {
                     index: IndexPlan {
@@ -1437,8 +1471,7 @@ impl<'a> Planning<'a> {
                 }
             };
             let coord = |this: &mut Self, j: usize| {
-                let mut plan = base.clone();
-                plan.hops += 1;
+                let mut plan = this.one_down(&base);
                 plan.prop = Some(RefProp::of(ty, sel));
                 plan.entries = vec![
                     EntryIndex {
@@ -1652,7 +1685,15 @@ impl<'a> Planning<'a> {
                         crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
                         let mut counted = base.clone();
                         counted.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(len))));
-                        Source::reference(self.ar.push_ref(counted))
+                        let count = self.ar.push_ref(counted);
+                        match by_index {
+                            // One blank item while the index names no list.
+                            true => Source::op(
+                                OpSpec::BlankTo,
+                                vec![Arg::Ref(count, Sel::Whole), Arg::Const(1.0)],
+                            ),
+                            false => Source::reference(count),
+                        }
                     }
                     _ => return None,
                 },
@@ -1661,8 +1702,7 @@ impl<'a> Planning<'a> {
                 let [port] = it.entry_ports()[..] else {
                     return None;
                 };
-                let mut plan = base.clone();
-                plan.hops += 1;
+                let mut plan = self.one_down(&base);
                 if plan.prop.is_none() {
                     plan.prop = Some(RefProp::of(ty, PropSel::At(PropAt::List)));
                 }

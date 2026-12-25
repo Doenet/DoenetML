@@ -3398,6 +3398,13 @@ impl Engine {
         me::expr::serde::to_js(&self.exprs[h.index()]).to_string()
     }
 
+    /// The text of each item of the list `h` is; none for anything else.
+    pub(crate) fn item_texts(&self, h: Handle) -> Option<Vec<String>> {
+        let items = Self::list_items(&self.exprs[h.index()])?;
+        let text = |x| me::to_text(x, &TextOpts::default());
+        Some(items.iter().map(text).collect())
+    }
+
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
         super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())

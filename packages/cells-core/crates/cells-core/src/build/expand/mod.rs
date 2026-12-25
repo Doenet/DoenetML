@@ -2849,6 +2849,14 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        if let Some(pi) = component_type.prop_index("expr")
+            && pi < self.slots().n_public(referent)
+        {
+            let from = self.slot(referent, pi);
+            let read = self.as_expr(from, inst.comp, pi, inst.scope);
+            let s = self.slot(inst.comp, pi);
+            self.set_source(s, BuiltSource::Alias(read));
+        }
         // A flag written on the copy that holds it always is its own, not
         // its referent's (#4557).
         let n = self.slots().n_public(referent);

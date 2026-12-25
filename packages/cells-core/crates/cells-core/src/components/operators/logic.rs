@@ -77,10 +77,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     }
     let written = places.iter().filter(|p| p.is_none()).count();
     let live = super::sort::live_count(&mut wiring, ctx.live_cap(), written, &counts);
-    let counts: Vec<Port> = counts
-        .into_iter()
-        .map(|q| wiring.hidden(Source::reference(q)))
-        .collect();
+    let counts: Vec<Port> = counts.into_iter().map(|q| q.port(&mut wiring)).collect();
     // Each operand, true past its list's length: what `and` leaves alone.
     // One past it is missing, so false: what `or` and `xor` leave alone.
     let or_past = |wiring: &mut ElemWiring, args: &[Port]| -> Vec<Port> {

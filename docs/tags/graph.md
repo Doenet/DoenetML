@@ -3577,10 +3577,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4237"
-        reason: "a drag of a button that fixLocation or its bound anchor holds moves it, until the view sends where it may be dragged"
+        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - "after step 9 (drag): renders item1: anchor is"
-            - "after step 10 (drag): renders item2: anchor is"
+            - "renders item1: anchor is"
+            - "renders item2: anchor is"
 ```
 
 ```yaml case
@@ -4087,11 +4087,10 @@ steps:
 expectedFailures:
     cells:
         ref: "#4237"
-        reason: "a drag of a button that fixLocation or its bound anchor holds moves it, until the view sends where it may be dragged"
+        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - "after step 14 (drag): renders c1: anchor is"
-            - "after step 15 (drag): renders t2: anchor is"
-            - "after step 24 (typeMath): renders t2: anchor is"
+            - "renders c1: anchor is"
+            - "renders t2: anchor is"
 ```
 
 ```yaml case
