@@ -1053,6 +1053,31 @@ impl<'a> Planning<'a> {
         Some(self.ar.push_ref(plan))
     }
 
+    /// Reference `p` of template `t`, naming whole a select of one each of
+    /// whose options holds a list, as the list it shows, whose items a
+    /// capped list reads one by one. None for any other.
+    fn picked_list(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let q = self.shown_list(t, p);
+        // Read through the interface of the branch picked.
+        let mut plan = self.ar.refs[q.index()].clone();
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        let q = self.ar.push_ref(plan);
+        self.lists_in_cases(q)?;
+        Some(q)
+    }
+
     /// Whether reference `p` of template `t` names bare a conditional with no
     /// else, one [`Self::shown_item`] reads: it shows nothing at times.
     fn shows_none_at_times(&self, t: TemplateId, p: RefId) -> bool {
@@ -1868,7 +1893,10 @@ impl<'a> Planning<'a> {
                     self.rd.name_chosen(&mut self.ar, t, p);
                     self.name_held_collection(t, p);
                 }
-                if let Some(q) = self.shown_item(t, p) {
+                let shown = self
+                    .shown_item(t, p)
+                    .or_else(|| capped.then(|| self.picked_list(t, p)).flatten());
+                if let Some(q) = shown {
                     *piece = ListPiece::Reference(q);
                 } else if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);

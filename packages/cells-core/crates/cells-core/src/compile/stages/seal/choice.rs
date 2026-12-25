@@ -491,10 +491,22 @@ impl Seal<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
             return None;
         }
-        let Some(&Step::Elem(y)) = plan.steps.last() else {
+        // Of a select of one, the pick (`$s1`), which is what it names.
+        let steps = match &plan.steps[..] {
+            [
+                steps @ ..,
+                Step::Item(crate::components::Collection::Picks, _),
+            ] if self.dast.kind(plan.node) == NodeKind::Macro
+                && !self.dast.macro_has_index(plan.node) =>
+            {
+                steps
+            }
+            steps => steps,
+        };
+        let Some(&Step::Elem(y)) = steps.last() else {
             return None;
         };
-        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
         let mut at = t;
@@ -588,13 +600,15 @@ impl Seal<'_> {
             Body::Repeat { template } => one(template),
             Body::Choice(c) => {
                 let def = &self.choices[c.index()];
-                if def.reactive || def.num_to_select == Some(1) {
-                    return None;
-                }
+                let one_each = def.reactive || def.num_to_select == Some(1);
+                // What it shows is what it stands for.
                 let types: Vec<ComponentType> = def
                     .branches
                     .iter()
-                    .map(|&o| one(o))
+                    .map(|&o| match one_each {
+                        true => (self.one_shown(o)).and_then(|(b, y)| self.collection_item(b, y)),
+                        false => one(o),
+                    })
                     .collect::<Option<_>>()?;
                 crate::components::types::join(&types)
             }

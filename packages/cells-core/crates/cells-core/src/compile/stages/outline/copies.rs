@@ -1704,8 +1704,11 @@ impl Outlining<'_> {
                 Step::Item(crate::components::Collection::Picks, _),
             ] = plan.steps[..]
         {
+            // So is it where a list is made for a name in cases, whose length
+            // is its own.
             let rt = self.rd().template_up(t, plan.hops);
-            return self.outlined(rt).elems[x.index()].extend.is_some();
+            return self.outlined(rt).elems[x.index()].extend.is_some()
+                || d.is_case_list_node(node);
         }
         blank
             && plan.prop.is_none()

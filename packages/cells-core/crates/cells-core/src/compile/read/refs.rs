@@ -7993,8 +7993,8 @@ impl<'a> SourceReader<'a> {
     /// `at`, the step to a name of a choice in reference `m`, or, where
     /// some branches name a list by it and others a sort or a group of one
     /// of these, the step to the lists made of them ([`Settled::ordered_lists`]).
-    /// A group is still read whole as it is, with its own `hide`; only what
-    /// follows its name (`further`) reads the list.
+    /// A group is still shown whole as it is, with its own `hide`; what
+    /// follows its name (`further`) and what reads its items read the list.
     fn ordered_step(
         &self,
         at: (Step, TemplateId, ElemId),
@@ -8011,8 +8011,10 @@ impl<'a> SourceReader<'a> {
         let Some(made) = self.settled.ordered_lists.get(&(*cid, id)) else {
             return at;
         };
-        let copied = || (self.dast.case_lists()).is_some_and(|lists| lists.copied.contains(&m));
-        if !further && (!made.of_sorts || copied()) {
+        let lists = self.dast.case_lists();
+        let copied = || lists.is_some_and(|lists| lists.copied.contains(&m));
+        let operand = || lists.is_some_and(|lists| lists.operands.contains(&m));
+        if !further && ((!made.of_sorts && !operand()) || copied()) {
             return at;
         }
         let first = self.choice(*cid).branches.first();
@@ -9265,12 +9267,16 @@ impl<'a> SourceReader<'a> {
     ) -> Option<ComponentType> {
         // A group holding one `$ref` to an element (`<group>$ml</group>`),
         // or the copy made for it: the collection it names.
-        if let Some((rt, r)) = self.lone_ref_elem(t, x) {
-            return self.collection_item(rt, r);
+        let named = |(rt, r)| {
+            self.collection_item(rt, r)
+                .or_else(|| self.shown_item(rt, r))
+        };
+        if let Some(at) = self.lone_ref_elem(t, x) {
+            return named(at);
         }
         let x = self.stood_for(t, x);
-        if let Some((rt, r)) = self.lone_ref_elem(t, x) {
-            return self.collection_item(rt, r);
+        if let Some(at) = self.lone_ref_elem(t, x) {
+            return named(at);
         }
         let el = &self.outlined(t).elems[x.index()];
         if let Some(i) = el.component_type.list_item_type() {
@@ -9319,6 +9325,35 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The item type of the collections choice `x` of template `t` shows one
+    /// of: a conditional, or a select of one pick, each of whose branches
+    /// holds one, joined. A group of a reference to it holds that one.
+    fn shown_item(&self, t: TemplateId, x: ElemId) -> Option<ComponentType> {
+        let types: Vec<ComponentType> = (self.one_shown_each(t, x)?.into_iter())
+            .map(|(b, y)| self.collection_item(b, y))
+            .collect::<Option<_>>()?;
+        crate::components::types::join(&types)
+    }
+
+    /// The one component each branch of `x` of template `t` holds, a
+    /// conditional or a select of one pick.
+    pub(in crate::compile) fn one_shown_each(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if !def.reactive && def.num_to_select != Some(1) {
+            return None;
+        }
+        (def.branches.iter())
+            .map(|&b| Some((b, self.one_elem(b)?)))
+            .collect()
+    }
+
     /// What element `x` of template `t` stands for through groups of one
     /// reference (`<group>$g</group>`, `g` one of `$ml`): its template and
     /// element, with the name the last of them names it by.
@@ -9359,7 +9394,16 @@ impl<'a> SourceReader<'a> {
         });
         match (kids.next(), kids.next()) {
             (None, _) | (Some(Child::Macro(_)), None) => {}
-            (Some(&Child::Elem(y)), None) if tpl.elems[y.index()].node == NodeId::NONE => {}
+            (Some(&Child::Elem(y)), None) => {
+                // One written here, not made for the `$ref`.
+                let node = tpl.elems[y.index()].node;
+                let written = el.node != NodeId::NONE
+                    && self.dast.children(el.node).contains(&node)
+                    && self.dast.kind(node) == NodeKind::Element;
+                if written {
+                    return None;
+                }
+            }
             _ => return None,
         }
         let m = rc.node;

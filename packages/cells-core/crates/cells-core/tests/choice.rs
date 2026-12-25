@@ -3263,3 +3263,60 @@ fn a_list_of_a_conditional_whole_has_the_items_of_the_case_shown() {
         assert_eq!(text(&doc, "p"), shown[1]);
     }
 }
+
+/// A name that is a group of a reference to a choice of lists in one case is
+/// the list that choice shows, beside a list in another: whole, by index and
+/// as a list's items (ADR 0143, #3840).
+#[test]
+fn a_group_of_a_choice_of_lists_beside_a_list_is_the_list_shown() {
+    let group = r#"<group name="x">$c</group>"#;
+    let list = r#"<list name="x" type="math">7 8 9</list>"#;
+    for choice in [
+        r#"<select name="c"><option><list type="math">1 2</list></option></select>"#,
+        r#"<conditionalContent name="c"><case condition="true"><list type="math">1 2</list></case></conditionalContent>"#,
+        r#"<conditionalContent name="c"><case condition="true"><list type="math">1 2</list></case><else><list type="math">4</list></else></conditionalContent>"#,
+    ] {
+        assert_eq!(
+            beside_a_list(choice, group, list),
+            ["1, 2|1|2|2", "7, 8, 9|7|8|3"],
+            "{choice}"
+        );
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"><label>b</label></booleanInput>{choice}
+<conditionalContent name="cc"><case condition="$b">{group}</case><else>{list}</else></conditionalContent>
+<p name="p"><list extend="$cc.x"/>|<sum>$cc.x</sum>|<text>$cc.x</text></p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), "1, 2|3|1, 2", "{choice}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "p"), "7, 8, 9|24|7, 8, 9", "{choice}");
+    }
+}
+
+/// A name that is a group of a reference to a value in one case stands for
+/// that value beside one in another; beside another type it is the
+/// every-branch error (LISTS-2.4, #3840).
+#[test]
+fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
+    let doc = |case: &str| {
+        load(&format!(
+            r#"<booleanInput name="b" prefill="true"><label>b</label></booleanInput><math name="m">5</math><group name="g"><math>4</math></group>
+<conditionalContent name="cc"><case condition="$b"><group name="x">{case}</group></case><else><math name="x">3</math></else></conditionalContent>
+<p name="p">$cc.x|<number>$cc.x+1</number>|<math extend="$cc.x"/></p>"#
+        ))
+        .unwrap()
+    };
+    for (case, shown) in [("$m", "5|6|5"), ("$g", "4|5|4")] {
+        let mut doc = doc(case);
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), shown);
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "p"), "3|4|3");
+    }
+    let doc = load(
+        r#"<math name="m">5</math><conditionalContent name="cc"><case condition="true"><group name="x">$m</group></case><else><text name="x">3</text></else></conditionalContent><p>$cc.x</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
+}
