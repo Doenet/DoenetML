@@ -158,6 +158,8 @@ pub enum Shape {
     Dollar,
     /// Its one entry with a prime, `$f'` (#4790).
     Prime,
+    /// Its first entry with its second as a subscript: `x_1 + $k`, `x_$k`.
+    Subscript,
 }
 
 /// A connective, or another operator of its operands, the engine holds by
