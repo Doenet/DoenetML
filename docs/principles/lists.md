@@ -6405,15 +6405,6 @@ expect:
         - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
         - { level: warning, marks: "$$g($l)", code: doenet-w0249 }
         - { level: warning, marks: '<evaluate function="$g" input="$l"/>', code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4295, #4534"
-        reason: "a math whose value is a list gives its items, 7, and no count of arguments warns"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$$f($m)"'
-            - 'after the load: no warning at "$$g($l)"'
-            - 'after the load: no warning at "<evaluate function=\"$g\" input=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -6427,14 +6418,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
         - { level: warning, marks: "$$g($P.xs)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#2989, #4295"
-        reason: "a point has no xs property, and no count of arguments warns"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$$f($P.x)"'
-            - 'after the load: no warning at "$$g($P.xs)"'
 ```
 
 ```yaml case
@@ -6560,14 +6543,6 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a point given to a function of two variables is the blank with no warning, and a list of m's is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$$f($P)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($ml)"'
 ```
 
 ```yaml case
@@ -6602,14 +6577,6 @@ expectedFailures:
             - 'after the load: no warning at "$h" quoting ["$h"]'
             - 'after the load: no warning at "$iv" quoting ["$iv"]'
             - 'after the load: no warning at "$fl" quoting ["$fl"]'
-            - 'after the load: no warning at "$il" quoting ["$il"]'
-    cells:
-        ref: "#4581, #4655"
-        reason: "a function, an interval or a list of intervals is given as a value, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$h" quoting ["$h"]'
-            - 'after the load: no warning at "$iv" quoting ["$iv"]'
             - 'after the load: no warning at "$il" quoting ["$il"]'
 ```
 
@@ -10160,11 +10127,6 @@ expectedFailures:
     js:
         ref: "#4707"
         reason: "the label isn't drawn, with no warning"
-        fails:
-            - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
-    cells:
-        ref: "#4707, #3292"
-        reason: "the label is drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```

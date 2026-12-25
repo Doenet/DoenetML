@@ -5995,52 +5995,32 @@ steps:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
+        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no info at "$$f($cc)"'
             - 'after the load: no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after the load: unexpected error doenet-e0093 at "$cc"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$g($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 1 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 2 (setBoolean): shows'
             - 'after step 2 (setBoolean): no info at "$$f($cc)"'
             - 'after step 2 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 3 (setBoolean): shows'
             - 'after step 3 (setBoolean): no info at "$$f($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$g($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 4 (setBoolean): shows'
             - 'after step 4 (setBoolean): no info at "$$f($cc)"'
             - 'after step 4 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$cc"'
 ```
 
 ```yaml case
@@ -6104,25 +6084,20 @@ steps:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
+        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0094 at "$cc"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc"'
             - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0094 at "$cc"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0094 at "$cc"'
 ```
 
 ```yaml case
@@ -6152,14 +6127,11 @@ expect:
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
 expectedFailures:
     cells:
-        ref: "#4534, #4581"
-        reason: "a function given a conditionalContent, a group or a select is refused, and a conditionalContent with only an else is refused"
+        ref: "#4581"
+        reason: "no warning at a function given a conditionalContent whose literal condition never holds"
         fails:
-            - 'after the load: shows'
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
-            - 'after the load: no warning at "$$h($gr)"'
-            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
 ```
 
 ```yaml case
