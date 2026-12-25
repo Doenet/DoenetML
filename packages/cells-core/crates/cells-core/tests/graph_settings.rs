@@ -171,3 +171,24 @@ fn a_chart_sends_its_legend_its_markers_and_whether_it_displays_values() {
         assert_eq!(c[name], value, "{name}");
     }
 }
+
+/// Text, a paragraph and a division in a graph, through a group and a
+/// repeat too, aren't drawn, with a warning at it (graph.children, #4061).
+#[test]
+fn a_graph_draws_no_text_paragraph_or_division() {
+    let doc = load(
+        r#"<graph name="g"><point name="P">(1,2)</point>hello<p>para</p><section>sec</section><group><p>in</p></group><repeat for="1 2"><problem>zed</problem></repeat></graph><p>out</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0107"));
+    let mut view = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        std::collections::HashMap::new(),
+    );
+    let json = serde_json::to_string(&view.flat_dast(&doc)).unwrap();
+    for gone in ["hello", "para", "sec\"", "\"in\"", "zed"] {
+        assert!(!json.contains(gone), "{gone} is drawn: {json}");
+    }
+    assert!(json.contains("\"name\":\"point\"") && json.contains("out"));
+}

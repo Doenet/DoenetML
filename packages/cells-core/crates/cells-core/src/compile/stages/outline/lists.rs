@@ -25,42 +25,54 @@ impl Outlining<'_> {
                 continue;
             }
             for (i, el) in self.outlined(b0).elems.iter().enumerate() {
-                if el.name == StrId::NONE {
-                    continue;
-                }
-                let ty0 = el.component_type;
-                if ty0.numeric_list_item().is_none() {
+                if el.name == StrId::NONE || el.component_type.numeric_list_item().is_none() {
                     continue;
                 }
                 let name = self.dast.strings.get(el.name).trim();
                 if !matches!(names.at(b0, ROOT_SCOPE, name), NameHit::One(x) if x.index() == i) {
                     continue;
                 }
-                let per_branch: Option<Vec<(TemplateId, ElemId, ComponentType)>> = def
-                    .branches
-                    .iter()
-                    .map(|&b| match names.at(b, ROOT_SCOPE, name) {
-                        NameHit::One(x) => {
-                            Some((b, x, self.outlined(b).elems[x.index()].component_type))
-                        }
+                out.extend(self.list_joins(
+                    &def.branches,
+                    &|b| match names.at(b, ROOT_SCOPE, name) {
+                        NameHit::One(x) => Some(x),
                         _ => None,
-                    })
-                    .collect();
-                let Some(per_branch) = per_branch else {
-                    continue;
-                };
-                let types: Vec<ComponentType> = per_branch.iter().map(|p| p.2).collect();
-                if let Some(j) = crate::components::types::join_lists(&types) {
-                    out.extend(
-                        per_branch
-                            .iter()
-                            .filter(|p| p.2 != j)
-                            .map(|&(b, x, _)| ((b, x), j)),
-                    );
-                }
+                    },
+                ));
             }
         }
+        // The lists made of what a name names in each branch, joined alike.
+        let made = (self.settled.ordered_lists.iter()).map(|((cid, _), made)| (cid, made.list));
+        let made = made.chain((self.settled.case_lists.iter()).map(|((cid, _), &id)| (cid, id)));
+        #[allow(clippy::iter_over_hash_type, reason = "each is of its own lists")]
+        for (cid, id) in made {
+            let branches = &self.settled.choices[cid.index()].branches;
+            out.extend(self.list_joins(branches, &|b| names.entry(b, ROOT_SCOPE, id)));
+        }
         out
+    }
+
+    /// Of the lists `named` finds in `branches`, one in each, those that
+    /// are not of the type they all join at, with that type.
+    fn list_joins(
+        &self,
+        branches: &[TemplateId],
+        named: &dyn Fn(TemplateId) -> Option<ElemId>,
+    ) -> Vec<((TemplateId, ElemId), ComponentType)> {
+        let lists: Option<Vec<(TemplateId, ElemId)>> =
+            branches.iter().map(|&b| Some((b, named(b)?))).collect();
+        let Some(lists) = lists else {
+            return Vec::new();
+        };
+        let type_of = |&(b, x): &(TemplateId, ElemId)| -> ComponentType {
+            self.outlined(b).elems[x.index()].component_type
+        };
+        let types: Vec<ComponentType> = lists.iter().map(type_of).collect();
+        let Some(j) = crate::components::types::join_lists(&types) else {
+            return Vec::new();
+        };
+        let unlike = lists.into_iter().filter(|at| type_of(at) != j);
+        unlike.map(|at| (at, j)).collect()
     }
 
     /// Settle each `<list>` outlining found. A list's items may name

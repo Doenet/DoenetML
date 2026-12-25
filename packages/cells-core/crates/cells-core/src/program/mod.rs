@@ -952,6 +952,46 @@ fn symbolic_measures(
     }
 }
 
+/// The inverse of a mean of points where a coordinate of it is a symbolic
+/// number: every point moved by what the mean is asked to, less what it is,
+/// as math (`(q + 8)/2`, #3441). `now` is the points and their mean; false
+/// where a coordinate asked, or one it moves, is a blank.
+#[cold]
+#[inline(never)]
+pub(crate) fn translate_as_math(
+    engine: &mut Engine,
+    [points, mean]: [&[f64]; 2],
+    asked: &[Option<f64>],
+    cells: &[CellIdx],
+    out: &mut Produced,
+) -> bool {
+    use math_expressions::Expr;
+    let mut moved = points.to_vec();
+    for j in 0..2 {
+        let Some(to) = asked[j] else {
+            continue;
+        };
+        let (Some(to), Some(from)) = (engine.coordinate_expr(to), engine.coordinate_expr(mean[j]))
+        else {
+            return false;
+        };
+        let by = Expr::Add(vec![to, Expr::Neg(Box::new(from))]);
+        for x in moved.iter_mut().skip(j).step_by(2) {
+            let Some(at) = engine.coordinate_expr(*x) else {
+                return false;
+            };
+            *x = engine.coordinate_value(&Expr::Add(vec![at, by.clone()]));
+        }
+    }
+    out.group(
+        (cells.as_chunks::<2>().0.iter())
+            .zip(moved.as_chunks::<2>().0)
+            .map(|(&cells, &values)| crate::PointRequest { cells, values })
+            .collect(),
+    );
+    true
+}
+
 /// The second point of a line by its slope or its direction, where the
 /// first has a symbolic number: that number and the displacement, as math
 /// (`b + 0.894`), in the place of NaN (ADR 0139). One the slope or the
@@ -1092,6 +1132,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0))
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::CoordEntry => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.is_coordinates(h))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::CoordCount => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.is_coordinates(h))
+                .map_or(1.0, |h| engine.count(h) as f64)
         }
         SymKind::EntryInside => {
             out[0] = handle(v(0))
