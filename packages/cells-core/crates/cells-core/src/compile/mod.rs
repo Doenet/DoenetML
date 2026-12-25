@@ -970,7 +970,8 @@ impl Compiler {
         boxes.enter(Stage::Plan);
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
-        let (names, by_path) = read_names(dast);
+        let given_settings = crate::components::derived::given_settings(dast);
+        let (names, by_path) = read_names(dast, &given_settings);
         READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         PATH_NAMES.with(|r| *r.borrow_mut() = Some(by_path));
         let prior = boxes.prior;
@@ -1047,7 +1048,7 @@ impl Compiler {
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
-            given_settings: crate::components::derived::given_settings(dast).into(),
+            given_settings: given_settings.into(),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1283,8 +1284,11 @@ fn derived_names() -> &'static [&'static str] {
 }
 
 /// The derived props' names a reference in `dast` has in its path, a
-/// reference site's among them.
-fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
+/// reference site's among them, and those of `given_settings`.
+fn read_names(
+    dast: &Dast,
+    given_settings: &[(crate::dast::NodeId, &'static str)],
+) -> (Vec<&'static str>, Vec<&'static str>) {
     let all = derived_names();
     let mut read = Vec::new();
     let mut by_path = Vec::new();
@@ -1551,7 +1555,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     }
     // A setting written with a reference (`boxed="$b"`, `draggable="$d"`)
     // is drawn as its echo holds it, which the view reads.
-    for (_, name) in crate::components::derived::given_settings(dast) {
+    for &(_, name) in given_settings {
         if !read.contains(&name) {
             read.push(name);
         }

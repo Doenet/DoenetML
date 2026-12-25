@@ -26,6 +26,7 @@ mod tree;
 mod values;
 
 use crate::fx::HashMap;
+use crate::order::Gather;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
@@ -313,7 +314,7 @@ impl View {
             let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
                 .into_iter()
                 .map(|(id, e)| (id, Some(e)))
-                .collect();
+                .gathered();
             // A rebuild renumbers the components: what was typed is let go.
             self.typed.clear();
             self.typed_changed.clear();
@@ -372,7 +373,7 @@ impl View {
         let before: BTreeMap<u32, Option<FlatDastElement>> = std::mem::take(&mut self.sent)
             .into_iter()
             .map(|(id, e)| (id, Some(e)))
-            .collect();
+            .gathered();
         self.readers.clear();
         self.deps.clear();
         self.refs.clear();

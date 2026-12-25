@@ -50,6 +50,21 @@ impl<T> InOrder<T> for [T] {
     }
 }
 
+/// Gathers what an iterator gives into a map or a set kept in order, one
+/// entry after the other, the last of equal keys kept, as `collect` does.
+/// `collect` first sorts them, by a sort compiled for each iterator it is
+/// called on: the maps the core makes are small, and its copies were 1% of
+/// the wasm.
+pub(crate) trait Gather: Iterator + Sized {
+    fn gathered<M: Default + Extend<Self::Item>>(self) -> M {
+        let mut out = M::default();
+        out.extend(self);
+        out
+    }
+}
+
+impl<I: Iterator> Gather for I {}
+
 /// How many elements are sorted without allocating.
 const FEW: usize = 20;
 
