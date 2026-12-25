@@ -1110,11 +1110,15 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "legend",
             bare_with(|r, c| {
                 // Its corner, lower-cased as the current core sends it, and
-                // whether it is boxed (CORE-REQUESTS row 21).
-                let position = if r.missing(c, "position") {
-                    "upperright".to_string()
-                } else {
+                // whether it is boxed (CORE-REQUESTS row 21). One outside a
+                // graph isn't drawn, and the load keeps no corner of it.
+                let kept = r
+                    .kept_prop(c, "position")
+                    .is_some_and(|v| !crate::program::is_missing(v));
+                let position = if kept {
                     r.text(c, "position")
+                } else {
+                    "upperright".to_string()
                 };
                 let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
