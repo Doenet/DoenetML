@@ -1978,8 +1978,6 @@ fn told(doc: &Document) -> Vec<&'static str> {
             )
         })
         .map(|d| d.code)
-        // A note on the cost of nested repeats, not on what they show.
-        .filter(|&code| code != "cells-repeat-count-reads-iterations")
         .collect()
 }
 
