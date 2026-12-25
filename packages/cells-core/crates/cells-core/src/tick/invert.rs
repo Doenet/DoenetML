@@ -439,20 +439,6 @@ impl RequestEngine<'_> {
         if let Some(whole) = self.regular_whole(&pts) {
             pts = whole;
         }
-        // One point alone (a circle's center) that has a symbol for a
-        // coordinate isn't a number, so it can't move either (#4062).
-        if top
-            && let [p] = pts[..]
-            && !at_rest(self.cells, &p)
-            && p.cells.iter().any(|c| {
-                self.cells
-                    .get(c.index())
-                    .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
-            })
-        {
-            self.inversion.dropped.push(origin);
-            return;
-        }
         if pts.len() >= 2 {
             let reqs: Vec<(CellIdx, f64)> = pts
                 .iter()
