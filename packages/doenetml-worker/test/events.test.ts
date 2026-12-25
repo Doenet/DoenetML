@@ -837,7 +837,6 @@ const WORKING_DIFFERS: Record<string, string> = {
     ),
     ...Object.fromEntries(
         [
-            "choiceMath",
             "choiceMathAll",
             "choiceMathAllMany",
             "choiceInputMathAll",
