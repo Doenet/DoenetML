@@ -528,7 +528,7 @@ impl<'a> Planning<'a> {
             self.plan_iteration_responses(t, e);
             self.plan_considered(t, e, &considered, &responses)?;
             let mut compare = self.compare_attrs(&[el])?;
-            compare.unordered |= !compare.ordered && self.content_unordered(t, scope, &text_nodes);
+            compare.unordered |= !compare.ordered && self.content_unordered(t, e, &text_nodes);
             let sets = self.content_is_set(&text_nodes);
             self.warn_exact_unneeded(&compare, sets);
             let eq = compare.content_equals();

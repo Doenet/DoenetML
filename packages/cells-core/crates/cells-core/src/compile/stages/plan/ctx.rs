@@ -721,6 +721,29 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
+    /// A reference to the one thing `v` holds, when that is a text written
+    /// there (`<text><text>a</text></text>`).
+    pub(crate) fn sole_text_child(&mut self, v: &ValueChildren) -> Option<RefId> {
+        let &[n] = &v.nodes[..] else {
+            return None;
+        };
+        if self.p.rd.dast.kind(n) != NodeKind::Element {
+            return None;
+        }
+        let k = self.built_child(n)?;
+        let row = self.p.rd.own_row(self.t, k);
+        let ty = row.component_type;
+        if !ty.plays(Role::TextValue) || !matches!(row.body, Body::Plain) {
+            return None;
+        }
+        Some(self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        )))
+    }
+
     /// The element child built for node `n` (a `<text>`'s element child,
     /// [`Flags::joins_elements`](crate::components::Flags::joins_elements)).
     fn built_child(&self, n: NodeId) -> Option<ElemId> {
@@ -1848,6 +1871,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .rd
             .plan_intervals(&mut self.p.ar, self.t, scope, nodes)
+    }
+
+    /// [`Self::intervals`] of tokens (`math_tokens`).
+    pub(crate) fn intervals_of(&mut self, toks: &[Token]) -> Result<Option<Vec<IntervalAttr>>> {
+        self.p
+            .rd
+            .intervals_of_tokens(&mut self.p.ar, toks, MathSrc(&[]))
+    }
+
+    /// Whether `p` names an `<interval>`, a list of them or an entry of one,
+    /// or a function's `domain`: what gives a function its domain (#4298).
+    pub(crate) fn names_intervals(&self, p: RefId) -> bool {
+        let entry = !self.p.ar.refs[p.index()].entries.is_empty();
+        let ty = self.p.rd.ref_target_type(&self.p.ar, self.t, p);
+        let gives = matches!(ty, Ok(Some(ty)) if ty.def().flags.gives_domain);
+        self.ref_prop_name(p)
+            .map_or(gives, |prop| prop == "domain" || gives && entry)
     }
 
     /// The math cell of the symbol `name`, a constant: a function's

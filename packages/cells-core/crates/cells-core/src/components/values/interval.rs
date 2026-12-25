@@ -11,7 +11,7 @@ component! {
     /// `(a, b]` and `[a, b)` as written. Its text is one expression,
     /// never a point.
     tags: ["interval"],
-    flags: [copyable],
+    flags: [copyable, gives_domain],
     text: Math(expr, value),
     settle: FromMathText(settled_type),
     extend_value: Expr(super::math::extended),
