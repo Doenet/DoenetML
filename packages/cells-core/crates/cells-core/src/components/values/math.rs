@@ -456,7 +456,20 @@ fn with_entry_cells(
     );
     let mut wiring = ElemWiring::with_list(ty, n);
     let mut cells: Vec<Wire> = Vec::with_capacity(n);
+    // The entries lowered to numbers that the tuple holds as written
+    // (math.content), `($a^2, $b)` as `(2^2, 3)`: a chain's own text, a
+    // lowered math's. Simplified, each is its number.
+    let mut forms: Vec<Option<Source>> = vec![None; n];
     for (k, id) in entries.into_iter().enumerate() {
+        if post == Post::None {
+            forms[k] = match ctx.plan_expr(id) {
+                Source::Flow(Flow::Alias(Arg::Ref(p, _))) => ctx.lowered_math(p),
+                Source::Flow(Flow::Math(id)) if ctx.expr_is_numeric(id) => {
+                    Some(Source::sym_expr(id, Post::None))
+                }
+                _ => None,
+            };
+        }
         cells.push(match ctx.plan_expr(id) {
             // A text is the expression it writes (REFERENCES-2.2).
             Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
@@ -493,7 +506,20 @@ fn with_entry_cells(
         });
     }
     wiring.set_sequence("entries", cells);
-    let ports = wiring.sequence_ports("entries");
+    let mut ports = wiring.sequence_ports("entries");
+    for (port, form) in ports.iter_mut().zip(forms) {
+        let Some(form) = form else { continue };
+        // A chain's text beside its entry; a named math's says both.
+        let form = match form {
+            Source::Flow(Flow::SymExpr(..)) => {
+                let written = wiring.hidden(form);
+                let as_written = OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false });
+                Source::computed(as_written, vec![*port, written, written])
+            }
+            named => named,
+        };
+        *port = wiring.hidden(form);
+    }
     let at = Props::PORTS;
     wiring.set_planned(Planned {
         assumptions: Wire::absent(),

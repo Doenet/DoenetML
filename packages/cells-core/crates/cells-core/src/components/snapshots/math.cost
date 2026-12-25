@@ -25,7 +25,7 @@ text the compile does not read is the engine's: cells 16 · essential 0 · const
 an evaluation in math is the function's formula at its input: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
 an evaluation in math follows its input and the numbers its formula reads: cells 15 · essential 2 · constant 8 · instrs 5 · components 7
 a math holding one reference to an unordered math is unordered: cells 21 · essential 0 · constant 21 · instrs 0 · components 10
-a tuple's entries are read by index and follow what they read: cells 28 · essential 7 · constant 12 · instrs 9 · components 9
+a tuple's entries are read by index and follow what they read: cells 30 · essential 7 · constant 12 · instrs 11 · components 9
 display settings are values: cells 32 · essential 10 · constant 18 · instrs 4 · components 8
 constant math text is kept as written, its value the number: cells 13 · essential 0 · constant 13 · instrs 0 · components 5
 simplify takes the current core's levels short of full: cells 17 · essential 0 · constant 17 · instrs 0 · components 6

@@ -211,3 +211,25 @@ fn a_long_chain_of_maths_loads() {
         );
     }
 }
+
+/// A tuple holds each entry as written (math.content), and a request
+/// writes those that run backward (INTERACTION-1.3).
+#[test]
+fn a_tuple_holds_its_entries_as_written() {
+    for (src, shows) in [
+        ("<math>($q, 1)</math>", "(2², 1)"),
+        ("<math>($n^2, $a+1)</math>", "(2², 3 + 1)"),
+        ("<math simplify>($n^2, $q)</math>", "(4, 4)"),
+        ("<math>($a, x)</math>", "(3, x)"),
+    ] {
+        let doc = with(&format!(r#"<p name="p">{src}</p>"#));
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    let mut doc = with(
+        r#"<math name="t">($n^2, $a+1)</math><mathInput name="i" bindValueTo="$t"/><p name="p">$i|$n|$a</p>"#,
+    );
+    type_into(&mut doc, "i", "(5, 6)");
+    assert_eq!(text(&doc, "p"), "(2², 5 + 1)|2|5");
+    assert_eq!(reference::check(&doc), None);
+}

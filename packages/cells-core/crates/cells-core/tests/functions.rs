@@ -90,3 +90,21 @@ fn a_spline_segment_is_the_bezier_cubic_of_its_control_points() {
         assert!((doc.cells[ys + k] - b(1)).abs() < 1e-12, "y at {k}");
     }
 }
+
+/// A function by its extrema or through points has no formula, a blank,
+/// and is `symbolic` as written, as the current core has it, though it
+/// evaluates through its pieces; a periodic set is named as DoenetML names
+/// it.
+#[test]
+fn a_function_with_no_formula_has_a_blank_one() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><function name="g" minima="(1,2)"/><function name="h" symbolic="false" through="(1,2) (3,4)"/><periodicSet name="s" offsets="1" period="3"/></setup><p name="p">$g.formula|$g.symbolic|$$g(1)|<math>$g</math>|$h.formula|$h.symbolic</p><p name="q">$s.latex|<math>$s</math></p>"#,
+    )
+    .unwrap();
+    let shown = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shown("p"), "＿|true|2|＿|＿|false");
+    assert_eq!(
+        shown("q"),
+        r"\operatorname{periodic_set}\left(\left( 1, 3, -\infty, \infty \right)\right)|periodic_set((1, 3, -∞, ∞))"
+    );
+}

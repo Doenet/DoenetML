@@ -89,10 +89,11 @@ component! {
         // math cell (a tuple of several): its `derivVariables`, else its
         // first variable; none for a function.
         derivVariablesExpr: by_planner { private },
-        // How it evaluates (ADR 0081): 1 when an `<evaluate>` of it is
-        // symbolic (`symbolic`, true unless written false; an
-        // interpolated function never is), and its expression then, else
-        // no value, the port whose type an evaluation's kind follows.
+        // How it evaluates (ADR 0081): 1 when it is `symbolic` (true
+        // unless written false), and its expression when an `<evaluate>`
+        // of it is, else no value, the port whose type an evaluation's
+        // kind follows: an interpolated function's, whatever its
+        // `symbolic`, since it has no formula.
         symbolic: by_planner,
         symbolicExpr: by_planner,
         // What a symbolic evaluation does to the substituted expression
@@ -1217,10 +1218,12 @@ fn plan_interpolated(
     let mut sampled = vec![at.xmin, at.xmax];
     sampled.extend(f);
     let [d0, d1, d2, d3] = domain;
-    // No formula: evaluated numerically only, through its pieces.
-    let ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
+    // No formula, a blank (VALUES-1.2): evaluated numerically only, through
+    // its pieces, whatever its `symbolic` says.
+    let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
+    ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
     wiring.set_planned(Planned {
-        expr: Wire::absent(),
+        expr: Source::constant(crate::program::MISSING).into(),
         variable: var.wire,
         domainMin: d0,
         domainMax: d1,
