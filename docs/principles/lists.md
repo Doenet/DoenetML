@@ -574,12 +574,6 @@ expect: { shows: "(1, 2), (2, 4) (1, 2), (2, 4) 1, 2, 3" }
 name: lines in a repeat keep their commas in a paragraph
 doenetML: <p><repeatForSequence to="3" valueName="v"><line>y=$v</line></repeatForSequence></p>
 expect: { shows: "y = 1, y = 2, y = 3" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -588,12 +582,6 @@ doenetML: |
     <p><repeat for="1 2 3" valueName="v"><line>y=$v</line></repeat></p>
     <p><repeat for="1 2 3" valueName="v"><angle>$v</angle></repeat></p>
 expect: { shows: "y = 1, y = 2, y = 3 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "a line outside a graph shows its equation rearranged, 0 = y - 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -9313,11 +9301,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><'
-    cells:
-        ref: "#3163"
-        reason: "the error is at the repeat, boxed, but the list shows no missing entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

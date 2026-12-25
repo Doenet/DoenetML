@@ -514,12 +514,14 @@ impl<'s, 'a> Types<'s, 'a> {
                     ..
                 }) => PortType::Text,
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
-                // The expression when it is math, else the number.
-                Flow::HeldOf(expr, _) => {
+                // The expression when it is math, else the number, which may
+                // itself be held as math (a bound math input's).
+                Flow::HeldOf(expr, number) => {
+                    let number = self.port(t, e, number.index());
                     if self.port(t, e, expr.index()) == PortType::Math {
                         PortType::Math
                     } else {
-                        PortType::Num
+                        number
                     }
                 }
                 // What `by` says: the math when it is math.

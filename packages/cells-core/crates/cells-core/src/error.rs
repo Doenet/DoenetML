@@ -223,9 +223,9 @@ pub enum Error {
         mark: crate::dast::NodeId,
         /// It as written.
         shown: String,
-        /// What it names, with an article ("a <circle>").
+        /// What it names, with an article ("a `<circle>`").
         what: String,
-        /// What reads it ("a <math>").
+        /// What reads it ("a `<math>`").
         reader: String,
     },
     /// A reference copies a component whose type cannot be copied.
