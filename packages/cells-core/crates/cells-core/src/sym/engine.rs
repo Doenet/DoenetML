@@ -1979,16 +1979,32 @@ impl Engine {
 
     /// The exact number `text` writes, simplified as the current core
     /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
-    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    /// text that comes to a decimal, or that is no finite number (ADR
+    /// 0141).
     pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
-        fn decimal(e: &Expr) -> bool {
-            matches!(
-                e,
-                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
-            ) || e.children().into_iter().any(decimal)
+        let tree = self.parse_tree::<crate::CellIdx>(text).ok()?;
+        let h = self.import(&tree);
+        self.exact_of(h)
+    }
+
+    /// The finite number `h`, simplified, where that is more than a decimal
+    /// or an integer: `2e`, `1/3`, `sqrt(2)`, `1.5e`, not `1.5` or `4`.
+    pub fn exact_of(&mut self, h: Handle) -> Option<Handle> {
+        fn plain(e: &Expr) -> bool {
+            match e {
+                Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal) | Number::Float(_)) => true,
+                Expr::Num(Number::Rat(..)) => false,
+                Expr::Num(_) | Expr::Blank => true,
+                Expr::Neg(x) => plain(x),
+                _ => false,
+            }
         }
-        let e = me::simplify(&self.convert_text(text).ok()?);
-        if decimal(&e) || matches!(e, Expr::Blank) {
+        let e = self.exprs.get(h.index())?;
+        if plain(e) {
+            return None;
+        }
+        let e = me::simplify(e);
+        if plain(&e) {
             return None;
         }
         let h = self.push(e);
@@ -2574,10 +2590,6 @@ impl Engine {
 
     /// The derivative of `h` with respect to `var`.
     pub fn derivative(&mut self, h: Handle, var: &str) -> Handle {
-        // What applies a function with no formula has none to differentiate.
-        if super::applied::has(&self.exprs[h.index()]) {
-            return self.blank();
-        }
         let e = me::derivative(&self.exprs[h.index()], var);
         self.push(e)
     }
@@ -2784,6 +2796,18 @@ impl Engine {
         } else {
             self.push(e)
         })
+    }
+
+    /// `e`, which applies a function (`super::applied`), at `var` = `x`.
+    pub(crate) fn value_at(&mut self, e: &Expr, var: &str, x: f64) -> f64 {
+        if let Some(y) = super::applied::value(e, var, x) {
+            return y;
+        }
+        let e = super::applied::resolved(self, e, &[var.to_string()], &[x]);
+        let Some(e) = e.filter(|e| !super::applied::has(e) && !has_blank(e)) else {
+            return f64::NAN;
+        };
+        super::extrema::real_at(&e, &mut HashMap::new(), var, x)
     }
 
     /// Evaluate to a real number with `var` bound; any other free symbol
@@ -3021,8 +3045,7 @@ impl Engine {
 
     /// `h` as math text.
     pub fn text(&self, h: Handle) -> String {
-        let e = super::applied::shown(&self.exprs[h.index()]);
-        me::to_text(e, &TextOpts::default())
+        me::to_text(&self.exprs[h.index()], &TextOpts::default())
     }
 
     /// `h` as a saved state keeps it: its text, where reading the text
@@ -3062,8 +3085,7 @@ impl Engine {
 
     /// `h` as LaTeX.
     pub fn latex(&self, h: Handle) -> String {
-        let e = super::applied::shown(&self.exprs[h.index()]);
-        super::piecewise::to_latex(e, &LatexOpts::default())
+        super::piecewise::to_latex(&self.exprs[h.index()], &LatexOpts::default())
     }
 
     /// `h` as LaTeX, rounded and written as `display` asks.

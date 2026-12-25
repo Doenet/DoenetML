@@ -172,6 +172,18 @@ pub fn split(text: &str, by: SplitBy) -> Vec<String> {
     }
 }
 
+/// What `text` gives a list of texts it is joined into: a list's items,
+/// each trimmed, or itself, one item.
+pub(crate) fn joined_items(text: &str, list: bool) -> Vec<String> {
+    match list {
+        true => split(text, SplitBy::ListEntry)
+            .iter()
+            .map(|item| item.trim().to_string())
+            .collect(),
+        false => vec![text.trim().to_string()],
+    }
+}
+
 /// The items of `text` as a text's `list` reads them (#2988, text.list):
 /// split at each comma outside brackets (`( [ {` and `⟨`, any closer
 /// closing any opener), each trimmed; when the brackets don't balance,

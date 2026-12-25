@@ -281,7 +281,12 @@ fn check_counts(
         findings.structural_depth = findings.structural_depth.max(d);
         // A repeat a copy made is written nowhere, so there is no place to
         // warn at: what it copies is warned at itself.
-        let node = tpls[rt.index()].row(re).node;
+        // Nor is a list over a value one its author wrote.
+        let row = tpls[rt.index()].row(re);
+        let node = match row.component_type.is_over_value() {
+            true => NodeId::NONE,
+            false => row.node,
+        };
         if !adj[ri].is_empty() && node != NodeId::NONE {
             let name = comp_label(c, g, Comp::Elem(rt, re));
             findings.warnings.push(Diagnostic::warning(

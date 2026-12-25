@@ -455,29 +455,57 @@ impl<'c> Builder<'c> {
     /// give each written `<number>` a value cell of its own, a copy of what
     /// it aliases, for the exact number to stop at: `<number>$P.x</number>`
     /// is 0.5, and so is a math that reads it, as on the current core.
+    /// So where a coordinate is read from a math, which may hold one.
     fn keep_numbers_decimal(&mut self) {
-        if self.exact_texts.is_empty() {
+        let of_math = |s: &BuiltSource| match s {
+            BuiltSource::Op(op, ..) => matches!(
+                **op,
+                PlannedOp::Spec(OpSpec::Sym(SymKind::Coordinate) | OpSpec::NumberOrMath)
+            ),
+            _ => false,
+        };
+        let written = !self.exact_texts.is_empty();
+        if !written && !self.sources.iter().any(of_math) {
             return;
         }
         for c in CompIdx::below(self.components.component_type.len()) {
-            let Some(crate::components::TextKind::Number(pi)) =
-                self.components.component_type[c.index()].text_kind()
-            else {
+            let ty = self.components.component_type[c.index()];
+            if ty.def().flags.center_in_numbers {
+                for name in ["centerX", "centerY"] {
+                    let pi = ty.prop_index(name).expect("a center");
+                    self.keep_decimal(self.slot(c, pi), written, of_math);
+                }
+                continue;
+            }
+            let Some(crate::components::TextKind::Number(pi)) = ty.text_kind() else {
                 continue;
             };
             if self.components.dast_node[c.index()] == NodeId::NONE {
                 continue;
             }
             let s = self.slot(c, pi);
-            if let BuiltSource::Alias(of) = self.sources[s.index()] {
-                let whole = self.components.referent(c).is_some();
-                if whole {
-                    continue;
-                }
-                self.sources[s.index()] = self.op_source(OpSpec::Copy, &[of]);
+            let whole = self.components.referent(c).is_some();
+            if whole && matches!(self.sources[s.index()], BuiltSource::Alias(_)) {
+                continue;
             }
-            self.decimal_slots.push(s);
+            self.keep_decimal(s, written, of_math);
         }
+    }
+
+    /// Have an exact number stop at slot `s`: a copy of what it aliases,
+    /// where that may be exact (one is `written` somewhere, or `of_math`).
+    fn keep_decimal(&mut self, s: SlotId, written: bool, of_math: impl Fn(&BuiltSource) -> bool) {
+        if let BuiltSource::Alias(of) = self.sources[s.index()] {
+            let mut root = of;
+            while let BuiltSource::Alias(next) = self.sources[root.index()] {
+                root = next;
+            }
+            if !written && !of_math(&self.sources[root.index()]) {
+                return;
+            }
+            self.sources[s.index()] = self.op_source(OpSpec::Copy, &[of]);
+        }
+        self.decimal_slots.push(s);
     }
 
     /// What expand made, for the stages after it; its working state is

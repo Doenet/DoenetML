@@ -1021,6 +1021,16 @@ impl<'c> Stamp<'c> {
             for k in self.children(c) {
                 stack.push((k, in_graph, sticky));
             }
+            // A collect's copy of a container holds copies of what its
+            // original does, which the build makes: they are drawn, reading
+            // the original's, though it may be in a `<setup>`.
+            if ty.def().flags.gathered_whole
+                && let Some(&of) = self.copy_origin.get(&c)
+            {
+                for k in self.children(of) {
+                    stack.push((k, in_graph, sticky));
+                }
+            }
         }
         let order = std::mem::take(&mut self.order);
         // One its parent holds apart from its children (a chart's
