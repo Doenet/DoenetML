@@ -5879,12 +5879,6 @@ expect:
         - { ref: $uv.label, value: Add one }
         - { ref: $roll_dice.label, value: roll dice }
         - { ref: $go_now.label, value: go now }
-expectedFailures:
-    cells:
-        ref: "#3993"
-        reason: "a math in a button's label is shown as its LaTeX"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5982,12 +5976,6 @@ expect:
     shows: 'false we have \prod_{i=1}^3 y_i'
     references:
         - { ref: $uv.label, value: 'we have \(\prod_{i=1}^3 y_i\)' }
-expectedFailures:
-    cells:
-        ref: "#2984, #3993"
-        reason: "an updateValue has no label property, and a math in a button's label is shown as its LaTeX"
-        fails:
-            - "after the load: shows"
 ```
 
 ### INHERITANCE-1.10: an answer that takes no more submissions disables the inputs in it

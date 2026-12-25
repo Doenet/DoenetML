@@ -274,6 +274,10 @@ impl Document {
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
         let own = self.submit_pair(answer);
         let responses = self.answer_responses(answer);
+        // Its own response is one of its `response` children's, a value it
+        // records, or one of no input.
+        let recorded_value =
+            (self.response_components(answer).into_iter()).any(|r| self.submit_pair(r) == own);
         // A boolean answer's own response is its input's, which a `<when>`
         // naming that input has a `response` for too: recorded once. In a
         // copied answer that one is a copy of the input. The answer's own,
@@ -307,7 +311,8 @@ impl Document {
                     })
                     .or_else(|| found.first().copied())
                     .or_else(|| self.referents_input(answer, k));
-                let entry = (input.is_some() || !is_own).then_some((submitted, input));
+                let entry =
+                    (input.is_some() || !is_own || recorded_value).then_some((submitted, input));
                 kept += usize::from(entry.is_some());
                 entry
             })

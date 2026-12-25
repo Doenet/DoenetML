@@ -6939,3 +6939,77 @@ fn a_math_input_bound_to_a_number_rounds_what_it_shows() {
         "1.414213562 1.414213562 1.41 1.41"
     );
 }
+
+/// A copied or extended graph sends as many points of an intersection as
+/// there are, as its original does: not a row past the live length.
+#[test]
+fn an_intersection_in_a_copy_sends_only_the_points_there_are() {
+    for (line, points) in [("y=x", 2), ("y=2", 1), ("y=x+9", 0)] {
+        for how in ["extend", "copy"] {
+            let doc = load(&format!(
+                r#"<graph name="g"><line name="l">{line}</line><circle name="r" radius="2"/><intersection name="i">$l $r</intersection></graph><graph name="h" {how}="$g"/>"#
+            ))
+            .unwrap();
+            for graph in ["g", "h"] {
+                let sent = drawn_as(&doc, graph);
+                assert_eq!(
+                    sent.iter().filter(|(tag, _)| tag == "point").count(),
+                    points,
+                    "{graph} ({how}) of {line}: {sent:?}"
+                );
+            }
+        }
+    }
+}
+
+/// An input written in math notation keeps its box in a copy, an extend
+/// and a reference of what holds it; a reference to an input there is its
+/// value, no box, in them too.
+#[test]
+fn an_input_in_math_is_drawn_in_a_copy_too() {
+    fn boxes(root: &FlatDastRoot) -> usize {
+        (shown(root).iter())
+            .filter(|t| ["mathInput", "textInput", "choiceInput"].contains(&t.as_str()))
+            .count()
+    }
+    let choice = "<choiceInput inline><choice>1</choice><choice>2</choice></choiceInput>";
+    for (inside, each) in [
+        ("<m>x^2 + <mathInput/> x</m>", 1),
+        ("<me>x = <textInput/></me>", 1),
+        (
+            "<md><mrow>x &= <mathInput/></mrow><mrow>y &= 2</mrow></md>",
+            1,
+        ),
+        (&format!("<m>y = {choice} x</m>"), 1),
+        ("<mathInput name=\"mi\"/><m>x + $mi</m>", 1),
+    ] {
+        for again in [
+            "<section extend=\"$s\"/>",
+            "<section copy=\"$s\"/>",
+            "$s",
+            "<section name=\"k\" copy=\"$s\"/><section extend=\"$k\"/>",
+        ] {
+            let source = format!("<section name=\"s\"><p>{inside}</p></section>{again}");
+            let doc = load(&source).unwrap();
+            let (_, root) = view(&doc, DisplayFlags::default());
+            let times = 1 + again.matches("$s").count() + again.matches("$k").count();
+            assert_eq!(boxes(&root), each * times, "{source}");
+        }
+    }
+}
+
+/// A button whose label holds math says so, for it to be typeset (#3993).
+#[test]
+fn a_buttons_label_with_math_says_it_has_latex() {
+    for (label, latex) in [("Add <m>x^2</m>", true), ("Add one", false)] {
+        let doc = load(&format!(
+            r#"<number name="n">1</number><updateValue name="u" target="$n" newValue="2"><label>{label}</label></updateValue>"#
+        ))
+        .unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "u") else {
+            panic!("an error box");
+        };
+        assert_eq!(data.props["labelHasLatex"], latex, "{label}");
+    }
+}
