@@ -441,6 +441,10 @@ reference-no-referent = Hakuna kirejelewa kilichopatikana kwa rejeleo: `{ $refer
 
 reference-multiple-referents = Virejelewa vingi vimepatikana kwa rejeleo: `{ $reference }`
 
+reference-names-nothing = Hakuna kirejelewa kilichopatikana kwa rejeleo: `{ $reference }`
+
+reference-names-several = Virejelewa vingi vimepatikana kwa rejeleo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Muundo si sahihi kwa sifa { $attribute } ya `<{ $componentType }>`.

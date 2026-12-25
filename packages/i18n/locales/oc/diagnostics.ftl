@@ -481,6 +481,10 @@ reference-no-referent = Cap de referent pas trobat per la referéncia : `{ $refe
 
 reference-multiple-referents = Mai d'un referent trobat per la referéncia : `{ $reference }`
 
+reference-names-nothing = Cap de referent pas trobat per la referéncia : `{ $reference }`
+
+reference-names-several = Mai d'un referent trobat per la referéncia : `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format invalid per l'atribut { $attribute } de `<{ $componentType }>`.

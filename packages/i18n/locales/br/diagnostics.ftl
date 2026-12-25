@@ -455,6 +455,10 @@ reference-no-referent = N'eus bet kavet daveenn ebet evit an dave: `{ $reference
 
 reference-multiple-referents = Meur a zaveenn a zo bet kavet evit an dave: `{ $reference }`
 
+reference-names-nothing = N'eus bet kavet daveenn ebet evit an dave: `{ $reference }`
+
+reference-names-several = Meur a zaveenn a zo bet kavet evit an dave: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Furmad direizh evit an doareenn { $attribute } eus `<{ $componentType }>`.

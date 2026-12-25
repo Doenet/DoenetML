@@ -488,6 +488,10 @@ reference-no-referent = Հղման համար օբյեկտ չի գտնվել՝ `
 
 reference-multiple-referents = Հղման համար գտնվել է մի քանի օբյեկտ՝ `{ $reference }`
 
+reference-names-nothing = Հղման համար օբյեկտ չի գտնվել՝ `{ $reference }`
+
+reference-names-several = Հղման համար գտնվել է մի քանի օբյեկտ՝ `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ի { $attribute } ատրիբուտի անվավեր ձևաչափ։

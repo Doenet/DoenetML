@@ -445,6 +445,10 @@ reference-no-referent = Foyi ma sɔrɔ yirali la: `{ $reference }`
 
 reference-multiple-referents = Fɛn caman sɔrɔla yirali la: `{ $reference }`
 
+reference-names-nothing = Foyi ma sɔrɔ yirali la: `{ $reference }`
+
+reference-names-several = Fɛn caman sɔrɔla yirali la: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Cogoya tɛ ɲɛ `<{ $componentType }>` ka atiribi { $attribute } la.

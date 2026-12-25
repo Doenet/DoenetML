@@ -439,6 +439,10 @@ reference-no-referent = A wara mbênî ye pëpe na ndö tî fängö-ndo: `{ $ref
 
 reference-multiple-referents = A wara aye mîngi na ndö tî fängö-ndo: `{ $reference }`
 
+reference-names-nothing = A wara mbênî ye pëpe na ndö tî fängö-ndo: `{ $reference }`
+
+reference-names-several = A wara aye mîngi na ndö tî fängö-ndo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sarangö tî atribïi { $attribute } tî `<{ $componentType }>` ayeke tâ pëpe.

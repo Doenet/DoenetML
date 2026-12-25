@@ -1583,7 +1583,7 @@ impl<'a> Planning<'a> {
                 row.node,
                 "doenet-w0107",
                 &format!("`<{tag}>` does nothing inside `<{parent_tag}>`: {used_by}"),
-                std::collections::BTreeMap::from([
+                Vec::from([
                     ("componentType", parent_tag.to_string()),
                     ("children", format!("`<{tag}>`")),
                     ("rowOfTabular", "false".to_string()),
