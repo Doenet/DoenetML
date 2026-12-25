@@ -112,7 +112,7 @@ spec! {
                   <math name="i" createIntervals>(1,2)</math>
                   <boolean name="v">$A[1] = ⟨1,2⟩</boolean><boolean name="n">$A[1] = $i</boolean>
                   <p>$A.x</p>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
         expect { "v.value" = 1, "n.value" = 0 }
     }
 

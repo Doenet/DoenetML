@@ -72,7 +72,7 @@ spec! {
         doenet r#"<sideBySide name="s" widths="30% 70%"><p>a</p><p>b</p></sideBySide>
                   <number name="n">$s.width1</number>"#;
         expect { "n.value" = M }
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     // Its widths, margins, alignments and gap as the view resolves them:

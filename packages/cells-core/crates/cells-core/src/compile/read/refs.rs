@@ -123,12 +123,11 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         k: i64,
     ) -> Result<RefId> {
-        let Some(sel) = self
-            .ref_target_type(ar, t, p)?
-            .and_then(|ty| ty.resolve_prop("entries").map(|sel| (ty, sel)))
-        else {
+        let ty = self.ref_target_type(ar, t, p)?;
+        let Some(sel) = ty.and_then(|ty| ty.resolve_prop("entries").map(|sel| (ty, sel))) else {
             return Err(Error::UnknownProp {
                 name: display_of(self.dast, &ar.refs[p.index()]),
+                tag: ty.map_or("", ComponentType::tag).into(),
                 prop: "entries".into(),
             });
         };
@@ -179,6 +178,7 @@ impl<'a> SourceReader<'a> {
                 .map(Some)
                 .ok_or_else(|| Error::UnknownProp {
                     name: ar.ref_display(self.dast, p),
+                    tag: ty.tag().into(),
                     prop: name.into(),
                 }),
         }
@@ -424,6 +424,39 @@ impl<'a> SourceReader<'a> {
             entries: choices,
             several: self.chooses_several(ar, rt, x),
         })
+    }
+
+    /// The prop that counts the pieces reference `p` names whole, by a path
+    /// of names alone: `numListItems` for a text's `list`, `numWords` for
+    /// its `words`, `numCharacters` for a text input's `characters`
+    /// (#2988). A list
+    /// that reads them has each as an entry (LISTS-2.5). None for anything
+    /// else.
+    pub(in crate::compile) fn pieces_count(&self, ar: &Arenas, p: RefId) -> Option<&'static str> {
+        use crate::program::text_ops::SplitBy;
+        let plan = &ar.refs[p.index()];
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let rp = plan.prop?;
+        match crate::components::operators::split::pieces::split_of(rp.of, &rp.name())? {
+            SplitBy::ListItem => Some("numListItems"),
+            SplitBy::TextWord => Some("numWords"),
+            // A `<text>`'s count is of the text as shown, each run of
+            // spaces one, and its pieces are of the text as held.
+            SplitBy::Character
+                if matches!(
+                    rp.of.response(),
+                    Some(crate::components::ResponseKind::Text(_))
+                ) =>
+            {
+                Some("numCharacters")
+            }
+            _ => None,
+        }
     }
 
     /// Has reference `p` of template `t`, read as a value, name the list of
@@ -4013,6 +4046,7 @@ impl<'a> SourceReader<'a> {
                         {
                             return Err(Error::CollectionHasNoProp {
                                 name: self.written_or_label(m, first + i, cur_t, e),
+                                tag: self.written_tag(cur_t, e),
                                 prop: name.into(),
                             });
                         }
@@ -4614,12 +4648,16 @@ impl<'a> SourceReader<'a> {
                             if (sel.is_some() || named_entry(name).is_some())
                                 && component_type.is_entry_name(name)
                             {
-                                ar.warn(
+                                ar.warn_with(
                                     m,
                                     "cells-entry-name",
                                     &format!(
                                         "`${display}` reads an entry by the name made for it, `{name}`, which is deprecated: read it by an index instead (as `$P[2]` or `$P.xs[2]` for a point's second coordinate, `$g.vertices[2]` for a polygon's second vertex)"
                                     ),
+                                    std::collections::BTreeMap::from([
+                                        ("reference", format!("${display}")),
+                                        ("name", name.to_string()),
+                                    ]),
                                 );
                             }
                             // A prop of a name every branch declares as a
@@ -5049,7 +5087,7 @@ impl<'a> SourceReader<'a> {
                                                     "${}.{name}",
                                                     self.elem_label(cur_t, e)
                                                 ),
-                                                has: "is one value, with no entries".into(),
+                                                has: crate::error::Holds::OneValue,
                                             },
                                             None => Error::NotIndexable(display.to_string()),
                                         });
@@ -5114,6 +5152,7 @@ impl<'a> SourceReader<'a> {
                                 if sel.is_none() {
                                     return Err(Error::UnknownProp {
                                         name: self.elem_label(cur_t, e),
+                                        tag: self.written_tag(cur_t, e),
                                         prop: component_type.canonical_prop(name).into(),
                                     });
                                 }
@@ -5163,6 +5202,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 return Err(Error::UnknownProp {
                                     name: self.elem_label(cur_t, e),
+                                    tag: self.written_tag(cur_t, e),
                                     prop: name.into(),
                                 });
                             }
@@ -5207,8 +5247,9 @@ impl<'a> SourceReader<'a> {
                                     && component_type.canonical_prop(name) == "styleNumber")
                             });
                             let Some(sel) = sel else {
-                                let (name, prop) = (
+                                let (name, tag, prop) = (
                                     self.written_or_label(m, first + i, cur_t, e),
+                                    self.written_tag(cur_t, e),
                                     component_type.canonical_prop(name).into(),
                                 );
                                 if component_type.plays(Role::Group)
@@ -5231,9 +5272,9 @@ impl<'a> SourceReader<'a> {
                                     return Ok(ar.push_ref(RefPlan::nothing(m)));
                                 }
                                 return Err(if component_type.lists_items() {
-                                    Error::CollectionHasNoProp { name, prop }
+                                    Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
-                                    Error::UnknownProp { name, prop }
+                                    Error::UnknownProp { name, tag, prop }
                                 });
                             };
                             prop = Some(prop_of(sel));
@@ -5306,9 +5347,7 @@ impl<'a> SourceReader<'a> {
                                 .expect("an iteration's template has a parent");
                             let tag = self.written_tag(pt, pe);
                             let index = self.plan_index(ar, t, scope, expr, display)?;
-                            return Err(self.index_into_several(m, cur_t, &held, &index, |n| {
-                                format!("an iteration of the `<{tag}>` holds {n}")
-                            }));
+                            return Err(self.index_into_several(m, cur_t, &held, &index, tag, true));
                         }
                         _ => return Err(Error::NotIndexable(display.to_string())),
                     }
@@ -5541,7 +5580,8 @@ impl<'a> SourceReader<'a> {
                     && matches!(steps.last(), Some(Step::Item(Collection::Gathered, _)))
                     && let Body::Collect { component_type: ck } =
                         self.outlined(cur_t).elems[e.index()].body
-                    && crate::components::values::list::is_settled_list(ck)
+                    && (crate::components::values::list::is_settled_list(ck)
+                        || ck.live_len().is_some())
                     && ck.list_width() == 1
                     && let Some(dsel @ PropSel::At(PropAt::List)) = ck.default_sel()
                 {
@@ -5733,7 +5773,7 @@ impl<'a> SourceReader<'a> {
                                 display: entry.to_string(),
                                 entry: k,
                                 referent: format!("${entry}"),
-                                has: "is one value, with no entries".into(),
+                                has: crate::error::Holds::OneValue,
                             },
                             None => Error::NotIndexable(entry.to_string()),
                         });
@@ -5915,7 +5955,7 @@ impl<'a> SourceReader<'a> {
                                 display: display.to_string(),
                                 entry: k,
                                 referent: self.elem_label(cur_t, e),
-                                has: format!("has {n} items"),
+                                has: crate::error::Holds::Items(usize::try_from(n).unwrap_or(0)),
                             });
                         }
                         ItemMade::NotCounted => {
@@ -5977,7 +6017,7 @@ impl<'a> SourceReader<'a> {
                                 display: display.to_string(),
                                 entry: k,
                                 referent: self.elem_label(cur_t, e),
-                                has: format!("has {} items", items.len()),
+                                has: crate::error::Holds::Items(items.len()),
                             });
                         }
                     }
@@ -5994,11 +6034,8 @@ impl<'a> SourceReader<'a> {
                             && let Some(k) = ip.constant_value()
                             && k > n
                         {
-                            let has = match n {
-                                0 => "makes no iterations".to_string(),
-                                1 => "makes 1 iteration".to_string(),
-                                n => format!("makes {n} iterations"),
-                            };
+                            let has =
+                                crate::error::Holds::Iterations(usize::try_from(n).unwrap_or(0));
                             let error = self.past_made(m, cur_t, e, k, has);
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
@@ -6048,7 +6085,7 @@ impl<'a> SourceReader<'a> {
                             && let Some(k) = ip.constant_value()
                             && k > i64::from(n)
                         {
-                            let has = format!("makes {n} picks");
+                            let has = crate::error::Holds::Picks(n as usize);
                             let error = self.past_made(m, cur_t, e, k, has);
                             self.at_reference(ar, m, Err(error))?;
                             return Ok(self.nothing(ar, m));
@@ -6105,9 +6142,7 @@ impl<'a> SourceReader<'a> {
                     _ if let Some(held) = self.group_components(cur_t, e) => {
                         let index = self.plan_index(ar, t, scope, expr, display)?;
                         let tag = self.written_tag(cur_t, e);
-                        return Err(self.index_into_several(m, cur_t, &held, &index, |n| {
-                            format!("the `<{tag}>` holds {n}")
-                        }));
+                        return Err(self.index_into_several(m, cur_t, &held, &index, tag, false));
                     }
                     // A group made from a reference in error holds
                     // nothing, and an index after it is the blank, that
@@ -6535,6 +6570,10 @@ impl<'a> SourceReader<'a> {
             ar.error_at(m, &Error::BadIndex(d.macro_written(m)));
             return Ok(IndexPlan::constant(0));
         }
+        // An element (`$l[<indexOf …/>]`), which is not read yet.
+        if raw.iter().any(|&n| d.kind(n) == NodeKind::Element) {
+            return Err(Error::DynamicIndex(display.to_string()));
+        }
         Err(Error::BadIndex(display.to_string()))
     }
 
@@ -6647,7 +6686,8 @@ impl<'a> SourceReader<'a> {
                 // An element in the brackets (`$l[<number>2</number>]`) is
                 // refused, as an entry index refuses it, rather than read
                 // as no index at all.
-                NodeKind::Element => return Err(Error::BadIndex(display.to_string())),
+                // An element, not read yet.
+                NodeKind::Element => return Err(Error::DynamicIndex(display.to_string())),
                 _ => {}
             }
         }
@@ -9359,28 +9399,29 @@ impl<'a> SourceReader<'a> {
         if k < 1 {
             return Some(Error::IndexBelowOne(self.dast.macro_written(m)));
         }
-        let mut most: Option<(i64, TemplateId, ElemId, &str)> = None;
+        let mut most: Option<(i64, TemplateId, ElemId, crate::error::Holds)> = None;
         for &b in &self.choice(cid).branches {
             let x = self.iface_member(b, id)?;
             let (t, e) = self.linked_member(ar, b, x);
             let (n, what) = match self.outlined(t).elems[e.index()].body {
-                Body::Repeat { .. } => (self.written_iterations(t, e)?, "iteration"),
-                Body::Choice(c) => (i64::from(self.choice(c).num_to_select?), "pick"),
+                Body::Repeat { .. } => (
+                    self.written_iterations(t, e)?,
+                    crate::error::Holds::Iterations as fn(usize) -> crate::error::Holds,
+                ),
+                Body::Choice(c) => (
+                    i64::from(self.choice(c).num_to_select?),
+                    crate::error::Holds::Picks as fn(usize) -> crate::error::Holds,
+                ),
                 _ => return None,
             };
             if k <= n {
                 return None;
             }
             if most.is_none_or(|(least, ..)| n > least) {
-                most = Some((n, t, e, what));
+                most = Some((n, t, e, what(usize::try_from(n).unwrap_or(0))));
             }
         }
-        let (n, t, e, what) = most?;
-        let has = match n {
-            0 => format!("makes no {what}s"),
-            1 => format!("makes 1 {what}"),
-            n => format!("makes {n} {what}s"),
-        };
+        let (_, t, e, has) = most?;
         Some(self.past_made(m, t, e, k, has))
     }
 
@@ -9720,14 +9761,14 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The error of index `k` written at `m` past what collection `e` of
-    /// template `t` makes, which `has` says ("makes 2 iterations").
+    /// template `t` makes, which is `has`.
     pub(in crate::compile) fn past_made(
         &self,
         m: NodeId,
         t: TemplateId,
         e: ElemId,
         k: i64,
-        has: String,
+        has: crate::error::Holds,
     ) -> Error {
         let written = self.dast.macro_written(m);
         let end = format!("[{k}]");
@@ -9744,19 +9785,20 @@ impl<'a> SourceReader<'a> {
     }
 
     /// The error of `index`, the last of reference `m`, into a wrapper
-    /// holding the several components `held` of template `t`, which `what`
-    /// says from their number: it names the one the index would pick.
+    /// holding the several components `held` of template `t`, a group or
+    /// an `iteration` of a repeat, whose tag is `tag`: it names the one the
+    /// index would pick.
     fn index_into_several(
         &self,
         m: NodeId,
         t: TemplateId,
         held: &[&Child],
         index: &IndexPlan,
-        what: impl Fn(&str) -> String,
+        tag: String,
+        iteration: bool,
     ) -> Error {
         let written = self.dast.macro_written(m);
-        let base = written.rfind('[').map_or(&written[..], |at| &written[..at]);
-        let name = index
+        let child = index
             .constant_value()
             .and_then(|k| held.get(usize::try_from(k).ok()?.checked_sub(1)?))
             .and_then(|c| match c {
@@ -9764,11 +9806,13 @@ impl<'a> SourceReader<'a> {
                 _ => None,
             })
             .filter(|&name| name != StrId::NONE)
-            .map_or("x", |name| self.dast.strings.get(name));
+            .map(|name| self.dast.strings.get(name).to_string());
         Error::IndexIntoSeveral {
-            written: written.clone(),
-            holds: what(&format!("{} components", held.len())),
-            instead: format!("{base}.{name}"),
+            written,
+            tag,
+            iteration,
+            count: held.len(),
+            child,
         }
     }
 
@@ -11101,7 +11145,7 @@ impl SourceReader<'_> {
         );
         let written = self.dast.macro_written(m);
         if pr == Some(true) || pc == Some(true) {
-            ar.error_at(m, &Error::BadIndex(written));
+            ar.error_at(m, &Error::IndexPastEnd(written));
         } else if pr.is_some() || pc.is_some() {
             let message = format!(
                 "'${written}' names nothing while the spreadsheet is smaller, and its size is read from a value: it shows a blank then"

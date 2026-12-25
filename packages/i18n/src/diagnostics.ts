@@ -490,16 +490,33 @@ const DOENET_DIAGNOSTIC_CODES = {
  * with no entry yet are listed in `test/cellsDiagnosticCodes.test.ts`.
  */
 export const CELLS_DIAGNOSTIC_CODES = {
+    "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-arity-mismatch": "reference-value-count",
     "cells-bad-collect": "collect-missing-from-or-component-type",
+    "cells-boxed-referent": "reference-to-component-in-error",
     "cells-circle-points-in-a-line": "circle-through-points-in-a-line",
     "cells-cobweb-point": "cobweb-polyline-point-invalid",
+    "cells-collect-gathers-nothing": "collect-gathers-nothing",
     "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-dynamic-index": "reference-index-form-unsupported",
+    "cells-entry-name": "reference-entry-by-made-name",
     "cells-label-labels-nothing": "label-labels-nothing",
     "cells-limit-reached": "cells-limit-reached",
     "cells-line-one-point": "line-through-one-point-twice",
+    "cells-list-of-lists": "list-of-lists-unsupported",
+    "cells-no-constraint-object": "constraint-has-no-object",
+    "cells-no-default-prop": "reference-has-no-value",
+    "cells-no-entry": "reference-index-past-the-end",
+    "cells-not-indexable": "reference-index-where-no-entries",
+    "cells-path-too-deep": "reference-goes-too-far",
     "cells-ref-no-text": "ref-no-text",
+    "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
     "cells-spreadsheet-cell-displaced": "spreadsheet-cell-displaced",
     "cells-style-definitions-not-needed": "style-definitions-not-needed",
+    "cells-type-cycle": "type-depends-on-itself",
+    "cells-type-several": "type-from-several",
+    "cells-uncopyable-type": "copy-unsupported",
+    "cells-value-does-not-fit": "reference-value-of-other-type",
 } as const satisfies Record<`cells-${string}`, MessageKey>;
 
 /** Every code with a message: the registry's and the cells core's own. */

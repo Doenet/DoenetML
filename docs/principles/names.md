@@ -1717,9 +1717,9 @@ expectedFailures:
         reason: "a name inside a list copy in an iteration, after an index, is an unknown property (#4437: read through the iteration, not yet), an extend of a repeat as a list is refused, and a copy of the list drops the display settings of a math written in it"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$r[2].d.h"'
+            - 'after the load: unexpected error doenet-e0106 at "$r[2].d.h"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[2].d.h"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[2].d.h"'
 ```
 
 ```yaml case
@@ -1778,11 +1778,11 @@ expectedFailures:
         reason: "a name inside a list copy in a conditionalContent's case is an unknown property (#4437: read through the case, not yet), and the copy of the list in the case shows nothing"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$cc.d.h"'
+            - 'after the load: unexpected error doenet-e0106 at "$cc.d.h"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0106 at "$cc.d.h"'
             - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unknown-prop at "$cc.d.h"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0106 at "$cc.d.h"'
 ```
 
 ```yaml case
@@ -1852,36 +1852,36 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no info at "$r[3].d.h"'
             - 'after the load: no info at "$r[3].dd.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after the load: unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after the load: unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after the load: unexpected error doenet-e0106 at "$r[3].dd.h"'
             - "after step 1 (typeMath): shows"
             - 'after step 1 (typeMath): no info at "$r[3].d.h"'
             - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 2 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 3 (typeMath): shows"
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 3 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 3 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 3 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 4 (typeMath): shows"
             - 'after step 4 (typeMath): no info at "$r[3].d.h"'
             - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 4 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 4 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 4 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 5 (typeMath): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 5 (typeMath): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 5 (typeMath): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
             - "after step 6 (reload): shows"
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].d.h"'
-            - 'after step 6 (reload): unexpected error cells-unknown-prop at "$r[3].dd.h"'
+            - 'after step 6 (reload): unexpected error doenet-e0106 at "$r[3].d.h"'
+            - 'after step 6 (reload): unexpected error doenet-e0106 at "$r[3].dd.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 6 (reload): unexpected info doenet-i0054 at "$s[3].dd.h"'
 ```
@@ -2468,7 +2468,7 @@ expectedFailures:
         reason: "a collect of sections is refused"
         fails:
             - 'after the load: no error at "$s.sectionNumber"'
-            - "after the load: unexpected error cells-bad-collect-type at \"componentType=\\\"section\\\"\""
+            - "after the load: unexpected error doenet-w0073 at \"componentType=\\\"section\\\"\""
 ```
 
 ```yaml case

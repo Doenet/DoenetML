@@ -398,7 +398,7 @@ pub(crate) fn live_operands_of(
             last = true;
         } else if let ListEntry::Ref(p) = entry
             && capped
-            && let Some((q, items)) = ctx.capped_items(p, cap)
+            && let Some((q, items)) = ctx.capped_items(p, cap).or_else(|| ctx.piece_items(p, cap))
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
@@ -1019,9 +1019,10 @@ pub(crate) fn operands_of(
                     None => ValueKind::Number,
                 },
                 Some(ValueKind::List) => {
-                    return Err(Error::Unsupported(format!(
+                    let error = Error::Unsupported(format!(
                         "a whole list as one operand of a <{tag}>: its entries are not spliced"
-                    )));
+                    ));
+                    return Err(ctx.need_live_lists(*p, error));
                 }
                 Some(k) => k,
             },

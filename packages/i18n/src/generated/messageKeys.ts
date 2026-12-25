@@ -895,6 +895,23 @@ export type MessageKey =
     | "spreadsheet-cell-displaced"
     | "style-definitions-not-needed"
     | "cells-limit-reached"
+    | "reference-goes-too-far"
+    | "reference-entry-by-made-name"
+    | "reference-has-no-value"
+    | "reference-index-form-unsupported"
+    | "reference-index-where-no-entries"
+    | "reference-index-past-the-end"
+    | "reference-iteration-of-several"
+    | "reference-to-component-in-error"
+    | "reference-value-of-other-type"
+    | "copy-unsupported"
+    | "reference-value-count"
+    | "repeat-count-reads-iterations"
+    | "type-depends-on-itself"
+    | "type-from-several"
+    | "list-of-lists-unsupported"
+    | "collect-gathers-nothing"
+    | "constraint-has-no-object"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1871,6 +1888,23 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "spreadsheet-cell-displaced",
     "style-definitions-not-needed",
     "cells-limit-reached",
+    "reference-goes-too-far",
+    "reference-entry-by-made-name",
+    "reference-has-no-value",
+    "reference-index-form-unsupported",
+    "reference-index-where-no-entries",
+    "reference-index-past-the-end",
+    "reference-iteration-of-several",
+    "reference-to-component-in-error",
+    "reference-value-of-other-type",
+    "copy-unsupported",
+    "reference-value-count",
+    "repeat-count-reads-iterations",
+    "type-depends-on-itself",
+    "type-from-several",
+    "list-of-lists-unsupported",
+    "collect-gathers-nothing",
+    "constraint-has-no-object",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",
