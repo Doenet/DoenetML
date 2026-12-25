@@ -494,6 +494,10 @@ reference-no-referent = Ma nstab l-ebda referent għar-referenza: `{ $reference 
 
 reference-multiple-referents = Instabu diversi referenti għar-referenza: `{ $reference }`
 
+reference-names-nothing = Ma nstab l-ebda referent għar-referenza: `{ $reference }`
+
+reference-names-several = Instabu diversi referenti għar-referenza: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format invalidu għall-attribut { $attribute } ta' `<{ $componentType }>`.

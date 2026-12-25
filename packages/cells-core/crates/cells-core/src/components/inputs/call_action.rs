@@ -84,10 +84,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             && let allows = ty.prop_defs()[prop].name
             && ctx.target_writes_false(target, allows)
         {
-            return Err(Error::ActionCannotAct(format!(
-                "this <callAction> can never act: `{}` has {allows}=\"false\"",
-                ctx.ref_shown(target)
-            )));
+            let target = ctx.ref_shown(target);
+            return Err(Error::ActionCannotAct {
+                tag: "callAction",
+                why: format!("`{target}` has {allows}=\"false\""),
+                reason: "refused",
+                args: vec![("target", target), ("attribute", allows.to_string())],
+            });
         }
         // An adder with a static target, and a deleter of a target the
         // DoenetML names, act (ADR 0138); any other is a gap.
@@ -103,12 +106,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             if acts {
                 // Planned below.
             } else {
-                let _ = ctx.warn(
+                let _ = ctx.warn_with(
                     UNSUPPORTED_ACTION,
                     &format!(
-                        "<callAction actionName=\"{name}\">: the components of a document and \
-                     its random draws are fixed, so the button does nothing"
+                        "<callAction actionName=\"{name}\">: adding or removing components is not supported here, so the button does nothing"
                     ),
+                    &[("action", name.to_string())],
                 );
             }
         } else if !ty

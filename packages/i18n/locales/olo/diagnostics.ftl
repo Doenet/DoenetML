@@ -517,6 +517,10 @@ reference-no-referent = Viittavuksele ei löydynyh kohtehtu: `{ $reference }`
 
 reference-multiple-referents = Viittavuksele löydyi monii kohtehtu: `{ $reference }`
 
+reference-names-nothing = Viittavuksele ei löydynyh kohtehtu: `{ $reference }`
+
+reference-names-several = Viittavuksele löydyi monii kohtehtu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Viäry formu komponentan `<{ $componentType }>` atribuutale { $attribute }.

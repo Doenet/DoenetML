@@ -845,6 +845,7 @@ impl<'c> Builder<'c> {
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
+                scope_style_cells: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -3001,7 +3002,19 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // One named through a choice that has no such name, its reference
+        // being an error, has none to show by.
+        let named = |p: RefId| {
+            let steps = &self.compiled.plans.refs[p.index()].steps;
+            steps.iter().all(|s| match s {
+                Step::Iface(cid, id) => self.compiled.plans.choices[cid.index()]
+                    .used_at
+                    .contains_key(id),
+                _ => true,
+            })
+        };
         let from = settings
+            .filter(|s| named(s.from))
             .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
             .map(|(p, (to, prop))| match to {
                 // The one item of an iteration (`$l[2]` of a list over a

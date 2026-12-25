@@ -483,6 +483,10 @@ reference-no-referent = Заавр деер объект олгдсн уга: `{
 
 reference-multiple-referents = Заавр деер кесг объект олгдв: `{ $reference }`
 
+reference-names-nothing = Заавр деер объект олгдсн уга: `{ $reference }`
+
+reference-names-several = Заавр деер кесг объект олгдв: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементин { $attribute } атрибутын формат буру.

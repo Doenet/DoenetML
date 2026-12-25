@@ -439,6 +439,10 @@ reference-no-referent = Tidak ditemukan acuan untuk referensi: `{ $reference }`
 
 reference-multiple-referents = Ditemukan beberapa acuan untuk referensi: `{ $reference }`
 
+reference-names-nothing = Tidak ditemukan acuan untuk referensi: `{ $reference }`
+
+reference-names-several = Ditemukan beberapa acuan untuk referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } pada `<{ $componentType }>` tidak valid.

@@ -474,6 +474,10 @@ reference-no-referent = Ti hinda gbi ii majɔɔ hɛnde va: `{ $reference }`
 
 reference-multiple-referents = Ti hindeisia gbotoma majɔɔ hɛnde va: `{ $reference }`
 
+reference-names-nothing = Ti hinda gbi ii majɔɔ hɛnde va: `{ $reference }`
+
+reference-names-several = Ti hindeisia gbotoma majɔɔ hɛnde va: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ngi attribute { $attribute } mɔla ii tonya.

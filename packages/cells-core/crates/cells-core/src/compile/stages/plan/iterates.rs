@@ -81,10 +81,11 @@ impl<'a> Planning<'a> {
         match d.attr(el, "numIterates") {
             None => self.ar.error_at(
                 el,
-                &Error::IteratesCannot(
-                    "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
+                &Error::IteratesCannot {
+                    message: "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
                         .into(),
-                ),
+                    args: vec![("reason", "noCount".into())],
+                },
             ),
             Some(a) => {
                 if let Some(text) = self.rd.attr_text(a)
@@ -104,10 +105,11 @@ impl<'a> Planning<'a> {
         if d.attr(el, "function").is_none() {
             self.ar.error_at(
                 el,
-                &Error::IteratesCannot(
-                    "<functionIterates> needs `function`, the function it iterates: it has no iterates"
+                &Error::IteratesCannot {
+                    message: "<functionIterates> needs `function`, the function it iterates: it has no iterates"
                         .into(),
-                ),
+                    args: vec![("reason", "noFunction".into())],
+                },
             );
             // Its initial value is read all the same, so it is no
             // attribute nothing reads.
@@ -313,13 +315,18 @@ impl<'a> Planning<'a> {
         let (el, scope) = (row.node, row.name_scope);
         let written = self.written_initial_entries(t, scope, el)?;
         let why = if inputs != outputs {
-            format!(
-                "the function has {inputs} inputs and {outputs} outputs, so it can't be iterated: each iterate is a blank"
-            )
+            Error::IteratesSizes { inputs, outputs }
         } else if let Some(m) = written.filter(|&m| m != outputs) {
-            format!(
-                "the function has {inputs} inputs, and the initial value {m} entries: each iterate is a blank"
-            )
+            Error::IteratesCannot {
+                message: format!(
+                    "the function has {inputs} inputs, and the initial value {m} entries: each iterate is a blank"
+                ),
+                args: vec![
+                    ("reason", "initialValue".into()),
+                    ("expected", inputs.to_string()),
+                    ("found", m.to_string()),
+                ],
+            }
         } else {
             return Ok(false);
         };
@@ -327,7 +334,7 @@ impl<'a> Planning<'a> {
             el,
             &Error::AtAttr {
                 attr: "function".into(),
-                error: Box::new(Error::IteratesCannot(why)),
+                error: Box::new(why),
             },
         );
         self.plan_blank_iterates(t, e, sub, false);

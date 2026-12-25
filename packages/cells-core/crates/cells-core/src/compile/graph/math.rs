@@ -127,7 +127,7 @@ impl<'c> Stamp<'c> {
             _ => {
                 self.fail(Error::BadMath {
                     text: self.c.ref_display(p),
-                    reason: "a reference inside math must name one cell".into(),
+                    reason: crate::error::NOT_ONE_CELL.into(),
                 });
                 self.or_missing(None)
             }

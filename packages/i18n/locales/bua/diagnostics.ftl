@@ -480,6 +480,10 @@ reference-no-referent = Холбоһондо объект олдобогүй: `{
 
 reference-multiple-referents = Холбоһондо хэдэн объект олдобо: `{ $reference }`
 
+reference-names-nothing = Холбоһондо объект олдобогүй: `{ $reference }`
+
+reference-names-several = Холбоһондо хэдэн объект олдобо: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементын { $attribute } атрибудай формат буруу.

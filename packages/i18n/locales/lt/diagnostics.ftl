@@ -498,6 +498,10 @@ reference-no-referent = Nuorodai objektas nerastas: `{ $reference }`
 
 reference-multiple-referents = Nuorodai rasti keli objektai: `{ $reference }`
 
+reference-names-nothing = Nuorodai objektas nerastas: `{ $reference }`
+
+reference-names-several = Nuorodai rasti keli objektai: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Netinkamas `<{ $componentType }>` atributo { $attribute } formatas.

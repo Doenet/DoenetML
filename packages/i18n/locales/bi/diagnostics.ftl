@@ -390,6 +390,10 @@ composite-circular-dependency =
 reference-no-referent = I no faenem wan samting we refrens ya i poentem: `{ $reference }`
 reference-multiple-referents = Oli faenem plante samting we refrens ya i poentem: `{ $reference }`
 
+reference-names-nothing = I no faenem wan samting we refrens ya i poentem: `{ $reference }`
+
+reference-names-several = Oli faenem plante samting we refrens ya i poentem: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fomat blong atribiut { $attribute } blong `<{ $componentType }>` i no stret.

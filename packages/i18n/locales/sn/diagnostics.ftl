@@ -441,6 +441,10 @@ reference-no-referent = Hapana chakawanikwa pachinongedzo: `{ $reference }`
 
 reference-multiple-referents = Zvinhu zvakawanda zvakawanikwa pachinongedzo: `{ $reference }`
 
+reference-names-nothing = Hapana chakawanikwa pachinongedzo: `{ $reference }`
+
+reference-names-several = Zvinhu zvakawanda zvakawanikwa pachinongedzo: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Chimiro hachina kururama pachimiro { $attribute } che`<{ $componentType }>`.

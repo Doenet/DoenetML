@@ -283,13 +283,13 @@
     <shortDescription>Every shape</shortDescription>
     <xLabel>x</xLabel>
     <yLabel>y</yLabel>
-    <point>(1,2)<constraints><constrainToGrid dx="3" dy="2" /></constraints></point>
+    <point>(1,2)<constrainToGrid dx="3" dy="2" /></point>
     <circle name="c" />
-    <point>(1,2)<constraints><constrainTo>$c</constrainTo></constraints></point>
-    <point>(2,1)<constraints><attractTo>$c</attractTo></constraints></point>
-    <point>(3,1)<constraints><attractToGrid dx="2" dy="2" /></constraints></point>
-    <point>(3,2)<constraints><constrainToGraph /></constraints></point>
-    <point>(0,0)<constraints><constrainToInterior>$c</constrainToInterior></constraints></point>
+    <point>(1,2)<constrainTo>$c</constrainTo></point>
+    <point>(2,1)<attractTo>$c</attractTo></point>
+    <point>(3,1)<attractToGrid dx="2" dy="2" /></point>
+    <point>(3,2)<constrainToGraph /></point>
+    <point>(0,0)<constrainToInterior>$c</constrainToInterior></point>
     $P1 $P2 $P3 $l1 $l2
     <lineSegment />
     <polygon name="poly" vertices="(0,0) (1,0) (0,1)" />
@@ -345,7 +345,7 @@
     <sort sortByProp="x"><point>(3,-2)</point><point>(1,-2)</point></sort>
     <booleanInput><label>B</label></booleanInput>
     <slider><label>S</label></slider>
-    <point>(4,4)<constraints><attractToConstraint><constraintUnion><constrainTo>$c</constrainTo><constrainToGrid /></constraintUnion></attractToConstraint></constraints></point>
+    <point>(4,4)<attractToConstraint><constraintUnion><constrainTo>$c</constrainTo><constrainToGrid /></constraintUnion></attractToConstraint></point>
     <regionBetweenCurves boundaryValues="0 1">$f <function>x</function></regionBetweenCurves>
     <regionBetweenCurveXAxis function="$f" boundaryValues="1 2" />
     <regionHalfPlane boundaryValue="-2" />
