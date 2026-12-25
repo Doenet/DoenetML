@@ -857,6 +857,28 @@ impl<'a> Planning<'a> {
                 "a text value in a condition that is not one `=` or `!=`",
             ));
         };
+        // A text never equals a number or a math, not even one that shows
+        // the same (`$mi = $t`), as the current core compares them.
+        let mixed = [&lhs, &rhs].into_iter().any(|s| {
+            s.strip_prefix('\u{0}')
+                .and_then(|r| r.strip_suffix('\u{0}'))
+                .and_then(|k| k.parse::<usize>().ok())
+                .is_some_and(|k| {
+                    !self.rd.node_reads_text(t, scope, refs[k])
+                        && self
+                            .rd
+                            .plan_value_ref(&mut self.ar, t, scope, refs[k], "a condition")
+                            .is_ok_and(|p| {
+                                matches!(
+                                    self.rd.ref_value_kind(&self.ar, t, p),
+                                    Some(ValueKind::Number | ValueKind::Math)
+                                )
+                            })
+                })
+        });
+        if mixed && !negate {
+            return Ok(wiring.hidden(Source::constant(0.0)));
+        }
         let mut side = |cp: &mut Self, s: &str| -> Result<Port> {
             let lone = s
                 .strip_prefix('\u{0}')

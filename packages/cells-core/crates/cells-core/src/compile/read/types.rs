@@ -140,6 +140,77 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
+        self.stand_in_plan_of(ar, t, p, Self::one_component_cases)
+    }
+
+    /// [`stand_in_plan`](Self::stand_in_plan), of a conditional with no
+    /// else too: its props are missing while no case is shown.
+    pub(in crate::compile) fn stand_in_plan_each_case(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        self.stand_in_plan_of(ar, t, p, Self::one_component_each_case)
+    }
+
+    /// The component types reference `p`, planned from template `t`, may
+    /// name through the choice its path ends at: each case's or option's.
+    /// Empty where it ends at none.
+    pub(in crate::compile) fn chosen_types(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Vec<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        let member = |b: TemplateId, x: Option<ElemId>| {
+            x.map(|x| {
+                let x = self.stands_in_element(b, x).unwrap_or(x);
+                self.outlined(b).elems[x.index()].component_type
+            })
+        };
+        match &plan.steps[..] {
+            [.., Step::Iface(cid, path)] => (self.choice(*cid).branches.iter())
+                .filter_map(|&b| match path.is_empty() {
+                    true => member(b, self.one_elem(b)),
+                    false => member(b, self.iface_member(b, path)),
+                })
+                .collect(),
+            [
+                ..,
+                Step::Elem(x),
+                Step::Item(crate::components::Collection::Picks, _),
+            ] => {
+                let Ok((_, Some((rt, re)))) = self.ref_target(ar, t, p) else {
+                    return Vec::new();
+                };
+                // The path's last element: the select, or its pick's.
+                let at = match self.outlined(rt).elems.get(x.index()) {
+                    Some(el) if re == *x && matches!(el.body, Body::Choice(_)) => (rt, *x),
+                    _ => match self.outlined(rt).parent {
+                        Some(up) => up,
+                        None => return Vec::new(),
+                    },
+                };
+                match self.outlined(at.0).elems[at.1.index()].body {
+                    Body::Choice(cid) => (self.choice(cid).branches.iter())
+                        .filter_map(|&b| member(b, self.one_elem(b)))
+                        .collect(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn stand_in_plan_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        cases: impl Fn(&Self, ChoiceId) -> bool,
+    ) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -154,7 +225,7 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && self.one_component_cases(cid)
+            && cases(self, cid)
         {
             stand_in.steps.push(Step::Iface(cid, Box::new([])));
         } else {
@@ -545,6 +616,17 @@ impl SourceReader<'_> {
         let Some(mut read) = read else {
             return Typed::Unknown;
         };
+        // A piece of a text (`$t.list[2]`, #2988) is a text, as the pieces
+        // joined are.
+        let pieces = (plan.prop).is_some_and(|rp| {
+            rp.sel_on(ty).is_some_and(|sel| {
+                sel.derived()
+                    .is_some_and(|(op, _)| crate::components::derived::pieces_split(op).is_some())
+            })
+        });
+        if pieces && read.entry().is_none() && plan.entries.len() == 1 {
+            return Typed::Is(PropType::Is(Role::TextValue.ty()));
+        }
         for _ in &plan.entries {
             match read.entry() {
                 Some(entry) => read = entry,

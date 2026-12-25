@@ -125,6 +125,12 @@ pub(in crate::compile) struct Arenas {
     /// a bare reference as content, which outlining expands (#3840).
     /// Elsewhere (a collect's `from`) it is refused at the reference.
     pub(in crate::compile) case_copy: bool,
+    /// Whether the reference is a function an evaluation names, read by its
+    /// props through a choice's interface, never through a stand-in.
+    pub(in crate::compile) evaluated: bool,
+    /// The functions an evaluation names, each read by its props alone: the
+    /// plan of the whole one makes no stand-in for it (ADR 0143).
+    pub(in crate::compile) evaluated_refs: crate::fx::HashSet<RefId>,
     /// The index planned already, by the first node of its expression, of
     /// a path walked from another place than where it is written (an index
     /// each case of a conditional reads its own collection at, #4584).

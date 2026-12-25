@@ -61,7 +61,7 @@ component! {
         // Its extrema (ADR 0061), as the current core searches a function
         // operator's: by its values alone, without a derivative, so a
         // stretch held at a bound is no extremum of its own.
-        xscale: by_planner,
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {

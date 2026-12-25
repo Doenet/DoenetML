@@ -115,6 +115,9 @@ pub(crate) mod math_row {
             // Its LaTeX and that LaTeX's text, as an `<m>`'s (#4266).
             latex: by_planner { text, derived },
             text: by_planner { text, derived },
+            // Planned as a display setting is (ADR 0071): a hidden row is
+            // left out of its display.
+            hide: display,
             // Attributes read back as the current core shows them (ADR 0124).
             positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
             // As an `<m>`'s: its display draws it.

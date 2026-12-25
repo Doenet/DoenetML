@@ -1676,22 +1676,31 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::SubstituteFunction { .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            // What applies another function (`sym::applied`) is evaluated
-            // as that has it, a domain's end among it, and shown as its
-            // formula where the input is no number.
-            let applied = handle(vals[9]).is_some_and(|h| crate::sym::applied::has(engine.expr(h)));
-            let expr = if applied { vals[9] } else { vals[7] };
-            let h = eval_function_at(
-                engine,
-                vals[0] == 1.0,
-                substitute_post(vals[1]),
-                &vals[2..6],
-                [vals[6], expr, vals[8]],
-                &vals[10..],
-            );
-            out[0] = match applied {
-                true => crate::sym::applied::shown(engine, h),
-                false => h,
+            out[0] = substitute_function(engine, &vals).to_value();
+        }
+        SymKind::IterateFunction { n } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let entry = |engine: &mut Engine, of: Option<Handle>, k: usize| {
+                of.and_then(|h| engine.entry(h, k as f64))
+            };
+            let before = vals.pop().and_then(handle);
+            for k in 1..=n as usize {
+                vals.push(entry(engine, before, k).map_or(MISSING, Handle::to_value));
+            }
+            let next = Some(substitute_function(engine, &vals));
+            let blank = engine.blank();
+            let entries: Vec<Handle> = (1..=n as usize)
+                .map(|k| {
+                    let h = entry(engine, next, k);
+                    out[k] = h.map_or(MISSING, Handle::to_value);
+                    h.unwrap_or(blank)
+                })
+                .collect();
+            // Of one too long, each entry is, and it is that too.
+            out[0] = if entries.iter().all(|&h| h == too_long()) {
+                too_long()
+            } else {
+                engine.tuple(&entries)
             }
             .to_value();
         }
@@ -2836,6 +2845,27 @@ pub(crate) fn spline_pieces(engine: &mut Engine, h: Handle, var: f64) -> Option<
         f.extend(rest.iter().map(number));
     }
     Some(f)
+}
+
+/// The value of [`SymKind::SubstituteFunction`] of the inputs `vals`.
+fn substitute_function(engine: &mut Engine, vals: &[f64]) -> Handle {
+    // What applies another function (`sym::applied`) is evaluated
+    // as that has it, a domain's end among it, and shown as its
+    // formula where the input is no number.
+    let applied = handle(vals[9]).is_some_and(|h| crate::sym::applied::has(engine.expr(h)));
+    let expr = if applied { vals[9] } else { vals[7] };
+    let h = eval_function_at(
+        engine,
+        vals[0] == 1.0,
+        substitute_post(vals[1]),
+        &vals[2..6],
+        [vals[6], expr, vals[8]],
+        &vals[10..],
+    );
+    match applied {
+        true => crate::sym::applied::shown(engine, h),
+        false => h,
+    }
 }
 
 /// The function whose domains, expression and variables are the math

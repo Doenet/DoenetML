@@ -1331,7 +1331,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     // A position against an anchor, or whether a drag moves what is
     // drawn there, written as a reference (`positionFromAnchor="$pos"`,
     // `draggable="$d"`) is drawn as its echo holds it, which the view
-    // reads: written so, it is read.
+    // reads: written so, it is read. So are a legend's `boxed` and
+    // `displayClosedSwatches`.
     let referenced = |name: &str| {
         (0..dast.len())
             .map(crate::dast::NodeId::from_index)
@@ -1344,7 +1345,12 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                     })
             })
     };
-    for setting in ["positionFromAnchor", "draggable"] {
+    for setting in [
+        "positionFromAnchor",
+        "draggable",
+        "boxed",
+        "displayClosedSwatches",
+    ] {
         if let Some(&name) = all.iter().find(|&&a| a == setting)
             && !read.contains(&name)
             && referenced(name)

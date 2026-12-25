@@ -613,9 +613,18 @@ impl<'s, 'a> Types<'s, 'a> {
                     // else a fallback, what both hold (a spreadsheet's cell
                     // typed over from a prefill of references).
                     let shown = matches!(**spec, OpSpec::Shown | OpSpec::NanTo);
+                    // A value written over the one planned is of its type (a
+                    // letter drawn, #3861).
+                    let over = matches!(**spec, OpSpec::Vec(VecOp::SequenceWritten));
                     let mut branches = PortType::Num;
                     for (i, a) in args.iter().enumerate() {
                         let ty = self.arg_type(t, e, pi, *a, check)?;
+                        if over {
+                            if i == 0 {
+                                branches = ty;
+                            }
+                            continue;
+                        }
                         if (chooses && i > 0) || shown {
                             branches = branches.join(ty);
                             continue;
@@ -639,7 +648,7 @@ impl<'s, 'a> Types<'s, 'a> {
                     match **spec {
                         OpSpec::Sym(kind) if kind.makes_math() => PortType::Math,
                         OpSpec::Sym(kind) if kind.makes_text() => PortType::Text,
-                        _ if chooses || shown => branches,
+                        _ if chooses || shown || over => branches,
                         _ => PortType::Num,
                     }
                 }

@@ -47,8 +47,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let children = Attrs::of(ctx.record()).children;
     let mut wiring = ElemWiring::of(ComponentType::Boolean);
     // A group written in it, or an extend of one, is its content, a
-    // condition (PLACEMENT-1.1).
-    if let Some(tag) = children.element.as_ref().filter(|t| *t != "group") {
+    // condition (PLACEMENT-1.1); an evaluation, `$$f(2)`, is read in one.
+    if let Some(tag) = children
+        .element
+        .as_ref()
+        .filter(|t| *t != "group" && *t != "evaluate")
+    {
         // A value alone that is not true or false is a type mix (VALUES-1.4), reported, and false (VALUES-1.3).
         let lone = ctx.lone_element(&children.nodes);
         let kind = match lone.as_deref() {

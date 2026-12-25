@@ -560,6 +560,19 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The `<text>` outlining made for `el` in template `t`, and its type.
+    pub(in crate::compile) fn text_element(
+        &self,
+        t: TemplateId,
+        el: NodeId,
+    ) -> Option<(ElemId, ComponentType)> {
+        let elems = &self.outlined(t).elems;
+        let k = elems
+            .iter()
+            .position(|x| x.written() == el && x.component_type.plays(Role::TextValue))?;
+        Some((ElemId::from_index(k), elems[k].component_type))
+    }
+
     /// Attributes of an answer or award that change how responses compare
     /// and are not modelled: refused, never ignored.
     fn reject_compare_attrs(&self, el: NodeId, tag: &str) -> Result<()> {

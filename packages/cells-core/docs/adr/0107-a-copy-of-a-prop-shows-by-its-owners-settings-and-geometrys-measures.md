@@ -85,6 +85,12 @@ without a new principle:
   `allowReflection`, the reflect actions, and a Bézier spline's `fs`
   (from its through points and control vectors, as the current core's
   `returnBezierFunctions`).
-- Left: a rigid polygon's reflection; an angle's `chooseReflexAngle` by
+- *Done 2026-12-25:* `reflectPolygon` and `reflectPolyline` are actions of
+  a polygon, a triangle and a polyline, for a `<callAction>` too. A rigid
+  shape reflects: the request goes to the points it holds rigid
+  (`ActionView::mirror`). An action names the prop that refuses it
+  (`ActionDecl::only_if`): written `false` it is an error at the
+  `<callAction>`, false by a value an info at the click.
+- Left: an angle's `chooseReflexAngle` by
   reference and between identical lines; a circle's symbolic area and
   circumference; a graph's `xLabel` and `yLabel` props.
