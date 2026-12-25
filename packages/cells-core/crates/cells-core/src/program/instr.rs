@@ -459,6 +459,14 @@ pub enum SymKind {
         /// two points.
         coeffs: bool,
     },
+    /// What a line through two points, inputs 0 to 3, has where a
+    /// coordinate is a symbolic number, as math (ADR 0139): `(b - d)/(a - c)`
+    /// of `(a,b)` and `(c,d)`. The missing value where a coordinate is, or
+    /// where every one is a number, whose arithmetic says it. One-way.
+    LineMath {
+        /// Which of them.
+        of: crate::sym::LineMath,
+    },
     /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
     /// (input 1) in the variables inputs 2 and 3, as the current core's
     /// best-fit line writes its equation; blank where either is no
@@ -2263,7 +2271,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathNumber) => 2,
             OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
-            OpSpec::Sym(SymKind::SlopeIntercept) => 4,
+            OpSpec::Sym(SymKind::SlopeIntercept | SymKind::LineMath { .. }) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -2751,6 +2759,9 @@ mod arity {
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::SlopeIntercept),
+            OpSpec::Sym(SymKind::LineMath {
+                of: crate::sym::LineMath::Slope,
+            }),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,
                 symbolic: false,
@@ -3054,6 +3065,7 @@ mod arity {
                     SymKind::BezierEnds { .. } => 131,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
+                    SymKind::LineMath { .. } => 159,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
@@ -3085,7 +3097,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 187;
+    const N_TAGS: usize = 188;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
