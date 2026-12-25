@@ -6750,7 +6750,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
-            - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
 ```
 
