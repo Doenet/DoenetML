@@ -2125,3 +2125,50 @@ fn what_does_nothing_where_it_is_written_is_a_warning() {
         assert_eq!(found, codes, "{src}");
     }
 }
+
+/// A `type` in another case is applied with a warning (TYPES-2.5, #4567);
+/// a quoted text compared with a text keeps its quotes, with an info
+/// (#4370); and content the attributes of a point cover is a warning, or an
+/// info where an input decides it (VALUES-2.6, #4608).
+#[test]
+fn what_is_read_otherwise_than_it_looks_is_said() {
+    use DiagnosticKind::{Info, Warning};
+    const INPUT: &str = r#"<mathInput name="i" prefill="1"/><math name="m">$i</math>"#;
+    const TEXT: &str = r#"<setup><text name="u">ab</text><text name="v">"ab"</text></setup>"#;
+    for (src, said) in [
+        (
+            r#"<sequence type="LETTERS" from="a" to="c"/>"#.to_string(),
+            vec![(Warning, "doenet-w0197")],
+        ),
+        (
+            r#"<sort type="Text">b a</sort>"#.to_string(),
+            vec![(Warning, "doenet-w0197")],
+        ),
+        (r#"<sort type="text">b a</sort>"#.to_string(), vec![]),
+        (
+            format!(r#"{TEXT}<boolean>$u = "ab"</boolean>"#),
+            vec![(Info, "cells-quotes-compared")],
+        ),
+        (
+            format!(r#"{TEXT}<boolean>'ab' != $v</boolean>"#),
+            vec![(Info, "cells-quotes-compared")],
+        ),
+        (format!(r#"{TEXT}<boolean>$v = "ab"</boolean>"#), vec![]),
+        (format!(r#"{TEXT}<boolean>$u = ab</boolean>"#), vec![]),
+        (
+            format!(r#"{INPUT}<point x="3" y="4">$m</point>"#),
+            vec![(Info, "doenet-w0202")],
+        ),
+        (
+            format!(r#"{INPUT}<point x="3" y="4">(1,2)</point>"#),
+            vec![(Warning, "doenet-w0202")],
+        ),
+    ] {
+        let doc = load(&src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| (d.kind, d.code))
+            .collect();
+        assert_eq!(found, said, "{src}");
+    }
+}

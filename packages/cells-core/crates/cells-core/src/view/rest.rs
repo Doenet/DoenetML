@@ -25,6 +25,27 @@ fn held_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<CompIdx> {
         .collect()
 }
 
+/// The first `live` cells of the capped list `c`'s entries, or of its
+/// named sequence `sequence`: none where the length is no number.
+fn live_cells(
+    r: &Reader<'_>,
+    c: CompIdx,
+    sequence: Option<&str>,
+    live: f64,
+) -> Vec<crate::CellIdx> {
+    let cells = r.doc.comp_cells(c);
+    let shape = r.doc.component_type(c).shape();
+    let slots = match sequence.and_then(|name| shape.sequence_position(name)) {
+        Some(i) => shape.sequence_slots(cells.len(), i),
+        None => {
+            let table = r.doc.component_type(c).prop_defs().len();
+            table..table + shape.list_len(cells.len())
+        }
+    };
+    let slots = cells.get(slots).unwrap_or(&[]);
+    slots[..slots.len().min(live.max(0.0) as usize)].to_vec()
+}
+
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
         .into_iter()
@@ -67,10 +88,26 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 /// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
-    let text = match children_of_type(doc, c, "shortDescription").last() {
+    // A copy with none of its own is described as what it is a copy of,
+    // and a chart, whose children are its values, holds its apart.
+    let mut at = c;
+    let child = loop {
+        let mut own = children_of_type(doc, at, "shortDescription").pop();
+        if own.is_none() && is_tag(doc, at, "chart") {
+            own = held_of_type(doc, at, "shortDescription").pop();
+        }
+        if own.is_some() || doc.attr_text(at, "shortDescription").is_some() {
+            break own;
+        }
+        match doc.components.referent(at) {
+            Some(referent) => at = referent,
+            None => break None,
+        }
+    };
+    let text = match child {
         // Its value: its children as text, as the current core writes
         // them (`x²`, CORE-REQUESTS row 181).
-        Some(&k)
+        Some(k)
             if doc
                 .children(k)
                 .any(|ch| matches!(ch, crate::document::Child::Component(_)))
@@ -79,8 +116,8 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
             shown_text(r, k);
             r.text(k, "value")
         }
-        Some(&k) => shown_text(r, k),
-        None => doc.attr_text(c, "shortDescription").unwrap_or_default(),
+        Some(k) => shown_text(r, k),
+        None => doc.attr_text(at, "shortDescription").unwrap_or_default(),
     };
     text.trim().to_string()
 }
@@ -898,7 +935,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("ionicCompound", chemistry()),
         ("electronConfiguration", chemistry()),
         // A table of its values, named by its type and headed by its
-        // `categories` as written.
+        // `categories`.
         (
             "chart",
             with(|r, c| {
@@ -908,18 +945,21 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let t = r.text(c, "type");
                     if t.is_empty() { Value::Null } else { t.into() }
                 };
-                let categories: Vec<Value> = r
-                    .doc
-                    .attr_text(c, "categories")
-                    .unwrap_or_default()
-                    .split_whitespace()
-                    .map(Value::from)
+                // The name of each of its positions, as many as it has; none
+                // for a chart of no type, which draws nothing.
+                let positions = match chart_type {
+                    Value::Null => 0.0,
+                    _ => r.num(c, "numPositions"),
+                };
+                let categories: Vec<Value> = live_cells(r, c, Some("categories"), positions)
+                    .into_iter()
+                    .map(|cell| super::read::string(r.doc, r.cell(cell)).into())
                     .collect();
                 // Its values, and the attributes its PreFigure drawing
                 // reads as written (#2925), each as the current core holds
                 // it; one not written is left out, for its default.
-                let values: Vec<Value> = list_cells(r.doc, c)
-                    .to_vec()
+                let live = r.num(c, "numValues");
+                let values: Vec<Value> = live_cells(r, c, None, live)
                     .into_iter()
                     .map(|cell| num(r.cell(cell)))
                     .collect();
@@ -964,8 +1004,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             Ok(Value::Object(m)) => m,
                             _ => Map::new(),
                         };
-                        let values: Vec<Value> = list_cells(r.doc, k)
-                            .to_vec()
+                        let live = r.num(k, "numComponents");
+                        let values: Vec<Value> = live_cells(r, k, None, live)
                             .into_iter()
                             .map(|cell| num(r.cell(cell)))
                             .collect();

@@ -1144,6 +1144,59 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// The error of a tag that makes its own content (a `<sort>`, a
+    /// `<sequence>`) made from what a choice shows, by an extend or a copy:
+    /// it is made only from a reference that always names the same written
+    /// tag, not one of each branch (REFERENCES-1.9, COPIES-2.4, #4743). A
+    /// `<repeat>`'s is given as it is outlined.
+    fn refuse_maker_of_a_choice(&self, t: TemplateId, e: ElemId) -> Result<()> {
+        const MAKERS: &[&str] = &[
+            "sort",
+            "shuffle",
+            "sortIndices",
+            "sequence",
+            "selectFromSequence",
+            "selectPrimeNumbers",
+            "selectRandomNumbers",
+            "samplePrimeNumbers",
+            "sampleRandomNumbers",
+            "intersection",
+            "substitute",
+            "split",
+            "lorem",
+            "pretzel",
+        ];
+        let row = self.rd.own_row(t, e);
+        let d = self.rd.dast;
+        let Some(p) = row.extend.filter(|_| !row.cloned && !row.node.is_none()) else {
+            return Ok(());
+        };
+        if d.kind(row.node) != crate::dast::NodeKind::Element
+            || !self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iface(..) | Step::Item(Collection::Picks, _)))
+        {
+            return Ok(());
+        }
+        let Some(tag) = MAKERS
+            .iter()
+            .find(|m| m.eq_ignore_ascii_case(d.str(row.node)))
+        else {
+            return Ok(());
+        };
+        let node = self.ar.refs[p.index()].node;
+        let written = if node != NodeId::NONE && d.kind(node) == crate::dast::NodeKind::Macro {
+            format!("${}", d.macro_written(node))
+        } else {
+            format!("${}", self.ar.ref_display(d, p))
+        };
+        Err(Error::OnlyFromItsTag {
+            tag: (*tag).into(),
+            written,
+        })
+    }
+
     fn plan_elem_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).planned_as;
         // A document has one root, the `<document>` around everything;
@@ -1158,6 +1211,7 @@ impl<'a> Planning<'a> {
         }
         // Content written inside an extend of a value would make another
         // value: an error, and the element boxed (REFERENCES-1.9).
+        self.refuse_maker_of_a_choice(t, e)?;
         self.refuse_extend_children(t, e)?;
         // A shape over a repeat's points reads its source whether it is
         // written, an extend or a clone (ADR 0075).

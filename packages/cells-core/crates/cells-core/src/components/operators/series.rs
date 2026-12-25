@@ -28,7 +28,7 @@ component! {
     renders: Never,
     default_prop: values,
     props {
-        numComponents: list_len,
+        numComponents: list_len { rendered },
         styleNumber: by_planner,
         minimum: by_planner,
         quartile1: by_planner,
@@ -45,6 +45,8 @@ component! {
         item: number,
         values: number of Math, entries: children,
         rendered: false,
+        // As many as a collection among them has (ADR 0129).
+        live: numComponents,
     }
     attributes {
         styleNumber: Scalar,
@@ -67,12 +69,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ));
         }
     }
-    let mut pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
-    // Its values are its entries, as many as the DoenetML tells: with a
-    // collection among them it holds none, an error at it.
-    if super::over_math::refuse_live_items(ctx, &pieces) {
-        pieces.clear();
-    }
+    // A collection among them whose count only the run knows: its live
+    // items, what follows them after the last (ADR 0129, amended).
+    let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let (pieces, counts, trailing, at) = super::sort::live_operands_of(ctx, pieces, true);
     let mut wiring = ElemWiring::with_list(ty, pieces.len());
     // A text is data when it reads as a number (LISTS-2.5).
     let args = operands(ctx, &mut wiring, pieces, PieceKind::Math, false)?;
@@ -95,8 +95,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         quartile3: stat(Statistic::Quartile3),
         maximum: stat(Statistic::Maximum),
     };
-    let entries = args.iter().map(|&p| Wire::own(p)).collect();
+    let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();
+    if !trailing {
+        entries = crate::components::values::packed_numbers(&mut wiring, entries, &at, &counts);
+    }
+    let others = entries.len() - counts.len() * super::sort::MAX_LIVE_ITEMS;
     wiring.set_entries(entries);
+    let live = super::sort::live_count(&mut wiring, others, &counts);
+    wiring.set_live(live);
     wiring.set_planned(planned);
     Ok(wiring)
 }

@@ -160,6 +160,20 @@ pub enum SymKind {
         /// What each input holds, filled in when it is bound.
         kinds: u128,
     },
+    /// `n` numbers with `lists` lists among them, each of so many live
+    /// items: inputs 2k and 2k + 1 are where list k's items start (from
+    /// 0) and how many are live, of the [`MAX_LIVE_ITEMS`] it has places
+    /// for; the numbers come after those. Its outputs are the numbers
+    /// with each list's items past its live ones taken out, then the
+    /// missing value; every one the missing value where a count is none.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    PackLists {
+        /// How many numbers.
+        n: u8,
+        /// How many lists are among them.
+        lists: u8,
+    },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
     // interval's lower and upper endpoints and whether each is closed
@@ -1629,6 +1643,7 @@ impl SymKind {
             SymKind::Order { n, .. } => n as usize,
             SymKind::Tally { k, .. } => k as usize,
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
+            SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::ParseLength => 2,
@@ -2101,6 +2116,7 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
+            OpSpec::Sym(SymKind::PackLists { n, lists }) => *n as usize + 2 * *lists as usize,
             OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
                 *n as usize
             }
@@ -2426,6 +2442,7 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
+            OpSpec::Sym(SymKind::PackLists { n: 33, lists: 1 }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
@@ -2871,13 +2888,14 @@ mod arity {
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
                     SymKind::NearestAlong { .. } => 150,
+                    SymKind::PackLists { .. } => 151,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 179;
+    const N_TAGS: usize = 180;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
