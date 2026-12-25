@@ -92,7 +92,22 @@ impl Outlining<'_> {
         // Its clones are made, or it is boxed and has none to read.
         self.outlined_mut(t).elems[e.index()].clones_pending = false;
         if let Err(error) = r {
-            for x in n..self.outlined(t).elems.len() {
+            // What it made dies with it, but for the clones of a copy it
+            // expanded first, which are that one's (`$h` beside what can't
+            // be copied, in a group that is).
+            let mut kept = vec![false; self.outlined(t).elems.len()];
+            let mut todo: Vec<ElemId> = ElemId::below(n).filter(|&x| x != e).collect();
+            while let Some(x) = todo.pop() {
+                for c in &self.outlined(t).elems[x.index()].children {
+                    if let Child::Elem(k) = *c
+                        && k.index() >= n
+                        && !std::mem::replace(&mut kept[k.index()], true)
+                    {
+                        todo.push(k);
+                    }
+                }
+            }
+            for x in (n..kept.len()).filter(|&x| !kept[x]) {
                 self.boxes.make_box(
                     &self.settled.templates,
                     &mut self.tables,
