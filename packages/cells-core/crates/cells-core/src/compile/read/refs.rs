@@ -3347,7 +3347,14 @@ impl<'a> SourceReader<'a> {
                             k + 1
                         ),
                         mark: m,
-                        args: Box::default(),
+                        args: Box::new(vec![
+                            ("reference", format!("${display}")),
+                            ("name", name.to_string()),
+                            ("kind", "name".to_string()),
+                            ("branch", "someItem".to_string()),
+                            ("hasName", "other".to_string()),
+                            ("container", "repeat".to_string()),
+                        ]),
                     });
                 };
                 let ty = self.outlined(st).elems[x.index()].component_type;
@@ -8087,7 +8094,7 @@ impl<'a> SourceReader<'a> {
         cid: ChoiceId,
         path: &[NameId],
         types: &mut Vec<ComponentType>,
-    ) -> std::result::Result<(), Box<(String, String)>> {
+    ) -> std::result::Result<(), Box<LacksName>> {
         let def = self.choice(cid);
         for (k, &b) in def.branches.iter().enumerate() {
             let mut scope = ROOT_SCOPE;
@@ -8117,13 +8124,7 @@ impl<'a> SourceReader<'a> {
 
     /// The label of choice `cid`, and that its branch `k` has no `path`, or
     /// several of it.
-    fn lacks_name(
-        &self,
-        cid: ChoiceId,
-        k: usize,
-        path: &[NameId],
-        several: bool,
-    ) -> (String, String) {
+    fn lacks_name(&self, cid: ChoiceId, k: usize, path: &[NameId], several: bool) -> LacksName {
         let def = self.choice(cid);
         let choice = self.elem_label(def.at.0, def.at.1);
         let branch = if def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none()) {
@@ -8133,15 +8134,22 @@ impl<'a> SourceReader<'a> {
             format!("{what} {} of `{choice}`", k + 1)
         };
         let name = self.names().path_text(path);
-        let reason = if several {
-            format!("{branch} has several components named `{name}`")
+        let else_branch = def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none());
+        let (reason, args) = if several {
+            (
+                format!("{branch} has several components named `{name}`"),
+                Vec::new(),
+            )
         } else {
             let what = if def.reactive { "case" } else { "option" };
-            format!(
-                "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+            (
+                format!(
+                    "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                ),
+                crate::diagnostics::missing_name_args(&name, else_branch, def.reactive, k, &choice),
             )
         };
-        (choice, reason)
+        (choice, reason, args)
     }
 
     /// Whether every branch of choice `cid`, and of a choice in one, has
@@ -8183,14 +8191,17 @@ impl<'a> SourceReader<'a> {
         let name = self.names().path_text(&path);
         let mut types = Vec::new();
         if let Err(lacks) = self.inner_types(cid, &path, &mut types) {
-            let (choice, reason) = *lacks;
+            let (choice, reason, mut args) = *lacks;
+            if !args.is_empty() {
+                args.push(("reference", written.clone()));
+            }
             return Some(Error::NameMissingInBranch {
                 written,
                 choice,
                 name,
                 reason,
                 mark: m,
-                args: Box::default(),
+                args: Box::new(args),
             });
         }
         let (def, type0) = (self.choice(cid), *types.first()?);
@@ -8359,10 +8370,20 @@ impl<'a> SourceReader<'a> {
                 NameHit::One(x) => types.push(self.stand_type_of(b, x, 0)),
                 NameHit::Ambiguous => return None,
                 NameHit::None => {
-                    let branch = match def.conditions.get(k) {
-                        Some(None) if def.reactive => format!("the `<else>` of `{choice}`"),
-                        _ => format!("{what} {} of `{choice}`", k + 1),
+                    let else_branch = matches!(def.conditions.get(k), Some(None)) && def.reactive;
+                    let branch = if else_branch {
+                        format!("the `<else>` of `{choice}`")
+                    } else {
+                        format!("{what} {} of `{choice}`", k + 1)
                     };
+                    let mut args = crate::diagnostics::missing_name_args(
+                        &name,
+                        else_branch,
+                        def.reactive,
+                        k,
+                        &choice,
+                    );
+                    args.push(("reference", written.clone()));
                     return Some(Error::NameMissingInBranch {
                         written,
                         reason: format!(
@@ -8371,7 +8392,7 @@ impl<'a> SourceReader<'a> {
                         choice,
                         name,
                         mark: m,
-                        args: Box::default(),
+                        args: Box::new(args),
                     });
                 }
             }
@@ -11290,3 +11311,7 @@ pub(in crate::compile) fn same_index(
             _ => false,
         })
 }
+
+/// A choice's label, why a branch of it lacks a name, and the values that
+/// fill the code's message, but the reference.
+type LacksName = (String, String, Vec<(&'static str, String)>);
