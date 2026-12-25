@@ -325,7 +325,12 @@ impl<'a> SourceReader<'a> {
         ar: &mut Arenas,
         t: TemplateId,
         p: RefId,
+        depth: u8,
     ) -> bool {
+        // A point of a shape whose own points are such entries.
+        if depth < 32 && self.live_vertex(ar, t, p, depth + 1).is_some() {
+            return true;
+        }
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
             plan.steps[..]

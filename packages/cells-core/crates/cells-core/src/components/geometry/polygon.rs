@@ -441,7 +441,9 @@ pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [RefId; 2]) -> [Por
     let dims = wiring.hidden(Source::reference(dims));
     let three = wiring.hidden(Source::constant(3.0));
     let three = wiring.hidden(Source::computed(OpSpec::Eq, vec![dims, three]));
-    let z = wiring.hidden(Source::reference(z));
+    // The number it is: a vertex of another shape holds it as math.
+    let held = wiring.hidden(Source::reference(z));
+    let z = wiring.hidden(Source::value_of(held, held));
     let zero = wiring.hidden(Source::constant(0.0));
     let which = wiring.hidden(Source::computed_k(OpSpec::Add, three, 1.0));
     let z = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![which, zero, z]));

@@ -4387,7 +4387,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// value (#2989). None for any other.
     pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[RefId; 2]>> {
         let (rd, ar) = (&self.p.rd, &mut self.p.ar);
-        if !rd.names_live_entry(ar, self.t, p) {
+        if let Some(vertex) = rd.live_vertex(ar, self.t, p, 0) {
+            return Ok(Some(vertex));
+        }
+        if !rd.names_live_entry(ar, self.t, p, 0) {
             return Ok(None);
         }
         Ok(Some([

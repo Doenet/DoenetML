@@ -137,8 +137,12 @@ the spec is silent (#4803).
   them has three coordinates, the others padded with 0. Nothing can tell
   this at the load, so no diagnostic says so (ADR 0013). Its area,
   perimeter, slope, equation and intercepts are blank while it is in space.
-- **Not yet:** those other readers of such a shape read its first two
-  coordinates, with nothing said, while its value has three.
+- **A point, a vector's content or another shape given one of its points or
+  its center** follows it: its third coordinate is the one `inSpace` holds,
+  read one-way, and its count of coordinates the shape's (2026-12-25).
+- **Not yet:** a list given its points reads their first two coordinates,
+  with nothing said, while its value has three. A vector given one as its
+  tail or head has no value then.
 - **No cost in the plane:** `inSpace` is planned only for a shape with a
   point of three, or one given by an entry of a list over a value.
 
