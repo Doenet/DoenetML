@@ -1284,16 +1284,6 @@ steps:
           diagnostics:
               - { level: warning, marks: $c1 }
               - { level: warning, marks: $c2 }
-expectedFailures:
-    cells:
-        ref: "#4574"
-        reason: "the reference among the choices is an error, and the answer isn't made; a bare $c is its text (#3979)"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$c1"'
-            - 'after the load: no warning at "$c2"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><choiceInput name=\"ci\">$c1 $c2'
-            - 'after step 1 (choose): Error: "ci" does not resolve: notFound'
 ```
 
 ### choiceInput.choice-content: a choice shows its content, and its text is the content's text
