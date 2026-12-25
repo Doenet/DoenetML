@@ -6,6 +6,7 @@ use crate::components::ConstrainTarget;
 use crate::components::define::*;
 use crate::components::prop::graph;
 use crate::error::{Error, Result};
+use crate::limits::{MAX_FUNCTION_INPUTS, MAX_FUNCTION_OUTPUTS};
 use crate::program::{Post, SymKind, VecOp};
 use crate::sym::extrema::Pieces;
 use crate::sym::interpolate::{self, Kind};
@@ -338,15 +339,25 @@ pub(crate) fn first_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result
 
 /// How many inputs a function takes (ADR 0081): its `numInputs`, else as
 /// many as its variables written, at least one.
-fn num_inputs(attrs: &Attrs, written: usize) -> Result<usize> {
-    let n = attrs.numInputs.clone()?;
-    Ok(if n.is_nan() {
-        written.max(1)
-    } else if n >= 1.0 {
-        n.round() as usize
-    } else {
-        1
-    })
+fn num_inputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, written: usize) -> Result<usize> {
+    let given = match attrs.numInputs.clone()? {
+        n if n.is_nan() => None,
+        n => super::whole_count(
+            ctx,
+            "numInputs",
+            n,
+            1..=MAX_FUNCTION_INPUTS,
+            "a whole number from 1 to 63",
+        ),
+    };
+    let n = given.unwrap_or(written.max(1));
+    if n > MAX_FUNCTION_INPUTS {
+        return Err(Error::TooLarge(format!(
+            "a function of {n} variables is larger than the core builds: more than \
+             {MAX_FUNCTION_INPUTS} variables"
+        )));
+    }
+    Ok(n)
 }
 
 /// `n` variables, the ones written first and then the current core's
@@ -727,13 +738,19 @@ impl Evaluates {
 
 /// How many outputs a function gives (ADR 0081): its `numOutputs`, else
 /// its formula's entries when it is a tuple, else one.
-fn num_outputs(attrs: &Attrs, mt: &MathText) -> Result<usize> {
-    let m = attrs.numOutputs.clone()?;
-    Ok(if m >= 1.0 {
-        m.round() as usize
-    } else {
-        tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))
-    })
+fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Result<usize> {
+    let given = match attrs.numOutputs.clone()? {
+        m if m.is_nan() => None,
+        m => super::whole_count(
+            ctx,
+            "numOutputs",
+            m,
+            1..=MAX_FUNCTION_OUTPUTS,
+            "a whole number from 1 to 1000",
+        ),
+    };
+    Ok(given
+        .unwrap_or_else(|| tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))))
 }
 
 /// A math cell `expr` and, as a curve, its samples over the x-range of
@@ -839,12 +856,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     // A formula's derivative with no variables written is in those it
     // differentiates by, each once, as the current core's.
     let n = if of_formula && written.is_empty() && !deriv.is_empty() {
-        num_inputs(&attrs, distinct(&deriv).len())?
+        num_inputs(ctx, &attrs, distinct(&deriv).len())?
     } else {
-        num_inputs(&attrs, written.len())?
+        num_inputs(ctx, &attrs, written.len())?
     };
     let m = if is_function {
-        num_outputs(&attrs, &mt)?
+        num_outputs(ctx, &attrs, &mt)?
     } else {
         1
     };
