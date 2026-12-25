@@ -1408,6 +1408,14 @@ impl RequestEngine<'_> {
                         let math = self.sym.engine.symbolic_number(Handle::from_value(d));
                         produced.write(input, math);
                         true
+                    } else if symbolic
+                        && formula.is_some()
+                        && (d.is_nan() || self.sym.engine.is_the_blank(Handle::from_value(d)))
+                    {
+                        // A `<math>3</math>` takes a blank, as any math does:
+                        // the missing value, not a symbolic number.
+                        produced.write(input, crate::program::MISSING);
+                        true
                     } else if let Some(formula) = formula
                         && !d.is_nan()
                         && !self.sym.engine.is_blank(Handle::from_value(d))
@@ -2007,21 +2015,17 @@ impl RequestEngine<'_> {
                 // #3552): the word written, in any case, to its value; any
                 // other text is refused (#3543).
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::BooleanWord) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::BooleanWord { .. }
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let text = self.sym.texts.as_ref().and_then(|t| t.get(d));
-                    let value = text.and_then(|t| {
-                        let t = t.trim();
-                        if t.eq_ignore_ascii_case("true") {
-                            Some(1.0)
-                        } else if t.eq_ignore_ascii_case("false") {
-                            Some(0.0)
-                        } else {
-                            None
-                        }
-                    });
+                    let value = text
+                        .and_then(|t| self.sym.engine.boolean_of_word(t))
+                        .map(f64::from);
                     if let Some(v) = value {
                         produced.write(input, v);
                     }

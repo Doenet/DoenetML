@@ -35,6 +35,9 @@ pub struct Engine {
     wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
+    /// The words for true and false in the document's language, where that
+    /// isn't English (#3537).
+    boolean_words: Option<std::sync::Arc<[String; 2]>>,
 }
 
 /// The state of reclaiming handles (ADR 0142): every handle below
@@ -86,6 +89,7 @@ impl Clone for Engine {
             odes: self.odes.clone(),
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
+            boolean_words: self.boolean_words.clone(),
         }
     }
 }
@@ -340,6 +344,47 @@ fn holds_none(e: &Expr) -> bool {
 }
 
 impl Engine {
+    /// Take the words of a document whose language isn't English: its words
+    /// for true and false (`boolean-true`, `boolean-false`), each English
+    /// where the host gives none.
+    pub fn set_words(&mut self, words: &crate::Words) {
+        let word = |id| words.get(id).map(str::to_string);
+        let (yes, no) = (word("boolean-true"), word("boolean-false"));
+        self.boolean_words = (yes.is_some() || no.is_some()).then(|| {
+            std::sync::Arc::new([
+                no.unwrap_or_else(|| "false".to_string()),
+                yes.unwrap_or_else(|| "true".to_string()),
+            ])
+        });
+    }
+
+    /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
+    /// the one of the document's language.
+    pub fn boolean_word(&self, value: bool, local: bool) -> &str {
+        match self.boolean_words.as_deref() {
+            Some([no, yes]) if local => {
+                if value {
+                    yes
+                } else {
+                    no
+                }
+            }
+            _ if value => "true",
+            _ => "false",
+        }
+    }
+
+    /// What `text` says, by either word of [`Self::boolean_word`], in any
+    /// case and with the spaces around it ignored; None for any other.
+    pub fn boolean_of_word(&self, text: &str) -> Option<bool> {
+        let text = text.trim().to_lowercase();
+        [true, false].into_iter().find(|&value| {
+            [false, true]
+                .iter()
+                .any(|&local| self.boolean_word(value, local).to_lowercase() == text)
+        })
+    }
+
     /// An engine holding no expression. Sets the math crate's limits for
     /// this thread to the core's ([`limits`]): the crate reads them from a
     /// thread-local that an embedder sets once (`set_current`), and every
@@ -356,6 +401,7 @@ impl Engine {
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
+            boolean_words: None,
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
