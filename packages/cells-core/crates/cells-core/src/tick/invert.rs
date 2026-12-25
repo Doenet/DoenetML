@@ -722,7 +722,10 @@ impl RequestEngine<'_> {
         else {
             return true;
         };
-        match self.program.syms[s.index()].kind {
+        let Some(kind) = self.program.syms.get(s.index()).map(|sym| sym.kind) else {
+            return true;
+        };
+        match kind {
             SymKind::Instantiate { template, post } if post.solves() => {
                 self.sym.engine.template_fits(template, h)
             }

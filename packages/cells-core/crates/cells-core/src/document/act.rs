@@ -1079,8 +1079,9 @@ impl Document {
         if inputs.is_empty() {
             return;
         }
+        let inputs = inputs.clone();
+        self.drop_replaced_edits(&inputs);
         let pending: Vec<CompIdx> = inputs
-            .clone()
             .into_iter()
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
@@ -1089,6 +1090,41 @@ impl Document {
             // takes it.
             let entered = self.act_at(c, "updateValue", &[], 1, true);
             fold(out, entered);
+        }
+    }
+
+    /// Of `inputs`, drop each edit typed over a value that is no longer the
+    /// input's: a change from elsewhere replaced it, and it is gone whatever
+    /// the value becomes after (INTERACTION-1.8, #4434). Its base is -1,
+    /// which no value is, as an entry leaves it. Nothing reads the
+    /// difference now: the input shows its value since the change.
+    fn drop_replaced_edits(&mut self, inputs: &[CompIdx]) {
+        for &c in inputs {
+            let ty = self.component_type(c);
+            let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
+            let cells = self.comp_cells(c);
+            let cell = |i: Option<usize>| i.and_then(|i| cells.get(i)).copied();
+            let (Some(base), Some(value)) = (cell(ty.prop_index("immediateBase")), cell(entered))
+            else {
+                continue;
+            };
+            let at = |cell: CellIdx| self.cells.get(cell.index()).copied();
+            // A blank is typed over as any NaN: a request keeps no NaN's
+            // bits (#3695).
+            let same = |a: f64, b: f64| {
+                let math = crate::program::symbolic_handle;
+                a == b
+                    || (a.is_nan()
+                        && b.is_nan()
+                        && (math(a) == math(b) || math(a).is_none() || math(b).is_none()))
+            };
+            if let (Some(over), Some(now)) = (at(base), at(value))
+                && over != -1.0
+                && self.is_essential(base)
+                && !same(over, now)
+            {
+                self.built.cells[base.index()] = -1.0;
+            }
         }
     }
 
