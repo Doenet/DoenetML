@@ -3196,7 +3196,11 @@ mod tests {
         // text alone, for its info (#4180).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
-        const PLAN_CTX_METHODS: usize = 236;
+        // `names_booleans` and `ref_written`, for a math input bound to a
+        // boolean, which it doesn't edit (#4317).
+        // `with_private_prop`: a curve reads a function's spline, which no
+        // reference names.
+        const PLAN_CTX_METHODS: usize = 239;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

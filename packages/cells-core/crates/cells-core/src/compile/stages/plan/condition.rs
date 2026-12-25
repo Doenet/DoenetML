@@ -47,6 +47,9 @@ pub(super) struct Compare {
     pub(super) case_insensitive: bool,
     /// How many sign errors a match forgives (`numSignErrorsMatched`).
     pub(super) sign_errors: u8,
+    /// How many items of a list must match a periodic set
+    /// (`numPeriodicSetMatchesRequired`), 0 for the default.
+    pub(super) periodic_matches: u8,
     /// `simplifyOnCompare` is written as a literal level, not a
     /// reference: only then does a content comparison simplify
     /// ([`Compare::content_equals`]).
@@ -69,6 +72,7 @@ impl Default for Compare {
             match_blanks: false,
             case_insensitive: false,
             sign_errors: 0,
+            periodic_matches: 0,
             simplify_literal: true,
         }
     }
@@ -90,6 +94,7 @@ impl Compare {
             match_blanks: self.match_blanks,
             case_insensitive: self.case_insensitive,
             sign_errors: self.sign_errors,
+            periodic_matches: self.periodic_matches,
         }
     }
 
@@ -140,6 +145,7 @@ impl Compare {
             || self.match_blanks
             || self.case_insensitive
             || self.sign_errors > 0
+            || self.periodic_matches > 0
         {
             SymKind::Compare { opts: self.opts() }
         } else if self.syntactic {
@@ -1153,8 +1159,31 @@ impl<'a> Planning<'a> {
                 }
             }
         };
+        // How many items a list shows of a periodic set, the nearest given:
+        // a literal count, as the allowed error is. Fewer than 1 is 1, as
+        // a list with no items matches none.
+        let periodic_matches = match els
+            .iter()
+            .find_map(|&el| self.rd.dast.attr(el, "numPeriodicSetMatchesRequired"))
+        {
+            None => 0,
+            Some(a) => {
+                let text = self.rd.attr_text(a).unwrap_or_default();
+                match text.trim().parse::<u8>() {
+                    Ok(3) => 0,
+                    Ok(n) => n.max(1),
+                    Err(_) => {
+                        return Err(Error::Unsupported(format!(
+                            "numPeriodicSetMatchesRequired=\"{}\": only a literal count is modelled",
+                            text.trim()
+                        )));
+                    }
+                }
+            }
+        };
         Ok(Compare {
             sign_errors,
+            periodic_matches,
             allowed_error,
             error_is_absolute: on("allowedErrorIsAbsolute"),
             error_in_exponents: on("includeErrorInNumberExponents"),
