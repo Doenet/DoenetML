@@ -56,6 +56,12 @@ pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
 
+/// The most nodes an expression a function is evaluated at has, in a
+/// `<functionIterates>`: `x(1-x)` doubles them each time, so past it an
+/// iterate is its number, or a blank where it holds a symbol
+/// (`cells-iterates-too-long`, at load).
+pub(crate) const MAX_INPUT_NODES: usize = 1 << 15;
+
 /// The most choices of a `<choiceInput>` an answer chooses among.
 pub(crate) const MAX_CHOICES: usize = MAX_VEC_IN - 1;
 

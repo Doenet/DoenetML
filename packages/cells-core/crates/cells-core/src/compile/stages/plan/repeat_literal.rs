@@ -709,7 +709,11 @@ impl Planning<'_> {
         n: NodeId,
     ) -> Result<Source> {
         let d = self.rd.dast;
-        let kids = d.children(n);
+        // An evaluation (`$$f(1)`) is a piece itself, no element made of one.
+        let kids = match d.str(n) {
+            "evaluate" => std::slice::from_ref(&n),
+            _ => d.children(n),
+        };
         let lone = kids
             .iter()
             .filter(|&&k| !(d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty()))
