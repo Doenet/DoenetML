@@ -135,7 +135,11 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            args: texts(error.args()),
+            args: match error {
+                // Values that are lists, joined per locale.
+                Error::IndexIntoBranches { args, .. } => (**args).clone(),
+                _ => texts(error.args()),
+            },
             attribute: error.attribute().map(str::to_string),
         }
     }
@@ -322,8 +326,10 @@ impl Error {
             }
             Error::NameMissingInBranch { args, .. }
             | Error::NameTypeChangesWithBranch { args, .. }
-            | Error::IndexIntoBranches { args, .. }
             | Error::NotInInterface { args, .. } => args.iter().cloned().collect(),
+            Error::IndexIntoBranches { args, .. } => {
+                args.iter().map(|(k, v)| (*k, v.to_string())).collect()
+            }
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {

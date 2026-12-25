@@ -970,7 +970,7 @@ pub enum Error {
         mark: crate::dast::NodeId,
         /// The values that fill the code's message, where they are known:
         /// boxed, as most are none.
-        args: Box<Vec<(&'static str, String)>>,
+        args: Box<crate::diagnostics::Args>,
     },
     /// A property after a `<group>` or an iteration that holds several
     /// components, which stands for none of them (LISTS-2.4, #4514).

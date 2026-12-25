@@ -8979,13 +8979,61 @@ impl<'a> SourceReader<'a> {
             }
         };
         let _ = display;
+        let written = format!("${}", self.dast.macro_written(mark));
+        let mut args = crate::diagnostics::Args::new();
+        let types = several.is_empty().then(|| {
+            let mut types = def.branches.iter().filter_map(|&b| {
+                self.one_elem(b)
+                    .map(|x| self.outlined(b).elems[x.index()].component_type)
+            });
+            let first = types.next();
+            (first, types.find(|&ty| Some(ty) != first))
+        });
+        // Every value but where the types are said not to join, which the
+        // entry has no words for.
+        if !matches!(types, Some((_, None) | (None, _))) {
+            let (has_name, tag) = match label.strip_prefix('<').and_then(|l| l.strip_suffix('>')) {
+                Some(tag) => ("other", tag.to_string()),
+                None => ("true", label.clone()),
+            };
+            args.insert("reference", written.as_str().into());
+            args.insert("hasName", has_name.into());
+            args.insert("container", tag.into());
+            args.insert("branch", branch.into());
+            if let Some((Some(a), Some(b))) = types {
+                args.insert("reason", "types".into());
+                args.insert("firstType", a.tag().into());
+                args.insert("secondType", b.tag().into());
+            } else {
+                let is_else =
+                    |k: usize| def.reactive && def.conditions.get(k).is_some_and(Option::is_none);
+                let ordinals: Vec<String> = several
+                    .iter()
+                    .filter(|&&k| !is_else(k))
+                    .map(|k| (k + 1).to_string())
+                    .collect();
+                let with_else = several.iter().any(|&k| is_else(k));
+                args.insert("reason", "several".into());
+                args.insert("ordinals", ordinals.into());
+                args.insert("withElse", if with_else { "true" } else { "other" }.into());
+                match &source {
+                    Some(source) => {
+                        args.insert("byReference", "true".into());
+                        args.insert("source", source.as_str().into());
+                    }
+                    None => {
+                        args.insert("byReference", "other".into());
+                    }
+                }
+            }
+        }
         Error::IndexIntoBranches {
-            written: format!("${}", self.dast.macro_written(mark)),
+            written,
             reason: format!(
                 "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
-            args: Box::default(),
+            args: Box::new(args),
         }
     }
 
@@ -9035,8 +9083,21 @@ impl<'a> SourceReader<'a> {
             ("option", "the pick")
         };
         let choice = self.elem_label(def.at.0, def.at.1);
+        let written = format!("${}", self.dast.macro_written(mark));
+        let args = crate::diagnostics::Args::from([
+            ("reference", written.as_str().into()),
+            ("hasName", "true".into()),
+            ("container", self.names().path_text(id).into()),
+            (
+                "branch",
+                if def.reactive { "case" } else { "option" }.into(),
+            ),
+            ("reason", "types".into()),
+            ("firstType", a.tag().into()),
+            ("secondType", b.tag().into()),
+        ]);
         Some(Error::IndexIntoBranches {
-            written: format!("${}", self.dast.macro_written(mark)),
+            written,
             reason: format!(
                 "`{}` shows a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so what the index reaches into would change with {shown}. Hold one type in each.",
                 self.names().path_text(id),
@@ -9044,7 +9105,7 @@ impl<'a> SourceReader<'a> {
                 b.tag(),
             ),
             mark,
-            args: Box::default(),
+            args: Box::new(args),
         })
     }
 
