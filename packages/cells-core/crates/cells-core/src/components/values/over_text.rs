@@ -40,6 +40,7 @@ fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
                         latex: false,
                         number: false,
                         rounded: false,
+                        plain: false,
                     };
                     return Ok(Source::op(OpSpec::Sym(kind), args).into());
                 }

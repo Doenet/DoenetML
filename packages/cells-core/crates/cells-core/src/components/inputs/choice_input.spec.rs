@@ -80,6 +80,18 @@ spec! {
         expect { "h.selectedValue" = "last" }
     }
 
+    // choiceInput.choice-reference, #4574: a bare `$c` of a choice is
+    // whether it was submitted.
+    case "a bare reference to a choice among the choices adds none, with a warning" {
+        doenet r#"<choice name="c1">cat</choice><choice name="c2">dog</choice>
+                  <choiceInput name="ci"><label>c</label>$c1 $c2<choice name="c3">cow</choice><choice copy="$c1"/>$c3</choiceInput>
+                  <text name="t">$ci.choiceTexts</text>"#;
+        diagnostics["doenet-w0210", "doenet-w0210", "doenet-w0210"]
+        expect { "t.value" = "cow, cat", "ci.choiceOrder" = [1, 2] }
+        request { "ci.selectedIndex" = 2 }
+        expect { "ci.selectedValue" = "cat" }
+    }
+
     // choiceInput.write, #3721.
     case "a request naming no choice is refused" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
