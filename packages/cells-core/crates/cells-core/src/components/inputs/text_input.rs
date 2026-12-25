@@ -99,6 +99,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A prefill naming a value, which the input follows until a value is
     // written to it (#3649).
     let mut follows = None;
+    let mut follows_reference = None;
     // One of text and references, `$a there`: what they show, joined.
     let mut follows_joined = None;
     let mut literal_prefill = None;
@@ -122,7 +123,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             let written = match attrs.prefill.as_ref().map(|v| &v.value) {
                 Some(ChildValue::Reference(p)) => {
-                    follows = Some(Source::reference(*p));
+                    follows_reference = Some(*p);
                     String::new()
                 }
                 Some(ChildValue::Text { text, .. }) => text.clone(),
@@ -135,7 +136,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let id = ctx.intern(&written);
             // A literal prefill a document reads (`$ti.prefill`) is the
             // text written, as the current core reads it.
-            if follows.is_none() && follows_joined.is_none() && crate::compile::name_read("prefill")
+            if follows_reference.is_none()
+                && follows_joined.is_none()
+                && crate::compile::name_read("prefill")
             {
                 literal_prefill = Some(id);
             }
@@ -191,6 +194,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             at.prefill,
             Wire::from(Source::Leaf(Leaf::GivenText(Some(id)))),
         )]);
+    }
+    // A text itself, and any other value the text it shows as (a number, a
+    // math, a list).
+    if let Some(p) = follows_reference {
+        follows = Some(match ctx.entry_kind(&ListEntry::Ref(p)) {
+            Some(ValueKind::Text) | None if !ctx.reads_as_list(p) => Source::reference(p),
+            _ => crate::components::values::text::text_of(ctx, &mut wiring, p),
+        });
     }
     if let Some(written) = follows_joined {
         follows = ctx.content_joined(

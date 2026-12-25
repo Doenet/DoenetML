@@ -445,3 +445,77 @@ fn places_and_texts_written_to_a_shuffled_input_of_several_choose() {
         assert_eq!(doc.rendered_text(p), "1", "seed {seed}");
     }
 }
+
+/// Each choice input's `inline` and `placeHolder`, as the view sends them.
+fn forms(source: &str) -> Vec<(bool, String)> {
+    let doc = cells_core::testing::test_utils::load(source).unwrap();
+    let flat = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        Default::default(),
+    )
+    .flat_dast(&doc);
+    let mut found = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<(bool, String)>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                if let (Some(i), Some(p)) = (m.get("inline"), m.get("placeHolder")) {
+                    out.push((i.as_bool().unwrap(), p.as_str().unwrap().to_string()));
+                }
+                m.values().for_each(|v| walk(v, out));
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    walk(&serde_json::to_value(&flat).unwrap(), &mut found);
+    found
+}
+
+/// An extend or a copy of a choice input, alone or in what holds it, is
+/// drawn in its source's form, unless it writes its own
+/// (choiceInput.inline).
+#[test]
+fn a_copied_choice_input_keeps_its_form() {
+    let c = r#"<choiceInput name="c" inline placeHolder="Pick"><choice>a</choice></choiceInput>"#;
+    let pick = (true, "Pick".to_string());
+    for copy in [
+        r#"<choiceInput extend="$c"/>"#,
+        r#"<choiceInput copy="$c"/>"#,
+        r#"<group extend="$g"/>"#,
+        r#"<group copy="$g"/>"#,
+    ] {
+        let source = format!(r#"<group name="g">{c}</group>{copy}"#);
+        assert_eq!(forms(&source), [pick.clone(), pick.clone()], "{copy}");
+    }
+    let source = format!(r#"{c}<choiceInput extend="$c" inline="false" placeHolder="Q"/>"#);
+    assert_eq!(forms(&source), [pick, (false, "Q".to_string())]);
+}
+
+/// The input in an inline answer is inline, and in a copy of the answer,
+/// which may write its own `inline`; an extend of the input alone sits
+/// elsewhere, and isn't.
+#[test]
+fn a_copied_answers_choice_input_takes_the_copys_form() {
+    let inline = |source: &str| -> Vec<bool> { forms(source).iter().map(|f| f.0).collect() };
+    for held in [
+        r#"<choiceInput name="k"><choice credit="1">a</choice></choiceInput>"#,
+        r#"<choice credit="1">a</choice>"#,
+    ] {
+        for (first, copy, want) in [
+            ("inline", r#"extend="$a""#, [true, true]),
+            ("inline", r#"copy="$a""#, [true, true]),
+            ("inline", r#"extend="$a" inline="false""#, [true, false]),
+            ("", r#"extend="$a" inline"#, [false, true]),
+        ] {
+            let source = format!(r#"<answer name="a" {first}>{held}</answer><answer {copy}/>"#);
+            assert_eq!(inline(&source), want, "{source}");
+        }
+    }
+    assert_eq!(
+        inline(
+            r#"<answer inline><choiceInput name="k"><choice>a</choice></choiceInput></answer><choiceInput extend="$k"/>"#
+        ),
+        [true, false]
+    );
+}
