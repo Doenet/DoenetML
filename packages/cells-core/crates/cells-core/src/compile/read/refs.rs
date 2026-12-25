@@ -174,6 +174,30 @@ impl<'a> SourceReader<'a> {
         t
     }
 
+    /// Whether element `x` of template `t` holds several maths, of a count a
+    /// value gives, that a reference to it reads as one list: a `<mathInput
+    /// list>`, a repeat or a collect, no list over a value.
+    pub(in crate::compile) fn holds_several(&self, t: TemplateId, x: ElemId) -> bool {
+        let el = &self.outlined(t).elems[x.index()];
+        let d = self.dast;
+        match el.body {
+            Body::Repeat { .. } | Body::Collect { .. } => {
+                !el.component_type.is_over_value()
+                    && !el.component_type.plays(Role::WrittenTexts)
+                    && !el.component_type.plays(Role::WrittenBooleans)
+            }
+            _ => {
+                el.node != NodeId::NONE
+                    && d.kind(el.node) == NodeKind::Element
+                    && d.str(el.node) == "mathInput"
+                    && d.attr_peek(el.node, "list").is_some_and(|a| {
+                        self.attr_text(a)
+                            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+                    })
+            }
+        }
+    }
+
     /// The plan a `$ref` child reads where its path chooses a component by
     /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
     /// as its value, its type's default prop, where that is one value (a

@@ -6372,3 +6372,23 @@ fn a_curve_of_each_kind_of_function_sends_its_formula() {
         }
     }
 }
+
+/// So is an item of a list that joins one an input writes: a component
+/// named in it, an iteration's own, the list again (LISTS-1.5).
+#[test]
+fn a_hidden_item_of_a_joined_list_is_not_drawn() {
+    let e = r#"<setup><list name="e" type="math">x y</list><math name="h" hide>7</math></setup><mathInput list>$e</mathInput>"#;
+    let w = r#"<setup><list name="w" type="math">$e $h 5</list></setup>"#;
+    let r = r#"<setup><repeat name="r" for="1 2" valueName="v"><math hide="$v = 2">$v</math></repeat></setup>"#;
+    for (source, n) in [
+        (format!(r#"{e}<p><list type="math">$e $h 5</list></p>"#), 3),
+        (format!(r#"{e}{w}<p><list type="math">$w</list></p>"#), 3),
+        (format!(r#"{r}<p><list type="math">$r 7</list></p>"#), 2),
+    ] {
+        let doc = load(&source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let maths = names.iter().filter(|n| *n == "math").count();
+        assert_eq!(maths, n, "{source}: {names:?}");
+    }
+}
