@@ -660,6 +660,47 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
+        let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
+        // An answer's response, as no request reaches back to it
+        // (`Plans::responses_shown`), as a build makes it.
+        let plans = self.c.plans;
+        if !plans.responses_shown
+            || !crate::compile::names_responses(self.c.dast, plans.refs[p.index()].node)
+        {
+            return (nodes, label);
+        }
+        for node in nodes.iter_mut().flatten() {
+            *node = self.shown(*node, &label, t);
+        }
+        (nodes, Label::new())
+    }
+
+    /// What `node`, read with `label`, holds, where no request reaches back
+    /// to it, and the expression it stands for, if it stands for one.
+    fn shown(&mut self, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
+        let expr = self.expr_target(node).filter(|&e| e != node);
+        let shown = self.op(t, OpSpec::Shown, vec![node]);
+        self.label(shown, node, label);
+        let kind = self.value_type(node);
+        if kind != PortType::Num {
+            self.g.typed.push((shown, kind.value_type()));
+        }
+        if let Some(expr) = expr {
+            let expr = self.shown(expr, label, t);
+            self.chosen_exprs.insert(shown, expr);
+        }
+        shown
+    }
+
+    fn port_targets_of(
+        &mut self,
+        p: RefId,
+        at: At,
+        prop: Option<RefProp>,
+        label: Label,
+        t: TemplateId,
+        expected: Option<usize>,
+    ) -> (Vec<Option<GraphNode>>, Label) {
         let Some(then) = self.c.plans.refs[p.index()].then else {
             return self.value_targets(p, at, prop, label, t, expected);
         };

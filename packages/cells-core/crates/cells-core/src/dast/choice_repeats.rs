@@ -27,11 +27,19 @@ impl ChoiceCopies {
 }
 
 /// What stands for a repeat's names in one iteration.
-struct Iteration {
+pub(super) struct Iteration {
     /// The repeat's `valueName`, and its value.
     value: Option<(StrId, Value)>,
     /// Its `indexName`, and the iteration's place, from 1.
     index: Option<(StrId, f64)>,
+}
+
+impl Iteration {
+    /// No repeat's.
+    pub(super) const NONE: Iteration = Iteration {
+        value: None,
+        index: None,
+    };
 }
 
 #[derive(Clone, Copy)]
@@ -345,11 +353,13 @@ impl Dast {
     }
 
     /// Write out each repeat that gives a choice input choices, their nodes
-    /// after the document's and the choice input's children theirs. The
+    /// after the document's and the choice input's children theirs; and each
+    /// math with conditionals among its text ([`Dast::math_cases`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
         let found = self.choice_repeats();
-        if found.is_empty() {
+        let maths = self.math_cases();
+        if found.is_empty() && maths.is_empty() {
             return;
         }
         if self.document.is_none() {
@@ -387,6 +397,9 @@ impl Dast {
             }
             w.b.set_children(n, &written);
         }
+        for (n, cases) in &maths {
+            w.math_of_cases(*n, cases);
+        }
         let of = w.of;
         *self = w.b.dast;
         self.rare_mut().choice_copies = Some(Box::new(ChoiceCopies { first, of }));
@@ -394,9 +407,9 @@ impl Dast {
 }
 
 /// Writes nodes of a tree again after it.
-struct Copier<'a> {
-    d: &'a Dast,
-    b: DastWriter,
+pub(super) struct Copier<'a> {
+    pub(super) d: &'a Dast,
+    pub(super) b: DastWriter,
     /// The node each one written is of.
     of: Vec<NodeId>,
 }
@@ -404,7 +417,7 @@ struct Copier<'a> {
 impl Copier<'_> {
     /// Node `n` again, in iteration `it`; `text` where an attribute or an
     /// index holds it, so that a value there is its text.
-    fn node(&mut self, n: NodeId, it: &Iteration, text: bool) -> NodeId {
+    pub(super) fn node(&mut self, n: NodeId, it: &Iteration, text: bool) -> NodeId {
         let d = self.d;
         let written = match d.kind(n) {
             NodeKind::Element => {
@@ -462,7 +475,7 @@ impl Copier<'_> {
     }
 
     /// Records that `written`, the last node, is of `n`.
-    fn wrote(&mut self, written: NodeId, n: NodeId) -> NodeId {
+    pub(super) fn wrote(&mut self, written: NodeId, n: NodeId) -> NodeId {
         self.of.push(n);
         self.b.set_source_doc(written, self.d.source_doc(n));
         written

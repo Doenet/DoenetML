@@ -303,7 +303,12 @@ impl Seal<'_> {
                         return Err(Failure {
                             error: Error::BranchListsDiffer {
                                 name: name.clone(),
-                                cap: self.lists_to_cap(&def.branches, elems),
+                                // Points a conditional shows are read as a
+                                // live list by a name alone.
+                                cap: match name.is_empty() && component_type.lists_points() {
+                                    true => Default::default(),
+                                    false => self.lists_to_cap(&def.branches, elems),
+                                },
                             },
                             node: Some(node),
                         });

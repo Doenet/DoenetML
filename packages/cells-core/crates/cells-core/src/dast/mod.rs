@@ -16,6 +16,7 @@ mod case_lists;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod json;
+mod math_cases;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;

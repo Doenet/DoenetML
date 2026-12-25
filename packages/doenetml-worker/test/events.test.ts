@@ -536,6 +536,47 @@ const DOCS: Record<string, [string, any[]]> = {
             sub("answer"),
         ],
     ],
+    // The awards' conditions read what is not an answer's own input.
+    conditionPointAndInput: [
+        `<graph><point name="P">(1,2)</point></graph><mathInput name="mi"/><answer name="a"><award><when>$P.x > 0 and $mi = 1</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "1" }), sub("answer")],
+    ],
+    conditionListEntryAndInput: [
+        `<numberList name="l">1 2</numberList><mathInput name="mi"/><answer name="a"><award><when>$l[1] = $mi</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "1" }), sub("answer")],
+    ],
+    conditionThreeInputs: [
+        `<mathInput name="mi"/><mathInput name="t"/><booleanInput name="b"/><answer name="a"><award><when>$mi = 1 and $t = 1 and not $b</when></award></answer>`,
+        [
+            st("mathInput", { do: "typeMath", value: "1" }),
+            st("mathInput", { do: "typeMath", value: "1" }, 1),
+            sub("answer"),
+        ],
+    ],
+    conditionInCopiedSection: [
+        `<section name="s"><number name="n">3</number><mathInput name="mi"/><answer name="a"><award><when>$n = $mi</when></award></answer></section><section name="k" copy="$s"/>`,
+        [
+            st("mathInput", { do: "typeMath", value: "3" }, 1),
+            sub("answer", 1),
+            sub("answer"),
+        ],
+    ],
+    conditionInExtendedSection: [
+        `<section name="s"><number name="n">3</number><mathInput name="mi"/><answer name="a"><award><when>$n = $mi</when></award></answer></section><section name="k" extend="$s"/>`,
+        [
+            st("mathInput", { do: "typeMath", value: "3" }, 1),
+            sub("answer", 1),
+            sub("answer"),
+        ],
+    ],
+    conditionInCopiedSectionOfOutside: [
+        `<number name="n">3</number><section name="s"><numberList name="l">3 4</numberList><mathInput name="mi"/><answer name="a"><award><when>$n = $mi and $l[1] = 3</when></award></answer></section><section name="k" copy="$s"/>`,
+        [
+            st("mathInput", { do: "typeMath", value: "3" }, 1),
+            sub("answer", 1),
+            sub("answer"),
+        ],
+    ],
     markedNamedInput: [
         `<mathInput name="i"/><answer><award><when><math isResponse name="k" extend="$i"/>=4</when></award></answer>`,
         [st("mathInput", { do: "typeMath", value: "4" }), sub("answer")],
@@ -827,6 +868,8 @@ const DIFFERS: Record<string, string> = {
     referencedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
+    conditionInExtendedSection:
+        "a value and an input in an extended section have paths that name them, `k.n` and `s.mi`; JavaScript says `n` and `mi`, which name nothing outside the sections",
     ...Object.fromEntries(
         ["inNamedParagraph", "inNamedParagraphTwice", "inNamedSection"].map(
             (name) => [
