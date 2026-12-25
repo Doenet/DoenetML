@@ -2542,9 +2542,11 @@ impl<'a> SourceReader<'a> {
         match self.walk_ref_upto(ar, t, scope, m, None) {
             Err(e @ (Error::PathTooDeep(_) | Error::UnknownProp { .. })) => self
                 .walk_value_text(ar, t, scope, m)
-                .or_else(|| self.walk_entry_hide(ar, t, scope, m))
-                .or_else(|| self.walk_entry_words(ar, t, scope, m))
-                .ok_or(e),
+                .map(Ok)
+                .or_else(|| self.walk_entry_coordinate(ar, t, scope, m))
+                .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
+                .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
+                .unwrap_or(Err(e)),
             other => other,
         }
     }
@@ -3305,6 +3307,67 @@ impl<'a> SourceReader<'a> {
             (t, e) = self.static_target(ar, t, p)?;
         }
         None
+    }
+
+    /// A path too deep that ends on a coordinate's name after an entry
+    /// that is a math (`$b[1].x` of a list of maths): the entry of that
+    /// value it names, as `$m.x` of a math is (NAMES-1.3, #4378); an error
+    /// where the entry is written without it. None where the path before it
+    /// is no such entry.
+    fn walk_entry_coordinate(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<Result<RefId>> {
+        let d = self.dast;
+        let names = d.macro_path(m);
+        let (&name, before) = names.split_last()?;
+        let k = named_entry(d.strings.get(name).trim())?;
+        if before.is_empty() || d.part_indices(d.macro_parts(m).last()?).next().is_some() {
+            return None;
+        }
+        let r = self
+            .walk_ref_upto(ar, t, scope, m, Some(before.len()))
+            .ok()?;
+        let plan = &ar.refs[r.index()];
+        // An entry of the component's own value: one of another property's
+        // list (an eigenvalue) may be a number.
+        let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
+        if !own || plan.entries.is_empty() || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
+        {
+            return None;
+        }
+        // What is written there, where the path is by names and literal
+        // indices.
+        let at: Option<Vec<usize>> = (plan.entries.iter())
+            .map(|e| usize::try_from(e.index.constant_value()?).ok())
+            .collect();
+        if let (Some([first, inside @ ..]), [Step::Elem(e)]) = (at.as_deref(), &plan.steps[..])
+            && let up = self.template_up(t, plan.hops)
+            && let Some(n) = self.written_item_entries(ar, up, *e, *first, inside)
+            && IndexPlan::constant(k).entry_in(n).is_none()
+        {
+            let before = d.macro_written(m);
+            let before = before.rsplit_once('.').map_or("", |(b, _)| b);
+            let error = Error::NoEntry {
+                display: before.to_string(),
+                entry: k,
+                referent: format!("${before}"),
+                has: crate::error::Holds::Entries(n),
+            };
+            if let Err(error) = self.at_reference(ar, m, Err(error)) {
+                return Some(Err(error));
+            }
+        }
+        let plan = &mut ar.refs[r.index()];
+        plan.entries.push(EntryIndex {
+            index: IndexPlan::constant(k),
+            width: EntryIndex::COORDINATE,
+        });
+        plan.node = m;
+        Some(Ok(r))
     }
 
     /// A path too deep that ends on names of a math's or a number's
