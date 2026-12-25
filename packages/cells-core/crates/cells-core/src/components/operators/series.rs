@@ -80,6 +80,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A collection among them whose count only the run knows: its live
     // items, what follows them after the last (ADR 0129, amended).
     let pieces = ctx.list_entries(attrs.children, f64::INFINITY)?;
+    let cap = ctx.live_cap();
     let (pieces, counts, trailing, at) = super::sort::live_operands_of(ctx, pieces, true);
     let xs = AttributeNumbers::of(ctx, attrs.x)?;
     // As many entries as the more of the two, those past a list's own
@@ -121,12 +122,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let mut entries: Vec<Wire> = args.iter().map(|&p| Wire::own(p)).collect();
     if !trailing {
-        entries = crate::components::values::packed_numbers(&mut wiring, entries, &at, &counts);
+        entries =
+            crate::components::values::packed_numbers(&mut wiring, cap, entries, &at, &counts)?;
     }
-    let others = entries.len() - counts.len() * super::sort::MAX_LIVE_ITEMS;
+    let others = entries.len() - counts.len() * cap;
     entries.resize_with(n, Wire::absent);
     wiring.set_entries(entries);
-    let live = super::sort::live_count(&mut wiring, others, &counts);
+    let live = super::sort::live_count(&mut wiring, cap, others, &counts);
     wiring.set_live(live);
     wiring.set_planned(planned);
     Ok(wiring)

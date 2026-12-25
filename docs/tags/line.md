@@ -1098,7 +1098,7 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0048 at "<line name=\"l\"'
             - 'after step 1 (choose): unexpected info doenet-i0048 at "<line name=\"l\"'
     cells:
-        ref: "#4210"
+        ref: "#4210, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while the reference is blank"
         fails:
             - 'after the load: no info at "labelPosition=\"$ci\""'

@@ -599,7 +599,7 @@ expectedFailures:
             - 'after step 1 (typeMath): no info at "from=\"$f\""'
             - 'after step 1 (typeMath): no info at "step=\"$st\""'
     cells:
-        ref: "#4270"
+        ref: "#4270, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info: that the attribute is blank is known only as it runs"
         fails:
             - 'after the load: no info at "from=\"$f\""'

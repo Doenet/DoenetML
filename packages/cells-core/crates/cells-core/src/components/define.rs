@@ -559,6 +559,7 @@ pub(super) const fn definition(
             shows_rounded_digits: false,
             compares_nothing: false,
             evaluated_numerically: false,
+            reads_no_text: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -930,6 +931,11 @@ impl ComponentDef {
     /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
     pub(super) const fn evaluated_numerically(mut self) -> Self {
         self.flags.evaluated_numerically = true;
+        self
+    }
+    /// Text in it is read as nothing ([`super::Flags::reads_no_text`]).
+    pub(super) const fn reads_no_text(mut self) -> Self {
+        self.flags.reads_no_text = true;
         self
     }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).

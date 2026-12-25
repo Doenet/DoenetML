@@ -604,7 +604,8 @@ pub(crate) fn absolute_sizes(
                 return false;
             }
             let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split_whitespace()
+            text.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|size| !size.is_empty())
                 .take(at_most)
                 .any(|size| size_is_absolute(size) == Some(true))
         })

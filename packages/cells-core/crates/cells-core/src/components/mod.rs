@@ -1861,6 +1861,11 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
+    pub(crate) fn reads_no_text(self) -> bool {
+        self.def().flags.reads_no_text
+    }
+
     /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
     /// what a reader works, or a container, which passes it to what is
     /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
@@ -3061,6 +3066,8 @@ mod tests {
         // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
+        // `live_cap`: how many items of a collection an element reads, by
+        // what the load finds there (#3847).
         // `is_nothing`: the blank of an item in error is of no type among a
         // sort's items (LISTS-2.8, #4575).
         // `repeats_with_text`: iterations a sort would read the first
@@ -3069,7 +3076,7 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 225;
+        const PLAN_CTX_METHODS: usize = 226;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

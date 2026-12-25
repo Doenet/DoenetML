@@ -227,6 +227,11 @@ pub enum Error {
         /// The lists, none where one can't have a live length.
         cap: Vec<crate::dast::NodeId>,
     },
+    /// Elements that read the first items of collections the DoenetML gives
+    /// more, each with how many: the next compile has each read them all.
+    /// Never reported.
+    #[error("collections of more items than what reads them was compiled for")]
+    MoreItems(Vec<(crate::dast::NodeId, u32)>),
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place

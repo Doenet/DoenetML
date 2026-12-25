@@ -471,11 +471,13 @@ pub(crate) fn cell_props(
     .collect()
 }
 
-/// The text a cell with no children of its own is prefilled with (its
-/// `prefill`, the text its references show), as the current core's
-/// `text`: an exporter prints it in the cell's place.
+/// The text a cell holding nothing, or white space alone, is prefilled with
+/// (tabular.cell-prefill): its `prefill`, the text its references show, as
+/// the current core's `text`: an exporter prints it in the cell's place.
 fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'static str, Value)> {
-    if r.doc.children(cell).next().is_some() {
+    let blank =
+        |child| matches!(child, Child::Text(text) if text.chars().all(|c| c.is_ascii_whitespace()));
+    if !r.doc.children(cell).all(blank) {
         return None;
     }
     if let Some(text) = r.doc.attr_text(cell, "prefill") {

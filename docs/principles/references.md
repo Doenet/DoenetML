@@ -2798,14 +2798,6 @@ expect:
         - { level: error, marks: <isBetween extend="$c">x</isBetween>, quotes: [$c] }
         - { level: error, marks: <matchesPattern extend="$d">y</matchesPattern>, quotes: [$d] }
         - { level: error, marks: <hasSameFactoring extend="$f">x</hasSameFactoring>, quotes: [$f] }
-expectedFailures:
-    cells:
-        ref: "#4518"
-        reason: "the extend of the slider and of the hasSameFactoring is no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<slider extend=\"$s\">x</slider>" quoting ["$s"]'
-            - 'after the load: no error at "<hasSameFactoring extend=\"$f\">x</hasSameFactoring>" quoting ["$f"]'
 ```
 
 ```yaml case
@@ -2815,13 +2807,6 @@ expect:
     diagnostics:
         - { level: error, marks: <codeEditor extend="$c">x</codeEditor>, quotes: [$c] }
         - { level: error, marks: <subsetOfRealsInput extend="$r">x</subsetOfRealsInput>, quotes: [$r] }
-expectedFailures:
-    cells:
-        ref: "#4518"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<codeEditor extend=\"$c\">x</codeEditor>" quoting ["$c"]'
-            - 'after the load: no error at "<subsetOfRealsInput extend=\"$r\">x</subsetOfRealsInput>" quoting ["$r"]'
 ```
 
 ```yaml case

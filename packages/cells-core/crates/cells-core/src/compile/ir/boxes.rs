@@ -49,6 +49,8 @@ pub(in crate::compile) struct Boxes<'a> {
     /// Where a box's error is marked apart from the box, on what it holds
     /// (a conditional in a boxed answer, TYPES-2.3): kept, though under it.
     marked: HashSet<NodeId>,
+    /// The elements boxed for what they read, which report nothing.
+    silent: HashSet<NodeId>,
 }
 
 /// What boxing records: the boxes' errors, and the failure to compile again
@@ -64,6 +66,7 @@ impl<'a> Boxes<'a> {
             naming_nothing: None,
             live_lists: None,
             marked: HashSet::default(),
+            silent: HashSet::default(),
         }
     }
 
@@ -94,6 +97,7 @@ impl<'a> Boxes<'a> {
             naming_nothing: None,
             live_lists: None,
             marked: self.marked,
+            silent: self.silent,
         }
     }
 
@@ -109,7 +113,9 @@ impl<'a> Boxes<'a> {
             // A reader boxed because what it names is a box reports
             // nothing: the referent's error was reported, where its
             // cause is written (DIAGNOSTICS-2.4, ADR 0027 as amended).
-            Error::BoxedReferent(_) => {}
+            Error::BoxedReferent(_) => {
+                self.silent.insert(node);
+            }
             // A reference that reads responses of undecided types is the
             // error, marked where it is written (TYPES-2.3).
             Error::ResponseTypesUndecided { mark, .. }
@@ -294,6 +300,38 @@ impl Boxes<'_> {
                         dead.insert(el.node);
                     }
                     boxes.insert(el.node);
+                }
+            }
+        }
+        // One boxed for what it reads reports nothing, so what is under it
+        // still does: the cause may be there (a `<sort>` in a `<text>`), the
+        // outermost of each (DIAGNOSTICS-1.2).
+        for t in TemplateId::below(templates.len()) {
+            let tpl = view(t);
+            for (e, (el, b)) in tpl.outlined.elems.iter().zip(&tpl.tables.boxes).enumerate() {
+                if !matches!(b, BoxState::Boxed { dead: false, .. })
+                    || !self.silent.contains(&el.node)
+                {
+                    continue;
+                }
+                let node =
+                    |(t, e): (TemplateId, ElemId)| templates[t.index()].elems[e.index()].node;
+                let failed: Vec<_> = subtree(templates, t, ElemId::from_index(e))
+                    .into_iter()
+                    .skip(1)
+                    .filter(|&at| {
+                        node(at) != NodeId::NONE
+                            && self.errors.iter().any(|d| d.node == Some(node(at)))
+                    })
+                    .collect();
+                let mut under = HashSet::default();
+                for &(ft, fe) in &failed {
+                    under.extend(subtree(templates, ft, fe).into_iter().skip(1));
+                }
+                for at in failed {
+                    if !under.contains(&at) {
+                        dead.remove(&node(at));
+                    }
                 }
             }
         }

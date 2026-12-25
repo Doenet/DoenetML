@@ -631,12 +631,6 @@ expectedFailures:
         fails:
             - "after the load: renders s.Q: style.markerSize"
             - 'after the load: no warning at "<styleDefinitions><styleDefinition styleNumber=\"2\" markerColor=\"green\"/></styleDefinitions>"'
-    cells:
-        ref: "#4202"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<styleDefinitions><styleDefinition styleNumber=\"2\" markerColor=\"green\"/></styleDefinitions>"'
-            - 'after the load: no warning at "<styleDefinitions><styleDefinition styleNumber=\"2\" markerSize=\"9\"/></styleDefinitions>"'
 ```
 
 ## Contrast
