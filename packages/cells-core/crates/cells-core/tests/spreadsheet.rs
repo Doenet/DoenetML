@@ -362,3 +362,27 @@ fn what_reads_a_spreadsheet_in_a_copy_reads_the_copys() {
     assert_eq!(type_at(&mut doc, "w.u", 0, 0, "7"), 0);
     assert_eq!(shown(&doc), "1,5|7,11|1,5");
 }
+
+/// A copy of a group that holds a spreadsheet and an extend or copy of one
+/// of its cells was refused: its extend shows the copy's own spreadsheet,
+/// and its copy of a cell stays as it was made.
+#[test]
+fn a_copied_group_with_a_spreadsheet_and_a_cell_of_it() {
+    for (link, typed) in [("copy", "1,,2|7,8,2|1,,2"), ("extend", "7,8,2|7,8,2|7,8,2")] {
+        let mut doc = load(&format!(
+            r#"<group name="h"><spreadsheet name="v"><row><cell>1</cell><cell>2</cell></row></spreadsheet>
+                 <cell extend="$v.cellA1" name="d"/><cell extend="$v.cellA2" name="e"/><cell copy="$v.cellB1" name="f"/></group>
+               <group {link}="$h" name="w"/><group {link}="$w" name="x"/>
+               <p name="q">$h.d.text,$h.e.text,$h.f.text|$w.d.text,$w.e.text,$w.f.text|$x.d.text,$x.e.text,$x.f.text</p>"#
+        ))
+        .unwrap();
+        let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+        assert_eq!(shown(&doc), "1,,2|1,,2|1,,2", "{link}");
+        assert_eq!(type_at(&mut doc, "w.v", 0, 0, "7"), 0);
+        assert_eq!(type_at(&mut doc, "w.v", 1, 0, "8"), 0);
+        assert_eq!(shown(&doc), typed, "{link}");
+        let state = doc.save_state();
+        doc.restore_state(&state).unwrap();
+        assert_eq!(shown(&doc), typed, "{link}, reloaded");
+    }
+}

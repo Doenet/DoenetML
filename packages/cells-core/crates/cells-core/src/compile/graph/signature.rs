@@ -9,6 +9,7 @@
 //! what a math value or a symbolic template hashes as: its text.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::Gather;
 use std::collections::BTreeSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 
@@ -241,7 +242,7 @@ impl<'a, 'c> Signer<'a, 'c> {
             // A default is the input's starting value only when it is one
             // of the input's props itself, no operator around the input
             // mixes it into anything else, and no other input reaches it.
-            let own: BTreeSet<GraphNode> = seeds[..*n_interactive].iter().map(|s| s.1).collect();
+            let own: BTreeSet<GraphNode> = seeds[..*n_interactive].iter().map(|s| s.1).gathered();
             let mixed = self.read_by_ops(seeds.iter().map(|s| s.1));
             let starting =
                 |l: GraphNode| reached[&l] == 1 && own.contains(&l) && !mixed.contains(&l);
@@ -266,13 +267,13 @@ impl<'a, 'c> Signer<'a, 'c> {
                             self.types[self.prop_cell(ci, pi).index()],
                         )
                     })
-                    .collect(),
+                    .gathered(),
                 domain: self.domain(ci),
                 derivation: h.finish(),
                 defaults: leaves
                     .iter()
                     .map(|&l| (self.named[&l].clone(), (self.default_hash(l), starting(l))))
-                    .collect(),
+                    .gathered(),
             };
             let key = self.key(self.comp_key(ci));
             sig.inputs.entry(key).or_insert(input);

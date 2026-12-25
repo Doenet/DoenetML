@@ -753,7 +753,13 @@ pub(crate) fn check_choices(
         let tpl = &c.plans.templates[t.index()];
         let row = tpl.row(e);
         let node = (!row.node.is_none()).then_some(row.node);
-        let fail = |error| Failure { error, node };
+        // A clone has no tag of its own: what the author wrote around it
+        // fails, the copy that made it, and not the whole document.
+        let fail = |error| Failure {
+            error,
+            node: super::cycles::written_around(c, g, super::Comp::Elem(t, e))
+                .filter(|&n| c.dast.str(n) != "document"),
+        };
         check_sequence(g, k, c, t, e).map_err(fail)?;
         let tag = match node {
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
@@ -1564,6 +1570,10 @@ fn check_select(
             ));
         }
     };
+    // One that varies is checked where it is drawn.
+    if !varies && v > crate::limits::MAX_PICKS as f64 {
+        return Err(crate::limits::too_many_picks(v));
+    }
     if v < 0.0 || v.fract() != 0.0 || v > u32::MAX as f64 {
         return Err(Error::BadValue {
             attr: "numToSelect".into(),

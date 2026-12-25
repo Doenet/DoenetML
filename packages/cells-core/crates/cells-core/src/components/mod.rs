@@ -809,9 +809,19 @@ impl ComponentType {
     /// Whether the type is a list over a math value (ADR 0063): what some
     /// type's [`over_value`](Self::over_value) names.
     pub fn is_over_value(self) -> bool {
-        ComponentType::ALL
-            .iter()
-            .any(|t| t.def().over_value == Some(self))
+        // Asked of each instance a build makes, so not a scan of the types.
+        const OVER: [bool; ComponentType::ALL.len()] = {
+            let mut over = [false; ComponentType::ALL.len()];
+            let mut i = 0;
+            while i < over.len() {
+                if let Some(t) = COMPONENT_DEFS[i].over_value {
+                    over[t as usize] = true;
+                }
+                i += 1;
+            }
+            over
+        };
+        OVER[self as usize]
     }
 
     /// Whether a component of the type shows what it holds as a list of
