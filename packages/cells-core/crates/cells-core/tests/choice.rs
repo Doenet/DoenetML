@@ -2882,3 +2882,56 @@ fn a_value_drawn_and_not_fixed_takes_a_write() {
     set(&mut doc, "d", "value", 1.0);
     assert_eq!(text(&doc, "q"), "jw5dx3");
 }
+
+/// A `<setup>` among a select's options or a conditional's cases is none of
+/// them, and what it holds is read by name, from the branches too; one among
+/// the items of a list, or in a text, adds nothing to it (PLACEMENT-1.4,
+/// #3899).
+#[test]
+fn a_setup_among_branches_or_items_is_none_of_them() {
+    let src = r#"<select name="s"><setup><number name="n">5</number></setup><option><math>$n+1</math></option></select>
+<conditionalContent name="c"><setup><number name="m">7</number></setup><case condition="false"><math>1</math></case><else><math>$m+1</math></else></conditionalContent>
+<list name="l"><setup><math name="k">3</math></setup>$k 4 <select><setup><number name="h">1</number></setup><option><math>9</math></option></select></list>
+<p name="p">$s|$n|$s.n|$c|$m|$l|$l.numItems|<text>a<setup><text name="b">q</text></setup>c$b</text></p>"#;
+    let doc = load(src).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "5 + 1|5|5|7 + 1|7|3, 4, 9|3|acq"
+    );
+}
+
+/// A child of a select that is no option does nothing, with a warning at
+/// it; a reference to an option is an error, and no option (#3899).
+#[test]
+fn a_child_of_a_select_that_is_no_option_is_reported() {
+    for (src, codes) in [
+        (
+            r#"<p name="p"><select><sort>3 1 2</sort><option><math>1</math></option></select></p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<select name="t"><option name="a"><math>x</math></option></select><p name="p"><select>$t.a<option><math>1</math></option></select></p>"#,
+            vec!["doenet-w0104"],
+        ),
+        (
+            r#"<select name="t"><setup><selectFromSequence name="q" from="1" to="9"/></setup><option><math>$q</math></option></select><p name="p"><math>1</math><select copy="$t"/></p>"#,
+            vec!["cells-unsupported"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+        assert!(
+            doc.rendered_text(doc.resolve_path("p").unwrap())
+                .contains('1'),
+            "{src}"
+        );
+    }
+}

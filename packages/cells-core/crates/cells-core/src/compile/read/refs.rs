@@ -4041,7 +4041,15 @@ impl<'a> SourceReader<'a> {
                     At::SelectPick(cid) => Some(cid),
                     _ => None,
                 };
-                if let Some(cid) = choice_here {
+                // A name in a `<setup>` among the branches is the choice's own,
+                // not one a branch gives (#3899).
+                let beside = match at {
+                    At::Elem(e) => self.child_named(cur_t, e, names[i])?.is_some(),
+                    _ => false,
+                };
+                if let Some(cid) = choice_here
+                    && !(beside && self.iface_step(cid, name, display).is_err())
+                {
                     if matches!(at, At::Elem(_)) && !self.choice(cid).reactive {
                         // `$s.x` is `$s[1].x` when the select picks one option.
                         // Of one that picks several, `x` is a property of

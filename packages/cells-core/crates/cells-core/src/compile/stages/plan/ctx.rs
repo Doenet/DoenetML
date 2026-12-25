@@ -621,6 +621,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                     show(self, wiring, p)
                 }
+                // Nothing of it, as anywhere (PLACEMENT-1.4).
+                NodeKind::Element if d.str(n) == "setup" => continue,
                 // An element the type builds (a `<text>`'s, ADR 0053):
                 // as it shows in text; a group of several, written or an
                 // extend of one, its content (PLACEMENT-1.1).

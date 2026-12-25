@@ -2443,6 +2443,8 @@ impl SourceReader<'_> {
                         frags.push(PieceFrag::Ref(p));
                     }
                 }
+                // Made before the owner, and no item of it (PLACEMENT-1.4).
+                NodeKind::Element if d.str(n) == "setup" => {}
                 // Left out of a `<list>`, with a warning outlining gave.
                 NodeKind::Element
                     if ComponentType::from_tag(owner)
