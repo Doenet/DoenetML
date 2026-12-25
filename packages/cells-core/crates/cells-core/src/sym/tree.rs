@@ -242,6 +242,10 @@ pub enum Bracketed {
 }
 
 impl Bracketed {
+    /// Not inside brackets, and a list whatever its count: of one entry, a
+    /// list of one, of none, an empty list (a list input's binding).
+    pub(crate) const LIST: Bracketed = Bracketed::Alone(Shape::List);
+
     /// The value brackets of kind `kind` make of `entries` written in them,
     /// as the text written out reads: a set is a set of any count; a tuple,
     /// an array or a vector of one entry is that entry, of none the
