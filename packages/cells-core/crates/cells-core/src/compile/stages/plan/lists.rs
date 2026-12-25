@@ -1403,6 +1403,8 @@ impl<'a> Planning<'a> {
         if self.live_iterates(t, q)
             || self.rd.live_sequence(&self.ar, t, q).is_some()
             || self.rd.pieces_count(&self.ar, q).is_some()
+            // A point's coordinates, as many as it has (`$P.xs`, #2989).
+            || self.rd.names_live_coordinates(&self.ar, t, q)
         {
             return true;
         }

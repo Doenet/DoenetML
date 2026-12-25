@@ -29,9 +29,11 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, SymKind, VecOp};
+use crate::program::{Op, RigidOpts, SymKind, VecOp, shape_pivot};
 use crate::sym::Handle;
 use crate::tick::Request;
+use crate::tick::rigid::{Drag, same};
+use crate::tick::snap::Pt;
 
 /// A request on both cells of a point, issued together with others as a
 /// point group: the renderer's whole-shape drag, or the points one inverse
@@ -226,6 +228,20 @@ pub fn realize(
             .map(|&(c, _)| scratch.get(c.index()).copied().unwrap_or(f64::NAN)),
     );
     inv
+}
+
+/// Where every point goes when those `landed` holds back from where they
+/// were `asked` to be, some but not all, are held back by one shift: with
+/// the others shifted as much.
+fn shifted(asked: &[Pt], landed: &[Pt]) -> Option<Vec<Pt>> {
+    let off = |(p, q): (&Pt, &Pt)| [q[0] - p[0], q[1] - p[1]];
+    let near = |a: Pt, b: Pt| a.iter().zip(b).all(|(x, y)| (x - y).abs() <= REALIZED_TOL);
+    let offs: Vec<Pt> = asked.iter().zip(landed).map(off).collect();
+    let mut held = offs.iter().filter(|&&s| !near(s, [0.0; 2]));
+    let &by = held.next()?;
+    let rest = held.all(|&s| near(s, by));
+    (rest && offs.iter().any(|&s| near(s, [0.0; 2])))
+        .then(|| asked.iter().map(|p| [p[0] + by[0], p[1] + by[1]]).collect())
 }
 
 /// One run of the inversion engine.
@@ -629,6 +645,88 @@ impl RequestEngine<'_> {
                 values: v,
             },
         ])
+    }
+
+    /// Keeps the drag of a rigid or similarity shape of `n` points, asked
+    /// as `produced` writes its points, to a move it may make
+    /// (INTERACTION-1.4, [`Drag`]): where a constraint on some of them would
+    /// deform it, the others take the shift the constraint gave, if that is
+    /// a move it may make, else the nearest such move one of them landed on
+    /// that they all accept. False, the drag refused, for none.
+    fn keep_shape(
+        &mut self,
+        n: usize,
+        opts: RigidOpts,
+        inp: &[f64],
+        desired: &[Option<f64>],
+        produced: &mut Produced,
+    ) -> bool {
+        // Points of its own go where they are put.
+        if (produced.writes.iter()).all(|(c, _)| self.essentials.contains(&c.index())) {
+            return true;
+        }
+        let points = |x: &[f64]| x.as_chunks::<2>().0.to_vec();
+        let from = points(inp.get(..2 * n).unwrap_or_default());
+        // One with a vertex that isn't a number keeps what the drag gives.
+        if !from.iter().flatten().all(|x| x.is_finite()) {
+            return true;
+        }
+        let cells: Vec<CellIdx> = produced.writes.iter().map(|&(c, _)| c).collect();
+        let asked = points(&produced.writes.iter().map(|&(_, v)| v).collect::<Vec<_>>());
+        let moved: Vec<usize> = (desired.as_chunks::<2>().0.iter().enumerate())
+            .filter(|(_, d)| d.iter().any(|d| d.is_some()))
+            .map(|(k, _)| k)
+            .collect();
+        let turned_by = match moved[..] {
+            [k] if opts.rotate || opts.dilate => from.get(k).copied(),
+            _ => None,
+        };
+        let (px, py) = shape_pivot(n, opts.pivot, inp);
+        let drag = Drag {
+            opts,
+            from,
+            pivot: [px, py],
+            turned_by,
+            min_shrink: inp.get(2 * n + 2).copied().unwrap_or(0.0),
+        };
+        let mut lands = |to: &[Pt]| {
+            let asks: Vec<(CellIdx, f64)> =
+                (cells.iter().copied().zip(to.iter().flatten().copied())).collect();
+            let mut out = Vec::with_capacity(asks.len());
+            realize(
+                self.program,
+                &mut self.sym,
+                self.cells,
+                self.essentials.clone(),
+                &asks,
+                &mut out,
+            );
+            points(&out)
+        };
+        let landed = lands(&asked);
+        if drag.allows(&landed) {
+            return true;
+        }
+        let mut seen = vec![landed];
+        let mut kept = None;
+        if let Some(to) = shifted(&asked, &seen[0]).filter(|_| opts.translate) {
+            let landed = lands(&to);
+            if drag.allows(&landed) {
+                kept = Some(to);
+            }
+            seen.push(landed);
+        }
+        let kept = kept.or_else(|| {
+            (drag.candidates(&seen, &asked).into_iter()).find(|to| same(&lands(to), to))
+        });
+        // Where it was is no move.
+        let Some(to) = kept.filter(|to| !same(to, &drag.from)) else {
+            return false;
+        };
+        for ((_, v), to) in produced.writes.iter_mut().zip(to.into_iter().flatten()) {
+            *v = to;
+        }
+        true
     }
 
     /// Start the next request asked: what it pushes takes the next rank.
@@ -1041,7 +1139,12 @@ impl RequestEngine<'_> {
                             *x = crate::program::unsymbolic(*x);
                         }
                     }
-                    ok
+                    ok && match v {
+                        VecOp::Shape { n, opts } => {
+                            self.keep_shape(usize::from(n), opts, &inp, &desired, &mut produced)
+                        }
+                        _ => true,
+                    }
                 }
                 // A point on a function's graph, whichever coordinate is
                 // asked: the point asked, its parameter held in the domain.

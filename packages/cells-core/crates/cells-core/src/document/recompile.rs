@@ -15,6 +15,7 @@
 //! when anything fails. What a reader did that has no place in the new
 //! compile is such a failure, never dropped.
 
+use crate::order::InOrder as _;
 use std::sync::Arc;
 
 use super::load::settle;
@@ -314,7 +315,7 @@ impl<'c> Carry<'c> {
         let mut parked = HashMap::default();
         // In order, as a text may be interned.
         let mut waiting: Vec<_> = was.parked.iter().map(|(&at, &p)| (at, p)).collect();
-        waiting.sort_unstable_by_key(|&(at, _)| at);
+        waiting.order_by_key(|&(at, _)| at);
         for ((scope, key, prop), mut p) in waiting {
             let keys = self.old_keys();
             if p.ty == crate::ValueType::Text

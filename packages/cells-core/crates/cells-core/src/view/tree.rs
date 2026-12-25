@@ -8,7 +8,8 @@ use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
 use super::kinds::{
-    BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is, shows_items,
+    BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, UNLISTED, WRAPPED, is,
+    shows_items,
 };
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::values::stands_as_shown;
@@ -775,7 +776,7 @@ impl View {
                 let ty = doc.component_type(c);
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
-                is(ty, BLOCK)
+                is(ty, BLOCK | UNLISTED)
                     || crate::view::elements::is_feedback(doc, c)
                     || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
             }),
