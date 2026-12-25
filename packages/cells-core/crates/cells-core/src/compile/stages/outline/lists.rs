@@ -756,6 +756,11 @@ impl Outlining<'_> {
                         *empties += 1;
                         continue;
                     }
+                    // An item in error is a blank in the list, of no type
+                    // (DIAGNOSTICS-2.5).
+                    if kid.component_type.plays(Role::Refused) {
+                        continue;
+                    }
                     // An input written as an item is the value it stands
                     // for, which the list reads as an error at the input
                     // (REFERENCES-1.11), also as the one component of a
@@ -789,7 +794,12 @@ impl Outlining<'_> {
         let children: Vec<Child> = el
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Elem(k) if list_groups.contains(k)))
+            .filter(|c| {
+                !matches!(c, Child::Elem(k)
+                    if list_groups.contains(k)
+                        || self.repeats_written_collections(t, *k)
+                        || self.repeats_an_input(t, *k))
+            })
             .cloned()
             .collect();
         let mut empties = 0;
@@ -896,7 +906,7 @@ impl Outlining<'_> {
         let collection = !text_beside
             && written.is_none()
             && inputs.is_empty()
-            && el.children.iter().any(|c| {
+            && children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
             });
@@ -1150,39 +1160,13 @@ impl Outlining<'_> {
                 );
                 continue;
             }
-            let nested = self
-                .outlined(template)
-                .elems
-                .iter()
-                .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
             let held = &self.outlined(template).children;
-            // Or a list, written or named.
-            let one = match held
-                .iter()
-                .filter(|c| match c {
-                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
-                    _ => true,
-                })
-                .collect::<Vec<_>>()[..]
-            {
-                [one] => Some(one.clone()),
-                _ => None,
-            };
             let mixed = values
                 && held.iter().any(|c| matches!(c, Child::Elem(_)))
                 && held.iter().any(
                     |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
                 );
-            let nested = nested
-                || match one {
-                    Some(Child::Elem(x)) => {
-                        self.is_a_collection(&self.outlined(template).elems[x.index()])
-                    }
-                    Some(Child::Macro(id)) => {
-                        self.child_names_a_collection(template, ROOT_SCOPE, id)
-                    }
-                    _ => false,
-                };
+            let nested = self.repeats_collections(t, k);
             if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
                 self.boxes.box_in_place(
@@ -1202,6 +1186,14 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether element `k` of template `t` is a repeat whose iterations each
+    /// hold an input and nothing else: one item in error.
+    fn repeats_an_input(&self, t: TemplateId, k: ElemId) -> bool {
+        let row = &self.outlined(t).elems[k.index()];
+        matches!(row.body, Body::Repeat { template }
+            if !row.component_type.is_input() && self.one_input(template).is_some())
+    }
+
     /// The input that is all template `t` holds, alone or as a group's one
     /// component: where it is written, and its tag.
     fn one_input(&self, t: TemplateId) -> Option<(NodeId, &'static str)> {
@@ -1210,6 +1202,49 @@ impl Outlining<'_> {
         let el = &self.outlined(t).elems[rd.stands_in_element(t, e).unwrap_or(e).index()];
         (el.component_type.is_input() && el.node != NodeId::NONE)
             .then(|| (el.node, el.component_type.tag()))
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold a repeat, a collect or a list, written or named.
+    fn repeats_collections(&mut self, t: TemplateId, k: ElemId) -> bool {
+        if self.repeats_written_collections(t, k) {
+            return true;
+        }
+        let Body::Repeat { template } = self.outlined(t).elems[k.index()].body else {
+            return false;
+        };
+        match self.only_child(template) {
+            Some(Child::Macro(id)) => self.child_names_a_collection(template, ROOT_SCOPE, id),
+            _ => false,
+        }
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold a repeat, a collect or a list written in it.
+    fn repeats_written_collections(&self, t: TemplateId, k: ElemId) -> bool {
+        let row = &self.outlined(t).elems[k.index()];
+        // A matrix input is a repeat of its rows' boxes, and has an error
+        // of its own (REFERENCES-1.11).
+        let &Body::Repeat { template } = &row.body else {
+            return false;
+        };
+        if row.component_type.is_input() {
+            return false;
+        }
+        let elems = &self.outlined(template).elems;
+        (elems.iter()).any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }))
+            || matches!(self.only_child(template), Some(Child::Elem(x))
+                if self.is_a_collection(&elems[x.index()]))
+    }
+
+    /// The one child of template `t`, spaces aside.
+    fn only_child(&self, t: TemplateId) -> Option<Child> {
+        let mut held = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let one = held.next()?;
+        held.next().is_none().then(|| one.clone())
     }
 
     /// Whether element `e` of template `t` is a `<list>` with no `type`,
