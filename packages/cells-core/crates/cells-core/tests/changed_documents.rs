@@ -206,3 +206,31 @@ fn a_collect_of_no_type_in_a_copied_graph() {
     );
     assert!(has(&doc, "doenet-w0073"));
 }
+
+/// A copy of itself reads no cell of its own, so no loop of values shows
+/// it (NAMES-1.7); the same of two, each a copy of the other.
+#[test]
+fn a_copy_of_itself() {
+    for (doenet, text) in [
+        (
+            r#"<p name="q">[<math name="a" copy="$a"/>] ok</p>"#,
+            "[] ok",
+        ),
+        (
+            r#"<p name="q">[<text name="a" copy="$b"/><text name="b" copy="$a"/>] ok</p>"#,
+            "[] ok",
+        ),
+    ] {
+        assert!(has(&shows(doenet, text), "doenet-e0005"), "{doenet}");
+    }
+}
+
+/// Neither has a value until it is submitted, so there is no loop
+/// (ANSWERS), but each shows by the settings of the other.
+#[test]
+fn two_answers_each_the_others_value() {
+    shows(
+        r#"<answer name="a">$b</answer><p name="q">$a $b</p><answer name="b">$a</answer>"#,
+        "＿ ＿",
+    );
+}

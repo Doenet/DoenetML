@@ -301,8 +301,10 @@ impl SourceReader<'_> {
                 let el = &self.outlined(t).elems[e.index()];
                 matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
                     // A list whose entries' type its content decides (a
-                    // `<sort>`).
+                    // `<sort>`), not a selection that may draw one.
                     || el.component_type.lists_entries()
+                        && crate::components::structure::one_draw_count_attr(el.component_type)
+                            .is_none()
                         && el
                             .component_type
                             .default_sel()

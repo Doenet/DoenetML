@@ -10,7 +10,7 @@ collect	<repeatForSequence name="s" length="$n" valueName="v"><group><number>$v<
 nested	<repeatForSequence name="s" length="$n" valueName="v"><repeatForSequence length="$m" valueName="w"><number>$v+$w</number></repeatForSequence></repeatForSequence><collect name="r" from="$s" componentType="number"/>
 sort	<sort name="r"><sequence length="$n" from="10" step="-1"/></sort>
 twice	<repeatForSequence name="r0" length="$n" valueName="v"><number>$v</number></repeatForSequence><list name="r" type="number">$r0 $r0</list>
-two	<sequence name="a" length="$n"/><sequence name="b" length="$m"/><list name="r" type="number">$a $b</list>
+two	<sequence name="a" length="$n"/><sequence name="c" length="$m"/><list name="r" type="number">$a $c</list>
 copy	<group name="g"><sequence name="a" length="$n"/></group><group name="h" extend="$g"/><list name="r">$h.a</list>
 listin	<list name="r" type="number">5 <sequence length="$n"/> $m</list>
 inputs	<repeatForSequence name="r" length="$n" valueName="v"><mathInput prefill="$v"/></repeatForSequence>
