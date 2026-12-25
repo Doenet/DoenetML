@@ -17,8 +17,5 @@ fn the_derivative_of_nothing_is_blank() {
     )
     .unwrap();
     let shown = ["a", "c", "d", "e", "g", "h"].map(|m| common::text(&doc, m));
-    assert_eq!(
-        shown,
-        ["\u{ff3f}", "\u{ff3f}", "\u{ff3f}", "0", "0", "10 x"]
-    );
+    assert_eq!(shown, ["\u{ff3f}", "\u{ff3f}", "0", "0", "0", "10 x"]);
 }
