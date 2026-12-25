@@ -1873,6 +1873,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .plan_intervals(&mut self.p.ar, self.t, scope, nodes)
     }
 
+    /// [`Self::intervals`] of tokens (`math_tokens`).
+    pub(crate) fn intervals_of(&mut self, toks: &[Token]) -> Result<Option<Vec<IntervalAttr>>> {
+        self.p
+            .rd
+            .intervals_of_tokens(&mut self.p.ar, toks, MathSrc(&[]))
+    }
+
+    /// Whether `p` names an `<interval>`, a list of them or an entry of one,
+    /// or a function's `domain`: what gives a function its domain (#4298).
+    pub(crate) fn names_intervals(&self, p: RefId) -> bool {
+        let entry = !self.p.ar.refs[p.index()].entries.is_empty();
+        let ty = self.p.rd.ref_target_type(&self.p.ar, self.t, p);
+        let gives = matches!(ty, Ok(Some(ty)) if ty.def().flags.gives_domain);
+        self.ref_prop_name(p)
+            .map_or(gives, |prop| prop == "domain" || gives && entry)
+    }
+
     /// The math cell of the symbol `name`, a constant: a function's
     /// variable (ADR 0049).
     pub(crate) fn symbol(&mut self, name: &str) -> Source {
@@ -2843,6 +2860,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .iter()
             .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
             .collect()
+    }
+
+    /// The literal text of attribute `name` of the answer the element is a
+    /// child of, which an input that writes none of its own takes
+    /// (`splitSymbols`, #3740).
+    pub(crate) fn answer_setting(&self, name: &str) -> Option<String> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if !row.component_type.takes_submissions() || row.node == NodeId::NONE {
+            return None;
+        }
+        let a = self.p.rd.dast.attr(row.node, name)?;
+        self.p.rd.attr_text(a)
     }
 
     /// Whether the element's parent writes flag `name` on (`<row header>`):

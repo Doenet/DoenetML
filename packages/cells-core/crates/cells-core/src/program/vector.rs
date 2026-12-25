@@ -2384,7 +2384,7 @@ fn open_step(end: f64, width: f64) -> f64 {
 /// `x` held in the domain `d` (lower, upper, lower closed, upper closed):
 /// past an end it stops there when the end is closed, an [`open_step`]
 /// inside it when open. An endpoint that is no number is no bound.
-pub(super) fn into_domain(x: f64, d: &[f64]) -> f64 {
+pub(crate) fn into_domain(x: f64, d: &[f64]) -> f64 {
     let (lo, hi, lo_closed, hi_closed) = (d[0], d[1], d[2], d[3]);
     if x.is_nan() {
         return x;
@@ -2713,6 +2713,16 @@ impl VecOp {
     /// `$pg.vertices[$k]`, ADR 0139).
     pub fn picks(&self) -> bool {
         matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
+    }
+
+    /// The input a `Choose` picks while its choice cell holds `choice`, by
+    /// position among its inputs; none for any other operator, or a
+    /// choice that picks no branch.
+    pub fn picked(&self, choice: f64) -> Option<usize> {
+        match *self {
+            VecOp::Choose { n } | VecOp::ChooseY { n } => active_branch(choice, n),
+            _ => None,
+        }
     }
 
     /// Whether a missing input makes every output missing (ADR 0046): a

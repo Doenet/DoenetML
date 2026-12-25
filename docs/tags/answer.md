@@ -4486,13 +4486,6 @@ steps:
     - { do: submit, name: b, expect: {} }
     - { do: submit, name: c, expect: {} }
     - { do: submit, name: d, expect: { shows: "[answer] [answer] [answer] [answer] 0 0 0 0" } }
-expectedFailures:
-    cells:
-        ref: "#3740"
-        reason: 'a <mathInput> and a <math> written in the answer don''t take its splitSymbols, and a <math splitSymbols="false"> in an award is compared split (#3704)'
-        fails:
-            - "after step 8 (submit): shows"
-            - "after step 16 (submit): shows"
 ```
 
 ```yaml case
@@ -4511,13 +4504,6 @@ steps:
     - { do: typeMath, name: ml, value: "4000", expect: {} }
     - { do: submit, name: e, expect: {} }
     - { do: submit, name: f, expect: { shows: "[answer] [answer] 1 0" } }
-expectedFailures:
-    cells:
-        ref: "#3704"
-        reason: "a <math> written in an award is compared with the answer's splitSymbols, not its own"
-        fails:
-            - "after step 4 (submit): shows"
-            - "after step 8 (submit): shows"
 ```
 
 ```yaml case
@@ -4997,14 +4983,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[false] [false] [answer] 2 0" }
-expectedFailures:
-    cells:
-        ref: "#3689"
-        reason: "the booleans written in the <when> are left out of the comparison, a cells-bad-math at the answer"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a\"><award><when><boolean'
-            - "after step 2 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case

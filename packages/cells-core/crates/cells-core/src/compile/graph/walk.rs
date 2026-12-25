@@ -410,7 +410,7 @@ impl<'c> Stamp<'c> {
         if !of_one_type(self, &members) {
             for m in members.iter_mut().flatten() {
                 while self.component_type(*m).stands_for_its_one()
-                    && !self.writes_hide(*m)
+                    && !self.writes(*m, "hide")
                     && let [one] = self.shown_children(*m)[..]
                 {
                     *m = one;

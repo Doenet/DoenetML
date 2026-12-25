@@ -319,6 +319,7 @@ impl<'a> Remap<'a> {
                 | Flow::Symbol(id)
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
+                | Flow::WrittenEntry(id)
                 | Flow::MathValue(id)
                 | Flow::SymExpr(id, _)
                 | Flow::MathWritten(id, _) => *id = self.expr(ar, *id),

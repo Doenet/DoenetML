@@ -298,6 +298,54 @@ impl<'a> Planning<'a> {
                     return Ok(());
                 }
             }
+            // A point of a prop that is one (`<point copy="$s.vertices[2]"/>`,
+            // `copy="$c.center"`): each coordinate holds what it is when
+            // the copy is made. One of a value's dimension that is no
+            // shape's point is refused, as its third is not read here.
+            if let Some(ExtendValue::Point(wire)) = component_type.def().extend_value
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+                && let vertex = self.rd.live_vertex(&mut self.ar, t, p, 0)
+                && (vertex.is_some()
+                    || !self.rd.names_three(&mut self.ar, t, p, 0)
+                        && !self.rd.names_live_entry(&mut self.ar, t, p, 0))
+            {
+                // Coordinates written in the copy replace its (COPIES-1.5);
+                // one beside the others it copied isn't made yet.
+                let (d, node) = (self.rd.dast, self.rd.own_row(t, e).node);
+                let writes = |name| node != NodeId::NONE && d.attr_peek(node, name).is_some();
+                let content = node != NodeId::NONE
+                    && d.children(node).iter().any(|&n| {
+                        !self.rd.is_not_content(n)
+                            && (d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+                    });
+                if content || writes("coords") || writes("xs") {
+                    let record = self.parsed.record(t, e)?;
+                    return self.plan_record(t, e, component_type, record);
+                }
+                if ["x", "y", "z"].into_iter().any(writes) {
+                    return Err(Error::Unsupported(format!(
+                        "a copy of '${}' with a coordinate of its own, as a <{}>: write them all, as its content",
+                        self.ar.ref_display(d, p),
+                        component_type.tag()
+                    )));
+                }
+                let seed = |arg| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
+                let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
+                let mut props = wire(x, y);
+                if let Some([third, dims]) = vertex
+                    && let Some(z) = component_type.prop_index("z")
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                {
+                    // The third, held as math, as the number it is.
+                    props.push(Source::reference(third));
+                    let held = Port::table(props.len() - 1);
+                    props.push(Source::value_of(held, held));
+                    props[z] = seed(Arg::Own(Port::table(props.len() - 1)));
+                    props[n] = seed(Arg::Ref(dims, Sel::Whole));
+                }
+                self.tables[t.index()].plans[e.index()].props = props;
+                return Ok(());
+            }
             let Some(value) = scalar else {
                 return Err(Error::Unsupported(format!(
                     "a copy of '${}', a prop that is not one value, as a <{}>",

@@ -49,11 +49,11 @@ fn live_cells(
 /// The style `c` is drawn in as style number `n`, its cells recorded.
 fn style_numbered(r: &mut Reader<'_>, c: CompIdx, n: f64) -> Value {
     let mut reads = Vec::new();
-    let json = r.doc.selected_style_numbered(c, n, &mut reads);
+    let style = r.doc.selected_style_numbered(c, n, &mut reads);
     for cell in reads {
         r.follow(cell);
     }
-    serde_json::from_str(&json).unwrap_or_else(|_| json!({}))
+    Value::Object(style)
 }
 
 /// The styles a chart draws in beside its `series`' own: a pie's, one a

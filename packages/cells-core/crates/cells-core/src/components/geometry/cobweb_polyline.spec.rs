@@ -24,7 +24,7 @@ spec! {
         request { "cw.vertex1" = (1.02, 0) }
         expect { "P1.coords" = (1, 0), "cw.vertex1" = (1, 0) }
         // A new vertex starts at the graph's center.
-        request { "n.value" = 2 }
+        request { "n.expr" = "2" }
         expect { "cw.numPoints" = 2, "cw.vertex2" = (1.5, 1.15),
                  "cw.numIterateValues" = 2, "cw.numGradedVertices" = 1 }
         request { "cw.vertex2" = (3, 4) }
@@ -89,7 +89,7 @@ spec! {
                     <cobwebPolyline name="cw" numPoints="100" function="$f"
                         initialPoint="(0.5, 0)" lockToSolution/>
                   </graph>"#;
-        diagnostics["cells-cobweb-too-many"]
+        diagnostics["cells-limit-reached"]
         expect { "cw.numPoints" = 18, "cw.vertex2" = (0.5, 0.25) }
     }
 
@@ -139,5 +139,27 @@ spec! {
                     <cobwebPolyline name="dw" function="$f" initialPoint="(0.5, 0)"/>
                   </graph>"#;
         expect { "cw.variable" = "z", "dw.variable" = "x" }
+    }
+
+    // Its first vertex is the initial point, which is not graded: moving
+    // it with no other shown can't change a credit that reads the
+    // fraction, so the answer stays just submitted (row 218); with a
+    // graded one shown, it can.
+    case "a vertex not graded leaves an answer just submitted" {
+        doenet r#"<function name="f">x(4-x)</function><mathInput name="n" prefill="1"/>
+                  <setup><point name="ip" x="0" y="0"/></setup>
+                  <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="$ip"/></graph>
+                  <answer name="a"><award credit="$cw.fractionCorrectVerticesAdjusted"><when>true</when></award>
+                    <considerAsResponses><number>$cw.numIterateValues</number>$cw.vertices</considerAsResponses></answer>"#;
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1, "a.credit" = 0 }
+        request { "cw.vertex1" = (1, 0) }
+        expect { "ip.x" = 1, "a.justSubmitted" = 1 }
+        request { "n.expr" = "2" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.justSubmitted" = 1 }
+        request { "cw.vertex1" = (2, 0) }
+        expect { "a.justSubmitted" = 0 }
     }
 }

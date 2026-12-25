@@ -13,7 +13,7 @@ component! {
     /// names; its entries are `intervals` (`interval1`, ...), and
     /// `numComponents` how many there are, at most `maxNumber`.
     tags: ["intervalList"],
-    flags: [copyable, internal],
+    flags: [copyable, internal, gives_domain],
     default_prop: intervals,
     props {
         numComponents: list_len { rendered },

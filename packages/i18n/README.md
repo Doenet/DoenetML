@@ -5160,6 +5160,12 @@ the conflict is resolved by hand. Give the later branch the next free number in
 lint passes once the two agree again. Never resolve it by editing a code that
 is already on `main`.
 
+The cells core's own codes (`cells-…`, words rather than a number) are in
+`CELLS_DIAGNOSTIC_CODES`, beside the numbered ones. They are not in the lock
+until a release has that core, so until then one may still be renamed or merged
+into another. A code without an entry shows the core's English in every
+language; `test/cellsDiagnosticCodes.test.ts` lists those.
+
 The registry is also what makes these messages visible to the lint. They are
 reached by code rather than by a literal `t("key")`, which the call-site scan
 cannot see, so `lint:i18n` reads the registry as a call site of its own. A

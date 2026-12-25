@@ -351,6 +351,8 @@ impl<'a> SourceReader<'a> {
                         return None;
                     };
                     up = template;
+                    // An iteration named whole is its one component.
+                    target = self.one_elem(template);
                 }
                 _ => return None,
             }
@@ -1415,7 +1417,14 @@ impl<'a> SourceReader<'a> {
                         .is_some_and(|a| self.single_macro(a) == Some(m))
             })
         };
-        if !read_as_math && (!read.always || (read.is_the_points() && repeated())) {
+        if !read_as_math
+            && (!read.always
+                || if read.is_the_points() {
+                    repeated()
+                } else {
+                    self.takes_a_live_point(m)
+                })
+        {
             return;
         }
         if !read_as_math {
@@ -1566,8 +1575,8 @@ impl<'a> SourceReader<'a> {
 
     /// The third coordinate and the count of coordinates of the point of a
     /// shape reference `p` of template `t` names whole (`$pg.vertices[2]`),
-    /// where the shape has as many dimensions as a value's points
-    /// (ADR 0137). None for any other.
+    /// where the shape is in space, or has as many dimensions as a value's
+    /// points (ADR 0137). None for any other.
     pub(in crate::compile) fn live_vertex(
         &self,
         ar: &mut Arenas,
@@ -1577,7 +1586,7 @@ impl<'a> SourceReader<'a> {
     ) -> Option<[RefId; 2]> {
         let read = self.spatial_read(ar, t, p, depth)?;
         // The list of its points is no one point.
-        if read.always || read.third || read.is_the_points() {
+        if read.third || read.is_the_points() {
             return None;
         }
         read.third_and_dims(ar, ar.refs[p.index()].clone())
@@ -1601,6 +1610,32 @@ impl<'a> SourceReader<'a> {
         let mut plan = ar.refs[p.index()].clone();
         plan.hops += 1;
         read.third_and_dims(ar, plan)
+    }
+
+    /// Whether reference `m` is where a point of a value's dimension gives
+    /// all its coordinates: alone in a point or what one or a vector takes
+    /// its value from, or among the points of a shape that may be in space.
+    fn takes_a_live_point(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            if d.kind(n) != NodeKind::Element {
+                return false;
+            }
+            let of = |a: AttrId| (d.attr_children(a).contains(&m)).then(|| d.attr_name(a));
+            let attribute = d.attrs(n).find_map(of);
+            match (d.str(n), attribute) {
+                ("point", None) => {
+                    d.children(n).contains(&m)
+                        && d.children(n)
+                            .iter()
+                            .all(|&c| c == m || self.is_not_content(c))
+                }
+                ("point", Some(name)) => matches!(name, "extend" | "copy" | "coords"),
+                ("vector", Some(name)) => matches!(name, "tail" | "head"),
+                ("polygon" | "polyline", Some(name)) => name == "vertices",
+                _ => false,
+            }
+        })
     }
 
     /// Whether reference `m` is written in the content of an element that
