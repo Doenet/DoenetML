@@ -3961,13 +3961,14 @@ type-from-several =
     This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
 
 # $reason says what would make the list of lists: a `repeat`, a `collect` or a
-# `select` ($reference, as written, or its tag), or a `group` written in the
+# `select` ($reference, as written, or its tag), or a `group`, or the `case` of a conditional, written in the
 # list. $suggestion, for `collect`, is it with an index.
 list-of-lists-unsupported =
     { $reason ->
         [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
         [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
         [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+        [case] A case of this `<conditionalContent>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the case's values in a `<list>`.
        *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
     }
 
@@ -4017,6 +4018,7 @@ attribute-value-not-taken =
         [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
         [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
         [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
+        [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
         [some] `{ $attribute }` is empty, and it needs a value.
        *[other] `{ $attribute }` can't be `{ $value }`.
     }
@@ -4247,7 +4249,14 @@ not-supported-yet =
         [change] This change is not possible yet, so nothing was changed.
         [noOptions] This `<{ $componentType }>` has no options, so it has nothing to pick.
         [nothingToCheck] This `<answer>` has nothing to check. Give it the correct response, or an `<award>`.
-        [allFour] `from`, `to`, `step` and `length` can't all be given for one sequence. Leave one of them out.
+        [allFour] A sequence with `from`, `to`, `step` and `length` all given can't be made yet. Leave one of them out.
+        [renameTo] `renameTo` can be written only on a `<problems>` or an `<exercises>`.
+        [sortByProp] Components can be sorted only by a property they have. Name it in `sortByProp`.
+        [misplaced] A `<{ $componentType }>` can be written only inside the tag it belongs to.
+        [needsType] This `<{ $componentType }>` needs a `type`.
+        [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
+        [cells] A whole row, column or range of a spreadsheet can't be used here yet. Refer to one cell, such as `$s.cells[1][2]`.
+        [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
         [property] This attribute must name a component, not one of its properties.
         [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
         [textInMath] A text can't be used inside math.

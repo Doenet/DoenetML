@@ -102,6 +102,13 @@ export default defineConfig(({ mode }) => {
         },
         test: {
             setupFiles: ["@vitest/web-worker"],
+            server: {
+                deps: {
+                    // The export's built bundle runs in Node as it is
+                    // (`test/print-api.test.ts`).
+                    external: [/doenetml-to-pretext\/dist\//],
+                },
+            },
         },
     };
 });

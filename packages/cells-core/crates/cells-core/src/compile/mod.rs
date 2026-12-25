@@ -220,6 +220,9 @@ pub(crate) fn compile(
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let mut dast = dast;
+    if let Some(made) = dast.with_shown_items() {
+        dast = made;
+    }
     dast.write_choice_repeats();
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
@@ -293,8 +296,13 @@ pub(crate) fn compile(
 }
 
 /// What is wrong with a choice a repeat gives is told at what the author
-/// wrote, once for all the choices written for it.
+/// wrote, once for all the choices written for it; with a condition an
+/// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    for d in list.iter_mut() {
+        let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
+        d.node = of.or(d.node);
+    }
     if dast.choice_copies().is_none() {
         return;
     }
@@ -458,6 +466,8 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // As a load compiles it.
+    let shown = dast.with_shown_items();
+    let dast = shown.as_ref().unwrap_or(dast);
     let made = (dast.has_choice_repeats() || dast.case_list_reads().is_some()).then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
@@ -770,6 +780,11 @@ fn plan_and_check<T>(
                 for d in errors.iter_mut() {
                     if let Some(m) = d.node.and_then(|n| dast.case_list_read(n)) {
                         d.node = Some(m);
+                        d.attribute = None;
+                    }
+                    // Of a list made around a conditional, at that.
+                    if let Some(item) = d.node.and_then(|n| dast.shown_list_item(n)) {
+                        d.node = Some(item);
                         d.attribute = None;
                     }
                 }
@@ -1185,7 +1200,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     let mut read = Vec::new();
     let mut by_path = Vec::new();
     // A collection's list of its items' values (`values`, #3822) is read
-    // where a bare reference names it whole, or where it is written inside
+    // where a reference's last name names it whole (`$r`, `$s.r` of a
+    // section's), or where it is written inside
     // an element that reads values, as a `<sum>` does.
     // A `<sequence>` is one too where its count follows a value (a
     // structural sequence, #4176), which its tag doesn't tell.
@@ -1238,7 +1254,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if !values_read
             && dast.kind(n) == crate::dast::NodeKind::Macro
-            && let [part] = dast.macro_path(n)
+            && let [.., part] = dast.macro_path(n)
             && collections.contains(&dast.strings.get(*part))
         {
             values_read = true;
@@ -1536,7 +1552,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 .map(crate::dast::NodeId::from_index)
                 .any(|n| {
                     dast.kind(n) == crate::dast::NodeKind::Macro
-                        && matches!(dast.macro_path(n), [part]
+                        && matches!(dast.macro_path(n), [.., part]
                             if named.contains(&dast.strings.get(*part).trim()))
                 }))
     {
