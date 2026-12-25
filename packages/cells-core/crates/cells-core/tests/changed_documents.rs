@@ -397,3 +397,13 @@ fn a_box_has_no_echo() {
         "ok",
     );
 }
+
+/// Categories a list with nothing in it names are none: no count, as an
+/// empty `categories` has.
+#[test]
+fn a_tally_of_no_categories_has_no_counts() {
+    shows(
+        r#"<list name="v"/><p name="q">[<tally name="t" categories="$v">1 2</tally>] $t.numComponents</p>"#,
+        "[] 0",
+    );
+}
