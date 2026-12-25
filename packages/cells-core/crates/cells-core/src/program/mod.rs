@@ -1,6 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
+use crate::sym::engine::too_long;
 use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
@@ -1531,7 +1532,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
-        | SymKind::BooleanWord
+        | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
         | SymKind::TextListAsMath
@@ -1749,6 +1750,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
+            // An iterate's entries, of one too long: it is that too.
+            if matches!(kind, SymKind::Tuple { .. })
+                && !hs.is_empty()
+                && hs.iter().all(|&h| h == too_long())
+            {
+                out[0] = too_long().to_value();
+                return;
+            }
             out[0] = match kind {
                 SymKind::ListOf { .. } => engine.list(&hs),
                 // A list input's binding keeps a blank as one entry, as a
@@ -2321,12 +2330,8 @@ fn run_text(
                 }
             };
         }
-        SymKind::BooleanWord => {
-            let word = if v(0) != 0.0 && !v(0).is_nan() {
-                "true"
-            } else {
-                "false"
-            };
+        SymKind::BooleanWord { local } => {
+            let word = engine.boolean_word(v(0) != 0.0 && !v(0).is_nan(), local);
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
         SymKind::DirectionWord => {
@@ -2901,14 +2906,21 @@ pub fn eval_function_at(
         };
     }
     if symbolic {
+        if xs.contains(&too_long()) {
+            return too_long();
+        }
         let Some(xs) = xs
             .into_iter()
             .map(|x| engine.bounded_input(x))
             .collect::<Option<Vec<_>>>()
         else {
-            return blank;
+            return too_long();
         };
         let h = engine.substitute_all(e, &names, &xs);
+        // Too long to simplify, and of no number.
+        if values.iter().any(|v| v.is_nan()) && !engine.is_bounded(h) {
+            return too_long();
+        }
         post.apply(engine, h)
     } else {
         engine.evaluate_all(e, &names, &values)

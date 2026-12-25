@@ -35,6 +35,9 @@ pub struct Engine {
     wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
+    /// The words for true and false in the document's language, where that
+    /// isn't English (#3537).
+    boolean_words: Option<std::sync::Arc<[String; 2]>>,
 }
 
 /// The state of reclaiming handles (ADR 0142): every handle below
@@ -86,6 +89,7 @@ impl Clone for Engine {
             odes: self.odes.clone(),
             wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
+            boolean_words: self.boolean_words.clone(),
         }
     }
 }
@@ -235,6 +239,20 @@ fn join_whole(e: &mut Expr) {
     }
 }
 
+/// The blank an iterate of a function is once it is too long an expression
+/// ([`crate::limits::MAX_INPUT_NODES`]), as is every iterate after it and
+/// each of its entries: a handle of its own, since a function of any other
+/// blank is an expression of the blank, which would grow again.
+pub(crate) fn too_long() -> Handle {
+    Handle::from_index(0)
+}
+
+/// Whether `e` has fewer nodes than `left`.
+fn nodes_under(e: &Expr, left: &mut usize) -> bool {
+    *left = left.saturating_sub(1);
+    *left > 0 && e.children().into_iter().all(|k| nodes_under(k, left))
+}
+
 /// The operator a list in brackets among other entries is while the math
 /// around it is made, over its entries ([`Engine::list_among`]): never in
 /// a math a reader gets.
@@ -326,6 +344,47 @@ fn holds_none(e: &Expr) -> bool {
 }
 
 impl Engine {
+    /// Take the words of a document whose language isn't English: its words
+    /// for true and false (`boolean-true`, `boolean-false`), each English
+    /// where the host gives none.
+    pub fn set_words(&mut self, words: &crate::Words) {
+        let word = |id| words.get(id).map(str::to_string);
+        let (yes, no) = (word("boolean-true"), word("boolean-false"));
+        self.boolean_words = (yes.is_some() || no.is_some()).then(|| {
+            std::sync::Arc::new([
+                no.unwrap_or_else(|| "false".to_string()),
+                yes.unwrap_or_else(|| "true".to_string()),
+            ])
+        });
+    }
+
+    /// The word for `value`: DoenetML's, `true` or `false`, or with `local`
+    /// the one of the document's language.
+    pub fn boolean_word(&self, value: bool, local: bool) -> &str {
+        match self.boolean_words.as_deref() {
+            Some([no, yes]) if local => {
+                if value {
+                    yes
+                } else {
+                    no
+                }
+            }
+            _ if value => "true",
+            _ => "false",
+        }
+    }
+
+    /// What `text` says, by either word of [`Self::boolean_word`], in any
+    /// case and with the spaces around it ignored; None for any other.
+    pub fn boolean_of_word(&self, text: &str) -> Option<bool> {
+        let text = text.trim().to_lowercase();
+        [true, false].into_iter().find(|&value| {
+            [false, true]
+                .iter()
+                .any(|&local| self.boolean_word(value, local).to_lowercase() == text)
+        })
+    }
+
     /// An engine holding no expression. Sets the math crate's limits for
     /// this thread to the core's ([`limits`]): the crate reads them from a
     /// thread-local that an embedder sets once (`set_current`), and every
@@ -333,7 +392,8 @@ impl Engine {
     pub fn new() -> Self {
         math_expressions::resource_limits::set_current(limits());
         Engine {
-            exprs: Vec::new(),
+            // [`too_long`], in no index: `push` never finds it.
+            exprs: vec![Expr::Blank],
             leaves: HashMap::new(),
             index: HashMap::new(),
             hasher: RandomState::new(),
@@ -341,6 +401,7 @@ impl Engine {
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
             wide_kinds: Vec::new(),
+            boolean_words: None,
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
@@ -1638,7 +1699,7 @@ impl Engine {
     pub fn entry(&mut self, h: Handle, k: f64) -> Option<Handle> {
         let e = &self.exprs[h.index()];
         if matches!(e, Expr::Blank) {
-            return None;
+            return (h == too_long()).then_some(h);
         }
         if let Some(rows) = rows_of(e) {
             let x = rows.get(Self::entry_at(k, rows.len())?)?.clone();
@@ -2205,10 +2266,6 @@ impl Engine {
     /// too, is its number, and none where a symbol leaves it without one.
     pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
         use me::num::BigNumber;
-        fn nodes(e: &Expr, left: &mut usize) -> bool {
-            *left = left.saturating_sub(1);
-            *left > 0 && e.children().into_iter().all(|k| nodes(k, left))
-        }
         let e = &self.exprs[h.index()];
         if let Expr::Num(Number::Big(n)) = e {
             let bits = match &**n {
@@ -2221,11 +2278,18 @@ impl Engine {
             }
             return Some(h);
         }
-        if nodes(e, &mut { crate::limits::MAX_INPUT_NODES }) {
+        if self.is_bounded(h) {
             return Some(h);
         }
         let v = self.evaluate(h, None);
         v.is_finite().then(|| self.num(v))
+    }
+
+    /// Whether `h` has at most [`crate::limits::MAX_INPUT_NODES`] nodes.
+    pub(crate) fn is_bounded(&self, h: Handle) -> bool {
+        nodes_under(&self.exprs[h.index()], &mut {
+            crate::limits::MAX_INPUT_NODES
+        })
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at

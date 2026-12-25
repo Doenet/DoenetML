@@ -411,7 +411,7 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
     let whole = ctx.ref_prop_name(q).is_none();
     // A boolean, by its word (#3552).
     if ctx.ref_kind(q) == Some(ValueKind::Boolean) {
-        let word = OpSpec::Sym(crate::program::SymKind::BooleanWord);
+        let word = OpSpec::Sym(crate::program::SymKind::BooleanWord { local: false });
         return Ok(Source::op(word, vec![Arg::Ref(q, crate::compile::ir::Sel::Whole)]).into());
     }
     let (number, names) = match ctx.reference_type(q).ok().flatten() {
