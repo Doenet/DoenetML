@@ -66,6 +66,13 @@ macro_rules! choice_input_component {
                 // first), which its choices read as their ranks and its
                 // `updateSelectedIndices` writes; absent otherwise (choiceInput.bind).
                 boundChosen: by_planner { private, written_by_action },
+                // Of choices that come and go (#4447), with
+                // `selectMultiple` what each is now, a digit of base
+                // `LIVE_RANK_BASE` a choice, the first's the ones: 0 not
+                // shown, else 1 more than its rank; else 0. Missing where
+                // none does, by which the view tells that its answer
+                // records the choice and not its place.
+                liveRanks: by_planner { private, read_by_action },
                 // Whether a student changed it: the bridge writes 1 with a
                 // student's write (ADR 0094).
                 valueChanged: by_planner { interactive, boolean },
@@ -292,6 +299,10 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
         }
         return vec![view.request(Props::AT.boundChosen, mask), changed];
     }
+    // Of choices that come and go, each holds the rank of its place, not
+    // its own (#4447): what is chosen stays the places chosen, as the
+    // current core keeps them.
+    let by_place = !view.value(Props::AT.liveRanks).is_nan();
     let mut rank = vec![0.0; choices.len()];
     let mut next = 1.0;
     for &place in args {
@@ -299,9 +310,13 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
             continue;
         }
         let j = order[place as usize - 1];
-        if j.fract() == 0.0 && j >= 1.0 && j <= choices.len() as f64 && rank[j as usize - 1] == 0.0
+        let holder = if by_place { place } else { j };
+        if j.fract() == 0.0
+            && j >= 1.0
+            && j <= choices.len() as f64
+            && rank[holder as usize - 1] == 0.0
         {
-            rank[j as usize - 1] = next;
+            rank[holder as usize - 1] = next;
             next += 1.0;
         }
     }
@@ -313,6 +328,11 @@ fn select(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     out.push(changed);
     out
 }
+
+/// The base of the digits of `liveRanks`, one a choice, and the most
+/// choices whose digits a number holds exactly.
+pub(crate) const LIVE_RANK_BASE: f64 = 16.0;
+const MAX_LIVE_RANKS: usize = 13;
 
 /// Whether a choice input of record `record` selects several and is
 /// bound to a value (choiceInput.bind): its choices read which are chosen
@@ -609,21 +629,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // them, and how many.
     let mut live_choices = None;
     if !conditionals.is_empty() {
-        if multiple
-            || shuffled > 1
-            || !runs.is_empty()
-            || n >= usize::from(u8::MAX)
+        if n >= usize::from(u8::MAX)
             || (attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
         {
             return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, preSelect, or choices shuffled or sorted"
-                    .into(),
+                "a <conditionalContent> among the choices of a <choiceInput> with preSelect".into(),
             ));
         }
-        // Each choice's place while it is shown, else 0.
-        let mut ranks: Vec<Port> = (1..=n)
-            .map(|k| wiring.hidden(Source::constant(k as f64)))
-            .collect();
+        if multiple && n > MAX_LIVE_RANKS {
+            return Err(Error::Unsupported(format!(
+                "a <conditionalContent> among more than {MAX_LIVE_RANKS} choices of a <choiceInput selectMultiple>"
+            )));
+        }
+        // Each choice's place among them all, as ordered, while it is
+        // shown, else 0. Drawn in an order (a shuffle), one choice coming
+        // or going leaves the others in theirs.
+        let mut ranks: Vec<Port> = if order_ports.is_empty() {
+            (1..=n)
+                .map(|k| wiring.hidden(Source::constant(k as f64)))
+                .collect()
+        } else {
+            wiring.hidden_vector(VecOp::ChosenPlaces { n: byte(n) }, order_ports.clone())
+        };
+        ranks.truncate(n);
         for (start, cases) in conditionals {
             let mut k = start;
             // Whether no case before it is shown.
@@ -648,8 +676,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
                 for _ in &case.choices {
                     if let (Some(shown), Some(rank)) = (shown, ranks.get_mut(k)) {
-                        *rank =
-                            wiring.hidden(Source::computed_k(OpSpec::Mul, shown, (k + 1) as f64));
+                        *rank = wiring.hidden(Source::computed(OpSpec::Mul, vec![shown, *rank]));
                     }
                     k += 1;
                 }
@@ -700,6 +727,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         args.extend(texts.iter().copied());
         Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
     };
+    let mut live_ranks = match live_choices {
+        Some(_) => Wire::constant(0.0),
+        None => Wire::absent(),
+    };
     // The places chosen, as shown, and how many: with `selectMultiple`
     // from the choices' flags, else the one `selectedIndex` names.
     let bound_multiple = multiple && attrs.bindValueTo.is_some();
@@ -711,7 +742,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // The rank of the choice shown at each place.
         let shown: Vec<Port> = (1..=n)
             .map(|j| {
-                if permuted {
+                if permuted && live_choices.is_none() {
                     let mut args = vec![order_ports[j - 1]];
                     args.extend(ranks.iter().copied());
                     wiring.hidden(Source::computed(
@@ -723,6 +754,34 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 }
             })
             .collect();
+        if live_choices.is_some() {
+            // Each place's choice's digit, by what it is worth: none of a
+            // place with no choice.
+            let worth: Vec<Port> = (0..n)
+                .map(|k| wiring.hidden(Source::constant(LIVE_RANK_BASE.powi(k as i32))))
+                .collect();
+            let digits: Vec<Port> = (order_ports.iter().zip(&shown))
+                .map(|(&k, &rank)| {
+                    let mut args = vec![k];
+                    args.extend(worth.iter().copied());
+                    let worth = wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: byte(n) }),
+                        args,
+                    ));
+                    let worth = wiring.hidden(Source::computed_k(OpSpec::NanTo, worth, 0.0));
+                    let digit = wiring.hidden(Source::computed_k(OpSpec::Add, rank, 1.0));
+                    wiring.hidden(Source::computed(OpSpec::Mul, vec![worth, digit]))
+                })
+                .collect();
+            live_ranks = Source::vector(
+                VecOp::Reduce {
+                    op: crate::program::Reduction::Sum,
+                    n: byte(n),
+                },
+                digits,
+            )
+            .into();
+        }
         // Whether the choice shown at each place is chosen: in document
         // order, the choice's own `selected`.
         let chosen: Vec<Port> = if permuted {
@@ -911,7 +970,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 break;
             };
             let place = wiring.hidden(place);
-            let c = choice_at(&mut wiring, place);
+            // Of choices that come and go, the choice itself.
+            let c = if live_choices.is_some() {
+                place
+            } else {
+                choice_at(&mut wiring, place)
+            };
             submitted.push(named(&mut wiring, c));
         }
         let submitted = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "numSubmissions")
@@ -1320,6 +1384,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
         boundChosen: bound_chosen,
+        liveRanks: live_ranks,
         preliminaryIndex: match bound {
             _ if multiple => Wire::constant(0.0),
             Some(bound) => bound,

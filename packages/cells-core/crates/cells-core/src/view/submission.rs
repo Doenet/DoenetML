@@ -60,7 +60,10 @@ impl Document {
                     response,
                     text,
                     component_type,
-                    source: input.and_then(|input| self.input_path(answer, input)),
+                    source: input.and_then(|input| {
+                        self.marked_name(answer, submitted)
+                            .or_else(|| self.input_path(answer, input))
+                    }),
                 }]
             })
             .collect()
@@ -71,8 +74,40 @@ impl Document {
     /// it; none for no such place.
     pub fn choice_recorded_text(&self, input: CompIdx, place: f64) -> Option<String> {
         let maths = self.chooses_maths(input);
-        self.choice_response(input, place, maths)
+        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+        self.choice_response(&shown, place, maths)
             .map(|(_, text)| text)
+    }
+
+    /// The text of the choice that choice input `input` shows at `place`,
+    /// from 1, as it is shown (`x²`, where a submission records `x^2`);
+    /// none for no such place.
+    pub fn choice_shown_text(&self, input: CompIdx, place: f64) -> Option<String> {
+        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+        self.choice_response(&shown, place, false)
+            .map(|(_, text)| text)
+    }
+
+    /// What planning told of the response of `answer` held in cell
+    /// `submitted` (`recorded`): what it is recorded as, and after a space
+    /// its name, if it has one.
+    fn told(&self, answer: CompIdx, submitted: CellIdx) -> Option<(CompIdx, &str)> {
+        let of = self.response_components(answer).into_iter().find(|&c| {
+            self.component_type(c)
+                .def()
+                .submit
+                .is_some_and(|s| self.comp_cells(c)[s.submitted] == submitted)
+        })?;
+        let told = self.text_of(self.cells[prop_cell(self, of, "recorded")?.index()])?;
+        (!told.is_empty()).then_some((of, told))
+    }
+
+    /// The name of the component marked `isResponse` that the response of an
+    /// input held in cell `submitted` is recorded under (`<math isResponse
+    /// name="k" extend="$i"/>`); none where the input itself is named.
+    fn marked_name(&self, answer: CompIdx, submitted: CellIdx) -> Option<String> {
+        let (_, told) = self.told(answer, submitted)?;
+        told.strip_prefix("input ").map(str::to_string)
     }
 
     /// The shortest path that names `input` from beside `answer`: `i`, or
@@ -138,16 +173,30 @@ impl Document {
                 let several = !list.is_empty()
                     || prop_cell(self, input, "selectMultiple")
                         .is_some_and(|cell| self.cells[cell.index()] == 1.0);
+                // Of choices that come and go, an answer records the
+                // choices themselves, not their places (#4447); of one, the
+                // place chosen now is the one submitted.
+                let come_and_go = prop_cell(self, input, "liveRanks")
+                    .is_some_and(|cell| !self.cells[cell.index()].is_nan());
                 let places: Vec<f64> = if !list.is_empty() {
                     list.iter().map(|c| self.cells[c.index()]).collect()
-                } else if !several && self.value_types[submitted.index()] == ValueType::Number {
+                } else if !several
+                    && !come_and_go
+                    && self.value_types[submitted.index()] == ValueType::Number
+                {
                     vec![self.cells[submitted.index()]]
                 } else {
                     selected_index_places(self, input)
                 };
+                let by_choice = come_and_go && !list.is_empty();
+                let from = if by_choice {
+                    children_of_type(self, choice_source(self, input), "choice")
+                } else {
+                    shown_items(self, input, |cell| self.cells[cell.index()]).unwrap_or_default()
+                };
                 let chosen: Vec<(Value, String)> = places
                     .into_iter()
-                    .filter_map(|place| self.choice_response(input, place, maths))
+                    .filter_map(|place| self.choice_response(&from, place, maths))
                     .collect();
                 if !several {
                     let (value, text) = chosen
@@ -199,19 +248,13 @@ impl Document {
     /// `submitted`, as the type its response says it is (`recorded`).
     fn recorded_submission(&self, answer: CompIdx, submitted: CellIdx) -> Vec<SubmittedResponse> {
         let (mut response, mut text, mut component_type) = self.value_submission(submitted);
-        let of = self.response_components(answer).into_iter().find(|&c| {
-            self.component_type(c)
-                .def()
-                .submit
-                .is_some_and(|s| self.comp_cells(c)[s.submitted] == submitted)
-        });
-        let told = of
-            .and_then(|c| prop_cell(self, c, "recorded"))
-            .and_then(|cell| self.text_of(self.cells[cell.index()]))
-            .filter(|told| !told.is_empty());
         let mut source = None;
-        if let Some(told) = told {
+        if let Some((of, told)) = self.told(answer, submitted) {
             let (kind, name) = told.split_once(' ').unwrap_or((told, ""));
+            // A list of texts whose count only the run knows, held by none.
+            if kind == "untold" {
+                return Vec::new();
+            }
             component_type = kind.into();
             // The entries of a property, a response each.
             if kind == "each" {
@@ -230,7 +273,7 @@ impl Document {
                     .collect();
             }
             source = (!name.is_empty()).then(|| name.into());
-            let listed = of.and_then(|c| self.recorded_entries(c));
+            let listed = self.recorded_entries(of);
             match kind {
                 _ if listed.is_some() => {
                     let (items, texts): (Vec<Value>, Vec<String>) =
@@ -354,12 +397,16 @@ impl Document {
         }
     }
 
-    /// The value of the choice `input` shows at `place` (from 1), and its
+    /// The value of the choice at `place` (from 1) of `choices`, and its
     /// text: a math where `maths`; none for no place of one.
-    fn choice_response(&self, input: CompIdx, place: f64, maths: bool) -> Option<(Value, String)> {
-        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+    fn choice_response(
+        &self,
+        choices: &[CompIdx],
+        place: f64,
+        maths: bool,
+    ) -> Option<(Value, String)> {
         let at = (place.fract() == 0.0 && place >= 1.0).then(|| place as usize - 1)?;
-        let choice = *shown.get(at)?;
+        let choice = *choices.get(at)?;
         if maths {
             let math = self.choice_math(choice)?;
             return Some(self.math_response(math));

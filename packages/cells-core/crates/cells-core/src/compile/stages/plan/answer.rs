@@ -621,10 +621,7 @@ impl<'a> Planning<'a> {
             Some((w, w_el)) => {
                 let compare = self.compare_attrs(&[w_el, el])?;
                 self.plan_when(t, w, w_el, compare)?;
-                wiring.hidden(Source::alias(Arg::Elem(
-                    w,
-                    when::Props::PORTS.fractionSatisfied,
-                )))
+                wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
             }
             None => credited_awards(&mut wiring, &awards, credited),
         };
@@ -1013,7 +1010,7 @@ impl<'a> Planning<'a> {
     }
 
     /// Where element `e` of template `t` sits, for what its containers set:
-    /// itself, or the clone planned from it ([`Placing`]), and whether it is
+    /// itself, or the clone planned from it ([`super::Placing`]), and whether it is
     /// that.
     pub(super) fn sits(&self, t: TemplateId, e: ElemId) -> ((TemplateId, ElemId), bool) {
         match &self.placing {
@@ -1054,7 +1051,7 @@ impl<'a> Planning<'a> {
 
     /// The node that writes attribute `name` of element `e` of template
     /// `t`: its own, else its source's, through what it extends or copies.
-    fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+    pub(super) fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
         let d = self.rd.dast;
         let writes = |row: &Elem| {
             let node = row.attr_node(d, name);
@@ -2437,21 +2434,28 @@ impl<'a> Planning<'a> {
             let ci_type = self.rd.owned_row(t, e, ci).component_type;
             let ci_public = ci_type.prop_defs().len() + ci_type.list_props(n);
             let mut wiring = ElemWiring::with_list(self.rd.own_row(t, e).component_type, n);
-            wiring.set_sequence(
-                "responseIndices",
-                ci_type
-                    .sequence_slots(ci_public, 1)
-                    .map(|pi| Source::alias(Arg::Elem(ci, Port::table(pi))).into())
-                    .collect(),
-            );
+            // Of choices that come and go, the choices at those places.
+            let first = ci_type.prop_defs().len();
+            let response = ci_type
+                .sequence_slots(ci_public, 1)
+                .map(|pi| {
+                    let place = Arg::Elem(ci, Port::table(pi));
+                    if !come_and_go {
+                        return Source::alias(place).into();
+                    }
+                    let mut args = vec![place];
+                    args.extend((0..n).map(|j| Arg::Elem(ci, Port::table(first + j))));
+                    Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_sequence("responseIndices", response);
+            let shuffled = shuffled && !come_and_go;
             wiring.set_sequence(
                 "submittedIndices",
                 (0..n)
                     .map(|_| Source::given(crate::program::MISSING).into())
                     .collect(),
             );
-            // `choiceOrder`, its first sequence, after its table's props.
-            let first = ci_type.prop_defs().len();
             // The texts of the choices at those places (#4551): live, the
             // input's `selectedValues`, its third sequence; as submitted,
             // the text of the choice each submitted place shows.
@@ -2487,8 +2491,15 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             wiring.set_sequence("submittedTexts", submitted_texts);
-            let credit =
-                Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
+            let credit = Self::multiple_choice_credit(
+                &mut wiring,
+                ci,
+                first,
+                &choices,
+                shuffled,
+                partial,
+                come_and_go,
+            );
             let props = self.answer_props(
                 t,
                 e,
@@ -2670,7 +2681,8 @@ impl<'a> Planning<'a> {
     /// ones not chosen (1 when there are none), else 1 when the chosen are
     /// exactly the correct ones. Nothing until submitted. `first` is the
     /// position of the input's `choiceOrder`. A submit records distinct
-    /// places, so the entries count the choices chosen.
+    /// places, so the entries count the choices chosen. Of choices that
+    /// come and go, the entries are the choices themselves.
     fn multiple_choice_credit(
         wiring: &mut ElemWiring,
         ci: ElemId,
@@ -2678,6 +2690,7 @@ impl<'a> Planning<'a> {
         choices: &[ElemId],
         shuffled: bool,
         partial: bool,
+        come_and_go: bool,
     ) -> Source {
         let ports = answer::Props::PORTS;
         let n = choices.len();
@@ -2710,7 +2723,23 @@ impl<'a> Planning<'a> {
         }
         let correct: Vec<Port> = credits
             .iter()
-            .map(|c| wiring.hidden(Source::op(OpSpec::Eq, vec![*c, Arg::Const(1.0)])))
+            .zip(choices)
+            .map(|(c, &choice)| {
+                let right = wiring.hidden(Source::op(OpSpec::Eq, vec![*c, Arg::Const(1.0)]));
+                if !come_and_go {
+                    return right;
+                }
+                // One not shown when the answer was submitted isn't asked
+                // for (#4447): its `submittedRank` is then -1.
+                let there = wiring.hidden(Source::op(
+                    OpSpec::Le,
+                    vec![
+                        Arg::Const(0.0),
+                        Arg::Elem(choice, choice::Props::PORTS.submittedRank),
+                    ],
+                ));
+                wiring.hidden(Source::computed(OpSpec::Mul, vec![right, there]))
+            })
             .collect();
         let sum = |wiring: &mut ElemWiring, ports: Vec<Port>| {
             wiring.hidden(Source::vector(
@@ -2892,10 +2921,7 @@ impl<'a> Planning<'a> {
                     let compare = self.compare_attrs(&els)?;
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    award_wiring.hidden(Source::alias(Arg::Elem(
-                        w,
-                        when::Props::PORTS.fractionSatisfied,
-                    )))
+                    award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
                 }
                 None => {
                     let scope = self.rd.own_row(t, e).name_scope;
@@ -3190,10 +3216,7 @@ impl<'a> Planning<'a> {
                         }
                         self.plan_when(t, w, w_el, compare)?;
                         self.plan_superseded_whens(t, &form.superseded);
-                        award_wiring.hidden(Source::alias(Arg::Elem(
-                            w,
-                            when::Props::PORTS.fractionSatisfied,
-                        )))
+                        award_wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
                     }
                     // What it holds, compared with the submitted value.
                     None => {
@@ -3286,6 +3309,7 @@ impl<'a> Planning<'a> {
             wiring.set_public_sources(when::Props {
                 value: Source::constant(0.0),
                 fractionSatisfied: Source::constant(0.0),
+                met: Source::constant(0.0),
                 symbolicEquality: Source::absent(),
                 expandOnCompare: Source::absent(),
                 simplifyOnCompare: Source::absent(),
@@ -3323,7 +3347,22 @@ impl<'a> Planning<'a> {
             .enclosing_row(t, w)
             .is_some_and(|(_, _, row)| row.component_type.plays(Role::When));
         let partial = compare.partial && !nested;
-        let port = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        let met = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring)?;
+        // `$w` is whether its condition holds of the values it names now,
+        // while its award's credit is of what the answer submitted.
+        let port = if self.rd.own_row(t, w).name == StrId::NONE {
+            met
+        } else {
+            let warned = self.ar.warnings.len();
+            // The walks kept are of the submitted ones.
+            let walks = self.ar.walks.take();
+            let was = std::mem::replace(&mut self.ar.live_when, true);
+            let now = self.plan_condition_content(t, w, &nodes, compare, &mut when_wiring);
+            self.ar.live_when = was;
+            self.ar.walks = walks;
+            self.ar.warnings.truncate(warned);
+            now?
+        };
         // Whether it holds is whether all of it does: only a partial
         // match holds a fraction.
         when_wiring.set_public_sources(when::Props {
@@ -3332,6 +3371,7 @@ impl<'a> Planning<'a> {
                 false => Source::own(port),
             },
             fractionSatisfied: Source::own(port),
+            met: Source::own(met),
             symbolicEquality: Source::absent(),
             expandOnCompare: Source::absent(),
             simplifyOnCompare: Source::absent(),
@@ -3449,10 +3489,7 @@ impl<'a> Planning<'a> {
                 } else {
                     self.plan_when(t, w, w_el, compare)?;
                     self.plan_superseded_whens(t, &form.superseded);
-                    wiring.hidden(Source::alias(Arg::Elem(
-                        w,
-                        when::Props::PORTS.fractionSatisfied,
-                    )))
+                    wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met)))
                 }
             }
             None if form.from_text => {
@@ -3492,15 +3529,9 @@ impl<'a> Planning<'a> {
                         let w_el = self.rd.referent_row(t, w).node;
                         let compare = self.compare_attrs(&[w_el, answer_el])?;
                         self.plan_when(t, cw, w_el, compare)?;
-                        wiring.hidden(Source::alias(Arg::Elem(
-                            cw,
-                            when::Props::PORTS.fractionSatisfied,
-                        )))
+                        wiring.hidden(Source::alias(Arg::Elem(cw, when::Props::PORTS.met)))
                     }
-                    None => wiring.hidden(Source::alias(Arg::Elem(
-                        w,
-                        when::Props::PORTS.fractionSatisfied,
-                    ))),
+                    None => wiring.hidden(Source::alias(Arg::Elem(w, when::Props::PORTS.met))),
                 }
             }
             // Beside several inputs, content that can never earn credit
@@ -4040,6 +4071,10 @@ impl<'a> Planning<'a> {
             _ => return None,
         };
         let plan = &self.ar.refs[p.index()];
+        let node = plan.node;
+        let iterated = plan.prop.is_none()
+            && plan.entries.is_empty()
+            && plan.steps.iter().any(|s| matches!(s, Step::Iter(_)));
         let whole = (plan.prop.is_none() && plan.entries.is_empty())
             .then(|| self.rd.static_target(&self.ar, t, p))
             .flatten()
@@ -4076,11 +4111,21 @@ impl<'a> Planning<'a> {
                 && !matches!(told.as_str(), "point" | "vector")
                 && !told.ends_with("List")
         };
-        if let Some(row) = whole.filter(|row| valued(row.component_type)) {
-            let name = row.name;
-            if name != StrId::NONE {
+        let d = self.rd.dast;
+        if let Some(&name) = self.rd.marked_name(node) {
+            told.push(' ');
+            told.push_str(d.strings.get(name));
+        } else if let Some(row) = whole.filter(|row| valued(row.component_type)) {
+            if row.name != StrId::NONE {
                 told.push(' ');
-                told.push_str(self.rd.dast.strings.get(name));
+                told.push_str(d.strings.get(row.name));
+            }
+        } else if iterated && node != NodeId::NONE && d.kind(node) == crate::dast::NodeKind::Macro {
+            // By an iteration the DoenetML fixes (`$r[2].m`), as written.
+            let written = d.macro_written(node).to_string();
+            if !written.contains('$') {
+                told.push(' ');
+                told.push_str(&written);
             }
         }
         Some(self.ar.intern_literal(self.rd.dast, &told))
@@ -4093,6 +4138,27 @@ impl<'a> Planning<'a> {
     fn plan_value_response(&mut self, t: TemplateId, r: ElemId, p: RefId) -> Result<()> {
         if let Some(items) = self.rd.entry_response(t, r) {
             self.plan_entry_response(t, r, items);
+            return Ok(());
+        }
+        // A list of texts or booleans is held entry by entry, where the
+        // DoenetML gives its count.
+        if self.rd.lists_words(&self.ar, t, p) {
+            if let super::lists::Splice::Entries(n) = self.splice(t, r, p)
+                && n < crate::limits::MAX_VEC_IN
+            {
+                let items: Vec<RefId> = (1..=n).map(|k| self.entry_ref(t, p, k)).collect();
+                self.plan_entry_response(t, r, &items);
+                return Ok(());
+            }
+            let untold = self.ar.intern_literal(self.rd.dast, "untold");
+            self.tables[t.index()].plans[r.index()].props = response::Props {
+                response: Source::Leaf(Leaf::missing_text()),
+                submitted: Source::Leaf(Leaf::missing_text()),
+                value: Source::Leaf(Leaf::missing_text()),
+                creditAchieved: Source::absent(),
+                recorded: Source::Leaf(Leaf::GivenText(Some(untold))),
+            }
+            .into_vec();
             return Ok(());
         }
         let recorded = Source::Leaf(Leaf::GivenText(self.recorded_as(t, p)));
@@ -4289,10 +4355,26 @@ impl<'a> Planning<'a> {
         plan.list = list;
     }
 
+    /// The name of the component marked `isResponse` made from the input
+    /// that response `r` reads by reference `p`, in the answer that has it
+    /// (`Settled::marked_inputs`).
+    fn marked_input(&self, t: TemplateId, r: ElemId, p: RefId) -> Option<StrId> {
+        let (key, _) = self.rd.input_named(&self.ar, t, p)?;
+        self.rd.marked_inputs().find_map(|(&(at, e, k), &name)| {
+            (at == t && k == key && self.rd.answer_response(t, e, k) == Some(r)).then_some(name)
+        })
+    }
+
     /// Response `r` for the input plan `p` names: its live expression (or
     /// a boolean input's value), the submitted copy, and the copy's value.
     fn plan_response(&mut self, t: TemplateId, r: ElemId, p: RefId, input_type: ComponentType) {
         let mut live = self.ar.refs[p.index()].clone();
+        // Told only the name a component marked `isResponse` gives it: the
+        // input says the rest.
+        let marked = self.marked_input(t, r, p).map(|name| {
+            let told = format!("input {}", self.rd.dast.strings.get(name));
+            self.ar.intern_literal(self.rd.dast, &told)
+        });
         let response = input_type.response().expect("an answer's input");
         self.response_kinds.push((t, r, response));
         let math = matches!(response, ResponseKind::Math(_));
@@ -4362,7 +4444,10 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
-            recorded: Source::absent(),
+            recorded: match marked {
+                Some(told) => Source::Leaf(Leaf::GivenText(Some(told))),
+                None => Source::absent(),
+            },
         }
         .into_vec();
         // A boolean input's response is a boolean where it is named

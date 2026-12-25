@@ -4,8 +4,8 @@
 //! `src/components/geometry/line.spec.rs`.
 
 mod common;
-use cells_core::PointRequest;
 use cells_core::testing::test_utils::{load, load_unpruned};
+use cells_core::{PointRequest, Request};
 use common::*;
 
 /// Two points requested as one group, as a renderer drags a whole line,
@@ -156,5 +156,76 @@ fn a_line_through_symbolic_points_has_its_equation() {
         ))
         .unwrap();
         assert_eq!(text(&doc, "p"), shown, "{line}");
+    }
+}
+
+/// Moves both points of line `name` at once, as a drag of it does.
+fn drag_line(doc: &mut cells_core::Document, name: &str, to: [f64; 4]) {
+    let l = doc.resolve_path(name).unwrap();
+    let requests: Vec<Request> = ["x1", "y1", "x2", "y2"]
+        .iter()
+        .zip(to)
+        .map(|(prop, value)| Request {
+            cell: doc.prop_cells(l, prop).unwrap()[0],
+            value,
+        })
+        .collect();
+    doc.request(&requests);
+}
+
+/// The rendered text of the component `name`.
+fn shown(doc: &cells_core::Document, name: &str) -> String {
+    doc.rendered_text(doc.resolve_path(name).unwrap())
+}
+
+#[test]
+fn a_drag_is_written_back_to_the_equation_a_line_reads() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="y=2x"/><graph name="g"><line name="l" equation="$mi"/><line name="k" extend="$l"/></graph><p name="p">$mi | $l.slope, $l.yIntercept | $k.slope, $k.yIntercept</p>"#,
+    )
+    .unwrap();
+    drag_line(&mut doc, "k", [-0.4, 0.2, -0.2, 0.6]);
+    assert_eq!(shown(&doc, "p"), "0 = -2 x + y - 1 | 2, 1 | 2, 1");
+    // Turned, it takes the coefficients of its points.
+    drag_line(&mut doc, "l", [0.0, 0.0, 1.0, 3.0]);
+    assert_eq!(shown(&doc, "p"), "0 = 3 x - y | 3, 0 | 3, 0");
+}
+
+#[test]
+fn a_lines_equation_takes_a_change() {
+    for line in [
+        r#"<graph><line name="l">y = 2x + 3</line></graph>"#,
+        r#"<graph><line name="l" equation="y = 2x + 3"/></graph>"#,
+        r#"<mathInput name="mi" prefill="y=2x+3"/><graph><line name="l" equation="$mi"/></graph>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"{line}<updateValue name="u" target="$l.equation" newValue="y = -x + 3"/><mathInput name="i" bindValueTo="$l.equation"/><p name="p">$l.equation | $l.slope | $l.yIntercept</p>"#
+        ))
+        .unwrap();
+        assert_eq!(shown(&doc, "p"), "y = 2 x + 3 | 2 | 3", "{line}");
+        let u = doc.resolve_path("u").unwrap();
+        doc.act(u, "updateValue", &[]);
+        assert_eq!(shown(&doc, "p"), "y = -x + 3 | -1 | 3", "{line}");
+        let i = doc.resolve_path("i").unwrap();
+        let value = doc.parse_math_latex_for(i, "2x+y=6").unwrap();
+        let cell = doc.prop_cells(i, "expr").unwrap()[0];
+        doc.request(&[Request { cell, value }]);
+        assert_eq!(shown(&doc, "p"), "2 x + y = 6 | -2 | 6", "{line}");
+        // One of a line written so, dragged, still has its equation.
+        drag_line(&mut doc, "l", [0.0, 5.0, 1.0, 3.0]);
+        assert_eq!(shown(&doc, "p"), "0 = 2 x + y - 5 | -2 | 5", "{line}");
+    }
+}
+
+#[test]
+fn a_math_takes_an_equation_or_an_inequality_as_a_new_value() {
+    let mut doc = load(
+        r#"<number name="n">3</number><math name="a">x</math><updateValue name="u" target="$a" newValue="y = 2x"/><updateValue name="v" target="$a" newValue="$n > 2"/>"#,
+    )
+    .unwrap();
+    for (act, want) in [("u", "y = 2 x"), ("v", "3 > 2")] {
+        let c = doc.resolve_path(act).unwrap();
+        doc.act(c, "updateValue", &[]);
+        assert_eq!(shown(&doc, "a"), want);
     }
 }

@@ -25,21 +25,39 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `cells-bench` `long_session`, `symbolic_drags`: engine_after_load 4 for the recorded 3 | 4759de6ee | stream 1 | owned | 2026-12-25 09:26, 39389c647 |
-| `tests/state.rs`, `a_coordinate_that_is_no_number_comes_back_as_its_math`: writing `b+1` to a point's `x` is refused | f78d084f8, bisected | the actions stream | routed | 2026-12-25 09:35, 39389c647 |
-| math.md, "a setting that isn't a number, with no other, rounds by default with a warning": it isn't rounded | f78d084f8, bisected | the actions stream | routed | 2026-12-25 09:26, 39389c647 |
-| `tests/choice.rs`, `a_list_of_numbers_written_whole_holds_numbers` | 7483f879c changes the test to the new behavior | | fixed in `7483f879c` | 2026-12-25 09:35, 39389c647 |
-| answers.md, two marker drifts: "a tuple of tuples, and a set or a tuple written in LaTeX…" and "a math with a comma in an award is an error…", an expected info missing at the later typeMath steps | between efe0dc05e and c57a952cb (#4484) | stream 2b | owned | 2026-12-25 09:26, 39389c647 |
-| actions.md, two marker drifts (#4105): an unexpected doenet-w0223 | probably settled by 7483f879c | | to be confirmed | 2026-12-25 09:26, 39389c647 |
-| Docs record `updateValue.mdx#09a5dd05d3` | | stream 4 | owned | 2026-12-25 09:35, 39389c647 |
-| `packages/doenetml-worker` `worker.test.ts`, "records a matching's check work": the event a host gets holds a wrong response, for every matching and on main too. The test passed before by chance | the bridge sends a math's id | stream 2b | owned | 2026-12-25 09:50, 39389c647 |
-| Perf gate, `load_allocs`: 1 more for each element on breadth, depth and poly, 2 on coords and refs. 208d7d587's counts don't include it | a6c3a909c, bisected | stream 12 | routed | 2026-12-25 09:10, efe0dc05e |
-| `wasm-memory.mjs --session --check`: 154 pages, ceiling 138. Fragmentation, not a leak: 1,000 loads level off at 150 on efe0dc05e | 013cf0988, bisected | stream 12 | 6ac180465, to be confirmed | 2026-12-25 09:58, 39389c647 |
-| A debug build stops on `<odeSystem hideInitialCondition="$text">` (listed in `tests/pruned_view.rs`) | the assert that a value has its prop's type | stream 1 | owned | 2026-12-25 08:20, c57a952cb |
+| PreTeXt export, 24 examples with a slider's `<label>` (slider, intersection, regionBetweenCurves and others), and `doenetml-to-pretext`'s "the label of a slider or a button is not written out": the label is exported, and the JavaScript core writes an empty `<slider/>` | between 4b5bc11eb and 8e0e24e29 | stream 3 | fixing | 2026-12-25 14:30, 7ddce8b18 |
+| Prototype `cells-prerender.test.tsx` ×2: `cells-vocabulary.doenet` has a `<collect from="$g">` inside the graph `g`, now refused as a cycle | ac30ef19c, by its diff | stream 1 | owned | 2026-12-25 15:10, 7ddce8b18 |
+| Prototype `element-ids.test.tsx`, "every element of the vocabulary outside a graph has its id": a `label` has none | after 4b5bc11eb, probably the slider's label | stream 3 | to be confirmed | 2026-12-25 15:10, 7ddce8b18 |
+| Perf gate, `load_allocs`: 4 more for each reference (refs) | 30efdc5ff, bisected | stream 18b | routed | 2026-12-25 15:11, 4e7a0429c |
+| `check:test-inventory`: `examplesOnCells.cy.js` belongs to no kind | c7fa1d7db | stream W | routed | 2026-12-25 14:44, 7ddce8b18 |
+| `npm run doc`: two broken links, answer.rs:1016 and paths.rs:88 | bd912d56b, e2b8478bc | stream 2b | fixed in `dbdbc1b4e` | 2026-12-25 14:44, 7ddce8b18 |
+| The wasm's size: 2,570.6 kB brotli, ceiling 2,563.7 | merges after 4b5bc11eb (2,534.7) | stream 6 | fixed in `9af0337da` | 2026-12-25 14:55, 7ddce8b18 |
+| doenetml-core `bridgeAsView.test.ts` ×2: expectations two deliberate changes ended | 1b7a02f4a, 9bf991ed7, by their diffs | stream MX | fixed in `7ce0f343d` | 2026-12-25 15:10, 7ddce8b18 |
+| `tests/writable.rs`, `census`: 619 for 632 | a graph's `size` is a constant (#4076) | stream 12 | fixed in `ee00531df` | 2026-12-25 14:40, 7ddce8b18 |
 
 **The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
-**Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's.
+**Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's. Since pass 30 also `npm run doc` and `doc:public`, `check:test-inventory`, `check:size`, typecheck, every package suite and the wasm32 determinism test, as CI runs them.
+
+## Pass 32 (7ddce8b18)
+
+The reds are above. On the finished release wasm: cells cases 5473 with no unmarked failure and no drift, for the first time; docs examples 4971/4971; PreTeXt 1813/1838; the rest of `src/test/principles` 8859 passed; cargo 1 failure; fmt clean; the wasm32 determinism test passes; memory 113 of 138 pages, no leak. Typecheck, the i18n instances and catalogs, and the other size checks pass. Every package suite but doenetml-core, the prototype and doenetml-to-pretext passes.
+
+Events a host receives: no `submitted` event differs from the JavaScript core's in 29 documents. 20 differ in `answered`, `selected` and what is sent while the reader works. On main (7f1a486ff) a matching and a `selectMultiple` choice lose the response too; a lone list input keeps it.
+
+Perf counts, against 208d7d587's: besides refs, nothing grows for each element by more than a byte, except coords' `load_bytes` (21 bytes at 10,000 points). Settled today: `check_copies` and `plan_style_overrides` (aed723cad), the brackets of a math text (stream 12), and an `Error` 8 bytes longer, which cost refs 76 bytes of peak for each element (fee279fc4).
+
+## Pass 31 (8e0e24e29)
+
+Cargo and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, cleared since; docs examples 4984/4984; PreTeXt 1810/1838. 17 docs records and 2 PreTeXt ones cleared.
+
+## Pass 30 (4b5bc11eb)
+
+Cells cases 5473 on a wasm with debug asserts and overflow checks, with no drift and no stop; cargo and clippy clean; docs 4982/4984; debug loads of 7,560 documents, no panic; parity lock 62 documents, 0 new differences; pruned against unpruned, 22 of 24 parts: no difference a reader sees.
+
+## Pass 29 (05ad4781c)
+
+Cells cases 5473, 4 drifts, cleared since; docs 4980/4983; 14 PreTeXt records cleared; cargo 3 failures, all fixed since; doenetml-core 274; i18n 2471; debug loads and parity clean.
 
 ## Pass 28 (39389c647)
 

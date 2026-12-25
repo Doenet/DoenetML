@@ -313,3 +313,97 @@ fn a_vector_whose_attributes_name_each_other() {
         "(1, 2)",
     );
 }
+
+/// A group that copies itself in a case holds itself, however many groups
+/// the way round goes through: each copy outlined the case anew, with a
+/// copy of its own to expand, without end. One written into a copy, beside
+/// what it was given, holds only that.
+#[test]
+fn a_group_that_copies_itself_in_a_case() {
+    const B: &str = r#"<booleanInput name="b" prefill="true"/>"#;
+    let case = |of: &str| {
+        format!(
+            r#"<conditionalContent><case condition="$b"><group extend="${of}"/></case></conditionalContent>"#
+        )
+    };
+    let p = |held: &str| format!(r#"<p name="q">{held}ok</p>"#);
+    let use_g = p(r#"<group extend="$g"/>"#);
+    shows(
+        &format!(r#"{B}<group name="g">G{}</group>{use_g}"#, case("g")),
+        "Gok",
+    );
+    shows(
+        &format!(r#"{B}{use_g}<group name="g">G{}</group>"#, case("g")),
+        "Gok",
+    );
+    shows(
+        &format!(
+            r#"{B}<group name="g">G{}</group><group name="h">H{}</group>{use_g}"#,
+            case("h"),
+            case("g")
+        ),
+        "Gok",
+    );
+    shows(
+        &format!(
+            r#"<group name="g">G<select><option><group extend="$g"/></option></select></group>{use_g}"#
+        ),
+        "Gok",
+    );
+    // No cycle: the case is the copy's own.
+    shows(
+        &format!(
+            r#"{B}<group name="g">G</group><group name="h" extend="$g">{}</group><group name="i" extend="$h"/>{}"#,
+            case("g"),
+            p(r#"<group copy="$i"/>"#)
+        ),
+        "GGok",
+    );
+}
+
+/// A table in a row, collecting the rows that one is among, holds itself.
+#[test]
+fn a_collect_of_what_holds_it() {
+    shows(
+        r#"<setup><group name="rows"><row><cell>a</cell><tabular><collect componentType="row" from="$rows"/></tabular></row></group></setup>
+           <tabular><collect componentType="row" from="$rows"/></tabular><p name="q">ok</p>"#,
+        "ok",
+    );
+}
+
+/// `$r[2].b` as a target is the iteration's component: what stands at its
+/// place in the document around, a group of one, is not looked into, which
+/// stopped the load or wrote another component.
+#[test]
+fn a_target_in_an_iteration_beside_a_group_of_one() {
+    for (before, after) in [("", ""), ("<group>", "</group>")] {
+        let mut doc = shows(
+            &format!(
+                r#"{before}<p><repeat name="r" for="1 2" valueName="v"><number name="b">3</number><number name="c">4</number></repeat><updateValue name="go" target="$r[2].b" newValue="7"/></p>{after}<p name="q">$r[1].b $r[2].b $r[2].c</p>"#
+            ),
+            "3 3 4",
+        );
+        let go = doc.resolve_path("go").unwrap();
+        assert!(doc.act(go, "updateValue", &[]).dropped.is_empty());
+        assert_eq!(text(&doc, "q"), "3 7 4");
+    }
+}
+
+/// An element boxed after it was planned has no echo of what it writes.
+#[test]
+fn a_box_has_no_echo() {
+    shows(
+        r#"<ion name="m"><moduleAttributes/><feedbackDefinition>[$isResponse]</feedbackDefinition></ion><module copy="$m" isResponse=""/><p name="q">ok</p>"#,
+        "ok",
+    );
+}
+
+/// Categories a list with nothing in it names are none: no count, as an
+/// empty `categories` has.
+#[test]
+fn a_tally_of_no_categories_has_no_counts() {
+    shows(
+        r#"<list name="v"/><p name="q">[<tally name="t" categories="$v">1 2</tally>] $t.numComponents</p>"#,
+        "[] 0",
+    );
+}

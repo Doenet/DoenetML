@@ -1325,6 +1325,7 @@ pub(crate) const fn sequence_only(
         written,
         sequence_lives,
         own_hides: false,
+        named: &[],
     }
 }
 
@@ -1731,7 +1732,8 @@ macro_rules! component {
                 $(, live: $lvlive:ident)?
                 $(, sequences: [$($lvseq:ident),+ $(,)?])?
                 $(, sequence_live: [$($lvslseq:ident : $lvsllive:ident),+ $(,)?])?
-                $(, own_hides: $lvownhides:literal)? $(,)?)?
+                $(, own_hides: $lvownhides:literal)?
+                $(, named: [$($lvnamed:ident),+ $(,)?])? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
                 $(, rendered: $lprendered:literal)?
@@ -1897,6 +1899,7 @@ macro_rules! component {
                     unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
                     written: &[],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
+                    named: &[$($($(stringify!($lvnamed)),+)?)?],
                     sequence_lives: &[
                         $($($((stringify!($lvslseq), stringify!($lvsllive)),)+)?)?
                         $($($((stringify!($qslseq), stringify!($qsllive)),)+)?)?

@@ -509,7 +509,13 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
     let mut names: Vec<&'static str> = t.prop_defs().iter().map(|p| p.name).collect();
     names.extend(t.combined_names());
     if let Some(list) = t.list() {
-        names.extend(list.names.iter().copied());
+        // A list's own entries are no property of it (LISTS-2.3).
+        names.extend(
+            list.names
+                .iter()
+                .copied()
+                .filter(|n| t.named_prop(n).is_some()),
+        );
         names.extend(list.sequences.iter().filter(|s| !list.unnamed.contains(s)));
         names.extend(list.point_sequences.iter().copied());
     }

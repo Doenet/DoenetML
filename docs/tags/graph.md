@@ -1648,13 +1648,6 @@ expectedFailures:
             - "after the load: $g1.width is"
             - "after the load: $g2.width is"
             - "after the load: $g3.width is"
-    cells:
-        ref: "#4078"
-        reason: "$g.width is a number of pixels"
-        fails:
-            - "after the load: $g1.width is"
-            - "after the load: $g2.width is"
-            - "after the load: $g3.width is"
 ```
 
 ```yaml case

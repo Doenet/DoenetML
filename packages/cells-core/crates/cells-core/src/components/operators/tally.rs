@@ -292,7 +292,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             );
         }
     }
-    let counts: Vec<Wire> = if n == 0 {
+    // No operand, or no category (a list that holds nothing): none to count.
+    let counts: Vec<Wire> = if n == 0 || k == 0 {
         (0..k).map(|_| Wire::constant(0.0)).collect()
     } else {
         let mut args = values;
