@@ -3363,7 +3363,7 @@ mod tests {
         // (ADR 0141).
         // `brackets_ignored`: a piece of a list's text that its unbalanced
         // brackets leave unreadable is a blank (LISTS-1.6, #4691).
-        // `child_written_text`: an item of a `<tally>` written as a tag of
+        // `child_written_text`: an item or category of a `<tally>` written as a tag of
         // text alone, for its info (#4180).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
