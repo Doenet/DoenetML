@@ -808,6 +808,9 @@ otherwise.
    count is `$mi.numDimensions`, so a change of the count is a rebuild,
    and its item a math value, `$mi[i]` by the iteration's index. Tested
    by `tests/dynamic_sequences.rs`. Departures, and what is not done:
+   So has one over the pieces of a text (`for="$ti.words"`, `list`,
+   `characters`) and over the values or the indices a choice input has chosen
+   (`for="$ci.selectedValues"`): as many iterations as there are now.
 
    - A list or an operator reading `$mi` as its entries (`<mathList>$mi
      </mathList>`, `<sum>$mi</sum>`, decision 5's projection) is not

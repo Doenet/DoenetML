@@ -238,13 +238,33 @@ impl Outlining<'_> {
                     .flatten()
                     .is_some_and(|ty| crate::compile::stages::plan::is_value_list(ty, false));
             // The coordinates of a point (`$P.xs`): each a math.
-            if indexed_list || rd.names_coordinates(&self.ar, p) {
+            if indexed_list || rd.names_parts(&self.ar, p) {
                 if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
                     let item = crate::compile::stages::plan::item_type(kind);
                     let it = &mut self.outlined_mut(sub).elems[0];
                     it.component_type = item;
                     it.planned_as = item;
                 }
+                continue;
+            }
+            // The words of a text, the values a choice input has chosen
+            // (`$t.words`, `$ci.selectedValues`): each of its kind, or of
+            // the `type` written.
+            if let Some((.., kind)) = rd.counted_entries(&self.ar, t, p) {
+                let kind = (self.dast.attr(node, "type"))
+                    .and_then(|a| self.rd().attr_text(a))
+                    .map_or(kind, |w| match w.trim() {
+                        "number" => EntryKind::Number,
+                        "text" => EntryKind::Text,
+                        "boolean" => EntryKind::Boolean,
+                        _ => EntryKind::Math,
+                    });
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let item = crate::compile::stages::plan::item_type(kind);
+                let it = &mut self.outlined_mut(sub).elems[0];
+                it.component_type = item;
+                it.planned_as = item;
+                self.index_beside_item(sub);
                 continue;
             }
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
@@ -1358,7 +1378,7 @@ impl Outlining<'_> {
         }
         let rd = Reader::new(self.dast, &self.settled);
         // A point's coordinates (`$P.xs`), each a math.
-        if rd.names_coordinates(&self.ar, q) {
+        if rd.names_parts(&self.ar, q) {
             out.push(ItemTy::Value(crate::components::EntryKind::Math));
             return true;
         }

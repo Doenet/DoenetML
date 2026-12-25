@@ -460,6 +460,41 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The entries a value counts that reference `p` of template `t` names
+    /// whole, by a property (`$t.words`, a choice input's
+    /// `$ci.selectedValues`), as a repeat goes over them: the property of
+    /// how many there are, how wide an entry step is, and the kind of an
+    /// entry. None for anything else.
+    pub(in crate::compile) fn counted_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(RefProp, u8, crate::components::EntryKind)> {
+        use crate::components::{EntryKind, PropType};
+        let plan = &ar.refs[p.index()];
+        let rp = plan.prop?;
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        if let Some(name) = self.pieces_count(ar, p) {
+            let count = RefProp::of(rp.of, rp.of.resolve_prop(name)?);
+            return Some((count, EntryIndex::IN_HANDLE, EntryKind::Text));
+        }
+        let seq = self.live_sequence(ar, t, p).filter(|s| s.several)?;
+        let kind = match rp.of.sel_type(rp.sel)? {
+            PropType::ListOf(e) => match PropType::Is(e).value_kind()? {
+                ValueKind::Text => EntryKind::Text,
+                ValueKind::Boolean => EntryKind::Boolean,
+                ValueKind::Number => EntryKind::Number,
+                ValueKind::Math => EntryKind::Math,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some((seq.live, 1, kind))
+    }
+
     /// Has reference `p` of template `t`, read as a value, name the list of
     /// the values chosen where it is a bare one to a choice input that
     /// selects several (choiceInput.select-multiple, #3691), so what takes
@@ -1733,11 +1768,24 @@ impl<'a> SourceReader<'a> {
             [entry] => entry.width == 2,
             _ => false,
         };
-        rp.sel.is_list_parts() && plan.entries.is_empty()
+        // Not another list of parts (a matrix's `matrixSize`).
+        rp.sel.is_list_parts()
+            && plan.entries.is_empty()
+            && rp.of.prop_index("numDimensions").is_some()
             || point
                 && !d.macro_ends_in_index(plan.node)
                 && (d.macro_path(plan.node).last())
                     .is_some_and(|&name| d.strings.get(name).trim() == "xs")
+    }
+
+    /// Whether reference `p` names, as a list, several values of one
+    /// component: a point's coordinates, a matrix's `matrixSize`.
+    pub(in crate::compile) fn names_parts(&self, ar: &Arenas, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.then.is_none()
+            && plan.entries.is_empty()
+            && plan.prop.is_some_and(|rp| rp.sel.is_list_parts())
+            || self.names_coordinates(ar, p)
     }
 
     /// Whether reference `p` of template `t` names, as a list, coordinates

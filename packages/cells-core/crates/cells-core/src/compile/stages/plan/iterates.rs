@@ -1084,7 +1084,7 @@ impl<'a> Planning<'a> {
             .is_some_and(|ty| !ty.lists_points())
             && self.static_entries(t, fp).is_some();
         // So is each coordinate of a point (`$P.xs`, #2989).
-        let coordinates = self.rd.names_coordinates(&self.ar, fp)
+        let coordinates = self.rd.names_parts(&self.ar, fp)
             && (self.static_entries(t, fp).is_some() || self.indexed_dims(t, fp).is_some());
         if one_value
             || indexed_list
@@ -1351,6 +1351,54 @@ impl<'a> Planning<'a> {
                             } else {
                                 Source::absent()
                             }
+                        })
+                        .chain(hidden)
+                        .collect::<Vec<_>>(),
+                )
+            });
+            let hide = self.repeat_hide(t, e);
+            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+                count,
+                numItems: Source::own(prop::repeat_for::Props::PORTS.count),
+                values: repeat_values(),
+                products: repeat_products(),
+                hide,
+            }
+            .into_vec();
+            if let Some(props) = props {
+                self.tables[sub.index()].plans[0].props = props;
+            }
+            return Some(());
+        }
+        // Over the words of a text or the values a choice input has chosen
+        // (`$t.words`, `$ci.selectedValues`): as many as there are now.
+        if let Some((live, width, kind)) = self.rd.counted_entries(&self.ar, t, fp) {
+            crate::compile::read::record_read(&mut self.planned.reads, t, e, fp);
+            let mut counted = base.clone();
+            counted.prop = Some(live);
+            let count = Source::reference(self.ar.push_ref(counted));
+            let props = item.and_then(|it| {
+                let [port] = it.entry_ports()[..] else {
+                    return None;
+                };
+                let index = self.iteration_index(body)?;
+                let mut plan = base.clone();
+                plan.hops += 1;
+                plan.entries.push(EntryIndex {
+                    index: IndexPlan {
+                        terms: vec![IndexTerm::Cell(index, false)],
+                    },
+                    width,
+                });
+                plan.display = RefDisplay::Spelled(format!("{spelled}[i]").into());
+                plan.node = NodeId::NONE;
+                let q = self.ar.push_ref(plan);
+                let (entry, hidden) = self.typed_entry(t, e, it, q, EntriesOf::List(Some(kind)))?;
+                Some(
+                    (0..it.prop_defs().len())
+                        .map(|i| match i == port {
+                            true => entry.clone(),
+                            false => Source::absent(),
                         })
                         .chain(hidden)
                         .collect::<Vec<_>>(),
