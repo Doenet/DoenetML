@@ -5,6 +5,7 @@
 //! is evaluated, sampled as a curve and differentiated as a `<function>` is.
 
 use crate::compile::api::*;
+use crate::compile::ir::{Leaf, expr::tuple_entries};
 use crate::components::define::*;
 use crate::components::values::curve::{self, FunctionParts, function_curve, referenced_function};
 use crate::error::{Error, Result};
@@ -101,6 +102,11 @@ component! {
         variable: Entries,
         variables: Entries,
         domain: Math,
+        // The math in it is of one input and one output, and symbolic:
+        // taken where they say so, else refused.
+        numInputs: Value,
+        numOutputs: Value,
+        symbolic: LiteralFlag,
         // How a formula is shown, which holds no value: read back.
         simplify: Text,
         expand: Bool(false),
@@ -139,10 +145,45 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &SymKind) -> Result<ElemWiring> {
             if attrs.domain.is_some() {
                 refuse(ctx, "domain");
             }
+            // Nor how many inputs and outputs it has, or its symbolic.
+            for (name, is_written) in [
+                ("numInputs", attrs.numInputs.is_some()),
+                ("numOutputs", attrs.numOutputs.is_some()),
+                ("symbolic", attrs.symbolic.is_some()),
+            ] {
+                if is_written {
+                    refuse(ctx, name);
+                }
+            }
             (wiring.hidden(f), parts, described)
         }
         None => {
             let id = ctx.sym_math(&nodes, &mt)?;
+            let one = |n: &Option<Source>| {
+                matches!(
+                    n,
+                    None | Some(Source::Leaf(Leaf::Given(1.0, _) | Leaf::Const(1.0)))
+                )
+            };
+            let outputs = tuple_entries(mt.tokens()).map_or(1, |entries| entries.len());
+            for (what, holds) in [
+                ("numInputs", one(&attrs.numInputs)),
+                (
+                    "numOutputs",
+                    attrs.numOutputs.is_none() || (outputs == 1 && one(&attrs.numOutputs)),
+                ),
+                (
+                    "symbolic",
+                    matches!(attrs.symbolic, None | Some(Some(true))),
+                ),
+            ] {
+                if !holds {
+                    ctx.error_not_boxing(&Error::Unsupported(format!(
+                        "<{} {what}> other than of the math in it, symbolic, of one input and one output: write that math in a <function {what}> in it",
+                        component_type.tag()
+                    )));
+                }
+            }
             // Of one variable alone.
             if written.len() > 1 {
                 refuse(ctx, name);

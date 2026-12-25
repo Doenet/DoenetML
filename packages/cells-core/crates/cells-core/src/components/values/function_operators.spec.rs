@@ -168,4 +168,18 @@ spec! {
                     "cells-unsupported-attribute"]
         expect { "o.value" = "1 NaN [0, 1] s" }
     }
+
+    case "one input, one output and symbolic are taken, and any other is refused" {
+        doenet r#"<clampFunction name="a" upperValue="5" numInputs="1" numOutputs="1" symbolic>2x</clampFunction>
+                  <clampFunction name="b" upperValue="5" numInputs="2" numOutputs="2" symbolic="false">2x</clampFunction>
+                  <number name="n">$$a(2)</number>"#;
+        expect { "n.value" = 4.0 }
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
+    case "one describes its style as a function does" {
+        doenet r#"<clampFunction name="a" lineStyle="dashed">2x</clampFunction>
+                  <text name="t">$a.styleDescriptionWithNoun</text>"#;
+        expect { "t.value" = "thick dashed blue function" }
+    }
 }
