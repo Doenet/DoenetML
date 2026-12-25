@@ -237,12 +237,6 @@ expect:
               level: info,
               marks: <tally categories="1 2"><number>1</number><number>x</number><number>2</number></tally>,
           }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "no info"
-        fails:
-            - 'after the load: no info at "<tally categories=\"1 2\"><number>1</number><number>x</number><number>2</number></tally>"'
 ```
 
 ```yaml case
