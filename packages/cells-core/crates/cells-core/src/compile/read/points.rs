@@ -1525,7 +1525,7 @@ impl<'a> SourceReader<'a> {
         };
         if let Some(rp) = plan.prop {
             // A function's `maxima` is one math, a list of points.
-            return crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+            return rp.is_points_as_math()
                 || matches!(
                     self.ref_type(ar, t, p),
                     Typed::Is(crate::components::PropType::ListOf(ty)) if !of_points(ty)
@@ -1554,10 +1554,7 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         self.names_math_list(ar, t, p)
             && match ar.refs[p.index()].prop {
-                Some(rp) => {
-                    crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
-                        && self.static_target(ar, t, p).is_some()
-                }
+                Some(rp) => rp.is_points_as_math() && self.static_target(ar, t, p).is_some(),
                 None => self
                     .static_target(ar, t, p)
                     .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
@@ -1654,7 +1651,7 @@ impl<'a> SourceReader<'a> {
             let rp = ar.refs[p.index()].prop?;
             let points = ar.refs[p.index()].entries.is_empty()
                 && ar.refs[p.index()].then.is_none()
-                && crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel));
+                && rp.is_points_as_math();
             if !points {
                 return None;
             }
