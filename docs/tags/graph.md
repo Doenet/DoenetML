@@ -2820,12 +2820,6 @@ steps:
       expect:
           renders:
               free: { anchor: [-1, -2] }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves the text with draggable=false and the number with fixLocation, and fixed and fixLocation aren't sent"
-        fails:
-            - "after step 1 (drag): renders a: anchor"
 ```
 
 ```yaml case
@@ -2975,14 +2969,6 @@ steps:
               m: { movable: true }
               e: { movable: true }
               d: { movable: true }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "a value's drag (moveMath) is not refused when its draggable, given by an input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - "after step 9 (drag): renders m: anchor"
-            - "after step 10 (drag): renders e: anchor"
-            - "after step 11 (drag): renders d: anchor"
 ```
 
 ```yaml case
@@ -3101,14 +3087,6 @@ steps:
     - { do: setBoolean, name: bdfl, value: false, expect: { showsOf: [{ name: p, shows: "true false true true false true true false false" }], renders: { d: { movable: true } } } }
     - { do: setBoolean, name: bdf, value: true, expect: { showsOf: [{ name: p, shows: "true false true true false true true false true" }], renders: { d: { movable: false } } } }
     - { do: drag, name: d, to: [9, 9], expect: { renders: { d: { anchor: [-5, -6] } } } }
-expectedFailures:
-    cells:
-        ref: "#4414, #4237"
-        reason: "a value's drag (moveMath) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - 'after step 2 (drag): renders m: anchor'
-            - 'after step 12 (drag): renders e: anchor'
-            - 'after step 22 (drag): renders d: anchor'
 ```
 
 ```yaml case
@@ -3333,13 +3311,6 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
-        fails:
-            - 'after step 9 (drag): renders item1: anchor'
-            - 'after step 10 (drag): renders item2: anchor'
 ```
 
 ```yaml case
@@ -3393,13 +3364,6 @@ steps:
     - { do: drag, name: item1, to: [2, 2], expect: { showsOf: [ { name: a1, shows: "[(5, 6)]" } ], renders: { item1: { anchor: [5, 6] } } } }
     - { do: setBoolean, name: fl2, value: false, expect: { showsOf: [ { name: fl2, shows: "[true]" } ], renders: { item2: { movable: false } } } }
     - { do: drag, name: item2, to: [3, 3], expect: { renders: { item2: { anchor: [-8, -7] } } } }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
-        fails:
-            - 'after step 9 (drag): renders item1: anchor'
-            - 'after step 10 (drag): renders item2: anchor'
 ```
 
 ```yaml case
@@ -3464,12 +3428,6 @@ steps:
       expect:
           renders:
               ti: { positionFromAnchor: top }
-expectedFailures:
-    cells:
-        ref: "#4237, #4253"
-        reason: "a drag moves a boolean input held by draggable=\"false\" (#4237), and positionFromAnchor from an input is read as unwritten (#4253)"
-        fails:
-            - "after step 3 (drag): renders bi: anchor is"
 ```
 
 ```yaml case
@@ -3838,14 +3796,6 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2985, #4153"
-        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
-        fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4058,14 +4008,6 @@ steps:
       value: false
       expect:
           references: [{ ref: $u.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#2985, #4153"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
-        fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case

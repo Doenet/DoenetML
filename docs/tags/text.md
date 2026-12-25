@@ -476,12 +476,6 @@ steps:
       expect:
           renders:
               u: { anchor: [5, 6] }
-expectedFailures:
-    cells:
-        ref: "#3579, #4237"
-        reason: "a text's drag (moveText) is not refused when its draggable, given by a bound input, is false: the adapter's anchor move doesn't ask is_drag_refused (prototype team)"
-        fails:
-            - 'renders u: anchor'
 ```
 
 ## Changes
