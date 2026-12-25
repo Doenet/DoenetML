@@ -135,7 +135,13 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The values written in it (slider.items), in order, and where it is
     // among them, from 0 (where among its steps, for a slider of `from`,
     // `to` and `step`, which has none).
-    let items = super::matching::sequence(r, c, "items");
+    // Of a range, its values are the renderer's own, from its from, to and
+    // step, and no cells of a pruned load.
+    let items = if r.doc.component_type(c).item_child().is_some() {
+        super::matching::sequence(r, c, "items")
+    } else {
+        Vec::new()
+    };
     let doc = r.doc;
     let items: serde_json::Value = if texts {
         items

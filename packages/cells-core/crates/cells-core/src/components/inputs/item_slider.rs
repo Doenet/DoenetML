@@ -109,6 +109,26 @@ impl ComponentType {
         }
     }
 
+    /// Whether the named sequence of an element of this type is the values
+    /// it takes, as many as are written: a slider's `items`.
+    pub(crate) fn item_values(self) -> bool {
+        self == ComponentType::Slider || self.item_child().is_some()
+    }
+
+    /// How many entries property `prop` of an element of this type has by
+    /// what its attributes are `written` as: `Some(None)` where they give
+    /// it none to list, the `items` of a slider whose range isn't written
+    /// as numbers, whose values come and go; `None` for a property no
+    /// attribute decides.
+    pub(crate) fn entries_as_written(
+        self,
+        prop: &str,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<Option<usize>> {
+        (self == ComponentType::Slider && self.canonical_prop(prop) == "items")
+            .then(|| super::slider::range_items(written).map(|items| items.len()))
+    }
+
     /// What a slider of this type takes, as its renderer reads its
     /// `type`: `text` for a slider of texts, else `number`.
     pub(crate) fn slider_kind(self) -> &'static str {

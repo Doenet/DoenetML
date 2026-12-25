@@ -1300,6 +1300,17 @@ impl<'a> Planning<'a> {
         {
             return Splice::Entries(n);
         }
+        // As many as its attributes say (a slider's `items`, of the range
+        // written).
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && let PropSel::At(PropAt::Sequence(i)) = rp.sel
+            && let Some(name) = ty.list().and_then(|l| l.sequences.get(i))
+            && let Some(Some(n)) = self.rd.entries_as_written(&self.ar, rt, x, name)
+        {
+            return Splice::Entries(n);
+        }
         // A slider's `items`, one per number written in it (slider.items).
         if let Some(rp) = plan.prop
             && rp.of == ty

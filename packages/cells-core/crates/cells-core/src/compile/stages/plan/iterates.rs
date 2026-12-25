@@ -1111,9 +1111,21 @@ impl<'a> Planning<'a> {
         // So is each coordinate of a point (`$P.xs`, #2989).
         let coordinates = self.rd.names_parts(&self.ar, fp)
             && (self.static_entries(t, fp).is_some() || self.indexed_dims(t, fp).is_some());
+        // So is each of a named sequence of as many values as are written
+        // (a slider's `items`).
+        let (rp, whole) = {
+            let plan = &self.ar.refs[fp.index()];
+            (plan.prop, plan.entries.is_empty())
+        };
+        let sequence = whole
+            && rp.is_some_and(|rp| {
+                rp.of.item_values() && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            })
+            && self.static_entries(t, fp).is_some();
         if one_value
             || indexed_list
             || coordinates
+            || sequence
             || self.rd.record_responses(&self.ar, t, fp).is_some()
         {
             self.rd.dast.attr(el, "type");
