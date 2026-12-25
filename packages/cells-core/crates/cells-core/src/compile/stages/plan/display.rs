@@ -338,8 +338,14 @@ impl Planning<'_> {
             let source = match self.rd.attr_text(a) {
                 // A literal `hide` the source names in a reference: where
                 // it starts, which a request may change (ATTRIBUTES-2.3).
+                // An extend made whole from its referent has no value of its
+                // own for it to start: a constant, as its flags are (#4557).
                 Some(text) if def.name == "hide" && self.hide_named => {
-                    Source::given(literal_setting(def.name, &text))
+                    let on = literal_setting(def.name, &text);
+                    match self.tables[t.index()].plans[e.index()].list {
+                        ListLen::AsReferent => Source::constant(on),
+                        _ => Source::given(on),
+                    }
                 }
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the

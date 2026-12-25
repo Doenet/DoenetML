@@ -81,6 +81,18 @@ fn a_copy_of_a_fixed_source_is_fixed_in_a_copied_group() {
     }
 }
 
+/// The `hide` an extend writes is its own, where a reference names it too.
+#[test]
+fn the_hide_an_extend_writes_beats_its_sources() {
+    for tag in ["math", "text", "number"] {
+        let got = before_after(&format!(
+            r#"<booleanInput name="b"/><p><{tag} name="A" hide="$b">1</{tag}></p>
+<p><{tag} extend="$A" name="Z" hide="false"/><{tag} extend="$A" name="Y" hide/></p><p name="q">$Z.hide $Z.hidden $Y.hide $Y.hidden</p>"#
+        ));
+        assert_eq!(got, ["false false true true"; 2], "{tag}");
+    }
+}
+
 /// A select has the `disabled` it gives what it picks.
 #[test]
 fn a_selects_disabled_is_its_own() {
