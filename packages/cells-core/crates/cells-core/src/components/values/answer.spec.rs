@@ -969,6 +969,21 @@ spec! {
         expect { "a.creditAchieved" = 0 }
     }
 
+    // A blank before the first submission, a text after (#4487).
+    case "a text response compares as a text" {
+        doenet r#"<answer name="a"><textInput name="ti"/><award>hello</award></answer>
+                  <boolean name="none">$a.submittedResponse = <text/></boolean>
+                  <boolean name="hi">$a = hi and $a.currentResponse = <text>hi</text></boolean>"#;
+        diagnostics []
+        expect { "none.value" = 0, "hi.value" = 0 }
+        act("a", "submitAnswer")
+        expect { "none.value" = 1 }
+        request { "ti.value" = "hi" }
+        expect { "hi.value" = 0 }
+        act("a", "submitAnswer")
+        expect { "none.value" = 0, "hi.value" = 1 }
+    }
+
     // How math is read is decided at load (TYPES-2.5, #2990, #3749).
     case "a reading setting by a reference is an error, and the answer is made without it" {
         doenet r#"<booleanInput name="f"/>

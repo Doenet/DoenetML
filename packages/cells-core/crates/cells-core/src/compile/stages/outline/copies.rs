@@ -1924,7 +1924,17 @@ impl Outlining<'_> {
         self.ar.whole_grid = false;
         self.ar.whole_select = false;
         self.ar.case_copy = false;
-        let p = p?;
+        let mut p = p?;
+        // A value made from a group holding one reference is made from what
+        // that names (LISTS-2.4, #3714).
+        let own = self.outlined(t).elems[e.index()].component_type;
+        if !own.container() && own.choice_prop().is_none() {
+            p = Reader::new(self.dast, &self.settled).through_groups_of_a_ref(
+                &mut self.ar,
+                t,
+                p,
+            )?;
+        }
         // A `<list>` of a repeat, written as nothing but `extend="$r"` or
         // `copy="$r"`: the repeat's values, the reference its content,
         // as `<list>$r</list>` reads it (names.md, #3015).

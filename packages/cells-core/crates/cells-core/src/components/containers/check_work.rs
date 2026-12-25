@@ -277,17 +277,18 @@ impl Aggregating {
         flag: Port,
         weight: Option<Source>,
     ) -> (Wire, Wire) {
-        let weight = weight.map(|w| wiring.held_weight(w));
-        match (self, weight) {
-            (Aggregating::Fixed(false), _) => (Wire::constant(0.0), Wire::constant(0.0)),
-            (Aggregating::Fixed(true), weight) => (
-                Wire::constant(1.0),
-                weight.map_or(Wire::constant(1.0), Wire::from),
-            ),
-            (Aggregating::While(on), None) => (on.into(), Wire::own(flag)),
-            (Aggregating::While(on), Some(weight)) => {
+        // Written or not, a value an action may set.
+        let weight = wiring.held_weight(weight.unwrap_or(Source::given(1.0)));
+        match self {
+            Aggregating::Fixed(false) => (Wire::constant(0.0), Wire::constant(0.0)),
+            Aggregating::Fixed(true) => (Wire::constant(1.0), weight.into()),
+            Aggregating::While(on) => {
+                // The weight while on, else 0: what sets it leaves the flag.
+                let off = wiring.hidden(Source::constant(2.0));
+                let pick = wiring.hidden(Source::computed(OpSpec::Sub, vec![off, flag]));
                 let weight = wiring.hidden(weight);
-                let carried = Source::computed(OpSpec::Mul, vec![flag, weight]);
+                let none = wiring.hidden(Source::constant(0.0));
+                let carried = Source::vector(VecOp::Choose { n: 2 }, vec![pick, weight, none]);
                 (on.into(), carried.into())
             }
         }

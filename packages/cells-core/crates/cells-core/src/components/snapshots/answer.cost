@@ -60,6 +60,7 @@ a videoWatched answer has the fraction of the video watched for credit: cells 86
 content of another type than the input gets one warning: cells 51 · essential 16 · constant 19 · instrs 14 · components 10
 a response of an input in a case is read through the conditional: cells 84 · essential 22 · constant 22 · instrs 39 · components 13
 a credit that names a written blank is a warning at it: cells 68 · essential 15 · constant 31 · instrs 20 · components 10
+a text response compares as a text: cells 49 · essential 11 · constant 19 · instrs 18 · components 8
 a reading setting by a reference is an error, and the answer is made without it: cells 104 · essential 39 · constant 25 · instrs 38 · components 10
 a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 numAwardsCredited given by a reference, read at the submission: cells 68 · essential 20 · constant 20 · instrs 27 · components 9

@@ -1588,6 +1588,9 @@ pub struct Flags {
     /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
     /// whose brackets splice that list (#4315).
     pub value_is_list: bool,
+    /// It compares in any order, as a list written `unordered` does,
+    /// whatever is written (a `<convertSetToList>`, convertSetToList.unordered).
+    pub compares_unordered: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).

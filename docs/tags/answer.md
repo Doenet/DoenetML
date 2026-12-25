@@ -4556,6 +4556,13 @@ expectedFailures:
         fails:
             - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
+    cells:
+        ref: "#2990"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
+        fails:
+            - "after the load: shows"
+            - "after step 6 (submit): shows"
+            - "after step 13 (submit): shows"
 ```
 
 ```yaml case
@@ -4607,6 +4614,13 @@ expectedFailures:
         fails:
             - 'no error at "parseScientificNotation=\"$sci\"'
             - 'no error at "splitSymbols=\"$split\"'
+            - "after step 6 (submit): shows"
+            - "after step 12 (submit): shows"
+    cells:
+        ref: "#3749"
+        reason: "the case shows no error box, where DIAGNOSTICS-1.2 has one follow a tag whose attribute is in error"
+        fails:
+            - "after the load: shows"
             - "after step 6 (submit): shows"
             - "after step 12 (submit): shows"
 ```
