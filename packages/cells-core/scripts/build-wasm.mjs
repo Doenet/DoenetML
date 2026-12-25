@@ -12,13 +12,15 @@
  * instance for the life of the worker. wasm-pack passes no options to
  * wasm-bindgen, and the flag changes only the glue (the wasm it writes is the
  * same byte for byte), so only `cells_wasm.js` and `cells_wasm.d.ts` are
- * replaced and wasm-pack's optimized wasm stays.
+ * replaced and wasm-pack's optimized wasm stays, but for its data, whose
+ * segments are joined to make the download smaller (`join-wasm-data.mjs`).
  */
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { joinWasmData } from "./join-wasm-data.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_NAME = "cells_wasm";
@@ -118,6 +120,10 @@ function build(outDir, features, { dev = false } = {}) {
             ? ["--", "--features", features.join(",")]
             : []),
     ]);
+    if (!dev) {
+        const wasm = path.join(root, outDir, `${OUT_NAME}_bg.wasm`);
+        fs.writeFileSync(wasm, joinWasmData(fs.readFileSync(wasm)));
+    }
     // Looked for after wasm-pack has run: on a fresh machine it downloads
     // this wasm-bindgen into its cache the first time.
     const wasmBindgen = findWasmBindgen(lockedVersion());
