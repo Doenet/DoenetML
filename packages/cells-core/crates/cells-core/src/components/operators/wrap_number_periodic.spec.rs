@@ -13,17 +13,22 @@ spec! {
         expect { "a.value" = 0.25, "b.value" = 0.75, "c.value" = 0.5 }
     }
 
-    case "between bounds of its own (either order), and math over a reference" {
+    case "between bounds of its own, and math over a reference" {
         doenet r#"<number name="n">4</number>
                   <wrapNumberPeriodic name="a" lowerValue="10" upperValue="40">55.5</wrapNumberPeriodic>
                   <wrapNumberPeriodic name="b" lowerValue="10" upperValue="40">12</wrapNumberPeriodic>
-                  <wrapNumberPeriodic name="c" lowerValue="10" upperValue="40">-12$n</wrapNumberPeriodic>
-                  <wrapNumberPeriodic name="d" lowerValue="40" upperValue="10">55.5</wrapNumberPeriodic>
-                  <wrapNumberPeriodic name="e" lowerValue="5" upperValue="5">55.5</wrapNumberPeriodic>"#;
+                  <wrapNumberPeriodic name="c" lowerValue="10" upperValue="40">-12$n</wrapNumberPeriodic>"#;
         expect {
-            "a.value" = 25.5, "b.value" = 12, "c.value" = 12, "d.value" = 25.5, "e.value" = 5,
+            "a.value" = 25.5, "b.value" = 12, "c.value" = 12,
             "a.lowerValue" = 10, "a.upperValue" = 40,
         }
+    }
+
+    // wrapNumberPeriodic.impossible (#4751).
+    case "a lower bound not below the upper one, written or by default, is an error" {
+        doenet r#"<wrapNumberPeriodic lowerValue="40" upperValue="10">55.5</wrapNumberPeriodic>
+                  <wrapNumberPeriodic lowerValue="1">55.5</wrapNumberPeriodic>"#;
+        diagnostics ["cells-wrap-empty-range", "cells-wrap-empty-range"]
     }
 
     case "a request writes the asked value wrapped" {

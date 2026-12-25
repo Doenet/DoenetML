@@ -242,7 +242,27 @@ impl<'c> Stamp<'c> {
         let m = self.ref_children[&(t, id)];
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
-        let through_iteration = matches!(at, At::Iter(_));
+        // A tag made from another type can lack ports its own type has: it
+        // is refused here, before they are read.
+        if let At::Comp(Comp::Elem(rt, re)) = at {
+            let row = self.c.plans.templates[rt.index()].row(re);
+            let ports = self.g.n_ports[rt.index()][re.index()] as usize;
+            if self.n_public(Comp::Elem(rt, re)) > ports
+                && let Some(q) = self.c.plans.templates[rt.index()].plan(re).extend
+            {
+                let context = std::mem::replace(&mut self.context, row.node);
+                let made = self.extend_referent(q, rt, re);
+                self.context = context;
+                if made.is_none() && self.failure.is_some() {
+                    return;
+                }
+            }
+        }
+        let through_iteration = match &at {
+            At::Iter(_) => true,
+            At::Chosen { items, .. } => items.iter().any(|i| matches!(i, At::Iter(_))),
+            _ => false,
+        };
         // What stands for a choice's pick is hidden with the choice.
         if let At::Comp(Comp::Made(w)) = at
             && matches!(self.g.made[w as usize].kind, MadeKind::StandIn { .. })

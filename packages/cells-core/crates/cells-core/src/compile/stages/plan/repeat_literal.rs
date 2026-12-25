@@ -12,6 +12,10 @@ use crate::compile::read::SourceReader;
 use crate::compile::*;
 use crate::components::EntryKind;
 
+/// The most values written in a `for`: each iteration chooses its own among
+/// them with one operator.
+const MOST_VALUES: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
+
 /// The kind of value a `<repeat>` whose `for` is a literal list iterates
 /// over: by its pieces' tag, else its `type` (math by default, as the
 /// normalizer reads it); None when `for` is one reference (`$l`) or
@@ -321,10 +325,9 @@ impl Planning<'_> {
     ) -> Result<()> {
         let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
-        if n > crate::limits::MAX_VEC_IN - 1 {
+        if n > MOST_VALUES {
             return Err(Error::Unsupported(format!(
-                "<repeat for> of more than {} values",
-                crate::limits::MAX_VEC_IN - 1
+                "<repeat for> of more than {MOST_VALUES} values",
             )));
         }
         // What follows such a list is counted on from its length, which is
@@ -562,7 +565,7 @@ impl Planning<'_> {
             };
             // A count rounded up ends at `to` (CHOICES-2.5).
             let last = crate::program::sequence_last(given, (from, step, n));
-            (0..n.max(0.0).min(crate::limits::MAX_VEC_IN as f64) as usize)
+            (0..n.max(0.0).min((MOST_VALUES + 1) as f64) as usize)
                 .map(|k| match last {
                     Some(last) if (k + 1) as f64 == n => last,
                     _ => from + k as f64 * step,
@@ -603,10 +606,9 @@ impl Planning<'_> {
     ) -> Result<()> {
         let own_type = self.rd.own_row(t, e).component_type;
         let n = pieces.len();
-        if n > crate::limits::MAX_VEC_IN - 1 {
+        if n > MOST_VALUES {
             return Err(Error::Unsupported(format!(
-                "<repeat for> of more than {} values",
-                crate::limits::MAX_VEC_IN - 1
+                "<repeat for> of more than {MOST_VALUES} values",
             )));
         }
         let mut wiring = ElemWiring::of(own_type);

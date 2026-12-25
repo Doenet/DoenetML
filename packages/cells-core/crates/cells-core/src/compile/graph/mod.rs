@@ -2008,7 +2008,7 @@ impl<'c> Stamp<'c> {
                     {
                         self.blank_source(*id, *post, t, None)
                     } else if !self.is_symbolic(Comp::Elem(t, e))
-                        && let Some(form) = self.referent_form(*id, t)
+                        && let Some(form) = self.referent_form(*id, *post, t)
                     {
                         Def::Alias(match *post {
                             Post::None => form,
