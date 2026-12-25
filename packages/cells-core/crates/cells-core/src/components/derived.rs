@@ -70,6 +70,10 @@ pub(crate) struct Echo {
     /// Whether the attribute it names is written (`expandSpecified` of
     /// `expand`): `true` where it is, else the default, `false`.
     pub(crate) specified: Option<&'static str>,
+    /// What the renderer alone draws by (`placeHolder`): the current core
+    /// has no property of the name, or the type reads one of its own, so
+    /// no reference reads the echo.
+    pub(crate) drawn: bool,
 }
 
 impl Echo {
@@ -205,6 +209,18 @@ pub(crate) const TEXT_PIECED: &[ComponentType] = &[
     ComponentType::IntComma,
 ];
 
+/// What has a depth a `level` may set.
+const LEVELED: &[ComponentType] = &[
+    ComponentType::Ol,
+    ComponentType::List,
+    ComponentType::Section,
+    ComponentType::Aside,
+    ComponentType::Proof,
+];
+
+/// The lists of items a renderer marks.
+const LISTS: &[ComponentType] = &[ComponentType::Ol, ComponentType::List];
+
 /// What gives feedbacks (`$ans.feedbacks`, #2991, #2993).
 pub(crate) const FEEDBACK_GIVERS: &[ComponentType] = &[
     ComponentType::Answer,
@@ -247,6 +263,7 @@ const fn echo(of: &'static [ComponentType], name: &'static str, default: &'stati
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     }
@@ -304,6 +321,14 @@ const fn echo_specified(
     row
 }
 
+/// The row of what the renderer of `of` alone draws by ([`Echo::drawn`]).
+const fn drawn(mut row: Derived) -> Derived {
+    if let Some(echo) = row.echo.as_mut() {
+        echo.drawn = true;
+    }
+    row
+}
+
 /// The row of a keyword echo of `of` named `name`.
 const fn echo_choice(
     of: &'static [ComponentType],
@@ -321,6 +346,7 @@ const fn echo_choice(
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     }
@@ -1691,6 +1717,30 @@ pub(crate) const DERIVED: &[Derived] = &[
     echo(&[ComponentType::CobwebPolyline], "allowRotation", "true"),
     echo(&[ComponentType::CobwebPolyline], "allowTranslation", "true"),
     echo(&[ComponentType::CobwebPolyline], "allowReflection", "true"),
+    drawn(echo(&[ComponentType::ChoiceInput], "placeHolder", "")),
+    drawn(echo(LISTS, "marker", "")),
+    drawn(echo(LEVELED, "level", "0")),
+    drawn(echo(&[ComponentType::Ref], "createButton", "false")),
+    drawn(echo(&[ComponentType::Cascade], "boxAll", "false")),
+    drawn(echo(
+        &[ComponentType::Figure],
+        "suppressFigureNameInCaption",
+        "false",
+    )),
+    drawn(echo(
+        &[ComponentType::Table],
+        "suppressTableNameInTitle",
+        "false",
+    )),
+    drawn(echo(&[ComponentType::Spreadsheet], "hiddenRows", "")),
+    drawn(echo(&[ComponentType::Spreadsheet], "hiddenColumns", "")),
+    drawn(echo(
+        &[ComponentType::PaginatorControls],
+        "previousLabel",
+        "",
+    )),
+    drawn(echo(&[ComponentType::PaginatorControls], "nextLabel", "")),
+    drawn(echo(&[ComponentType::PaginatorControls], "pageLabel", "")),
     echo(FOLDS, "forceSymbolic", "false"),
     echo(FOLDS, "forceNumeric", "false"),
     echo(
@@ -1764,6 +1814,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             integer: false,
             words: false,
             specified: None,
+            drawn: false,
         }),
         up: None,
     },
@@ -2034,7 +2085,11 @@ pub(crate) fn derived_boolean(ty: ComponentType, name: &str) -> bool {
 
 /// The echo of `ty` named `name`, if it has one.
 pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
-    echoes_of(ty).find(|(_, d)| d.name == name)?.1.echo
+    echoes_of(ty)
+        .find(|(_, d)| d.name == name)?
+        .1
+        .echo
+        .filter(|echo| !echo.drawn)
 }
 
 impl ComponentType {
@@ -2043,6 +2098,7 @@ impl ComponentType {
         let (op, d) = DERIVED
             .iter()
             .enumerate()
+            .filter(|(_, d)| !d.echo.is_some_and(|echo| echo.drawn))
             .find(|(_, d)| d.of.contains(&self) && d.name == name)
             .or_else(|| {
                 DERIVED

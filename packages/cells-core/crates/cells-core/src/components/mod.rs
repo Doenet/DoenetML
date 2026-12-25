@@ -3368,6 +3368,8 @@ mod tests {
         // `known_text`: a run of letters or maths takes its parameters from
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
+        // `text_of_nodes`: a paginator's button says what a reference in its
+        // label gives (ADR 0124, decision 8).
         // `panel_count`: a side by side's panels, text's among them (#4359).
         // `no_number_written`: a sampler's parameter that is no number
         // (#3938).

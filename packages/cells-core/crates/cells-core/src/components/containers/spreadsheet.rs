@@ -330,17 +330,22 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Wire::computed(super::section::join_with(2, Sep::Empty), vec![px, unit])
     };
     // A list written as numbers, read back as the list of them; one
-    // written with a reference, not made.
-    let mut hidden = |name: &str| {
+    // written with a reference is the renderer's alone.
+    let mut hidden = |name: &str| -> Result<Wire> {
         if !ctx.reads_prop(name) {
-            return Wire::absent();
+            return Ok(Wire::absent());
         }
         let referenced = ctx
             .written_attr_nodes(name)
             .is_some_and(|nodes| !nodes.is_empty());
         let text = match ctx.written_attr_text(name) {
             Some(text) => text,
-            None if referenced => return Wire::absent(),
+            None if referenced && !crate::compile::name_in_path(name) => return Ok(Wire::absent()),
+            None if referenced => {
+                return Err(crate::Error::Unsupported(format!(
+                    "<spreadsheet {name}> written with a reference, read back"
+                )));
+            }
             None => String::new(),
         };
         let numbers: Option<Vec<f64>> = text
@@ -349,7 +354,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .map(|t| t.parse::<f64>().ok())
             .collect();
         let Some(numbers) = numbers else {
-            return Wire::absent();
+            return Ok(Wire::absent());
         };
         let mut args = Vec::new();
         for v in numbers {
@@ -357,9 +362,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             args.push(wiring.hidden(Source::constant(NO_VALUE)));
             args.push(wiring.hidden(Source::constant(v)));
         }
-        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args)
+        Ok(Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args))
     };
-    let (hidden_rows, hidden_columns) = (hidden("hiddenRows"), hidden("hiddenColumns"));
+    let (hidden_rows, hidden_columns) = (hidden("hiddenRows")?, hidden("hiddenColumns")?);
     wiring.set_planned(Planned {
         hiddenRows: hidden_rows,
         hiddenColumns: hidden_columns,

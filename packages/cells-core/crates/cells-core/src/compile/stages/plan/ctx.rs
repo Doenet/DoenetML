@@ -167,6 +167,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Plain)
     }
 
+    /// The text an attribute's `nodes` write, text and references
+    /// together, a number as it shows: a hidden port of `wiring`.
+    pub(crate) fn text_of_nodes(
+        &mut self,
+        wiring: &mut ElemWiring,
+        nodes: &[NodeId],
+    ) -> Result<Port> {
+        let (t, e) = (self.t, self.e);
+        let scope = self.p.rd.own_row(t, e).name_scope;
+        self.p.plan_text_of(t, e, scope, wiring, nodes, true)
+    }
+
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
