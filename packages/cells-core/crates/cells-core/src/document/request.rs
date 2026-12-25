@@ -710,24 +710,37 @@ impl Document {
     }
 
     /// Whether a write of `inv` gives a number a math that is no number:
-    /// the value of a type with a value and no expression (a `<number>`, an
-    /// `<integer>`, a `<slider>`), or a number leaf that is no math's value (ADR 0139, amended).
+    /// the own value of a type with a value and no expression (a
+    /// `<number>`, an `<integer>`, a `<slider>`), or a number leaf that is
+    /// no math's value (ADR 0139, amended). A `<number>` that shows a
+    /// math's value or a coordinate shares its cell and doesn't own it.
     fn writes_math_to_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
         let symbolic = |v: f64| crate::program::symbolic_handle(v).is_some();
-        if inv.writes.iter().any(|&(_, v)| symbolic(v)) {
-            let maths = self.math_value_cells();
-            let numbers: crate::fx::HashSet<CellIdx> = self.value_cells(|ty| {
-                (ty.prop_index("expr").is_none())
-                    .then(|| ty.prop_index("value"))
-                    .flatten()
-            });
-            return inv.writes.iter().any(|(cell, v)| {
-                symbolic(*v)
-                    && (numbers.contains(cell)
-                        || (inv.symbolic_leaves.contains(cell) && !maths.contains(cell)))
-            });
+        if !inv.writes.iter().any(|&(_, v)| symbolic(v)) {
+            return false;
         }
-        false
+        let maths = self.math_value_cells();
+        let numbers = self.value_cells(Self::number_value);
+        inv.writes.iter().any(|(cell, v)| {
+            symbolic(*v)
+                && (numbers.contains(cell) && self.owned_by_a_number(*cell)
+                    || inv.symbolic_leaves.contains(cell) && !maths.contains(cell))
+        })
+    }
+
+    /// The value prop of a type with a value and no expression.
+    fn number_value(ty: crate::components::ComponentType) -> Option<usize> {
+        (ty.prop_index("expr").is_none())
+            .then(|| ty.prop_index("value"))
+            .flatten()
+    }
+
+    /// Whether the element whose state essential cell `cell` is, not one
+    /// that shares it, is of a type with a value and no expression.
+    fn owned_by_a_number(&self, cell: CellIdx) -> bool {
+        (cell.index().checked_sub(self.essentials().start))
+            .and_then(|k| self.built.structure.essential_keys.get(k))
+            .is_some_and(|&(key, _)| Self::number_value(self.loaded.keys.key_type(key)).is_some())
     }
 
     /// The cell of the prop `of` gives for a component's type, of every

@@ -1966,8 +1966,9 @@ impl<'c> Stamp<'c> {
                     let k = self.constant(f64::from(j) + 1.0);
                     let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
                     self.label(s, expr, &label);
-                    // A coordinate is a number.
-                    return (self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![s]), None);
+                    // Its number, or the symbol that shows it, as the build
+                    // reads it.
+                    return (self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![s]), None);
                 }
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first, as the build reads it.
