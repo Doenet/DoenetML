@@ -354,13 +354,7 @@ pub(crate) fn first_variable(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) -> Result
 fn num_inputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, written: usize) -> Result<usize> {
     let given = match attrs.numInputs.clone()? {
         n if n.is_nan() => None,
-        n => super::whole_count(
-            ctx,
-            "numInputs",
-            n,
-            1..=MAX_FUNCTION_INPUTS,
-            "a whole number from 1 to 63",
-        ),
+        n => super::whole_count(ctx, "numInputs", n, 1..=MAX_FUNCTION_INPUTS),
     };
     let n = given.unwrap_or(written.max(1));
     if n > MAX_FUNCTION_INPUTS {
@@ -523,10 +517,10 @@ pub(crate) fn plan_domains(
                 });
             }
             Some(_) => {
-                ctx.warn_at_attribute("domain", "cells-bad-domain", &message, &[]);
+                ctx.warn_at_attribute("domain", "doenet-w0039", &message, &[]);
             }
             None => {
-                ctx.warn("cells-bad-domain", &message);
+                ctx.warn("doenet-w0039", &message);
             }
         }
         return Ok((whole(), false));
@@ -916,13 +910,7 @@ impl Evaluates {
 fn num_outputs(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs, mt: &MathText) -> Result<usize> {
     let given = match attrs.numOutputs.clone()? {
         m if m.is_nan() => None,
-        m => super::whole_count(
-            ctx,
-            "numOutputs",
-            m,
-            1..=MAX_FUNCTION_OUTPUTS,
-            "a whole number from 1 to 1000",
-        ),
+        m => super::whole_count(ctx, "numOutputs", m, 1..=MAX_FUNCTION_OUTPUTS),
     };
     Ok(given
         .unwrap_or_else(|| tuple_entries(mt.tokens()).map_or(1, |entries| entries.len().max(1))))
@@ -1498,7 +1486,12 @@ pub(crate) fn plan_spline(
             let message = format!(
                 "the brackets in the `{name}` of `<{tag}>` don't all match, so it gives no points: write each in brackets of its own, as in `(1, 2) (3, 4)`"
             );
-            ctx.unusable_parameters("cells-bad-attribute-value", Some(name), &message, &[]);
+            ctx.unusable_parameters(
+                "cells-bad-attribute-value",
+                Some(name),
+                &message,
+                &crate::diagnostics::unbalanced(name),
+            );
             continue;
         }
         let points = given_points(ctx, wiring, nodes)?;

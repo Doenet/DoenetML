@@ -144,20 +144,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "inequalities" => true,
             "intervals" => false,
             other => {
-                ctx.warn(
-                        "cells-display-mode",
-                        &format!(
-                            "displayMode \"{other}\" is neither \"intervals\" nor \"inequalities\"; shown as intervals"
-                        ),
-                    );
+                ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+                    attr: "displayMode".into(),
+                    text: other.to_string(),
+                    allowed: "intervals, inequalities".into(),
+                });
                 false
             }
         },
         None | Some(ChildValue::Blank) => false,
         Some(_) => {
-            ctx.warn(
-                "cells-display-mode",
+            ctx.warn_with(
+                "cells-unsupported-attribute",
                 "a displayMode that follows a value is not supported yet; shown as intervals",
+                &crate::diagnostics::given_by_reference("displayMode", "subsetOfReals"),
             );
             false
         }

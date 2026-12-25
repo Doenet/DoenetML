@@ -244,30 +244,30 @@ pub(super) fn plan_as(
     // What the DoenetML shows is ignored, a warning at it (DIAGNOSTICS-2.8,
     // #4071): an equation wins over `through` and `slope`, two points over
     // `slope`; points in `through` past the second are not used.
-    let ignore = |ctx: &mut PlanCtx<'_, '_>, name: &str, why: &str| {
+    let ignore = |ctx: &mut PlanCtx<'_, '_>, name: &str, why: &str, because: &str| {
         ctx.warn_at_attribute(
             name,
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             &format!("{name} is ignored: {why}"),
-            &[("attribute", name.to_string())],
+            &crate::diagnostics::ignored_beside(name, because),
         );
     };
     if attrs.equation.is_some() {
         if !through.is_empty() {
-            ignore(ctx, "through", "the equation places the line");
+            ignore(ctx, "through", "the equation places the line", "equation");
         }
         if attrs.slope.is_some() {
-            ignore(ctx, "slope", "the equation places the line");
+            ignore(ctx, "slope", "the equation places the line", "equation");
         }
     } else if through.len() >= 2 && attrs.slope.is_some() {
-        ignore(ctx, "slope", "two points place the line");
+        ignore(ctx, "slope", "two points place the line", "through");
     }
     if through.len() > 2 {
         ctx.warn_at_attribute(
             "through",
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             "only the first two points are used: two points place a line",
-            &[("attribute", "through".to_string())],
+            &crate::diagnostics::past_the("through", 2),
         );
     }
     // One point written twice makes no line: a warning at `through`, and

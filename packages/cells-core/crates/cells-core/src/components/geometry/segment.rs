@@ -171,9 +171,9 @@ fn ignored_attributes(ctx: &mut PlanCtx<'_, '_>, attrs: &Attrs) {
     if n_ends > 2 {
         ctx.warn_at_attribute(
             "endpoints",
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             "only the first two endpoints are used: a segment has two",
-            &[("attribute", "endpoints".to_string())],
+            &crate::diagnostics::past_the("endpoints", 2),
         );
     }
 }

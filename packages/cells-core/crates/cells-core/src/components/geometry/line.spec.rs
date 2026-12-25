@@ -166,7 +166,7 @@ spec! {
 
     case "points past the second are ignored, with a warning at through" {
         doenet r#"<graph><line name="l" through="(0,0) (1,1) (2,2)"/></graph>"#;
-        diagnostics["cells-ignored-attribute"]
+        diagnostics["cells-attribute-ignored"]
         expect { "l.slope" = 1 }
     }
 

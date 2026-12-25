@@ -1077,14 +1077,14 @@ pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> S
 }
 
 /// The count attribute `name` gives as `v`, rounded as an integer
-/// attribute is (a half up), when it is in `takes`; else None, an error at the attribute saying what it takes (`wanted`),
+/// attribute is (a half up), when it is in `takes`; else None, an error
+/// at the attribute saying what it takes,
 /// and the element is made as if it were not written (DIAGNOSTICS-2.8).
 pub(crate) fn whole_count(
     ctx: &mut PlanCtx<'_, '_>,
     name: &'static str,
     v: f64,
     takes: std::ops::RangeInclusive<usize>,
-    wanted: &'static str,
 ) -> Option<usize> {
     let n = crate::program::js_round(v);
     if n >= *takes.start() as f64 && n <= *takes.end() as f64 {
@@ -1097,7 +1097,7 @@ pub(crate) fn whole_count(
     ctx.error_not_boxing(&crate::Error::BadParameter {
         attr: name.into(),
         text,
-        wanted,
+        wanted: crate::error::Wanted::Whole(*takes.start(), *takes.end()),
     });
     None
 }
@@ -1538,7 +1538,7 @@ pub(crate) mod evaluate {
             ),
         ];
         if count.by_value {
-            ctx.info_at_attribute(None, "doenet-w0249", &message);
+            ctx.info_at_attribute(None, "doenet-w0249", &message, &[]);
         } else {
             ctx.warn_decided("doenet-w0249", &message, &args);
         }

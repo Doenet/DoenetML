@@ -126,9 +126,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if Attrs::of(ctx.record()).vertices.len() > 3 {
         ctx.warn_at_attribute(
             "vertices",
-            "cells-ignored-attribute",
+            crate::diagnostics::IGNORED,
             "only the first three vertices are used: a triangle has three",
-            &[("attribute", "vertices".to_string())],
+            &crate::diagnostics::past_the("vertices", 3),
         );
     }
     let mut wiring = plan_vertices(

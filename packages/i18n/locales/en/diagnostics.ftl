@@ -3984,3 +3984,101 @@ collect-gathers-nothing =
 # is kept on; `$line` is an example name.
 constraint-has-no-object =
     `<{ $componentType }>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{ $componentType }>$line</{ $componentType }>`.
+
+# An attribute that does nothing as written. $attribute and $because, another
+# attribute, are attribute names, which stay in English, as do the tags.
+# $reason says why: `beside`, $because decides instead; `extra`, $attribute
+# lists more points than are used, which are the first $used (a number, 2 or
+# 3); and the others, each its own situation.
+attribute-does-nothing =
+    { $reason ->
+        [beside] The `{ $attribute }` attribute is ignored, because `{ $because }` takes its place.
+        [extra] Only the first { $used } points written in `{ $attribute }` are used. The rest are ignored.
+        [corners] The `{ $attribute }` attribute is ignored, because the corners and center written already place the rectangle.
+        [ratio] The `{ $attribute }` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`.
+        [maths] The `{ $attribute }` attribute is ignored, because maths have no order to sort them by.
+        [award] The `{ $attribute }` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit.
+        [graphInGraph] The `{ $attribute }` attribute is ignored, because a graph in a graph is drawn on the outer graph's axes.
+        [set] The `{ $attribute }` attribute is ignored, because a set's elements have no positions.
+        [ordered] The `{ $attribute }` attribute is ignored: without `matchPartial`, nothing compared here is unordered.
+        [alreadyChosen] The `{ $attribute }` attribute is ignored, because another choice already starts chosen.
+       *[tabular] The `{ $attribute }` attribute is ignored: a `<tabular>` is built row by row, in the order written.
+    }
+
+# $value is what the author wrote for $attribute, an attribute name. $wanted
+# says what the attribute takes; for `whole`, a whole number from
+# $least to $most; for `brackets`, it is a list of points or combinations.
+attribute-value-not-taken =
+    { $wanted ->
+        [notNegative] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a number 0 or more.
+        [letters] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes letters, such as `a` or `AB`.
+        [whole] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from { $least } to { $most }.
+        [place] `{ $attribute }` can't be `{ $value }`, so it is ignored. It takes a whole number from 1, or letters, where `A` is 1.
+        [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
+        [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
+        [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
+        [some] `{ $attribute }` is empty, and it needs a value.
+       *[other] `{ $attribute }` can't be `{ $value }`.
+    }
+
+# $value is what the author wrote for $attribute, an attribute name, and
+# $allowed the words it takes, such as `left, right`; all stay in English.
+attribute-value-not-a-keyword =
+    `{ $attribute }` can't be `{ $value }`, so it is ignored. The values it takes are: { $allowed }.
+
+# The units stay as written.
+attribute-value-not-a-size =
+    `{ $attribute }` can't be `{ $value }`, so it is ignored. A size is a number of pixels (`300px` or `300`), a percentage (`50%`), or a length in `in`, `cm`, `mm`, `pt` or `em`, and is not negative.
+
+# $value is what the author wrote for $attribute, a style's attribute; $takes
+# says what it takes, and for `keyword` $allowed lists the words.
+style-value-not-taken =
+    { $takes ->
+        [number] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number.
+        [opacity] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number from 0 to 1.
+        [notNegative] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a number 0 or more.
+        [boolean] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes `true` or `false`.
+        [keyword] `{ $attribute }` can't be `{ $value }`, so the style's own is used. The values it takes are: { $allowed }.
+       *[color] `{ $attribute }` can't be `{ $value }`, so the style's own is used. It takes a color: a CSS color name, a hex color, `rgb()`, `hsl()` or `lch()`.
+    }
+
+# An attribute that nothing in $componentType reads. $reason is `reference`
+# when only a value given by a reference isn't read.
+attribute-unsupported =
+    { $reason ->
+        [reference] The `{ $attribute }` of `<{ $componentType }>` can't be given by a reference yet, so it is ignored. Write its value.
+       *[other] `<{ $componentType }>` does not use the `{ $attribute }` attribute, so it is ignored.
+    }
+
+slider-range-empty =
+    This `<slider>` takes no value: its `from`, { $from }, is above its `to`, { $to }.
+
+clamp-number-range-empty =
+    No value is in the range of this `<clampNumber>`: its `lowerValue`, { $lower }, is above its `upperValue`, { $upper }.
+
+random-numbers-range-empty =
+    This `<{ $componentType }>` has no value to draw: its `from`, `step`, `to` and `exclude` leave none.
+
+# The situation of `choice-parameter-reader-changeable`, where what the
+# reference reaches isn't one component a reader changes.
+choice-parameter-may-change =
+    `{ $attribute }` of `<{ $componentType }>` reads `{ $reference }`, which may change after the document loads. What a random selection chooses from must come from what the author wrote.
+
+# $axes says which bounds cross: `x`, `y` or `both`.
+graph-bounds-cross =
+    { $axes ->
+        [x] This `<graph>`'s `xMin` isn't less than its `xMax`.
+        [y] This `<graph>`'s `yMin` isn't less than its `yMax`.
+       *[both] This `<graph>`'s `xMin` isn't less than its `xMax`, and its `yMin` isn't less than its `yMax`.
+    }
+
+# $attribute is read from an input, which can hold anything. $default is the
+# value used when $hasDefault is `true`; otherwise a style gives it.
+attribute-default-while-unusable =
+    { $hasDefault ->
+        [true] `{ $attribute }` is read from what a reader enters. While that is no value it takes, `{ $default }` is used.
+       *[other] `{ $attribute }` is read from what a reader enters. While that is no value it takes, the style's own is used.
+    }
+
+choice-input-preselect-names-none =
+    `preselectChoice` names no choice, so nothing starts chosen.

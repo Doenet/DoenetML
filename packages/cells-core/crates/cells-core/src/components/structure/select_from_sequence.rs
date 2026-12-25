@@ -270,10 +270,7 @@ fn avoid_numbers(
     exclude: &[Source],
 ) -> Result<Avoid> {
     let lit = Source::literal;
-    let domain = |reason: &str| Error::ChoiceDomain {
-        tag: "selectFromSequence".into(),
-        reason: reason.into(),
-    };
+    let domain = combinations::refused;
     let excluded: Option<Vec<f64>> = exclude.iter().map(lit).collect();
     let params = match (lit(from), lit(step), lit(to)) {
         (Some(f), Some(s), Some(t)) if s != 0.0 => Some((f, s, sequence_count(f, s, t))),
@@ -307,6 +304,7 @@ fn avoid_numbers(
             let merged = combinations::merged(lits);
             if combinations::too_many(&merged, listed, left.len() as f64, replace, n) {
                 return Err(domain(
+                    "doenet-e0044",
                     "Excluded over 70% of combinations in selectFromSequence",
                 ));
             }
@@ -322,11 +320,13 @@ fn avoid_numbers(
         let last = f + (count - 1.0) * s;
         if f.fract() != 0.0 || s.fract() != 0.0 || f <= 0.0 || last <= 0.0 {
             return Err(domain(
+                "doenet-e0041",
                 "Cannot select coprime combinations as not selecting positive integers.",
             ));
         }
         if combinations::gcd(&[f, s]) != 1.0 {
             return Err(domain(
+                "doenet-e0042",
                 "Cannot select coprime numbers. All possible values share a common factor. (Specified values of \"from\" or \"to\" must be coprime with \"step\".)",
             ));
         }
@@ -337,11 +337,13 @@ fn avoid_numbers(
     if let (Some((f, _, count)), Some(ex), Some(left)) = (params, &excluded, &left) {
         if count - ex.len() as f64 <= 1.0 && (f > 1.0 || ex.contains(&1.0)) && left.len() <= 1 {
             return Err(domain(
+                "doenet-e0043",
                 "Cannot select coprime combinations from a single number that is not 1.",
             ));
         }
         if !left.is_empty() && combinations::gcd(left) != 1.0 {
             return Err(domain(
+                "doenet-e0045",
                 "Could not select coprime numbers. All possible values share a common factor.",
             ));
         }
@@ -530,10 +532,10 @@ fn avoid_typed(
     if let Some(lits) = combinations::literal(combos, number) {
         let merged = combinations::merged(lits);
         if combinations::too_many(&merged, left as f64, left as f64, replace, n) {
-            return Err(Error::ChoiceDomain {
-                tag: "selectFromSequence".into(),
-                reason: "Excluded over 70% of combinations in selectFromSequence".into(),
-            });
+            return Err(combinations::refused(
+                "doenet-e0044",
+                "Excluded over 70% of combinations in selectFromSequence",
+            ));
         }
     }
     Ok(())

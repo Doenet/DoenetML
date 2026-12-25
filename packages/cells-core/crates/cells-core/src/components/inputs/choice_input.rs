@@ -388,8 +388,13 @@ fn preselect_warnings(
             ctx.warn_at_child_attribute(
                 child,
                 "preSelect",
-                PRESELECT_IGNORED,
+                crate::diagnostics::IGNORED,
                 "preSelect ignored: another choice starts chosen, or the choice input is bound",
+                &if attrs.bindValueTo.is_some() {
+                    crate::diagnostics::ignored_beside("preSelect", "bindValueTo")
+                } else {
+                    crate::diagnostics::ignored("preSelect", "alreadyChosen")
+                },
             );
         }
     }
@@ -399,9 +404,15 @@ fn preselect_warnings(
     if attrs.bindValueTo.is_some() || !pre.is_empty() {
         ctx.warn_at_attribute(
             "preselectChoice",
-            PRESELECT_IGNORED,
+            crate::diagnostics::IGNORED,
             "preselectChoice ignored: a choice with preSelect starts chosen, or the choice input is bound",
-            &[],
+            &crate::diagnostics::ignored_beside(
+                "preselectChoice",
+                match &attrs.bindValueTo {
+                    Some(_) => "bindValueTo",
+                    None => "preSelect",
+                },
+            ),
         );
         return;
     }
@@ -412,18 +423,16 @@ fn preselect_warnings(
         ctx.warn_at_attribute(
             "preselectChoice",
             PRESELECT_NO_CHOICE,
-            "preselectChoice names no choice: nothing starts chosen",
+            "`preselectChoice` names no choice, so nothing starts chosen.",
             &[],
         );
     }
 }
 
-/// An ignored `preselectChoice` or `preSelect`.
 /// The most choices a `selectMultiple` input bound to a text has: one
 /// bit of a number each ([`SymKind::TextItemsNamed`]).
 const MAX_BOUND_CHOICES: usize = 30;
 
-const PRESELECT_IGNORED: &str = "cells-preselect-ignored";
 /// A `preselectChoice` naming no choice.
 const PRESELECT_NO_CHOICE: &str = "cells-preselect-no-choice";
 

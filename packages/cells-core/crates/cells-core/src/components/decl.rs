@@ -297,7 +297,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with an error at the attribute (`cells-bad-number`).
+    /// `default` too, with an error at the attribute (`doenet-i0051`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
