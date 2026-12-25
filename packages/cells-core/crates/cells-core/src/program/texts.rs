@@ -671,6 +671,22 @@ impl Typed {
         self.texts.retain(|_, (_, o)| o.is_some());
     }
 
+    /// Each owner known by what `to` says instead: the same cell in another
+    /// compile of the document.
+    pub(crate) fn rekey(
+        &mut self,
+        to: impl Fn(TypedOwner) -> crate::Result<TypedOwner>,
+    ) -> crate::Result<()> {
+        #[allow(clippy::iter_over_hash_type, reason = "each is known anew by itself")]
+        for (_, owner) in self.texts.values_mut() {
+            *owner = owner.map(&to).transpose()?;
+        }
+        self.owners = (self.owners.iter())
+            .map(|(&owner, &held)| Ok((to(owner)?, held)))
+            .collect::<crate::Result<_>>()?;
+        Ok(())
+    }
+
     /// How many texts are held, and their bytes.
     pub fn held(&self) -> (usize, usize) {
         (
