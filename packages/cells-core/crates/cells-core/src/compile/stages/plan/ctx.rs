@@ -3155,11 +3155,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        self.chain_nodes(false)
+    }
+
+    /// Whether `fixed` is written on the element or on what it extends or
+    /// copies, whose attributes are its own too (COPIES-1.1).
+    pub(crate) fn fixed_written(&self) -> bool {
+        self.chain_nodes(true)
+            .iter()
+            .any(|&n| self.p.rd.dast.attr_peek(n, "fixed").is_some())
+    }
+
+    /// [`Self::extend_chain_nodes`], through copies too with `copies`.
+    fn chain_nodes(&self, copies: bool) -> Vec<NodeId> {
         let rd = &self.p.rd;
         let mut nodes = vec![self.node()];
         let (mut t, mut row) = (self.t, self.elem());
         while nodes.len() < 32
-            && row.copy == crate::dast::CopyKind::Extend
+            && (copies || row.copy == crate::dast::CopyKind::Extend)
             && let Some(p) = row.extend
             && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
         {

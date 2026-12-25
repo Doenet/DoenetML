@@ -235,7 +235,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     // With `fixed` written (`fixed="false"`, `fixed="$f"`), a value drawn
     // takes a write, which its hold decides (INHERITANCE-2.3, #3892).
-    if ctx.written_attr_nodes("fixed").is_some() {
+    if ctx.fixed_written() {
         wiring.written_over_entries();
     }
     let value = if n == 0 {
@@ -501,6 +501,11 @@ fn plan_typed(
         Wire::absent()
     } else {
         wiring.set_entries(entries);
+        // One takes a write, as a number drawn does, where `fixed` is
+        // written.
+        if ctx.fixed_written() {
+            wiring.seeded_entries();
+        }
         Wire::own(wiring.entry(0))
     };
     wiring.set_planned(Planned { value, hide });

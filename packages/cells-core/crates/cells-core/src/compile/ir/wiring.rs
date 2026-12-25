@@ -505,6 +505,25 @@ impl ElemWiring {
         }
     }
 
+    /// Each entry of a value list a value of its own, seeded with the one
+    /// planned (`ScopeConst::SeedOf`): what a draw of letters or math with
+    /// `fixed` written takes, which its hold decides (#3861). The draw is
+    /// from literals, so what a value is written over never changes.
+    pub(crate) fn seeded_entries(&mut self) {
+        for k in 0..self.n_points {
+            let port = self.entry(k);
+            let planned = self.props[port.index()]
+                .take()
+                .expect("an entry planned before it seeds a value");
+            let held = self.hidden(planned);
+            self.props[port.index()] = Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
+                Arg::Own(held),
+            ))));
+            // A copy with state starts at what was written (ADR 0056).
+            self.given.insert(GivenId::Children(k as u32), port);
+        }
+    }
+
     /// The list's named sequence `name` (ADR 0053, ADR 0086), one wire
     /// per cell of each entry (a point's x then y, ADR 0091), which fill
     /// its public ports after the entries.
@@ -898,6 +917,11 @@ impl ElemWiring {
                 GivenId::Param(_) | GivenId::ParamAt(..) => true,
                 GivenId::Draw => false,
             },
+            // A draw of letters or math that takes a write
+            // ([`Self::seeded_entries`]).
+            Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(_))))) => {
+                matches!(id, GivenId::Children(_))
+            }
             _ => false,
         }
     }

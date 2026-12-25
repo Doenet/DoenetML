@@ -2809,3 +2809,35 @@ fn a_copy_of_a_list_written_whole_is_on_its_own() {
     type_into(&mut doc, "j", "4.5678, 5, 6");
     assert_eq!(text(&doc, "p"), "1.2, 3|4.6, 5, 6");
 }
+
+/// A letter, a math or a number drawn with `fixed="false"` takes a write,
+/// by an input bound to it or to a value made from it by `extend`
+/// (INHERITANCE-2.3, #3861); a copy with state made after starts at what
+/// was written (COPIES-1.2), a copy at the draw.
+#[test]
+fn a_value_drawn_and_not_fixed_takes_a_write() {
+    let mut doc = load(
+        r#"<booleanInput name="d"/>
+<selectFromSequence name="b" type="letters" from="d" to="d" fixed="false"/><text extend="$b" name="b2"/>
+<selectFromSequence name="m" type="math" from="x" step="y" length="1" fixed="false"/><math extend="$m" name="m2"/>
+<selectFromSequence name="n" from="3" to="3" fixed="false"/><selectFromSequence name="f" type="letters" from="d" to="d"/>
+<p name="p">$b $b2 $m $m2 $n $f</p>
+<p name="q"><conditionalContent condition="$d"><selectFromSequence copyWithState="$b"/><selectFromSequence copyWithState="$m"/><selectFromSequence copyWithState="$n"/><selectFromSequence copy="$b"/><selectFromSequence copy="$m"/><selectFromSequence copy="$n"/></conditionalContent></p>
+<textInput name="tb">$b</textInput><textInput name="tb2">$b2</textInput><mathInput name="tm">$m</mathInput><mathInput name="tm2">$m2</mathInput><mathInput name="tn">$n</mathInput><textInput name="tf">$f</textInput>"#,
+    )
+    .unwrap();
+    let write = |doc: &mut Document, name: &str, s: &str| {
+        let id = doc.typed_text(s);
+        set(doc, name, "value", id);
+    };
+    write(&mut doc, "tb", "g");
+    type_into(&mut doc, "tm", "z");
+    type_into(&mut doc, "tn", "5");
+    write(&mut doc, "tf", "g");
+    assert_eq!(text(&doc, "p"), "g g z z 5 d");
+    write(&mut doc, "tb2", "j");
+    type_into(&mut doc, "tm2", "w");
+    assert_eq!(text(&doc, "p"), "j j w w 5 d");
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "q"), "jw5dx3");
+}
