@@ -643,8 +643,8 @@ impl View {
     }
 
     /// Whether `k`, which stands as its children, shows them as a list: a
-    /// repeat, a select or a collect unless `asList="false"`, a group only
-    /// with `asList`, and never inside a graph.
+    /// repeat, a select, a collect or a list of objects unless
+    /// `asList="false"`, a group only with `asList`, and never inside a graph.
     fn is_list(&self, doc: &Document, k: CompIdx, owner: CompIdx) -> bool {
         if contract(doc.component_type(owner)).is_some_and(|c| c.graph) {
             return false;
@@ -652,7 +652,7 @@ impl View {
         if let Some(as_list) = doc.attr_through(k, "asList") {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
-        is(doc.component_type(k), LIST_LIKE)
+        is(doc.component_type(k), LIST_LIKE) || doc.lists_values_or_objects(k)
     }
 
     /// The items of a list-like `k` into `out`, comma-separated: each
@@ -696,8 +696,11 @@ impl View {
             self.child(r, child, &mut part, owner);
             // A list's or a composite's own span that shows nothing is no
             // item: it stays, with no comma of its own (LISTS-1.1).
+            // Nor is an object drawn only in a graph, in a list of them out
+            // of one.
             if let Child::Component(c) = child
-                && self.is_empty_span(r, c, &part)
+                && (self.is_empty_span(r, c, &part)
+                    || doc.lists_values_or_objects(k) && doc.rendered_text(c).trim().is_empty())
             {
                 match items.last_mut() {
                     Some(last) => last.extend(part),

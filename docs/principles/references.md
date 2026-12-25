@@ -3643,12 +3643,6 @@ steps:
               - { level: error, marks: <p extend="$sg"/>, quotes: [$sg, <p>, <shuffle>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pl"/>, quotes: [$pl, <text>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pr"/>, quotes: [$pr, <text>], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3846, #4583, #4176"
-        reason: "a collect of paragraphs is refused, and a shuffle of groups of several is refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
