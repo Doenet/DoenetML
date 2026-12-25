@@ -234,6 +234,17 @@ pub(in crate::compile) struct Arenas {
 }
 
 impl Arenas {
+    /// Arenas to plan a reference in apart from the document's, whose plan
+    /// is read and dropped. They start with the document's references: an
+    /// element's `extend` names one of them by its place.
+    pub(in crate::compile) fn apart(&self) -> Arenas {
+        Arenas {
+            refs: self.refs.clone(),
+            naming_nothing: self.naming_nothing.clone(),
+            ..Arenas::default()
+        }
+    }
+
     /// From now on the names are final: each reference's path is walked
     /// once, and a later plan of it is a copy.
     pub(in crate::compile) fn freeze_walks(&mut self) {

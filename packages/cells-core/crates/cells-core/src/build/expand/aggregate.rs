@@ -245,26 +245,34 @@ impl<'c> Builder<'c> {
                 let chunk = most / unit * unit;
                 let source = if inputs.len() <= most {
                     self.op_source(OpSpec::Sym(kind), &inputs)
-                } else if chunk == 0 || inputs.len() > 64 * chunk {
+                } else if chunk == 0 {
                     BuiltSource::Const(f64::NAN)
                 } else {
-                    let lists: Vec<SlotId> = inputs
-                        .chunks(chunk)
-                        .map(|some| {
-                            let list = self.op_slot(OpSpec::Sym(kind), some, inst.scope);
-                            self.derived.insert(list, crate::program::ValueType::Math);
-                            self.typed_slots
-                                .push((list, crate::program::ValueType::Math));
-                            list
-                        })
-                        .collect();
-                    let join = SymKind::ListJoin {
-                        n: crate::limits::byte(lists.len()),
+                    let list_slot = |b: &mut Self, spec: SymKind, from: &[SlotId]| {
+                        let list = b.op_slot(OpSpec::Sym(spec), from, inst.scope);
+                        b.derived.insert(list, crate::program::ValueType::Math);
+                        b.typed_slots.push((list, crate::program::ValueType::Math));
+                        list
+                    };
+                    let join = |n: usize| SymKind::ListJoin {
+                        n: crate::limits::byte(n),
                         lists: u64::MAX,
                         kinds: 0,
                         writes: false,
                     };
-                    self.op_source(OpSpec::Sym(join), &lists)
+                    let mut lists: Vec<SlotId> = Vec::new();
+                    for some in inputs.chunks(chunk) {
+                        lists.push(list_slot(self, kind, some));
+                    }
+                    // A join marks up to 64 lists: more are joined in turn.
+                    while lists.len() > 64 {
+                        let mut joined = Vec::new();
+                        for some in lists.chunks(64) {
+                            joined.push(list_slot(self, join(some.len()), some));
+                        }
+                        lists = joined;
+                    }
+                    self.op_source(OpSpec::Sym(join(lists.len())), &lists)
                 };
                 let op = if products {
                     AggOp::Products
