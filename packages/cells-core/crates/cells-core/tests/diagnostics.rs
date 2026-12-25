@@ -1271,4 +1271,33 @@ fn rarely_seen_messages_send_their_values() {
         args("<number>@</number>", "cells-bad-math"),
         pairs(&[("reason", "other"), ("text", "@")])
     );
+    // What this core refuses in its own words says at least what is refused:
+    // the attribute, the reference, the copy, or the tag.
+    for (src, code, values) in [
+        (
+            r#"<problem renameTo="A" />"#,
+            "cells-unsupported",
+            &[
+                ("attribute", "renameTo"),
+                ("componentType", "problem"),
+                ("reason", "attribute"),
+            ][..],
+        ),
+        (
+            r#"<matrixInput name="mi" /><matrixInput extend="$mi" />"#,
+            "cells-banned",
+            &[
+                ("componentType", "matrixInput"),
+                ("reason", "copy"),
+                ("reference", "$mi"),
+            ],
+        ),
+        (
+            "<select />",
+            "cells-unsupported",
+            &[("componentType", "select"), ("reason", "tag")],
+        ),
+    ] {
+        assert_eq!(args(src, code), pairs(values), "{src}");
+    }
 }

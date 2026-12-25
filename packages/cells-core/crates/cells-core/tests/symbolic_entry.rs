@@ -130,3 +130,148 @@ fn a_math_input_bound_to_a_lowered_formula_solves_for_its_number() {
         );
     }
 }
+
+/// An extend that writes how its source's content is read (`simplify`,
+/// `expand`) reads what its source holds its own way, so what is written to
+/// either is both's (REFERENCES-2.3).
+#[test]
+fn an_extend_that_simplifies_shares_what_is_written() {
+    for (source, starts) in [
+        (r#"<math name="a">x</math>"#, "x|x"),
+        (r#"<math name="a">2+3</math>"#, "2 + 3|5"),
+        (
+            r#"<math name="a0">x</math><math name="a" extend="$a0"/>"#,
+            "x|x",
+        ),
+        (
+            r#"<repeat name="r" for="1 2"><math name="q">x</math></repeat><math name="a" extend="$r[2].q"/>"#,
+            "x|x",
+        ),
+    ] {
+        for to in ["$a", "$e"] {
+            let mut doc = load(&format!(
+                r#"{source}<math name="e" extend="$a" simplify/><mathInput name="m">{to}</mathInput>"#
+            ))
+            .unwrap();
+            let shown =
+                |doc: &cells_core::Document| format!("{}|{}", text(doc, "a"), text(doc, "e"));
+            assert_eq!(shown(&doc), starts, "{source}");
+            type_into(&mut doc, "m", "y+y");
+            assert_eq!(shown(&doc), "y + y|2 y", "{source} {to}");
+            type_into(&mut doc, "m", "7");
+            assert_eq!(shown(&doc), "7|7", "{source} {to}");
+        }
+    }
+    // A source that simplifies itself holds what it was given.
+    let mut doc = load(
+        r#"<math name="a" simplify>x+x</math><math name="b" extend="$a"/><math name="e" extend="$b" simplify="none"/><mathInput name="m">$e</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "e"), "x + x");
+    type_into(&mut doc, "m", "y+y");
+    assert_eq!(
+        (text(&doc, "a"), text(&doc, "b"), text(&doc, "e")),
+        ("2 y".into(), "2 y".into(), "y + y".into())
+    );
+    // A tuple's entries, each its own.
+    let mut doc = load(
+        r#"<math name="a">(x,2)</math><math name="e" extend="$a" simplify/><mathInput name="m">$e</mathInput>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m", "(y+y,3)");
+    assert_eq!(
+        (text(&doc, "a"), text(&doc, "e")),
+        ("(y + y, 3)".into(), "(2 y, 3)".into())
+    );
+}
+
+/// `simplify` on an extend of a math picked is the extend's own.
+#[test]
+fn an_extend_of_a_picked_math_simplifies() {
+    let mut doc = load(
+        r#"<select name="s"><option><math name="q">x+x</math></option></select><math name="a">$s.q</math><math name="e" extend="$s.q" simplify/><mathInput name="m">$s.q</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        (text(&doc, "a"), text(&doc, "e")),
+        ("x + x".into(), "2 x".into())
+    );
+    type_into(&mut doc, "m", "y+y");
+    assert_eq!(
+        (text(&doc, "a"), text(&doc, "e")),
+        ("y + y".into(), "2 y".into())
+    );
+}
+
+/// A math written as a number, reached by no path of names (one picked, one
+/// of a repeat, an entry of a list) or a coordinate of one, takes math that is no
+/// number as one named does; a number takes none.
+#[test]
+fn a_number_math_reached_by_a_choice_takes_a_symbol() {
+    for (source, to, takes) in [
+        (
+            r#"<select name="s"><option><math name="q">3</math></option></select>"#,
+            "$s.q",
+            true,
+        ),
+        (
+            r#"<conditionalContent name="s"><math name="q">3</math></conditionalContent>"#,
+            "$s.q",
+            true,
+        ),
+        (
+            r#"<repeat name="r" for="1 2"><math name="q">3</math></repeat>"#,
+            "$r[1].q",
+            true,
+        ),
+        (r#"<list name="l">3 2</list>"#, "$l[1]", true),
+        (r#"<math name="t">(3,2)</math>"#, "$t.x", true),
+        (
+            r#"<select name="s"><option><number name="q">3</number></option></select>"#,
+            "$s.q",
+            false,
+        ),
+        (r#"<list name="l" type="number">3 2</list>"#, "$l[1]", false),
+        // `$n+1` runs back no math that is no number.
+        (
+            r#"<number name="n">2</number><select name="s"><option><math name="q" simplify>$n+1</math></option></select>"#,
+            "$s.q",
+            false,
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"{source}<math name="a">{to}</math><mathInput name="m">{to}</mathInput>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "a"), "3", "{source}");
+        type_into(&mut doc, "m", "y");
+        assert_eq!(text(&doc, "a"), if takes { "y" } else { "3" }, "{source}");
+    }
+}
+
+/// A tuple's own numbers take math that is no number, all of an entry or
+/// none of it; a number it shows takes none (INTERACTION-1.1).
+#[test]
+fn a_tuple_of_numbers_takes_a_symbol() {
+    let mut doc = load(r#"<math name="a">(1,2)</math><mathInput name="m">$a</mathInput>"#).unwrap();
+    for (typed, shown) in [
+        ("(y,3)", "(y, 3)"),
+        ("(4,z)", "(4, z)"),
+        ("(4,5)", "(4, 5)"),
+        // Another count, or no tuple, snaps back (INTERACTION-1.3).
+        ("(4,5,6)", "(4, 5)"),
+        ("z", "(4, 5)"),
+    ] {
+        type_into(&mut doc, "m", typed);
+        assert_eq!(text(&doc, "a"), shown, "{typed}");
+    }
+    let mut doc = load(
+        r#"<number name="n">1</number><math name="a">($n,2)</math><mathInput name="m">$a</mathInput>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m", "(y,3)");
+    assert_eq!(
+        (text(&doc, "n"), text(&doc, "a")),
+        ("1".into(), "(1, 2)".into())
+    );
+}

@@ -275,10 +275,32 @@ impl Document {
                             .copied()
                             .find(|&c| self.components.dast_node[c.index()] != NodeId::NONE)
                     })
-                    .or_else(|| found.first().copied());
+                    .or_else(|| found.first().copied())
+                    .or_else(|| self.referents_input(answer, k));
                 (input.is_some() || !(own && k == 0)).then_some((submitted, input))
             })
             .collect()
+    }
+
+    /// The input response `k` of answer `answer`, an extend built in cells
+    /// of its own (in an iteration), reads: the one its referent's reads,
+    /// as the answer shows it where it does.
+    fn referents_input(&self, answer: CompIdx, k: usize) -> Option<CompIdx> {
+        let source = self.components.referent(answer)?;
+        if source == answer || self.component_type(source) != self.component_type(answer) {
+            return None;
+        }
+        // Position by position, where the referent records every response.
+        let recorded = self.answer_recorded(source);
+        if recorded.len() != self.answer_responses(source).len() {
+            return None;
+        }
+        let input = recorded.get(k)?.1?;
+        let own = self.children(answer).find_map(|c| match c {
+            Child::Component(c) if self.components.referent(c) == Some(input) => Some(c),
+            _ => None,
+        });
+        Some(own.unwrap_or(input))
     }
 
     /// The name of each input [`answer_inputs`](Self::answer_inputs)
