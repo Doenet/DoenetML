@@ -35,6 +35,15 @@ spec! {
         expect { "a.value" = 2, "b.value" = 7 }
     }
 
+    // #4389: a list of points whose items read others takes as many too.
+    case "a list of points with a sum of a reference takes as many as it has" {
+        doenet r#"<math name="a">3</math><list name="l" type="point">(1,2) $a+1</list><text name="t">$l</text>
+                  <updateValue name="few" target="$l" newValue="(1,2)"/><updateValue name="same" target="$l" newValue="(5,6) 7"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("same", "updateValue")
+        expect { "t.value" = "(5, 6), 7", "a.value" = 6 }
+    }
+
     case "a count a value decides is left to the click" {
         doenet r#"<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list>
                   <list name="own" type="number">5 6 7</list><mathInput list name="mi"/>

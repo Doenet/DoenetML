@@ -245,6 +245,10 @@ pub(in crate::build) struct Builder<'c> {
     /// Bare copies of a collect, given copies of what it gathers once it
     /// is expanded: (copy, collect, scope) (CORE-REQUESTS row 97).
     pub(in crate::build) collect_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
+    /// Each shown copy of a point list whose points are another's
+    /// (`$v` of `<list name="v" extend="$g.vertices"/>`), and that list:
+    /// its children are copies of the list's once those exist.
+    point_copies: Vec<(CompIdx, CompIdx, ScopeId)>,
     /// Expanded choices, and the instance each choice component owns.
     pub(in crate::build) choice_insts: Vec<ChoiceInst>,
     pub(in crate::build) comp_choice: HashMap<CompIdx, usize>,
@@ -894,6 +898,7 @@ impl<'c> Builder<'c> {
             rows_waiting: Vec::new(),
             op_scratch: Vec::new(),
             collect_copies: Vec::new(),
+            point_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             coord_maths: HashMap::default(),
@@ -1435,7 +1440,11 @@ impl<'c> Builder<'c> {
                     .holds_list_points()
                     && self.compiled.plans.templates[t.index()]
                         .plan(ElemId::from_index(e))
-                        .points_from_elsewhere() =>
+                        .points_from_elsewhere(
+                            self.compiled.plans.templates[t.index()]
+                                .row(ElemId::from_index(e))
+                                .copy,
+                        ) =>
                 {
                     // A point list that extends a list prop, whose points
                     // are synthesized, or a copy of a point list, whose
@@ -1707,6 +1716,10 @@ impl<'c> Builder<'c> {
                 self.fail_at_comp(comp);
                 return Err(e);
             }
+        }
+        for (copy, list, scope) in std::mem::take(&mut self.point_copies) {
+            let kids = self.children_copied(copy, list, scope);
+            self.set_children(copy, &kids);
         }
         for &(idx, plan, scope, _) in pending.iter().filter(|p| p.3) {
             if let Err(e) = self.place(idx, plan, scope) {
@@ -2479,6 +2492,11 @@ impl<'c> Builder<'c> {
                 }
                 // A copy of a list has rows of its own over its entries.
                 self.rows_of(idx, &[], &[]);
+                if component_type.holds_list_points()
+                    && self.components.child_count[idx.index()] == 0
+                {
+                    self.point_copies.push((idx, referent, scope));
+                }
             }
         }
         Ok(())
@@ -2809,35 +2827,37 @@ impl<'c> Builder<'c> {
                     Resolved::Missing => CompIdx::NONE,
                     target => self.single_component(target, p)?,
                 };
-                let (s, n) = if referent == CompIdx::NONE {
-                    (0, 0)
-                } else {
-                    (
-                        self.components.child_start[referent.index()] as usize,
-                        self.components.child_count[referent.index()] as usize,
-                    )
-                };
-                let originals: Vec<CompIdx> = self.components.child_list[s..s + n]
-                    .iter()
-                    .filter_map(|e| e.as_comp())
-                    .collect();
-                for orig in originals {
-                    let copy = self.new_component(
-                        Role::Root.ty(),
-                        StrId::NONE,
-                        comp,
-                        NodeId::NONE,
-                        inst.scope,
-                        0,
-                    );
-                    self.copy_into(copy, orig);
-                    kids.push(ChildEntry::comp(copy));
-                }
+                kids = self.children_copied(comp, referent, inst.scope);
             }
             _ => {}
         }
         self.set_children(comp, &kids);
         Ok(())
+    }
+
+    /// Copies of the children of `referent`, as `comp`'s.
+    fn children_copied(
+        &mut self,
+        comp: CompIdx,
+        referent: CompIdx,
+        scope: ScopeId,
+    ) -> Vec<ChildEntry> {
+        if referent == CompIdx::NONE {
+            return Vec::new();
+        }
+        let s = self.components.child_start[referent.index()] as usize;
+        let n = self.components.child_count[referent.index()] as usize;
+        let originals: Vec<CompIdx> = self.components.child_list[s..s + n]
+            .iter()
+            .filter_map(|e| e.as_comp())
+            .collect();
+        let copy = |orig| {
+            let root = Role::Root.ty();
+            let copy = self.new_component(root, StrId::NONE, comp, NodeId::NONE, scope, 0);
+            self.copy_into(copy, orig);
+            ChildEntry::comp(copy)
+        };
+        originals.into_iter().map(copy).collect()
     }
 
     /// Descendants of `c` of `component_type`, in document order, not

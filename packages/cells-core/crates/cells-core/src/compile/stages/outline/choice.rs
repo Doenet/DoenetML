@@ -292,6 +292,26 @@ impl Outlining<'_> {
         for condition in branches.iter().filter_map(|b| b.0) {
             self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
         }
+        // What a named case tells about its condition, where something
+        // reads it (#3835). An `<else>` has none to tell
+        // (conditionalContent.else-no-condition): the parser writes one as
+        // a case with no condition, so a case with none tells nothing.
+        for (k, n) in written_in.iter().enumerate() {
+            if let Some(n) = *n
+                && branches[k].0.is_some()
+                && let Some(name) = self.rd().attr_name_str(n, "name")
+                // One name of two branches is neither's (NAMES-1.2).
+                && branch_keys.iter().filter(|key| ***key == *d.strings.get(name).trim()).count() == 1
+                && self.condition_told(name)
+            {
+                let ty = Role::CaseCondition.ty();
+                let x = self.push_elem(t, NodeId::NONE, ty, name, e)?;
+                let told = &mut self.outlined_mut(t).elems[x.index()];
+                told.value = true;
+                told.source = n;
+                self.work.to_plan.push((t, x));
+            }
+        }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A
         // reference to it is the error, where it is written
@@ -497,6 +517,25 @@ impl Outlining<'_> {
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
+    }
+
+    /// Whether a reference reads `conditionSatisfied` after `name`.
+    fn condition_told(&self, name: StrId) -> bool {
+        let d = self.dast;
+        if !d.mentions_part("conditionSatisfied") {
+            return false;
+        }
+        let name = d.strings.get(name).trim();
+        (0..d.len()).map(NodeId::from_index).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_path(m).windows(2).any(|w| {
+                    d.strings
+                        .get(w[1])
+                        .trim()
+                        .eq_ignore_ascii_case("conditionSatisfied")
+                        && d.strings.get(w[0]).trim() == name
+                })
+        })
     }
 
     /// Whether child `n` of a choice is no branch of it, but made where the

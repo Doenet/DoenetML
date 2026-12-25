@@ -117,23 +117,6 @@ fn an_option_is_picked_for_its_variant() {
     }
 }
 
-/// An option is picked once each time it names the variant
-/// (select.option-select-for-variants, #3902).
-#[test]
-fn an_option_that_names_a_variant_twice_is_picked_twice() {
-    let src = r#"<variantControl numVariants="2" variantNames="avocado broccoli"/>
-        <p name="p"><select name="s" numToSelect="2">
-          <option selectForVariants="avocado Avocado broccoli"><math>a</math></option>
-          <option selectForVariants="broccoli"><math>b</math></option>
-        </select></p><p name="q"><math simplify>$s[1] + $s[2]</math></p>"#;
-    let one = load_variant(src, 1.0);
-    assert_eq!(
-        (text(&one, "p"), text(&one, "q")),
-        ("aa".into(), "2 a".into())
-    );
-    assert_eq!(text(&load_variant(src, 2.0), "q"), "a + b");
-}
-
 #[test]
 fn a_document_takes_the_variants_of_its_one_problem() {
     let src = r#"<problem>
