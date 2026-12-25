@@ -406,6 +406,12 @@ fn with_entry_cells(
     let mut cells: Vec<Wire> = Vec::with_capacity(n);
     for (k, id) in entries.into_iter().enumerate() {
         cells.push(match ctx.plan_expr(id) {
+            // A text is the expression it writes (REFERENCES-2.2).
+            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+                if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) =>
+            {
+                Source::Flow(Flow::MathEntry(id)).into()
+            }
             reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
             Source::Leaf(_)
                 if keeps_numbers

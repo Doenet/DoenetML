@@ -376,7 +376,8 @@ impl Outlining<'_> {
             }
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
-            // core makes one.
+            // core makes one; a boolean or a text where the type says so
+            // (its `correctVertices`).
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
@@ -438,7 +439,20 @@ impl Outlining<'_> {
             let item = if ordered.is_some() {
                 ordered
             } else if live_sequence {
-                Some(crate::compile::stages::plan::item_type(EntryKind::Math))
+                let entry = self.ar.refs[p.index()]
+                    .prop
+                    .and_then(|rp| ty.sel_type(rp.sel));
+                let kind = match entry {
+                    Some(crate::components::PropType::ListOf(e)) => {
+                        match crate::components::PropType::Is(e).value_kind() {
+                            Some(ValueKind::Boolean) => EntryKind::Boolean,
+                            Some(ValueKind::Text) => EntryKind::Text,
+                            _ => EntryKind::Math,
+                        }
+                    }
+                    _ => EntryKind::Math,
+                };
+                Some(crate::compile::stages::plan::item_type(kind))
             } else if let Some(kind) = written {
                 Some(crate::compile::stages::plan::item_type(kind))
             } else {

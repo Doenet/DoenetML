@@ -313,3 +313,47 @@ fn a_conditional_in_external_content_holds_its_own_names() {
     assert_eq!(prop_value(&doc, "through.value"), 4.0);
     assert_eq!(prop_value(&doc, "bare.value"), 4.0);
 }
+
+#[test]
+fn a_name_in_a_case_of_external_content_is_sealed_from_the_document_around_it() {
+    // The case `<conditionalContent condition="true"><number
+    // name="n">1</number><number name="b">$n</number></conditionalContent>`
+    // of the content `s` loaded, beside the document's own `n`: each
+    // reference names its own document's, and the content's is reached
+    // through the edge alone, the choice standing between or not.
+    let case = || {
+        el("conditionalContent")
+            .name("cc")
+            .attr("condition", "true")
+            .child(number("n", "1"))
+            .child(reads("b", "n"))
+            .source_doc(1)
+    };
+    let edge = || el("section").name("s").child(case());
+    let doc = load(document([
+        number("n", "9"),
+        edge(),
+        reads("own", "n"),
+        reads("through", "s.n"),
+        reads("inside", "s.cc.b"),
+    ]))
+    .unwrap();
+    assert!(!unresolved(&doc), "{:?}", doc.diagnostics());
+    assert_eq!(prop_value(&doc, "own.value"), 9.0);
+    assert_eq!(prop_value(&doc, "through.value"), 1.0);
+    assert_eq!(prop_value(&doc, "inside.value"), 1.0);
+    let doc = load(document([edge(), reads("own", "n")])).unwrap();
+    assert!(unresolved(&doc), "`$n` names nothing outside the content");
+    // The content sees none of the document's.
+    let doc = load(document([
+        number("k", "9"),
+        el("section").name("s").child(
+            el("conditionalContent")
+                .attr("condition", "true")
+                .child(reads("b", "k"))
+                .source_doc(1),
+        ),
+    ]))
+    .unwrap();
+    assert!(unresolved(&doc), "`$k` names nothing inside the content");
+}
