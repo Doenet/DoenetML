@@ -725,7 +725,8 @@ impl<'a> Planning<'a> {
         let ty = self.rd.referent_row(rt, x).component_type;
         // A choice input's `choiceTexts` (or `choiceOrder`), one per
         // choice: as many entries as the choices written in it, when
-        // nothing else (a repeat, a shuffle) gives it choices (#2995).
+        // nothing else (a repeat, a shuffle) gives it choices (#2995); its
+        // label and descriptions give none.
         if let Some(rp) = plan.prop
             && rp.of == ty
             && plan.entries.is_empty()
@@ -733,10 +734,12 @@ impl<'a> Planning<'a> {
                 if matches!(ty.response(), Some(crate::components::ResponseKind::Index(_)))
                     && crate::components::ListShape::new(ty, None).sequence_is_full(i))
         {
-            let kids = self.rd.elem_children(rt, x);
+            let type_of = |k: ElemId| self.rd.own_row(rt, k).component_type;
+            let mut kids = self.rd.elem_children(rt, x);
+            kids.retain(|&k| !crate::components::DESCRIBING.contains(&type_of(k)));
             let choices = kids
                 .iter()
-                .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == "choice")
+                .filter(|&&k| type_of(k).tag() == "choice")
                 .count();
             return if choices == kids.len() && choices > 0 {
                 Splice::Entries(choices)
