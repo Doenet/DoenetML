@@ -433,6 +433,8 @@ pub mod sticky_group {
         props {
             threshold: attr(NO_VALUE),
             relativeToGraphScales: attr(0.0),
+            // Its label as text (INHERITANCE-1.9), as a legend's.
+            label: display { text, derived },
             // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
             applyStyleToLabel: echo("false"),
@@ -440,7 +442,7 @@ pub mod sticky_group {
             angleThreshold: echo("0.09425"),
         }
         // A box behind its members' labels, which the renderer draws.
-        presentation { maskLabel }
+        presentation { maskLabel, applyStyleToLabel }
         planner: Props,
     }
 }
@@ -549,7 +551,7 @@ containers! {
         // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
         // row 21): the renderer reads the first two, the view the third.
         // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches, maskLabel }
+        presentation { position, boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

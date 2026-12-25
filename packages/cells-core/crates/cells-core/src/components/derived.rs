@@ -674,6 +674,8 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
+    ComponentType::MathRow,
+    ComponentType::AxisLabel,
     ComponentType::ClampNumber,
     ComponentType::Abs,
     ComponentType::Sign,

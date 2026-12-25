@@ -76,9 +76,8 @@ component! {
         sequences: [categories],
         sequence_live: [categories: numPositions],
     }
-    // Read by the current core's drawing, which the cells core has no
-    // renderer for (#2866).
-    presentation { closed, layout, showBorder, displayMode, horizontalAlign }
+    // Read by its drawing alone, which the view sends them to (#2925).
+    presentation { closed, layout, showBorder, displayMode, horizontalAlign, legend, legendPosition, displayValues, markers }
     attributes {
         r#type: Text,
         decorative: Flag(false),
