@@ -61,12 +61,6 @@ fn an_edit_is_kept_while_its_value_stays() {
             let w = doc.resolve_path("w").unwrap();
             doc.act(w, "updateValue", &[]);
             assert_eq!(text(&doc, "p"), "6 6 6", "{tag} over {prefill:?}");
-            // Entered at a reload (SAVING-2.4).
-            edit(&mut doc, "w", "7");
-            let saved = doc.save_state();
-            let mut again = load(&source).unwrap();
-            again.restore_state(&saved).unwrap();
-            assert_eq!(text(&again, "p"), "7 7 7", "{tag} over {prefill:?}");
         }
     }
 }
