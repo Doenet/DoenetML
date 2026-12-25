@@ -86,3 +86,97 @@ fn a_copy_of_a_name_in_a_case_written_in_a_case_of_another_is_made_when_shown() 
         ("t: hi".into(), "t: hi".into())
     );
 }
+
+/// The codes of a document's diagnostics, but for accessibility's.
+fn codes(doc: &Document) -> Vec<&str> {
+    let all = doc.diagnostics().iter().map(|d| d.code);
+    all.filter(|c| !c.starts_with("doenet-a")).collect()
+}
+
+/// The tags of the elements shown, each inside its container's braces, but
+/// for the spans a conditional and a group are.
+fn outline_of(doc: &Document) -> String {
+    use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot};
+    use cells_core::view::{DisplayFlags, View};
+    fn walk(root: &FlatDastRoot, id: u32, out: &mut String) {
+        let Some(FlatDastElement::Element { name, children, .. }) = root.elements.get(&id) else {
+            return;
+        };
+        let shown = name != "span" && name != "document";
+        if shown {
+            out.push_str(&format!("{name}{{"));
+        }
+        for c in children {
+            if let FlatDastContent::Element(c) = c {
+                walk(root, c.id, out);
+            }
+        }
+        if shown {
+            out.push('}');
+        }
+    }
+    let root = View::new(doc, DisplayFlags::default(), Default::default()).flat_dast(doc);
+    let mut out = String::new();
+    for c in &root.children {
+        if let FlatDastContent::Element(c) = c {
+            walk(&root, c.id, &mut out);
+        }
+    }
+    out
+}
+
+/// A tag made of what each case names is that component, in no second one
+/// of its type: one section, numbered once, with its case's title.
+#[test]
+fn a_container_made_of_a_cases_is_that_container_alone() {
+    for how in ["copy", "copyWithState", "extend"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="c"><case condition="$b"><section name="x"><title>A</title></section></case><else><section name="x"><title>B</title></section></else></conditionalContent><section name="k" {how}="$c.x"/><section name="j"/><p name="p">$k.title $k.number $j.number</p>"#
+        ))
+        .unwrap();
+        assert_eq!(codes(&doc), [""; 0], "{how}");
+        assert_eq!(shown(&doc, "p"), "B 2 3", "{how}");
+        for (ty, tag) in [("graph", "graph"), ("ol", "ol"), ("problem", "division")] {
+            let doc = load(&format!(
+                r#"<conditionalContent name="c"><else><{ty} name="x"/></else></conditionalContent><{ty} name="k" {how}="$c.x"/>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                outline_of(&doc),
+                format!("{tag}{{}}").repeat(2),
+                "{how} {ty}"
+            );
+        }
+    }
+}
+
+/// The attributes written on the tag are that component's.
+#[test]
+fn a_container_made_of_a_cases_has_the_attributes_written_on_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="c"><else><graph name="x" xMax="4"/></else></conditionalContent><graph name="k" extend="$c.x" xMin="-3" hide="$b"/><p name="p">$k.xMin $k.xMax $c.x.xMin</p><p name="q">$k.hide</p>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc, "p"), "-3 4 -10");
+    assert_eq!(shown(&doc, "q"), "false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "q"), "true");
+}
+
+/// With content of its own, which would show beside the one its case
+/// makes, a tag that draws something of its own is refused; a paragraph
+/// holds both.
+#[test]
+fn a_container_made_of_a_cases_with_content_of_its_own_is_refused() {
+    let made = |ty: &str, more: &str| {
+        load(&format!(
+            r#"<conditionalContent name="c"><else><{ty} name="x"/></else></conditionalContent><{ty} name="k" extend="$c.x">{more}</{ty}>"#
+        ))
+        .unwrap()
+    };
+    for (ty, more) in [("graph", "<point/>"), ("section", "<p>m</p>")] {
+        let doc = made(ty, more);
+        assert_eq!(codes(&doc), ["cells-unsupported"], "{ty}");
+    }
+    assert_eq!(codes(&made("p", "more")), [""; 0]);
+}

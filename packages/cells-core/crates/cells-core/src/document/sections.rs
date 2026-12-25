@@ -3,6 +3,7 @@
 
 use super::*;
 use crate::components::{AggOp, Collection, ResponseKind};
+use crate::program::{Op, SymKind};
 
 /// Answers and sections, as a reader sees them: submitting an answer, its
 /// responses and inputs, a section's number and title.
@@ -111,33 +112,54 @@ impl Document {
         out
     }
 
-    /// The answer whose credit input `input` shows: the first, in
-    /// document order, of those that read it (its own answer, or one its
-    /// `forAnswer` names, ADR 0094); none when no answer reads it.
+    /// The answer whose credit input `input` shows
+    /// (answer.color-correctness): the nearest it is written in, else the
+    /// one its `forAnswer` names (answer.for-answer). None for an input
+    /// written elsewhere that an answer only reads (`<when>$mi = 3</when>`),
+    /// which is no input of the answer (ANSWERS-1.2).
     pub fn input_answer(&self, input: CompIdx) -> Option<CompIdx> {
         let by_input = self.built.input_answers.get_or_init(|| {
             let mut by_input = vec![None; self.n_components()];
-            let mut todo = vec![self.root];
-            while let Some(c) = todo.pop() {
+            let mut answers = Vec::new();
+            let mut todo = vec![(self.root, None)];
+            while let Some((c, mut within)) = todo.pop() {
                 let ty = self.component_type(c);
                 if ty.def().submit.is_some() && ty.scored().is_some() {
-                    for i in self.answer_inputs(c) {
-                        by_input[i.index()].get_or_insert(c);
+                    answers.push(c);
+                    within = Some(c);
+                } else if ty.is_input() {
+                    by_input[c.index()] = within;
+                }
+                todo.extend(self.children(c).filter_map(|ch| match ch {
+                    Child::Component(k) => Some((k, within)),
+                    Child::Text(_) => None,
+                }));
+            }
+            if !self.loaded.for_answers.is_empty() {
+                for a in answers {
+                    for i in self.answer_inputs(a) {
+                        if by_input[i.index()].is_none() && self.is_for_answer(i, a) {
+                            by_input[i.index()] = Some(a);
+                        }
                     }
                 }
-                let mut kids: Vec<CompIdx> = self
-                    .children(c)
-                    .filter_map(|ch| match ch {
-                        Child::Component(k) => Some(k),
-                        Child::Text(_) => None,
-                    })
-                    .collect();
-                kids.reverse();
-                todo.extend(kids);
             }
             by_input
         });
         by_input.get(input.index()).copied().flatten()
+    }
+
+    /// Whether `input` is written with a `forAnswer` naming `answer`; a
+    /// copy of either is as what it copies (ADR 0056).
+    fn is_for_answer(&self, input: CompIdx, answer: CompIdx) -> bool {
+        let node = |c: CompIdx| {
+            std::iter::successors(Some(c), |&c| self.components.referent(c))
+                .map(|c| self.components.dast_node[c.index()])
+                .find(|&n| n != NodeId::NONE)
+        };
+        node(input)
+            .zip(node(answer))
+            .is_some_and(|pair| self.loaded.for_answers.contains(&pair))
     }
 
     /// The cell holding input `input`'s own credit under `answer`: the
@@ -173,7 +195,31 @@ impl Document {
     /// prop's cell (of a choice input that selects several, the place
     /// chosen first, the first entry of the list the answer reads, ADR
     /// 0077, amended).
+    /// Read through what [`Self::reads_through`] gives.
     fn is_response_cell(&self, c: CompIdx, cell: CellIdx) -> bool {
+        self.reads_through(cell)
+            .any(|cell| self.is_own_response_cell(c, cell))
+    }
+
+    /// `cell`, and the cells it is the value of as it stands: what a copy
+    /// reads (the input a copied answer's `<when>` names), and what a list
+    /// input holds, the empty list where it holds nothing.
+    fn reads_through(&self, cell: CellIdx) -> impl Iterator<Item = CellIdx> + '_ {
+        std::iter::successors(Some(cell), |&cell| {
+            let op = self.program.instrs[self.program.producer_of(cell)?.index()].op;
+            let whole = matches!(op, Op::Copy(_))
+                || matches!(
+                    self.program.sym_kind(&op),
+                    Some(SymKind::EmptyIfMissing { .. })
+                );
+            whole
+                .then(|| self.program.needs(cell).inputs().next())
+                .flatten()
+        })
+    }
+
+    /// [`Self::is_response_cell`] of `cell` itself.
+    fn is_own_response_cell(&self, c: CompIdx, cell: CellIdx) -> bool {
         let ty = self.component_type(c);
         let cells = self.comp_cells(c);
         let Some(r) = ty.response() else {
@@ -200,19 +246,22 @@ impl Document {
     /// records (ADR 0098). Its own response is left out when it reads no
     /// input (a blank `response=`).
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
-        let reads = |c: CompIdx, cell: CellIdx| self.is_response_cell(c, cell);
         let own = self.component_type(answer).def().submit.is_some();
         let responses = self.answer_responses(answer);
         // A boolean answer's own response is its input's, which a `<when>`
-        // naming that input has a `response` for too: recorded once.
+        // naming that input has a `response` for too: recorded once. In a
+        // copied answer that one is a copy of the input.
         let first = responses.first().filter(|_| own).map(|&(live, _)| live);
         responses
             .into_iter()
             .enumerate()
-            .filter(|&(k, (live, _))| k == 0 || Some(live) != first)
             .filter_map(|(k, (response, submitted))| {
+                let read: Vec<CellIdx> = self.reads_through(response).collect();
+                if k > 0 && first.is_some_and(|first| read.contains(&first)) {
+                    return None;
+                }
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
-                    .filter(|&c| reads(c, response))
+                    .filter(|&c| read.iter().any(|&cell| self.is_own_response_cell(c, cell)))
                     .collect();
                 // The input itself over its copies: the answer's own child,
                 // else the one made from an element.
@@ -226,10 +275,32 @@ impl Document {
                             .copied()
                             .find(|&c| self.components.dast_node[c.index()] != NodeId::NONE)
                     })
-                    .or_else(|| found.first().copied());
+                    .or_else(|| found.first().copied())
+                    .or_else(|| self.referents_input(answer, k));
                 (input.is_some() || !(own && k == 0)).then_some((submitted, input))
             })
             .collect()
+    }
+
+    /// The input response `k` of answer `answer`, an extend built in cells
+    /// of its own (in an iteration), reads: the one its referent's reads,
+    /// as the answer shows it where it does.
+    fn referents_input(&self, answer: CompIdx, k: usize) -> Option<CompIdx> {
+        let source = self.components.referent(answer)?;
+        if source == answer || self.component_type(source) != self.component_type(answer) {
+            return None;
+        }
+        // Position by position, where the referent records every response.
+        let recorded = self.answer_recorded(source);
+        if recorded.len() != self.answer_responses(source).len() {
+            return None;
+        }
+        let input = recorded.get(k)?.1?;
+        let own = self.children(answer).find_map(|c| match c {
+            Child::Component(c) if self.components.referent(c) == Some(input) => Some(c),
+            _ => None,
+        });
+        Some(own.unwrap_or(input))
     }
 
     /// The name of each input [`answer_inputs`](Self::answer_inputs)

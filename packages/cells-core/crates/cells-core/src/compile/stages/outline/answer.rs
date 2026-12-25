@@ -328,6 +328,8 @@ impl Outlining<'_> {
             if at != t || inside {
                 continue;
             }
+            let answer_node = self.outlined(at).elems[answer.index()].written();
+            self.ar.for_answers.push((node, answer_node));
             let name = d.str(node).to_string();
             let r = self.ar.push_ref(RefPlan::made(
                 0,
@@ -1464,8 +1466,22 @@ impl Outlining<'_> {
             .collect();
         for c in made {
             let ty = self.outlined(ft).elems[c.index()].component_type;
-            let Ok(nc) = self.push_elem(t, NodeId::NONE, ty, StrId::NONE, ne) else {
-                continue;
+            // The choice input of the `<choice>`s written in it (ADR 0088) is
+            // made with them, rebuilt with the answer: that one is linked.
+            let rebuilt = ty.plays(Role::ImplicitChoiceInput).then(|| {
+                let mut kids = self.rd().elem_children(t, ne).into_iter();
+                kids.find(|k| {
+                    let el = &self.outlined(t).elems[k.index()];
+                    el.component_type == ty && el.node == NodeId::NONE
+                })
+            });
+            let rebuilt = rebuilt.flatten();
+            let nc = match rebuilt {
+                Some(k) => k,
+                None => match self.push_elem(t, NodeId::NONE, ty, StrId::NONE, ne) {
+                    Ok(nc) => nc,
+                    Err(_) => continue,
+                },
             };
             let mut plan = self.ar.refs[link.index()].clone();
             let Some(last) = plan.steps.last_mut() else {
@@ -1481,9 +1497,11 @@ impl Outlining<'_> {
             }
             crate::compile::read::record_read(&mut self.work.reads, t, nc, ep);
             self.work.to_plan.push((t, nc));
-            self.outlined_mut(t).elems[ne.index()]
-                .children
-                .insert(0, Child::Elem(nc));
+            if rebuilt.is_none() {
+                self.outlined_mut(t).elems[ne.index()]
+                    .children
+                    .insert(0, Child::Elem(nc));
+            }
         }
     }
 

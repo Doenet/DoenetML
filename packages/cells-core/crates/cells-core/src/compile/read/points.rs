@@ -81,7 +81,9 @@ impl<'a> SourceReader<'a> {
     /// references to list props (`$l.points`), which contribute one point
     /// per item. `dims` is what a point of three coordinates becomes.
     /// With `live`, a collect whose count a build decides is given whole,
-    /// one reference, for the planner to read.
+    /// one reference, for the planner to read. With `first`, a list last
+    /// among them whose length a value gives gives its entries up to that
+    /// many points in all.
     #[allow(clippy::too_many_arguments)]
     pub(in crate::compile) fn plan_point_list(
         &self,
@@ -92,6 +94,7 @@ impl<'a> SourceReader<'a> {
         a: AttrId,
         dims: PointDims,
         live: bool,
+        first: Option<usize>,
     ) -> Result<Vec<GivenPoint>> {
         let d = self.dast;
         let mut dropped = false;
@@ -144,6 +147,16 @@ impl<'a> SourceReader<'a> {
                     // 208), none where its iterations hold nothing drawn.
                     if let Some(points) = self.repeat_iteration_points(ar, t, p) {
                         out.extend(points);
+                        continue;
+                    }
+                    // The first points of a list a value sizes, where only so
+                    // many are read and nothing follows it.
+                    if let Some(first) = first
+                        && i == toks.len()
+                        && let Some(entries) =
+                            self.first_live_points(ar, t, p, first.saturating_sub(out.len()))
+                    {
+                        out.extend(entries);
                         continue;
                     }
                     // A list prop expands to its items.
@@ -399,7 +412,9 @@ impl<'a> SourceReader<'a> {
             .elem(self.template_up(t, plan.hops), list)
             .component_type;
         crate::components::values::over_value::point_entry(ty).is_some()
-            && self.entry_of_three(ar, t, p, 0).is_none()
+            && self
+                .entry_of_three(ar, t, p, 0, &mut HashMap::default())
+                .is_none()
     }
 
     /// Whether `e` of template `t` is a repeat's item, and what its `for`
@@ -522,13 +537,47 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         depth: u8,
     ) -> bool {
+        self.names_three_within(ar, t, p, depth, &mut HashMap::default())
+    }
+
+    /// [`Self::names_three`], `known` holding what was found of each point
+    /// or vector on the way: one may name another in several attributes,
+    /// each asked again would double the work at every step, without end
+    /// where they name each other (false until found, a cycle giving none).
+    fn names_three_within(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> bool {
         const DEEPEST: u8 = 32;
-        if let Some(three) = self.entry_of_three(ar, t, p, depth) {
+        if let Some(three) = self.entry_of_three(ar, t, p, depth, known) {
             return three;
         }
         let Some((t, e)) = self.whole_coords(ar, t, p).filter(|_| depth < DEEPEST) else {
             return false;
         };
+        if let Some(&three) = known.get(&(t, e)) {
+            return three;
+        }
+        known.insert((t, e), false);
+        let three = self.elem_has_three(ar, t, e, depth, known);
+        known.insert((t, e), three);
+        three
+    }
+
+    /// Whether point or vector `e` of template `t` is given three
+    /// coordinates, as [`Self::names_three`] asks.
+    fn elem_has_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> bool {
         let el = self.elem(t, e);
         let (d, node) = (self.dast, el.node);
         let mut written = false;
@@ -557,7 +606,7 @@ impl<'a> SourceReader<'a> {
                 written = true;
                 let three = if d.kind(first) == NodeKind::Macro && !more {
                     self.plan_ref_naming(ar, t, el.name_scope, first)
-                        .is_ok_and(|q| self.names_three(ar, t, q, depth + 1))
+                        .is_ok_and(|q| self.names_three_within(ar, t, q, depth + 1, known))
                 } else {
                     self.math_text(&nodes).is_ok_and(|mt| {
                         expr::tuple_entries(mt.tokens()).is_some_and(|e| e.len() == 3)
@@ -572,14 +621,21 @@ impl<'a> SourceReader<'a> {
         !written
             && el
                 .extend
-                .is_some_and(|q| self.names_three(ar, t, q, depth + 1))
+                .is_some_and(|q| self.names_three_within(ar, t, q, depth + 1, known))
     }
 
     /// Whether reference `p`, planned from `t`, names whole an entry of a
     /// list of points written as its own pieces (`$pl[2]`), and that piece,
     /// or every one where the index isn't a literal, has three coordinates.
     /// None for any other reference.
-    fn entry_of_three(&self, ar: &mut Arenas, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
+    fn entry_of_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> Option<bool> {
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(k)]
         | [Step::Elem(list), Step::Iter(k), Step::Elem(_)]
@@ -626,11 +682,11 @@ impl<'a> SourceReader<'a> {
                     let q = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
                     // One naming a list is as many pieces as it has.
                     if self.whole_coords(ar, t, q).is_none()
-                        && self.entry_of_three(ar, t, q, depth + 1).is_none()
+                        && self.entry_of_three(ar, t, q, depth + 1, known).is_none()
                     {
                         return None;
                     }
-                    depth < 32 && self.names_three(ar, t, q, depth + 1)
+                    depth < 32 && self.names_three_within(ar, t, q, depth + 1, known)
                 }
                 ([Token::LParen, ..], _) => {
                     expr::tuple_entries(piece).is_some_and(|e| e.len() == 3)
@@ -1484,6 +1540,41 @@ impl<'a> SourceReader<'a> {
                                 && !self.names_live_entry(ar, rt, q, 0))
                     })
             })
+    }
+
+    /// The first `n` points of the list reference `p` names whole, where a
+    /// value gives how many there are (an `<intersection>`, a function's
+    /// `maxima`): past its end each a blank. None for anything else.
+    fn first_live_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<GivenPoint>> {
+        let (prop, width) = if self.names_live_points(ar, t, p) {
+            let ty = self.ref_target_type(ar, t, p).ok()??;
+            (RefProp::of(ty, PropSel::At(PropAt::List)), 2)
+        } else {
+            let rp = ar.refs[p.index()].prop?;
+            let points = ar.refs[p.index()].entries.is_empty()
+                && ar.refs[p.index()].then.is_none()
+                && crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel));
+            if !points {
+                return None;
+            }
+            (rp, EntryIndex::IN_HANDLE)
+        };
+        let entries = (1..=n).map(|k| {
+            let mut plan = ar.refs[p.index()].clone();
+            plan.prop = Some(prop);
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width,
+            });
+            GivenPoint::Ref(ar.push_ref(plan))
+        });
+        Some(entries.collect())
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

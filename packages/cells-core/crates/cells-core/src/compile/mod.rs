@@ -874,6 +874,7 @@ impl Compiler {
             extra_strings,
             warnings,
             list_answers,
+            for_answers,
             latex_texts,
             inlined_refs,
             boolean_refs,
@@ -921,6 +922,7 @@ impl Compiler {
             expr_class: Vec::new(),
             variants: Arc::new(variants),
             list_answers: list_answers.into(),
+            for_answers: for_answers.into(),
             style_zero,
         };
         // Equal computations share one cell (ADR 0033), once every port's

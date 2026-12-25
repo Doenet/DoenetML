@@ -4,6 +4,7 @@ use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
+use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -506,14 +507,13 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = self.p.rd.dast;
         for _ in 0..16 {
             let row = self.p.rd.own_row(t, k);
-            if row.node == NodeId::NONE {
-                return false;
-            }
-            if d.attr_peek(row.node, "hide").is_some() {
+            let written =
+                |name: &str| row.node != NodeId::NONE && d.attr_peek(row.node, name).is_some();
+            if written("hide") {
                 return true;
             }
             let Some(x) = row.extend else {
-                return d.attr_peek(row.node, "extend").is_some();
+                return written("extend");
             };
             let plan = &self.p.ar.refs[x.index()];
             // A part of a component: an entry may hide, a prop's value
@@ -649,7 +649,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     {
                         continue;
                     }
-                    Some(k) => match self.elem_shown(k, wiring, &show)? {
+                    Some(k) => match self.elem_text(k, wiring, &show, false)? {
                         Some(source) => source,
                         None => return Ok(None),
                     },
@@ -755,6 +755,51 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
+    /// Reference `p` among a container's children, as it draws in text: one
+    /// to a component hidden by its own `hide` is hidden too, and draws
+    /// nothing (INHERITANCE-1.12, INHERITANCE-2.4). None for one written
+    /// hidden.
+    fn ref_unless_hidden(
+        &mut self,
+        p: RefId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Option<Source> {
+        if self.names_hidden(p) {
+            return None;
+        }
+        let source = show(self, wiring, p);
+        Some(match self.bare_ref_hide(p) {
+            Some(h) => self.unless_hidden(wiring, source, h),
+            None => source,
+        })
+    }
+
+    /// Element `k` among a container's children, as it draws in text: one
+    /// hidden by its own `hide`, or made by a reference to one that is,
+    /// draws nothing (INHERITANCE-1.12, INHERITANCE-2.4).
+    fn elem_unless_hidden(
+        &mut self,
+        k: ElemId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Drawn> {
+        let row = self.p.rd.own_row(self.t, k);
+        let made = row.node == NodeId::NONE || self.p.rd.dast.kind(row.node) == NodeKind::Macro;
+        if self.written_hide(k) == Some(true)
+            || made && row.extend.is_some_and(|x| self.names_hidden(x))
+        {
+            return Ok(Drawn::Nothing);
+        }
+        let Some(source) = self.elem_shown(k, wiring, show)? else {
+            return Ok(Drawn::Unknown);
+        };
+        Ok(Drawn::Text(match self.written_child_hide(k) {
+            Some(h) => self.unless_hidden(wiring, source, h),
+            None => source,
+        }))
+    }
+
     /// Element `k` of the template, under this element, as it shows in
     /// text (the document's `rendered_text`, ADR 0053), in hidden ports of
     /// `wiring`: a value through `show` (a number as shown, a math as its
@@ -768,6 +813,18 @@ impl<'a> PlanCtx<'_, 'a> {
         wiring: &mut ElemWiring,
         show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
+        self.elem_text(k, wiring, show, true)
+    }
+
+    /// [`elem_shown`](Self::elem_shown); of a reactive choice not `drawn`,
+    /// as part of a value, with what its case holds hidden (VALUES-2.2).
+    fn elem_text(
+        &mut self,
+        k: ElemId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
+    ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
         // One the core makes, written nowhere (an answer's input): no
@@ -779,7 +836,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // A reactive choice: the text of the case it shows (CHOICES-1.3,
         // #3837).
         if let Body::Choice(cid) = row.body {
-            return self.choice_shown(k, cid, wiring, show);
+            return self.choice_shown(k, cid, wiring, show, drawn);
         }
         // A list, or a text's pieces, a reference among this element's
         // children makes (`$l`, `$t.words`): as that reference shows
@@ -872,17 +929,15 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Macro(id) => {
                     let node = self.p.rd.ref_children(self.t)[id.index()].node;
                     let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
-                    show(self, wiring, p)
-                }
-                // One hidden by its own `hide` shows nothing
-                // (INHERITANCE-1.12).
-                Child::Elem(j) => match self.written_hide(j) {
-                    Some(true) => continue,
-                    None => return Ok(None),
-                    Some(false) => match self.elem_shown(j, wiring, show)? {
+                    match self.ref_unless_hidden(p, wiring, show) {
                         Some(source) => source,
-                        None => return Ok(None),
-                    },
+                        None => continue,
+                    }
+                }
+                Child::Elem(j) => match self.elem_unless_hidden(j, wiring, show)? {
+                    Drawn::Nothing => continue,
+                    Drawn::Text(source) => source,
+                    Drawn::Unknown => return Ok(None),
                 },
             };
             parts.push(wiring.hidden(source));
@@ -908,6 +963,7 @@ impl<'a> PlanCtx<'_, 'a> {
         cid: ChoiceId,
         wiring: &mut ElemWiring,
         show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let def = self.p.rd.choice(cid);
@@ -936,7 +992,14 @@ impl<'a> PlanCtx<'_, 'a> {
                         let Some(p) = self.lifted(p) else {
                             return Ok(None);
                         };
-                        show(self, wiring, p)
+                        if drawn {
+                            match self.ref_unless_hidden(p, wiring, show) {
+                                Some(source) => source,
+                                None => continue,
+                            }
+                        } else {
+                            show(self, wiring, p)
+                        }
                     }
                     Child::Elem(j) => {
                         let el = self.p.rd.own_row(b, j);
@@ -1019,10 +1082,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element's children as they show in text (a `<p>`'s and an
     /// `<li>`'s `text`, #3837): a text piece as written, a reference's
     /// value as it shows, an element as it shows in text
-    /// ([`elem_shown`](Self::elem_shown)), an element hidden by its own
-    /// `hide` left out (INHERITANCE-1.12). None when only a build knows:
-    /// an element that shows in no text a join makes (a choice, an input,
-    /// a list), or one whose `hide` is a reference.
+    /// ([`elem_shown`](Self::elem_shown)), what is hidden by its own `hide`
+    /// left out (INHERITANCE-1.12). None when only a build knows: an
+    /// element that shows in no text a join makes (an input, a list of
+    /// components).
     pub(crate) fn rendered_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
@@ -1039,15 +1102,15 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Macro(id) => {
                     let node = self.p.rd.ref_children(t)[id.index()].node;
                     let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
-                    show(self, wiring, p)
-                }
-                Child::Elem(k) => match self.written_hide(k) {
-                    Some(true) => continue,
-                    None => return Ok(None),
-                    Some(false) => match self.elem_shown(k, wiring, &show)? {
+                    match self.ref_unless_hidden(p, wiring, &show) {
                         Some(source) => source,
-                        None => return Ok(None),
-                    },
+                        None => continue,
+                    }
+                }
+                Child::Elem(k) => match self.elem_unless_hidden(k, wiring, &show)? {
+                    Drawn::Nothing => continue,
+                    Drawn::Text(source) => source,
+                    Drawn::Unknown => return Ok(None),
                 },
             };
             parts.push(wiring.hidden(source));
@@ -1383,6 +1446,49 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         runs
+    }
+
+    /// Each `<conditionalContent>` among a choice input's `<choice>`s
+    /// (#4447): where its choices start among them, from 0, and its cases.
+    /// The outline makes their choices the input's own. An error for one
+    /// that holds more than choices with no name.
+    pub(crate) fn choice_conditionals(&self) -> Result<Vec<(usize, Vec<ChoiceCase>)>> {
+        let (d, node) = (self.p.rd.dast, self.elem().written());
+        let mut out = Vec::new();
+        if node == NodeId::NONE {
+            return Ok(out);
+        }
+        if self.elem().copy != crate::dast::CopyKind::Extend
+            && let Some(from) = self.extend_node()
+            && (d.children(from).iter())
+                .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "conditionalContent")
+        {
+            return Err(Error::Unsupported(
+                "a copy of a <choiceInput> with a <conditionalContent> among its choices".into(),
+            ));
+        }
+        let mut at = 0;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                "conditionalContent" => {
+                    let cases = d.choice_cases(k).ok_or_else(|| {
+                        Error::Unsupported(
+                            "a <conditionalContent> among the choices of a <choiceInput> that holds more than <choice>s without a name"
+                                .into(),
+                        )
+                    })?;
+                    let start = at;
+                    at += cases.iter().map(|c| c.choices.len()).sum::<usize>();
+                    out.push((start, cases));
+                }
+                _ => {}
+            }
+        }
+        Ok(out)
     }
 
     /// The error of an element whose written content is an input and
@@ -4237,15 +4343,22 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The hide of each of the `n` entries of the list `p` names whole,
-    /// where each is one element written in it and one of them writes its
-    /// `hide` or extends what may (LISTS-1.5, #4278). None for any other.
-    pub(crate) fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<RefId>> {
+    /// None for one nothing hides, where what is written in the list can
+    /// hide one: an element that writes its `hide` or extends what may, or
+    /// a reference to one (LISTS-1.5, INHERITANCE-2.4, #4278). None where
+    /// none can, or which entry is whose isn't known.
+    pub(crate) fn child_hides(&mut self, p: RefId, n: usize) -> Option<Vec<Option<RefId>>> {
+        self.child_hides_within(p, n, 0)
+    }
+
+    fn child_hides_within(&mut self, p: RefId, n: usize, depth: u8) -> Option<Vec<Option<RefId>>> {
         let (rt, re) = self.p.rd.static_target(&self.p.ar, self.t, p)?;
         let row = self.p.rd.referent_row(rt, re);
         // A capped list's (a sort's) entries are not in the order written.
         if row.component_type.entry_row().is_none() || row.component_type.live_len().is_some() {
             return None;
         }
+        let extend = row.extend;
         let kids: Vec<ElemId> = row
             .children
             .iter()
@@ -4254,17 +4367,90 @@ impl<'a> PlanCtx<'_, 'a> {
                 _ => None,
             })
             .collect();
-        if kids.len() != n || !kids.iter().any(|&k| self.may_hide(rt, k)) {
+        if kids.len() == n {
+            if !kids.iter().any(|&k| self.may_hide(rt, k)) {
+                return None;
+            }
+            return kids
+                .into_iter()
+                .map(|k| {
+                    let kid = self.child_of(p, k);
+                    self.ref_prop(kid, "hide").map(Some)
+                })
+                .collect();
+        }
+        let pieces = self.p.parsed.record_ref(rt, re)?.list_pieces().to_vec();
+        // The same list again: its source's entries.
+        if pieces.is_empty()
+            && let Some(x) = extend
+            && depth < 16
+        {
+            let x = self.seen_from(p, x)?;
+            return self.child_hides_within(x, n, depth + 1);
+        }
+        let mut out = Vec::with_capacity(n);
+        for piece in pieces {
+            let (q, hide) = match piece {
+                record::ListPiece::Text(_) | record::ListPiece::Math(_) => {
+                    out.push(None);
+                    continue;
+                }
+                record::ListPiece::Element(q) => {
+                    let Some(&Step::Elem(k)) = self.p.ar.refs[q.index()].steps.last() else {
+                        return None;
+                    };
+                    let kid = self.child_of(p, k);
+                    let hide = match self.may_hide(rt, k) {
+                        true => Some(self.ref_prop(kid, "hide")?),
+                        false => None,
+                    };
+                    (kid, hide)
+                }
+                record::ListPiece::Reference(q) => {
+                    let q = self.seen_from(p, q)?;
+                    (q, self.bare_ref_hide(q))
+                }
+            };
+            // A list there gives each of its entries, hidden with it.
+            let (count, own) = match self.reference_entries(q) {
+                Some(entries) => (
+                    entries.len(),
+                    match hide {
+                        None if depth < 16 => self.child_hides_within(q, entries.len(), depth + 1),
+                        _ => None,
+                    },
+                ),
+                None => (1, None),
+            };
+            match own {
+                Some(own) => out.extend(own),
+                None => out.extend(std::iter::repeat_n(hide, count)),
+            }
+        }
+        (out.len() == n && out.iter().any(Option::is_some)).then_some(out)
+    }
+
+    /// A reference to child `k` of what `p` names whole.
+    fn child_of(&mut self, p: RefId, k: ElemId) -> RefId {
+        let mut kid = self.p.ar.refs[p.index()].clone();
+        kid.steps.push(Step::Elem(k));
+        self.p.ar.push_ref(kid)
+    }
+
+    /// Reference `q`, planned where what `p` names by a path of names alone
+    /// stands, as it is read from here.
+    fn seen_from(&mut self, p: RefId, q: RefId) -> Option<RefId> {
+        let from = &self.p.ar.refs[p.index()];
+        if !from.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
-        kids.into_iter()
-            .map(|k| {
-                let mut kid = self.p.ar.refs[p.index()].clone();
-                kid.steps.push(Step::Elem(k));
-                let kid = self.p.ar.push_ref(kid);
-                self.ref_prop(kid, "hide")
-            })
-            .collect()
+        let hops = from.hops;
+        let mut plan = self.p.ar.refs[q.index()].clone();
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        plan.hops += hops;
+        Some(self.p.ar.push_ref(plan))
     }
 
     pub(crate) fn ref_prop(&mut self, p: RefId, name: &str) -> Option<RefId> {
@@ -4420,6 +4606,11 @@ impl<'a> PlanCtx<'_, 'a> {
             let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
             return Some((count, items));
         }
+        // The coordinates of a point (`$pl[2].xs`), as many as it has.
+        if let Some(found) = self.live_coordinates(p, cap) {
+            return Some(found);
+        }
+        let r = &self.p.ar.refs[p.index()];
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
@@ -4444,6 +4635,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
+    /// one a math gives, `$pl[2].xs`), whose count a value gives: a reference
+    /// to how many it has, and one to each of the first `cap`, a missing
+    /// one past those a point can have. None for anything else.
+    fn live_coordinates(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if !self.ref_list_parts(p) || r.then.is_some() {
+            return None;
+        }
+        let rp = r.prop?;
+        let mut count = r.clone();
+        count.prop = Some(RefProp::named(rp.of, "numDimensions")?);
+        let count = self.p.ar.push_ref(count);
+        let most = rp.sel.parts().len();
+        let items = (1..=cap)
+            .map(|k| match k <= most {
+                true => self.p.entry_ref(self.t, p, k),
+                false => self.p.nothing_ref(p),
+            })
+            .collect();
         Some((count, items))
     }
 
@@ -6691,6 +6905,17 @@ fn input_in(d: &crate::dast::Dast, node: NodeId, child: &str) -> Option<(NodeId,
         .find_map(|&k| input_under(d, k))
 }
 
+/// What an element among a container's children draws in text
+/// ([`PlanCtx::elem_unless_hidden`]).
+enum Drawn {
+    /// Nothing: it is written hidden.
+    Nothing,
+    /// This text.
+    Text(Source),
+    /// What only a build knows.
+    Unknown,
+}
+
 /// How [`PlanCtx::children_joined_as`] reads an element child.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Joined {
@@ -6723,7 +6948,7 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
         None => RefProp::named(ty, "text")?,
     };
     match shown.sel {
-        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(ty.prop_defs()[i]) => {
             None
         }
         _ => Some(shown),

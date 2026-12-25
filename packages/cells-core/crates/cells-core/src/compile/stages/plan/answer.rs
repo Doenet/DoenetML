@@ -1142,10 +1142,13 @@ impl<'a> Planning<'a> {
         // Whether it takes no more submissions (ADR 0122): none left, or,
         // with `disableAfterCorrect`, a submission earned full credit
         // (INHERITANCE-1.10).
-        let after_correct = match d.attr(el, "disableAfterCorrect") {
-            Some(a) if self.rd.attr_text(a).is_some() => {
-                self.rd.attr_flag(el, "disableAfterCorrect")
-            }
+        // Its own `disableAfterCorrect`, else the nearest container's that
+        // writes one (ANSWERS-1.4, #3221).
+        const AFTER_CORRECT: &str = "disableAfterCorrect";
+        let after_correct = match self.rd.nearest_attr(t, e, AFTER_CORRECT, true) {
+            Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
+                .rd
+                .attr_flag(giver.case.unwrap_or(giver.row.node), AFTER_CORRECT),
             Some(_) => {
                 return Err(Error::Unsupported(
                     "'disableAfterCorrect' written with a reference: only a literal is modelled"
@@ -1153,6 +1156,13 @@ impl<'a> Planning<'a> {
                 ));
             }
             None => false,
+        };
+        // `$a.disableAfterCorrect` is the value that applies, as
+        // `$a.maxNumAttempts` is.
+        let passed_after_correct = if d.attr(el, AFTER_CORRECT).is_none() && after_correct {
+            Source::constant(1.0)
+        } else {
+            Source::absent()
         };
         let closed = if after_correct {
             let none_left =
@@ -1406,7 +1416,7 @@ impl<'a> Planning<'a> {
             currentResponses: listed.0,
             submittedResponses: listed.1,
             matchPartial: Source::absent(),
-            disableAfterCorrect: Source::absent(),
+            disableAfterCorrect: passed_after_correct,
             displayDigitsForResponses: Source::absent(),
             displayDigitsForCreditAchieved: Source::absent(),
             inline: Source::absent(),
@@ -2323,6 +2333,17 @@ impl<'a> Planning<'a> {
                 .parsed
                 .record_ref(t, ci)
                 .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        // A place submitted names the choice shown there then, which one
+        // that comes and goes would change (#4447).
+        if ci_node != NodeId::NONE
+            && d.children(ci_node)
+                .iter()
+                .any(|&k| d.choice_cases(k).is_some())
+        {
+            return Err(Error::Unsupported(
+                "a <conditionalContent> among the choices of an <answer>'s <choiceInput>".into(),
+            ));
+        }
         let multiple = self
             .parsed
             .record_ref(t, ci)
