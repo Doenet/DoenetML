@@ -170,6 +170,22 @@ fn input_with<const N: usize>(r: &mut Reader<'_>, c: CompIdx, more: [(&str, Valu
     out
 }
 
+/// The least width of box `c` of a matrix or a fraction input, in pixels:
+/// its input's `minComponentWidth` (#2996), as the current core's box.
+fn least_box_width(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
+    let doc = r.doc;
+    let mut at = doc.parent(c);
+    while let Some(p) = at {
+        if prop_cell(doc, p, "minComponentWidth").is_some() {
+            out.insert("minWidth".into(), r.num(p, "minComponentWidth").into());
+            return;
+        }
+        at = is_tag(doc, p, "_matrixInputRow")
+            .then(|| doc.parent(p))
+            .flatten();
+    }
+}
+
 /// A matrix input's box's row and column, from 1: its row's place among
 /// the matrix's rows and its place among that row's boxes.
 fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
@@ -1194,6 +1210,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             format!("row {row}, column {column}").into(),
                         );
                     }
+                    least_box_width(r, c, &mut out);
                     out
                 }),
                 ..Contract::default()
@@ -1224,6 +1241,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     if let Some(parent) = r.doc.parent(c) {
                         input_credit(r, parent, &mut out);
                     }
+                    least_box_width(r, c, &mut out);
                     // Its fraction input says the credit; the box's own
                     // description stays its part.
                     out.insert(

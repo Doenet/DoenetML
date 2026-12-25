@@ -6728,3 +6728,57 @@ fn an_equation_names_no_input_it_cannot_draw() {
         assert_eq!(reported.count(), 1, "{source}");
     }
 }
+
+/// The boxes of a matrix or a fraction input are as wide as its
+/// `minComponentWidth` says, a value it reads followed (#2996).
+#[test]
+fn an_inputs_boxes_have_its_least_width() {
+    let boxes = |root: &FlatDastRoot| -> Vec<Value> {
+        (root.elements.values())
+            .filter_map(|e| props(e).get("minWidth").cloned())
+            .collect()
+    };
+    for (source, wide) in [
+        (r#"<matrixInput numColumns="2"/>"#, 0.0),
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="40"/>"#,
+            40.0,
+        ),
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+        (r#"<fractionInput minComponentWidth="$m"/>"#, 30.0),
+        (r#"<fractionInput minComponentWidth="-$m"/>"#, 0.0),
+        (
+            r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><number name="m">30.2</number><matrix name="A">(1 2)</matrix></setup>{source}"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code.contains("-a00")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let widths = boxes(&root);
+        assert!(!widths.is_empty(), "{source}");
+        assert!(
+            widths.iter().all(|w| w.as_f64() == Some(wide)),
+            "{source}: {widths:?}"
+        );
+    }
+    let mut doc = load(
+        r#"<slider name="s" from="10" to="100" step="10"/><p name="p"><matrixInput name="A" minComponentWidth="$s"/>$A.minComponentWidth</p>"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let cell = doc.prop_cells(s, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 50.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(boxes(&root)[0].as_f64(), Some(50.0));
+}

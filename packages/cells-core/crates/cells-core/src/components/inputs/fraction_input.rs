@@ -79,7 +79,7 @@ component! {
         prefillNumerator: Content,
         prefillDenominator: Content,
         bindValueTo: Ref,
-        minComponentWidth: Number(0.0),
+        minComponentWidth: Value,
         // A `U` standing apart in what is typed into a box read as a
         // union, as a math input reads it (`Document::parse_math_latex_for`).
         unionFromU: Bool(false),
@@ -179,6 +179,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.inner_quotient((num, at.expr), (den, at.expr))
         }
     };
+    let min_component_width = super::least_box_width(&mut wiring, attrs.minComponentWidth);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
@@ -188,8 +189,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         denominator: den.port(at.expr).into(),
         prefillNumerator: prefill_numerator,
         prefillDenominator: prefill_denominator,
-        // A whole number from 0, as the current core's integer clamped.
-        minComponentWidth: Wire::constant(attrs.minComponentWidth.round().max(0.0)),
+        minComponentWidth: min_component_width,
     });
     Ok(wiring)
 }

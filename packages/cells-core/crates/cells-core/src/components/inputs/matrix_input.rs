@@ -38,6 +38,8 @@ component! {
         expr: by_planner { rendered, expr_of: expr },
         numRows: by_planner { interactive, rendered },
         numColumns: by_planner { interactive, rendered },
+        // The least width of each box, in pixels (#2996).
+        minComponentWidth: by_planner { rendered },
         prefill: by_planner { expr_of: prefill },
         defaultEntry: by_planner { expr_of: defaultEntry },
         // Whether a student changed it: the bridge writes 1 with a
@@ -79,10 +81,11 @@ component! {
         // The value as a matrix, as the current core's `matrix`.
         matrix: value,
     }
-    presentation { showSizeControls, minComponentWidth }
+    presentation { showSizeControls }
     attributes {
         numRows: Value,
         numColumns: Value,
+        minComponentWidth: Value,
         prefill: Content,
         defaultEntry: Content,
         format: Text,
@@ -129,6 +132,8 @@ pub(crate) mod bound {
             expr: by_planner { rendered, expr_of: expr },
             numRows: by_planner { interactive, rendered },
             numColumns: by_planner { interactive, rendered },
+            // The least width of each box, in pixels (#2996).
+            minComponentWidth: by_planner { rendered },
             bound: by_planner { expr_of: bound },
             // Whether a student changed it: the bridge writes 1 with a
             // student's write (ADR 0094).
@@ -156,11 +161,12 @@ pub(crate) mod bound {
             // The value as a matrix, as the current core's `matrix`.
             matrix: value,
         }
-        presentation { showSizeControls, minComponentWidth }
+        presentation { showSizeControls }
         attributes {
             bindValueTo: Ref,
             numRows: Written,
             numColumns: Written,
+            minComponentWidth: Value,
             prefill: Written,
             defaultEntry: Written,
             format: Written,
@@ -187,6 +193,8 @@ pub(crate) mod bound {
             .operand_expr(&Source::reference(p))
             .expect("a reference has an expression");
         let mut wiring = ElemWiring::of(ctx.component_type());
+        let min_component_width =
+            super::super::least_box_width(&mut wiring, attrs.minComponentWidth);
         // The largest grid it has had (ADR 0094): a student's state, which
         // a resize fills the entries it adds from, as the current core's
         // boxes keep what was typed into them.
@@ -205,6 +213,7 @@ pub(crate) mod bound {
             focused: Wire::param(param::FOCUSED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
             expr: Source::aggregate(super::grid(at.numRows, at.numColumns)).into(),
+            minComponentWidth: min_component_width,
             numRows: size(false),
             numColumns: size(true),
             bound: Source::Flow(Flow::MathHandle(id, Post::None)).into(),
@@ -297,6 +306,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let min_component_width = super::least_box_width(&mut wiring, attrs.minComponentWidth);
     // A prefill with references in it (`prefill="$A"`) is followed, its size
     // and each entry until the reader enters one (ADR 0012, amended;
     // INTERACTION-1.2).
@@ -375,6 +385,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         focused: Wire::param(param::FOCUSED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
         expr: Source::aggregate(grid(at.numRows, at.numColumns)).into(),
+        minComponentWidth: min_component_width,
         numRows: num_rows,
         numColumns: num_columns,
         prefill: match followed {
