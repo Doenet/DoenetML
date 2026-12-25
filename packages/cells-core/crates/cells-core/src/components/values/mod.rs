@@ -342,7 +342,6 @@ fn plan_limited(
             kind,
             EntryKind::Text | EntryKind::Boolean | EntryKind::Number | EntryKind::Math
         );
-        let packs = packs && (counts.len() == 1 || kind == EntryKind::Number);
         if !trailing && packs {
             packed = Some(at);
             trailing = true;
