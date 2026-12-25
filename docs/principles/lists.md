@@ -6350,11 +6350,6 @@ expectedFailures:
             - "after the load: s shows"
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
-    cells:
-        ref: "#4563"
-        reason: "a text holding the empty list of texts is a blank, ＿"
-        fails:
-            - "after the load: t shows"
 ```
 
 ```yaml case
@@ -6377,11 +6372,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
-    cells:
-        ref: "#4563"
-        reason: "a text holding the empty results shows ＿, not nothing (the math, the number, the sum and the list are right)"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

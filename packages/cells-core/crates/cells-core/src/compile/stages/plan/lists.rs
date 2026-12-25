@@ -2065,7 +2065,42 @@ impl<'a> Planning<'a> {
         p: RefId,
         cap: usize,
     ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
-        let plan = self.ar.refs[p.index()].clone();
+        let (row, x, ty) = self.repeat_object(t, p)?;
+        let d = self.rd.dast;
+        // Its count, written literally and within `cap`; else no count
+        // known to fit, and no references.
+        let n = match tag_of(d, row) {
+            Some("repeatForSequence") => self
+                .rd
+                .literal_sequence_count(row)
+                .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
+            _ => None,
+        };
+        let Some(n) = n else {
+            return Some((ty, None));
+        };
+        let refs = self.object_of_each(p, x, n as usize);
+        Some((ty, Some(refs)))
+    }
+
+    /// The first `n` of the one component each iteration of the repeat
+    /// reference `p` names holds, whatever its count, with its type: past
+    /// the count, the missing value. None as for
+    /// [`Self::repeat_object_refs`].
+    pub(super) fn first_repeat_objects(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<(ComponentType, Vec<RefId>)> {
+        let (_, x, ty) = self.repeat_object(t, p)?;
+        Some((ty, self.object_of_each(p, x, n)))
+    }
+
+    /// The repeat reference `p` names, and the one component each of its
+    /// iterations holds, with its type.
+    fn repeat_object(&self, t: TemplateId, p: RefId) -> Option<(&'a Elem, ElemId, ComponentType)> {
+        let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
@@ -2090,28 +2125,21 @@ impl<'a> Planning<'a> {
             }
         }
         let x = one?;
-        let ty = self.rd.own_row(template, x).component_type;
-        // Its count, written literally and within `cap`; else no count
-        // known to fit, and no references.
-        let n = match tag_of(d, row) {
-            Some("repeatForSequence") => self
-                .rd
-                .literal_sequence_count(row)
-                .filter(|n| n.is_finite() && *n >= 0.0 && *n <= cap as f64),
-            _ => None,
-        };
-        let Some(n) = n else {
-            return Some((ty, None));
-        };
-        let refs = (1..=n as i64)
+        Some((row, x, self.rd.own_row(template, x).component_type))
+    }
+
+    /// A reference to component `x` of each of the first `n` iterations of
+    /// the repeat `p` names.
+    fn object_of_each(&mut self, p: RefId, x: ElemId, n: usize) -> Vec<RefId> {
+        let plan = self.ar.refs[p.index()].clone();
+        (1..=n as i64)
             .map(|k| {
                 let mut q = plan.clone();
                 q.steps.push(Step::Iter(IndexPlan::constant(k)));
                 q.steps.push(Step::Elem(x));
                 self.ar.push_ref(q)
             })
-            .collect();
-        Some((ty, Some(refs)))
+            .collect()
     }
 
     /// A piece of a point list, `(a, b)`, as its two coordinates.

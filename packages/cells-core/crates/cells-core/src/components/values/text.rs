@@ -235,6 +235,8 @@ fn of_reference(
                 return source.into();
             }
             match &entries[..] {
+                // A list of no entries shows nothing (VALUES-1.2).
+                [] => Source::constant(ctx.intern("").to_value()).into(),
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
                 }
@@ -323,6 +325,10 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         return source;
     }
     if let Some(entries) = ctx.reference_entries(p) {
+        if entries.is_empty() {
+            // It shows nothing (VALUES-1.2).
+            return Source::constant(ctx.intern("").to_value());
+        }
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
             return source;
@@ -374,8 +380,9 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
     Some(live_joined(ctx, wiring, p, count, items, &[]))
 }
 
-/// The text of reference `p` to a `<collect>` of texts or booleans whole:
-/// its items joined, as a capped list's (#3847). None for anything else.
+/// The text of reference `p` to a `<collect>` of texts or booleans, a
+/// repeat of values or a sequence whole: its items joined, as a capped
+/// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
     let (count, items, hides) =
         ctx.collect_value_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
@@ -398,8 +405,14 @@ fn live_joined(
         .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
+    if items.is_empty() {
+        return Source::constant(empty.to_value());
+    }
     let count = wiring.hidden(Source::reference(count));
-    wiring.caps(count);
+    // As many items as the DoenetML writes are all of them.
+    if items.len() <= crate::components::operators::sort::MAX_LIVE_ITEMS {
+        wiring.caps(count);
+    }
     let cap = wiring.hidden(Source::constant(items.len() as f64));
     let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
@@ -410,8 +423,16 @@ fn live_joined(
         .into_iter()
         .enumerate()
         .map(|(i, q)| {
-            let value = wiring.hidden(Source::reference(q));
-            let text = wiring.hidden(super::join(vec![value], booleans));
+            // A number or a math as it shows, not the value it is lowered to.
+            let text = match kind {
+                Some(kind @ (ValueKind::Number | ValueKind::Math)) => shown(ctx, wiring, q, kind),
+                _ => None,
+            }
+            .unwrap_or_else(|| {
+                let value = wiring.hidden(Source::reference(q));
+                super::join(vec![value], booleans)
+            });
+            let text = wiring.hidden(text);
             let k = wiring.hidden(Source::constant((i + 1) as f64));
             let mut past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, k]));
             // Or hidden by its own hide, an unset one shown.
