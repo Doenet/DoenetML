@@ -160,7 +160,8 @@ pub enum Shape {
     Prime,
 }
 
-/// A connective the engine holds by name.
+/// A connective, or another operator of its operands, the engine holds by
+/// name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Connective {
     /// `p iff q`.
@@ -169,12 +170,14 @@ pub enum Connective {
     Implies,
     /// `p impliedby q`.
     ImpliedBy,
+    /// `binom(n, k)`, which shows as written and is `nCr(n, k)`.
+    Binom,
 }
 
 impl Connective {
     /// The connective the engine calls `name`, if it is one.
     pub(crate) fn named(name: &str) -> Option<Self> {
-        [Self::Iff, Self::Implies, Self::ImpliedBy]
+        [Self::Iff, Self::Implies, Self::ImpliedBy, Self::Binom]
             .into_iter()
             .find(|c| c.name() == name)
     }
@@ -185,6 +188,7 @@ impl Connective {
             Self::Iff => "iff",
             Self::Implies => "implies",
             Self::ImpliedBy => "impliedby",
+            Self::Binom => "binom",
         }
     }
 }

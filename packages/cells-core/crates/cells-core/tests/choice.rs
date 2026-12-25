@@ -3658,3 +3658,57 @@ fn a_select_that_fails_in_a_module_copy_fails_the_copy() {
         );
     }
 }
+
+/// A conditional a case of it shows again, alone or through another, is an
+/// error at the reference: its text was planned without end.
+#[test]
+fn a_conditional_that_shows_itself_is_an_error() {
+    for (src, shown) in [
+        (
+            r#"<p name="q">y<conditionalContent name="cc">$cc<text><m/></text></conditionalContent></p>"#,
+            "y\u{ff3f}",
+        ),
+        (
+            r#"<p name="q">y $cc</p><conditionalContent name="cc"><case condition="true">a $dd</case></conditionalContent><conditionalContent name="dd"><case condition="true">b $cc</case></conditionalContent>"#,
+            "y a b ",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            "{src}"
+        );
+        assert_eq!(text(&doc, "q"), shown, "{src}");
+    }
+}
+
+/// The type of an answer's one response, asked through the response itself
+/// (an award that reads its own answer, two answers that read each other),
+/// is none: it was asked without end (ANSWERS-2.1, #3682).
+#[test]
+fn an_answer_whose_response_is_itself_loads() {
+    for (src, code) in [
+        (
+            r#"<answer name="a"><award><when>$a</when></award></answer>"#,
+            "cells-banned",
+        ),
+        (
+            r#"<answer name="a"><award><when>$a=3</when></award></answer>"#,
+            "cells-banned",
+        ),
+        (
+            r#"<answer name="a"><award><when>$b</when></award></answer><answer name="b"><award><when>$a</when></award></answer>"#,
+            "doenet-w0203",
+        ),
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">$a|$a.creditAchieved</p>"#)).unwrap();
+        assert!(
+            codes_of(&doc).contains(&code),
+            "{src}: {:?}",
+            codes_of(&doc)
+        );
+        assert_eq!(text(&doc, "q"), "\u{ff3f}|0", "{src}");
+    }
+}
