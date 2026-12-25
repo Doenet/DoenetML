@@ -2149,7 +2149,7 @@ impl RequestEngine<'_> {
                         SymKind::ListAtMost { .. }
                     ) =>
                 {
-                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                    let SymKind::ListAtMost { max, .. } = self.program.syms[s.index()].kind else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];

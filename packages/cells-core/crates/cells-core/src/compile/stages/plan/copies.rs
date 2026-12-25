@@ -264,7 +264,8 @@ impl<'a> Planning<'a> {
                     Some(ExtendValue::Expr(_))
                 )
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
-                    || !self.names_a_component(p))
+                    || !self.names_a_component(p)
+                    || self.names_collected(p))
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -545,6 +546,17 @@ impl<'a> Planning<'a> {
         };
         d.part_indices(part).next().is_none()
             && rp.of.resolve_prop(d.strings.get(name).trim()).is_none()
+    }
+
+    /// Whether `p` names an entry of a collect (`$c[2]`): a copy of it
+    /// holds its value, as one of a list's entry does (COPIES-1.5).
+    fn names_collected(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && matches!(
+                plan.steps.last(),
+                Some(Step::Item(crate::components::Collection::Gathered, _))
+            )
     }
 
     /// The props of an element of a type made from an expression
@@ -997,7 +1009,9 @@ impl<'a> Planning<'a> {
         let one_value = match ty.def().extend_value {
             Some(ExtendValue::Scalar(_)) => true,
             Some(ExtendValue::Expr(_)) => {
-                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+                let kind = self.rd.ref_value_kind(&self.ar, t, p);
+                kind == Some(ValueKind::Number)
+                    || (kind == Some(ValueKind::Math) && self.names_collected(p))
             }
             _ => false,
         };
