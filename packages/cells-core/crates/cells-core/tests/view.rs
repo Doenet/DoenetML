@@ -7105,3 +7105,23 @@ fn a_buttons_label_with_math_says_it_has_latex() {
         assert_eq!(data.props["labelHasLatex"], latex, "{label}");
     }
 }
+
+/// A reference to a list that extends a shape's points shows them, as the
+/// list does: it showed nothing.
+#[test]
+fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
+    for source in [
+        r#"<p>$v</p>"#,
+        r#"<list name="w" extend="$v" hide/><p>$w</p>"#,
+        r#"<p><repeat for="1">$v</repeat></p>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><graph><polygon name="g" vertices="(1,2) (3,0)"/></graph><list name="v" extend="$g.vertices"/></setup>{source}"#
+        ))
+        .unwrap();
+        let flat = View::new(&doc, Default::default(), Default::default()).flat_dast(&doc);
+        let json = serde_json::to_string(&flat).unwrap();
+        let shown = json.matches("coordsLatex").count();
+        assert_eq!(shown, 2, "{source}: {json}");
+    }
+}
