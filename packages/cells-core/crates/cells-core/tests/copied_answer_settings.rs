@@ -175,3 +175,28 @@ fn a_submission_tells_which_of_an_answer_and_its_extends_was_pressed() {
         assert!(doc.take_submitters().is_empty());
     }
 }
+
+/// A check work is told with the answers it submits, itself first, while it
+/// has an attempt left.
+#[test]
+fn a_check_work_is_told_before_the_answers_it_submits() {
+    let src = r#"<section name="s" sectionWideCheckWork maxNumAttempts="1">
+        <answer name="a"><mathInput/><award>1</award></answer>
+        <section name="t"><answer name="b"><mathInput/><award>1</award></answer></section></section>"#;
+    for mut doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let [s, a, b] = ["s", "a", "t.b"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(s, "submitAllAnswers", &[]);
+        assert_eq!(doc.take_submitters(), [s, a, b]);
+        doc.act(s, "submitAllAnswers", &[]);
+        assert!(doc.take_submitters().is_empty());
+        // What a host records of it.
+        for (prop, value) in [
+            ("creditAchieved", 0.0),
+            ("numSubmissions", 1.0),
+            ("maxNumAttempts", 1.0),
+            ("numAttemptsLeft", 0.0),
+        ] {
+            assert_eq!(doc.value("s", prop), Some(value), "{prop}");
+        }
+    }
+}

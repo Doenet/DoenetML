@@ -813,7 +813,8 @@ impl Core {
 
     /// The answers, and the components scored as one block, submitted since
     /// this was last asked, each once, in turn: of an answer and its
-    /// extends, the ones pressed, or submitted by a check work.
+    /// extends, the ones pressed, or submitted by a check work, whose
+    /// container comes before them.
     pub fn take_submitters(&mut self) -> Vec<u32> {
         self.doc
             .take_submitters()

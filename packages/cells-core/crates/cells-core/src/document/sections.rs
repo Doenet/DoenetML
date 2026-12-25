@@ -291,7 +291,8 @@ impl Document {
     /// The answers, and the components scored as one block, that a press, a
     /// check work or `autoSubmit` submitted since this was last asked, each
     /// once, in turn: of an answer and its extends, which are submitted as
-    /// one, the ones that were. A submit refused may be among them.
+    /// one, the ones that were. The container whose check work was pressed
+    /// comes before its answers.
     pub fn take_submitters(&mut self) -> Vec<CompIdx> {
         let keys = std::mem::take(self.submitters.get_mut());
         let mut out: Vec<CompIdx> = Vec::new();

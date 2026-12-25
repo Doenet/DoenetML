@@ -1136,9 +1136,6 @@ impl Document {
         }
         let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
-        if action.name == "submitAnswer" {
-            self.submitters.borrow_mut().push(self.key(comp));
-        }
         let n_math = math.borrow().len();
         let view = ActionView {
             doc: self,
@@ -1148,7 +1145,14 @@ impl Document {
             math,
             refused,
         };
+        let n_submitters = self.submitters.borrow().len();
         let requests = (action.run)(&view, args);
+        // Before those it submits, a check work's answers. One with no
+        // attempt left submits nothing.
+        if matches!(action.name, "submitAnswer" | "submitAllAnswers") && !requests.is_empty() {
+            let mut submitters = self.submitters.borrow_mut();
+            submitters.insert(n_submitters, self.key(comp));
+        }
         // An input's act that changes nothing (a value entered again, the
         // blur after an Enter) is no act: nothing waiting on it is
         // pressed (CORE-REQUESTS row 145). A press is one whatever it
