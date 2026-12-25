@@ -129,7 +129,7 @@ impl SourceReader<'_> {
         // A list is no one value either, whatever its count (LISTS-1.7,
         // #4458); an `<updateValue>`'s `newValue` sets a list as a whole.
         if !crate::dast::same_attr(self.dast.attr_name(a), "newValue")
-            && self.names_a_list_value(ar, t, p)
+            && (self.names_a_list_value(ar, t, p) || self.names_a_list_prop(ar, t, p))
         {
             let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
             ar.type_mix(m, &message);

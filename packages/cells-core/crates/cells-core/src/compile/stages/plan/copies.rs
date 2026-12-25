@@ -168,6 +168,7 @@ impl<'a> Planning<'a> {
             && plan.prop.is_some_and(|rp| {
                 rp.sel.is_list_parts()
                     || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                    || rp.is_points_as_math()
             })
         {
             return Err(Error::ExtendsSeveral {

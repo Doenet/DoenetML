@@ -5644,12 +5644,11 @@ expect:
 expectedFailures:
     cells:
         ref: "#3445, #4389"
-        reason: 'unsupported: a <list type="vector">; a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
+        reason: 'a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"vector\" name=\"vl\">⟨$x, 2⟩ ⟨3, $x⟩</list>"'
 ```
 
 ```yaml case

@@ -1406,10 +1406,11 @@ impl<'a> SourceReader<'a> {
                 });
         !bare_input
             && plan.entries.is_empty()
-            && matches!(
-                self.ref_type(ar, t, p),
-                Typed::Is(crate::components::PropType::ListOf(_))
-            )
+            && (plan.then.is_none() && prop.is_points_as_math()
+                || matches!(
+                    self.ref_type(ar, t, p),
+                    Typed::Is(crate::components::PropType::ListOf(_))
+                ))
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives
