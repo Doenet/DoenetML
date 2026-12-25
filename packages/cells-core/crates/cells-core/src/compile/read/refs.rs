@@ -484,6 +484,41 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// The entries a value counts that reference `p` of template `t` names
+    /// whole, by a property (`$t.words`, a choice input's
+    /// `$ci.selectedValues`), as a repeat goes over them: the property of
+    /// how many there are, how wide an entry step is, and the kind of an
+    /// entry. None for anything else.
+    pub(in crate::compile) fn counted_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(RefProp, u8, crate::components::EntryKind)> {
+        use crate::components::{EntryKind, PropType};
+        let plan = &ar.refs[p.index()];
+        let rp = plan.prop?;
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        if let Some(name) = self.pieces_count(ar, p) {
+            let count = RefProp::of(rp.of, rp.of.resolve_prop(name)?);
+            return Some((count, EntryIndex::IN_HANDLE, EntryKind::Text));
+        }
+        let seq = self.live_sequence(ar, t, p).filter(|s| s.several)?;
+        let kind = match rp.of.sel_type(rp.sel)? {
+            PropType::ListOf(e) => match PropType::Is(e).value_kind()? {
+                ValueKind::Text => EntryKind::Text,
+                ValueKind::Boolean => EntryKind::Boolean,
+                ValueKind::Number => EntryKind::Number,
+                ValueKind::Math => EntryKind::Math,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some((seq.live, 1, kind))
+    }
+
     /// Has reference `p` of template `t`, read as a value, name the list of
     /// the values chosen where it is a bare one to a choice input that
     /// selects several (choiceInput.select-multiple, #3691), so what takes
@@ -1757,11 +1792,38 @@ impl<'a> SourceReader<'a> {
             [entry] => entry.width == 2,
             _ => false,
         };
-        rp.sel.is_list_parts() && plan.entries.is_empty()
+        // Not another list of parts (a matrix's `matrixSize`).
+        rp.sel.is_list_parts()
+            && plan.entries.is_empty()
+            && rp.of.prop_index("numDimensions").is_some()
             || point
                 && !d.macro_ends_in_index(plan.node)
                 && (d.macro_path(plan.node).last())
                     .is_some_and(|&name| d.strings.get(name).trim() == "xs")
+    }
+
+    /// Whether reference `p` names, as a list, several values of one
+    /// component: a point's coordinates, a matrix's `matrixSize`.
+    pub(in crate::compile) fn names_parts(&self, ar: &Arenas, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.then.is_none()
+            && plan.entries.is_empty()
+            && plan.prop.is_some_and(|rp| rp.sel.is_list_parts())
+            || self.names_coordinates(ar, p)
+    }
+
+    /// Whether reference `p` of template `t` names, as a list, coordinates
+    /// (`names_coordinates`) of a point whose tuple the source doesn't
+    /// write, so what counts them may be a value.
+    pub(in crate::compile) fn names_live_coordinates(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_coordinates(ar, p)
+            && !(self.static_target(ar, t, p))
+                .is_some_and(|(rt, e)| self.written_dims(rt, e).is_some())
     }
 
     /// Whether element `e` of template `t` writes a point of three
@@ -5870,7 +5932,7 @@ impl<'a> SourceReader<'a> {
                         .collect();
                     if let Some(path) = path
                         && let [k, inside @ ..] = &path[..]
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
+                        && let Some(n) = self.written_item_entries(ar, cur_t, e, *k, inside)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -10428,7 +10490,7 @@ impl SourceReader<'_> {
             .collect();
         let inputs = self.answer_responses_of(t, e);
         let named = self.for_answer(t, e);
-        made.sort_by_key(|&r| {
+        made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
                 return (2, NodeId::NONE);
             };
@@ -11111,6 +11173,55 @@ impl SourceReader<'_> {
         } else {
             EntryIndex::INSIDE
         }
+    }
+
+    /// How many entries item `k` (from 1) of value list `e` of template
+    /// `t`, or the entry `inside` names in it, is written with: a piece of
+    /// its text, or a component written in it. Of a sort or a shuffle, whose
+    /// order the run decides, the most any of its items is written with.
+    /// None where one that may be the item isn't written with its entries.
+    fn written_item_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
+        let ordered = self.elem(t, e).component_type.reads_literals_as_math();
+        if !ordered && let Some(n) = self.written_list_piece_dims(t, e, k, inside) {
+            return Some(n);
+        }
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List))
+            || ty.list_width() != 1
+            || self.outlined(t).elems[e.index()].extend.is_some()
+        {
+            return None;
+        }
+        let mut items = Vec::new();
+        let whole = self.entries_within(t, e, 0, &mut items);
+        let of = |item: &WrittenEntry| match *item {
+            // A number has none.
+            WrittenEntry::Component(x)
+                if inside.is_empty()
+                    && crate::components::PropType::Is(self.elem(t, x).component_type)
+                        .value_kind()
+                        == Some(ValueKind::Number) =>
+            {
+                Some(0)
+            }
+            WrittenEntry::Component(x) => self.written_entries_at(ar, t, x, inside),
+            WrittenEntry::TextOf(_) => None,
+        };
+        if !ordered {
+            return of(items.get(k.checked_sub(1)?)?);
+        }
+        if !whole {
+            return None;
+        }
+        let counts = items.iter().map(of).collect::<Option<Vec<usize>>>()?;
+        counts.into_iter().max()
     }
 
     /// How many entries entry `k` (from 1) of list `e` of template `t`, or

@@ -678,7 +678,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         parts: &mut Vec<Port>,
     ) -> bool {
         let Some((gt, ge)) = self.p.rd.group_of_several(&self.p.ar, self.t, p) else {
@@ -764,7 +764,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Option<Source> {
         if self.names_hidden(p) {
             return None;
@@ -783,7 +783,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Drawn> {
         let row = self.p.rd.own_row(self.t, k);
         let made = row.node == NodeId::NONE || self.p.rd.dast.kind(row.node) == NodeKind::Macro;
@@ -801,6 +801,25 @@ impl<'a> PlanCtx<'_, 'a> {
         }))
     }
 
+    /// Whether group `k` puts commas between its items (`asList`), written
+    /// on it or on a group it shows again or extends. None where what it
+    /// extends is not known here.
+    fn lists_with_commas(&self, k: ElemId) -> Option<bool> {
+        let d = self.p.rd.dast;
+        let (mut t, mut k) = (self.t, k);
+        for _ in 0..16 {
+            let row = self.p.rd.own_row(t, k);
+            if row.node != NodeId::NONE && d.attr_peek(row.node, "asList").is_some() {
+                return Some(true);
+            }
+            let Some(x) = row.extend else {
+                return Some(false);
+            };
+            (t, k) = self.p.rd.static_target(&self.p.ar, t, x)?;
+        }
+        None
+    }
+
     /// Element `k` of the template, under this element, as it shows in
     /// text (the document's `rendered_text`, ADR 0053), in hidden ports of
     /// `wiring`: a value through `show` (a number as shown, a math as its
@@ -812,7 +831,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         self.elem_text(k, wiring, show, true)
     }
@@ -823,14 +842,15 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
         // One the core makes, written nowhere (an answer's input): no
-        // reference reads it here.
-        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+        // reference reads it here. What a reference shows again (`$g`, and
+        // what the group holds) is written where its original is.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE && !row.cloned {
             return Ok(None);
         }
         let ty = row.component_type;
@@ -892,8 +912,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 let group = ty.plays(crate::components::Role::Group)
                     && matches!(row.body, Body::Plain)
                     && !row.children.is_empty()
-                    && row.node != NodeId::NONE
-                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
+                    && self.lists_with_commas(k) == Some(false);
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()
@@ -963,7 +982,7 @@ impl<'a> PlanCtx<'_, 'a> {
         k: ElemId,
         cid: ChoiceId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;

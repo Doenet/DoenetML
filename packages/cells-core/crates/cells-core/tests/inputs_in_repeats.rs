@@ -1,6 +1,8 @@
 //! A repeat of inputs, or of several components, as an item of what reads
 //! values (REFERENCES-1.11, LISTS-2.5).
 
+mod common;
+use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
 /// What the paragraph `p` of `body` shows, and the codes of its errors.
@@ -94,4 +96,51 @@ fn items_of_several_components_are_refused() {
             &["cells-unsupported"],
         );
     }
+}
+
+/// Types `s` in the text input `name`.
+fn type_text(doc: &mut Document, name: &str, s: &str) {
+    let input = doc.resolve_path(name).unwrap();
+    let id = doc.typed_text(s);
+    doc.act(input, "updateImmediateValue", &[id]);
+    doc.act(input, "updateValue", &[]);
+}
+
+/// A repeat over a text input's words or the values a choice input has
+/// chosen, as many as there are now; an input in an iteration keeps what
+/// was entered in it while the iteration is gone, and through a reload
+/// (REPEATS-2.1).
+#[test]
+fn a_repeat_over_what_an_input_counts_holds_inputs() {
+    let src = r#"<textInput name="ti" prefill="one two"/><choiceInput name="ci" selectMultiple><choice>x</choice><choice>y</choice></choiceInput>
+        <repeat name="r" for="$ti.words" valueName="v" indexName="i"><textInput name="x" prefill="$v"/></repeat>
+        <p name="p"><repeat for="$ti.words" valueName="v" indexName="i">$i $v;</repeat>|$r[2].x|<repeat for="$ci.selectedValues" valueName="v">$v;</repeat>|<repeat for="$ti.words" type="number" valueName="v"><number>$v+1</number>;</repeat></p>"#;
+    let mut doc = load(src).unwrap();
+    let codes: Vec<_> = (doc.diagnostics().iter())
+        .map(|d| d.code.to_string())
+        .filter(|c| !["doenet-a0003", "doenet-i0054"].contains(&&**c))
+        .collect();
+    assert_eq!(codes, Vec::<String>::new());
+    assert_eq!(common::text(&doc, "p"), "1 one;, 2 two;|two||＿;, ＿;");
+    type_text(&mut doc, "r[2].x", "TWO");
+    let ci = doc.resolve_path("ci").unwrap();
+    doc.act(ci, "updateSelectedIndices", &[1.0, 2.0]);
+    type_text(&mut doc, "ti", "7");
+    assert_eq!(common::text(&doc, "p"), "1 7;|＿|x;, y;|8;");
+    let mut again = load(src).unwrap();
+    again.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(common::text(&again, "p"), "1 7;|＿|x;, y;|8;");
+    type_text(&mut again, "ti", "q w");
+    assert_eq!(common::text(&again, "p"), "1 q;, 2 w;|TWO|x;, y;|＿;, ＿;");
+}
+
+/// A repeat over the parts of one component goes over each, a matrix's
+/// `matrixSize` too.
+#[test]
+fn a_repeat_over_a_matrixs_size_goes_over_both() {
+    check(
+        r#"<matrix name="A" numRows="2" numColumns="3" hide/><repeat for="$A.matrixSize" valueName="v">$v;</repeat><count>$A.matrixSize</count>"#,
+        "2;, 3;2",
+        &[],
+    );
 }

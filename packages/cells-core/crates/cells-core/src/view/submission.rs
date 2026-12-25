@@ -2,6 +2,7 @@
 //! as the JavaScript core's `submitted` event gives them (`Answer.js`'s
 //! `submitAnswer`). A host keeps these, so they are that core's exactly.
 
+use crate::order::InOrder as _;
 use serde_json::Value;
 
 use super::inputs::{choice_source, selected_index_places, shown_items};
@@ -43,7 +44,7 @@ impl Document {
             .into_iter()
             .enumerate()
             .collect();
-        recorded.sort_by_key(|&(_, (_, input))| match input {
+        recorded.order_by_key(|&(_, (_, input))| match input {
             Some(input) => (u8::from(self.is_within(input, answer)), input.index()),
             None => (2, 0),
         });

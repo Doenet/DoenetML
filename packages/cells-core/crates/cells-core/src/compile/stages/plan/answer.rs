@@ -4564,7 +4564,7 @@ impl<'a> Planning<'a> {
                 _ => {}
             }
         }
-        lists.sort();
+        lists.order();
         Some(lists)
     }
 

@@ -4,6 +4,8 @@
 //! the workaround when the engine is pinned past that fix (the parity test,
 //! `compile/ir/expr.spec.rs`, says when).
 
+use std::borrow::Cow;
+
 use math_expressions as me;
 use me::{Expr, MathConst};
 
@@ -27,7 +29,11 @@ use crate::limits::MAX_MATH_NESTING;
 /// an exponent; past [`MAX_MATH_NESTING`] it leaves the rest as it is. It
 /// reads the text once, however long: where each bracket closes and how
 /// long each chain is are found once.
-pub(crate) fn regroup_powers(text: &str) -> String {
+pub(crate) fn regroup_powers(text: &str) -> Cow<'_, str> {
+    // Most math has no power.
+    if !text.contains('^') {
+        return Cow::Borrowed(text);
+    }
     let s: Vec<char> = text.chars().collect();
     let mut powers = Powers {
         closes: closes(&s),
@@ -36,7 +42,7 @@ pub(crate) fn regroup_powers(text: &str) -> String {
         s: &s,
     };
     powers.rewrite(0, s.len(), 0);
-    powers.out
+    Cow::Owned(powers.out)
 }
 
 /// Where each opening bracket of `s` closes, brackets of every kind

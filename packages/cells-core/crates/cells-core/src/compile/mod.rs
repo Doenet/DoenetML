@@ -36,6 +36,7 @@
 //! - [`compare`]: whether an edited document may keep its saved state.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -296,8 +297,13 @@ pub(crate) fn compile(
 }
 
 /// What is wrong with a choice a repeat gives is told at what the author
-/// wrote, once for all the choices written for it.
+/// wrote, once for all the choices written for it; with a condition an
+/// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    for d in list.iter_mut() {
+        let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
+        d.node = of.or(d.node);
+    }
     if dast.choice_copies().is_none() {
         return;
     }
@@ -1182,7 +1188,7 @@ fn derived_names() -> &'static [&'static str] {
             // number makes math where a reference reads it.
             .chain(std::iter::once("immediateValue"))
             .collect();
-        names.sort_unstable();
+        names.order();
         names.dedup();
         names
     })

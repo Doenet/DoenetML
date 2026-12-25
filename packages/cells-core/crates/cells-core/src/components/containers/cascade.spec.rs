@@ -39,7 +39,8 @@ spec! {
         expect { "c.numCompleted" = 1, "p1.creditAchievedForProgress" = 1 }
     }
 
-    case "a held-back step is not scored" {
+    // What is held back is scored too (ANSWERS-1.5), as in the current core.
+    case "a held-back step is scored" {
         doenet r#"<section name="s" aggregateScores>
                     <cascade name="c">
                       <section name="a"><mathInput name="m1"/><answer name="x" response="$m1">1</answer></section>
@@ -49,7 +50,7 @@ spec! {
         expect { "s.creditAchieved" = 0, "c.numCompleted" = 0 }
         request { "m2.value" = 2 }
         act("y", "submitAnswer")
-        expect { "s.creditAchieved" = 0, "y.creditAchieved" = 1, "b.creditAchievedForProgress" = 1 }
+        expect { "s.creditAchieved" = 0.5, "y.creditAchieved" = 1, "b.creditAchievedForProgress" = 1 }
         request { "m1.value" = 1 }
         act("x", "submitAnswer")
         expect { "s.creditAchieved" = 1, "c.numCompleted" = 2 }
@@ -75,8 +76,7 @@ spec! {
         expect { "a.number" = 1, "b.number" = 2, "c.number" = 3, "d.number" = 4 }
     }
 
-    // What the current core differs on: it scores a held-back step.
-    case "a held-back step is not scored, and an answer after the cascade is" {
+    case "a held-back step is scored as an answer after the cascade is" {
         doenet r#"<section name="outer" aggregateScores>
                     <cascade name="c">
                       <section name="s1">
@@ -88,14 +88,14 @@ spec! {
                     <p><mathInput name="m4"/><answer name="a4" response="$m4">4</answer></p>
                   </section>"#;
         expect { "outer.creditAchieved" = 0 }
-        // s2 is held back: s1's answers and the answer after the cascade
-        // are scored, each as itself: a step does not aggregate (ANSWERS-1.5,
-        // amended), though its progress gates the cascade, and its
-        // creditAchieved is its answers' all the same.
+        // s2 is held back, and its answer is one of the four scored, each as
+        // itself: a step does not aggregate (ANSWERS-1.5, amended), though
+        // its progress gates the cascade, and its creditAchieved is its
+        // answers' all the same.
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
         expect {
-            "outer.creditAchieved" = 1.0 / 3.0,
+            "outer.creditAchieved" = 0.25,
             "s1.creditAchieved" = 0.5,
             "s1.creditAchievedForProgress" = 0.5,
         }
@@ -123,14 +123,31 @@ spec! {
         expect { "c.numCompleted" = 0 }
         request { "m1.expr" = "1" }
         act("a1", "submitAnswer")
-        // The first answer and the inner cascade's first step are scored.
-        expect { "c.numCompleted" = 1, "s.creditAchieved" = 0.5 }
+        // Each of the three answers is scored, whatever is held back.
+        expect { "c.numCompleted" = 1, "s.creditAchieved" = 1.0 / 3.0 }
         request { "m2.expr" = "2" }
         act("a2", "submitAnswer")
         expect { "inner.numCompleted" = 1, "s.creditAchieved" = 2.0 / 3.0 }
         request { "m3.expr" = "3" }
         act("a3", "submitAnswer")
         expect { "c.numCompleted" = 2, "s.creditAchieved" = 1 }
+    }
+
+    // A press submits the held-back answers too, so what it reports counts
+    // them; a step's weight counts from the start where it aggregates.
+    case "a check work over a cascade counts what is held back" {
+        doenet r#"<section name="s" sectionWideCheckWork>
+                    <cascade name="c">
+                      <p><mathInput name="m1"/><answer name="a1" response="$m1">1</answer></p>
+                      <problem weight="3"><mathInput name="m2"/><answer name="a2" response="$m2">2</answer></problem>
+                    </cascade>
+                  </section>"#;
+        request { "m1.expr" = "1" }
+        act("a1", "submitAnswer")
+        expect {
+            "s.creditAchieved" = 0.25, "s.creditAchievedForCheckWork" = 0.25,
+            "s.justSubmitted" = 0, "c.numCompleted" = 1,
+        }
     }
 
     case "sections keep their numbers as steps reveal" {

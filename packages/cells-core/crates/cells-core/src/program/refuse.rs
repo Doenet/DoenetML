@@ -18,6 +18,7 @@
 //! document refuses the
 //! requests the load warned of, from one rule (ADR 0015, ADR 0035).
 
+use crate::order::InOrder as _;
 use std::rc::Rc;
 
 use super::{Entries, Instr, InstrIdx, Op, Program, SymEntry, VecOp};
@@ -379,7 +380,7 @@ fn count_groups<G: Graph>(
         relevant: vec![false; n_cells],
         relevant_list: Vec::new(),
     };
-    by_source.sort_unstable_by_key(|&(e, _)| e.index());
+    by_source.order_by_key(|&(e, _)| e.index());
     for (e, group) in by_source.iter() {
         if walker.mark_relevant(group.iter().map(|&a| asked[a]), &mut scratch) {
             if walker.readers.is_empty() {
