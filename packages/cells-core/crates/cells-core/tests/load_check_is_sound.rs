@@ -930,7 +930,7 @@ fn stamp(what: &str, load: &Load, forced: &dyn Fn(NodeId) -> Option<u32>) {
                     panic!("{what}: an error the load did not report: {e}")
                 }
                 // The counts here are small: no document is near the budget.
-                Err(BuildError::TooLarge(e)) => panic!("{what}: over the size budget: {e}"),
+                Err(BuildError::TooLarge(e, _)) => panic!("{what}: over the size budget: {e}"),
             };
             doc.recompute();
             scopes = doc.session.scopes.clone();

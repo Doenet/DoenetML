@@ -14,7 +14,9 @@ name: Cells core fuzz
 # five; crashes turned up in minutes one to six. So each document target
 # runs twenty minutes and math text ten. A crash, a timeout or running out
 # of memory uploads the input as an artifact; reproduce it as
-# packages/cells-core/fuzz/README.md says. A nightly run that finds one also
+# packages/cells-core/fuzz/README.md says. The job of load_and_tick also
+# walks documents through changes for five minutes (tests/live_walk.rs). A
+# nightly run that finds one also
 # opens an issue for its target, or comments on the one still open.
 
 on:
@@ -68,6 +70,23 @@ jobs:
                   key: cells-fuzz-corpus-${{ matrix.target }}-${{ github.run_id }}
                   restore-keys: cells-fuzz-corpus-${{ matrix.target }}-
 
+            # Every docs example and every spec case's document, as they are
+            # tonight, so that the fuzzer varies documents authors write
+            # (fuzz/README.md). Math text has none.
+            - name: Use Node.js 24.x
+              if: matrix.target != 'math_text'
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24.x
+                  cache: "npm"
+            - name: Add the docs' and the specs' documents to the corpus
+              if: matrix.target != 'math_text'
+              run: |
+                  npm ci
+                  npm run build -w @doenet/parser
+                  node packages/cells-core/scripts/fuzz-corpus.mjs packages/cells-core/fuzz/corpus ${{ matrix.target }}
+              working-directory: .
+
             # No sanitizer (-s none): the core is safe Rust (one sound slice
             # cast in index.rs) and so is math-expressions, so
             # AddressSanitizer finds nothing a panic doesn't, and it slowed
@@ -83,6 +102,22 @@ jobs:
                       fuzz/corpus/${{ matrix.target }} fuzz/seeds/${{ matrix.target }} -- \
                       -max_total_time=${{ inputs.seconds || matrix.seconds }} \
                       -timeout=30 -rss_limit_mb=2048 -max_len=262144 -print_final_stats=1
+
+            # Changes over time, which the fuzzer's documents, loaded and
+            # acted on once, seldom reach: tests/live_walk.rs, another walk
+            # each night. What fails is in the artifact as live-walk.txt.
+            - name: Walk documents through changes
+              if: matrix.target == 'load_and_tick' && !cancelled()
+              env:
+                  WALK_SEED: ${{ github.run_number }}
+                  WALK_SECONDS: ${{ inputs.seconds || 300 }}
+              run: |
+                  set -o pipefail
+                  mkdir -p fuzz/artifacts/load_and_tick
+                  log=fuzz/artifacts/load_and_tick/live-walk.txt
+                  cargo test --release -p cells-core --features testing --test live_walk \
+                      -- --ignored --nocapture 2>&1 | tee "$log"
+                  rm "$log"
 
             # libFuzzer writes the input here as crash-*, timeout-* (over
             # -timeout) or oom-* (over -rss_limit_mb).

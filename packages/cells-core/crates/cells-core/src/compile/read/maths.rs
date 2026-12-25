@@ -145,7 +145,7 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: None,
         })
     }
@@ -157,7 +157,7 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: None,
         })
     }
@@ -174,9 +174,27 @@ impl SourceReader<'_> {
         Ok(MathText {
             toks,
             macros,
-            nodes: nodes.into(),
+            nodes: self.math_nodes(nodes),
             read: Some(read),
         })
+    }
+
+    /// `nodes` as [`Self::tokenize_math`] reads them, without a `<label>`
+    /// or a description written among them: the engine's text has a plan
+    /// for each element left.
+    fn math_nodes(&self, nodes: &[NodeId]) -> Box<[NodeId]> {
+        let presentation =
+            |n: NodeId| self.dast.kind(n) == NodeKind::Element && self.is_presentation_child(n);
+        let content = spliced(self.dast, nodes);
+        if content.iter().any(|&n| presentation(n)) {
+            content
+                .iter()
+                .copied()
+                .filter(|&n| !presentation(n))
+                .collect()
+        } else {
+            nodes.into()
+        }
     }
 
     /// The tokens of `nodes`, each `$ref` a placeholder, and the `$ref`
