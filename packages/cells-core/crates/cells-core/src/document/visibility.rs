@@ -10,6 +10,7 @@
 //! the reader acting. None of it is a cell: no value of the document
 //! follows it, and a save does not keep it.
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 
 use super::{CompIdx, Document};
@@ -88,7 +89,7 @@ impl Document {
             .map(|(comp, seconds)| (comp, seconds.round()))
             .filter(|&(_, seconds)| seconds.is_finite() && seconds != 0.0)
             .map(|(comp, seconds)| (comp.get().to_string(), serde_json::Value::from(seconds)))
-            .collect();
+            .gathered();
         if result.is_empty() {
             return None;
         }

@@ -6,6 +6,7 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
+use crate::order::Gather;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -2807,9 +2808,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// For a count of what the conditional `p` names or reads shows: a
-    /// reference to its `choice`, 0 while it shows nothing. None where it is
-    /// one whatever is shown, or no conditional.
-    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+    /// reference to its `choice`, 0 while it shows nothing, and how many
+    /// each case shows. None where it is one whatever is shown, or no
+    /// conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<(RefId, Vec<usize>)>> {
         self.p.count_shown(self.t, p)
     }
 
@@ -6424,7 +6426,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let args = lists
             .into_iter()
             .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
-            .collect();
+            .gathered();
         self.p
             .ar
             .warn_at_attribute_args(node, attr, code, message, args)

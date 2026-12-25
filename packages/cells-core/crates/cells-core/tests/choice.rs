@@ -864,6 +864,30 @@ fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
     assert_eq!(told(&whole), ["cells-unsupported"]);
 }
 
+/// A count of a conditional named whole is of what the case shown holds, a
+/// list its items (CHOICES-1.8): one where a case holds a list and another
+/// a value, none in an empty case; refused where a value gives a list's
+/// length.
+#[test]
+fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><booleanInput name="c"><label>c</label></booleanInput><conditionalContent name="v"><case condition="$b"><math>1</math></case><else><list type="math">3 4</list></else></conditionalContent><conditionalContent name="e"><case condition="$b"><list>1 2</list></case><case condition="$c"></case><else><math>5</math></else></conditionalContent><p name="p"><count>$v</count> <count>$e</count> <count>$e 4 5</count></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "2 1 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1 2 4");
+    set(&mut doc, "b", "value", 0.0);
+    set(&mut doc, "c", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2 0 2");
+    let live = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><mathInput name="n" prefill="2"><label>n</label></mathInput><conditionalContent name="cc"><case condition="$b"><list><sequence length="$n"/></list></case><else><math>5</math></else></conditionalContent><count>$cc</count>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&live), ["cells-unsupported"]);
+}
+
 /// Of collections named in the branches, a property one branch's lacks
 /// is the every-branch error, and an entry of collections whose items
 /// differ is too (ADR 0143, decision 3).
@@ -3505,4 +3529,57 @@ fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
     )
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
+}
+
+/// A select of more picks than the core holds is refused where it is
+/// written, a list of it too, whether its count is a literal, a value or
+/// drawn in a repeat: it ran out of memory or stopped the core.
+#[test]
+fn a_select_of_too_many_picks_is_refused() {
+    for src in [
+        r#"<select name="s" numToSelect="4294967295" withReplacement type="number">1</select>"#,
+        r#"<list><select numToSelect="4294967295" withReplacement><option>1</option><option>2</option></select></list>"#,
+        r#"<number name="n">65536</number><select name="s" numToSelect="$n" withReplacement type="number">1</select>"#,
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
+        assert!(codes_of(&doc).contains(&"cells-too-large"), "{src}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("q").unwrap()),
+            "a",
+            "{src}"
+        );
+    }
+    let doc = load(
+        r#"<select name="s" numToSelect="65535" withReplacement type="number">1</select><p name="q">$s[65535]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "1");
+}
+
+/// A select or a selection a module's copy asks too much of fails that
+/// copy, not the document.
+#[test]
+fn a_select_that_fails_in_a_module_copy_fails_the_copy() {
+    for (select, code) in [
+        (
+            r#"<select name="s" numToSelect="$k" type="number">1 1</select>"#,
+            "doenet-e0035",
+        ),
+        (
+            r#"<selectFromSequence name="s" numToSelect="$k" from="1" to="1"/>"#,
+            "doenet-e0036",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<module name="m"><moduleAttributes><number name="k">1</number></moduleAttributes>{select}</module>
+               <module copy="$m" k="5" name="w"/><p name="q">$m.s[1]</p>"#
+        ))
+        .unwrap();
+        assert!(codes_of(&doc).contains(&code), "{select}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("q").unwrap()),
+            "1",
+            "{select}"
+        );
+    }
 }
