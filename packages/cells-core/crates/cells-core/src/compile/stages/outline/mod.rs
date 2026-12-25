@@ -933,21 +933,28 @@ impl<'a> Outlining<'a> {
         if d.str(el) == "evaluate" {
             return;
         }
-        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         // Only elements are gathered, so an element with none allocates nothing.
-        let mut within: Vec<NodeId> = d
+        let within = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
             .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
+        self.add_evaluations_in(t, within, e);
+    }
+
+    /// Builds the evaluations among nodes `within`, an attribute's, as
+    /// values element `e` reads; one built there already is that one.
+    fn add_evaluations_in(&mut self, t: TemplateId, mut within: Vec<NodeId>, e: ElemId) {
+        let d = self.dast;
+        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         while let Some(c) = within.pop() {
             if d.kind(c) != NodeKind::Element {
                 continue;
             }
             if d.str(c) != "evaluate" {
                 within.extend(d.children(c));
-            } else {
+            } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);
                 self.outlined_mut(t).elems[x.index()].value = true;
             }

@@ -2245,7 +2245,10 @@ function targetProp(
     // circle's `center` is its numerical center).
     const written = core.write_prop(c, name);
     if (written !== name) return written;
-    if (name === "value" && property.type === "math") {
+    if (
+        name === "value" &&
+        (property.type === "math" || property.type === "coords")
+    ) {
         const [expr] = core.prop_cells(c, "expr") as Uint32Array;
         if (
             expr !== undefined &&

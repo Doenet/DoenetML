@@ -857,7 +857,7 @@ impl ComponentType {
     }
 
     /// Single-cell props, in declaration order.
-    pub fn prop_defs(self) -> &'static [PropDef] {
+    pub fn prop_defs(self) -> &'static [&'static PropDef] {
         self.def().props
     }
 
@@ -1695,6 +1695,15 @@ impl ComponentType {
                 .prop_defs()
                 .get(pi)
                 .is_some_and(|d| d.is_setting() && given.iter().any(|&(_, name)| name == d.name))
+    }
+
+    /// The echo rows that are number display settings (`displayDigits` on
+    /// a `<point>`), which whatever shows the component, or a value of it,
+    /// rounds by: the document reads one given by a value, drawn or not.
+    pub(crate) fn echoed_settings(self) -> impl Iterator<Item = u8> {
+        derived::echoes_of(self)
+            .filter(|(_, row)| crate::document::DISPLAY_SETTINGS.contains(&row.name))
+            .map(|(op, _)| op)
     }
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
@@ -3271,7 +3280,9 @@ mod tests {
         // of, for the next compile to give live lengths (ADR 0143).
         // `shown_at_times` and `count_shown`: a list or a count of what a
         // conditional shows, nothing while it shows no case (#4273).
-        const PLAN_CTX_METHODS: usize = 259;
+        // `names_a_part`: a coordinate that is no number shows its math in a
+        // text (ADR 0139).
+        const PLAN_CTX_METHODS: usize = 261;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -21,7 +21,7 @@ pub struct ComponentDef {
     /// The tag the type shows as, then other tags that make it.
     pub tags: &'static [&'static str],
     /// The single-cell props, in table order.
-    pub props: &'static [PropDef],
+    pub props: &'static [&'static PropDef],
     /// The prop a bare `$name` reference resolves to.
     pub default_prop: Option<&'static str>,
     /// Props made of several single-cell props, read together: a point's
@@ -1666,6 +1666,9 @@ pub struct Flags {
     /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
     /// a circle's (ADR 0141).
     pub center_in_numbers: bool,
+    /// It shows what is written in it, an evaluation as its value
+    /// (`function.evaluate`), so none is inlined in it (ADR 0088, amended).
+    pub shows_evaluations: bool,
     /// It is an interval or a list of them, which a function's `domain` may
     /// name (#4298).
     pub gives_domain: bool,

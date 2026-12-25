@@ -884,6 +884,7 @@ impl Compiler {
             extra_strings,
             warnings,
             list_answers,
+            for_answers,
             latex_texts,
             inlined_refs,
             boolean_refs,
@@ -931,6 +932,7 @@ impl Compiler {
             expr_class: Vec::new(),
             variants: Arc::new(variants),
             list_answers: list_answers.into(),
+            for_answers: for_answers.into(),
             style_zero,
         };
         // Equal computations share one cell (ADR 0033), once every port's
@@ -1245,7 +1247,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
         read.push(name);
     }
-    // A `<text>` or a `<textList>` of a math or a number, by reference or
+    // A `<text>` of a math or a number, or another tag that reads its
+    // children as one text (a `<split>`, a label, a choice), by reference or
     // written in it, shows its `text`, rounded as its display settings
     // ask (INHERITANCE-1.8, #3582): read where one holds a reference or
     // an element. Only a value's computed `text` ([`SHOWN_TEXT`]): a
@@ -1256,7 +1259,12 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
-                && matches!(dast.str(n), "text" | "textList")
+                && match dast.str(n) {
+                    "text" | "textList" | "split" | "intComma" | "substitute" | "label"
+                    | "title" | "shortDescription" | "choice" => true,
+                    "list" => dast.attr_peek(n, "type").is_some(),
+                    _ => false,
+                }
                 && dast.children(n).iter().any(|&c| {
                     matches!(
                         dast.kind(c),

@@ -475,11 +475,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'no warning at "asList=\"false\""'
-    cells:
-        ref: "#4681"
-        reason: "an evaluation given a list in a math shows its formula, 3 - 4, not -1"
-        fails:
-            - "after the load: shows"
 ```
 
 ### LISTS-2.1: in nested lists the innermost decides its commas, and each item of the outer list is one item
@@ -6594,12 +6589,6 @@ doenetML: |
     <setup><list name="l">3 4</list><list name="one">5</list><point name="P" xs="1 2"/><function name="f" variables="a b">a + 10b</function></setup>
     <p><math>($l) + 1</math>|<math>($one) + 1</math>|<math>{$l, 7}</math>|<math>$$f($l)</math>|<math>$l[1] + 1</math>|<math>($P.xs)</math>|<math>g($l)</math>|<point>($l, 7)</point>|<sum>$l</sum>|<product>$l</product></p>
 expect: { shows: "(3, 4) + 1|5 + 1|\\{3, 4, 7\\}|43|3 + 1|(1, 2)|g(3, 4)|(3, 4, 7)|7|12" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation given a list shows its formula, 3 + 10 4, not 43"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6682,14 +6671,11 @@ steps:
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] 21" } }
 expectedFailures:
     cells:
-        ref: "#4681"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'no info at "$$f($mi)"'
-            - "after step 2 (typeMath): shows"
+            - 'after the load: unexpected info doenet-w0249 at "$$f($mi)"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case
@@ -6711,14 +6697,10 @@ expectedFailures:
         fails:
             - 'after the load: no info at "$$f($mi)"'
     cells:
-        ref: "#4681"
-        reason: "unsupported: an evaluation inside a math given a list"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "$$f($mi)"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math>$$f($mi)</math>"'
+            - 'after step 1 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case
@@ -10533,12 +10515,6 @@ expect:
         - { ref: $ch20.text, value: " r" }
         - { ref: $ch21.text, value: " r" }
         - { ref: $ch22.text, value: " r" }
-expectedFailures:
-    cells:
-        ref: "#2982, #3015, #4278"
-        reason: "a paragraph's text holding a group (`$g`) is not known at load"
-        fails:
-            - 'after the load: unexpected warning cells-unsupported at "<p>4: $g r</p>"'
 ```
 
 ```yaml case
@@ -10596,9 +10572,7 @@ expectedFailures:
         reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
         fails:
             - 'after the load: shows'
-            - 'after the load: $ch1.text is'
             - 'after the load: $ch3.text is'
-            - 'after the load: $ch4.text is'
             - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'

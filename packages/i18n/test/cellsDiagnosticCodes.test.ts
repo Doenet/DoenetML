@@ -30,17 +30,21 @@ const AWAITING_ARGS = [
     "cells-banned",
     "cells-chart-no-type",
     "cells-internal",
-    "cells-invalid-json",
-    "cells-invalid-wire-format",
-    "cells-other-release",
     "cells-too-large",
     "cells-unchecked",
     "cells-unsupported",
 ];
 
 /** Codes the core emits that never reach a catalog: the bridge reports a
- * parse error with no code of its own uncoded (`PARSE_ERROR_UNCODED`). */
-const NOT_SHOWN = ["cells-parse-error"];
+ * parse error with no code of its own uncoded (`PARSE_ERROR_UNCODED`), and
+ * source or saved state the core can't take is thrown to the host, as no
+ * diagnostic of a document. */
+const NOT_SHOWN = [
+    "cells-invalid-json",
+    "cells-invalid-wire-format",
+    "cells-other-release",
+    "cells-parse-error",
+];
 
 /** The registry's codes the core emits whose message other languages have
  * (Spanish stands for them). A situation given another code loses those

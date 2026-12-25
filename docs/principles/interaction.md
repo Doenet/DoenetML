@@ -1774,17 +1774,6 @@ steps:
     - { do: typeMath, name: iw, value: "5, 6, 7", expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: reload, expect: { shows: "1, 2 1, 2 2|3|3 5, 6, 7 [5, 6, 7] 1, 2" } }
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation inside a math given a select is refused"
-        fails:
-            - 'after the load: shows'
-            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

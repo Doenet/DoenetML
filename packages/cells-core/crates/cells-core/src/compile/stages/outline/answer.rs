@@ -328,6 +328,8 @@ impl Outlining<'_> {
             if at != t || inside {
                 continue;
             }
+            let answer_node = self.outlined(at).elems[answer.index()].written();
+            self.ar.for_answers.push((node, answer_node));
             let name = d.str(node).to_string();
             let r = self.ar.push_ref(RefPlan::made(
                 0,

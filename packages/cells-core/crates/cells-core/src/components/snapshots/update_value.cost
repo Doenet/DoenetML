@@ -31,8 +31,10 @@ a repeat's index and a repeatForSequence's value can't be an action's target: ce
 a target never shown as written is an error at load: cells 22 · essential 4 · constant 15 · instrs 3 · components 10
 a wrapper of several can't be an action's target: cells 32 · essential 3 · constant 27 · instrs 2 · components 18
 a repeatForSequence's value an input is bound to can't be an action's target: cells 49 · essential 12 · constant 31 · instrs 6 · components 9
+a new value reads points and a vector's props: cells 31 · essential 7 · constant 13 · instrs 11 · components 9
+a new value of points that its target can't hold is an error at load: cells 17 · essential 3 · constant 11 · instrs 3 · components 9
 a value of another type written into a text is its text: cells 30 · essential 1 · constant 29 · instrs 0 · components 9
 an input's immediateValue is set, and its value stays: cells 49 · essential 18 · constant 21 · instrs 10 · components 11
 a text sets a number, a math and a coordinate to what it writes: cells 47 · essential 14 · constant 27 · instrs 6 · components 12
 a math that is no number is refused by a number and taken by a math: cells 40 · essential 9 · constant 25 · instrs 6 · components 12
-a list of numbers refuses a value with an entry that is no number: cells 267 · essential 4 · constant 53 · instrs 210 · components 16
+a list of numbers refuses a value with an entry that is no number: cells 271 · essential 4 · constant 53 · instrs 214 · components 16

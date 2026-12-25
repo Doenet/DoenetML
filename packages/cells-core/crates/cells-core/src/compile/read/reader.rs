@@ -28,6 +28,15 @@ pub(in crate::compile) struct SourceReader<'a> {
 #[derive(Clone, Copy)]
 pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
 
+impl SourceReader<'_> {
+    /// The type of every element outlined, those no one wrote included.
+    pub(in crate::compile) fn settled_types(
+        &self,
+    ) -> impl Iterator<Item = crate::components::ComponentType> {
+        (self.settled.templates.iter()).flat_map(|t| t.elems.iter().map(|e| e.component_type))
+    }
+}
+
 impl<'a> std::ops::Deref for Reader<'a> {
     type Target = SourceReader<'a>;
 
@@ -168,6 +177,9 @@ pub(in crate::compile) struct Arenas {
     /// The answers whose implicit input takes a list, as their content
     /// is one (ANSWERS-1.8), by node.
     pub(in crate::compile) list_answers: Vec<NodeId>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names, by node.
+    pub(in crate::compile) for_answers: Vec<(NodeId, NodeId)>,
     /// Every string's canonical id, over the DAST table and then
     /// `extra_strings`; built when first needed. A cache.
     string_ids: Option<HashMap<String, StrId>>,

@@ -368,41 +368,12 @@ function submittedEvent(
         const cell = table.cell(c, prop);
         return cell === undefined ? NaN : table.value(cell);
     };
-    const booleanInputs = [...core.answer_inputs(c)].some(
-        (input) => table.componentType(input) === "booleanInput",
-    );
-    const response: unknown[] = [];
-    const responseText: string[] = [];
-    const componentTypes: string[] = [];
-    for (const cell of core.answer_submitted(c)) {
-        const v = table.value(cell);
-        switch (core.cell_holds(cell)) {
-            case "math": {
-                const ast = core.expr_ast(cell);
-                response.push(ast === "" ? "＿" : JSON.parse(ast));
-                responseText.push(core.expr_text(cell));
-                componentTypes.push("math");
-                break;
-            }
-            case "text": {
-                const text = Number.isNaN(v) ? "" : table.string(v);
-                response.push(text);
-                responseText.push(text);
-                componentTypes.push("text");
-                break;
-            }
-            default:
-                if (booleanInputs) {
-                    response.push(v === 1);
-                    responseText.push(v === 1 ? "true" : "false");
-                    componentTypes.push("boolean");
-                } else {
-                    response.push(v);
-                    responseText.push(String(v));
-                    componentTypes.push("number");
-                }
-        }
-    }
+    const responses: {
+        response: unknown;
+        text: string;
+        componentType: string;
+        source: string | null;
+    }[] = JSON.parse(core.answer_submission_json(c));
     const finite = (x: number) => (Number.isFinite(x) ? x : null);
     return {
         verb: "submitted",
@@ -413,14 +384,12 @@ function submittedEvent(
             rootName: bridge.rootName(c),
         },
         result: {
-            response,
-            responseText,
+            response: responses.map((r) => r.response),
+            responseText: responses.map((r) => r.text),
             // The path of each response's source from the answer, null for
             // none, as the JavaScript core's `Answer.js` sends it.
-            responseSources: [...core.answer_response_sources(c)].map(
-                (s) => s || null,
-            ),
-            componentTypes,
+            responseSources: responses.map((r) => r.source),
+            componentTypes: responses.map((r) => r.componentType),
             creditAchieved: bridge.credit(c),
             numSubmissions,
             maxNumAttempts: finite(value("maxNumAttempts")),
@@ -441,9 +410,9 @@ function letterFor(n: number): string {
 /**
  * The `submitted` event of a component scored as one block (a
  * `<matching>`, a `<cardSort>`, a `<pretzel>`), in the current core's shape
- * (`submitScoredComponentResponses`): its submitted responses, each
- * premise's response by its written number for a matching, named by the
- * response's text or else the letter it is shown with; a card sort's
+ * (`submitScoredComponentResponses`): its submitted responses, for a
+ * matching each premise's responses by their written numbers, a list, each
+ * named by its text or else the letter it is shown with; a card sort's
  * as each card's pile number, described with the card's text; a
  * pretzel's as text. No response sources: the current core sends none for a block.
  */
@@ -469,9 +438,20 @@ function blockSubmittedEvent(
         }
         return Number.isNaN(v) ? null : v;
     };
-    const response = cells("submittedResponses").map(one);
+    let response = cells("submittedResponses").map(one);
     let responseText: string[];
     if (type === "matching") {
+        // Each premise's responses by the places written, a list: the bits
+        // of what its submit took (`submittedState`).
+        const matched = cells("submittedState").map((cell) => {
+            const mask = table.value(cell);
+            const places: number[] = [];
+            for (let k = 0; k < 53; k++) {
+                if (Math.floor(mask / 2 ** k) % 2 === 1) places.push(k + 1);
+            }
+            return places;
+        });
+        response = matched;
         // Its responses as written, each one's text, and the order shown.
         const responses: number[] = [];
         const stack = [...table.children(c)].reverse();
@@ -484,13 +464,22 @@ function blockSubmittedEvent(
                 responses.push(k);
             } else stack.push(...[...table.children(k)].reverse());
         }
-        const shown = matchingOrders(table, c).responses ?? [];
-        responseText = response.map((r) => {
-            if (typeof r !== "number") return "";
+        // The letters go to the responses shown: a hidden one has none.
+        const shown = (matchingOrders(table, c).responses ?? []).filter((r) => {
             const k = responses[r - 1];
-            const text = k === undefined ? "" : core.component_text(k).trim();
-            return text || letterFor(shown.indexOf(r) + 1);
+            const hide = k === undefined ? undefined : table.cell(k, "hide");
+            return hide === undefined || table.value(hide) !== 1;
         });
+        responseText = matched.map((places) =>
+            places
+                .map((r) => {
+                    const k = responses[r - 1];
+                    const text =
+                        k === undefined ? "" : core.component_text(k).trim();
+                    return text || letterFor(shown.indexOf(r) + 1);
+                })
+                .join(", "),
+        );
     } else if (type === "cardSort") {
         // Each card's pile, with the card's text, as the current core's
         // `describeResponse`.
