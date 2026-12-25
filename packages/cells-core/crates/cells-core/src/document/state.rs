@@ -291,6 +291,8 @@ impl Document {
             doc.restore_saved(&saved)?;
             *self = doc;
         }
+        // Or fewer, where they were too many for what reads them.
+        self.recompile_for_shorter();
         Ok(())
     }
 
@@ -521,6 +523,7 @@ impl Document {
             self.rebuild()?;
         }
         self.reseed_restored_copies();
+        self.follow_styles(&mut crate::tick::TickOutcome::default());
         // Nothing is being edited after a reload: an edit saved typed and
         // not entered is entered (SAVING-2.4).
         self.enter_restored_edits();

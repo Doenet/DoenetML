@@ -293,3 +293,69 @@ fn an_override_from_an_input_follows_it() {
     doc.request(&[Request { cell: mi, value: v }]);
     assert_eq!(read(&doc)["markerSize"].as_f64(), Some(4.0));
 }
+
+/// The `key` of the style of `name` now.
+fn style_value(doc: &crate::Document, name: &str, key: &str) -> serde_json::Value {
+    let style: serde_json::Value =
+        serde_json::from_str(&doc.selected_style(find(doc, name)).0).unwrap();
+    style[key].clone()
+}
+
+/// Write `text` in text input `name`; what the tick changed.
+fn write_text(doc: &mut crate::Document, name: &str, text: &str) -> crate::TickOutcome {
+    let cell = doc.cell(name, "value").unwrap();
+    let value = doc.intern(text);
+    doc.request(&[crate::Request { cell, value }])
+}
+
+// A style definition's values and a palette written as references follow
+// them, in what is drawn, in the words read of it, over a rebuild and
+// under a reader's overrides (#4203).
+#[test]
+fn a_definition_s_values_and_a_palette_follow_their_references() {
+    let src = r#"<textInput name="c" prefill="green"/><numberInput name="n" prefill="1"/><textInput name="pal" prefill="okabeIto"/>
+<setup><styleDefinition styleNumber="2" markerColor="$c"/></setup>
+<graph><point name="P" styleNumber="2">(1,2)</point></graph><p name="d">$P.styleDescription</p>
+<repeatForSequence length="$n" valueName="i"><graph><point name="R" styleNumber="2">(1,2)</point></graph></repeatForSequence>
+<section name="s"><stylePalette palette="$pal"/><graph><point name="Q">(1,2)</point></graph></section>"#;
+    let mut doc = load(src).unwrap();
+    let words = |doc: &crate::Document| doc.rendered_text(find(doc, "d"));
+    assert_eq!(style_value(&doc, "P", "markerColor"), "green");
+    assert_eq!(words(&doc), "green");
+    assert_eq!(style_value(&doc, "s.Q", "markerColor"), "#0072b2");
+    // What a view reads of P is among what the tick changed.
+    let reads = doc.selected_style(find(&doc, "P")).1;
+    let out = write_text(&mut doc, "c", "brown");
+    assert!(reads.iter().any(|c| out.changed.contains(c)));
+    assert_eq!(style_value(&doc, "P", "markerColor"), "brown");
+    assert_eq!(words(&doc), "brown");
+    write_text(&mut doc, "pal", "tolBright");
+    assert_eq!(style_value(&doc, "s.Q", "markerColor"), "#4477aa");
+    // A rebuild keeps them.
+    let cell = doc.cell("n", "value").unwrap();
+    assert!(doc.request(&[crate::Request { cell, value: 2.0 }]).rebuilt);
+    assert_eq!(style_value(&doc, "P", "markerColor"), "brown");
+    assert_eq!(words(&doc), "brown");
+    // A reader's color is over the author's, whose own comes back.
+    doc.set_style_overrides(Some(r#"{"styles":{"2":{"markerColor":"purple"}}}"#))
+        .unwrap();
+    assert_eq!(words(&doc), "purple");
+    write_text(&mut doc, "c", "orange");
+    assert_eq!(style_value(&doc, "P", "markerColor"), "purple");
+    doc.set_style_overrides(None).unwrap();
+    assert_eq!(words(&doc), "orange");
+    // One the key can't take, and an empty one, are as if not written.
+    for none in ["notacolor", ""] {
+        write_text(&mut doc, "c", none);
+        assert_eq!(style_value(&doc, "P", "markerColor"), "#D4042D");
+    }
+    write_text(&mut doc, "pal", "none");
+    assert_eq!(style_value(&doc, "s.Q", "markerColor"), "#1f5dff");
+    // A reload has them.
+    write_text(&mut doc, "c", "brown");
+    let state = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(style_value(&again, "P", "markerColor"), "brown");
+    assert_eq!(words(&again), "brown");
+}

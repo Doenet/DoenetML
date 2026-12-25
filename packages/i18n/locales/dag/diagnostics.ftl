@@ -473,6 +473,10 @@ reference-no-referent = Bɛ bi nya shɛli wuhibu zuɣu: `{ $reference }`
 
 reference-multiple-referents = Bɛ nya binshɛŋa pam wuhibu zuɣu: `{ $reference }`
 
+reference-names-nothing = Bɛ bi nya shɛli wuhibu zuɣu: `{ $reference }`
+
+reference-names-several = Bɛ nya binshɛŋa pam wuhibu zuɣu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` maka { $attribute } balli bi tuhi.

@@ -164,7 +164,7 @@ fn warn_no_place(ctx: &mut PlanCtx<'_, '_>, text: &str) {
             "`{}` is not a number, so it has no place among the numbers of this `<searchSorted>`, which gives 0.",
             text.trim()
         ),
-        &[],
+        &[("value", text.trim().to_string())],
     );
 }
 

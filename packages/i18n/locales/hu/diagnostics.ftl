@@ -440,6 +440,10 @@ reference-no-referent = Nem található hivatkozott elem ehhez: `{ $reference }`
 
 reference-multiple-referents = Több hivatkozott elem található ehhez: `{ $reference }`
 
+reference-names-nothing = Nem található hivatkozott elem ehhez: `{ $reference }`
+
+reference-names-several = Több hivatkozott elem található ehhez: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Érvénytelen formátum a(z) `<{ $componentType }>` { $attribute } attribútumához.

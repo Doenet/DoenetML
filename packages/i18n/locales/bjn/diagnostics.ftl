@@ -486,6 +486,10 @@ reference-no-referent = Kadada acuan nang katamu gasan referensi: `{ $reference 
 
 reference-multiple-referents = Katamu babarapa acuan gasan referensi: `{ $reference }`
 
+reference-names-nothing = Kadada acuan nang katamu gasan referensi: `{ $reference }`
+
+reference-names-several = Katamu babarapa acuan gasan referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } di `<{ $componentType }>` kada sah.

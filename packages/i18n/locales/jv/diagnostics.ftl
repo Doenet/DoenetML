@@ -442,6 +442,10 @@ reference-no-referent = Ora ketemu sing dirujuk déning rujukan: `{ $reference }
 
 reference-multiple-referents = Ketemu luwih saka siji sing dirujuk déning rujukan: `{ $reference }`
 
+reference-names-nothing = Ora ketemu sing dirujuk déning rujukan: `{ $reference }`
+
+reference-names-several = Ketemu luwih saka siji sing dirujuk déning rujukan: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } saka `<{ $componentType }>` ora bener.

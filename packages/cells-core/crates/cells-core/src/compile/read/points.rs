@@ -273,7 +273,7 @@ impl<'a> SourceReader<'a> {
                     if alone {
                         let error = Error::BadMath {
                             text: src.text(d),
-                            reason: "a number is no point".into(),
+                            reason: crate::error::NO_POINT.into(),
                         }
                         .at_attr(d.attr_name(a));
                         ar.error_at(node, &error);
@@ -336,7 +336,7 @@ impl<'a> SourceReader<'a> {
                         "a point of `{}` has two coordinates beside one of three: its third is 0",
                         d.attr_name(a)
                     ),
-                    Default::default(),
+                    [("attribute", d.attr_name(a).to_string())].into(),
                 );
             }
         }
@@ -349,7 +349,11 @@ impl<'a> SourceReader<'a> {
                     "a point of `{}` has a third coordinate, which is dropped: it is in the plane",
                     d.attr_name(a)
                 ),
-                Default::default(),
+                [
+                    ("reason", "attribute".to_string()),
+                    ("attribute", d.attr_name(a).to_string()),
+                ]
+                .into(),
             );
         }
         Ok(out)
@@ -493,7 +497,7 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         // A list input's value is its items.
-        let listed = self.is_list_input(node);
+        let listed = self.input_holds_a_list(ar, mt, me) == Some(true);
         // Its tuple's written entries, a reference or a tag inside one of
         // them no more than part of it, unless a list is among them.
         let text: String = (d.children(node).iter().copied())
@@ -1429,7 +1433,7 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
-        self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
+        self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
     }
 
     /// Whether reference `p` of template `t` names whole one math that is a
@@ -1446,10 +1450,9 @@ impl<'a> SourceReader<'a> {
                     crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
                         && self.static_target(ar, t, p).is_some()
                 }
-                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
-                    let node = self.elem(rt, x).node;
-                    node != NodeId::NONE && self.is_list_input(node)
-                }),
+                None => self
+                    .static_target(ar, t, p)
+                    .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
             }
     }
 
@@ -1524,15 +1527,6 @@ impl<'a> SourceReader<'a> {
                                 && !self.names_live_entry(ar, rt, q, 0))
                     })
             })
-    }
-
-    /// Whether the input at `node` is written `list`: its value its items.
-    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
-        self.dast.attr_peek(node, "list").is_some_and(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        })
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

@@ -497,6 +497,10 @@ reference-no-referent = لم يُعثر على عنصر يشير إليه الم
 
 reference-multiple-referents = وُجد أكثر من عنصر يشير إليه المرجع: `{ $reference }`
 
+reference-names-nothing = لم يُعثر على عنصر يشير إليه المرجع: `{ $reference }`
+
+reference-names-several = وُجد أكثر من عنصر يشير إليه المرجع: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = صيغة غير صالحة للسمة { $attribute } في `<{ $componentType }>`.

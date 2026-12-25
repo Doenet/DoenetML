@@ -60,7 +60,10 @@ pub(crate) struct Plans {
     pub(crate) echo_defaults: HashMap<u8, f64>,
     /// The style overrides elements write as a reference, by DAST node and
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
-    pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    pub(crate) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, crate::compile::ir::Port)>>,
+    /// The settings the view reads from the props that hold them, by node
+    /// ([`given_settings`](crate::components::derived::given_settings)).
+    pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
     pub(crate) refs: Vec<RefPlan>,
     /// The collects read as a fixed count of points, for the check.
     pub(crate) gathered_counts: Vec<GatheredCount>,
@@ -157,6 +160,15 @@ pub(crate) struct StyleZero {
     pub(crate) template: TemplateId,
     pub(crate) elem: ElemId,
     pub(crate) port: usize,
+}
+
+impl Plans {
+    /// Whether the document writes setting `name` with a reference, on any
+    /// element: the view reads the echo of that name of every drawn
+    /// component, a copy's among them.
+    pub(crate) fn gives_setting(&self, name: &str) -> bool {
+        self.given_settings.iter().any(|&(_, given)| given == name)
+    }
 }
 
 impl Compiled {
@@ -443,5 +455,23 @@ impl Plans {
         self.templates
             .iter()
             .any(|t| t.tables.plans.iter().any(|p| !p.capped().is_empty()))
+    }
+
+    /// The elements the load found a collection too long for, each an error
+    /// for that (`check_capped`): those it says read more items that no
+    /// longer read any. A collection made shorter may have them read it.
+    pub(crate) fn overfull(&self) -> Vec<crate::dast::NodeId> {
+        if self.live_needs.items.is_empty() {
+            return Vec::new();
+        }
+        let mut found: Vec<_> = self.live_needs.items.keys().copied().collect();
+        for t in &self.templates {
+            for (row, plan) in t.elems.iter().zip(&t.tables.plans) {
+                if !plan.capped().is_empty() {
+                    found.retain(|&n| n != row.node);
+                }
+            }
+        }
+        found
     }
 }

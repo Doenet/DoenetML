@@ -441,6 +441,10 @@ reference-no-referent = Ga go na sepe se se fitlhetsweng mo sesupong: `{ $refere
 
 reference-multiple-referents = Dilo tse dintsi di fitlhetswe mo sesupong: `{ $reference }`
 
+reference-names-nothing = Ga go na sepe se se fitlhetsweng mo sesupong: `{ $reference }`
+
+reference-names-several = Dilo tse dintsi di fitlhetswe mo sesupong: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sebopego ga se a siama mo tshiamelong { $attribute } ya `<{ $componentType }>`.
