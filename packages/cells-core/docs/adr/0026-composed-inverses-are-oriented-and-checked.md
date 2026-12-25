@@ -509,3 +509,24 @@ input is bound to can't be an action's target"; repeat.md "an
 updateValue on the index of a literal for is an error at load";
 inheritance.md "a repeatForSequence's value is fixed against an input, a
 warning at the binding, and against an updateValue, an error at load".
+
+## Amendment: a change of one entry counts that entry's paths
+
+2026-12-25 (#2989). Decision 2 summed the paths of every entry of a list or
+a tuple, so a list two of whose entries read one input (`<list>$A $B</list>`
+of two points of one list input) refused every change of either. The inverse
+of an operator that makes a value of its entries (`SymKind::entries`:
+`Tuple`, `ListOf`, `LiveList`) writes only the entries that change, and that
+of one that takes an entry (`Entry`, `ListItem`) changes that one alone.
+
+- The count of a cell is kept per depth: how many paths a request takes that
+  changes one entry, one entry of an entry, and so on (`DEPTHS`, five). An
+  operator that takes an entry reads the count one deeper; one that makes
+  the value takes the largest of its entries' there, plus the paths to its
+  live length. Any other operator has one count at every depth.
+- An item of a value that isn't made as a list is the value, whole, so it is
+  no deeper (`ListItem` of a tuple).
+- A request that writes the whole list still counts every path.
+
+Tests: `list.rs` "a_change_of_one_entry_counts_the_paths_of_that_entry" and
+"a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate".

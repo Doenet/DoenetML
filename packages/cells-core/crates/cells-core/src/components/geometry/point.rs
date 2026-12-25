@@ -221,6 +221,7 @@ pub(super) fn plan_as(
             if any_dims
                 && ctx.ref_kind(p) == Some(ValueKind::Math)
                 && (ctx.reference_type(p)? == Some(ComponentType::MathInput)
+                    || ctx.names_live_math(p)
                     || ctx.names_a_listed_tuple(p)
                     || (ctx.reference_type(p)?.is_none()
                         && ctx.referent_dims(p, component_type).is_none())) =>
@@ -270,7 +271,9 @@ pub(super) fn plan_as(
         Some(vec![Wire::missing()])
     } else if let Some([x, y, _]) = &live {
         Some(vec![x.clone().into(), y.clone().into()])
-    } else if let Some(p) = follows.filter(|&p| ctx.names_a_listed_tuple(p)) {
+    } else if let Some(p) =
+        follows.filter(|&p| ctx.names_a_listed_tuple(p) || ctx.names_live_math(p))
+    {
         Some(vec![Source::coord(p, 0).into(), Source::coord(p, 1).into()])
     } else if let Some(nodes) = &attrs.children {
         // One reference to a point (or a `<point>` written there) of three

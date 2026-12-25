@@ -69,11 +69,14 @@ impl Outlining<'_> {
     /// recorded, so a box it names boxes the list (ADR 0032).
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
-        settled.extend(self.settle_spatial_point_lists(&settled));
-        // One may extend another written after it, so until none settles.
+        // One may extend another written after it, and one of a shape's
+        // points take its dimension from one, so until none settles.
         let mut left = std::mem::take(&mut self.over_values);
         loop {
             let before = left.len();
+            let spatial = self.settle_spatial_point_lists(&settled);
+            let none = spatial.is_empty();
+            settled.extend(spatial);
             left.retain(|&(t, e)| {
                 let made = self.settle_over_value(t, e);
                 if made {
@@ -81,7 +84,7 @@ impl Outlining<'_> {
                 }
                 !made
             });
-            if left.is_empty() || left.len() == before {
+            if none && left.len() == before {
                 break;
             }
         }
@@ -402,6 +405,15 @@ impl Outlining<'_> {
     fn other_dims(&mut self, t: TemplateId, scope: ElemId, m: NodeId, depth: u8) -> Option<bool> {
         let rd = Reader::new(self.dast, &self.settled);
         let p = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+        // A math is one entry, a point of as many coordinates as its value.
+        if self.rd().names_live_math(&self.ar, t, p) {
+            return Some(true);
+        }
+        // A shape's points, or one, which has its points' dimension.
+        let rd = Reader::new(self.dast, &self.settled);
+        if rd.names_live_shape(&mut self.ar, t, p) {
+            return Some(true);
+        }
         self.other_dims_of(t, p, depth)
     }
 
@@ -475,28 +487,7 @@ impl Outlining<'_> {
         if let Some(dims) = self.other_dims_of(rt, q, depth + 1) {
             return Some(dims);
         }
-        // A math of one literal tuple of two has two; any other may have as
-        // many as its value.
-        let math = self.rd().ref_value_kind(&self.ar, rt, q)
-            == Some(crate::compile::read::ValueKind::Math);
-        let two = self
-            .rd()
-            .static_target(&self.ar, rt, q)
-            .is_some_and(|(mt, me)| {
-                let node = self.outlined(mt).elems[me.index()].node;
-                node != NodeId::NONE
-                    && !d.children(node).is_empty()
-                    && d.children(node)
-                        .iter()
-                        .all(|&n| d.kind(n) == NodeKind::Text)
-                    && crate::compile::tuple_dims(
-                        &d.children(node)
-                            .iter()
-                            .map(|&n| d.str(n))
-                            .collect::<String>(),
-                    ) == Some(2)
-            });
-        Some(math && !two)
+        Some(self.rd().names_live_math(&self.ar, rt, q))
     }
 
     /// Each list of its own literal pieces that an element writes as a
@@ -822,7 +813,11 @@ impl Outlining<'_> {
                     }
                 })
         };
-        if !extends_over_value && (of_text || !self.names_math_value(t, p)) {
+        let of_shape = !of_text
+            && one_list
+            && ty.lists_points()
+            && Reader::new(self.dast, &self.settled).names_live_shape(&mut self.ar, t, p);
+        if !extends_over_value && !of_shape && (of_text || !self.names_math_value(t, p)) {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);

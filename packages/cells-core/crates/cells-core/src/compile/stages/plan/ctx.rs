@@ -4505,18 +4505,41 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The third coordinate and the count of coordinates of the point `p`
     /// names, where that count is a value's: an entry of a list over a
     /// value (#2989). None for any other.
-    pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[RefId; 2]>> {
+    pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[Source; 2]>> {
         let (rd, ar) = (&self.p.rd, &mut self.p.ar);
         if let Some(vertex) = rd.live_vertex(ar, self.t, p, 0) {
-            return Ok(Some(vertex));
+            return Ok(Some(vertex.map(Source::reference)));
         }
         if !rd.names_live_entry(ar, self.t, p, 0) {
             return Ok(None);
         }
+        // A math's third entry, and how many it has: a point that is no
+        // more than a math reads the math, so its count is its shape's.
+        // An entry of a list has its own props, below.
+        let math = self.p.point_math(self.t, p);
+        let (rd, ar) = (&self.p.rd, &mut self.p.ar);
+        let math = math.filter(|q| ar.refs[q.index()].prop.is_none());
+        let math = math.unwrap_or(p);
+        if rd.names_live_math(ar, self.t, math) {
+            return Ok(Some([Source::coord(math, 2), Source::dims(math)]));
+        }
         Ok(Some([
-            rd.plan_with_prop(ar, self.t, p, "z")?,
-            rd.plan_with_prop(ar, self.t, p, "numDimensions")?,
+            Source::reference(rd.plan_with_prop(ar, self.t, p, "z")?),
+            Source::reference(rd.plan_with_prop(ar, self.t, p, "numDimensions")?),
         ]))
+    }
+
+    /// Whether `p` names one math whose value may be a point of any number
+    /// of coordinates (#2989).
+    pub(crate) fn names_live_math(&self, p: RefId) -> bool {
+        self.p.rd.names_live_math(&self.p.ar, self.t, p)
+    }
+
+    /// The point or the points `p` names whole of a shape whose dimension
+    /// is a value's points', as math, a reference each (ADR 0137).
+    pub(crate) fn live_shape_points(&mut self, p: RefId) -> Option<Vec<RefId>> {
+        let n = self.static_points(p).unwrap_or(1);
+        self.p.rd.live_shape_points(&mut self.p.ar, self.t, p, n)
     }
 
     /// The count of coordinates of the element of type `ty` that reference

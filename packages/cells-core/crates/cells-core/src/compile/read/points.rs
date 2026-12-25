@@ -327,9 +327,16 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         depth: u8,
     ) -> bool {
-        // A point of a shape whose own points are such entries.
-        if depth < 32 && self.live_vertex(ar, t, p, depth + 1).is_some() {
+        if depth >= 32 {
+            return false;
+        }
+        // A point of a shape whose own points are such; a math; a point
+        // whose coordinates are one reference to any of these.
+        if self.names_live_math(ar, t, p) || self.live_vertex(ar, t, p, depth + 1).is_some() {
             return true;
+        }
+        if let Some((rt, e)) = self.whole_coords(ar, t, p) {
+            return self.follows_dims(ar, rt, e, depth + 1);
         }
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
@@ -348,6 +355,72 @@ impl<'a> SourceReader<'a> {
             .component_type;
         crate::components::values::over_value::point_entry(ty).is_some()
             && self.entry_of_three(ar, t, p, 0).is_none()
+    }
+
+    /// Whether the coordinates of point or vector `e` of template `t` are
+    /// one reference to what has as many as a value
+    /// ([`names_live_entry`](Self::names_live_entry)), or it is an
+    /// extension of such a one that writes none of its own.
+    fn follows_dims(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
+        let (d, el) = (self.dast, self.elem(t, e));
+        if el.node == NodeId::NONE || d.attr_peek(el.node, "z").is_some() {
+            return false;
+        }
+        let one = |nodes: &[NodeId]| {
+            let mut said = nodes.iter().copied().filter(|&n| {
+                !self.is_not_content(n)
+                    && (d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty())
+            });
+            (said.next(), said.next().is_some())
+        };
+        let given = ["coords", "displacement", "head", "tail", "xs"]
+            .iter()
+            .find_map(|a| d.attr_peek(el.node, a));
+        match one(given.map_or_else(|| d.children(el.node), |a| d.attr_children(a))) {
+            (Some(m), false) if d.kind(m) == NodeKind::Macro => self
+                .plan_ref_naming(ar, t, el.name_scope, m)
+                .is_ok_and(|q| self.names_live_entry(ar, t, q, depth)),
+            (Some(_), _) => false,
+            (None, _) => el
+                .extend
+                .is_some_and(|q| self.names_live_entry(ar, t, q, depth)),
+        }
+    }
+
+    /// Whether reference `p`, planned from `t`, names one math whose value
+    /// may be a point of any number of coordinates: a math input's, a
+    /// math's that isn't written as one tuple of two (#2989).
+    pub(in crate::compile) fn names_live_math(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let d = self.dast;
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_a_list(ar, t, p) {
+            return false;
+        }
+        let Some((mt, me)) = self.static_target(ar, t, p) else {
+            return true;
+        };
+        let node = self.elem(mt, me).node;
+        if node == NodeId::NONE {
+            return true;
+        }
+        // A list input's value is its items.
+        let listed = d.attr_peek(node, "list").is_some_and(|a| {
+            !self
+                .attr_text(a)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        });
+        // Its tuple's written entries, a reference or a tag inside one of
+        // them no more than part of it, unless a list is among them.
+        let text: String = (d.children(node).iter().copied())
+            .filter(|&n| !self.is_not_content(n))
+            .map(|n| match d.kind(n) {
+                NodeKind::Text => d.str(n),
+                _ => "\u{ff3f}",
+            })
+            .collect();
+        // Two fixed coordinates, or more than a point has.
+        let fixed = crate::compile::tuple_dims(&text).is_some_and(|n| n != 3)
+            && !self.holds_a_listed_tuple(mt, me);
+        !listed && !fixed
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point or a

@@ -33,6 +33,7 @@ enum WrittenEntry {
 }
 
 /// What [`SourceReader::spatial_read`] finds a reference to read.
+#[derive(Clone)]
 struct SpatialRead {
     /// Whether the DoenetML fixes the shape in space; else its dimension is
     /// its points'.
@@ -1428,6 +1429,53 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether reference `p` of template `t` names whole a point, or the
+    /// points, of a shape in space, or of one whose dimension is a value's
+    /// points' (ADR 0137).
+    pub(in crate::compile) fn names_live_shape(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.spatial_read(ar, t, p, 0)
+            .is_some_and(|read| !read.always && !read.third)
+    }
+
+    /// The points reference `p` of template `t` names, a shape's of a
+    /// value's dimension (`names_live_shape`), as math, each a reference:
+    /// `n` where it names them all.
+    pub(in crate::compile) fn live_shape_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<RefId>> {
+        let read = self.spatial_read(ar, t, p, 0)?;
+        if read.always || read.third {
+            return None;
+        }
+        let paths = if read.is_the_points() {
+            (1..=n)
+                .map(|k| vec![IndexPlan::constant(1), IndexPlan::constant(k as i64)])
+                .collect()
+        } else {
+            vec![read.path.clone()]
+        };
+        let plan = ar.refs[p.index()].clone();
+        Some(
+            paths
+                .into_iter()
+                .map(|path| {
+                    let mut point = plan.clone();
+                    SpatialRead { path, ..read }.point_at(&mut point, false);
+                    ar.push_ref(point)
+                })
+                .collect(),
+        )
+    }
+
     /// The third coordinate and the count of coordinates of the point of a
     /// shape reference `p` of template `t` names whole (`$pg.vertices[2]`),
     /// where the shape has as many dimensions as a value's points
@@ -1575,11 +1623,9 @@ impl<'a> SourceReader<'a> {
             return Some(true);
         }
         let mut live = None;
-        let nodes = written.iter().flat_map(|&a| d.attr_children(a));
-        for &n in nodes.chain(midpoint) {
-            if d.kind(n) == NodeKind::Macro
-                && let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n)
-            {
+        let of_each = written.iter().map(|&a| d.attr_children(a));
+        for n in of_each.chain([midpoint]).flat_map(|c| self.lone_macros(c)) {
+            if let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n) {
                 if self.names_three(ar, t, q, 0) {
                     return Some(true);
                 }
@@ -1589,6 +1635,51 @@ impl<'a> SourceReader<'a> {
             }
         }
         live
+    }
+
+    /// The references among `nodes`, a list of points as written, each of
+    /// which is a piece of its own: outside brackets, and beside nothing
+    /// but space, a comma or a bracketed piece (`$n (1,2)`, not `($n,2)`
+    /// or `$n+(1,2)`).
+    fn lone_macros(&self, nodes: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        let text = |k: Option<usize>| {
+            k.and_then(|k| nodes.get(k))
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+        };
+        let mut depth = 0i32;
+        let mut lone = Vec::new();
+        for (k, &n) in nodes.iter().enumerate() {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for c in d.str(n).chars() {
+                        depth += match c {
+                            '(' | '[' | '{' => 1,
+                            ')' | ']' | '}' => -1,
+                            _ => 0,
+                        };
+                    }
+                }
+                NodeKind::Macro if depth == 0 => {
+                    let apart = |c: char| c.is_whitespace() || c == ',';
+                    let before = match text(k.checked_sub(1)) {
+                        None => true,
+                        Some(None) => false,
+                        Some(Some(s)) => s.ends_with(|c: char| apart(c) || c == ')'),
+                    };
+                    let after = match text(Some(k + 1)) {
+                        None => true,
+                        Some(None) => false,
+                        Some(Some(s)) => s.starts_with(|c: char| apart(c) || c == '('),
+                    };
+                    if before && after {
+                        lone.push(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        lone
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)

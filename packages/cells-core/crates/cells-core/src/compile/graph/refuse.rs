@@ -136,6 +136,16 @@ impl Graph for Cells<'_> {
         }
     }
 
+    fn entries(&self, node: GraphNode) -> crate::program::Entries {
+        match &self.g.defs[node.index()] {
+            Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Sym(kind)) => kind.entries(),
+                _ => crate::program::Entries::None,
+            },
+            _ => crate::program::Entries::None,
+        }
+    }
+
     fn is_essential(&self, cell: GraphNode) -> bool {
         let d = self.d.def(cell);
         matches!(self.g.defs[d.index()], Def::Given(_)) && self.d.essential[d.index()]
@@ -183,7 +193,8 @@ impl Graph for Cells<'_> {
                 GraphOp::Spec(OpSpec::NumberOrMath)
             ) || matches!(
                 **op,
-                GraphOp::Spec(OpSpec::Sym(kind)) if kind.reads_fallback()
+                GraphOp::Spec(OpSpec::Sym(kind))
+                    if kind.reads_fallback() || kind == crate::program::SymKind::PointInSpace
             )
         )
     }

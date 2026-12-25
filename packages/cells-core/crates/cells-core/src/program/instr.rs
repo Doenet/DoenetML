@@ -417,6 +417,11 @@ pub enum SymKind {
         /// How many items it keeps; `u32::MAX` for no limit.
         max: u32,
     },
+    /// The point the math input 0 holds with as many coordinates, 2 or 3,
+    /// as input 1 says, each evaluated: a vertex of a shape in space, 0
+    /// for a third it hasn't (ADR 0137). Its inverse writes input 0 the
+    /// coordinates that change, of those it has.
+    PointInSpace,
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
@@ -1605,6 +1610,31 @@ fn near_integer(v: f64) -> Option<f64> {
     ((r - v).abs() < 1e-15 * v.abs()).then_some(r)
 }
 
+/// What a symbolic operator does with a value's entries
+/// ([`SymKind::entries`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entries {
+    /// Nothing an inverse passes entry by entry.
+    None,
+    /// Makes a value of its inputs from `from` on, an entry each; its
+    /// inverse writes those that change.
+    Makes {
+        /// Whether an item of the value is one of them; a tuple is one
+        /// item, whole.
+        list: bool,
+        /// The first input that is an entry.
+        from: usize,
+    },
+    /// Takes one entry of input 0, or one item of the list it is, which its
+    /// inverse replaces.
+    Takes {
+        /// An item of a list: a tuple, whole, is one.
+        item: bool,
+    },
+    /// Holds the entries of input 0, its inverse those that change.
+    Keeps,
+}
+
 impl SymKind {
     /// How many cells it writes: [`SAMPLES`] for a sampler, else 1.
     pub fn n_out(self) -> usize {
@@ -1652,6 +1682,31 @@ impl SymKind {
         )
     }
 
+    /// What it does with the entries of a value, for the count of the
+    /// paths a request takes ([`Entries`], ADR 0026, amended).
+    pub fn entries(self) -> Entries {
+        match self {
+            SymKind::ListOf { .. } => Entries::Makes {
+                list: true,
+                from: 0,
+            },
+            SymKind::Tuple { .. } => Entries::Makes {
+                list: false,
+                from: 0,
+            },
+            SymKind::LiveList {
+                width: 1, bracket, ..
+            } => Entries::Makes {
+                list: bracket == crate::sym::Bracketed::None,
+                from: 1,
+            },
+            SymKind::ListItem => Entries::Takes { item: true },
+            SymKind::Entry | SymKind::EntryInside => Entries::Takes { item: false },
+            SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
+            _ => Entries::None,
+        }
+    }
+
     /// The input positions its inverse may write: `Evaluate`'s expression,
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
@@ -1664,6 +1719,7 @@ impl SymKind {
             SymKind::Entry
             | SymKind::EntryInside
             | SymKind::ListItem
+            | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
             SymKind::EntriesList | SymKind::EntriesVector => 1,
@@ -1888,6 +1944,7 @@ impl SymKind {
                 | SymKind::Entry
                 | SymKind::EntryInside
                 | SymKind::ListItem
+                | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation { .. }
                 | SymKind::SlopeIntercept
@@ -2115,7 +2172,8 @@ impl OpSpec {
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
-                | SymKind::ListItem,
+                | SymKind::ListItem
+                | SymKind::PointInSpace,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
@@ -2508,6 +2566,7 @@ mod arity {
                 remembers: true,
             }),
             OpSpec::Sym(SymKind::ListItem),
+            OpSpec::Sym(SymKind::PointInSpace),
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
@@ -2761,6 +2820,7 @@ mod arity {
                     SymKind::Grid => 33,
                     SymKind::MatrixSize { .. } => 34,
                     SymKind::ListItem => 35,
+                    SymKind::PointInSpace => 152,
                     SymKind::ListCount => 36,
                     SymKind::TextEquals { .. } => 37,
                     SymKind::TextNumber => 38,
@@ -2876,7 +2936,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 180;
+    const N_TAGS: usize = 181;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

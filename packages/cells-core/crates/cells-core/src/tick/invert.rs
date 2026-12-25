@@ -1831,6 +1831,25 @@ impl RequestEngine<'_> {
                     }
                     fits
                 }
+                // A vertex of a shape in space given by a math (ADR 0137):
+                // the math with the coordinates that change.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::PointInSpace =>
+                {
+                    let inputs = self.program.operands_at(start, 2);
+                    let (h, dims) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
+                            crate::sym::math_ops::with_point_in_space(self.sym.engine, h, dims, d)
+                        })
+                        .flatten();
+                    if let Some(w) = written {
+                        produced.write(inputs[0], w.to_value());
+                    }
+                    written.is_some()
+                }
                 // A math's entries as a list (#2987), or as a vector (`$m.x`,
                 // `$m.vector[k]`): the math with those entries, its shape
                 // kept, to its expression; dropped for another count of
