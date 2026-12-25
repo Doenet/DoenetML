@@ -6,7 +6,7 @@
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
 mod common;
-use common::text;
+use common::{text, type_into};
 
 fn unknown(doc: &Document) -> bool {
     doc.diagnostics().iter().any(|d| d.code == "doenet-e0106")
@@ -162,4 +162,37 @@ fn a_multivariate_sampler_reads_a_list_of_categories_by_reference_as_its_entries
     );
     assert_eq!(common::text(&doc, "a"), "2, 3, 4");
     assert_eq!(common::text(&doc, "b"), "true");
+}
+
+/// A sampler draws as many as its count asks for as it grows, up to what an
+/// operator reads of a list; a change past that is refused. The count is
+/// rounded as a written one is, and none where it is no number.
+#[test]
+fn a_sampler_holds_as_many_as_a_reader_asks_for() {
+    let src = r#"<mathInput name="n" prefill="3"><label>n</label></mathInput><setup><sampleRandomNumbers name="s" numSamples="$n" type="discreteUniform" from="1" to="1"/></setup><p name="p">$s.numItems <sum>$s</sum></p>"#;
+    let mut doc = load(src).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "3 3");
+    for (typed, shown) in [
+        ("100", "100 100"),
+        ("254", "254 254"),
+        ("255", "254 254"),
+        ("2.5", "3 3"),
+        ("-1", "0 0"),
+        ("x", "0 0"),
+        ("40", "40 40"),
+    ] {
+        type_into(&mut doc, "n", typed);
+        assert_eq!(text(&doc, "p"), shown, "{typed}");
+    }
+    let doc = load(&src.replace("prefill=\"3\"", "prefill=\"200\"")).unwrap();
+    assert_eq!(text(&doc, "p"), "200 200");
+    let doc = load(&src.replace("prefill=\"3\"", "prefill=\"300\"")).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("it reads at most 254")),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
