@@ -784,6 +784,15 @@ pub enum SymKind {
         /// How many inputs.
         k: u8,
     },
+    /// [`Self::SubstituteFunction`] at the `n` entries of input 10, a
+    /// tuple, of a function with as many outputs: an iterate from the one
+    /// before (#4297). Output 0 is the tuple, output `j` its entry `j`: one
+    /// instruction an iterate, where an [`Self::Entry`] for each input and
+    /// output and a [`Self::Tuple`] would be `2 * n + 2`.
+    IterateFunction {
+        /// How many inputs, and outputs.
+        n: u8,
+    },
     /// The tuple of its `n` inputs, numbers: a function's domains, four
     /// per variable (ADR 0081).
     Pack {
@@ -1732,6 +1741,7 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
+            SymKind::IterateFunction { n } => 1 + n as usize,
             SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
             SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
@@ -2027,11 +2037,14 @@ impl SymKind {
     }
 
     /// Whether output `k`, past the first, is an expression handle too: a
-    /// periodic set's listing, a spline's knots and its coefficients.
+    /// periodic set's listing, a spline's knots and its coefficients, an
+    /// iterate's entries.
     pub(crate) fn makes_math_at(self, k: u8) -> bool {
         matches!(
             (self, k),
-            (SymKind::PeriodicSet { .. }, 2) | (SymKind::Interpolate { .. }, 1 | 2)
+            (SymKind::PeriodicSet { .. }, 2)
+                | (SymKind::Interpolate { .. }, 1 | 2)
+                | (SymKind::IterateFunction { .. }, _)
         )
     }
 
@@ -2074,6 +2087,7 @@ impl SymKind {
                 | SymKind::SequenceTerm
                 | SymKind::SequenceTermsLeft { count: false, .. }
                 | SymKind::SubstituteFunction { .. }
+                | SymKind::IterateFunction { .. }
                 | SymKind::Pack { .. }
                 | SymKind::Domains { .. }
                 | SymKind::Column { .. }
@@ -2332,6 +2346,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
@@ -2755,6 +2770,7 @@ mod arity {
             }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::IterateFunction { n: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
             OpSpec::Sym(SymKind::IntervalEnds { n: 1, vars: 1 }),
@@ -3042,6 +3058,7 @@ mod arity {
                     SymKind::Unapplied => 154,
                     SymKind::OnFunction { .. } => 156,
                     SymKind::IntervalEnds { .. } => 157,
+                    SymKind::IterateFunction { .. } => 158,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -3062,7 +3079,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 186;
+    const N_TAGS: usize = 187;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

@@ -409,6 +409,41 @@ fn a_copy_of_a_math_as_a_point_or_a_vector_holds_its_coordinates() {
     assert_eq!(common::text(&doc, "p"), moved);
 }
 
+/// A point, a vector or a circle's center of a math a value gives shows the
+/// symbols and the exact numbers it holds, as one of a written tuple does,
+/// and a drag replaces them.
+#[test]
+fn a_coordinate_of_a_live_math_shows_its_symbols() {
+    let mut doc = load(
+        r#"<math name="mx">x+1</math><mathInput name="i" prefill="(1/3,2)"><label>i</label></mathInput>
+        <math name="k">$i</math><graph decorative><point name="A">$k</point><point name="E" extend="$k"/>
+        <vector name="v">$k</vector><circle name="c" center="$k"/><point name="B">$mx</point></graph>
+        <p name="p">$A|$E|$v|$A.x|$B|$B.x</p><p name="q">$c.center</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1/3, 2)|(1/3, 2)|(1/3, 2)|1/3|x + 1|x + 1"
+    );
+    common::type_into(&mut doc, "i", "(a,2)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(a, 2)|(a, 2)|(a, 2)|a|x + 1|x + 1"
+    );
+    assert_eq!(common::text(&doc, "q"), "(a, 2)");
+    common::type_into(&mut doc, "i", "(a,b,c)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(a, b, c)|(a, b, c)|(a, b, c)|a|x + 1|x + 1"
+    );
+    common::type_into(&mut doc, "i", "(a,2)");
+    common::move_point(&mut doc, "A", 5.0, 6.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(5, 6)|(5, 6)|(5, 6)|5|x + 1|x + 1"
+    );
+}
+
 /// A math of a repeat's value, as a point, a vector or a circle's center:
 /// the value has no node, which the load read (a panic).
 #[test]

@@ -316,9 +316,15 @@ impl Emit<'_> {
             #[cfg(feature = "slot-records")]
             walked: live_bits(&walked_slot),
         };
-        let slot_to_cell: Vec<CellIdx> = SlotId::below(n)
-            .map(|s| slot_cell[slot_cells.cell_of(s).index()])
-            .collect();
+        // Each table of the build this large is freed once read: the build is
+        // where a load's memory peaks (#3022).
+        drop((pooled_at, op_const));
+        // Every slot names its cell, in the same table: a slot that names its
+        // cell already has the value.
+        for s in SlotId::below(n) {
+            slot_cell[s.index()] = slot_cell[slot_cells.cell_of(s).index()];
+        }
+        let slot_to_cell = slot_cell;
         // The live walk follows what a cell needs, so a live cell needs no
         // dead one; the record, made from the template graph's walk, keeps
         // that in every build (`tests/live.rs`). A build that breaks it
@@ -373,9 +379,13 @@ impl Emit<'_> {
                 )
             })
             .collect();
+        drop((slot_cells, live_slot, read_constant));
 
         let mut instrs = Vec::with_capacity(derived_defs.len());
-        let mut operands = Operands::default();
+        // The folded instructions have operands of their own, which go once
+        // they have run.
+        let mut operands = self.room_for(&derived_defs);
+        let mut fold_operands = self.room_for(&fold_defs);
         let mut bound: Vec<CellIdx> = Vec::with_capacity(8);
         let mut value_types = vec![ValueType::Number; cells.len()];
         for &(s, ty) in &self.x.typed_slots {
@@ -539,7 +549,14 @@ impl Emit<'_> {
             }
             let instr = Instr {
                 out: slot_to_cell[s],
-                op: spec.bind(&bound, &mut operands),
+                op: spec.bind(
+                    &bound,
+                    if fold[s] {
+                        &mut fold_operands
+                    } else {
+                        &mut operands
+                    },
+                ),
             };
             if fold[s] {
                 folded.push(instr);
@@ -581,13 +598,11 @@ impl Emit<'_> {
         // are constants from here on (ADR 0028).
         if !folded.is_empty() {
             let mut once =
-                Program::schedule(folded, cells.len(), operands.clone()).map_err(|cell| {
-                    Failure {
-                        error: Error::Unchecked(format!(
-                            "the folded instructions form a cycle at cell {cell}"
-                        )),
-                        node: None,
-                    }
+                Program::schedule(folded, cells.len(), fold_operands).map_err(|cell| Failure {
+                    error: Error::Unchecked(format!(
+                        "the folded instructions form a cycle at cell {cell}"
+                    )),
+                    node: None,
                 })?;
             once.tapes = tapes.clone();
             once.style_texts = self.x.style_texts.clone();
@@ -840,6 +855,30 @@ impl Emit<'_> {
             exact,
             decimal,
         })
+    }
+
+    /// Operands with room for what binding the instructions of `slots` adds:
+    /// the tables are long, and grown one by one would each be held twice
+    /// while they are copied.
+    fn room_for(&self, slots: &[usize]) -> Operands {
+        let (mut cells, mut syms) = (0, 0);
+        for &s in slots {
+            let BuiltSource::Op(op, _, count) = &self.x.sources[s] else {
+                continue;
+            };
+            let sym = matches!(
+                **op,
+                PlannedOp::Template { .. } | PlannedOp::Spec(OpSpec::Sym(_))
+            );
+            syms += sym as usize;
+            if sym || matches!(**op, PlannedOp::Spec(OpSpec::Vec(_))) {
+                cells += *count as usize;
+            }
+        }
+        let mut room = Operands::default();
+        room.cells.reserve_exact(cells);
+        room.syms.reserve_exact(syms);
+        room
     }
 
     /// The value a slot holds when it is a constant, through aliases.
