@@ -97,8 +97,8 @@ fn is_symbolic(numbers: &Expr) -> bool {
 }
 
 /// The function `f` ([`eval_function`]'s cells, one piece) applied to the
-/// math `input`: its value where that is a number, NaN where it is blank,
-/// else the marker. When `symbolic`, a function with a formula, `at` is
+/// math `input`: its value where that is a number, a blank where it is
+/// blank, else the marker. When `symbolic`, a function with a formula, `at` is
 /// that formula at the input, which is what this is unless its domain, or
 /// that of a function in it, has an end.
 pub(crate) fn apply(
@@ -118,6 +118,9 @@ pub(crate) fn apply(
         if !x.is_nan() || h.is_none_or(|h| whole && !has(engine.expr(h))) {
             return at;
         }
+    } else if engine.is_blank(input) {
+        // Computed from a blank, a blank (VALUES-2.3).
+        return engine.blank();
     } else if !x.is_nan() {
         let mut y = [f64::NAN];
         eval_function(engine, f, &[x], &mut y);

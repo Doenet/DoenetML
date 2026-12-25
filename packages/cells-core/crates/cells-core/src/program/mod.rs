@@ -3073,8 +3073,12 @@ pub fn eval_function_at(
     let blank = engine.blank();
     // No formula (a derivative of an interpolated function): no number,
     // as the current core's numeric counterpart gives.
+    // One of an empty input is the blank (VALUES-2.3).
     let Some(e) = handle(expr) else {
-        return engine.num(f64::NAN);
+        return match symbolic || is_missing(expr) {
+            true => blank,
+            false => engine.num(f64::NAN),
+        };
     };
     let Some(names) = handle(vars).and_then(|v| engine.symbols(v)) else {
         return blank;

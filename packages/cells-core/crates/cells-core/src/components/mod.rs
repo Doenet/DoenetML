@@ -2449,6 +2449,12 @@ impl ComponentType {
         ComponentType::AddedChildren
     }
 
+    /// The type of the repeat over the picks of a select whose count only the
+    /// check knows, which a list of them reads (#4531).
+    pub fn repeat_over_picks() -> ComponentType {
+        ComponentType::RepeatFor
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))

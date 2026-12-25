@@ -1843,6 +1843,13 @@ impl<'a> Planning<'a> {
         let one = |q: RefId, visiting: &mut Vec<_>| {
             (lists_items.then(|| self.written_items(t, q, visiting, points)))
                 .flatten()
+                // The points an index names, as many whichever it is.
+                .or_else(|| self.points_in_each(t, q, true))
+                // And a shape's.
+                .or_else(|| {
+                    self.ar.refs[q.index()].prop?;
+                    self.rd.array_items_of_plan(&self.ar, t, q).ok()?
+                })
                 .unwrap_or(1)
         };
         // A sequence counted from an attribute's entries (ADR 0078).
@@ -4133,14 +4140,15 @@ fn stands_as_row(child: ComponentType, row: ComponentType) -> bool {
         || matches!((child.tag(), row), ("boolean", r) if r == Role::BooleanValue.ty())
 }
 
-/// The tag element `row` is written as: a rebuilt copy's, its source's.
+/// The tag element `row` is written as: a rebuilt copy's, its source's;
+/// None for one the compiler made.
 fn tag_of<'d>(d: &'d crate::dast::Dast, row: &Elem) -> Option<&'d str> {
     let node = if row.source != NodeId::NONE {
         row.source
     } else {
         row.node
     };
-    (d.kind(node) == NodeKind::Element).then(|| d.str(node))
+    (!node.is_none() && d.kind(node) == NodeKind::Element).then(|| d.str(node))
 }
 
 /// Whether `prop` is a math's derived `list`, the list of its entries.

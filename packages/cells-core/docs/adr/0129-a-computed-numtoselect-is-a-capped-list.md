@@ -275,5 +275,13 @@ scope (a selection's value, an iteration's index), as a selection's is.
   select adds a pass to the structural depth.
 - A count that is not whole picks as many as the next whole number, as
   the current core's does.
-- What reads the picks as values where their number must be known (a
-  `<list>`, a `<sum>`, a `<collect>`) refuses it, as before.
+- What reads the picks as values reads a repeat over them (#4531).
+  Outlining makes one beside each such select whose options each hold one
+  component, all of one type: hidden, a child of nothing, with no node of
+  its own. A `<list>`, an operator (`<sum>`, `<sort>`) and a function
+  (`sum($s)`) take it where the select is named or written in them, so a
+  list of maths or numbers with one among its items has a live length, as
+  with a written repeat. Its label in a message is `<select>`.
+- Options of different types make no such repeat, and a `<collect>` reads
+  none: those are refused, as before. Options that each hold a list make a
+  list of lists, an error (LISTS-2.11).
