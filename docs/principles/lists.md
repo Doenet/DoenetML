@@ -6347,11 +6347,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "$e"'
-    cells:
-        ref: "#4315"
-        reason: "the blank in an operator's content shows alone, not the expression around it: ＿, not |8 ＿ 0|"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -8840,13 +8835,6 @@ doenetML: |
     <setup><list name="l"/></setup>
     <p><number>($l, 7)</number>|<function name="f">{$l, x}</function>|<math>$$f(2)</math>|<math>(<math>($l, 7)</math>, 1)</math></p>
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 
 ```yaml case
