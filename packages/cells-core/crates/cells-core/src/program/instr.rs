@@ -751,7 +751,7 @@ pub enum SymKind {
     DelimitedLatex,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
-    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// space (VALUES-2.10): a text's `numCharacters`; 0 for a missing
     /// text. Reads the strings and makes none.
     TextLength,
     /// 1 when the text of input 0 (a string id) holds LaTeX between `\(`

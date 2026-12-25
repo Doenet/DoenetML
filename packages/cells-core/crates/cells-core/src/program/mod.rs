@@ -2695,17 +2695,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            out[0] = if is_missing(v(0)) {
-                f64::NAN
-            } else {
-                // Of the value a reader sees: trimmed, each run of spaces
-                // and line breaks one space (VALUES-2.10).
-                // Counted as characters a reader sees (graphemes, an emoji
-                // with its skin tone one), as a text's `characters` are.
-                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                text_ops::graphemes(&collapsed).len() as f64
-            };
+            // Of the value a reader sees: trimmed, each run of spaces and
+            // line breaks one space (VALUES-2.10), none for a missing text.
+            // Counted as characters a reader sees (graphemes, an emoji with
+            // its skin tone one), as a text's `characters` are.
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            out[0] = text_ops::graphemes(&collapsed).len() as f64;
         }
         SymKind::MathText {
             latex,

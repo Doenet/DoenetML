@@ -349,11 +349,6 @@ expectedFailures:
         reason: "the flat document shows the tag as an empty text"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
