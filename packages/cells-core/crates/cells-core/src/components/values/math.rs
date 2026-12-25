@@ -524,6 +524,20 @@ fn with_entry_cells(
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
             Source::Flow(Flow::Math(id)) => entry_as(&mut wiring, id, post),
+            // A constant written as more than a number, `6/4`, is the math
+            // it writes (math.content), which holds what is written to it.
+            Source::Leaf(_)
+                if post == Post::None
+                    && !ctx.source_text(&Source::math(id)).is_some_and(|t| {
+                        t.trim().parse::<f64>().is_ok()
+                            || crate::compile::ir::expr::number_as_math(t.trim()).is_some()
+                    }) =>
+            {
+                Wire::given_as(
+                    GivenId::Children(k as u32),
+                    Source::Flow(Flow::WrittenEntry(id)),
+                )
+            }
             planned => ctx.exact_entry(planned, id).into(),
         });
     }

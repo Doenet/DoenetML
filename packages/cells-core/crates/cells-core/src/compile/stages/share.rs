@@ -460,7 +460,7 @@ impl Share<'_> {
             // 0018): two such are two values a student can write apart
             // (INTERACTION-1.2), never one.
             // A tuple's entry is its own (ADR 0064 §1): not shared yet.
-            Flow::MathEntry(_) => return None,
+            Flow::MathEntry(_) | Flow::WrittenEntry(_) => return None,
             Flow::Math(x) | Flow::MathHandle(x, _) | Flow::MathValue(x) | Flow::SymExpr(x, _)
                 if matches!(self.c.arena.get(*x), Expr::Num(_)) =>
             {
