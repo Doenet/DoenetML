@@ -1395,7 +1395,8 @@ impl<'a> Planning<'a> {
         let by_index = target.is_none();
         let (rt, re) = target
             .or_else(|| self.lists_by_index(t, fp).first().copied())
-            .or_else(|| self.shape_by_index(t, fp))?;
+            .or_else(|| self.points_by_index(t, fp))
+            .or_else(|| self.lists_declared(fp)?.first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;

@@ -173,7 +173,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // one, whatever its value (count.items, #4441).
     let of_list = matches!(fold, Fold::Count)
         && matches!(attrs.children[..], [ListPiece::Reference(p) | ListPiece::Element(p)]
-            if ctx.reference_entries(p).is_some());
+            if ctx.reference_entries(p).is_some() || ctx.points_count(p).is_some());
     let pieces = over_math::number_texts(ctx.list_entries(attrs.children, f64::INFINITY)?);
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ty);

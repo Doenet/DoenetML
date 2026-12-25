@@ -240,7 +240,9 @@ impl Outlining<'_> {
                 && plan.steps.iter().any(|s| {
                     matches!(
                         s,
-                        Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                        Step::Iter(_)
+                            | Step::Item(crate::components::Collection::Gathered, _)
+                            | Step::Iface(..)
                     )
                 });
             let listed = (by_index.then(|| rd.ref_target_type(&self.ar, t, p).ok().flatten()))
