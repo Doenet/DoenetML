@@ -196,13 +196,68 @@ impl SourceReader<'_> {
             .collect()
     }
 
-    /// The element children of `e`.
+    /// The last child of type `ty` that describes element `e` of template
+    /// `t` (its title, caption or short description, REFERENCES-1.7), one
+    /// written in a group or a module there included, whose content `e`
+    /// reads as if written in it (PLACEMENT-1.1).
+    pub(in crate::compile) fn described_by(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> Option<ElemId> {
+        self.elem_children(t, e).into_iter().rev().find_map(|x| {
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                Some(x)
+            } else if stands_as_written(el) {
+                self.described_by(t, x, ty)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Whether a repeat, a select or a conditional among the children of
+    /// element `e` of template `t` may give it a child of type `ty` that
+    /// describes it: which one it is, the run decides.
+    pub(in crate::compile) fn may_be_described_by(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        ty: ComponentType,
+    ) -> bool {
+        self.may_describe(t, &self.outlined(t).elems[e.index()].children, ty, false)
+    }
+
+    fn may_describe(&self, t: TemplateId, kids: &[Child], ty: ComponentType, made: bool) -> bool {
+        kids.iter().any(|c| {
+            let Child::Elem(x) = *c else {
+                return false;
+            };
+            let el = &self.outlined(t).elems[x.index()];
+            if el.component_type == ty {
+                return made;
+            }
+            let within = |b: TemplateId| self.may_describe(b, &self.outlined(b).children, ty, true);
+            match el.body {
+                Body::Repeat { template } => within(template),
+                Body::Choice(cid) => self.choice(cid).branches.iter().any(|&b| within(b)),
+                Body::Plain if stands_as_written(el) => {
+                    self.may_describe(t, &el.children, ty, made)
+                }
+                _ => false,
+            }
+        })
+    }
+
     /// Whether element `e` of template `t` is superseded by a later child
     /// of its parent of its type (REFERENCES-1.7, `mark_superseded`).
     pub(in crate::compile) fn superseded(&self, t: TemplateId, e: ElemId) -> bool {
         self.outlined(t).superseded.contains(&e)
     }
 
+    /// The element children of `e`.
     pub(in crate::compile) fn elem_children(&self, t: TemplateId, e: ElemId) -> Vec<ElemId> {
         self.outlined(t).elems[e.index()]
             .children
@@ -345,4 +400,11 @@ impl SourceReader<'_> {
             .filter(|&n| d.kind(n) != NodeKind::Element && !self.is_blank(n))
             .collect()
     }
+}
+
+/// Whether `el` is a group or a module, whose content its parent reads as
+/// if it were written in its place (PLACEMENT-1.1).
+fn stands_as_written(el: &Elem) -> bool {
+    matches!(el.body, Body::Plain)
+        && (el.component_type.plays(Role::Group) || el.component_type.plays(Role::Module))
 }

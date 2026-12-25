@@ -1083,17 +1083,18 @@ impl Outlining<'_> {
                     el.written() != NodeId::NONE && el.component_type.response().is_some()
                 })
             });
-        // With no response named or read, every value its whens read is
-        // one, as the current core makes them its potential responses.
+        // With no input of its own and no response named, every value its
+        // whens read is one, beside an input elsewhere they read too
+        // (ANSWERS-2.1).
         let any_response = selects
             || !inputs.is_empty()
             || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
-            || !names.is_empty()
-            || reads
-                .iter()
-                .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
+            || !names.is_empty();
+        let beside_input = reads
+            .iter()
+            .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
         for (m, p) in reads {
             let (_, scope, m) = m;
@@ -1155,6 +1156,12 @@ impl Outlining<'_> {
                     r
                 }
             };
+            // Beside an input elsewhere the when reads it as it is, with its
+            // source's settings (`unordered`): the credit is the
+            // submission's.
+            if beside_input && !any_response {
+                continue;
+            }
             // The `$P` stands for the submitted copy of its value.
             self.settled.submitted.insert((t, scope, m), r);
             self.settled.value_reads.insert((t, scope, m));
@@ -1243,6 +1250,8 @@ impl Outlining<'_> {
                 && self.rd().award_form(&self.ar, t, k)?.when.is_some()
             {
                 awards += 1;
+            } else if self.rd().inputs_in_cases(t, k) == Some(true) {
+                // Its input is in a case, which only a `<when>` reads.
             } else {
                 return Ok(false);
             }

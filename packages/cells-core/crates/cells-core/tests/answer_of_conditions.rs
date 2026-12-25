@@ -97,6 +97,25 @@ fn a_bare_reference_reads_the_one_response() {
             let a = doc.resolve_path("a").unwrap();
             doc.act(a, "submitAnswer", &[]);
             assert_eq!(doc.rendered_text(p), shown, "{source}");
+            assert_eq!(doc.answer_recorded(a).len(), 1, "{source}");
         }
+    }
+}
+
+/// Nor does one whose input is in a conditional's case.
+#[test]
+fn an_answer_with_its_input_in_a_case_adds_none() {
+    for ty in ["", r#" type="text""#] {
+        let source = format!(
+            r#"<answer name="a"{ty}><conditionalContent name="cc"><case condition="true"><textInput name="i" prefill="yellow"/></case><else><textInput name="i"/></else></conditionalContent><award><when>$cc.i = yellow</when></award></answer><p name="p">$a</p><number name="n">$a.creditAchieved</number>"#
+        );
+        let mut doc = load(&source).unwrap();
+        // One in each case, and what `$cc.i` names.
+        assert_eq!(inputs(&doc), 3, "{source}");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(doc.value("n", "value"), Some(1.0), "{source}");
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "yellow", "{source}");
     }
 }

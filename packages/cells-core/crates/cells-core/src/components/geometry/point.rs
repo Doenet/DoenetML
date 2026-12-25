@@ -230,6 +230,10 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    if let Some(p) = lone {
+        let attribute = attrs.coords.as_ref().map(|_| "coords");
+        referent_not_coordinates(ctx, component_type, attribute, p)?;
+    }
     // Coordinates with a list among them whose count follows a value
     // (`($s, 7)`, #4315): as many as the math they make has in the tick.
     let live = match (&attrs.coords, &attrs.children) {
@@ -594,6 +598,25 @@ pub(super) fn warn_not_coordinates(
     kind: &'static str,
     suggestion: Option<String>,
 ) {
+    let (message, args) = says_not_coordinates(component_type, attribute, text, kind, suggestion);
+    match attribute {
+        Some(a) => {
+            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
+        }
+        None => {
+            ctx.warn_decided("doenet-i0053", &message, &args);
+        }
+    }
+}
+
+/// What `doenet-i0053` says, and its arguments.
+fn says_not_coordinates(
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    text: &str,
+    kind: &'static str,
+    suggestion: Option<String>,
+) -> (String, [(&'static str, String); 8]) {
     let tag = component_type.tag();
     let value = text.trim();
     let what = match kind {
@@ -631,14 +654,31 @@ pub(super) fn warn_not_coordinates(
         ("source", attribute.unwrap_or_default().to_string()),
         ("sourceType", "math".to_string()),
     ];
-    match attribute {
-        Some(a) => {
-            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
-        }
-        None => {
-            ctx.warn_decided("doenet-i0053", &message, &args);
-        }
+    (message, args)
+}
+
+/// `doenet-i0053` as an info, where `p`, all that gives the coordinates,
+/// names a math or a math input that is written as what isn't coordinates
+/// (`prefill="[5,6]"`): said at the load, since a value decides it
+/// (DIAGNOSTICS-2.2, #3371).
+pub(super) fn referent_not_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    p: RefId,
+) -> Result<()> {
+    if matches!(
+        ctx.reference_type(p)?,
+        Some(ComponentType::MathInput | ComponentType::Math)
+    ) && ctx.ref_kind(p) == Some(ValueKind::Math)
+        && let Some(text) = ctx.text_written_at(p)
+        && let Some((kind, suggestion)) = not_coordinates(&text)
+    {
+        let (message, args) =
+            says_not_coordinates(component_type, attribute, &text, kind, suggestion);
+        ctx.info_at_attribute(attribute, "doenet-i0053", &message, &args);
     }
+    Ok(())
 }
 
 pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
@@ -937,9 +977,8 @@ fn constrained(wiring: &mut ElemWiring, args: Vec<Arg>, axis: u8) -> Result<Vec<
 }
 
 /// The most iterations of a repeat of objects written in a constraint
-/// (#3380), its count written literally: forty lines read 200 values,
-/// within a program's cap (`MAX_WIDE_VEC_IN`). A count that follows a
-/// value is refused, as is one above this.
+/// (#3380): forty lines read 200 values, within a program's cap
+/// (`MAX_WIDE_VEC_IN`). A count above this is refused.
 const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
@@ -1288,17 +1327,22 @@ impl Program {
                     }
                     // A repeat of objects (`<repeatForSequence to="3"><line
                     // …/></repeatForSequence>`, #3380): each iteration's
-                    // object a target. A count that follows a value, or
-                    // more than `REPEAT_OBJECTS`, is refused: a program's
-                    // inputs are fixed when it is planned, and no target
-                    // may be left out unseen.
+                    // object a target. Of one whose count follows a value,
+                    // as many as it may have, one past its count no target.
                     let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
                         return Err(no_target(error));
                     };
-                    let Some(objects) = objects else {
-                        return Err(Error::Unsupported(format!(
-                            "a repeat in a constraint whose count follows a value, or is more than {REPEAT_OBJECTS}: a constraint reads a count of objects fixed when the document loads"
-                        )));
+                    let objects = match objects {
+                        Some(objects) => objects,
+                        None => {
+                            let read = ctx.live_cap().min(REPEAT_OBJECTS);
+                            let Some((count, objects)) = ctx.live_repeat_objects(p, read) else {
+                                return Err(no_target(error));
+                            };
+                            let count = wiring.hidden(Source::reference(count));
+                            wiring.caps(count, read, REPEAT_OBJECTS);
+                            objects
+                        }
                     };
                     let Some(target) = ty
                         .def()

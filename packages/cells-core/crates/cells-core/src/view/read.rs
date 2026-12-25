@@ -272,12 +272,6 @@ pub(crate) fn superseded_children(doc: &Document, c: CompIdx) -> Vec<CompIdx> {
     doc.component_type(c).superseded(children.into_iter())
 }
 
-/// Whether `k` is a child its parent supersedes (REFERENCES-1.7).
-pub(crate) fn superseded(doc: &Document, k: CompIdx) -> bool {
-    doc.parent(k)
-        .is_some_and(|p| superseded_children(doc, p).contains(&k))
-}
-
 /// The child of `c` of type `tag` that it uses: of several, the one not
 /// superseded (REFERENCES-1.7), the last written.
 pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompIdx> {
@@ -285,6 +279,29 @@ pub(crate) fn kept_child(doc: &Document, c: CompIdx, tag: &str) -> Option<CompId
     children_of_type(doc, c, tag)
         .into_iter()
         .find(|k| !superseded.contains(k))
+}
+
+/// The child of type `tag` that describes `c`, its title, caption or short
+/// description: the last one written (REFERENCES-1.7), one in a group, a
+/// repeat or the case shown there included, which `c` reads as if written
+/// in it (PLACEMENT-1.1).
+pub(crate) fn described_by(r: &mut Reader<'_>, c: CompIdx, tag: &str) -> Option<CompIdx> {
+    let doc = r.doc;
+    super::layout::child_components(doc, c)
+        .into_iter()
+        .rfind(|&k| is_tag(doc, k, tag) && !in_a_case_not_shown(r, k, c))
+}
+
+/// Whether `k` is in a case not shown of a conditional in `c`.
+fn in_a_case_not_shown(r: &mut Reader<'_>, k: CompIdx, c: CompIdx) -> bool {
+    let mut at = r.doc.parent(k);
+    while let Some(p) = at.filter(|&p| p != c) {
+        if is_tag(r.doc, p, "case") && r.num(p, "active") != 1.0 {
+            return true;
+        }
+        at = r.doc.parent(p);
+    }
+    false
 }
 
 /// The component children of `c` of type `tag`.
