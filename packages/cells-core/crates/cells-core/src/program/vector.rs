@@ -3028,11 +3028,14 @@ impl VecOp {
             }
             VecOp::WeightedMean { n } => {
                 let (w, c) = inp[..2 * n as usize].split_at(n as usize);
-                let total: f64 = w.iter().sum();
+                // A weight below 0 counts as 0 (#4813): one that took away
+                // from the total could make a mean of any number.
+                let total: f64 = w.iter().map(|w| w.max(0.0)).sum();
                 out[0] = if total == 0.0 {
                     1.0
                 } else {
-                    w.iter().zip(c).map(|(w, c)| w * c).sum::<f64>() / total
+                    let credit = |(w, c): (&f64, &f64)| w.max(0.0) * c;
+                    w.iter().zip(c).map(credit).sum::<f64>() / total
                 };
                 out[1] = total;
             }

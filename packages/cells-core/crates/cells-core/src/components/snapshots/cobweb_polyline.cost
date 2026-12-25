@@ -5,4 +5,4 @@ a vertex with no numeric value is never marked correct: cells 263 · essential 1
 without an initial point, the first vertex is its own: cells 265 · essential 10 · constant 35 · instrs 18 · components 7
 a repeat over its iterate values counts their live length: cells 272 · essential 10 · constant 40 · instrs 20 · components 14
 the variable the iterates are named by: cells 445 · essential 8 · constant 33 · instrs 5 · components 7
-a vertex not graded leaves an answer just submitted: cells 591 · essential 54 · constant 65 · instrs 254 · components 32
+a vertex not graded leaves an answer just submitted: cells 592 · essential 54 · constant 65 · instrs 255 · components 32

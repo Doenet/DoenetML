@@ -473,6 +473,14 @@ scalar_ops! {
         exact |d| (!d.is_nan()).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `a` while it is a finite number, else `b`: a weight (#4813). An ask
+    /// that isn't finite has no inverse.
+    FiniteTo(a, b) {
+        missing: reads,
+        eval: if a.is_finite() { a } else { b },
+        exact |d| d.is_finite().then_some((A, d)),
+        range: a.hull(b),
+    }
     /// A coordinate's number `a`, or its math `b` where a math it reads
     /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070, or of an empty
     /// input, #4478). An ask goes to the number, whose inverse writes what it

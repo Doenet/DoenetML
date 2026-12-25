@@ -549,7 +549,7 @@ impl<'a> Planning<'a> {
             Source::sym_expr(id, Post::None)
         };
         let mut submitted = Source::Leaf(Leaf::given_math(None));
-        let weight = self.plan_weight(t, e, el)?;
+        let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
 
         if forms.is_empty() && lone_when.is_none() {
             self.plan_written_responses(t, e, &mut responses);
@@ -2316,7 +2316,7 @@ impl<'a> Planning<'a> {
         }
         let ports = answer::Props::PORTS;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
-        let weight = self.plan_weight(t, e, el)?;
+        let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         // The submitted index is a choice's place as shown: with
         // `shuffleOrder` the choice there is the one `choiceOrder` names
         // (ADR 0053), as the current core's `childIndicesSelected`.
@@ -2700,7 +2700,7 @@ impl<'a> Planning<'a> {
             None => self.rd.answer_content(t, e, el),
         };
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
-        let weight = self.plan_weight(t, e, el)?;
+        let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         if awards.is_empty() {
             // A hand-graded answer may have nothing to check (ADR 0098).
             // So may one holding an input, which earns nothing (#2928).
@@ -3013,7 +3013,7 @@ impl<'a> Planning<'a> {
         let compare = self.compare_attrs(&[el])?;
         let scope = self.rd.own_row(t, e).name_scope;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
-        let weight = self.plan_weight(t, e, el)?;
+        let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         let ports = answer::Props::PORTS;
         // The `<boolean>` child that is the answer's content, if any.
         let boolean_child = self.rd.elem_children(t, e).into_iter().find(|&k| {
@@ -4934,19 +4934,14 @@ fn constant_number(text: &str) -> Option<f64> {
 }
 
 /// An award's credit as given or written (its `writtenCredit`, named so a
-/// write saves and reloads, #3758), and that credit held from 0 to 1, as
-/// the current core caps it; a request projects onto the bounds (ADR 0077).
+/// write saves and reloads, #3758), and that credit as it counts
+/// ([`ElemWiring::held_credit`]).
 pub(in crate::compile) fn clamp_credit(
     wiring: &mut ElemWiring,
     credit: Source,
 ) -> (Source, Source) {
-    let lo = wiring.hidden(Source::constant(0.0));
-    let hi = wiring.hidden(Source::constant(1.0));
-    let written = award::Props::PORTS.writtenCredit;
-    (
-        credit,
-        Source::computed(OpSpec::Vec(VecOp::Clamp), vec![written, lo, hi]),
-    )
+    let held = wiring.held_credit(&credit, award::Props::PORTS.writtenCredit);
+    (credit, held)
 }
 
 /// An award's feedback props, as `Planning::award_feedback` plans them.

@@ -1460,6 +1460,10 @@ impl Outlining<'_> {
     /// the reference holds that `$ref` child too, so each of its holders
     /// that is drawn in a graph gets an element of its own.
     ///
+    /// So is a bare reference to every item a component makes, by their
+    /// name on it (a `<regularPolygon>`'s `$rp.vertices`), in a graph or
+    /// where its holder only shows it: the points, not another polygon.
+    ///
     /// So is a bare reference to a joined list (`$e $h`), or to one with a
     /// `hide`, where its holder only shows it: the list or an item of it
     /// that is hidden is not shown there (LISTS-1.5), which the list's one
@@ -1470,8 +1474,11 @@ impl Outlining<'_> {
                 kids.iter()
                     .any(|c| matches!(c, Child::Macro(k) if *k == id))
             };
-            let list = self.joined_list_ref(t, id);
-            let in_graph = list.is_none();
+            let items = self.items_ref(t, id);
+            let all = items.is_some();
+            let list = items.or_else(|| self.joined_list_ref(t, id));
+            let in_graph = all || list.is_none();
+            let shown = list.is_some();
             let Some((p, over)) = list.or_else(|| self.drawn_ref(t, id)) else {
                 self.work.macros.push((t, id));
                 continue;
@@ -1484,10 +1491,8 @@ impl Outlining<'_> {
                 .chain(at_top)
                 .collect();
             for holder in holders {
-                let drawn = match in_graph {
-                    true => self.drawn_in_graph(t, holder),
-                    false => self.shown_there(t, holder),
-                };
+                let drawn = in_graph && self.drawn_in_graph(t, holder)
+                    || shown && self.shown_there(t, holder);
                 if drawn {
                     let e = self.make_drawn(t, holder, p, over);
                     let kids = match holder {
@@ -1530,6 +1535,28 @@ impl Outlining<'_> {
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok()
             .and_then(|p| Some((p, self.drawn_as(p)?)));
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found
+    }
+
+    /// What `$ref` child `id` of template `t` names when that is every
+    /// point a component makes, by their name on it, with the list of
+    /// points it is shown as.
+    fn items_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        // The name follows a dot: nothing is planned for the rest.
+        if self.dast.macro_path(m).len() < 2 || self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|&p| self.rd().names_all_items(&self.ar, t, p).is_some())
+            .map(|p| (p, Role::PointValues.ty()));
         if found.is_none() {
             self.ar.truncate_refs(n);
         }
@@ -1660,7 +1687,12 @@ impl Outlining<'_> {
         let e = self
             .push_elem(t, node, over, StrId::NONE, scope)
             .expect("an element with no name is no duplicate");
-        self.make_over_value(t, e, over);
+        if over.is_over_value() {
+            self.make_over_value(t, e, over);
+        } else {
+            // A list of the points a component makes, settled next.
+            self.over_iterations.push((t, e));
+        }
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.extend = Some(p);
         el.copy = CopyKind::Extend;

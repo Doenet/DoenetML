@@ -412,14 +412,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(boxed) = unwritten_boxed(ctx, &tag, tag == "objectives")? {
         wiring.replace(at.boxed, Source::constant(boxed));
     }
+    // A section that does not aggregate carries no weight: its answers
+    // count on their own (ANSWERS-1.5).
+    let weight_written = if aggregate {
+        wiring
+            .held_weight(attrs.weight.unwrap_or(Source::given(1.0)))
+            .into()
+    } else {
+        Wire::constant(0.0)
+    };
     wiring.set_planned(Planned {
-        // A section that does not aggregate carries no weight: its answers
-        // count on their own (ANSWERS-1.5).
-        weightWritten: if aggregate {
-            attrs.weight.unwrap_or(Source::given(1.0)).into()
-        } else {
-            Wire::constant(0.0)
-        },
+        weightWritten: weight_written,
         aggregateScores: Wire::constant(f64::from(aggregate)),
         includeParentNumber: Wire::constant(include),
         label: Wire::constant(label as f64),
