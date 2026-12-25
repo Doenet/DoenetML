@@ -533,12 +533,17 @@ impl Planning<'_> {
                 .ref_target_type(&self.ar, t, p)?
                 .is_some_and(|ty| ty.list().is_some());
         if let Some(rp) = self.ar.refs[p.index()].prop.filter(|_| !of_list) {
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            // Settings no element writes are a type's own, or none.
+            let settings = self.digits_written
+                || ty.is_none_or(|ty| {
+                    crate::components::has_own_display_defaults(ty)
+                        || ty.def().flags.shows_rounded_digits
+                });
             // A count is a whole number, shown whole.
-            let counts = self
-                .rd
-                .ref_target_type(&self.ar, t, p)?
-                .is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
-            let shows = !counts
+            let counts = ty.is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
+            let shows = settings
+                && !counts
                 && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
                 && matches!(
                     self.rd.ref_value_kind(&self.ar, t, p),
