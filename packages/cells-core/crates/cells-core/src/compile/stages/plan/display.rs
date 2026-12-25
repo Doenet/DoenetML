@@ -507,6 +507,9 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
+        if !self.digits_said && d.macro_path(m).len() > 1 {
+            return Ok(None);
+        }
         // A select picking several names no one entry (#3668).
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
@@ -534,16 +537,9 @@ impl Planning<'_> {
                 .is_some_and(|ty| ty.list().is_some());
         if let Some(rp) = self.ar.refs[p.index()].prop.filter(|_| !of_list) {
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
-            // Settings no element writes are a type's own, or none.
-            let settings = self.digits_written
-                || ty.is_none_or(|ty| {
-                    crate::components::has_own_display_defaults(ty)
-                        || ty.def().flags.shows_rounded_digits
-                });
             // A count is a whole number, shown whole.
             let counts = ty.is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
-            let shows = settings
-                && !counts
+            let shows = !counts
                 && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
                 && matches!(
                     self.rd.ref_value_kind(&self.ar, t, p),

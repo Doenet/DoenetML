@@ -74,10 +74,11 @@ struct Planning<'a> {
     /// Whether any element writes `hide`: where none does and no reference
     /// names it, nothing is hidden by its own.
     hide_written: bool,
-    /// Whether any element writes a number display setting: where none
-    /// does, only a type's own digits (a math input's) reach what shows a
-    /// property of it.
-    digits_written: bool,
+    /// Whether the source says how a number shows: an element writes a
+    /// display setting, or is of a type with digits of its own (a math
+    /// input, a `<round>`). Where none does, no property's owner is
+    /// looked for to show by.
+    digits_said: bool,
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
@@ -211,9 +212,13 @@ impl<'a> Planning<'a> {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
         let hide_written = rd.dast.writes_attr("hide");
-        let digits_written = crate::document::DISPLAY_SETTINGS
+        let digits_said = crate::document::DISPLAY_SETTINGS
             .iter()
-            .any(|name| rd.dast.writes_attr(name));
+            .any(|name| rd.dast.writes_attr(name))
+            || rd.settled_types().any(|ty| {
+                crate::components::has_own_display_defaults(ty)
+                    || ty.def().flags.shows_rounded_digits
+            });
         let anchor_named = rd.dast.mentions_part("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
@@ -221,7 +226,7 @@ impl<'a> Planning<'a> {
             flags_named,
             hide_named,
             hide_written,
-            digits_written,
+            digits_said,
             anchor_named,
             rd: Rows::new(rd),
             parsed,
