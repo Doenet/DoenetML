@@ -909,6 +909,7 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
+                ("x", ListOf(Number)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),

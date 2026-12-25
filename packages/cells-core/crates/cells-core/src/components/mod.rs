@@ -1657,13 +1657,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is one the core reads whether or not the
-    /// component is rendered: a score, an input, what an action reads, or
-    /// a repeat's count.
+    /// component is rendered: a score, an input, what an action reads, a
+    /// repeat's count, or what the view reads of it for its parent, whose
+    /// tree need not hold it (a chart's `<series>`).
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_score_prop(pi)
             || self.is_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
+            || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
     }
 
     /// Whether prop `pi` is marked: its table entry by `prop`, or a point
