@@ -728,6 +728,13 @@ impl Role {
     }
 }
 
+/// What a prop is, by its type's table ([`ComponentType::is_input_prop`],
+/// [`ComponentType::is_root_prop`]).
+struct PropMarks {
+    input: bool,
+    root: bool,
+}
+
 impl ComponentType {
     /// Whether the type plays `role`.
     pub fn plays(self, role: Role) -> bool {
@@ -1719,8 +1726,13 @@ impl ComponentType {
     /// repeat's count, or what the view reads of it for its parent, whose
     /// tree need not hold it (a chart's `<series>`).
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
+        self.marks(n_props, pi).root
+    }
+
+    /// [`Self::is_root_prop`], worked out from the type's definition.
+    fn finds_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_score_prop(pi)
-            || self.is_input_prop(n_props, pi)
+            || self.finds_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
             || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
@@ -1783,7 +1795,44 @@ impl ComponentType {
     /// Whether prop `pi` is where a student's action starts: a renderer's
     /// request (`is_interactive_prop`) or an action (`is_action_prop`).
     pub fn is_input_prop(self, n_props: usize, pi: usize) -> bool {
+        self.marks(n_props, pi).input
+    }
+
+    /// [`Self::is_input_prop`], worked out from the type's definition.
+    fn finds_input_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_interactive_prop(n_props, pi) || self.is_action_prop(n_props, pi)
+    }
+
+    /// Whether prop `pi` is an input and a root. Every load asks it of
+    /// every prop of every element, and for a prop of the table the answer
+    /// is the type's alone, so those are found once.
+    fn marks(self, n_props: usize, pi: usize) -> PropMarks {
+        /// The props of a type that are inputs, and that are roots, by bit.
+        static TABLE: std::sync::OnceLock<[(u128, u128); ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        if pi >= self.prop_defs().len().min(128) {
+            return PropMarks {
+                input: self.finds_input_prop(n_props, pi),
+                root: self.finds_root_prop(n_props, pi),
+            };
+        }
+        let table = TABLE.get_or_init(|| {
+            std::array::from_fn(|t| {
+                let ty = ComponentType::ALL[t];
+                let n = ty.prop_defs().len();
+                (0..n.min(128)).fold((0, 0), |(input, root), pi| {
+                    (
+                        input | u128::from(ty.finds_input_prop(n, pi)) << pi,
+                        root | u128::from(ty.finds_root_prop(n, pi)) << pi,
+                    )
+                })
+            })
+        });
+        let (input, root) = table[self as usize];
+        PropMarks {
+            input: input >> pi & 1 == 1,
+            root: root >> pi & 1 == 1,
+        }
     }
 
     /// The prop a bare `$name` reference resolves to.
@@ -2352,6 +2401,19 @@ impl ComponentType {
     /// ([`PropFrom::Aggregate`]): a section's credit is its `Credit` over
     /// its `ScoredItems`, its number its `Count` over `SectionsThrough`.
     pub fn aggregate_prop(self, op: AggOp, over: Collection) -> Option<usize> {
+        // Asked of every element for each collection, and most types
+        // declare none.
+        static DECLARES: std::sync::OnceLock<[bool; ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        let declares = DECLARES.get_or_init(|| {
+            std::array::from_fn(|t| {
+                (ComponentType::ALL[t].prop_defs().iter())
+                    .any(|d| matches!(d.from, PropFrom::Aggregate(_)))
+            })
+        });
+        if !declares[self as usize] {
+            return None;
+        }
         self.prop_defs()
             .iter()
             .position(|d| d.from == PropFrom::Aggregate(Aggregate { op, over }))
@@ -3066,6 +3128,12 @@ mod tests {
         // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
+        // `piece_rows`: what each item of a joined list names, for its
+        // display settings.
+        // `reads_as_list`: a list input or a repeat among a list's items
+        // joins them, as a list written whole does.
+        // `coords_of_items`: a list in `xs` is its items; `around_nothing`: an
+        // operator on one value shows the blank an empty list is (#4315).
         // `sym_tokens_id`: `sym_tokens`, for a formula planned further.
         // `live_cap`: how many items of a collection an element reads, by
         // what the load finds there (#3847).
@@ -3079,7 +3147,7 @@ mod tests {
         // side-by-side's (#2866).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
-        const PLAN_CTX_METHODS: usize = 228;
+        const PLAN_CTX_METHODS: usize = 232;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

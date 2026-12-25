@@ -14,3 +14,4 @@ it simplifies and expands as a math: cells 16 · essential 0 · constant 16 · i
 refused: a simplify it does not name: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
 it reads the references it names as function symbols: cells 23 · essential 0 · constant 23 · instrs 0 · components 8
 the shapes are made after: cells 14 · essential 0 · constant 14 · instrs 0 · components 5
+a list in it is a blank in its place: cells 9 · essential 0 · constant 7 · instrs 2 · components 3

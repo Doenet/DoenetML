@@ -1528,6 +1528,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SplitPiece
         | SymKind::GroupedText
         | SymKind::SplitJoined
+        | SymKind::TextListJoin { .. }
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
         }
@@ -2457,6 +2458,17 @@ fn run_text(
                 (Some(piece), Some(t)) => t.intern(&piece),
                 _ => MISSING,
             };
+        }
+        SymKind::TextListJoin { n, lists } => {
+            let items: Vec<String> = (0..n as usize)
+                .flat_map(|k| {
+                    let text = texts.as_deref().and_then(|t| t.get(v(k))).unwrap_or("");
+                    text_ops::joined_items(text, k < 64 && lists >> k & 1 == 1)
+                })
+                .collect();
+            if let Some(t) = texts {
+                out[0] = t.intern(&items.join(", "));
+            }
         }
         SymKind::SplitJoined => {
             let by = text_ops::SplitBy::from_code(v(1));

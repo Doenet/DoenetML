@@ -1489,6 +1489,8 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(coords);
         }
         match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            // A list in place of them is one blank coordinate.
+            Ok([blank, _]) if blank.is_blank_constant() => Ok(vec![blank]),
             Ok(xy) => Ok(xy.into()),
             Err(e @ Error::BadMath { .. }) => {
                 match self
@@ -1502,6 +1504,59 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// The coordinates `xs` gives as planned, each list among them its
+    /// items (`xs="$l 7"`). One whose count follows a value is refused.
+    pub(crate) fn coords_of_items(&mut self, xs: Vec<Source>) -> Result<Vec<Source>> {
+        let mut out = Vec::with_capacity(xs.len());
+        for x in xs {
+            let named = match &x {
+                Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+                Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::Symbol(id)) => {
+                    match self.p.ar.arena.get(*id) {
+                        Expr::Cell(p) => Some(*p),
+                        _ => None,
+                    }
+                }
+                // A coordinate that may be math: the reference as written
+                // is the last it reads (`plan_coord`).
+                Source::Flow(Flow::Op(_, args)) => match args[..] {
+                    [.., Arg::Ref(p, Sel::Whole)] => Some(p),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = named.filter(|&p| self.p.rd.names_a_whole_list(&self.p.ar, self.t, p))
+            else {
+                out.push(x);
+                continue;
+            };
+            let Some(entries) = self.fixed_entries(p)? else {
+                if !self.p.rd.names_a_list_of_no_values(&self.p.ar, self.t, p) {
+                    return Err(Error::Unsupported(
+                        "a list in `xs` whose count follows a value".into(),
+                    ));
+                }
+                // A list of components has no value to read: the build says
+                // so.
+                out.push(x);
+                continue;
+            };
+            for q in entries {
+                out.push(match self.p.rd.coord_may_be_math(&self.p.ar, self.t, q) {
+                    true => {
+                        let id = self.p.ar.arena.push(Expr::Cell(q));
+                        self.p.rd.plan_coord(&mut self.p.ar, self.t, id, &[])
+                    }
+                    false => Source::reference(q),
+                });
+            }
+        }
+        if out.is_empty() {
+            out.push(Source::constant(crate::program::MISSING));
+        }
+        Ok(out)
     }
 
     /// Whether the list reference `p` names holds, written as a child, a
@@ -2127,6 +2182,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
     pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
         self.p.target_through_one(self.t, p)
+    }
+
+    /// Whether `p` names whole what holds several maths, one value here: a
+    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let [Step::Elem(x)] = r.steps[..] else {
+            return false;
+        };
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && self
+                .p
+                .rd
+                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
     }
 
     /// Reference `p` to a select of one whose pick is one list written
@@ -3102,6 +3172,18 @@ impl<'a> PlanCtx<'_, 'a> {
         let rows = (0..).zip(operands);
         self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
             .filter_map(|(k, p)| p.map(|p| (k, EntryOf::Operand(p))))
+            .collect();
+    }
+
+    /// Record what each of a list's `pieces` names, whose display settings
+    /// the entries it gives take (#4658).
+    pub(crate) fn piece_rows(&mut self, pieces: &[ListPiece]) {
+        let rows = (0..).zip(pieces);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, piece)| match piece {
+                ListPiece::Reference(p) | ListPiece::Element(p) => Some((k, EntryOf::Piece(*p))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            })
             .collect();
     }
 
@@ -5156,6 +5238,20 @@ impl<'a> PlanCtx<'_, 'a> {
             Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
             _ => false,
         }
+    }
+
+    /// Whether math `id` is an expression around a reference that names
+    /// nothing (a type mix's, #4315), a blank it shows in its place.
+    pub(crate) fn around_nothing(&self, id: ExprId) -> bool {
+        let arena = &self.p.ar.arena;
+        if matches!(arena.get(id), Expr::Cell(_)) {
+            return false;
+        }
+        let mut leaves = Vec::new();
+        arena.cell_leaves(id, &mut leaves);
+        leaves
+            .iter()
+            .any(|p| self.p.ar.refs[p.index()].names_nothing())
     }
 
     /// What math `id` is as written, for `valueOnBlank` (VALUES-2.5): a

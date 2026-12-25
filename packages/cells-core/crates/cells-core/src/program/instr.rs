@@ -1113,6 +1113,19 @@ pub enum SymKind {
     /// `$t.characters` or `$t.list` whole, as the current core's list of
     /// texts shows.
     SplitJoined,
+    /// The text of a list of texts joined from its `n` inputs, texts
+    /// (`<list type="text">$l d</list>`, `$l` a list written whole): each a
+    /// list bit `i` of `lists` says is its items (`SplitBy::ListEntry`),
+    /// none for an empty one, any other one item; joined by `, `, a string
+    /// id it makes. Run backward, a text of as many items as it holds
+    /// writes each input the ones where it stands; another count writes
+    /// nothing (ACTIONS-1.4).
+    TextListJoin {
+        /// How many inputs.
+        n: u8,
+        /// Which inputs are lists.
+        lists: u64,
+    },
     /// Inputs (expression, value, `displayDigits`, `displayDecimals`,
     /// `displaySmallAsZero`, `padZeros`, `avoidScientificNotation`,
     /// `displayBlanks`, and a `<math>`'s text as written, #3471, which it
@@ -1736,6 +1749,8 @@ impl SymKind {
             SymKind::PlaceText { .. } | SymKind::PlaceMath { .. } => 1,
             // The texts named, joined, to what it reads.
             SymKind::TextItemsNamed { .. } => 1,
+            // A list of texts joined writes each it joins.
+            SymKind::TextListJoin { .. } => u64::MAX,
             // A `<math>` of its entries writes each (ADR 0064 §1).
             SymKind::Tuple { .. } | SymKind::ListOf { .. } => u64::MAX,
             // A list joining lists writes each entry and each list its
@@ -1782,6 +1797,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
+                | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
@@ -1872,6 +1888,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
+                | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
                 | SymKind::DelimitedLatex
@@ -2178,6 +2195,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextPlace { n }) => 1 + *n as usize,
             OpSpec::Sym(SymKind::PlaceText { n } | SymKind::PlaceMath { n }) => 2 + *n as usize,
             OpSpec::Sym(SymKind::TextItemsNamed { n }) => 1 + *n as usize,
+            OpSpec::Sym(SymKind::TextListJoin { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::SheetEvaluated) => 3,
             OpSpec::Sym(SymKind::SizeText { .. }) => 2,
             OpSpec::Sym(SymKind::PanelLayout { .. }) => 10,
@@ -2578,6 +2596,7 @@ mod arity {
             OpSpec::Sym(SymKind::PlaceText { n: 2 }),
             OpSpec::Sym(SymKind::PlaceMath { n: 2 }),
             OpSpec::Sym(SymKind::TextItemsNamed { n: 2 }),
+            OpSpec::Sym(SymKind::TextListJoin { n: 2, lists: 1 }),
             OpSpec::Sym(SymKind::SheetEvaluated),
             OpSpec::Sym(SymKind::SizeText { percent: true }),
             OpSpec::Sym(SymKind::PanelLayout { n: 2 }),
@@ -2924,6 +2943,7 @@ mod arity {
                     SymKind::EntryInside => 144,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::PackLists { .. } => 151,
+                    SymKind::TextListJoin { .. } => 153,
                 }
             }
             _ => return None,
