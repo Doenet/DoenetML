@@ -2396,7 +2396,19 @@ impl<'c> Stamp<'c> {
                     let mut kind = PortType::Num;
                     for &member in members {
                         if let SameCell::At(q) = self.member_cell(Comp::Made(m), member, pi) {
-                            match self.value_type_within(self.slot(member, q), depth - 1) {
+                            let held = match member {
+                                // One in a branch nothing reads has no
+                                // nodes: the type it is planned with.
+                                Comp::Elem(t, e) if !self.has_port(member, q) => {
+                                    let plan = self.c.plans.templates[t.index()].plan(e);
+                                    match q < plan.props.len() {
+                                        true => self.port_type(t, e, q),
+                                        false => PortType::Num,
+                                    }
+                                }
+                                _ => self.value_type_within(self.slot(member, q), depth - 1),
+                            };
+                            match held {
                                 PortType::Num => {}
                                 k => kind = k,
                             }
