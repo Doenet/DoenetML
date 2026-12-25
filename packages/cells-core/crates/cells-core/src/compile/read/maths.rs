@@ -50,9 +50,27 @@ impl SourceReader<'_> {
         if node == NodeId::NONE || depth == 0 {
             return false;
         }
-        // Its value is what it extends or copies, whatever it writes.
-        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
-            return false;
+        // Its value is that of the `<math>` it extends or copies, named
+        // alone, where it adds no content.
+        if let Some(a) = d.attr_peek(node, "extend").or(d.attr_peek(node, "copy")) {
+            let blank = |&n: &NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+            let &[of] = d.attr_children(a) else {
+                return false;
+            };
+            if d.kind(of) != NodeKind::Macro || !d.children(node).iter().all(blank) {
+                return false;
+            }
+            let &[name] = d.macro_path(of) else {
+                return false;
+            };
+            let Ok(Some((hops, e))) = self.lookup(rt, scope, name) else {
+                return false;
+            };
+            let t = self.template_up(rt, hops);
+            let source = self.elem(t, e).node;
+            return source != NodeId::NONE
+                && d.str(source) == "math"
+                && self.content_one_number(t, e, source, numbers, depth - 1);
         }
         self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
     }

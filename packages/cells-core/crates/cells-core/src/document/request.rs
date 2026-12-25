@@ -212,43 +212,30 @@ impl Document {
         }
         self.snap_sticky(&mut accepted, &mut finite_groups);
         let essentials = self.essentials();
-        // The build's symbolic state and the document's engine, which are
-        // separate fields, so both are lent at once.
-        let mut sym = SymRun {
-            state: &mut self.built.sym,
-            engine: &mut self.math.engine,
-            texts: Some(crate::program::Texts {
-                strings: &mut self.built.strings,
-                interned: &mut self.built.interned,
-                added: &mut self.session.runtime_strings,
-                typed: &self.session.typed,
-            }),
-        };
-        let inv = invert_requests(
-            &self.built.program,
-            &mut sym,
-            &self.built.cells,
-            essentials.clone(),
-            &accepted,
-            &finite_groups,
-        );
+        let mut inv = self.inverted(&accepted, &finite_groups);
+        // A number takes no math, so a request one of whose writes is a
+        // math that is no number is refused whole, never half applied
+        // (INTERACTION-1.1, ACTIONS-1.4). Which one it is, each inverted
+        // alone tells.
+        if self.writes_math_to_number(&inv) {
+            accepted.retain(|&r| {
+                let alone = self.inverted(&[r], &[]);
+                let refused = self.writes_math_to_number(&alone);
+                if refused {
+                    tick.dropped.push(r);
+                }
+                !refused
+            });
+            inv = self.inverted(&accepted, &finite_groups);
+        }
         tick.dropped.extend(inv.dropped);
         let exact = inv.exact;
-        let maths = if exact.is_empty() && inv.symbolic_leaves.is_empty() {
+        let maths = if exact.is_empty() {
             Default::default()
         } else {
             self.math_value_cells()
         };
         let mut writes = inv.writes;
-        // A symbolic number a number leaf wrote lands only on a math's
-        // value; a `<number>` takes no math (ADR 0139, amended).
-        if !inv.symbolic_leaves.is_empty() {
-            writes.retain(|(cell, v)| {
-                !(crate::program::symbolic_handle(*v).is_some()
-                    && inv.symbolic_leaves.contains(cell)
-                    && !maths.contains(cell))
-            });
-        }
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
         self.clear_just_submitted(&mut writes);
@@ -576,18 +563,77 @@ fn write_cell(cells: &mut [f64], cell: CellIdx, value: f64) {
 }
 
 impl Document {
+    /// What `requests` and `groups` write, inverted over the document as it
+    /// is.
+    fn inverted(
+        &mut self,
+        requests: &[Request],
+        groups: &[Vec<PointRequest>],
+    ) -> crate::tick::invert::Inversion {
+        let essentials = self.essentials();
+        // The build's symbolic state and the document's engine, which are
+        // separate fields, so both are lent at once.
+        let mut sym = SymRun {
+            state: &mut self.built.sym,
+            engine: &mut self.math.engine,
+            texts: Some(crate::program::Texts {
+                strings: &mut self.built.strings,
+                interned: &mut self.built.interned,
+                added: &mut self.session.runtime_strings,
+                typed: &self.session.typed,
+            }),
+        };
+        invert_requests(
+            &self.built.program,
+            &mut sym,
+            &self.built.cells,
+            essentials,
+            requests,
+            groups,
+        )
+    }
+
+    /// Whether a write of `inv` gives a number a math that is no number:
+    /// the value of a type with a value and no expression (a `<number>`, an
+    /// `<integer>`, a `<slider>`), or a number leaf that is no math's value (ADR 0139, amended).
+    fn writes_math_to_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
+        let symbolic = |v: f64| crate::program::symbolic_handle(v).is_some();
+        if inv.writes.iter().any(|&(_, v)| symbolic(v)) {
+            let maths = self.math_value_cells();
+            let numbers: crate::fx::HashSet<CellIdx> = self.value_cells(|ty| {
+                (ty.prop_index("expr").is_none())
+                    .then(|| ty.prop_index("value"))
+                    .flatten()
+            });
+            return inv.writes.iter().any(|(cell, v)| {
+                symbolic(*v)
+                    && (numbers.contains(cell)
+                        || (inv.symbolic_leaves.contains(cell) && !maths.contains(cell)))
+            });
+        }
+        false
+    }
+
+    /// The cell of the prop `of` gives for a component's type, of every
+    /// component it gives one.
+    fn value_cells(
+        &self,
+        of: impl Fn(crate::components::ComponentType) -> Option<usize>,
+    ) -> crate::fx::HashSet<CellIdx> {
+        (0..self.n_components() as u32)
+            .map(CompIdx::new)
+            .filter_map(|c| self.comp_cells(c).get(of(self.component_type(c))?).copied())
+            .collect()
+    }
+
     /// The value cell of each math, a type with an expression and its
     /// text as written (`expr`, `written`): where an exact number a reader
     /// types may be kept (ADR 0141). A `<number>`'s is a number.
     fn math_value_cells(&self) -> crate::fx::HashSet<CellIdx> {
-        (0..self.n_components() as u32)
-            .map(CompIdx::new)
-            .filter_map(|c| {
-                let ty = self.component_type(c);
-                ty.prop_index("written")?;
-                ty.prop_index("expr")?;
-                self.comp_cells(c).get(ty.prop_index("value")?).copied()
-            })
-            .collect()
+        self.value_cells(|ty| {
+            ty.prop_index("written")?;
+            ty.prop_index("expr")?;
+            ty.prop_index("value")
+        })
     }
 }
