@@ -6101,3 +6101,38 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
         .unwrap();
     assert_eq!(info.kind, cells_core::DiagnosticKind::Info);
 }
+
+/// An item a repeat, a collect or a select gives a list of values is shown
+/// as the component that writes it is, hidden with it or with what is
+/// around it, and counts either way; so are its copies, an index into the
+/// list and a sort of it (LISTS-1.5, INHERITANCE-2.4).
+#[test]
+fn a_hidden_item_given_to_a_list_is_not_drawn() {
+    let r = r#"<repeat for="1 2 3" valueName="v"><number hide="$v = 2">$v</number></repeat>"#;
+    let l = format!(r#"<setup><list type="number" name="l">{r}</list></setup>"#);
+    let s = r#"<select numToSelect="2"><option><number hide>1</number></option><option><number hide>1</number></option></select>"#;
+    for (source, n) in [
+        (format!(r#"<p><list type="number">{r}</list></p>"#), 2),
+        (format!(r#"<p><list type="number">{r}<number hide>4</number><number>5</number></list></p>"#), 3),
+        (format!("{l}<p>$l</p>"), 2),
+        (format!(r#"{l}<p><list extend="$l"/></p>"#), 2),
+        (format!(r#"{l}<p><list type="number">$l[1] $l[2]</list></p>"#), 1),
+        (format!("{l}<p>$l[2]</p>"), 0),
+        (format!("<p><sort>{r}</sort></p>"), 2),
+        (
+            r#"<p><list type="number"><repeat hide for="1 2" valueName="v">$v</repeat><number>3</number></list></p>"#.into(),
+            1,
+        ),
+        (format!(r#"<p><list type="number">{s}<number>3</number></list></p>"#), 1),
+        (
+            r#"<setup><number name="k">2</number><number name="n" hide="$k = 2">1</number></setup><p><list type="number">$n 7</list></p>"#.into(),
+            1,
+        ),
+    ] {
+        let doc = load(&source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let numbers = names.iter().filter(|n| *n == "number").count();
+        assert_eq!(numbers, n, "{source}: {names:?}");
+    }
+}

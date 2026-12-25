@@ -5,6 +5,7 @@
 
 use super::types::Typed;
 use crate::compile::*;
+use crate::components::PropType;
 
 /// Reading the source, a value from its text: a literal or a reference, a math,
 /// a tuple, a point. Run by parsing for every record, and by a planner for what
@@ -768,10 +769,8 @@ impl<'a> SourceReader<'a> {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).
-                    if exact
-                        && ar.refs[p.index()].entries.is_empty()
-                        && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
-                    {
+                    // A text is the math it writes.
+                    if exact && self.coord_may_be_math(ar, t, p) {
                         let id = ar.arena.push(Expr::Cell(p));
                         self.plan_coord(ar, t, id, &[])
                     } else {
@@ -834,6 +833,32 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether `p`, a coordinate's one reference, names a value that may be
+    /// no number: a math, a text (the math it writes), a list of either,
+    /// read as the one item it holds (a letter drawn from a sequence; one of
+    /// several is an arity error, as any list is), or a value only the build
+    /// knows the type of.
+    pub(in crate::compile) fn coord_may_be_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        match (self.ref_value_kind(ar, t, p), self.ref_type(ar, t, p)) {
+            (Some(ValueKind::Math | ValueKind::Text), _) | (None, Typed::Unknown) => true,
+            // A conditional's, before its branches are read, has a type and
+            // no kind.
+            (None, Typed::Is(PropType::Is(of)))
+            | (Some(ValueKind::List), Typed::Is(PropType::ListOf(of))) => {
+                matches!(
+                    PropType::Is(of).value_kind(),
+                    Some(ValueKind::Math | ValueKind::Text)
+                )
+            }
+            _ => false,
+        }
+    }
+
     /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
     /// One that is no number and reads nothing, `a`, keeps its text,
     /// which its symbolic number shows (#3441).
@@ -866,17 +891,21 @@ impl<'a> SourceReader<'a> {
             }
         }
         // A reference to a math, `($x, 2)`: its number, or the math when it
-        // gives none, as a written one is.
+        // gives none, as a written one is. To a text: the math it writes,
+        // which the build parses (REFERENCES-2.2).
         if let Expr::Cell(p) = *ar.arena.get(id)
-            && ar.refs[p.index()].entries.is_empty()
-            && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+            && self.coord_may_be_math(ar, t, p)
         {
+            if self.reads_latex(ar, t, p, false) {
+                ar.latex_texts.insert(p);
+            }
             // Of a value whose number is its expression evaluated (a math
             // input's `value`), the expression, and the number for a
             // numeric math, which holds no expression.
             let number = p;
             let mut p = p;
             if ar.refs[p.index()].prop.is_none()
+                && ar.refs[p.index()].entries.is_empty()
                 && let Ok(Some(ty)) = self.ref_target_type(ar, t, p)
                 && let Some(d) = ty.default_prop()
                 && let Some(di) = ty.prop_defs().iter().position(|pd| pd.name == d)

@@ -90,10 +90,11 @@ component! {
         // math cell (a tuple of several): its `derivVariables`, else its
         // first variable; none for a function.
         derivVariablesExpr: by_planner { private },
-        // How it evaluates (ADR 0081): 1 when an `<evaluate>` of it is
-        // symbolic (`symbolic`, true unless written false; an
-        // interpolated function never is), and its expression then, else
-        // no value, the port whose type an evaluation's kind follows.
+        // How it evaluates (ADR 0081): 1 when it is `symbolic` (true
+        // unless written false), and its expression when an `<evaluate>`
+        // of it is, else no value, the port whose type an evaluation's
+        // kind follows: an interpolated function's, whatever its
+        // `symbolic`, since it has no formula.
         symbolic: by_planner,
         symbolicExpr: by_planner,
         // What a symbolic evaluation does to the substituted expression
@@ -584,13 +585,15 @@ pub(crate) fn referenced_function(
     let Some(ty) = ctx.reference_type(p)? else {
         return Ok(None);
     };
-    let Some(ConstrainTarget::Graph {
-        expr,
-        function: true,
-        flipped: false,
-    }) = ty.def().constrain_target
-    else {
-        return Ok(None);
+    let expr = match ty.def().constrain_target {
+        Some(ConstrainTarget::Graph {
+            expr,
+            function: true,
+            flipped: false,
+        }) => expr,
+        // One of several pieces, which no point rides by a formula.
+        _ if ty.def().flags.evaluated_numerically => "expr",
+        _ => return Ok(None),
     };
     let mut prop =
         |name: &'static str| -> Result<Source> { Ok(Source::reference(ctx.with_prop(p, name)?)) };
@@ -608,6 +611,57 @@ pub(crate) fn referenced_function(
             plain: false,
         },
     )))
+}
+
+/// How the function `$f` that `nodes` are is evaluated, for one made of it
+/// (ADR 0081): through its `evalExpr`, the pieces of a function that has
+/// no formula, and as symbolically as it is.
+pub(crate) struct EvaluatedAs {
+    /// Its `evalExpr`, else its expression.
+    pub(crate) eval: Source,
+    /// Its `symbolic`, for a type that has it.
+    pub(crate) symbolic: Option<Source>,
+    /// Its `symbolicExpr`, the port whose type an evaluation's kind
+    /// follows: none for a type evaluated numerically.
+    pub(crate) symbolic_expr: Wire,
+    /// Its type is evaluated numerically, whatever its formula: a
+    /// function of it has none.
+    pub(crate) numerically: bool,
+}
+
+/// [`EvaluatedAs`] of the function `$f` that `nodes` are, where
+/// [`referenced_function`] finds one.
+pub(crate) fn evaluated_as(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<Option<EvaluatedAs>> {
+    let Some((expr, _)) = referenced_function(ctx, nodes)? else {
+        return Ok(None);
+    };
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(None);
+    };
+    let Some(ty) = ctx.reference_type(p)? else {
+        return Ok(None);
+    };
+    let mut prop = |name: &'static str| -> Result<Option<Source>> {
+        if !ty.prop_defs().iter().any(|d| d.name == name) {
+            return Ok(None);
+        }
+        Ok(Some(Source::reference(ctx.with_prop(p, name)?)))
+    };
+    let numerically = ty.def().flags.evaluated_numerically;
+    Ok(Some(EvaluatedAs {
+        eval: prop("evalExpr")?.unwrap_or_else(|| expr.clone()),
+        symbolic: prop("symbolic")?,
+        symbolic_expr: match prop("symbolicExpr")? {
+            Some(s) => s.into(),
+            None if numerically => Wire::absent(),
+            None => expr.into(),
+        },
+        numerically,
+    }))
 }
 
 /// The curve of a function of one variable (ADR 0049): its x-range and
@@ -837,9 +891,28 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         at.domainMinClosed,
         at.domainMaxClosed,
     ];
-    let f = one_piece(&mut wiring, at.expr, at.variable, domain_ports);
-    let extrema = plan_extrema(&mut wiring, at.xscale, f, Pieces::One);
     let written = written_variables(ctx, &attrs)?;
+    // Of a function (`<function>$f</function>`, its derivative), evaluated
+    // as that one is; in a variable it writes itself, by its formula.
+    let of_evaluated = if written.iter().any(Option::is_some) {
+        None
+    } else {
+        evaluated_as(ctx, &nodes)?
+    };
+    let numerically = of_evaluated.as_ref().is_some_and(|e| e.numerically);
+    // Sampled and searched through what it is evaluated by.
+    let eval_port = if of_evaluated.is_some() {
+        at.evalExpr
+    } else {
+        at.expr
+    };
+    let f = one_piece(&mut wiring, eval_port, at.variable, domain_ports);
+    let search = if numerically {
+        Pieces::Piecewise
+    } else {
+        Pieces::One
+    };
+    let extrema = plan_extrema(&mut wiring, at.xscale, f, search);
     // A derivative's variables of differentiation as written, and the
     // function it is of, if any (else of its formula).
     let deriv = if is_function {
@@ -993,6 +1066,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         // its essential formula is.
         let expr = if nodes.is_empty() {
             Wire::given_math(GivenId::Children(0), Some(crate::sym::Tree::Num(0.0)))
+        } else if numerically {
+            // Of a function evaluated numerically: no formula either.
+            Wire::missing()
         } else {
             Wire::from(Source::sym_expr(id, Post::None))
         };
@@ -1009,7 +1085,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
                 } else {
                     parts.variable
                 };
-                let expr = if deriv.is_empty() {
+                let expr = if numerically {
+                    Wire::missing()
+                } else if deriv.is_empty() {
                     Wire::computed(OpSpec::Sym(SymKind::DerivativeBy), vec![f, at.variable])
                 } else {
                     differentiate(&mut wiring, f, &deriv)
@@ -1036,12 +1114,38 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         ctx,
         &mut wiring,
         parts.plain,
-        [at.expr, at.variable],
+        [eval_port, at.variable],
         domain_ports,
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
-    let ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, 1, 1);
+    let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, 1, 1);
+    if let Some(of) = of_evaluated {
+        // Its `symbolic` is that function's unless it writes its own, as
+        // the current core's.
+        if attrs.symbolic {
+            ev.symbolic_expr = of.symbolic_expr;
+            if ctx.record().written_bool(attr::symbolic).is_none()
+                && let Some(symbolic) = of.symbolic
+            {
+                ev.symbolic = symbolic.into();
+            }
+        }
+        ev.eval_expr = if is_function {
+            of.eval.into()
+        } else if numerically {
+            // The current core has no derivative of a function that is not
+            // symbolic.
+            Wire::absent()
+        } else {
+            let of = wiring.hidden(of.eval);
+            if deriv.is_empty() {
+                Wire::computed(OpSpec::Sym(SymKind::DerivativeBy), vec![of, at.variable])
+            } else {
+                differentiate(&mut wiring, of, &deriv)
+            }
+        };
+    }
     wiring.set_planned(Planned {
         expr,
         variable: parts.variable,
@@ -1237,10 +1341,12 @@ fn plan_interpolated(
     let mut sampled = vec![at.xmin, at.xmax];
     sampled.extend(f);
     let [d0, d1, d2, d3] = domain;
-    // No formula: evaluated numerically only, through its pieces.
-    let ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
+    // No formula, a blank (VALUES-1.2): evaluated numerically only, through
+    // its pieces, whatever its `symbolic` says.
+    let mut ev = Evaluates::of(&attrs, false, at.pieces, 1, 1);
+    ev.symbolic = Wire::constant(if attrs.symbolic { 1.0 } else { 0.0 });
     wiring.set_planned(Planned {
-        expr: Wire::absent(),
+        expr: Source::constant(crate::program::MISSING).into(),
         variable: var.wire,
         domainMin: d0,
         domainMax: d1,

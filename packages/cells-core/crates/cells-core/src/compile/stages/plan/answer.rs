@@ -2870,7 +2870,7 @@ impl<'a> Planning<'a> {
                 ));
             }
             let mut planned = Vec::with_capacity(awards.len());
-            let mut when_responses: Vec<(u32, ElemId)> = Vec::new();
+            let mut responses: Vec<((u32, ElemId), ElemId)> = Vec::new();
             for (j, &a) in awards.iter().enumerate() {
                 let form = self.rd.award_form(&self.ar, t, a)?;
                 if form.when_beside {
@@ -2904,11 +2904,11 @@ impl<'a> Planning<'a> {
                             else {
                                 continue;
                             };
-                            if !when_responses.contains(&key)
+                            if !responses.iter().any(|&(k, _)| k == key)
                                 && let Some(r) = self.rd.answer_response(t, e, key)
                             {
                                 self.plan_response(t, r, p, input_type);
-                                when_responses.push(key);
+                                responses.push((key, r));
                             }
                         }
                         self.plan_when(t, w, w_el, compare)?;
@@ -2975,6 +2975,8 @@ impl<'a> Planning<'a> {
                 self.tables[t.index()].plans[a.index()].props = award_wiring.finish().0;
                 planned.push(a);
             }
+            // Its own input's among them, beside one a `<when>` names.
+            self.plan_written_responses(t, e, &mut responses);
             Source::own(credited_awards(&mut wiring, &planned, credited))
         };
         let props = self.answer_props(

@@ -205,3 +205,24 @@ fn a_number_counts_the_logic_written_in_it() {
         assert_eq!(doc.rendered_text(p), shows, "{content}");
     }
 }
+
+/// A boolean input in an answer whose award holds on another boolean input
+/// is a response of it, and loads: its plan was never made, a panic.
+#[test]
+fn a_boolean_answer_whose_award_reads_another_input_loads_and_grades() {
+    for when in ["$o", "not $o", "$o = true", "$o and true"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="o"/><answer name="a"><booleanInput name="i"/><award><when>{when}</when></award></answer>
+               <p name="p">$a.submittedResponses.i|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let text = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(text(&doc), "\u{ff3f}|0", "{when}");
+        let credit = if when == "not $o" { "0" } else { "1" };
+        for name in ["o", "i"] {
+            common::set(&mut doc, name, "value", 1.0);
+        }
+        submit(&mut doc, "a");
+        assert_eq!(text(&doc), format!("true|{credit}"), "{when}");
+    }
+}

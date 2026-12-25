@@ -10,6 +10,8 @@ wrap: equal bounds hold every value there: cells 13 · essential 0 · constant 1
 it says how its function evaluates: cells 20 · essential 0 · constant 20 · instrs 0 · components 7
 formula, label and applyStyleToLabel read as a function's: cells 432 · essential 6 · constant 26 · instrs 2 · components 6
 its extrema leave out the stretches held at a bound: cells 54 · essential 0 · constant 54 · instrs 0 · components 12
-a yScale is read back: cells 26 · essential 0 · constant 26 · instrs 0 · components 7
+a yScale is read back: cells 27 · essential 0 · constant 27 · instrs 0 · components 7
 its variable and its domain, written on it: cells 36 · essential 0 · constant 36 · instrs 0 · components 8
-a variable or a domain over a function is refused: cells 24 · essential 0 · constant 24 · instrs 0 · components 8
+a variable or a domain over a function is refused: cells 23 · essential 0 · constant 23 · instrs 0 · components 8
+one input, one output and symbolic are taken, and any other is refused: cells 15 · essential 0 · constant 15 · instrs 0 · components 5
+one describes its style as a function does: cells 8 · essential 0 · constant 7 · instrs 1 · components 3
