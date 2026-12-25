@@ -122,6 +122,13 @@ pub(crate) mod line {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
+        // As many coordinates as a value gives: refused, not one entry.
+        let entries = ctx.list_entries(attrs.children.clone(), f64::INFINITY)?;
+        if (entries.iter()).any(|e| matches!(e, ListEntry::Ref(p) if ctx.ref_list_parts(*p))) {
+            return Err(Error::Unsupported(
+                "the coordinates of a point in a matrix, as many as a value gives".into(),
+            ));
+        }
         let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
         let text = super::super::joined_entries(&mut wiring, n, false);
         wiring.set_planned(Planned {
