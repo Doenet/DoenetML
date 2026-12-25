@@ -1258,9 +1258,8 @@ impl Outlining<'_> {
                         out.push(Child::Elem(ne));
                         continue;
                     }
-                    let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();
-                    let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
+                    let sub = self.clone_children(t, ft, c, ne, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     if derived {
                         self.clone_item_body(t, ne)?;
