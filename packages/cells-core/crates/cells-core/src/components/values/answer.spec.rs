@@ -1584,4 +1584,20 @@ spec! {
         act("b", "submitAnswer")
         expect { "a.credit" = 1, "b.credit" = 1 }
     }
+
+    // ANSWERS-1.9: an award's own `matchBlanks`, else its answer's.
+    case "matchBlanks on an award is that award's" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <answer name="a"><award matchBlanks><when>$mi != 1</when></award></answer>
+                  <answer name="b"><award credit="0.5" matchBlanks><when>$mi != 1</when></award><award><when>$mi != 2</when></award></answer>
+                  <answer name="c" matchBlanks><award matchBlanks="false"><when>$mi != 1</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0.5, "c.credit" = 0 }
+        request { "mi.expr" = "3" }
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "b.credit" = 1, "c.credit" = 1 }
+    }
 }
