@@ -566,11 +566,14 @@ impl<'c> Builder<'c> {
     }
 
     /// The expression of each of `slots`, what a cell chooses among, when
-    /// one stands for an expression (a symbolic math's `value`): a number
-    /// is one. None when none does. As the template graph's
+    /// one stands for an expression (a symbolic math's `value`) or has a
+    /// text as written beside its number (`$v/3`): a number is one. None when none does. As the template graph's
     /// `as_expressions`.
     fn as_expressions(&mut self, slots: &[SlotId], scope: ScopeId) -> Option<Vec<SlotId>> {
-        let exprs: Vec<Option<SlotId>> = slots.iter().map(|&s| self.expr_target(s)).collect();
+        let exprs: Vec<Option<SlotId>> = slots
+            .iter()
+            .map(|&s| self.expr_target(s).or_else(|| self.lowered_form(s, scope)))
+            .collect();
         if exprs.iter().all(Option::is_none) {
             return None;
         }
