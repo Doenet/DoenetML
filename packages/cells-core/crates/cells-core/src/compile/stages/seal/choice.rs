@@ -759,11 +759,11 @@ impl Seal<'_> {
                 continue;
             }
             let lacking = members.iter().position(|&(t, x)| {
-                self.view(t)
-                    .row(x)
-                    .component_type
-                    .resolve_prop(&pname)
-                    .is_none()
+                // Of a choice, what it shows one of.
+                (self.lists_shown(&[t], &[x]).into_iter()).any(|(t, x)| {
+                    let ty = self.view(t).row(x).component_type;
+                    ty.resolve_prop(&pname).is_none()
+                })
             });
             let Some(k) = lacking else {
                 continue;
