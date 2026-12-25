@@ -266,12 +266,6 @@ doenetML: |
 expect:
     showsOf:
         - { name: p, shows: "5 5 5 + 1" }
-expectedFailures:
-    cells:
-        ref: "#4294"
-        reason: "an evaluation in a math is not simplified"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

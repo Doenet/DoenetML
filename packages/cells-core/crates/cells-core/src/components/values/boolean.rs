@@ -152,11 +152,18 @@ pub(crate) fn referenced(
         // An answer's response, missing before the first submission, is
         // false until then: a boolean is never blank (VALUES-1.3,
         // ANSWERS-1.2).
-        // So is a conditional's with no `<else>` while no case is shown.
-        _ if ctx.reads_response(p) || ctx.shows_nothing_at_times(p) => {
+        _ if ctx.reads_response(p) => {
             ctx.compares_nothing();
             let read = wiring.hidden(Source::reference(p));
             Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
+        }
+        // So is one that may name nothing (`$b[$v]` past the end, a
+        // conditional's while no case is shown); a write reaches what it
+        // names (#4455).
+        _ if ctx.may_be_missing(p) => {
+            ctx.compares_nothing();
+            let read = wiring.hidden(Source::reference(p));
+            Source::computed_k(crate::program::OpSpec::BlankTo, read, 0.0).into()
         }
         _ => {
             ctx.compares_nothing();

@@ -46,11 +46,36 @@ impl<'a> Planning<'a> {
                 })
     }
 
+    /// Whether reference `p` reads what a conditional with no `<else>`
+    /// shows, missing while no case is.
+    pub(super) fn shows_nothing_at_times(&self, p: RefId) -> bool {
+        self.ar.refs[p.index()].steps.iter().any(|s| {
+            matches!(s, Step::Iface(cid, _) if {
+                let def = self.rd.choice(*cid);
+                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+            })
+        })
+    }
+
+    /// Whether reference `p` may name nothing, so read as missing: by an
+    /// index (`$b[$v]`), which may be past the end, or in a conditional
+    /// that may show no case.
+    pub(super) fn may_be_missing(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        !plan.entries.is_empty()
+            || plan
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iter(_) | Step::Item(..) | Step::InOption(_)))
+            || self.shows_nothing_at_times(p)
+    }
+
     /// What a `<boolean>` made from reference `p` reads, `source` as
     /// read so far: an answer's response not yet submitted is missing,
     /// which a boolean is never (VALUES-1.3), so it reads as whether the
     /// response holds, false before the first submission (ANSWERS-1.2);
-    /// any other reference as it is.
+    /// one that may be missing as itself or false, so a write reaches it
+    /// (#4455); any other reference as it is.
     fn boolean_read(
         &self,
         t: TemplateId,
@@ -59,13 +84,52 @@ impl<'a> Planning<'a> {
         source: Source,
         hidden: &mut Vec<Source>,
     ) -> Source {
-        let response = ty.plays(crate::components::Role::BooleanValue) && self.reads_response(t, p);
-        if !response {
+        if !ty.plays(crate::components::Role::BooleanValue) {
+            return source;
+        }
+        let response = self.reads_response(t, p);
+        if !response && !self.may_be_missing(p) {
             return source;
         }
         let held = Port::table(ty.prop_defs().len() + hidden.len());
         hidden.push(source);
-        Source::computed(OpSpec::Truthy, vec![held])
+        if response {
+            Source::computed(OpSpec::Truthy, vec![held])
+        } else {
+            Source::computed_k(OpSpec::BlankTo, held, 0.0)
+        }
+    }
+
+    /// A `<boolean extend="$b">` whose value is its referent's, where that
+    /// may name nothing, reads it as itself or false (VALUES-1.3, #4455),
+    /// as one made from a boolean's value does ([`Self::boolean_read`]).
+    pub(super) fn boolean_never_missing(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let ty = row.component_type;
+        if !ty.plays(crate::components::Role::BooleanValue)
+            || row.node == NodeId::NONE
+            || self.rd.dast.kind(row.node) != NodeKind::Element
+        {
+            return;
+        }
+        let (Some(value), Some(p)) = (
+            ty.prop_index("value"),
+            self.tables[t.index()].plans[e.index()].extend,
+        ) else {
+            return;
+        };
+        if !self.may_be_missing(p) {
+            return;
+        }
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(..)))) = props.get(value) {
+            let held = Port::table(props.len());
+            let read = std::mem::replace(
+                &mut props[value],
+                Source::computed_k(OpSpec::BlankTo, held, 0.0),
+            );
+            props.push(read);
+        }
     }
 
     /// `extend="$c.prop"`: the element's value props alias the named prop.
