@@ -1132,14 +1132,28 @@ impl RequestEngine<'_> {
                     let cur: Vec<f64> = (0..n_out)
                         .map(|k| self.cells[ins.out.index() + k])
                         .collect();
-                    let ok = v.invert(inputs, &inp, &cur, &desired, &mut produced);
+                    let as_math = matches!(v, VecOp::Centroid { .. })
+                        && cur
+                            .iter()
+                            .any(|&x| crate::program::symbolic_handle(x).is_some());
+                    let ok = if as_math {
+                        crate::program::translate_as_math(
+                            self.sym.engine,
+                            [&inp, &cur],
+                            &desired,
+                            inputs,
+                            &mut produced,
+                        )
+                    } else {
+                        v.invert(inputs, &inp, &cur, &desired, &mut produced)
+                    };
                     // What it computes is no symbolic number, even where its
                     // arithmetic left one's bits, a vertex `a` moved by `dx`
                     // (ADR 0139).
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        if !v.picks() && !v.constrains() {
+                        if !as_math && !v.picks() && !v.constrains() {
                             *x = crate::program::unsymbolic(*x);
                         }
                     }

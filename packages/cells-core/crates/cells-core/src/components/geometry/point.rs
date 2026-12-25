@@ -230,9 +230,9 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
-    if let Some(p) = follows {
+    if let Some(p) = lone {
         let attribute = attrs.coords.as_ref().map(|_| "coords");
-        warn_input_not_coordinates(ctx, component_type, attribute, p)?;
+        referent_not_coordinates(ctx, component_type, attribute, p)?;
     }
     // Coordinates with a list among them whose count follows a value
     // (`($s, 7)`, #4315): as many as the math they make has in the tick.
@@ -598,6 +598,25 @@ pub(super) fn warn_not_coordinates(
     kind: &'static str,
     suggestion: Option<String>,
 ) {
+    let (message, args) = says_not_coordinates(component_type, attribute, text, kind, suggestion);
+    match attribute {
+        Some(a) => {
+            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
+        }
+        None => {
+            ctx.warn_decided("doenet-i0053", &message, &args);
+        }
+    }
+}
+
+/// What `doenet-i0053` says, and its arguments.
+fn says_not_coordinates(
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    text: &str,
+    kind: &'static str,
+    suggestion: Option<String>,
+) -> (String, [(&'static str, String); 8]) {
     let tag = component_type.tag();
     let value = text.trim();
     let what = match kind {
@@ -635,31 +654,29 @@ pub(super) fn warn_not_coordinates(
         ("source", attribute.unwrap_or_default().to_string()),
         ("sourceType", "math".to_string()),
     ];
-    match attribute {
-        Some(a) => {
-            ctx.warn_at_attribute(a, "doenet-i0053", &message, &args);
-        }
-        None => {
-            ctx.warn_decided("doenet-i0053", &message, &args);
-        }
-    }
+    (message, args)
 }
 
-/// `doenet-i0053` ([`warn_not_coordinates`]) where `p`, all that gives the
-/// coordinates, names a math input that starts with what isn't coordinates
-/// (`prefill="[5,6]"`): said at the load, since what it holds can change
-/// (#3371).
-pub(super) fn warn_input_not_coordinates(
+/// `doenet-i0053` as an info, where `p`, all that gives the coordinates,
+/// names a math or a math input that is written as what isn't coordinates
+/// (`prefill="[5,6]"`): said at the load, since a value decides it
+/// (DIAGNOSTICS-2.2, #3371).
+pub(super) fn referent_not_coordinates(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
     attribute: Option<&str>,
     p: RefId,
 ) -> Result<()> {
-    if ctx.reference_type(p)? == Some(ComponentType::MathInput)
-        && let Some(text) = ctx.prefill_text(p)
+    if matches!(
+        ctx.reference_type(p)?,
+        Some(ComponentType::MathInput | ComponentType::Math)
+    ) && ctx.ref_kind(p) == Some(ValueKind::Math)
+        && let Some(text) = ctx.text_written_at(p)
         && let Some((kind, suggestion)) = not_coordinates(&text)
     {
-        warn_not_coordinates(ctx, component_type, attribute, &text, kind, suggestion);
+        let (message, args) =
+            says_not_coordinates(component_type, attribute, &text, kind, suggestion);
+        ctx.info_at_attribute(attribute, "doenet-i0053", &message, &args);
     }
     Ok(())
 }
