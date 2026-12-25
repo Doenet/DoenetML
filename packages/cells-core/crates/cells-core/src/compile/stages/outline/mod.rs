@@ -14,6 +14,7 @@ mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+pub(in crate::compile) use over_values::is_whole;
 mod repeat_copies;
 mod repeat_items;
 

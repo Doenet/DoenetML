@@ -1034,17 +1034,26 @@ impl<'c> Stamp<'c> {
             loop {
                 if let Some(c) = next.take() {
                     if let Some(from) = path.iter().position(|&(x, _)| x == c) {
-                        let on_loop = path[from..].iter().rev();
-                        return on_loop
+                        // A bare reference to a collect stands for it.
+                        let on_loop: Vec<&Elem> = (path[from..].iter().rev())
                             .filter_map(|&(x, _)| match x {
+                                Comp::Made(m) => self.g.made[m as usize].gathers_of,
+                                x => Some(x),
+                            })
+                            .filter_map(|x| match x {
                                 Comp::Elem(t, e) => Some(self.c.plans.templates[t.index()].row(e)),
                                 Comp::Made(_) => None,
                             })
+                            .collect();
+                        let row = (on_loop.iter())
                             .find(|r| matches!(r.body, Body::Collect { .. }))
-                            .map(|row| Failure {
-                                error: Error::Cycle(elem_label(self.c.dast, row)),
-                                node: (row.node != NodeId::NONE).then_some(row.node),
-                            });
+                            .or(on_loop.first());
+                        return Some(Failure {
+                            error: Error::Cycle(
+                                row.map_or_else(String::new, |r| elem_label(self.c.dast, r)),
+                            ),
+                            node: row.map(|r| r.node).filter(|&n| n != NodeId::NONE),
+                        });
                     }
                     if done.insert(c) {
                         let mut kids = self.children(c);
@@ -1339,7 +1348,7 @@ impl<'c> Stamp<'c> {
                 Body::Choice(cid) => self.choice(t, e, cid),
                 Body::Collect { .. } => self.collects.push((t, e)),
                 _ if row.component_type.holds_list_points()
-                    && tpl.plan(e).points_from_elsewhere() =>
+                    && tpl.plan(e).points_from_elsewhere(row.copy) =>
                 {
                     self.point_lists.push((t, e))
                 }
