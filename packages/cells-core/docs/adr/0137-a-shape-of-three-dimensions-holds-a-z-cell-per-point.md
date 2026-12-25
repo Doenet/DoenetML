@@ -150,6 +150,12 @@ the spec is silent (#4803).
   `<mathInput>`, or a `<math>` not written as a tuple of another count than
   three, given as a point, a vertex, or a piece of a list of points. It was
   read as a point of two, its third dropped with nothing said.
+- A `<repeat>` over a shape's points (`for="$pg.vertices"`, #2989) has a
+  point per vertex, its third coordinate and its `numDimensions` read from
+  `inSpace` and the shape. A shape made from such an item, or from a point
+  inside an iteration (`$r[2].A`), follows its dimension; one made from a
+  whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
+  gap to close.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,

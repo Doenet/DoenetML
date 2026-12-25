@@ -52,6 +52,17 @@ impl SpatialRead {
         matches!(&self.path[..], [list] if list.constant_value() == Some(1))
     }
 
+    /// The third coordinate of the point, and the shape's count of
+    /// coordinates, as `plan` names the shape.
+    fn third_and_dims(&self, ar: &mut Arenas, plan: RefPlan) -> Option<[RefId; 2]> {
+        let of = self.held.of;
+        let (mut z, mut dims) = (plan.clone(), plan);
+        self.point_at(&mut z, true);
+        dims.entries.clear();
+        dims.prop = Some(RefProp::of(of, of.resolve_prop("numDimensions")?));
+        Some([ar.push_ref(z), ar.push_ref(dims)])
+    }
+
     /// Make `plan` read the entry, or its `third` coordinate.
     fn point_at(&self, plan: &mut RefPlan, third: bool) {
         plan.prop = Some(self.held);
@@ -275,6 +286,33 @@ impl<'a> SourceReader<'a> {
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
+    }
+
+    /// The element reference `p` of template `t` names, through elements
+    /// and the iterations of repeats (`$r[$i].P`): in the template of the
+    /// innermost's body. Its entries are not followed.
+    pub(super) fn target_in_iterations(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let mut target = None;
+        let mut up = self.template_up(t, plan.hops);
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => target = Some(*e),
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.elem(up, target.take()?).body else {
+                        return None;
+                    };
+                    up = template;
+                }
+                _ => return None,
+            }
+        }
+        Some((up, target?))
     }
 
     /// Whether element `e` of template `t` is a choice input that selects
@@ -1324,7 +1362,17 @@ impl<'a> SourceReader<'a> {
             return;
         };
         let read_as_math = read.third || self.read_in_text_or_math(m);
-        if !read_as_math && !read.always {
+        // A repeat over its points reads each with its third (#2989).
+        let d = self.dast;
+        let repeated = || {
+            (0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Element
+                    && d.str(n) == "repeat"
+                    && d.attr_peek(n, "for")
+                        .is_some_and(|a| self.single_macro(a) == Some(m))
+            })
+        };
+        if !read_as_math && (!read.always || (read.is_the_points() && repeated())) {
             return;
         }
         if !read_as_math {
@@ -1378,16 +1426,7 @@ impl<'a> SourceReader<'a> {
         if !whole && !third {
             return None;
         }
-        // The shape, through elements alone.
-        let mut target = None;
-        for step in &plan.steps {
-            match step {
-                Step::Elem(e) => target = Some(*e),
-                _ => return None,
-            }
-        }
-        let e = target?;
-        let up = self.template_up(t, plan.hops);
+        let (up, e) = self.target_in_iterations(ar, t, r)?;
         let always = self.written_spatial(ar, up, e, depth)?;
         // Entry 1 of what it holds is its points, and entry 2 its center.
         let plan = &ar.refs[r.index()];
@@ -1442,6 +1481,12 @@ impl<'a> SourceReader<'a> {
             .is_some_and(|read| !read.always && !read.third)
     }
 
+    /// Whether reference `p` of template `t` names a point, or the points,
+    /// of a shape in space, always or as a value's points are.
+    pub(super) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+        self.spatial_read(ar, t, p, 0).is_some()
+    }
+
     /// The points reference `p` of template `t` names, a shape's of a
     /// value's dimension (`names_live_shape`), as math, each a reference:
     /// `n` where it names them all.
@@ -1492,13 +1537,27 @@ impl<'a> SourceReader<'a> {
         if read.always || read.third || read.is_the_points() {
             return None;
         }
-        let of = read.held.of;
-        let mut z = ar.refs[p.index()].clone();
-        read.point_at(&mut z, true);
-        let mut dims = ar.refs[p.index()].clone();
-        dims.entries.clear();
-        dims.prop = Some(RefProp::of(of, of.resolve_prop("numDimensions")?));
-        Some([ar.push_ref(z), ar.push_ref(dims)])
+        read.third_and_dims(ar, ar.refs[p.index()].clone())
+    }
+
+    /// The same of point `at` of the points `p` names whole, of a shape in
+    /// space or of a value's dimension, read from the body of a repeat
+    /// over them: in the template `at` is of, one below `t`.
+    pub(in crate::compile) fn vertex_in_space(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        at: IndexPlan,
+    ) -> Option<[RefId; 2]> {
+        let mut read = self.spatial_read(ar, t, p, 0)?;
+        if !read.is_the_points() {
+            return None;
+        }
+        read.path.push(at);
+        let mut plan = ar.refs[p.index()].clone();
+        plan.hops += 1;
+        read.third_and_dims(ar, plan)
     }
 
     /// Whether reference `m` is written in the content of an element that
@@ -1639,9 +1698,10 @@ impl<'a> SourceReader<'a> {
 
     /// The references among `nodes`, a list of points as written, each of
     /// which is a piece of its own: outside brackets, and beside nothing
-    /// but space, a comma or a bracketed piece (`$n (1,2)`, not `($n,2)`
-    /// or `$n+(1,2)`).
-    fn lone_macros(&self, nodes: &[NodeId]) -> Vec<NodeId> {
+    /// but space, a comma, a bracketed piece or another reference (the
+    /// space between two of which is no text): `$n (1,2)`, not `($n,2)` or
+    /// `$n+(1,2)`.
+    pub(super) fn lone_macros(&self, nodes: &[NodeId]) -> Vec<NodeId> {
         let d = self.dast;
         let text = |k: Option<usize>| {
             k.and_then(|k| nodes.get(k))
@@ -1663,13 +1723,11 @@ impl<'a> SourceReader<'a> {
                 NodeKind::Macro if depth == 0 => {
                     let apart = |c: char| c.is_whitespace() || c == ',';
                     let before = match text(k.checked_sub(1)) {
-                        None => true,
-                        Some(None) => false,
+                        None | Some(None) => true,
                         Some(Some(s)) => s.ends_with(|c: char| apart(c) || c == ')'),
                     };
                     let after = match text(Some(k + 1)) {
-                        None => true,
-                        Some(None) => false,
+                        None | Some(None) => true,
                         Some(Some(s)) => s.starts_with(|c: char| apart(c) || c == '('),
                     };
                     if before && after {

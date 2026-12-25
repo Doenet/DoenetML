@@ -336,7 +336,11 @@ impl<'a> SourceReader<'a> {
             return true;
         }
         if let Some((rt, e)) = self.whole_coords(ar, t, p) {
-            return self.follows_dims(ar, rt, e, depth + 1);
+            if self.follows_dims(ar, rt, e, depth + 1)
+                || self.is_item_of_a_value(ar, rt, e, depth + 1)
+            {
+                return true;
+            }
         }
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
@@ -355,6 +359,48 @@ impl<'a> SourceReader<'a> {
             .component_type;
         crate::components::values::over_value::point_entry(ty).is_some()
             && self.entry_of_three(ar, t, p, 0).is_none()
+    }
+
+    /// Whether `e` of template `t` is a repeat's item, and what its `for`
+    /// names holds points of other than two coordinates, or of as many as
+    /// a value's: the item has those of its iteration's.
+    pub(in crate::compile) fn is_item_of_a_value(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> bool {
+        let el = self.elem(t, e);
+        let Some((rt, re)) = self.outlined(t).parent else {
+            return false;
+        };
+        if el.node != NodeId::NONE || e.index() != 0 {
+            return false;
+        }
+        let of = self.elem(rt, re);
+        if !matches!(of.body, Body::Repeat { .. }) {
+            return false;
+        }
+        let d = self.dast;
+        let Some(a) = d.attr_peek(of.attr_node(d, "for"), "for") else {
+            return false;
+        };
+        self.lone_macros(d.attr_children(a)).iter().any(|&m| {
+            let Ok(q) = self.plan_ref_naming(ar, rt, of.name_scope, m) else {
+                return false;
+            };
+            self.is_in_space(ar, rt, q)
+                || self.names_three(ar, rt, q, 0)
+                || self.names_live_entry(ar, rt, q, depth)
+                || self.static_target(ar, rt, q).is_some_and(|(lt, le)| {
+                    ar.refs[q.index()].prop.is_none()
+                        && crate::components::values::over_value::point_entry(
+                            self.elem(lt, le).component_type,
+                        )
+                        .is_some()
+                })
+        })
     }
 
     /// Whether the coordinates of point or vector `e` of template `t` are
@@ -573,7 +619,8 @@ impl<'a> SourceReader<'a> {
                 matches!(rp.sel, PropSel::Parts { list: false, .. })
                     && rp.sel.parts().len() == crate::limits::MAX_POINT_DIMS
             });
-        let (t, e) = self.static_target(ar, t, p).filter(|_| whole)?;
+        let whole = whole && plan.entries.is_empty();
+        let (t, e) = self.target_in_iterations(ar, t, p).filter(|_| whole)?;
         let ty = self.elem(t, e).component_type;
         matches!(
             ty.text_kind(),

@@ -1062,6 +1062,46 @@ fn a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate() {
     );
 }
 
+/// A repeat over a shape's points has an item for each, a point with the
+/// shape's coordinates, which writes back; a shape made from an item, or
+/// from a point of an iteration, has them too (#2989).
+#[test]
+fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="f" vertices="(3,4,1) (1,2) (5,0)"/>
+            <lineSegment name="g" endpoints="(3,4) (1,2)"/>
+            <repeat name="r" for="$s.vertices" valueName="v">
+                <polygon name="t" vertices="$v (0,0)"/></repeat>
+            <repeat name="c" for="1 2" valueName="i"><point name="A">($i,2,3)</point></repeat>
+            <polygon name="u" vertices="$c[1].A $c[2].A"/></graph>
+        <p name="p"><repeat for="$s.vertices" valueName="v">$v</repeat></p>
+        <p name="q"><repeat for="$f.vertices" valueName="v">$v</repeat></p>
+        <p name="e"><repeat for="$g.endpoints" valueName="v">$v</repeat></p>
+        <p name="w">$r[2].t.vertices|$u.vertices</p>
+        <repeat name="b" for="$g.endpoints" valueName="v"><point name="P">$v</point></repeat>
+        <mathInput name="x" bindValueTo="$b[2].P.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "(1, 2), (4, 5), (7, 0)");
+    assert_eq!(common::text(&doc, "q"), "(3, 4, 1), (1, 2, 0), (5, 0, 0)");
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (1, 2)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5), (0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(common::text(&doc, "p"), "(1, 2, 0), (4, 5, 6), (7, 0, 0)");
+    assert_eq!(
+        common::text(&doc, "w"),
+        "(4, 5, 6), (0, 0, 0)|(1, 2, 3), (2, 2, 3)"
+    );
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
+}
+
 /// A reference that is a coordinate of a written point is no point: a
 /// shape with one keeps two dimensions.
 #[test]

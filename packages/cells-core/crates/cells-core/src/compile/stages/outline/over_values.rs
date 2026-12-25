@@ -457,7 +457,8 @@ impl Outlining<'_> {
             return None;
         }
         if node == NodeId::NONE {
-            return Some(false);
+            let rd = Reader::new(self.dast, &self.settled);
+            return Some(rd.is_item_of_a_value(&mut self.ar, rt, e, 0));
         }
         let d = self.dast;
         if d.attr_peek(node, "z").is_some() {
