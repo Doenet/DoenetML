@@ -338,7 +338,7 @@
                 {
                     "diff": "dom:cell",
                     "issue": 3960,
-                    "note": "criterion 5: a lone `<cell>` is drawn in a boxless table so the markup is valid (DoenetViewer: a bare td in a div, React's nesting warning); layout identical"
+                    "note": "criterion 5: a lone `<cell>` is drawn in a boxless table so the markup is valid (DoenetViewer: a bare td in a div, React's nesting warning); layout identical (W's crash-audit finding 3: ca9990ec6, with 700e3c0a3)"
                 },
                 {
                     "diff": "dom:document",
