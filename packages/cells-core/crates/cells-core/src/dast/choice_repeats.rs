@@ -368,6 +368,8 @@ impl Dast {
                 let n = ((to - from) / step + 1e-10).floor() + 1.0;
                 (from, step, n)
             }
+            // Ten values, as a `<sequence>` has (#3793).
+            (from, None, step, None) => (from.unwrap_or(1.0), step.unwrap_or(1.0), 10.0),
             _ => return None,
         };
         if !(count >= 1.0 && count <= MOST as f64) {

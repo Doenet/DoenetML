@@ -735,21 +735,15 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
-    /// The text written after the one reference `v` begins with (`$n
-    /// mouse`), when that is all it holds.
-    pub(crate) fn text_after_one_reference(&self, v: &ValueChildren) -> Option<String> {
+    /// The text of `v`, each reference in it read as `stand_in`.
+    pub(crate) fn text_with_references_as(&self, v: &ValueChildren, stand_in: &str) -> String {
         let dast = self.p.rd.dast;
-        let mut nodes = v
-            .nodes
-            .iter()
-            .copied()
-            .skip_while(|&n| dast.kind(n) == NodeKind::Text && dast.str(n).trim().is_empty());
-        if dast.kind(nodes.next()?) != NodeKind::Macro {
-            return None;
-        }
-        nodes
-            .map(|n| (dast.kind(n) == NodeKind::Text).then(|| dast.str(n)))
-            .collect()
+        let piece = |&n: &NodeId| match dast.kind(n) {
+            NodeKind::Text => dast.str(n),
+            NodeKind::Macro => stand_in,
+            _ => "",
+        };
+        v.nodes.iter().map(piece).collect()
     }
 
     /// A reference to the one thing `v` holds, when that is a text written
@@ -2854,6 +2848,20 @@ impl<'a> PlanCtx<'_, 'a> {
             && !rd.names_a_collect(ar, self.t, p)
     }
 
+    /// Whether reference `p`, given to a function, is a list: each of its
+    /// items an input (LISTS-1.7).
+    pub(crate) fn is_a_list_given(&mut self, p: RefId) -> bool {
+        // A name in the cases of a conditional with no else is one blank
+        // while it shows none (CHOICES-1.5).
+        let whole = self.p.rd.whole_cases_list(&self.p.ar.refs[p.index()]);
+        if whole.is_none() && self.may_show_none(p).is_some() {
+            return false;
+        }
+        let (rd, ar) = (&self.p.rd, &self.p.ar);
+        rd.names_a_list_value(ar, self.t, p)
+            || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List)
+    }
+
     /// The items of the list of `<m>`s reference `p` names whole, each a
     /// math (REFERENCES-2.2); None for anything else.
     pub(crate) fn maths_shown_by_items(&mut self, p: RefId) -> Option<Vec<RefId>> {
@@ -2883,6 +2891,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
         self.p.shows_nothing_at_times(p)
+    }
+
+    /// Whether reference `p` names bare a conditional that never shows a
+    /// case: each one's condition is written `false`.
+    pub(crate) fn never_shows(&self, p: RefId) -> bool {
+        self.p.never_shows(self.t, p)
     }
 
     /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
@@ -5337,13 +5351,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`live_cap`](Self::live_cap) for one that reads `least` where the
     /// load finds no more.
     pub(crate) fn live_cap_from(&self, least: usize) -> usize {
-        use crate::components::operators::sort::MAX_READ_ITEMS;
+        self.live_cap_up_to(least, crate::components::operators::sort::MAX_READ_ITEMS)
+    }
+
+    /// [`live_cap_from`](Self::live_cap_from) for one that no operator's
+    /// width bounds, but `most`.
+    pub(crate) fn live_cap_up_to(&self, least: usize, most: usize) -> usize {
         (self.p.host.live_needs.items)
             .get(&self.node())
             .map_or(least, |&n| {
-                usize::try_from(n)
-                    .unwrap_or(usize::MAX)
-                    .clamp(least, MAX_READ_ITEMS)
+                usize::try_from(n).unwrap_or(usize::MAX).clamp(least, most)
             })
     }
 

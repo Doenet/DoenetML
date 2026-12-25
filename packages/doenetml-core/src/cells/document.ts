@@ -519,6 +519,10 @@ export class CellsDocument implements DoenetDocument {
         // one of them) are one point group, so a constrained point carries
         // the others with it (ADR 0006); the others are plain requests. All
         // of them are one tick.
+        // The inputs whose values the plain requests write: one names itself
+        // to the core, which tells what is typed in it from what another
+        // input writes (INTERACTION-2.3, #3220).
+        const writers = new Set<number>();
         const plain: [cell: number, value: number][] = [];
         const points: [cell: number, value: number][] = [];
         // A widget edit the core makes by its own action (typing into a
@@ -614,6 +618,7 @@ export class CellsDocument implements DoenetDocument {
                     plain.push(
                         ...("pairs" in marked ? marked.pairs : write.pairs),
                     );
+                    writers.add(c);
                 }
             }
         }
@@ -652,7 +657,13 @@ export class CellsDocument implements DoenetDocument {
                   this._tick(
                       bridge,
                       points.length === 0
-                          ? core.request(cellsOf(plain), valuesOf(plain))
+                          ? writers.size === 1
+                              ? core.request_from(
+                                    [...writers][0],
+                                    cellsOf(plain),
+                                    valuesOf(plain),
+                                )
+                              : core.request(cellsOf(plain), valuesOf(plain))
                           : plain.length === 0
                             ? core.request_points(
                                   cellsOf(points),
@@ -914,7 +925,9 @@ export class CellsDocument implements DoenetDocument {
                     changed =
                         effect.kind === "points"
                             ? core.request_points(cells, values)
-                            : core.request(cells, values);
+                            : // The input acting, named to the core
+                              // (INTERACTION-2.3, #3220).
+                              core.request_from(c, cells, values);
                     break;
                 }
                 case "submit":

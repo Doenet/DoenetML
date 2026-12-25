@@ -81,6 +81,10 @@ pub enum SymKind {
     /// the coordinate is where it holds no math (a numeric math), which
     /// the build reads instead.
     Coordinate,
+    /// An entry of a math's tuple (`$m.x`), the expression in input 0, as a
+    /// number: as [`SymKind::Coordinate`], but as written, not simplified
+    /// (math.content), with that math beside its number (ADR 0141).
+    EntryNumber,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -837,6 +841,9 @@ pub enum SymKind {
     SubstituteFunction {
         /// How many inputs.
         k: u8,
+        /// Which are lists given whole (bit `i` for input `i`), whose items
+        /// are the inputs: a missing one is empty, and gives none.
+        lists: u64,
     },
     /// [`Self::SubstituteFunction`] at the `n` entries of input 10, a
     /// tuple, of a function with as many outputs: an iterate from the one
@@ -922,8 +929,8 @@ pub enum SymKind {
     /// missing value, one that entry, more a list. A live length that is
     /// no whole number from 0 is none. One-way.
     LiveList {
-        /// How many entries it holds.
-        n: u8,
+        /// How many entries it holds: a sampler's may be a thousand.
+        n: u16,
         /// Cells per entry.
         width: u8,
         /// Where the list sits among brackets (LISTS-2.9): what they make
@@ -1211,12 +1218,12 @@ pub enum SymKind {
     /// `$t.characters` or `$t.list` whole, as the current core's list of
     /// texts shows.
     SplitJoined,
-    /// The text of input 0, a number and then a noun, its last word made the
-    /// text of input 1, its plural, where the number is not 1: input 2 when
-    /// `given`, else the one the words before the noun spell
-    /// ([`noun_by_number`](crate::program::text_ops::noun_by_number)): a
-    /// `<pluralize>`'s. Reads and makes strings.
-    NounByNumber {
+    /// The text of input 0 with the nouns beside its numbers made plural
+    /// ([`pluralized`](crate::program::plural::pluralized)), as it is where
+    /// they can't be told: a `<pluralize>`'s. Input 1 is the plural's text,
+    /// when written; input 2, when `given`, the number that decides. Reads
+    /// and makes strings.
+    Pluralized {
         /// Whether input 2 is the number that decides.
         given: bool,
     },
@@ -1872,7 +1879,7 @@ impl SymKind {
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate | SymKind::Coordinate => 1,
+            SymKind::Evaluate | SymKind::Coordinate | SymKind::EntryNumber => 1,
             // The point asked, whichever coordinate is.
             SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
@@ -1989,7 +1996,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
-                | SymKind::NounByNumber { .. }
+                | SymKind::Pluralized { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2082,7 +2089,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
-                | SymKind::NounByNumber { .. }
+                | SymKind::Pluralized { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2127,7 +2134,7 @@ impl SymKind {
     /// `angled` (#3428).
     pub(crate) fn live_coords(n: usize, angled: bool) -> SymKind {
         SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width: 1,
             bracket: match angled {
                 true => Bracketed::Angled,
@@ -2351,6 +2358,7 @@ impl OpSpec {
                 SymKind::IsBlank
                 | SymKind::Evaluate
                 | SymKind::Coordinate
+                | SymKind::EntryNumber
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::CoordCount
@@ -2450,7 +2458,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -2492,7 +2500,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SplitPiece) => 3,
             OpSpec::Sym(SymKind::GroupedText) => 1,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
-            OpSpec::Sym(SymKind::NounByNumber { .. }) => 3,
+            OpSpec::Sym(SymKind::Pluralized { .. }) => 3,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -2582,7 +2590,7 @@ impl OpSpec {
         let park = |operands: &mut Operands, leaves: &[CellIdx]| {
             let start = OperandIdx::new(operands.cells.len() as u32);
             operands.cells.extend_from_slice(leaves);
-            (start, leaves.len() as u8)
+            (start, crate::limits::two_bytes(leaves.len()))
         };
         match *self {
             OpSpec::Sym(kind) => {
@@ -2595,6 +2603,7 @@ impl OpSpec {
             }
             OpSpec::Vec(v) => {
                 let (start, n) = park(operands, inputs);
+                let n = crate::limits::byte(n.into());
                 Op::Vec(n, v.n_out() as u8, operands.intern(v), start)
             }
             _ => self.bind_scalar(inputs),
@@ -2693,6 +2702,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::Evaluate),
             OpSpec::Sym(SymKind::Coordinate),
+            OpSpec::Sym(SymKind::EntryNumber),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -2895,7 +2905,7 @@ mod arity {
                 count: false,
             }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
-            OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::SubstituteFunction { k: 2, lists: 0 }),
             OpSpec::Sym(SymKind::IterateFunction { n: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
@@ -2950,7 +2960,7 @@ mod arity {
             OpSpec::Sym(SymKind::SplitPiece),
             OpSpec::Sym(SymKind::GroupedText),
             OpSpec::Sym(SymKind::SplitJoined),
-            OpSpec::Sym(SymKind::NounByNumber { given: true }),
+            OpSpec::Sym(SymKind::Pluralized { given: true }),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -3168,6 +3178,7 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::EntryNumber => 164,
                     SymKind::AsWritten => 123,
                     SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
@@ -3177,7 +3188,7 @@ mod arity {
                     SymKind::LineMath { .. } => 159,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
-                    SymKind::NounByNumber { .. } => 163,
+                    SymKind::Pluralized { .. } => 163,
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
@@ -3209,7 +3220,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 192;
+    const N_TAGS: usize = 193;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

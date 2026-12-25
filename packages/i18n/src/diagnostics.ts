@@ -553,6 +553,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-unsupported": "not-supported-yet",
     "cells-unsupported-attribute": "attribute-unsupported",
     "cells-value-does-not-fit": "reference-value-of-other-type",
+    "cells-wrap-empty-range": "wrap-number-range-empty",
 } as const satisfies Record<`cells-${string}`, MessageKey>;
 
 /** Every code with a message: the registry's and the cells core's own. */

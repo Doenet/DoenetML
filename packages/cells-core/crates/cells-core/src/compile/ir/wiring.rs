@@ -560,19 +560,19 @@ impl ElemWiring {
         // A `hide` written nowhere is blank, which hides nothing: read as
         // whether it holds, else a blank list's rows would show past the
         // live length (`Max` keeps a blank).
-        let also = also.map(|also| self.hidden(Source::computed(OpSpec::Truthy, vec![also])));
+        // None are within it while it holds: one port for them all, so an
+        // entry of a long list costs one more.
+        let live = match also {
+            Some(also) => {
+                let hidden = self.hidden(Source::computed(OpSpec::Truthy, vec![also]));
+                let one = self.hidden(Source::constant(1.0));
+                let shown = self.hidden(Source::computed(OpSpec::Sub, vec![one, hidden]));
+                self.hidden(Source::computed(OpSpec::Mul, vec![live, shown]))
+            }
+            None => live,
+        };
         let hides = (1..=self.n_points)
-            .map(|k| {
-                let k = self.hidden(Source::constant(k as f64));
-                let past = Source::computed(OpSpec::Lt, vec![live, k]);
-                match also {
-                    Some(also) => {
-                        let past = self.hidden(past);
-                        Wire::computed(OpSpec::Max, vec![also, past])
-                    }
-                    None => past.into(),
-                }
-            })
+            .map(|k| Source::computed_k(OpSpec::Lt, live, k as f64).into())
             .collect();
         self.set_hides(hides);
     }

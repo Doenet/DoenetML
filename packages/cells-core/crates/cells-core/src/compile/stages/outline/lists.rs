@@ -67,8 +67,21 @@ impl Outlining<'_> {
         let type_of = |&(b, x): &(TemplateId, ElemId)| -> ComponentType {
             self.outlined(b).elems[x.index()].component_type
         };
-        let types: Vec<ComponentType> = lists.iter().map(type_of).collect();
-        let Some(j) = crate::components::types::join_lists(&types) else {
+        // One made for a case that holds nothing is of the others' type.
+        let empty = |&(b, x): &(TemplateId, ElemId)| {
+            let node = self.outlined(b).elems[x.index()].node;
+            self.dast.is_case_list_node(node)
+                && self.dast.children(node).is_empty()
+                && self.dast.attrs(node).next().is_none()
+        };
+        let some = lists.iter().any(&empty);
+        let types: Vec<ComponentType> =
+            (lists.iter().filter(|at| !empty(at)).map(type_of)).collect();
+        let j = match types[..] {
+            [first, ..] if some && types.iter().all(|&ty| ty == first) => Some(first),
+            _ => crate::components::types::join_lists(&types),
+        };
+        let Some(j) = j else {
             return Vec::new();
         };
         let unlike = lists.into_iter().filter(|at| type_of(at) != j);
@@ -488,8 +501,8 @@ impl Outlining<'_> {
                 || self.shows_live_list(rt, x);
         }
         // One collection, written last: its items the list's last live
-        // entries. One elsewhere, or several, stay as they were read
-        // (one value each), not refused.
+        // entries. One elsewhere, or several, are read so where what follows
+        // one moves up to its count (`packs`).
         // A list of a repeat written as its `extend` alone: the reference
         // is all it holds (#3015).
         let as_content = written.is_empty()
@@ -517,8 +530,8 @@ impl Outlining<'_> {
             _ => false,
         };
         capped
-            || live_nodes.len() == 1
-                && (packs || as_content || written.last() == live_nodes.first())
+            || packs && !live_nodes.is_empty()
+            || live_nodes.len() == 1 && (as_content || written.last() == live_nodes.first())
     }
 
     /// Whether element `x` of template `t` is a conditional one of whose

@@ -265,7 +265,7 @@ fn collection_items(
     }
     Ok(Some(Source::computed(
         OpSpec::Sym(SymKind::LiveList {
-            n: crate::limits::byte(entries.len()),
+            n: crate::limits::two_bytes(entries.len()),
             width: 1,
             bracket: crate::sym::Bracketed::LIST,
             kinds: 0,
