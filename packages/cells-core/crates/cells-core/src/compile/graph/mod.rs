@@ -200,6 +200,48 @@ impl TemplateOp {
     pub(crate) fn writes_through(&self) -> bool {
         self.post.writes_through(self.blank, self.lone)
     }
+
+    /// The template as a tree, its k-th leaf the cell `leaf(k)`, as the
+    /// operator's inputs after a `blank` one's value are: a reference leaf
+    /// binds one, or a tuple or a list of several (ADR 0089). None where the
+    /// text does not parse.
+    pub(super) fn tree(
+        &self,
+        c: CompiledRef<'_>,
+        engine: &mut crate::sym::Engine,
+        leaf: &mut dyn FnMut(u32) -> u32,
+    ) -> Option<Tree<u32>> {
+        let tree = c.plans.sym_text[&self.expr]
+            .parse_tree::<RefId>(c.dast, engine)
+            .ok()?;
+        let mut k = 0;
+        let mut occurrence = 0;
+        let tree = tree.try_expand_leaves(
+            &mut |_, _| {
+                let mut next = || {
+                    let cell = Tree::Cell {
+                        cell: leaf(k),
+                        math: self.math[k as usize],
+                    };
+                    k += 1;
+                    cell
+                };
+                let tree = match self.shaped.get(occurrence).copied().flatten() {
+                    None => next(),
+                    Some((shape, n)) => {
+                        let cells = (0..n).map(|_| next()).collect();
+                        shape
+                            .tree(cells)
+                            .unwrap_or_else(|| Tree::Sym("missing".into()))
+                    }
+                };
+                occurrence += 1;
+                Ok::<_, std::convert::Infallible>(tree)
+            },
+            &|_| false,
+        );
+        Some(tree.unwrap_or_else(|never| match never {}))
+    }
 }
 
 /// Where a math value a node holds comes from, which the compile has no
@@ -1817,7 +1859,16 @@ impl<'c> Stamp<'c> {
                         got: nodes.len(),
                     });
                 }
-                (nodes.get(j as usize).copied().flatten(), label)
+                let node = nodes.get(j as usize).copied().flatten();
+                // An entry that is math, as the build reads it.
+                if let Some(entry) = node
+                    && self.value_type(entry) == PortType::Math
+                {
+                    let number = self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![entry]);
+                    self.label(number, entry, &label);
+                    return (number, None);
+                }
+                (node, label)
             }
             Arg::Ref(p, Sel::Dims) => {
                 let (nodes, label) = self.resolve_ref(p, t, Some(2));

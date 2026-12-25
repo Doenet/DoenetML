@@ -4169,12 +4169,6 @@ expectedFailures:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
             - "after the load: p3 shows"
-    cells:
-        ref: "#4532"
-        reason: "no error for displayDigits on a list of texts, and the other two errors mark the whole list"
-        fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "displayDigits=\"3\""'
 ```
 
 ```yaml case

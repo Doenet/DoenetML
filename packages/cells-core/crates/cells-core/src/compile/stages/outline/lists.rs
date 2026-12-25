@@ -1023,6 +1023,120 @@ impl Outlining<'_> {
         settle(written.as_deref(), &items)
     }
 
+    /// What each sort, shuffle and tally whose record doesn't tell it orders
+    /// (`Settled::order_kinds`), once every element is outlined: its
+    /// operands may name another, so until none is found.
+    pub(super) fn settle_order_kinds(&mut self) {
+        let mut unknown = Vec::new();
+        for t in (0..self.settled.templates.len()).map(|t| TemplateId::new(t as u32)) {
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let el = &self.outlined(t).elems[e.index()];
+                if el.component_type.lists_its_operands()
+                    && el.node != NodeId::NONE
+                    && self.rd().record_order_kind(t, e).is_none()
+                {
+                    unknown.push((t, e));
+                }
+            }
+        }
+        let mut unknown: Vec<_> = unknown
+            .into_iter()
+            .map(|(t, e)| ((t, e), self.order_operands(t, e)))
+            .collect();
+        loop {
+            let found: Vec<_> = unknown
+                .iter()
+                .filter_map(|((t, e), refs)| Some(((*t, *e), self.operands_kind(*t, *e, refs)?)))
+                .collect();
+            if found.is_empty() {
+                return;
+            }
+            unknown.retain(|(at, _)| found.iter().all(|(f, _)| f != at));
+            self.settled.order_kinds.extend(found);
+        }
+    }
+
+    /// The references among the operands of the sort, shuffle or tally `e`
+    /// of template `t`, its `extend`'s among them; a tally's declared
+    /// `categories`, which are what it lists, in their place.
+    fn order_operands(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        if el.component_type.declares_what_it_lists()
+            && let Some(a) = self.dast.attr_peek(node, "categories")
+        {
+            let d = self.dast;
+            let rd = Reader::new(d, &self.settled);
+            return d
+                .attr_children(a)
+                .iter()
+                .filter(|&&n| d.kind(n) == NodeKind::Macro)
+                .filter_map(|&m| rd.plan_ref_naming(&mut self.ar, t, scope, m).ok())
+                .collect();
+        }
+        self.list_refs(t, e)
+    }
+
+    /// The kind of the operands of the sort, shuffle or tally `e` of
+    /// template `t`, `refs` the references among them; None where one's
+    /// isn't known.
+    fn operands_kind(&self, t: TemplateId, e: ElemId, refs: &[RefId]) -> Option<ValueKind> {
+        use crate::compile::read::{joined_kind, literals_kind};
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        let mut kinds = Vec::new();
+        let declared = (el.component_type.declares_what_it_lists())
+            .then(|| d.attr_peek(el.node, "categories"))
+            .flatten();
+        let written = match declared {
+            Some(a) => d.attr_children(a),
+            None => d.children(el.node),
+        };
+        for &n in written {
+            if d.kind(n) == NodeKind::Text
+                && let Some(k) = literals_kind(d.str(n))
+            {
+                // A category written is its text, and those beside it are
+                // listed as theirs.
+                if declared.is_some() {
+                    return Some(ValueKind::Text);
+                }
+                kinds.push(k);
+            }
+        }
+        if declared.is_none() {
+            for c in &el.children {
+                if let Child::Elem(k) = c {
+                    let ty = self
+                        .made_type(t, *k)
+                        .or_else(|| self.rd().elem_author_type(t, *k))?;
+                    kinds.push(held_kind(ty)?);
+                }
+            }
+        }
+        for &p in refs {
+            let rd = self.rd();
+            let kind =
+                rd.ordered_kind(&self.ar, t, p)
+                    .or_else(|| match rd.ref_type(&self.ar, t, p) {
+                        Typed::Is(PropType::Is(x) | PropType::ListOf(x)) => held_kind(x),
+                        _ => {
+                            let plan = &self.ar.refs[p.index()];
+                            let Some(&Step::Elem(x)) = plan.steps.last() else {
+                                return None;
+                            };
+                            if plan.prop.is_some() || !plan.entries.is_empty() {
+                                return None;
+                            }
+                            held_kind(self.made_type(rd.template_up(t, plan.hops), x)?)
+                        }
+                    });
+            kinds.push(kind?);
+        }
+        let points = |k: &ValueKind| matches!(k, ValueKind::Point | ValueKind::List);
+        (!kinds.iter().any(points)).then(|| joined_kind(&kinds))
+    }
+
     /// The type of the entries of the sort or shuffle `e` of template `t`,
     /// its reference children `refs`, where every operand's own type tells
     /// it: points (a vector is read by its displacement), booleans, or
@@ -1172,10 +1286,14 @@ impl Outlining<'_> {
                 continue;
             }
             // Iterations that each hold an input stand for no value: an
-            // error at the input, once.
+            // error at the input, once. A list of values reports it as it
+            // reads its items, a blank for each.
             if let Some((mark, input)) = self.one_input(template)
                 && node != NodeId::NONE
             {
+                if values {
+                    continue;
+                }
                 let list = self.outlined(t).elems[e.index()].node;
                 self.boxes.box_in_place(
                     &self.settled.templates,
@@ -1192,12 +1310,7 @@ impl Outlining<'_> {
                 );
                 continue;
             }
-            let held = &self.outlined(template).children;
-            let mixed = values
-                && held.iter().any(|c| matches!(c, Child::Elem(_)))
-                && held.iter().any(
-                    |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
-                );
+            let mixed = values && self.rd().holds_text_beside(template);
             let nested = self.repeats_collections(t, k);
             if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
@@ -1451,6 +1564,19 @@ impl Outlining<'_> {
 
 /// The references each sort or shuffle orders, by where it is.
 type SortOperands = HashMap<(TemplateId, ElemId), Vec<RefId>>;
+
+/// The kind of value a component of type `ty` is, or each entry of it
+/// where it is a list of one kind.
+fn held_kind(ty: ComponentType) -> Option<ValueKind> {
+    let ty = match ty.type_decl() {
+        crate::components::TypeDecl::ListOf(x) => x,
+        _ => match ty.list_entry() {
+            Some(kind) if ty.lists_entries() => crate::compile::stages::plan::item_type(kind),
+            _ => ty,
+        },
+    };
+    PropType::Is(ty).value_kind()
+}
 
 /// Whether a component of type `ty` is one a list of components, or a
 /// `<sort>` or `<shuffle>` of them, holds as itself (LISTS-2.5): an

@@ -74,7 +74,13 @@ impl<'c> Builder<'c> {
                         got: targets.len(),
                     });
                 }
-                targets[j as usize]
+                let coord = targets[j as usize];
+                // An entry that is math (`(2e, x)`): its number, or the
+                // symbol that shows it, never its handle.
+                if self.value_type(coord) == ValueType::Math {
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[coord], scope));
+                }
+                coord
             }
             Arg::Ref(p, Sel::Dims) => {
                 let targets = self.resolve_ref(p, scope, Some(2))?;

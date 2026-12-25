@@ -360,3 +360,58 @@ fn a_shape_reads_and_writes_a_tuple_of_constants() {
         }
     }
 }
+
+/// A tuple's entry that is math, `2e` or a symbolic math's reference, is
+/// its number where a shape reads it as a coordinate, a symbol no
+/// position; a drag writes it back. Its handle was read as a number,
+/// a wrong position with nothing said.
+#[test]
+fn a_shape_reads_the_number_of_a_symbolic_entry() {
+    use std::f64::consts::E;
+    for (written, x) in [
+        ("(e,2)", E),
+        ("(2e,2)", 2.0 * E),
+        ("(-e/2,2)", -E / 2.0),
+        ("($k+1,2)", E + 1.0),
+        ("(x,2)", f64::NAN),
+    ] {
+        for (shape, at) in [
+            (r#"<point name="e">$m</point>"#, ["x", "y"]),
+            (r#"<point name="e" coords="$m"/>"#, ["x", "y"]),
+            (r#"<vector name="e">$m</vector>"#, ["headX", "headY"]),
+            (
+                r#"<vector name="e" displacement="$m"/>"#,
+                ["headX", "headY"],
+            ),
+            (r#"<line name="e" through="$m (7,8)"/>"#, ["x1", "y1"]),
+            (
+                r#"<polygon name="e" vertices="$m (1,1) (0,3)"/>"#,
+                ["x1", "y1"],
+            ),
+            (
+                r#"<point name="w">$m</point><polygon name="e" vertices="$w (1,1) (0,3)"/>"#,
+                ["x1", "y1"],
+            ),
+        ] {
+            let mut doc = load(&format!(
+                r#"<setup><math name="k">e</math><math name="m">{written}</math></setup><graph>{shape}</graph><p name="p">$m</p>"#
+            ))
+            .unwrap();
+            let read = common::v(&doc, "e", at[0]);
+            assert!(
+                (read - x).abs() < 1e-12 || read.is_nan() && x.is_nan(),
+                "{written} {shape}: {read}"
+            );
+            assert_eq!(common::v(&doc, "e", at[1]), 2.0, "{written} {shape}");
+            let c = doc.resolve_path("e").unwrap();
+            let cells = at.map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+            let values = [5.0, 6.0];
+            doc.request_points(&[cells_core::PointRequest { cells, values }]);
+            assert_eq!(common::v(&doc, "e", at[1]), 6.0, "{written} {shape}");
+            assert_eq!(common::v(&doc, "e", at[0]), 5.0, "{written} {shape}");
+            let m = text(&doc, "p");
+            assert!(m == "(5, 6)" || m == "(4 + 1, 6)", "{written} {shape}: {m}");
+            assert_eq!(reference::check(&doc), None);
+        }
+    }
+}

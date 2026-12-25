@@ -637,6 +637,33 @@ impl<'a> Planning<'a> {
         p
     }
 
+    /// Reference `p` of template `t`, naming whole a select of one each of
+    /// whose options holds one list over a value, as the list it shows: one
+    /// value a write reaches whole, of any count (ACTIONS-1.4, #4531). None
+    /// for any other.
+    pub(super) fn one_pick_whole(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        let whole = !def.reactive
+            && def.num_to_select == Some(1)
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.rd.one_elem(b).is_some_and(|k| {
+                    crate::components::values::over_value::is_over_value(
+                        self.rd.referent_row(b, k).component_type,
+                    )
+                })
+            });
+        whole.then(|| self.shown_list(t, p))
+    }
+
     /// The list the conditional reference `p` of template `t` names bare
     /// shows, read through its interface, whether or not a case always is:
     /// each case holds one list, all of a length.
@@ -1337,21 +1364,19 @@ impl<'a> Planning<'a> {
                 // (REFERENCES-1.11), as written alone or as a group's one
                 // component.
                 ListPiece::Element(p) if let Some(input) = self.written_input(t, p) => {
-                    let (node, tag) = input;
-                    // The tag as written, not the typed list it settles as.
-                    let row = self.rd.own_row(t, e);
-                    let own = match row.node {
-                        NodeId::NONE => row.component_type.tag(),
-                        n => self.rd.dast.str(n),
-                    };
-                    self.ar.error_at(
-                        node,
-                        &Error::InputNotShown {
-                            input: tag.into(),
-                            tag: own.into(),
-                        },
-                    );
+                    self.input_as_item(t, e, input);
                     entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                }
+                // A repeat whose iterations are each an input likewise: one
+                // error, at the input as written, and a blank for each
+                // iteration, or one where only the run knows how many.
+                ListPiece::Element(p) if let Some(input) = self.repeated_input(t, p) => {
+                    self.input_as_item(t, e, input);
+                    let n = self
+                        .written_items(t, p, &mut Vec::new(), false)
+                        .unwrap_or(1);
+                    let blank = self.nothing_ref(p);
+                    entries.extend((0..n).map(|_| ListEntry::Ref(blank)));
                 }
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.group_item(t, p) {
                     // A group of one is its component (ADR 0076 §5): the
@@ -1499,13 +1524,54 @@ impl<'a> Planning<'a> {
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return None;
         };
-        let rt = self.rd.template_up(t, plan.hops);
-        let mut el = self.rd.referent_row(rt, x);
-        if let Some(GroupItem::One(path)) = self.group_holds(rt, el) {
-            el = self.rd.referent_row(rt, *path.last()?);
+        self.input_at(self.rd.template_up(t, plan.hops), x)
+    }
+
+    /// The node and tag of the input that is all each iteration holds of
+    /// the written repeat that element reference `p` names.
+    fn repeated_input(&self, t: TemplateId, p: RefId) -> Option<(NodeId, &'static str)> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        // An input's cells are no items (a `<matrixInput>`).
+        let Body::Repeat { template } = row.body else {
+            return None;
+        };
+        if row.component_type.is_input() {
+            return None;
+        }
+        self.input_at(template, self.rd.one_elem(template)?)
+    }
+
+    /// The node and tag of element `x` of template `t`, or of a group's one
+    /// component, when it is an input the author wrote.
+    fn input_at(&self, t: TemplateId, x: ElemId) -> Option<(NodeId, &'static str)> {
+        let mut el = self.rd.referent_row(t, x);
+        if let Some(GroupItem::One(path)) = self.group_holds(t, el) {
+            el = self.rd.referent_row(t, *path.last()?);
         }
         (el.component_type.is_input() && el.node != NodeId::NONE)
             .then(|| (el.node, el.component_type.tag()))
+    }
+
+    /// The error of `input`, its node and tag, written as an item of `e`.
+    fn input_as_item(&mut self, t: TemplateId, e: ElemId, input: (NodeId, &'static str)) {
+        let (node, tag) = input;
+        // The tag as written, not the typed list it settles as.
+        let row = self.rd.own_row(t, e);
+        let own = match row.node {
+            NodeId::NONE => row.component_type.tag(),
+            n => self.rd.dast.str(n),
+        };
+        self.ar.error_at(
+            node,
+            &Error::InputNotShown {
+                input: tag.into(),
+                tag: own.into(),
+            },
+        );
     }
 
     /// The entries reference `p` among list `e`'s children contributes,
@@ -1565,23 +1631,55 @@ impl<'a> Planning<'a> {
     }
 
     /// How many components the `<group>` of several that reference `p`
-    /// names holds, and the tag of the first; None where
-    /// [`Self::names_group_of_several`] is false.
+    /// names, or that each iteration of the repeat it names is, holds, and
+    /// the tag of the first; None for anything else.
     pub(super) fn held_by_group(&self, t: TemplateId, p: RefId) -> Option<(usize, String)> {
-        if !self.names_group_of_several(t, p) {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
             return None;
         }
-        let plan = &self.ar.refs[p.index()];
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return None;
         };
-        let rt = self.rd.template_up(t, plan.hops);
+        let (mut rt, mut x) = (self.rd.template_up(t, plan.hops), x);
+        if let Body::Repeat { template } = self.rd.referent_row(rt, x).body {
+            (rt, x) = (template, self.rd.one_elem(template)?);
+        }
+        if !matches!(
+            self.group_holds(rt, self.rd.referent_row(rt, x)),
+            Some(GroupItem::Several { collection: false })
+        ) {
+            return None;
+        }
         let held = self.rd.group_components(rt, x)?;
         let first = match held[0] {
             Child::Elem(y) => self.rd.written_tag(rt, *y),
             _ => "number".to_string(),
         };
         Some((held.len(), first))
+    }
+
+    /// Whether reference `p` names, by its path alone, a repeat whose
+    /// iterations each hold a component and text beside it.
+    pub(super) fn repeats_with_text(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        let Body::Repeat { template } = row.body else {
+            return false;
+        };
+        !row.component_type.is_input() && self.rd.holds_text_beside(template)
     }
 
     /// What the `<group>` reference `p`, planned from template `t`, names
