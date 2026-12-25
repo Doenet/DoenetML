@@ -7436,8 +7436,37 @@ impl<'a> SourceReader<'a> {
     ) -> Option<(RefId, ChoiceId)> {
         let d = self.dast;
         let names = d.macro_path(m);
-        if names.len() != 1 || d.macro_has_index(m) {
+        if names.is_empty() || d.macro_has_index(m) {
             return None;
+        }
+        // One a path of names reaches (`$g.s`), as any reference is read.
+        if names.len() > 1 {
+            let n = ar.refs.len();
+            let was = std::mem::replace(&mut ar.whole_select, true);
+            let p = self.plan_ref_naming(ar, t, scope, m);
+            ar.whole_select = was;
+            let found = p.ok().and_then(|p| {
+                let plan = &ar.refs[p.index()];
+                let &Step::Elem(x) = plan.steps.last()? else {
+                    return None;
+                };
+                let by_names = plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+                let Body::Choice(cid) = self
+                    .outlined(self.template_up(t, plan.hops))
+                    .elems
+                    .get(x.index())?
+                    .body
+                else {
+                    return None;
+                };
+                (by_names && !self.choice(cid).reactive).then_some((p, cid))
+            });
+            if found.is_none() {
+                ar.truncate_refs(n);
+            }
+            return found;
         }
         let doc = if d.has_source_docs() {
             d.source_doc(m)

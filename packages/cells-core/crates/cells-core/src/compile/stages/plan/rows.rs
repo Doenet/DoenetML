@@ -64,6 +64,16 @@ impl<'a> Rows<'a> {
         self.whole.settled().records.contains_key(&sub)
     }
 
+    /// The select whose picks `e`, a repeat outlining made, is over (#4531).
+    pub(super) fn repeats_picks_of(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        if !self.own_row(t, e).node.is_none() {
+            return None;
+        }
+        let made = &self.whole.settled().pick_repeats;
+        let mut of = made.iter().filter(|&(&(rt, _), &r)| rt == t && r == e);
+        of.next().map(|(&(_, select), _)| select)
+    }
+
     /// Whether `e` is a sort or a shuffle a list names whole whose
     /// operands are all points, as outlining settled it.
     pub(super) fn orders_only_points(&self, t: TemplateId, e: ElemId) -> bool {

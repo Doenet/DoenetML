@@ -4618,16 +4618,6 @@ steps:
               - { level: error, marks: <math extend="$g2"/>, quotes: [$g2, <math>] }
               - { level: error, marks: <math extend="$g3"/>, quotes: [$g3, <math>] }
               - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
-expectedFailures:
-    cells:
-        ref: "#4457"
-        reason: "a math made from a conditional whose else is empty is an error (e0065), not missing with an info while no case is shown"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no info at "<math extend=\"$cc2\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<math extend=\"$cc2\"/>"'
 ```
 
 ```yaml case

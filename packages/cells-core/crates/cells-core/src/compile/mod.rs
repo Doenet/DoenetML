@@ -1284,10 +1284,19 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     // section's), or where it is written inside
     // an element that reads values, as a `<sum>` does.
     // A `<sequence>` is one too where its count follows a value (a
-    // structural sequence, #4176), which its tag doesn't tell.
+    // structural sequence, #4176), which its tag doesn't tell. So are the
+    // picks of a `<select>` whose count is no number written (#4531).
+    let computed_picks = |n: crate::dast::NodeId| {
+        dast.str(n) == "select"
+            && dast.attr_peek(n, "numToSelect").is_some_and(|a| {
+                let mut parts = dast.attr_children(a).iter();
+                parts.any(|&k| dast.kind(k) != crate::dast::NodeKind::Text)
+            })
+    };
     let is_collection = |n: crate::dast::NodeId| {
         dast.kind(n) == crate::dast::NodeKind::Element
             && (dast.str(n) == "sequence"
+                || computed_picks(n)
                 || ComponentType::from_tag(dast.str(n))
                     .is_some_and(|ty| ty.default_prop().is_none() && ty.value_sel().is_some()))
     };
