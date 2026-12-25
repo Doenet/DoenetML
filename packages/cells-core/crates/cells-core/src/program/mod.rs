@@ -38,6 +38,7 @@ pub use scalar::{
 pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
+pub(crate) use vector::shape_pivot;
 pub use vector::{
     Avoid, Dist, Figure, MAX_PRIME, MAX_PRIME_SPAN, MAX_VEC_IN, Order, PairBy, Pivot, Produced,
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,

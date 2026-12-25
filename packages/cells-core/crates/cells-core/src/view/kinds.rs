@@ -26,6 +26,9 @@ pub(crate) const WRAPPED: u8 = 32;
 /// Colors its words with its style where one is written on it or around
 /// it (#4227): a value drawn in text whose contract sends no style.
 pub(crate) const TEXT_STYLED: u8 = 64;
+/// Cannot sit in a list either, but may draw a `<label>` of its own, which
+/// a [`BLOCK`] does not: a slider, a shape.
+pub(crate) const UNLISTED: u8 = 128;
 
 /// The kinds of type `ty`, as bits.
 pub(crate) fn kinds(ty: ComponentType) -> u8 {
@@ -62,6 +65,9 @@ fn of_tag(tag: &str) -> u8 {
     }
     if BLOCK_TAGS.contains(&tag) {
         k |= BLOCK;
+    }
+    if UNLISTED_TAGS.contains(&tag) {
+        k |= UNLISTED;
     }
     if OMITTED_TAGS.contains(&tag) {
         k |= OMITTED;
@@ -295,8 +301,11 @@ const BLOCK_TAGS: &[&str] = &[
     "codeEditor",
     "odeSystem",
     "chart",
-    // Every other the current core has as no inline component: drawn on a
-    // line of its own, or nowhere but in a graph.
+];
+
+/// Every other type the current core has as no inline component: drawn on
+/// a line of its own, or nowhere but in a graph.
+const UNLISTED_TAGS: &[&str] = &[
     "image",
     "video",
     "caption",

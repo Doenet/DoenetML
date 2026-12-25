@@ -4518,6 +4518,24 @@ fn invert_parabola(
 // Rigid shape inverse
 // ---------------------------------------------------------------------------
 
+/// The point a shape of `n` points turns about, from its instruction's
+/// inputs.
+pub(crate) fn shape_pivot(n: usize, pivot: Pivot, inp: &[f64]) -> (f64, f64) {
+    match pivot {
+        Pivot::Centroid => centroid(inp, n),
+        Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
+        Pivot::Vertex(_) => centroid(inp, n),
+        Pivot::Point => {
+            let (x, y) = (inp[2 * n], inp[2 * n + 1]);
+            if x.is_finite() && y.is_finite() {
+                (x, y)
+            } else {
+                centroid(inp, n)
+            }
+        }
+    }
+}
+
 fn invert_rigid(
     n: usize,
     opts: RigidOpts,
@@ -4549,33 +4567,21 @@ fn invert_rigid(
         if !(rotate || dilate || translate) {
             return false;
         }
-        let (px, py) = match pivot {
-            Pivot::Centroid => centroid(inp, n),
-            Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
-            Pivot::Vertex(_) => centroid(inp, n),
-            Pivot::Point => {
-                let (x, y) = (inp[2 * n], inp[2 * n + 1]);
-                if x.is_finite() && y.is_finite() {
-                    (x, y)
-                } else {
-                    centroid(inp, n)
-                }
-            }
-        };
+        let (px, py) = shape_pivot(n, pivot, inp);
         let target: Vec<f64> = if rotate || dilate {
             let i = specified[0];
             let (ox, oy) = (inp[2 * i] - px, inp[2 * i + 1] - py);
             let (mx, my) = (requested[2 * i] - px, requested[2 * i + 1] - py);
             let om2 = ox * ox + oy * oy;
+            // The vertex a shape scales about scales, and turns, nothing.
+            if om2 == 0.0 && dilate {
+                return false;
+            }
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
                     // No nearer the pivot than `min_shrink` (#4142).
-                    if om2 == 0.0 {
-                        1.0
-                    } else {
-                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
-                    }
+                    (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                 } else {
                     1.0
                 };
@@ -4585,9 +4591,7 @@ fn invert_rigid(
                 // refuse to shrink below `min_shrink`.
                 let om = om2.sqrt();
                 let dot = mx * ox + my * oy;
-                let factor = if om == 0.0 {
-                    1.0
-                } else if matches!(
+                let factor = if matches!(
                     dot.partial_cmp(&(min_shrink * om)),
                     None | Some(std::cmp::Ordering::Less)
                 ) {
