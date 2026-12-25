@@ -621,17 +621,11 @@ steps:
               - { level: info, marks: <collect from="$c.g" componentType="point"/>, code: doenet-w0072 }
 expectedFailures:
     cells:
-        ref: "#3840"
-        reason: "a <graph> in a branch is refused, so nothing is collected"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a collect that finds nothing gives no info: what it finds is known only as the document runs"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "<collect from=\"$c.g\"'
-            - "after step 1 (setBoolean): shows"
-            - "after step 2 (setBoolean): shows"
             - 'after step 2 (setBoolean): no info at "<collect from=\"$c.g\"'
-            - 'after the load: unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<collect from=\"$c.g\" componentType=\"point\"/>"'
 ```
 
 ### collect.extend: an extend of what holds a collect holds a collect of the same source, with its attributes

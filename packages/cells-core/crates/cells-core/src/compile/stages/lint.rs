@@ -803,7 +803,7 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             found.push(Diagnostic::warning(
                 "cells-style-definitions-not-needed",
                 Some(n),
-                "`<styleDefinitions>` isn't needed: write its `<styleDefinition>`s without it"
+                "`<styleDefinitions>` is not needed. Write its `<styleDefinition>`s without it."
                     .to_string(),
             ));
             continue;
@@ -1396,8 +1396,16 @@ fn collects_of_nothing(
         if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
             continue;
         }
-        let nothing = |attribute: Option<&str>, message: &str| Diagnostic {
-            attribute: attribute.map(str::to_string),
+        let nothing = |source: Option<(&str, &str)>, message: &str| Diagnostic {
+            attribute: source.is_none().then(|| "maxNumber".to_string()),
+            args: crate::diagnostics::texts(match source {
+                Some((name, tag)) => vec![
+                    ("reason", "holdsNone".to_string()),
+                    ("reference", format!("${name}")),
+                    ("componentType", tag.to_string()),
+                ],
+                None => vec![("reason", "maxNumber".to_string())],
+            }),
             ..Diagnostic::warning(
                 "cells-collect-gathers-nothing",
                 Some(n),
@@ -1406,7 +1414,7 @@ fn collects_of_nothing(
         };
         if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
             found.push(nothing(
-                Some("maxNumber"),
+                None,
                 "this `<collect>` gathers nothing: its `maxNumber` is 0",
             ));
             continue;
@@ -1434,7 +1442,7 @@ fn collects_of_nothing(
             && holds_no(d, source, tag)
         {
             found.push(nothing(
-                None,
+                Some((d.strings.get(name), tag)),
                 &format!(
                     "this `<collect>` gathers nothing: `${}` holds no `<{tag}>`",
                     d.strings.get(name)
@@ -1990,7 +1998,7 @@ fn misplaced_tables_and_descriptions(
                 others.push(Diagnostic::warning(
                     "cells-label-labels-nothing",
                     Some(n),
-                    "this `<label>` labels nothing, so it is drawn as text: write it in what it labels, or say what that is with `for`"
+                    "This `<label>` labels nothing, so it is shown as text. Write it inside what it labels, or name that with `for`."
                         .to_string(),
                 ));
             }

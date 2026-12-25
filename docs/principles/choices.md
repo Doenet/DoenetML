@@ -1055,7 +1055,7 @@ expectedFailures:
             - "after the load: $f.numItems is"
             - "after the load: $f[1] is"
             - 'after the load: unexpected error cells-unsupported at "<sequence name=\"f\" to=\"1000+0.3\" step=\"0.1\" hide/>"'
-            - 'after the load: unexpected error cells-bad-index at "$h[1001]"'
+            - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
 ```
 
 ```yaml case
@@ -4510,12 +4510,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4602"
-        reason: "$h.x.y is cells-unknown-prop (x has no prop y), not e0093 naming the else that lacks x"
+        reason: "$h.x.y is doenet-e0106 (x has no prop y), not e0093 naming the else that lacks x"
         fails:
             - 'after the load: no error at "$h.x.y"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x.y"'
+            - 'after the load: unexpected error doenet-e0106 at "$h.x.y"'
             - 'after step 1 (setBoolean): no error at "$h.x.y"'
-            - 'after step 1 (setBoolean): unexpected error cells-unknown-prop at "$h.x.y"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0106 at "$h.x.y"'
 ```
 
 ```yaml case
@@ -4625,10 +4625,10 @@ expect: { shows: "[false] 5 ( 3, 4 ) 3" }
 expectedFailures:
     cells:
         ref: "#4598"
-        reason: "$P.x is cells-unknown-prop (the nested <conditionalContent> has no prop x): a blank and an error box"
+        reason: "$P.x is doenet-e0106 (the nested <conditionalContent> has no prop x): a blank and an error box"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$P.x"'
+            - 'after the load: unexpected error doenet-e0106 at "$P.x"'
 ```
 
 ```yaml case
@@ -5855,14 +5855,6 @@ name: "a selectFromSequence with no numToSelect, and a copy of it, pick one"
 doenetML: <selectFromSequence name="s" from="1" to="1"/><math extend="$s"/><selectFromSequence name="t" copy="$s"/><math extend="$t"/>
 expect:
   shows: "1 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3861"
-    reason: "a math made from a <selectFromSequence> is an error (e0065)"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case

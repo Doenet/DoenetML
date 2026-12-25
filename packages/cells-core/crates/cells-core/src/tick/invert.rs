@@ -1019,7 +1019,7 @@ impl RequestEngine<'_> {
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        if !v.picks() {
+                        if !v.picks() && !v.constrains() {
                             *x = crate::program::unsymbolic(*x);
                         }
                     }
@@ -1408,6 +1408,14 @@ impl RequestEngine<'_> {
                         let math = self.sym.engine.symbolic_number(Handle::from_value(d));
                         produced.write(input, math);
                         true
+                    } else if symbolic
+                        && formula.is_some()
+                        && (d.is_nan() || self.sym.engine.is_the_blank(Handle::from_value(d)))
+                    {
+                        // A `<math>3</math>` takes a blank, as any math does:
+                        // the missing value, not a symbolic number.
+                        produced.write(input, crate::program::MISSING);
+                        true
                     } else if let Some(formula) = formula
                         && !d.is_nan()
                         && !self.sym.engine.is_blank(Handle::from_value(d))
@@ -1460,6 +1468,7 @@ impl RequestEngine<'_> {
                     let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
+                            let mut all = true;
                             for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
                                 let have = self.cells[input.index()];
                                 if kinds.at(i) == crate::program::texts::KIND_MATH {
@@ -1476,10 +1485,12 @@ impl RequestEngine<'_> {
                                         produced.write(input, v);
                                     } else {
                                         produced.keep(input, have);
+                                        all &= v.is_finite() || have.is_nan();
                                     }
                                 }
                             }
-                            true
+                            // A number takes no math, and then none is taken.
+                            all
                         }
                         None => false,
                     }
@@ -1534,6 +1545,7 @@ impl RequestEngine<'_> {
                     match want {
                         None => false,
                         Some(want) => {
+                            let mut all = true;
                             let mut at = 0;
                             for (k, (&input, &w)) in inputs.iter().zip(&widths).enumerate() {
                                 let items = &want[at..at + w];
@@ -1563,10 +1575,12 @@ impl RequestEngine<'_> {
                                         produced.write(input, v);
                                     } else {
                                         produced.keep(input, have);
+                                        all &= v.is_finite() || have.is_nan();
                                     }
                                 }
                             }
-                            true
+                            // A number takes no math, and then none is taken.
+                            all
                         }
                     }
                 }
@@ -2007,21 +2021,17 @@ impl RequestEngine<'_> {
                 // #3552): the word written, in any case, to its value; any
                 // other text is refused (#3543).
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::BooleanWord) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::BooleanWord { .. }
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let text = self.sym.texts.as_ref().and_then(|t| t.get(d));
-                    let value = text.and_then(|t| {
-                        let t = t.trim();
-                        if t.eq_ignore_ascii_case("true") {
-                            Some(1.0)
-                        } else if t.eq_ignore_ascii_case("false") {
-                            Some(0.0)
-                        } else {
-                            None
-                        }
-                    });
+                    let value = text
+                        .and_then(|t| self.sym.engine.boolean_of_word(t))
+                        .map(f64::from);
                     if let Some(v) = value {
                         produced.write(input, v);
                     }
@@ -2145,13 +2155,15 @@ impl RequestEngine<'_> {
                         SymKind::ListAtMost { .. }
                     ) =>
                 {
-                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                    let SymKind::ListAtMost { max, numbers } = self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let fits = d.is_nan()
-                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize;
+                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize
+                            && (!numbers || self.sym.engine.holds_numbers(Handle::from_value(d)));
                     if fits {
                         produced.write(input, d);
                     }

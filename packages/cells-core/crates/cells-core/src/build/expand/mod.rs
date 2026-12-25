@@ -251,6 +251,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The stand-ins whose slots wait for a member that copies a list, and
     /// their members (`size_stand_in`).
     pub(in crate::build) unsized_stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// Each stand-in for whichever item an index from a value names, and
+    /// that index.
+    pub(in crate::build) index_stand_ins: Vec<(CompIdx, SlotId)>,
     /// By a reactive choice standing for the one component each case
     /// shows (CHOICES-1.5), the stand-in made for it.
     pub(in crate::build) shown_stand_ins: HashMap<CompIdx, CompIdx>,
@@ -877,6 +880,7 @@ impl<'c> Builder<'c> {
             chosen_exprs: HashMap::default(),
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
+            index_stand_ins: Vec::new(),
             shown_stand_ins: HashMap::default(),
             shown: HashMap::default(),
             pick_ordinal: HashMap::default(),
@@ -1908,6 +1912,19 @@ impl<'c> Builder<'c> {
             .last()
             .is_some_and(|x| x.width == 2)
             && self.compiled.plans.refs[plan.index()].then.is_none();
+        // What an index from a value names whole (`$r[$i]`), or a list of it
+        // (`$r[$i].numbers`): a stand-in for whichever item it is.
+        let target = match target {
+            Resolved::Chosen { index, items }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                self.chosen_component(index, items, plan, idx, scope)?
+            }
+            target => target,
+        };
         // A prop that is the referent's own value, several cells (a
         // point's `coords`), shows as the referent (ADR 0024).
         if prop.is_some_and(|rp| !entries && rp.is_own_parts()) {
@@ -2561,6 +2578,7 @@ impl<'c> Builder<'c> {
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: prop.name().into_owned(),
             });
         }
@@ -2654,20 +2672,8 @@ impl<'c> Builder<'c> {
             } else if ty.collected_through() {
                 let before = out.len();
                 self.collect_descendants(e, component_type, out);
-                if out.len() > before
-                    && let Some(scope) = self.case_scope(e)
-                {
-                    let open = self.counts.gathers_through(scope);
-                    if !self.gates.iter().any(|g| g.scope == scope) {
-                        self.gates.push(Gate {
-                            case: e,
-                            scope,
-                            open,
-                        });
-                    }
-                    if !open {
-                        out.truncate(before);
-                    }
+                if out.len() > before {
+                    self.gather_in_case(e, before, out);
                 }
             }
         }
@@ -2684,6 +2690,27 @@ impl<'c> Builder<'c> {
                 });
             }
             out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// Keeps what was gathered in `case` from `before` on only while the
+    /// case is shown, and the case in `gates`; nothing for a component that
+    /// is no case.
+    pub(in crate::build) fn gather_in_case(
+        &mut self,
+        case: CompIdx,
+        before: usize,
+        out: &mut Vec<CompIdx>,
+    ) {
+        let Some(scope) = self.case_scope(case) else {
+            return;
+        };
+        let open = self.counts.gathers_through(scope);
+        if !self.gates.iter().any(|g| g.scope == scope) {
+            self.gates.push(Gate { case, scope, open });
+        }
+        if !open {
+            out.truncate(before);
         }
     }
 
@@ -3088,6 +3115,21 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Whether a case holds component `c`, at any depth.
+    fn in_a_case(&self, c: CompIdx) -> bool {
+        let mut at = self.components.parent[c.index()];
+        while at != CompIdx::NONE {
+            if self.components.component_type[at.index()]
+                .gate_prop()
+                .is_some()
+            {
+                return true;
+            }
+            at = self.components.parent[at.index()];
+        }
+        false
+    }
+
     /// The source one plan gives prop `pi` of instance `inst`.
     fn plan_source(&mut self, plan: &'c Source, inst: Instance, pi: usize) -> Result<BuiltSource> {
         let comp = inst.comp;
@@ -3135,7 +3177,11 @@ impl<'c> Builder<'c> {
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
-                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                    // So is the case a copy of a conditional holds, where
+                    // it is written in a case of another (COPIES-1.1).
+                    if row.copy == crate::dast::CopyKind::CopyWithState
+                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                    {
                         self.copy_makes.push((comp, s, from));
                     }
                     BuiltSource::Given(f64::NAN)
@@ -3197,7 +3243,10 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::Op(spec, args) => {
-                    let start = OpInputIdx::from_index(self.op_inputs.len());
+                    // Together once each is resolved: one that needs an
+                    // operator of its own (a setting read with its default)
+                    // adds that one's inputs meanwhile.
+                    let mut inputs = Vec::with_capacity(args.len());
                     for &a in args {
                         let slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
                         // A reference read by an operator is a number: text
@@ -3211,9 +3260,9 @@ impl<'c> Builder<'c> {
                                 self.compiled.ref_display(p)
                             )));
                         }
-                        self.op_inputs.push(slot);
+                        inputs.push(slot);
                     }
-                    BuiltSource::Op(Box::new(PlannedOp::Spec(**spec)), start, byte(args.len()))
+                    self.op_source(**spec, &inputs)
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {

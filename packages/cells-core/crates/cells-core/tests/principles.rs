@@ -227,12 +227,12 @@ fn values_1_2_d75_a_reference_that_names_nothing_is_an_error_and_a_blank() {
     assert!(
         doc.diagnostics()
             .iter()
-            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "cells-unknown-prop")
+            .filter(|d| d.code.starts_with("doenet-w010") || d.code == "doenet-e0106")
             .all(|d| d.kind == DiagnosticKind::Error),
         "{:?}",
         doc.diagnostics()
     );
-    for (code, n) in [("doenet-w0104", 2), ("doenet-w0105", 1)] {
+    for (code, n) in [("doenet-e0104", 2), ("doenet-e0105", 1)] {
         assert_eq!(
             doc.diagnostics().iter().filter(|d| d.code == code).count(),
             n,
@@ -864,7 +864,7 @@ fn d75_an_index_that_can_never_give_anything_is_an_error() {
         .map(|d| d.message.as_str())
         .collect();
     // `$P[3]` is the point's `z`, the blank for a point of two (#2989).
-    assert_eq!(never.len(), 2, "{never:?}");
+    assert_eq!(never.len(), 3, "{never:?}");
     assert_eq!(text(&doc, "a"), "＿");
     assert!(
         never
@@ -1215,7 +1215,7 @@ fn names_2_1_an_attribute_sees_its_tags_children_first() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0105"),
         "{:?}",
         doc.diagnostics()
     );
@@ -1233,7 +1233,7 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     )
     .unwrap();
     assert!(
-        doc.diagnostics().iter().all(|d| d.code != "doenet-w0105"),
+        doc.diagnostics().iter().all(|d| d.code != "doenet-e0105"),
         "{:?}",
         doc.diagnostics()
     );
@@ -1654,10 +1654,10 @@ fn a_literal_index_that_names_nothing_is_an_error_wherever_it_is_read() {
     for (read, codes, shown) in [
         (
             "<boolean>$l[6] = 1</boolean>",
-            vec!["cells-bad-index"],
+            vec!["cells-no-entry"],
             "false",
         ),
-        ("<math>$l[6]+1</math>", vec!["cells-bad-index"], "＿ + 1"),
+        ("<math>$l[6]+1</math>", vec!["cells-no-entry"], "＿ + 1"),
         ("$l[2][1]", vec!["cells-no-entry"], "＿"),
         ("<boolean>$l[$i] = 1</boolean>", vec![], "false"),
         ("<boolean>$l[2] = 2</boolean>", vec![], "true"),
@@ -1722,7 +1722,7 @@ fn what_is_made_from_nothing_has_one_error() {
     ] {
         assert_eq!(
             errors_and_shown(src),
-            (vec!["doenet-w0104"], shown.to_string()),
+            (vec!["doenet-e0104"], shown.to_string()),
             "{src}"
         );
     }
@@ -1963,17 +1963,17 @@ fn an_error_quotes_what_the_author_wrote() {
     const OPTION: &str = r#"<select name="s"><option name="o"><math>a</math></option></select>"#;
     const GROUP: &str = r#"<setup><group name="g"><math>3</math><text>4</text></group></setup>"#;
     for (before, src, code, quotes) in [
-        ("", "<p>$$f(2)</p>", "doenet-w0104", vec!["`$$f(2)`"]),
+        ("", "<p>$$f(2)</p>", "doenet-e0104", vec!["`$$f(2)`"]),
         (
             "<math name=\"m\">2</math>",
             "<p>$$f($m, 3)</p>",
-            "doenet-w0104",
+            "doenet-e0104",
             vec!["`$$f($m, 3)`"],
         ),
         (
             "",
             r#"<evaluate function="$f" input="2"/>"#,
-            "doenet-w0104",
+            "doenet-e0104",
             vec!["'$f'"],
         ),
         (
@@ -2367,10 +2367,7 @@ fn an_action_on_an_entry_past_a_fixed_end_is_an_error() {
                 r#"<graph decorative><list name="pl" type="point">(1,2) (3,4)</list></graph><number name="n">0</number>{action}"#
             ))
             .unwrap();
-            let found = doc
-                .diagnostics()
-                .iter()
-                .any(|d| d.code == "cells-bad-index");
+            let found = doc.diagnostics().iter().any(|d| d.code == "cells-no-entry");
             assert_eq!(found, bad, "{action}: {:?}", doc.diagnostics());
         }
     }

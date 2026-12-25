@@ -253,8 +253,9 @@ impl Seal<'_> {
         };
         // An extend of a choice itself, not of its one component (no
         // interface step), is refused when it is outlined again (ADR 0076
-        // §5): its props alias the choice's by position and are not
-        // checked.
+        // §5), and one of a component of another type when it is stamped
+        // (doenet-e0065): its props alias the other's by position and are
+        // not checked.
         #[cfg(debug_assertions)]
         let refused = |t: TemplateId, e: ElemId| -> bool {
             let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
@@ -274,13 +275,11 @@ impl Seal<'_> {
                     None => return false,
                 }
             }
-            matches!(
-                self.templates[rt.index()]
-                    .elems
-                    .get(x.index())
-                    .map(|el| &el.body),
-                Some(Body::Choice(_))
-            )
+            let own = self.templates[t.index()].elems[e.index()].component_type;
+            self.templates[rt.index()]
+                .elems
+                .get(x.index())
+                .is_some_and(|el| matches!(el.body, Body::Choice(_)) || el.component_type != own)
         };
         // A reference to an element boxed after it was planned (a cell
         // with a reference in a layout attribute, ADR 0089) reads the
@@ -1104,6 +1103,9 @@ impl<'s, 'a> Types<'s, 'a> {
             if !cells.types.is_empty() {
                 cells.types = vec![if then.number {
                     PortType::Math
+                } else if then.hide || then.entry_hide.is_some() {
+                    // An entry's hide: true or false, as 1 or 0.
+                    PortType::Num
                 } else {
                     PortType::Text
                 }];
@@ -2007,8 +2009,14 @@ impl<'s, 'a> Types<'s, 'a> {
         };
         // A list's cells sit where its length puts them, another in each
         // branch where the lengths differ.
-        let shape =
-            |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).plan(me).shape(component_type);
+        // A selection of one read as its value is no list.
+        let shape = |m: &(TemplateId, ElemId)| {
+            if ty_of(m) == component_type {
+                self.seal.view(m.0).plan(m.1).shape(component_type)
+            } else {
+                component_type.shape()
+            }
+        };
         let whole = members
             .iter()
             .max_by_key(|m| n_public(m))
@@ -2023,7 +2031,7 @@ impl<'s, 'a> Types<'s, 'a> {
                             let n_m = n_public(m);
                             return match whole.same_cell(n, pi, shape(m), n_m) {
                                 SameCell::At(q) => Some(q).filter(|&q| q < n_m),
-                                SameCell::Past | SameCell::PastHidden => None,
+                                SameCell::Past | SameCell::PastHidden | SameCell::Is(_) => None,
                             };
                         }
                         component_type

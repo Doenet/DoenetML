@@ -2164,3 +2164,48 @@ fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
         assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
     }
 }
+
+/// A boolean answer whose `<when>` names its own input records it once, and
+/// several booleans among the responses are written `true` or `false`.
+#[test]
+fn a_boolean_response_is_recorded_once_and_written_as_one() {
+    let doc = load(
+        r#"<answer name="a"><booleanInput name="i"/><award><when>$i</when></award></answer>
+        <answer name="b"><booleanInput name="j"/><booleanInput name="k"/><award><when>$j and $k</when></award></answer>
+        <p name="p">$b.currentResponses</p>"#,
+    )
+    .unwrap();
+    let names = |n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    assert_eq!(names("a"), [Some("i".to_string())]);
+    assert_eq!(names("b"), [Some("j".to_string()), Some("k".to_string())]);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false, false");
+}
+
+/// An answer that extends or copies a component of another type is an error
+/// at it, whatever is written in it: the input outlining made for it was
+/// planned by no one, and the load panicked.
+#[test]
+fn an_answer_made_from_another_type_is_an_error() {
+    for from in [
+        "<text name=\"t\">7</text>",
+        "<number name=\"t\">7</number>",
+        "<p name=\"t\">7</p>",
+    ] {
+        for how in ["extend", "copyWithState"] {
+            for inside in ["", "x", "<award>x</award>", "<math>x</math>"] {
+                let src = format!(r#"{from}<answer name="b" {how}="$t">{inside}</answer>"#);
+                let doc = cells_core::testing::test_utils::load(&src).unwrap();
+                let codes: Vec<&str> = (doc.diagnostics().iter())
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes.len(), 1, "{src}: {codes:?}");
+                assert!(
+                    ["doenet-e0063", "doenet-e0065"].contains(&codes[0]),
+                    "{src}: {codes:?}"
+                );
+            }
+        }
+    }
+}

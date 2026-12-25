@@ -38,7 +38,7 @@ import { listFormatFor } from "./intl";
 import { createTranslator, type Translator } from "./translator";
 
 /**
- * Every diagnostic code, mapped to the message that renders it.
+ * Every numbered diagnostic code, mapped to the message that renders it.
  *
  * `satisfies` against {@link MessageKey} is load-bearing: `messageKeys.ts` is
  * generated from the English catalogs, so a code pointing at a message that
@@ -49,7 +49,7 @@ import { createTranslator, type Translator } from "./translator";
  * "the end of the range" is a single place to look for rather than something
  * to search the file for.
  */
-export const DIAGNOSTIC_CODES = {
+const DOENET_DIAGNOSTIC_CODES = {
     "doenet-i0001": "line-segment-attributes-ignored-with-endpoints",
     "doenet-i0002": "line-segment-midpoint-offset-without-midpoint",
     "doenet-i0003":
@@ -483,6 +483,48 @@ export const DIAGNOSTIC_CODES = {
     "doenet-a0009": "style-definition-dark-mode-text-canvas-contrast",
 } as const satisfies Record<string, MessageKey>;
 
+/**
+ * The cells core's own codes (`cells-…`) that have an entry, in alphabetical
+ * order. They are not yet in `diagnostic-codes.lock.json`: until a release
+ * has that core, one may still be merged into another or renamed. The codes
+ * with no entry yet are listed in `test/cellsDiagnosticCodes.test.ts`.
+ */
+export const CELLS_DIAGNOSTIC_CODES = {
+    "cells-ambiguous-iteration": "reference-iteration-of-several",
+    "cells-arity-mismatch": "reference-value-count",
+    "cells-bad-collect": "collect-missing-from-or-component-type",
+    "cells-boxed-referent": "reference-to-component-in-error",
+    "cells-circle-points-in-a-line": "circle-through-points-in-a-line",
+    "cells-cobweb-point": "cobweb-polyline-point-invalid",
+    "cells-collect-gathers-nothing": "collect-gathers-nothing",
+    "cells-coprime-one": "select-from-sequence-coprime-ignored-for-one",
+    "cells-dynamic-index": "reference-index-form-unsupported",
+    "cells-entry-name": "reference-entry-by-made-name",
+    "cells-label-labels-nothing": "label-labels-nothing",
+    "cells-limit-reached": "cells-limit-reached",
+    "cells-line-one-point": "line-through-one-point-twice",
+    "cells-list-of-lists": "list-of-lists-unsupported",
+    "cells-no-constraint-object": "constraint-has-no-object",
+    "cells-no-default-prop": "reference-has-no-value",
+    "cells-no-entry": "reference-index-past-the-end",
+    "cells-not-indexable": "reference-index-where-no-entries",
+    "cells-path-too-deep": "reference-goes-too-far",
+    "cells-ref-no-text": "ref-no-text",
+    "cells-repeat-count-reads-iterations": "repeat-count-reads-iterations",
+    "cells-spreadsheet-cell-displaced": "spreadsheet-cell-displaced",
+    "cells-style-definitions-not-needed": "style-definitions-not-needed",
+    "cells-type-cycle": "type-depends-on-itself",
+    "cells-type-several": "type-from-several",
+    "cells-uncopyable-type": "copy-unsupported",
+    "cells-value-does-not-fit": "reference-value-of-other-type",
+} as const satisfies Record<`cells-${string}`, MessageKey>;
+
+/** Every code with a message: the registry's and the cells core's own. */
+export const DIAGNOSTIC_CODES = {
+    ...DOENET_DIAGNOSTIC_CODES,
+    ...CELLS_DIAGNOSTIC_CODES,
+} as const satisfies Record<string, MessageKey>;
+
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_CODES;
 
 /**
@@ -556,13 +598,15 @@ export const RETIRED_DIAGNOSTIC_CODES: ReadonlySet<DiagnosticCode> =
     ]);
 
 /**
- * The shape every code has to match: `doenet-` + severity letter + 4 digits.
+ * The shape every code has to match: `doenet-` + severity letter + 4 digits,
+ * or `cells-` + words for one of the cells core's own.
  *
  * The rule `lint:i18n` holds a newly registered code to. Not re-exported from
  * the package index: a consumer should look a code up in
  * {@link DIAGNOSTIC_CODES}, never parse it.
  */
-export const DIAGNOSTIC_CODE_PATTERN = /^doenet-[weia]\d{4}$/;
+export const DIAGNOSTIC_CODE_PATTERN =
+    /^(?:doenet-[weia]\d{4}|cells-[a-z]+(?:-[a-z]+)*)$/;
 
 export function isDiagnosticCode(code: string): code is DiagnosticCode {
     return Object.prototype.hasOwnProperty.call(DIAGNOSTIC_CODES, code);

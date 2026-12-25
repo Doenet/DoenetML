@@ -769,12 +769,13 @@ steps:
 expectedFailures:
     cells:
         ref: "#3861"
-        reason: "a <text> can't be made from a <selectFromSequence> (e0065), so the input bound to it is an error box, which takes no typing"
+        reason: "a text typed in an input bound to a <text> extending a <selectFromSequence> doesn't reach the selection"
         fails:
-            - "after the load: shows"
             - "after step 1 (typeText): shows"
-            - 'unexpected error doenet-e0065 at "<text extend=\"$b\" name=\"b2\"/>"'
-            - "after step 2 (typeText): Error: the cells bridge has no renderer action _error.updateImmediateValue"
+            - "after step 2 (typeText): shows"
+            - "after step 3 (setBoolean): shows"
+            - "after step 4 (typeText): shows"
+            - "after step 5 (typeText): shows"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn

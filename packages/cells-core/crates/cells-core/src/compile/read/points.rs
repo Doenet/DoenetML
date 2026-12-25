@@ -46,6 +46,25 @@ pub(in crate::compile) fn live_points() -> Error {
     )
 }
 
+/// Whether elements of type `ty` are lists of the maths written in them
+/// (`<list>(1,2) (3,4)</list>`), a point each where points are read.
+fn is_list_of_maths(ty: ComponentType) -> bool {
+    ty.list_entry() == Some(crate::components::EntryKind::Math)
+        && ty.def().children.kind == crate::components::ChildrenKind::List
+        && ty.list_from_children().is_some()
+        && ty.def().static_count.is_none()
+        && ty.def().counted_entries.is_none()
+        && ty.live_len().is_none()
+}
+
+/// The error of a list of maths, or one math holding several values, read
+/// as points: not read as one point, its coordinates the list's entries.
+pub(in crate::compile) fn points_in_a_math() -> Error {
+    Error::Unsupported(
+        "a list of maths read as points here: name each of its entries, as `$l[1] $l[2]`, or a `<list type=\"point\">` of them".into(),
+    )
+}
+
 /// A reference not planned yet, of element `e` of template `t`, that
 /// counting points reads.
 struct Unplanned {
@@ -132,6 +151,24 @@ impl<'a> SourceReader<'a> {
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
                         None if self.names_live_points(ar, t, p) => return Err(live_points()),
+                        // A list of maths, a point from each where its
+                        // source counts them.
+                        None if self.names_math_list(ar, t, p) => {
+                            let n = counted
+                                .filter(|_| self.names_pairs(ar, t, p, 0))
+                                .ok_or_else(points_in_a_math)?;
+                            let whole = self.ref_target_type(ar, t, p)?;
+                            for k in 1..=n {
+                                let mut plan = ar.refs[p.index()].clone();
+                                plan.prop =
+                                    whole.map(|ty| RefProp::of(ty, PropSel::At(PropAt::List)));
+                                plan.entries.push(EntryIndex {
+                                    index: IndexPlan::constant(k as i64),
+                                    width: 1,
+                                });
+                                out.push(GivenPoint::Ref(ar.push_ref(plan)));
+                            }
+                        }
                         None => out.push(GivenPoint::Ref(p)),
                     }
                 }
@@ -438,7 +475,8 @@ impl<'a> SourceReader<'a> {
     /// math's that isn't written as one tuple of two (#2989).
     pub(in crate::compile) fn names_live_math(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let d = self.dast;
-        if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_a_list(ar, t, p) {
+        if self.ref_value_kind(ar, t, p) != Some(ValueKind::Math) || self.names_math_list(ar, t, p)
+        {
             return false;
         }
         let Some((mt, me)) = self.static_target(ar, t, p) else {
@@ -453,11 +491,7 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         // A list input's value is its items.
-        let listed = d.attr_peek(node, "list").is_some_and(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        });
+        let listed = self.is_list_input(node);
         // Its tuple's written entries, a reference or a tag inside one of
         // them no more than part of it, unless a list is among them.
         let text: String = (d.children(node).iter().copied())
@@ -762,6 +796,114 @@ impl<'a> SourceReader<'a> {
         })?;
         found.truncate(max);
         Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
+    }
+
+    /// The capped type of the lists collect `e` of template `t` gathers,
+    /// where every one written under its `from`, in a repeat or a choice
+    /// there too, has a live length; None where one hasn't, or where what a
+    /// reference there names is not known.
+    pub(in crate::compile) fn gathers_live_lists(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Collect { component_type } = el.body else {
+            return None;
+        };
+        let capped = crate::components::values::list::capped_of(component_type)?;
+        let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
+            return None;
+        };
+        let node = match el.node {
+            NodeId::NONE => el.source,
+            node => node,
+        };
+        if node == NodeId::NONE {
+            return None;
+        }
+        let m = self.single_macro(self.dast.attr_peek(node, attr)?)?;
+        let all = self.speculatively(ar, |ar| {
+            let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+            if ar.refs[from.index()].prop.is_some() {
+                return None;
+            }
+            let (ft, fe) = self.static_target(ar, t, from)?;
+            let mut any = false;
+            let all = self.lists_under_live(ar, ft, fe, (component_type, capped), &mut any);
+            Some(all && any)
+        })?;
+        all.then_some(capped)
+    }
+
+    /// Whether each list under element `e` of template `t` of the first of
+    /// `types` or the second, its capped one, is of the second; `any` set
+    /// where there is one. A reference there that names what may hold one
+    /// is not followed: false.
+    fn lists_under_live(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        types: (ComponentType, ComponentType),
+        any: &mut bool,
+    ) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let held: Vec<TemplateId> = match el.body {
+            Body::Plain => Vec::new(),
+            Body::Repeat { template } => vec![template],
+            Body::Choice(cid) => self.choice(cid).branches.clone(),
+            _ => return false,
+        };
+        let mut children: Vec<(TemplateId, ElemId, &Child)> =
+            el.children.iter().map(|ch| (t, e, ch)).collect();
+        for b in held {
+            children.extend(
+                self.outlined(b)
+                    .children
+                    .iter()
+                    .map(|ch| (b, ROOT_SCOPE, ch)),
+            );
+        }
+        children.into_iter().all(|(t, scope, ch)| match *ch {
+            Child::Elem(x) => {
+                let ty = self.outlined(t).elems[x.index()].component_type;
+                if ty == types.0 || ty == types.1 {
+                    *any = true;
+                    return ty == types.1;
+                }
+                !ty.collected_through()
+                    || ty.lists_entries()
+                    || self.lists_under_live(ar, t, x, types, any)
+            }
+            Child::Macro(id) => {
+                let m = self.outlined(t).ref_children[id.index()].node;
+                if m == NodeId::NONE {
+                    return false;
+                }
+                let Ok(p) = self.plan_ref_naming(ar, t, scope, m) else {
+                    return false;
+                };
+                // A property or an entry of what it names shows as a
+                // component of its own type.
+                let plan = &ar.refs[p.index()];
+                if plan.prop.is_some() || !plan.entries.is_empty() {
+                    return false;
+                }
+                let Some((rt, re)) = self.static_target(ar, t, p) else {
+                    return false;
+                };
+                let named = &self.outlined(rt).elems[re.index()];
+                let ty = named.component_type;
+                if ty == types.0 || ty == types.1 {
+                    *any = true;
+                    return ty == types.1;
+                }
+                matches!(named.body, Body::Plain) && named.children.is_empty()
+            }
+            Child::Text(_) => true,
+        })
     }
 
     /// `f`, with the references it plans dropped after.
@@ -1117,7 +1259,7 @@ impl<'a> SourceReader<'a> {
             };
             return Ok(n.map(|n| max.map_or(n, |max| n.min(max))));
         }
-        if !ty.plays(Role::PointValues) || el.node == NodeId::NONE {
+        if !(ty.plays(Role::PointValues) || is_list_of_maths(ty)) || el.node == NodeId::NONE {
             return Ok(None);
         }
         let max = match d.attr(el.node, "maxNumber") {
@@ -1145,6 +1287,10 @@ impl<'a> SourceReader<'a> {
         let el = &self.outlined(t).elems[x.index()];
         let ty = el.component_type;
         if ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List)) {
+            return self.points_held(ar, t, x, depth);
+        }
+        // A list of maths among points: a point from each.
+        if is_list_of_maths(ty) {
             return self.points_held(ar, t, x, depth);
         }
         // A repeat's, a collect's or a choice's are not counted here, nor a
@@ -1207,6 +1353,143 @@ impl<'a> SourceReader<'a> {
         let live = ty.live_len().filter(|_| ty.lists_points())?;
         let a = self.dast.attr_peek(el.node, ty.prop_defs()[live].name)?;
         self.attr_text(a)?.trim().parse().ok()
+    }
+
+    /// Whether reference `p` of template `t` names whole a list whose
+    /// entries are maths: a list, a list input, a function's `maxima`.
+    pub(in crate::compile) fn names_math_list(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let of_points = |ty: ComponentType| {
+            matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        };
+        if let Some(rp) = plan.prop {
+            // A function's `maxima` is one math, a list of points.
+            return crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+                || matches!(
+                    self.ref_type(ar, t, p),
+                    Typed::Is(crate::components::PropType::ListOf(ty)) if !of_points(ty)
+                );
+        }
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = self.elem(rt, x);
+        let ty = el.component_type;
+        if ty.lists_points()
+            || matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(ty) if of_points(ty))
+        {
+            return false;
+        }
+        self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
+    }
+
+    /// Whether reference `p` of template `t` names whole one math that is a
+    /// list of points: a function's `maxima`, or a list input.
+    pub(in crate::compile) fn names_points_as_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_math_list(ar, t, p)
+            && match ar.refs[p.index()].prop {
+                Some(rp) => {
+                    crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+                        && self.static_target(ar, t, p).is_some()
+                }
+                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                    let node = self.elem(rt, x).node;
+                    node != NodeId::NONE && self.is_list_input(node)
+                }),
+            }
+    }
+
+    /// Whether reference `p` of template `t` names whole a list of maths
+    /// each written as a pair, so a point of two coordinates: a piece of
+    /// it, or what one names. One of three would lose its third.
+    pub(in crate::compile) fn names_pairs(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+    ) -> bool {
+        if depth >= 32 || ar.refs[p.index()].prop.is_some() {
+            return false;
+        }
+        self.static_target(ar, t, p)
+            .is_some_and(|(rt, x)| self.holds_pairs(ar, rt, x, depth))
+    }
+
+    /// [`names_pairs`](Self::names_pairs) of list `x` of template `rt`; an
+    /// empty one holds none that is not. A list in it is its entries.
+    fn holds_pairs(&self, ar: &mut Arenas, rt: TemplateId, x: ElemId, depth: u8) -> bool {
+        if depth >= 32 {
+            return false;
+        }
+        let (d, el) = (self.dast, self.elem(rt, x));
+        if !is_list_of_maths(el.component_type) || el.node == NodeId::NONE {
+            return false;
+        }
+        if let Some(q) = el.extend
+            && (!d.children(el.node).is_empty() || !self.names_pairs(ar, rt, q, depth + 1))
+        {
+            return false;
+        }
+        const HELD: &str = "\u{ff3f}";
+        let mut text = String::new();
+        let mut held = Vec::new();
+        for &n in d.children(el.node) {
+            match d.kind(n) {
+                NodeKind::Text => text.push_str(d.str(n)),
+                _ if self.is_not_content(n) => {}
+                _ => {
+                    text.push_str(HELD);
+                    held.push(n);
+                }
+            }
+        }
+        let mut held = held.into_iter();
+        crate::components::values::list::split_pieces(&text)
+            .iter()
+            .all(|piece| {
+                let alone = piece.trim() == HELD;
+                let first = held.by_ref().take(piece.matches(HELD).count()).last();
+                if !alone {
+                    return crate::compile::tuple_dims(piece) == Some(2);
+                }
+                if let Some(n) = first
+                    && d.kind(n) == NodeKind::Element
+                {
+                    let elems = &self.outlined(rt).elems;
+                    return (elems.iter().position(|x| x.node == n)).is_some_and(|k| {
+                        self.holds_pairs(ar, rt, ElemId::from_index(k), depth + 1)
+                    });
+                }
+                first
+                    .and_then(|m| self.plan_ref_naming(ar, rt, el.name_scope, m).ok())
+                    .is_some_and(|q| {
+                        self.names_pairs(ar, rt, q, depth + 1)
+                            || (!self.names_math_list(ar, rt, q)
+                                && !self.names_three(ar, rt, q, 0)
+                                && !self.names_live_entry(ar, rt, q, 0))
+                    })
+            })
+    }
+
+    /// Whether the input at `node` is written `list`: its value its items.
+    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
+        self.dast.attr_peek(node, "list").is_some_and(|a| {
+            !self
+                .attr_text(a)
+                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+        })
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

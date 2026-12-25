@@ -34,8 +34,16 @@ impl Planning<'_> {
         let this = IndexPlan {
             terms: vec![IndexTerm::Iter(0)],
         };
-        let (count, to_point) = if matches!(self.rd.referent_row(st, se).body, Body::Collect { .. })
-        {
+        // Or entry `i` of a list of points whose length a value gives, two
+        // coordinates each (a cobweb's `vertices`, #2989).
+        let live_list = self.rd.names_live_points(&self.ar, t, source);
+        // Or entry `i` of one math that is a list of points (`$f.maxima`).
+        let as_math = self.rd.names_points_as_math(&self.ar, t, source);
+        let (count, to_point) = if as_math {
+            (0, Vec::new())
+        } else if live_list {
+            (source_ty.live_len().ok_or_else(internal)?, Vec::new())
+        } else if matches!(self.rd.referent_row(st, se).body, Body::Collect { .. }) {
             let gathered = crate::components::Collection::Gathered;
             (
                 source_ty
@@ -56,12 +64,20 @@ impl Planning<'_> {
         // Its own table: the count, and the drag flags the source has
         // (another shape's), else draggable.
         let mut props = vec![Source::absent(); own_ty.prop_defs().len()];
-        let count_name = source_ty.prop_defs()[count].name;
-        props[own_count] =
+        // That math, held after its props.
+        let held = props.len();
+        props[own_count] = if as_math {
+            let id = self.ar.arena.push(Expr::Cell(source));
+            self.ar.sym_text.insert(id, SymText::Leaf(source));
+            props.push(Source::sym_expr(id, Post::None));
+            Source::computed(OpSpec::Sym(SymKind::ListCount), vec![Port::table(held)])
+        } else {
+            let count_name = source_ty.prop_defs()[count].name;
             Source::reference(
                 self.rd
                     .plan_with_prop(&mut self.ar, t, source, count_name)?,
-            );
+            )
+        };
         let node = self.rd.own_row(t, e).node;
         for name in ["draggable", "verticesDraggable"] {
             let Some(port) = own_ty.prop_index(name) else {
@@ -90,7 +106,64 @@ impl Planning<'_> {
         let mut steps = base.steps.clone();
         steps.extend(to_point);
         let shown = display_of(self.rd.dast, &base);
+        let mut wiring = ElemWiring::of(item_ty);
+        // Its point of the math: entry `i`, as a point of that entry reads.
+        let entry = as_math.then(|| {
+            let list = self.ar.push_ref(RefPlan::made(
+                1,
+                vec![Step::Elem(e)],
+                Some(RefProp::of(own_ty, PropSel::At(PropAt::Position(held)))),
+                RefDisplay::Spelled(shown.to_string().into()),
+            ));
+            let list = wiring.hidden(Source::reference(list));
+            let k = wiring.hidden(Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)));
+            wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::ListItem),
+                vec![list, k],
+            ))
+        });
         let mut coord = |name: &'static str| {
+            if let Some(entry) = entry {
+                let j = match name {
+                    "x" => 1.0,
+                    "y" => 2.0,
+                    "z" => 3.0,
+                    _ => return Source::computed(OpSpec::Sym(SymKind::Count), vec![entry]),
+                };
+                let j = wiring.hidden(Source::constant(j));
+                let of = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::Entry),
+                    vec![entry, j],
+                ));
+                return Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![of]);
+            }
+            if live_list {
+                let j = match name {
+                    "x" => 1,
+                    "y" => 2,
+                    "z" => return Source::constant(NO_VALUE),
+                    _ => return Source::constant(2.0),
+                };
+                let mut plan = RefPlan::made(
+                    base.hops + 1,
+                    steps.clone(),
+                    Some(RefProp::of(source_ty, PropSel::At(PropAt::List))),
+                    RefDisplay::Spelled(format!("({shown}[i]).{name}").into()),
+                );
+                plan.entries = vec![
+                    EntryIndex {
+                        index: IndexPlan {
+                            terms: vec![IndexTerm::Iter(0)],
+                        },
+                        width: 2,
+                    },
+                    EntryIndex {
+                        index: IndexPlan::constant(j),
+                        width: 1,
+                    },
+                ];
+                return Source::reference(self.ar.push_ref(plan));
+            }
             Source::reference(self.ar.push_ref(RefPlan::made(
                 base.hops + 1,
                 steps.clone(),
@@ -99,7 +172,8 @@ impl Planning<'_> {
             )))
         };
         let (x, y) = (coord("x"), coord("y"));
-        let mut wiring = ElemWiring::of(item_ty);
+        // As many coordinates as the source's point has (#2989).
+        let (z, dims) = (coord("z"), coord("numDimensions"));
         wiring.set_planned(prop::point::Planned {
             x: Wire::from(x),
             y: Wire::from(y),
@@ -115,9 +189,8 @@ impl Planning<'_> {
             // Unconstrained and draggable (ADR 0080, ADR 0070).
             constraintUsed: Wire::constant(0.0),
             draggable: Wire::constant(1.0),
-            // A point of two coordinates (#2989).
-            z: Wire::missing(),
-            numDimensions: Wire::constant(2.0),
+            z: Wire::from(z),
+            numDimensions: Wire::from(dims),
         });
         self.tables[sub.index()].plans[0].props = wiring.finish().0;
         Ok(())

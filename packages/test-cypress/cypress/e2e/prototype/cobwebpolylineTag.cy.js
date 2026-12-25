@@ -29,6 +29,11 @@ import { knownFailure } from "./prototype";
  * `dragInGraph` sends them.
  */
 function dragFree(kind, to, to2) {
+    // JSXGraph keeps the board's place on the page for up to a second
+    // (`Board.getCoordsTopLeftCorner`). The clicks before a drag scroll the
+    // page, and a press within that second lands where the board was: it
+    // pans instead of dragging. Let that place go stale first.
+    cy.wait(1100);
     // The board is drawn after the page's buttons: wait for it, and for
     // its one free object, before reading them.
     cy.window().should((win) => {
@@ -90,6 +95,9 @@ function dragFree(kind, to, to2) {
             clientX: x,
             clientY: y,
             force: true,
+            // The pixels are read before the events go: `trigger` must not
+            // scroll the board in between.
+            scrollBehavior: false,
         });
         const $board = Cypress.$(board.containerObj);
         cy.wrap($board).trigger("pointerdown", pointer(x0, y0, 1));
@@ -119,7 +127,7 @@ describe(
 
         knownFailure(
             "#2934",
-            "after the initial point is dragged, the correctCobwebbing answer reads Check Work where the JS core keeps Incorrect (its responses hold the vertices as one list, rows 218 and #3412); the load panic, rows 212-214 and the <and> over correctVertices are fixed (809eeffa)",
+            "the calculated values' <md>, whose <mrow>s a <repeat> makes, is sent renderMode display rather than align, so MathJax shows Misplaced & where x0=1 should be; the answers, feedback and all eight drags agree with the JS core (10aad0fb9)",
             "cobweb graded applet",
             () => {
                 const externalDoenetMLs = {

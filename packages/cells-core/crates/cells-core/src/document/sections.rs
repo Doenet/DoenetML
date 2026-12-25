@@ -202,9 +202,14 @@ impl Document {
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
         let reads = |c: CompIdx, cell: CellIdx| self.is_response_cell(c, cell);
         let own = self.component_type(answer).def().submit.is_some();
-        self.answer_responses(answer)
+        let responses = self.answer_responses(answer);
+        // A boolean answer's own response is its input's, which a `<when>`
+        // naming that input has a `response` for too: recorded once.
+        let first = responses.first().filter(|_| own).map(|&(live, _)| live);
+        responses
             .into_iter()
             .enumerate()
+            .filter(|&(k, (live, _))| k == 0 || Some(live) != first)
             .filter_map(|(k, (response, submitted))| {
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
                     .filter(|&c| reads(c, response))

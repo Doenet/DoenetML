@@ -2862,6 +2862,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The literal text of attribute `name` of the answer the element is a
+    /// child of, which an input that writes none of its own takes
+    /// (`splitSymbols`, #3740).
+    pub(crate) fn answer_setting(&self, name: &str) -> Option<String> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if !row.component_type.takes_submissions() || row.node == NodeId::NONE {
+            return None;
+        }
+        let a = self.p.rd.dast.attr(row.node, name)?;
+        self.p.rd.attr_text(a)
+    }
+
     /// Whether the element's parent writes flag `name` on (`<row header>`):
     /// presentation as written (ADR 0089), which a child's prop may read.
     pub(crate) fn parent_flag(&self, name: &str) -> bool {
@@ -4174,7 +4186,31 @@ impl<'a> PlanCtx<'_, 'a> {
                 if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
-    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    /// Whether `p` names something whole by an index into a repeat or into
+    /// what a collect gathers (`$r[$i]`, `$c[2]`, `$r[$i].l`).
+    fn names_by_index(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && r.then.is_none()
+            && r.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+            && r.steps.iter().all(|s| {
+                matches!(
+                    s,
+                    Step::Elem(_)
+                        | Step::Iter(_)
+                        | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+    }
+
+    /// The type of what [`Self::names_in_cases`] or
+    /// [`Self::names_by_index`] finds `p` names.
     fn named_type(&self, p: RefId) -> Option<ComponentType> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
@@ -4188,7 +4224,8 @@ impl<'a> PlanCtx<'_, 'a> {
         let r = &self.p.ar.refs[p.index()];
         // One every branch of a choice declares is what stands for them, by
         // the name (ADR 0143).
-        if self.names_in_cases(p) {
+        // So is one list by an index into a repeat or a collect (`$r[$i]`).
+        if self.names_in_cases(p) || self.names_by_index(p) {
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -4586,8 +4623,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.static_points(self.t, p)
     }
 
+    /// `otherwise`, or the need for live lengths of the lists `p` names one
+    /// of by an index only the run knows (`Planning::need_live_lists`).
+    pub(crate) fn need_live_lists(&self, p: RefId, otherwise: Error) -> Error {
+        self.p.need_live_lists(self.t, p, otherwise)
+    }
+
     /// A reference to how many entries the one list `p` names by an index
-    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    /// into a repeat or a collect has (`$r[$i]`, `$c[$i]`), missing where the index names none.
     pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
         let ty = self.p.names_indexed_list(self.t, p)?;
         let mut plan = self.p.ar.refs[p.index()].clone();
@@ -4695,6 +4738,22 @@ impl<'a> PlanCtx<'_, 'a> {
             Source::reference(rd.plan_with_prop(ar, self.t, p, "z")?),
             Source::reference(rd.plan_with_prop(ar, self.t, p, "numDimensions")?),
         ]))
+    }
+
+    /// The first two entries of the math `p` names whole, where it is
+    /// written with three (#2989).
+    pub(crate) fn pair_of_a_triple(&mut self, p: RefId) -> Option<[RefId; 2]> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (t, rd) = (self.t, &self.p.rd);
+        let (rt, e) = rd.static_target(&self.p.ar, t, p)?;
+        if rd.held_entries(&self.p.ar, rt, e) != Some(3) {
+            return None;
+        }
+        let mut entry = |k| rd.plan_entry(&mut self.p.ar, t, p, k).ok();
+        Some([entry(1)?, entry(2)?])
     }
 
     /// Whether `p` names one math whose value may be a point of any number
@@ -4877,6 +4936,12 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.p.rd.copied_list(self.t, self.e)?;
         let nodes = self.p.rd.dast.children(node).to_vec();
         Some(self.list_pieces(&nodes))
+    }
+
+    /// What the element copies, when it is a list holding what that loads
+    /// with (`<list copy="$w"/>` of a list an input writes, COPIES-1.1).
+    pub(crate) fn held_copy(&self) -> Option<RefId> {
+        self.p.rd.held_copy(self.t, self.e)
     }
 
     /// A prop of the element whose prop the element extends

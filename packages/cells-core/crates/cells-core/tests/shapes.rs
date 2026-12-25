@@ -319,3 +319,176 @@ fn a_point_over_a_chosen_list_entry_drags_into_it() {
         "(1, 2), (3, 4)"
     );
 }
+
+/// A point or a vector made from a vertex of a shape in space has its third
+/// coordinate, whether three is written or a value's; a vector whose ends
+/// have different counts has no value while they do (#2989, ADR 0137).
+#[test]
+fn a_point_or_a_vector_of_a_vertex_in_space_has_its_third_coordinate() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="(1,2,3)"><label>n</label></mathInput>
+        <math name="m">$n</math>
+        <graph decorative><polygon name="s" vertices="(1,2,3) (4,6,3) (7,8,9)"/>
+        <polygon name="w" vertices="$m (4,6)"/>
+        <point name="P">$s.vertices[2]</point><point name="Q" extend="$s.vertices[2]"/>
+        <point name="C" copy="$s.vertices[2]"/><point name="D" copy="$w.vertices[1]"/>
+        <vector name="u" head="$s.vertices[2]"/>
+        <vector name="v" tail="$s.vertices[1]" head="$s.vertices[2]"/>
+        <vector name="x" tail="(1,1)" head="$w.vertices[1]"/></graph>
+        <p name="p">$P|$P.z|$Q|$C|$C.numDimensions</p><p name="q">$u|$v|$v.tail|$v.magnitude</p>
+        <p name="r">$D|$x|$x.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(4, 6, 3)|3|(4, 6, 3)|(4, 6, 3)|3");
+    assert_eq!(common::text(&doc, "q"), "(4, 6, 3)|(3, 4, 0)|(1, 2, 3)|5");
+    assert_eq!(common::text(&doc, "r"), "(1, 2, 3)|＿|＿");
+    common::type_into(&mut doc, "n", "(5,6)");
+    assert_eq!(common::text(&doc, "r"), "(1, 2, 3)|(4, 5)|2");
+}
+
+/// A point, a vector or a circle made from a math that is a triple, written
+/// so or a value's, has its coordinates, and writes them back (#2989).
+#[test]
+fn a_point_a_vector_or_a_circle_of_a_triple_has_its_coordinates() {
+    let mut doc = load(
+        r#"<math name="m">(1,2,3)</math><mathInput name="i" prefill="(1,2,3)"><label>i</label></mathInput>
+        <math name="k">$i</math>
+        <graph decorative><point name="P" extend="$m"/><vector name="v">$m</vector>
+        <vector name="w" displacement="$m"/><vector name="u" extend="$m"/><circle name="c" center="$m"/>
+        <vector name="x">$k</vector><vector name="y" displacement="$k"/><point name="Q" extend="$k"/></graph>
+        <mathInput name="b" bindValueTo="$v.x"><label>b</label></mathInput>
+        <p name="p">$P|$v|$w|$u|$c.center</p><p name="q">$x|$y|$Q</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code == "cells-dropped-coordinate"),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 3)|(1, 2, 3)|(1, 2, 3)|(1, 2, 3)|(1, 2)"
+    );
+    assert_eq!(common::text(&doc, "q"), "(1, 2, 3)|(1, 2, 3)|(1, 2, 3)");
+    common::set(&mut doc, "b", "value", 8.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(8, 2, 3)|(8, 2, 3)|(8, 2, 3)|(8, 2, 3)|(8, 2)"
+    );
+    common::type_into(&mut doc, "i", "(5,6)");
+    assert_eq!(common::text(&doc, "q"), "(5, 6)|(5, 6)|(5, 6)");
+}
+
+/// A copy of a math as a point or a vector holds the coordinates it had, two
+/// or three, and is moved on its own (COPIES-1.5, #2989).
+#[test]
+fn a_copy_of_a_math_as_a_point_or_a_vector_holds_its_coordinates() {
+    let ml = r#"<math name="m">(1,2,3)</math><math name="t">(1,2)</math>
+        <mathInput name="i" prefill="(1,2,3)"><label>i</label></mathInput><math name="k">$i</math>
+        <graph decorative><point name="A" copy="$m"/><point name="B" copy="$t"/><point name="C" copy="$k"/>
+        <vector name="D" copy="$m"/><vector name="E" copy="$t"/><point name="F" copy="$t" x="9"/>
+        <point name="G" copy="$i"/><point name="H" copy="$m" z="7"/></graph>
+        <p name="p">$A|$B|$C|$D|$E|$F|$G|$H</p><p name="q">$m|$t|$k</p>"#;
+    let mut doc = load(ml).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let made = "(1, 2, 3)|(1, 2)|(1, 2, 3)|(1, 2, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    assert_eq!(common::text(&doc, "p"), made);
+    common::type_into(&mut doc, "i", "(5,6)");
+    assert_eq!(common::text(&doc, "p"), made);
+    common::move_point(&mut doc, "C", 8.0, 9.0);
+    common::move_points(&mut doc, "D", &[("headX", "headY")], &[(4.0, 4.0)]);
+    let moved = "(1, 2, 3)|(1, 2)|(8, 9, 3)|(4, 4, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    assert_eq!(common::text(&doc, "p"), moved);
+    assert_eq!(common::text(&doc, "q"), "(1, 2, 3)|(1, 2)|(5, 6)");
+    let saved = doc.save_state();
+    let mut doc = load(ml).unwrap();
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&doc, "p"), moved);
+}
+
+/// A math of a repeat's value, as a point, a vector or a circle's center:
+/// the value has no node, which the load read (a panic).
+#[test]
+fn a_point_of_a_math_of_a_repeats_value_loads() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="v" name="r"><math name="m">($v,2,3)</math><graph decorative>
+        <point name="A" extend="$m"/><point name="B" copy="$m"/><vector name="V">$m</vector>
+        <circle name="c" center="$m"/></graph></repeat>
+        <p name="p">$r[2].A|$r[2].B|$r[2].V|$r[2].c.center</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(2, 2, 3)|(2, 2, 3)|(2, 2, 3)|(2, 2)"
+    );
+}
+
+/// So has a shape or a vector of a repeat's iteration, named whole or by
+/// the point in it (#2989).
+#[test]
+fn a_shape_or_a_vector_of_an_iterations_point_has_its_third_coordinate() {
+    let doc = load(
+        r#"<graph decorative><repeat name="r" for="1 2" valueName="i"><point name="P">($i,2,3)</point></repeat>
+        <polygon name="g" vertices="$r[1] $r[2].P (0,0,0)"/>
+        <vector name="u" head="$r[2]"/><vector name="v" tail="$r[1].P" head="(4,4,4)"/></graph>
+        <p name="p">$g.vertices|$u|$v</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 3), (2, 2, 3), (0, 0, 0)|(2, 2, 3)|(3, 2, 1)"
+    );
+}
+
+/// A vector between two vertices writes them, and a copy of a vertex is a
+/// point of its own (COPIES-1.5).
+#[test]
+fn a_vector_between_two_vertices_writes_them() {
+    let mut doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2) (4,6) (7,8)"/>
+        <vector name="v" tail="$s.vertices[1]" head="$s.vertices[2]"/>
+        <point name="C" copy="$s.vertices[2]"/></graph>
+        <mathInput name="b" bindValueTo="$v.head.x"><label>b</label></mathInput>
+        <p name="p">$v|$s.vertices|$C</p>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(8, 4)|(1, 2), (9, 6), (7, 8)|(4, 6)"
+    );
+}
+
+/// Coordinates written in a copy of a point's prop are the copy's
+/// (COPIES-1.5), one beside the others it copied too.
+#[test]
+fn coordinates_written_in_a_copy_of_a_prop_replace_its() {
+    let doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2) (4,6) (7,8)"/>
+        <point name="A" copy="$s.vertices[2]">(7,8)</point>
+        <point name="B" copy="$s.vertices[2]" x="9">(7,8)</point>
+        <point name="C" copy="$s.vertices[2]"><label>L</label></point></graph>
+        <p name="p">$A|$B|$C</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(7, 8)|(9, 8)|(4, 6)");
+    let mut doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2,3) (4,6,3) (7,8,9)"/>
+        <polygon name="w" vertices="(1,2) (4,6) (7,8)"/>
+        <point name="A" copy="$s.vertices[2]" x="9"/><point name="B" copy="$w.vertices[2]" y="9"/>
+        <point name="C" copy="$w.vertices[2]" z="9"/></graph>
+        <mathInput name="b" bindValueTo="$w.vertices[2].x"><label>b</label></mathInput>
+        <mathInput name="d" bindValueTo="$B.x"><label>d</label></mathInput>
+        <p name="p">$A|$B|$C|$w.vertices[2]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    common::set(&mut doc, "b", "value", 5.0);
+    common::set(&mut doc, "d", "value", 3.0);
+    assert_eq!(common::text(&doc, "p"), "(9, 6, 3)|(3, 9)|(4, 6, 9)|(5, 6)");
+}

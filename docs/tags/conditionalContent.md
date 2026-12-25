@@ -96,14 +96,14 @@ expectedFailures:
         reason: "a case's name is an unknown reference, so its conditionSatisfied is an error"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
-            - 'after the load: unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+            - 'after the load: unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
+            - 'after the load: unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
             - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-w0104 at "$c1.conditionSatisfied"'
-            - 'after step 2 (typeMath): unexpected error doenet-w0104 at "$c2.conditionSatisfied"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
+            - 'after step 2 (typeMath): unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
 ```
 
 ### conditionalContent.case-copy: a case copied into another conditional is a case of it
