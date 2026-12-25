@@ -3620,7 +3620,13 @@ impl<'c> Builder<'c> {
                         // A text is the number it writes (LISTS-2.5), not
                         // its place in the table.
                         let text = self.slot(comp, numeric.index());
-                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
+                        self.op_source(
+                            OpSpec::Sym(SymKind::TextAsNumber {
+                                nan: false,
+                                latex: false,
+                            }),
+                            &[text],
+                        )
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }

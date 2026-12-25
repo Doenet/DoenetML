@@ -263,18 +263,6 @@ expectedFailures:
             - "after the load: s shows"
             - 'after the load: unexpected error doenet-e0076 at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
             - 'after the load: unexpected error doenet-e0076 at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
-    cells:
-        ref: "#4389, #4405"
-        reason: "the vector is split at its comma in a list, and the text beside a point is refused in a sort or a shuffle"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after the load: r shows"
-            - "after the load: s shows"
-            - 'after the load: unexpected error cells-bad-math at "<list><point>(3,4)</point> ⟨1,2⟩</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> (1,2)</sort>"'
-            - 'after the load: unexpected error cells-unsupported at "<sort><point>(3,4)</point> ⟨1,2⟩</sort>"'
-            - 'after the load: unexpected error cells-unsupported at "<shuffle><point>(3,4)</point> ⟨3,4⟩</shuffle>"'
 ```
 
 ### point.attributes: `coords`, `xs`, `x`, `y` and `z` give its coordinates as attributes

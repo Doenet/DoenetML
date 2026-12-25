@@ -894,10 +894,11 @@ impl Reader<'_> {
         if self.settled().extend_as_content.contains(&(t, e))
             && let Some(a) = self.dast.attr(node, "extend")
         {
-            let kids = self.dast.attr_children(a);
+            // Then what is written in it (REFERENCES-1.9).
+            let kids = [self.dast.attr_children(a), self.dast.children(node)].concat();
             let tag = self.dast.str(node);
             record.children =
-                self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
+                self.parse_children(ar, t, scope, &kids, &planned_as.def().children, tag)?;
         }
         if let Some(a) = given {
             record.children = self.given_children(ar, t, given_scope, a, planned_as)?;

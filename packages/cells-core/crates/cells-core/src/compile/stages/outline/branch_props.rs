@@ -298,6 +298,7 @@ impl Outlining<'_> {
         for name in single {
             for cid in (0..self.settled.choices.len()).map(ChoiceId::from_index) {
                 self.make_ordered_list(cid, name);
+                self.make_named_value(cid, name);
             }
         }
         let refused = self.refused_refs();
@@ -351,7 +352,7 @@ impl Outlining<'_> {
         for ((cid, name), made) in ordered {
             // Points of lists of different lengths aren't read alike yet.
             let item = self.rd().iface_collection(cid, &[made.list]);
-            if item.is_some_and(|item| !super::lists::is_drawn(item)) {
+            if made.value || item.is_some_and(|item| !super::lists::is_drawn(item)) {
                 self.settled.ordered_lists.insert((cid, name), made);
             }
         }
@@ -384,9 +385,19 @@ impl Outlining<'_> {
                 return;
             };
             let (rt, r, by) = rd.named_through_groups(b, x);
-            let el = &self.outlined(rt).elems[r.index()];
-            let ty = el.component_type;
-            if !crate::components::values::list::is_list(ty) && !ty.reads_literals_as_math() {
+            // The list, or the ones a choice that a group names shows one of.
+            let shown = match by {
+                Some(_) => rd.one_shown_each(rt, r),
+                None => None,
+            };
+            let shown = shown.unwrap_or_else(|| vec![(rt, r)]);
+            let types = (shown.iter())
+                .map(|&(t, x)| self.outlined(t).elems[x.index()].component_type)
+                .collect::<Vec<_>>();
+            let Some(&ty) = types.first() else { return };
+            if types.iter().any(|&ty| {
+                !crate::components::values::list::is_list(ty) && !ty.reads_literals_as_math()
+            }) {
                 return;
             }
             // By a name that means the same in the branch.
@@ -420,6 +431,87 @@ impl Outlining<'_> {
             OrderedList {
                 list,
                 of_sorts: ordered,
+                value: false,
+            },
+        );
+    }
+
+    /// Make in each branch of choice `cid` the value `name` names there,
+    /// where in some it is a group of a reference to one (`<group
+    /// name="x">$m</group>`) and in the others one: every reference reads
+    /// those, a group of one component standing for it (LISTS-2.4).
+    fn make_named_value(&mut self, cid: ChoiceId, name: StrId) {
+        let d = self.dast;
+        let Some(id) = self.settled.names.id_of(d, name) else {
+            return;
+        };
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let (mut of, mut named) = (None, Vec::new());
+        for &b in &branches {
+            let NameHit::One(x) = self.rd().iface_hit(b, &[id]) else {
+                return;
+            };
+            let (rt, r, by) = self.rd().named_through_groups(b, x);
+            let el = &self.outlined(rt).elems[r.index()];
+            // A group of the value itself stands for it already.
+            let r = self.rd().stood_for(rt, r);
+            let ty = self.outlined(rt).elems[r.index()].component_type;
+            if crate::components::PropType::Is(ty).value_kind().is_none()
+                || ty.entry_row().is_some()
+                || crate::components::values::list::is_list(ty)
+                || ty.is_input()
+                || !matches!(el.body, Body::Plain)
+            {
+                return;
+            }
+            // How far up from the branch it is.
+            let (mut hops, mut at) = (0, b);
+            while at != rt {
+                let Some((up, _)) = self.outlined(at).parent else {
+                    return;
+                };
+                (hops, at) = (hops + 1, up);
+            }
+            named.push((hops, r, ty));
+            if by.is_none() {
+                continue;
+            }
+            // One with settings of its own (`hide`) is shown as it is.
+            let group = self.outlined(b).elems[x.index()].node;
+            if group == NodeId::NONE || d.attrs(group).count() > 1 {
+                return;
+            }
+            of = of.or_else(|| {
+                (d.children(group).iter().copied()).find(|&n| d.kind(n) == NodeKind::Macro)
+            });
+        }
+        let Some(m) = of else { return };
+        let types: Vec<ComponentType> = named.iter().map(|n| n.2).collect();
+        let Some(joined) = crate::components::types::join(&types) else {
+            return;
+        };
+        let given: Vec<Given> = (named.into_iter())
+            .map(|(hops, r, ty)| {
+                let p = self.ar.push_ref(RefPlan {
+                    then: None,
+                    hops,
+                    steps: vec![Step::Elem(r)],
+                    prop: None,
+                    entries: Vec::new(),
+                    display: RefDisplay::Written,
+                    node: m,
+                });
+                Given::Is(p, ty)
+            })
+            .collect();
+        let list = self.made_name(format!("..={}", d.strings.get(name).trim()));
+        self.make_in_branches(&branches, &given, joined, list, m);
+        self.settled.ordered_lists.insert(
+            (cid, id),
+            OrderedList {
+                list,
+                of_sorts: true,
+                value: true,
             },
         );
     }

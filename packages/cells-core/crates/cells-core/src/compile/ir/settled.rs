@@ -125,6 +125,9 @@ pub(in crate::compile) struct OrderedList {
     /// Whether a branch names a sort or a shuffle, so that only the lists
     /// are of one type.
     pub(in crate::compile) of_sorts: bool,
+    /// Whether each is one value, not a list: a group of a reference to one
+    /// beside one.
+    pub(in crate::compile) value: bool,
 }
 
 /// What an index after a name every case of a conditional declares reads

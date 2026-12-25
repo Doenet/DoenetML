@@ -1403,7 +1403,10 @@ impl<'a> Planning<'a> {
         // One list by an index (`$c[$i]`), each the same type as another.
         let target = self.rd.static_target(&self.ar, t, fp);
         let by_index = target.is_none();
-        let (rt, re) = target.or_else(|| self.lists_by_index(t, fp).first().copied())?;
+        let (rt, re) = target
+            .or_else(|| self.lists_by_index(t, fp).first().copied())
+            .or_else(|| self.points_by_index(t, fp))
+            .or_else(|| self.lists_declared(fp)?.first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
@@ -1632,7 +1635,7 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            let mut own = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                 values: repeat_values(),
@@ -1640,6 +1643,15 @@ impl<'a> Planning<'a> {
                 hide,
             }
             .into_vec();
+            if by_index && table.is_none() {
+                // One iteration, a blank, while the index names none
+                // (LISTS-2.5).
+                let at = prop::repeat_for::Props::PORTS.count.index();
+                let one = Source::computed_k(OpSpec::BlankTo, Port::table(own.len()), 1.0);
+                let held = std::mem::replace(&mut own[at], one);
+                own.push(held);
+            }
+            self.tables[t.index()].plans[e.index()].props = own;
             self.tables[sub.index()].plans[0].props = props;
             return Some(());
         }
@@ -1949,7 +1961,13 @@ impl<'a> Planning<'a> {
                 Vec::new(),
             ),
             (EntryKind::Number, EntryKind::Text) => (
-                Source::op(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), whole()),
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: false,
+                        latex: false,
+                    }),
+                    whole(),
+                ),
                 Vec::new(),
             ),
             (EntryKind::Math, EntryKind::Text) => (math_cell(self), Vec::new()),
