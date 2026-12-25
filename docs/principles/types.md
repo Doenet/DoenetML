@@ -228,6 +228,11 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
+    cells:
+        ref: "#4592"
+        reason: "a missing point is (＿, ＿), of choices written out too"
+        fails:
+            - "after the load: shows"
 ```
 
 ```yaml case
