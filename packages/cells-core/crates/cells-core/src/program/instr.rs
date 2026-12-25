@@ -2989,7 +2989,7 @@ mod arity {
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
                     SymKind::Applied => 152,
-                    SymKind::Unapplied => 153,
+                    SymKind::Unapplied => 154,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
