@@ -7221,3 +7221,27 @@ fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
     doc.act(o, "removeRow", &[]);
     assert_eq!(drawn(&doc)[2], *written);
 }
+
+/// An `<integer>` is shown rounded by its display settings, as a
+/// `<number>` is (#3507).
+#[test]
+fn an_integer_is_shown_rounded_as_a_number_is() {
+    let doc = load(
+        r#"<p><integer displayDigits="2">12345</integer><integer displayDecimals="-2">12345</integer><integer padZeros displayDecimals="1">3.6</integer><integer>12345</integer><integer>$zz</integer></p>"#,
+    )
+    .unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    let mut shown: Vec<(u32, String)> = root
+        .elements
+        .iter()
+        .filter_map(|(id, e)| match e {
+            FlatDastElement::Element { name, data, .. } if name == "integer" => {
+                Some((*id, data.props["text"].as_str().unwrap().to_string()))
+            }
+            _ => None,
+        })
+        .collect();
+    shown.sort_unstable();
+    let shown: Vec<&str> = shown.iter().map(|(_, t)| &t[..]).collect();
+    assert_eq!(shown, ["12000", "12300", "4.0", "12345", "＿"]);
+}

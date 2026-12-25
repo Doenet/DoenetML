@@ -462,18 +462,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         (
             "integer",
             with(|r, c| {
-                let decimals = r.doc.attr_through(c, "displayDecimals");
-                let text = match prop_cell(r.doc, c, "value") {
-                    None => format_number_decimals(f64::NAN, decimals),
-                    Some(cell) => {
-                        if r.missing_cell(cell) {
-                            BLANK.into()
-                        } else {
-                            format_number_decimals(r.cell(cell), decimals)
-                        }
-                    }
-                };
-                let mut out = props([("text", text.into())]);
+                let mut out = props([("text", number_text(r, c).into())]);
                 insert_text_style(r, c, &mut out);
                 out
             }),
