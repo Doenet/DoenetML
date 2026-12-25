@@ -184,14 +184,10 @@ expectedFailures:
         fails:
             - "after the load: shows"
     cells:
-        ref: "#3163"
-        reason: "an input extend through an index is refused"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays; the case expects it to go"
         fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<mathInput extend=\"$r[$i].mi\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<mathInput extend=\"$r[$i].mi\"/>"'
 ```
 
 ```yaml case
