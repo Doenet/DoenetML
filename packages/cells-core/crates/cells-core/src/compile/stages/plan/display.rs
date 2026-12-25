@@ -280,7 +280,20 @@ impl Planning<'_> {
         if node == NodeId::NONE {
             return Ok(());
         }
-        self.plan_flags_by_index(t, e);
+        if let Some(whole) = self.extends_by_index(t, e) {
+            let holds = crate::components::HOLD_PROPS;
+            for name in (holds.into_iter()).chain(["hide", "styleNumber", "unordered"]) {
+                let pi = component_type.prop_index(name);
+                if d.attr_peek(node, name).is_none()
+                    && let Some(pi) = pi
+                    && (self.tables[t.index()].plans[e.index()].props.get(pi))
+                        .is_some_and(is_absent)
+                    && let Some(source) = self.list_flag(t, whole.clone(), name)
+                {
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                }
+            }
+        }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
         // A list over a value that is another such list again (`<list
@@ -811,40 +824,25 @@ impl Planning<'_> {
         Some(Source::reference(self.ar.push_ref(whole)))
     }
 
-    /// The `hide` and the flags that hold it of a list made from one an index names
-    /// (`<list extend="$r[$i].l"/>`), which it doesn't write: that one's
-    /// (REFERENCES-1.5).
-    fn plan_flags_by_index(&mut self, t: TemplateId, e: ElemId) {
+    /// The list that the one of element `e` extends by an index only the run
+    /// knows (`<list extend="$r[$i].l"/>`), whose attributes it takes where it
+    /// writes none (REFERENCES-1.5).
+    fn extends_by_index(&mut self, t: TemplateId, e: ElemId) -> Option<RefPlan> {
         let row = self.rd.own_row(t, e);
         let (node, scope, ty) = (row.node, row.name_scope, row.component_type);
-        if !holds_values(ty) && !ty.lists_points()
-            || node == NodeId::NONE
+        if node == NodeId::NONE
+            || !holds_values(ty) && !ty.lists_points()
             || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend)
         {
-            return;
+            return None;
         }
-        let Some(whole) = self.whole_of(t, scope, node) else {
-            return;
-        };
+        let whole = self.whole_of(t, scope, node)?;
         // The one list, not the iteration that holds it. What stands for
         // those the cases of a conditional declare holds theirs.
-        let by_index = |s: &Step| matches!(s, Step::Iter(_) | Step::Item(..));
-        if !whole.steps.iter().any(by_index)
-            || matches!(whole.steps.last(), Some(Step::Iter(_) | Step::Iface(..)))
-        {
-            return;
-        }
-        let holds = crate::components::HOLD_PROPS.into_iter().enumerate();
-        let flags = holds.map(|(k, name)| (name, ty.hold_prop(k)));
-        for (name, pi) in flags.chain([("hide", ty.prop_index("hide"))]) {
-            if self.rd.dast.attr_peek(node, name).is_none()
-                && let Some(pi) = pi
-                && (self.tables[t.index()].plans[e.index()].props.get(pi)).is_some_and(is_absent)
-                && let Some(source) = self.list_flag(t, whole.clone(), name)
-            {
-                self.tables[t.index()].plans[e.index()].props[pi] = source;
-            }
-        }
+        let by_index = |s: &Step| matches!(s, Step::Iter(ix) | Step::Item(_, ix) if ix.constant_value().is_none());
+        (whole.steps.iter().any(by_index)
+            && !matches!(whole.steps.last(), Some(Step::Iter(_) | Step::Iface(..))))
+        .then_some(whole)
     }
 
     /// What element `node` of template `t` is all of, named whole: the plan
