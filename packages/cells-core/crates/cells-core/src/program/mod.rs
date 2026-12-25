@@ -1721,6 +1721,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SplitPiece
         | SymKind::GroupedText
         | SymKind::SplitJoined
+        | SymKind::NounByNumber { .. }
         | SymKind::TextListJoin { .. }
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
@@ -2810,6 +2811,17 @@ fn run_text(
             if let Some(t) = texts {
                 out[0] = t.intern(&items.join(", "));
             }
+        }
+        SymKind::NounByNumber { given } => {
+            let text = texts.as_deref().and_then(|t| {
+                let read = |x: f64| (!x.is_nan()).then(|| t.get(x)).flatten();
+                let number = given.then(|| v(2));
+                Some(text_ops::noun_by_number(read(v(0))?, read(v(1))?, number))
+            });
+            out[0] = match (text, texts) {
+                (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
         }
         SymKind::SplitJoined => {
             let by = text_ops::SplitBy::from_code(v(1));

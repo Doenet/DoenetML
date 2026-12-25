@@ -15,7 +15,7 @@ use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
 use super::rest::short_description;
-use super::values::{format_number_decimals, js_number};
+use super::values::js_number;
 
 /// A literal on/off attribute, through what `c` references, `fallback`
 /// when it is absent.
@@ -946,7 +946,9 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             ),
         ]);
     }
-    let decimals = r.doc.attr_through(c, "displayDecimals");
+    // Rounded by its display settings, as a number is, and the current
+    // core's `latexForRenderer`.
+    let display = r.display(c);
     // Read through a reference, so `$a` shows as its angle does.
     let in_degrees = r
         .doc
@@ -958,17 +960,14 @@ fn angle_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "radiansExpr"
     };
     let measure = match prop_cell(r.doc, c, expr_prop) {
-        Some(cell) if !r.cell(cell).is_nan() => r.doc.math_latex(cell),
+        Some(cell) if !r.cell(cell).is_nan() => r.doc.display_latex(cell, &display),
         _ => {
             let name = if in_degrees { "degrees" } else { "radians" };
             match prop_cell(r.doc, c, name) {
-                None => format_number_decimals(f64::NAN, decimals),
-                Some(cell) => {
-                    if r.missing_cell(cell) {
-                        BLANK.into()
-                    } else {
-                        format_number_decimals(r.cell(cell), decimals)
-                    }
+                Some(cell) if r.missing_cell(cell) => BLANK.into(),
+                cell => {
+                    let value = cell.map_or(f64::NAN, |cell| r.cell(cell));
+                    r.number_shown_latex(value, &display)
                 }
             }
         }

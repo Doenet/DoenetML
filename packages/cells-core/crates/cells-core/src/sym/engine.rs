@@ -3047,6 +3047,13 @@ impl Engine {
         self.fraction_of(n, d)
     }
 
+    /// Whether `h` may be nothing at all: the blank, or one cell's number,
+    /// which may be.
+    pub(crate) fn may_be_nothing(&self, h: Handle) -> bool {
+        let one_cell = || matches!(self.exprs[h.index()], Expr::Sym(_));
+        self.is_the_blank(h) || (self.leaves.contains_key(&h) && one_cell())
+    }
+
     /// Whether `h` is the blank expression, and nothing else.
     pub fn is_the_blank(&self, h: Handle) -> bool {
         matches!(self.exprs[h.index()], Expr::Blank)
@@ -3843,6 +3850,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             Ok([x]) => Expr::Prime(Box::new(x)),
             Err(_) => Expr::Blank,
         },
+        Shape::Subscript => match <[Expr; 2]>::try_from(xs) {
+            Ok([x, sub]) => Expr::Index(Box::new(x), Box::new(sub)),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -4284,6 +4295,7 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         // A prime of what it follows, which a math shows as written
         // (`$f'`, #4790).
         Expr::Prime(x) => Tree::Shape(Shape::Prime, vec![to_tree(x)?]),
+        Expr::Index(x, sub) => Tree::Shape(Shape::Subscript, vec![to_tree(x)?, to_tree(sub)?]),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

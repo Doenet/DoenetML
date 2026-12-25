@@ -9,8 +9,10 @@
 //! `basedOnNumber` is 1; or a number (`2`, `0.5`, `one thousand`) and then
 //! the noun, made plural unless the number is 1, or, with
 //! `basedOnNumber`, unless that is. `pluralForm` is the plural instead of
-//! the rules'. Other text, or text that is not literal, is refused: which
-//! word of it is a noun needs the model. A single word is always taken to
+//! the rules'. A reference may stand for the number (`$n mouse`): the text is
+//! then made, and its noun chosen, as the document runs
+//! ([`SymKind::NounByNumber`]). Other text is refused: which word of it is a
+//! noun needs the model. A single word is always taken to
 //! be a noun, where the model leaves a word that is none (`only`) as it is.
 //!
 //! The two forms are given text values; `value` chooses between them by
@@ -20,7 +22,8 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::VecOp;
+use crate::program::text_ops::{noun_in, number_of, word_ranges};
+use crate::program::{SymKind, VecOp};
 
 component! {
     /// `<pluralize>`: `value` is the string id of its text with its noun
@@ -67,7 +70,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ if children.element.is_some() => return Err(not_literal()),
         ChildValue::Blank => String::new(),
         ChildValue::Text { text, .. } => text,
-        ChildValue::Reference(_) | ChildValue::Math => return Err(not_literal()),
+        ChildValue::Math => return by_reference(ctx),
+        ChildValue::Reference(_) => return Err(not_literal()),
     };
     let phrase = Phrase::of(&text)?;
     let plural = match (&phrase, &attrs.pluralForm) {
@@ -108,8 +112,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     Ok(wiring)
 }
 
+/// A reference and then one word, the noun (`$n mouse`): the text a
+/// `<text>` of them has, its noun made plural as the document runs.
+fn by_reference(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let attrs = Attrs::of(ctx.record());
+    let noun = ctx
+        .text_after_one_reference(&attrs.children)
+        .and_then(|text| match &word_ranges(&text)[..] {
+            [noun] if text.starts_with(char::is_whitespace) => {
+                Some(text[noun_in(&text, noun)].to_string())
+            }
+            _ => None,
+        })
+        .ok_or_else(not_literal)?;
+    let plural = attrs.pluralForm.unwrap_or_else(|| plural_of(&noun));
+    let mut wiring = ElemWiring::of(ComponentType::Pluralize);
+    let text = super::text::text_of_children(ctx, &mut wiring, &attrs.children, None)?;
+    let text = wiring.hidden_wire(text);
+    let plural = wiring.hidden(Source::constant(ctx.intern(&plural).to_value()));
+    let at = Props::PORTS;
+    let given = attrs.basedOnNumber.is_some();
+    let number = match attrs.basedOnNumber {
+        Some(source) => Wire::scalar(source, GivenId::Attr(attr::basedOnNumber, 0)),
+        None => Wire::absent(),
+    };
+    let mut inputs = vec![Arg::Own(text), Arg::Own(plural)];
+    inputs.push(match given {
+        true => Arg::Own(at.basedOnNumber),
+        false => Arg::Const(NO_VALUE),
+    });
+    let kind = SymKind::NounByNumber { given };
+    let (math, math_number) = super::text::math_of_text(ctx, &mut wiring, at.value, attrs.isLatex);
+    wiring.set_planned(Planned {
+        value: Source::op(OpSpec::Sym(kind), inputs).into(),
+        basedOnNumber: number,
+        math,
+        number: math_number,
+    });
+    Ok(wiring)
+}
+
 fn not_literal() -> Error {
-    Error::Unsupported("<pluralize> whose content is not literal text".into())
+    Error::Unsupported(
+        "<pluralize> whose content is not literal text, or a reference and one word".into(),
+    )
 }
 
 /// The shape of a `<pluralize>`'s text: where its noun is, and the number
@@ -126,7 +172,7 @@ impl Phrase {
     /// The phrase `text` is: none when it has no word; an error when it is
     /// neither one word nor a number and a word.
     fn of(text: &str) -> Result<Option<Phrase>> {
-        let words = words(text);
+        let words = word_ranges(text);
         let Some((noun, before)) = words.split_last() else {
             return Ok(None);
         };
@@ -142,7 +188,7 @@ impl Phrase {
             })?)
         };
         Ok(Some(Phrase {
-            noun: noun.clone(),
+            noun: noun_in(text, noun),
             number,
         }))
     }
@@ -155,88 +201,6 @@ impl Phrase {
             &text[self.noun.end..]
         )
     }
-}
-
-/// The byte ranges of the words of `text`, split at whitespace.
-fn words(text: &str) -> Vec<std::ops::Range<usize>> {
-    let mut out = Vec::new();
-    let mut start = None;
-    for (i, ch) in text.char_indices() {
-        match (ch.is_whitespace(), start) {
-            (true, Some(s)) => {
-                out.push(s..i);
-                start = None;
-            }
-            (false, None) => start = Some(i),
-            _ => {}
-        }
-    }
-    if let Some(s) = start {
-        out.push(s..text.len());
-    }
-    out
-}
-
-/// The number the words spell: one numeral (`2`, `-1`, `0.5`, `1,000`) or
-/// English number words (`one thousand`, `twenty-one`); none for anything
-/// else.
-fn number_of(words: &[&str]) -> Option<f64> {
-    if let [word] = words
-        && let Ok(v) = word.replace(',', "").parse::<f64>()
-    {
-        return Some(v);
-    }
-    let (mut total, mut current) = (0.0, 0.0);
-    for word in words.iter().flat_map(|w| w.split('-')) {
-        let word = word.to_lowercase();
-        if word == "and" {
-            continue;
-        }
-        let units = [
-            "zero",
-            "one",
-            "two",
-            "three",
-            "four",
-            "five",
-            "six",
-            "seven",
-            "eight",
-            "nine",
-            "ten",
-            "eleven",
-            "twelve",
-            "thirteen",
-            "fourteen",
-            "fifteen",
-            "sixteen",
-            "seventeen",
-            "eighteen",
-            "nineteen",
-        ];
-        let tens = [
-            "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety",
-        ];
-        let scales = [
-            ("thousand", 1e3),
-            ("million", 1e6),
-            ("billion", 1e9),
-            ("trillion", 1e12),
-        ];
-        if let Some(k) = units.iter().position(|&u| u == word) {
-            current += k as f64;
-        } else if let Some(k) = tens.iter().position(|&t| t == word) {
-            current += 10.0 * (k as f64 + 2.0);
-        } else if word == "hundred" {
-            current = current.max(1.0) * 100.0;
-        } else if let Some(&(_, scale)) = scales.iter().find(|(s, _)| *s == word) {
-            total += current.max(1.0) * scale;
-            current = 0.0;
-        } else {
-            return None;
-        }
-    }
-    Some(total + current)
 }
 
 /// Nouns whose plural no rule gives, lowercase.
@@ -482,6 +446,8 @@ mod tests {
         assert_eq!(n("0.5"), Some(0.5));
         assert_eq!(n("1,000"), Some(1000.0));
         assert_eq!(n("green"), None);
+        assert_eq!(n("1/2"), Some(0.5));
+        assert_eq!(n("NaN"), None);
         assert_eq!(n("one big"), None);
     }
 
@@ -492,6 +458,8 @@ mod tests {
         assert_eq!(p.with_noun("two dog", "dogs"), "two dogs");
         assert_eq!(Phrase::of("dog").unwrap().unwrap().number, None);
         assert_eq!(Phrase::of("  ").unwrap(), None);
+        let p = Phrase::of("two (dog).").unwrap().unwrap();
+        assert_eq!(p.with_noun("two (dog).", "dogs"), "two (dogs).");
         assert!(Phrase::of("big dog").is_err());
     }
 }
