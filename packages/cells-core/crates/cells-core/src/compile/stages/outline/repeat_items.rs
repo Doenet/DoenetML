@@ -221,6 +221,17 @@ impl Outlining<'_> {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
             };
+            // A list of points by an index (`$r[$i]`), or a shape's so
+            // (`$r[$i].P.vertices`): a point each.
+            if rd.names_points_by_index(&self.ar, t, p) {
+                crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                let it = &mut self.outlined_mut(sub).elems[0];
+                it.component_type = Role::ListPoint.ty();
+                it.planned_as = it.component_type;
+                self.index_beside_item(sub);
+                self.ar.forget_walks();
+                continue;
+            }
             // One list by an index, an iteration's or a gathered one
             // (`$r[2]`): each of its entries, as beside others.
             let plan = &self.ar.refs[p.index()];
@@ -229,7 +240,9 @@ impl Outlining<'_> {
                 && plan.steps.iter().any(|s| {
                     matches!(
                         s,
-                        Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                        Step::Iter(_)
+                            | Step::Item(crate::components::Collection::Gathered, _)
+                            | Step::Iface(..)
                     )
                 });
             let listed = (by_index.then(|| rd.ref_target_type(&self.ar, t, p).ok().flatten()))
@@ -425,14 +438,17 @@ impl Outlining<'_> {
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
             // core makes one; a boolean or a text where the type says so
-            // (its `correctVertices`).
+            // (its `correctVertices`). A slider's `items` too, a number or
+            // a text each.
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
-                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => list
-                            .sequences
-                            .get(k)
-                            .is_some_and(|name| list.sequence_lives.iter().any(|(s, _)| s == name)),
+                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => {
+                            ty.item_values()
+                                || list.sequences.get(k).is_some_and(|name| {
+                                    list.sequence_lives.iter().any(|(s, _)| s == name)
+                                })
+                        }
                         _ => false,
                     }
                 }
@@ -508,6 +524,7 @@ impl Outlining<'_> {
                         match crate::components::PropType::Is(e).value_kind() {
                             Some(ValueKind::Boolean) => EntryKind::Boolean,
                             Some(ValueKind::Text) => EntryKind::Text,
+                            _ if ty.item_values() => EntryKind::Number,
                             _ => EntryKind::Math,
                         }
                     }

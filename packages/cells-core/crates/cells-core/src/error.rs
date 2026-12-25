@@ -238,7 +238,8 @@ pub enum Error {
     /// in the next compile, which what stands for them follows (ADR 0143);
     /// the error itself where one can't have one.
     #[error(
-        "unsupported: lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
+        "unsupported: lists of different lengths{} in the branches, read whole or by index: name each case's list, or give them the same number of items",
+        if name.is_empty() { String::new() } else { format!(" named '{name}'") }
     )]
     BranchListsDiffer {
         /// The name.

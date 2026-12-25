@@ -191,6 +191,23 @@ fn has_unit(e: &Expr) -> bool {
     }
 }
 
+/// Whether `text`, read as math, is a constant whose value is a complex
+/// number, not a real one (`1+i`, `sqrt(-4)`).
+pub(crate) fn is_complex_constant(text: &str) -> bool {
+    // A plain decimal, the common case, without the parser.
+    let plain = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+' | b' ');
+    // Nor is long text read, which may be too deep to (`tests/math_depth.rs`).
+    if text.len() > 256 || text.bytes().all(plain) {
+        return false;
+    }
+    let mut engine = Engine::new();
+    let Ok(h) = engine.parse(text) else {
+        return false;
+    };
+    evaluate_to_constant(&engine.exprs[h.index()])
+        .is_some_and(|z| z.re.is_finite() && z.im.is_finite() && real(Some(z)).is_nan())
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -207,11 +224,75 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
             return evaluate_to_constant(&me::substitute(&plain, &dollar));
         }
     }
+    if let Some(snapped) = snapped(e, &HashMap::new()) {
+        return evaluate_to_constant(&snapped);
+    }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
     } else {
         me::evaluate_to_constant(e)
     }
+}
+
+/// Whether `e` applies `floor` or `ceil`.
+fn rounds(e: &Expr) -> bool {
+    match e {
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Apply(f, xs) => is_floor_or_ceil(f) || xs.iter().any(rounds),
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(rounds),
+        Expr::Div(a, b) | Expr::Pow(a, b) => rounds(a) || rounds(b),
+        Expr::Neg(x) => rounds(x),
+        _ => e.children().into_iter().any(rounds),
+    }
+}
+
+fn is_floor_or_ceil(f: &Expr) -> bool {
+    matches!(f, Expr::Sym(s) if *s == me::Sym::new("floor") || *s == me::Sym::new("ceil"))
+}
+
+/// `e` with each `floor` and `ceil` of a value within roundoff of a whole
+/// number as that number (`floor(0.29*100)` is 29), as
+/// [`crate::program::snap_to_integer`] takes one (math.functions, #4736),
+/// the symbols of `at` at their values. None where there is no such one.
+fn snapped(e: &Expr, at: &HashMap<String, f64>) -> Option<Expr> {
+    fn snap(e: &mut Expr, at: &HashMap<String, f64>) -> bool {
+        // Every one is walked, the inner ones first.
+        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| snap(x, at) | any);
+        match e {
+            Expr::Apply(f, xs) => {
+                let any = all(xs);
+                if let [x] = xs.as_slice()
+                    && is_floor_or_ceil(f)
+                {
+                    let v = real(me::evaluate_fast_f64(x, at));
+                    let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
+                    if !whole.is_nan() && whole != v {
+                        *e = number(whole);
+                        return true;
+                    }
+                }
+                any
+            }
+            Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
+                all(xs)
+            }
+            Expr::Relation { operands, .. } => all(operands),
+            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => snap(a, at) | snap(b, at),
+            Expr::Neg(x) | Expr::Not(x) => snap(x, at),
+            _ => false,
+        }
+    }
+    if !rounds(e) {
+        return None;
+    }
+    let mut out = e.clone();
+    snap(&mut out, at).then_some(out)
 }
 
 /// What [`Engine::instantiate`] puts for [`crate::program::WHOLE`], until
@@ -658,6 +739,18 @@ impl Engine {
         }
         let e = self.convert_text(text)?;
         Ok(self.push(e))
+    }
+
+    /// The number LaTeX `latex` writes, for a number made from a `<latex>`;
+    /// the missing value where it is none.
+    pub fn number_of_latex(&mut self, latex: &str) -> f64 {
+        let h = self.math_of_latex(latex);
+        let x = real(evaluate_to_constant(&self.exprs[h.index()]));
+        if x.is_nan() {
+            crate::program::MISSING
+        } else {
+            x
+        }
     }
 
     /// The number `text` is, read as math reads text (VALUES-2.8:
@@ -1818,6 +1911,21 @@ impl Engine {
         rows_of(e).is_some() || Self::entries_of(e).is_some()
     }
 
+    /// Whether the value `h` holds has coordinates (`.x`): a tuple's or a
+    /// vector's entries (LISTS-1.3).
+    pub fn has_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind::{AltVector, Tuple, Vector};
+        matches!(
+            self.exprs[h.index()],
+            Expr::Seq(Tuple | Vector | AltVector, _)
+        )
+    }
+
+    /// Whether `h` holds a matrix, read by its rows.
+    pub fn is_a_matrix(&self, h: Handle) -> bool {
+        rows_of(&self.exprs[h.index()]).is_some()
+    }
+
     /// Whether `h` may be a point's coordinates: not an array, a set or an
     /// interval, which only `( )` and `⟨ ⟩` make (LISTS-2.9).
     pub fn is_coordinates(&self, h: Handle) -> bool {
@@ -2153,7 +2261,8 @@ impl Engine {
         if matches!(op, Reduction::Gcd | Reduction::Lcm) || op == Reduction::Mod && n == 2 {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
-            if xs.iter().all(is_number) && !v.is_nan() {
+            // Of a number that isn't whole a gcd is no number.
+            if xs.iter().all(is_number) && (!v.is_nan() || op != Reduction::Mod) {
                 return self.num(v);
             }
         }
@@ -2361,7 +2470,8 @@ impl Engine {
 
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
-        let e = me::simplify(&self.exprs[h.index()]);
+        let e = &self.exprs[h.index()];
+        let e = me::simplify(snapped(e, &HashMap::new()).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -2384,7 +2494,8 @@ impl Engine {
             }
         }
         let e = &self.exprs[h.index()];
-        let e = if expand { me::expand(e) } else { e.clone() };
+        let e = snapped(e, &HashMap::new()).unwrap_or_else(|| e.clone());
+        let e = if expand { me::expand(&e) } else { e };
         let e = me::simplify_with(&e, &set);
         self.push(e)
     }
@@ -2513,7 +2624,10 @@ impl Engine {
             if has_blank(e) {
                 f64::NAN
             } else {
-                real(me::evaluate_fast_f64(e, &b))
+                real(me::evaluate_fast_f64(
+                    snapped(e, &b).as_ref().unwrap_or(e),
+                    &b,
+                ))
             }
         };
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
@@ -3206,6 +3320,8 @@ impl Engine {
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
+                let snapped = snapped(e, &b);
+                let e = snapped.as_ref().unwrap_or(e);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
                 or_f64(v[0], &self.exprs[h.index()], var)

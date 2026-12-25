@@ -154,6 +154,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let given = wiring.hidden_wire(given);
     let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![given]));
+    let rounded = match attrs.numVertices.as_ref().or(attrs.numSides.as_ref()) {
+        None => rounded,
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            if v.round() > MAX_VERTICES as f64 {
+                super::past_most(ctx, MAX_VERTICES);
+            }
+            rounded
+        }
+        Some(_) => {
+            super::places(ctx, MAX_VERTICES, MAX_VERTICES);
+            super::count_read(ctx, &mut wiring, rounded, MAX_VERTICES, MAX_VERTICES)
+        }
+    };
     let lo = wiring.hidden(Source::constant(0.0));
     let hi = wiring.hidden(Source::constant(MAX_VERTICES as f64));
     let num_vertices = Wire::computed(OpSpec::Vec(VecOp::Clamp), vec![rounded, lo, hi]);

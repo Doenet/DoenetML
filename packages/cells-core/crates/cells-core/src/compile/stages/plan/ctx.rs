@@ -4161,11 +4161,30 @@ impl<'a> PlanCtx<'_, 'a> {
             }),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
+                // How a text there is read; a value of another type has none.
+                self.read_text_as_written(*p);
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
                 self.p.ar.sym_text.insert(id, SymText::Leaf(*p));
                 Some(id)
             }
         }
+    }
+
+    /// Reads text `p`, an entry of this list or an operand, by the
+    /// element's own `splitSymbols` and `functionSymbols`, as one written
+    /// there is (VALUES-2.7, #4049): the operator that reads it.
+    pub(crate) fn read_text_as_written(&mut self, p: RefId) -> crate::program::SymKind {
+        use crate::program::SymKind;
+        let Some(opts) = self.list_read_opts().filter(|o| !o.is_default()) else {
+            return SymKind::TextAsMath;
+        };
+        let mut read = self.p.ar.text_read(self.p.rd.dast, &opts);
+        if read.is_plain() {
+            return SymKind::TextAsMath;
+        }
+        read.latex = (self.p.ar.text_reads.get(&p)).is_some_and(|r| r.latex);
+        self.p.ar.text_reads.insert(p, read);
+        SymKind::TextAsMathIn(read)
     }
 
     /// What an entry of a list reads, as far as the records tell (a
@@ -5148,16 +5167,19 @@ impl<'a> PlanCtx<'_, 'a> {
     ///
     /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     pub(crate) fn live_cap(&self) -> usize {
-        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
-        self.p
-            .host
-            .live_needs
-            .items
+        self.live_cap_from(crate::components::operators::sort::MAX_LIVE_ITEMS)
+    }
+
+    /// [`live_cap`](Self::live_cap) for one that reads `least` where the
+    /// load finds no more.
+    pub(crate) fn live_cap_from(&self, least: usize) -> usize {
+        use crate::components::operators::sort::MAX_READ_ITEMS;
+        (self.p.host.live_needs.items)
             .get(&self.node())
-            .map_or(MAX_LIVE_ITEMS, |&n| {
+            .map_or(least, |&n| {
                 usize::try_from(n)
                     .unwrap_or(usize::MAX)
-                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+                    .clamp(least, MAX_READ_ITEMS)
             })
     }
 
@@ -5726,7 +5748,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A reference to how many points the list of points `p` names whole
     /// has, by the prop that says (`$pg.numVertices`).
     pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
-        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let ty = match r.prop {
+            Some(rp) => rp.of,
+            None => self.ref_elem_type(p)?,
+        };
         let r = &self.p.ar.refs[p.index()];
         let whole = match r.prop {
             None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
@@ -5735,7 +5761,10 @@ impl<'a> PlanCtx<'_, 'a> {
         if !whole || !r.entries.is_empty() || !ty.lists_points() {
             return None;
         }
-        self.ref_prop(p, ty.list_len_prop()?)
+        let sel = ty.resolve_prop(ty.list_len_prop()?)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a combined prop read as a list of its
@@ -6161,7 +6190,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if node == NodeId::NONE {
             return None;
         }
-        let source = self.ref_shown(p);
+        let source = self.ref_written(p);
         let message = what.message(&source);
         let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),
@@ -6720,7 +6749,11 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 _ => None,
             };
-            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+            // A split counts its pieces by another name.
+            let Some(p) = counts.and_then(|k| {
+                self.child_prop(k, "numItems")
+                    .or_else(|| self.child_prop(k, "numComponents"))
+            }) else {
                 n += 1;
                 continue;
             };

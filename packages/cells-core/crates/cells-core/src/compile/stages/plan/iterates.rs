@@ -422,10 +422,12 @@ impl<'a> Planning<'a> {
         }
         // Its formula, a free symbol of which the iterates hold too.
         let node = self.rd.referent_row(ft, fe).node;
-        let vars = match self.referenced_variables(node) {
+        // Whether how many there are only a value says too (a list input).
+        let mut open = false;
+        let mut vars = match self.referenced_variables(ft, fe, node)? {
             // Which symbol each is, only a value says: an evaluation binds it.
-            Some(vars) => {
-                plain = false;
+            Some((vars, live)) => {
+                (plain, open) = (false, live);
                 vars
             }
             None => self.function_variables(node),
@@ -437,6 +439,11 @@ impl<'a> Planning<'a> {
             Some(entries) if entries.len() > 1 => entries,
             _ => vec![toks],
         };
+        // Only as many as the formula has entries can be iterated: with
+        // another number an evaluation is a blank.
+        if open {
+            vars.extend((vars.len()..parts.len()).map(nameless));
+        }
         // An iterate of a linear function is a linear one of the first.
         let mut linear = true;
         let mut sizes = Vec::with_capacity(parts.len());
@@ -915,24 +922,44 @@ impl<'a> Planning<'a> {
     }
 
     /// The variables of `<function>` node `fnode` when references give some
-    /// of them (`variables="$x $y"`, #4404): each reference one, by a name
-    /// no formula writes. None when all are written.
-    fn referenced_variables(&self, fnode: NodeId) -> Option<Vec<String>> {
+    /// of them (`variables="$x $y"`, `variables="$vars"`, #4404), read from
+    /// template `t` in `scope`: each reference one, or as many as the list
+    /// it names has, by names no formula writes; and whether one names a
+    /// list whose length only the run knows. None when all are written.
+    fn referenced_variables(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        fnode: NodeId,
+    ) -> Result<Option<(Vec<String>, bool)>> {
         let d = self.rd.dast;
-        let pieces = d.attr_children(d.attr_peek(fnode, "variables")?);
+        let Some(a) = d.attr_peek(fnode, "variables") else {
+            return Ok(None);
+        };
+        let pieces = d.attr_children(a);
         if !pieces.iter().any(|&c| d.kind(c) != NodeKind::Text) {
-            return None;
+            return Ok(None);
         }
         let mut vars = Vec::new();
+        let mut open = false;
         for &c in pieces {
             if d.kind(c) == NodeKind::Text {
                 let names = d.str(c).split(|c: char| c.is_whitespace() || c == ',');
                 vars.extend(names.filter(|v| !v.is_empty()).map(str::to_string));
-            } else {
-                vars.push(format!("$ {}", vars.len()));
+                continue;
             }
+            let mut n = 1;
+            if d.kind(c) == NodeKind::Macro {
+                let p = self.rd.plan_ref(&mut self.ar, t, scope, c)?;
+                if let Some(entries) = self.static_entries(t, p) {
+                    n = entries;
+                } else if self.rd.names_a_list_value(&self.ar, t, p) {
+                    (n, open) = (0, true);
+                }
+            }
+            vars.extend((vars.len()..vars.len() + n).map(nameless));
         }
-        Some(vars)
+        Ok(Some((vars, open)))
     }
 
     /// `<repeat for="$fi.iterates">`: `count` aliases the number of
@@ -1111,9 +1138,21 @@ impl<'a> Planning<'a> {
         // So is each coordinate of a point (`$P.xs`, #2989).
         let coordinates = self.rd.names_parts(&self.ar, fp)
             && (self.static_entries(t, fp).is_some() || self.indexed_dims(t, fp).is_some());
+        // So is each of a named sequence of as many values as are written
+        // (a slider's `items`).
+        let (rp, whole) = {
+            let plan = &self.ar.refs[fp.index()];
+            (plan.prop, plan.entries.is_empty())
+        };
+        let sequence = whole
+            && rp.is_some_and(|rp| {
+                rp.of.item_values() && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            })
+            && self.static_entries(t, fp).is_some();
         if one_value
             || indexed_list
             || coordinates
+            || sequence
             || self.rd.record_responses(&self.ar, t, fp).is_some()
         {
             self.rd.dast.attr(el, "type");
@@ -1366,7 +1405,10 @@ impl<'a> Planning<'a> {
         // One list by an index (`$c[$i]`), each the same type as another.
         let target = self.rd.static_target(&self.ar, t, fp);
         let by_index = target.is_none();
-        let (rt, re) = target.or_else(|| self.lists_by_index(t, fp).first().copied())?;
+        let (rt, re) = target
+            .or_else(|| self.lists_by_index(t, fp).first().copied())
+            .or_else(|| self.points_by_index(t, fp))
+            .or_else(|| self.lists_declared(fp)?.first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
@@ -1595,7 +1637,7 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            let mut own = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                 values: repeat_values(),
@@ -1603,6 +1645,15 @@ impl<'a> Planning<'a> {
                 hide,
             }
             .into_vec();
+            if by_index && table.is_none() {
+                // One iteration, a blank, while the index names none
+                // (LISTS-2.5).
+                let at = prop::repeat_for::Props::PORTS.count.index();
+                let one = Source::computed_k(OpSpec::BlankTo, Port::table(own.len()), 1.0);
+                let held = std::mem::replace(&mut own[at], one);
+                own.push(held);
+            }
+            self.tables[t.index()].plans[e.index()].props = own;
             self.tables[sub.index()].plans[0].props = props;
             return Some(());
         }
@@ -1912,7 +1963,13 @@ impl<'a> Planning<'a> {
                 Vec::new(),
             ),
             (EntryKind::Number, EntryKind::Text) => (
-                Source::op(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), whole()),
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: false,
+                        latex: false,
+                    }),
+                    whole(),
+                ),
                 Vec::new(),
             ),
             (EntryKind::Math, EntryKind::Text) => (math_cell(self), Vec::new()),
@@ -2221,4 +2278,10 @@ impl<'a> Planning<'a> {
 enum EntriesOf {
     Handle,
     List(Option<crate::components::EntryKind>),
+}
+
+/// A name for the `k`-th variable of a function, given by a reference,
+/// which no formula writes.
+fn nameless(k: usize) -> String {
+    format!("$ {k}")
 }

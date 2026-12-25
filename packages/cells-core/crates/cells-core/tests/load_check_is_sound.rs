@@ -586,13 +586,13 @@ const CONSTRUCTS: &[(&str, &str)] = &[
 const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
         <selectFromSequence name="a" from="1" to="1000" numToSelect="2"/>
         <selectFromSequence name="a2" extend="$a" displayWithCommas="false" hide/>
-        <selectFromSequence name="a3" extend="$a" from="1"/>
+        <selectFromSequence name="a3" copy="$a" from="1"/>
         <selectFromSequence name="s" from="1" to="1000"/>
         <selectFromSequence name="s2" extend="$s" hide/>
-        <selectFromSequence name="s3" extend="$s" to="1000"/>
+        <selectFromSequence name="s3" copy="$s" to="1000"/>
         <selectRandomNumbers name="b" numToSelect="3"/>
         <selectRandomNumbers name="b2" extend="$b" displayWithCommas="false"/>
-        <selectRandomNumbers name="b3" extend="$b" to="1"/>
+        <selectRandomNumbers name="b3" copy="$b" to="1"/>
         <samplePrimeNumbers name="p" numSamples="2" to="1000"/>
         <samplePrimeNumbers name="p2" extend="$p" displayWithCommas="false"/>
         <shuffle name="h">1 2 3 4 5 6 7 8 9 10</shuffle>
@@ -610,7 +610,7 @@ const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
 
 /// Every copy in [`SHARED_DRAWS`] that gives no parameter of its own
 /// draws what its referent drew, at every seed, though it gives other
-/// attributes (ADR 0059); one that gives a parameter draws its own.
+/// attributes (ADR 0059); a copy that gives a parameter draws its own.
 #[test]
 fn a_copy_draws_what_its_referent_drew() {
     let json = dast_json(SHARED_DRAWS);

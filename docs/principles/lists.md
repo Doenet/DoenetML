@@ -1555,12 +1555,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$M.x"'
-    cells:
-        ref: "#3241"
-        reason: "`$M.x` is the first row, with no error, and the row is the tuple `(1, 2)`, not a vector, so it equals the open interval: true|true"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$M.x"'
 ```
 
 ```yaml case
@@ -5375,12 +5369,9 @@ expectedFailures:
             - 'after the load: no warning at "$k3"'
     cells:
         ref: "#3826, #3539"
-        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts, and a list or a math compared with true gives no warning"
+        reason: "a repeat of type text over a math with an item in error shows a box where the blank converts"
         fails:
             - "after the load: d2 shows"
-            - 'after the load: no warning at "$k1"'
-            - 'after the load: no warning at "$k2"'
-            - 'after the load: no warning at "$k3"'
 ```
 
 
@@ -6293,13 +6284,6 @@ expect:
     shows: "32 | 32 | 32 | 44 | 32 | 44 | ＿ | 32"
     diagnostics:
         - { level: warning, marks: $g, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3847, #3822, #4534"
-        reason: "a collect, a repeat, a select of several and a group given to a function are refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-banned at "$$f($sel)": not allowed: ''$sel'' needs an '
 ```
 
 ```yaml case
@@ -6505,16 +6489,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
         - { level: warning, marks: "$r2[1]", quotes: ["$r2[1]"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534"
-        reason: "an iteration of several given to a function is an error that the math can't be parsed, not a blank with a warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
-            - 'after the load: no warning at "$r2[1]" quoting ["$r2[1]"]'
-            - 'after the load: unexpected error cells-bad-math at "$$f($r2[1])"'
-            - 'after the load: unexpected error cells-bad-math at "<evaluate function=\"$f\" input=\"$r2[1]\"/>"'
 ```
 
 ```yaml case
@@ -10328,14 +10302,6 @@ steps:
       name: pz
       value: true
       expect: { shows: "[4] [true] 9.123, 10.02, 10.12|2.00, 3.00, 7.00|5, 9.123, 10.02, 10.12|8, 9.5, 10|3, 1, 2|10.02 10.02|2.000|10.02|9.123, 10.02, 10.12" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a sort by a property of a list operator's results keeps their order"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case
@@ -10791,8 +10757,8 @@ expect:
         - { level: warning, marks: '<mathList><math hide>1</math></mathList>', code: doenet-w0267 }
 expectedFailures:
     cells:
-        ref: "#4378"
-        reason: "a group of several in a list is an error"
+        ref: "#4822"
+        reason: "a group of several in a typed list is an error, as LISTS-2.11 says, where the case expects its entries"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'

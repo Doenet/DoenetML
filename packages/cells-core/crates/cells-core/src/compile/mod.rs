@@ -76,7 +76,7 @@ pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
-pub(crate) use stages::plan::constant_math;
+pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -609,6 +609,46 @@ fn name_what_copies_are_of(dast: &Dast, errors: &mut [Diagnostic]) {
     }
 }
 
+/// The `<answer>`s of `plans` that stand as an error for what the author
+/// wrote (each error at or inside it a `doenet-` one), which are no scored
+/// items; one this core alone refuses (`cells-`) is, and earns nothing, so
+/// that the lost question shows (#4818).
+fn unscored_answers<'d, I: Iterator<Item = &'d Diagnostic>>(
+    dast: &Dast,
+    plans: &Plans,
+    errors: &dyn Fn() -> I,
+) -> HashSet<NodeId> {
+    let refused = plans
+        .templates
+        .iter()
+        .flat_map(|t| t.view().rows())
+        .filter(|el| el.component_type.plays(Role::Refused))
+        .map(|el| el.node)
+        .filter(|&n| !n.is_none() && dast.str(n) == "answer");
+    refused
+        .filter(|&answer| {
+            let mut inside: HashSet<NodeId> = HashSet::default();
+            let mut next = vec![answer];
+            while let Some(n) = next.pop() {
+                if inside.insert(n) {
+                    next.extend(dast.children(n));
+                    next.extend(dast.attrs(n).flat_map(|a| dast.attr_children(a)));
+                }
+            }
+            let mut authors = false;
+            for d in errors() {
+                if d.kind == Kind::Error && d.node.is_some_and(|n| inside.contains(&n)) {
+                    if !d.code.starts_with("doenet-") {
+                        return false;
+                    }
+                    authors = true;
+                }
+            }
+            authors
+        })
+        .collect()
+}
+
 /// The compile's loop: plan `dast`, boxing every element that fails where
 /// it fails; then run `check` on the plan. An element `check` fails on, or
 /// a failure no element could carry, is boxed and the plan made again;
@@ -799,6 +839,8 @@ fn plan_and_check<T>(
                     cycle_boxed.contains(&n) || !(boxed.contains(&n) || refused.contains(&n))
                 })
         });
+        let refused = unscored_answers(dast, &plans, &|| errors.iter().chain(&boxed_here));
+        plans.unscored.extend(refused);
         match check(dast, &mut plans) {
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
@@ -979,8 +1021,9 @@ impl Compiler {
             extra_strings,
             warnings,
             list_answers,
+            unscored,
             for_answers,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             style_zero,
@@ -1004,6 +1047,7 @@ impl Compiler {
                     checked: Checked::default(),
                 })
                 .collect(),
+            unscored: unscored.into_iter().collect(),
             refs,
             gathered_counts,
             arena,
@@ -1012,7 +1056,7 @@ impl Compiler {
             entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))
@@ -1221,9 +1265,6 @@ fn derived_names() -> &'static [&'static str] {
             // And what an input shows as it is typed, which one bound to a
             // number makes math where a reference reads it.
             .chain(std::iter::once("immediateValue"))
-            // And a line's equation, held as written where a reference reads
-            // it, and so may write it (#4102).
-            .chain(std::iter::once("equation"))
             .collect();
         names.order();
         names.dedup();
