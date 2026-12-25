@@ -156,6 +156,18 @@ impl Document {
                 {
                     chain.push(of);
                 }
+                // An item of another type written in the list (a `<math>` in
+                // a list of numbers), whose value a made row holds: what is
+                // written on it, before the list's (#4277).
+                let written: Vec<CompIdx> = rows
+                    .iter()
+                    .filter_map(|&row| {
+                        self.entry_source(row).filter(|&item| {
+                            self.parent(item) == self.parent(row) && !chain.contains(&item)
+                        })
+                    })
+                    .collect();
+                chain.extend_from_slice(&written);
                 from_each(Some(list), &mut chain);
                 // A list or a sequence that is an item of a list: what is
                 // written on it, nearer the value, then on that list.
@@ -170,7 +182,7 @@ impl Document {
                 if let Some(source) = rows
                     .iter()
                     .find_map(|&row| self.entry_source(row))
-                    .filter(|source| !chain.contains(source))
+                    .filter(|source| written.contains(source) || !chain.contains(source))
                 {
                     chain.extend(self.settings_chain(source, reads));
                 }
