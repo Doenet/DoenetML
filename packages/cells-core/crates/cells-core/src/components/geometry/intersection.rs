@@ -188,7 +188,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return Ok(none(author_hide));
     }
     let mut wiring = ElemWiring::with_list(ComponentType::Intersection, cap);
-    let author_hide = wiring.hidden_wire(author_hide);
+    // A condition (`hide="not $b"`) hides its points too.
+    let author_hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => ctx.condition(&nodes, &mut wiring)?,
+        None => wiring.hidden_wire(author_hide),
+    };
     let args = ca.into_iter().chain(cb).map(|s| wiring.hidden(s)).collect();
     let out = wiring.hidden_vector(op, args);
     let count = out[2 * cap];

@@ -856,19 +856,6 @@ fn entry_wire(
     intervals: bool,
     entry: ListEntry,
 ) -> Wire {
-    // A point's or a vector's coordinate, by its prop (`$P.xs`'s entry).
-    let coordinate = match entry {
-        ListEntry::Ref(p) if ctx.ref_prop_name(p).is_some() => ctx
-            .ref_of_elem(p)
-            .and_then(|whole| ctx.reference_type(whole).ok().flatten())
-            .is_some_and(|ty| {
-                matches!(
-                    ty.text_kind(),
-                    Some(crate::components::TextKind::Coords(..))
-                )
-            }),
-        _ => false,
-    };
     // A math the build lowers to numbers: as written, its number what a
     // write through the list lands on, or a symbolic number (ADR 0139,
     // amended). A template of it would leave the math no writer (#3610).
@@ -880,13 +867,12 @@ fn entry_wire(
     }
     {
         match entry {
-            // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
+            // A number (a `<number>`, a point's coordinate, #2989): its
             // number as math, which a write of a number through the list
             // lands on; a symbol it takes none of (a number is no math).
             ListEntry::Ref(p)
                 if kind == EntryKind::Math
-                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number)
-                    && coordinate =>
+                    && ctx.entry_kind(&entry) == Some(crate::compile::api::ValueKind::Number) =>
             {
                 Source::op(
                     OpSpec::Sym(SymKind::NumberAsMath {

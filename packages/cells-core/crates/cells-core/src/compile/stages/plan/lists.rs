@@ -2586,6 +2586,19 @@ impl<'a> Planning<'a> {
         .and_then(|k| usize::try_from(k).ok())
         .filter(|&k| k > 0);
         let Some(k) = place else {
+            // A component's value shows as the component does, by its type's
+            // own digits where it writes none (a math input's ten).
+            if plan.entries.is_empty()
+                && plan.prop.is_some_and(|rp| rp.name() == "value")
+                && let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, owner)
+                && ty.prop_index("displayDigits").is_some()
+                && let Some(shown) = super::ctx::shown_text(ty)
+            {
+                let mut text = plan;
+                text.prop = Some(shown);
+                text.display = RefDisplay::Prop(Box::new(text.display), "text");
+                return Some(ShownBy::Text(self.ar.push_ref(text)));
+            }
             return self.settings_written(t, owner).map(ShownBy::Settings);
         };
         let (rt, x) = self.rd.static_target(&self.ar, t, owner)?;
