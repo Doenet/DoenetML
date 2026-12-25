@@ -233,6 +233,11 @@ pub(in crate::compile) struct Arenas {
     /// cycle, how many walks began before the loop's first. The walk around
     /// it fails by it, and reports nothing of its own (DIAGNOSTICS-2.4).
     pub(in crate::compile) failed_within: Option<(String, usize)>,
+    /// The answers whose one response's type is being read, outermost
+    /// first: one reached again reads its own response (`<answer
+    /// name="a"><award><when>$a</when></award></answer>`, or two that read
+    /// each other), which has no type.
+    typing_responses: std::cell::RefCell<Vec<(TemplateId, ElemId)>>,
 }
 
 /// Where a diagnostic about `node` is reported: nowhere in the document for
@@ -398,7 +403,13 @@ impl<'a> SourceReader<'a> {
     ) -> Option<ComponentType> {
         use crate::components::ResponseKind;
         if let Some((_, r)) = self.one_value_response(t, e) {
-            return super::types::recorded_type(self.value_response_kind(ar, t, r)?);
+            if ar.typing_responses.borrow().contains(&(t, e)) {
+                return None;
+            }
+            ar.typing_responses.borrow_mut().push((t, e));
+            let kind = self.value_response_kind(ar, t, r);
+            ar.typing_responses.borrow_mut().pop();
+            return super::types::recorded_type(kind?);
         }
         match self.one_outside_input(t, e)?.0 {
             ResponseKind::Math(_) => Some(Role::MathValue.ty()),

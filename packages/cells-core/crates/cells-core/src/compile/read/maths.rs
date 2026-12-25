@@ -1770,6 +1770,17 @@ impl SourceReader<'_> {
         let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
             return None;
         };
+        if self.choice(cid).num_to_select.is_none() {
+            let r = *self.settled.pick_repeats.get(&(t, x))?;
+            let mut q = RefPlan::made(
+                0,
+                vec![Step::Elem(r)],
+                None,
+                RefDisplay::Spelled("<select>".into()),
+            );
+            q.node = n;
+            return Some(vec![ar.push_ref(q)]);
+        }
         let k = self.choice(cid).num_to_select.filter(|&k| k > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;
@@ -1863,7 +1874,7 @@ impl SourceReader<'_> {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
-        self.picks_of(ar, p, cid)
+        self.picks_of(ar, t, p, cid)
     }
 
     /// The picks of the select that reference `p` of template `t` names, one
@@ -1887,13 +1898,57 @@ impl SourceReader<'_> {
         if self.choice(cid).reactive || self.options_hold_text(cid) {
             return None;
         }
-        self.picks_of(ar, p, cid)
+        self.picks_of(ar, t, p, cid)
+    }
+
+    /// The first pick of select `cid`, which `p` names whole, when only the
+    /// check knows how many it picks and each option holds one list: picks
+    /// that can't be items of a list, whose error is at the first
+    /// (LISTS-2.11).
+    pub(in crate::compile) fn first_listed_pick(
+        &self,
+        ar: &mut Arenas,
+        p: RefId,
+        cid: ChoiceId,
+    ) -> Option<RefId> {
+        let types = self.option_types(cid);
+        let lists = |ty: &Option<ComponentType>| {
+            ty.is_some_and(|ty| ty.entry_row().is_some() || ty.lists_items())
+        };
+        if self.choice(cid).num_to_select.is_some() || !types.iter().all(lists) {
+            return None;
+        }
+        let mut q = ar.refs[p.index()].clone();
+        q.steps.push(Step::Item(
+            crate::components::Collection::Picks,
+            IndexPlan::constant(1),
+        ));
+        Some(ar.push_ref(q))
     }
 
     /// A reference to each pick of select `cid`, which `p` names whole, when
     /// it picks a literal number of options, more than one, each holding one
-    /// component.
-    fn picks_of(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<Vec<RefId>> {
+    /// component. Of a count only the check knows, one reference, to the
+    /// repeat over its picks.
+    fn picks_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        cid: ChoiceId,
+    ) -> Option<Vec<RefId>> {
+        // As many as only the check knows: the repeat over them (#4531).
+        if self.choice(cid).num_to_select.is_none() {
+            let plan = &ar.refs[p.index()];
+            let &Step::Elem(x) = plan.steps.last()? else {
+                return None;
+            };
+            let at = (self.template_up(t, plan.hops), x);
+            let r = *self.settled.pick_repeats.get(&at)?;
+            let mut q = plan.clone();
+            *q.steps.last_mut()? = Step::Elem(r);
+            return Some(vec![ar.push_ref(q)]);
+        }
         let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;

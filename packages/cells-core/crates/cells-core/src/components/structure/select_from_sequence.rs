@@ -169,7 +169,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let kind = SeqKind::of(attrs.r#type.as_deref());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n, false)?;
+    let (n, live) = picks(
+        ctx,
+        "numToSelect",
+        n,
+        false,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
     if live.is_some() && (!written.is_empty() || kind != SeqKind::Number) {
         return Err(Error::Unsupported(
@@ -725,7 +731,12 @@ fn one_pick(
 /// How many numbers its record draws (`numToSelect`): a reference to it
 /// among a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+    draw_count(
+        "numToSelect",
+        Attrs::of(record).numToSelect,
+        super::select_random_numbers::DRAWS_AT_ONCE,
+    )
+    .ok()
 }
 
 #[cfg(test)]

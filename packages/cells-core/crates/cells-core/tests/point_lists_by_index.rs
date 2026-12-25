@@ -260,3 +260,48 @@ fn it_is_unordered_and_styled_as_the_one_named() {
         "1, 2|true 2|1, 2|true 2|true true"
     );
 }
+
+/// A sort of points whose number a value gives orders as many as there are,
+/// a blank one before what is past the end, and a list or a count of that
+/// sort has each of them.
+#[test]
+fn a_sort_of_a_live_number_of_points_has_each() {
+    let got = shows(
+        r#"<setup><mathInput name="w"/><conditionalContent name="cc"><case condition="$n=1"><list type="point" name="x">($w,2) (4,1)</list></case><case condition="$n=2"><list type="point" name="x">(3,9)</list></case><else><list type="point" name="x">(3,4) (5,0) (1,2)</list></else></conditionalContent><point name="A">(2,3)</point><sort name="s">$cc.x</sort><shuffle name="h">$cc.x</shuffle></setup>$s|<list>$s</list>|<count>$s</count>|<sort sortByComponent="2">$cc.x</sort>|<sort>$cc.x $A</sort>|<sortIndices>$cc.x</sortIndices>|<list extend="$s"/>|<sort sortByComponent="2">$s $A</sort>|<count>$h</count>"#,
+        &["1", "2", "3"],
+    );
+    let s = "(4, 1), (＿, 2)";
+    let up = "(4, 1), (＿, 2), (2, 3)";
+    let with = "(2, 3), (4, 1), (＿, 2)";
+    assert_eq!(got[0], [s, s, "2", s, with, "2, 1", s, up, "2"]);
+    let s = "(3, 9)";
+    let both = "(2, 3), (3, 9)";
+    assert_eq!(got[1], [s, s, "1", s, both, "1", s, both, "1"]);
+    let s = "(1, 2), (3, 4), (5, 0)";
+    assert_eq!(
+        got[2],
+        [
+            s,
+            s,
+            "3",
+            "(5, 0), (1, 2), (3, 4)",
+            "(1, 2), (2, 3), (3, 4), (5, 0)",
+            "3, 1, 2",
+            s,
+            "(5, 0), (1, 2), (2, 3), (3, 4)",
+            "3"
+        ]
+    );
+}
+
+/// So has one of as many points whichever the index names, or of a shape's.
+#[test]
+fn a_list_of_a_sort_has_each_of_its_points() {
+    let got = shows(
+        r#"<setup><sort name="s">$c[$n]</sort><sort name="u">$r[$n].P.vertices</sort><sort name="v">$r[1].P.vertices</sort></setup><list>$s</list>|<count>$s</count>|<list>$u</list>|<list>$v</list>"#,
+        &["2"],
+    );
+    let v = "(0, 1), (1, 0), (5, 0)";
+    let u = "(0, 1), (2, 0), (5, 0)";
+    assert_eq!(got[0], ["(0, 2), (2, 2), (3, 4)", "3", u, v]);
+}

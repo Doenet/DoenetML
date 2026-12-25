@@ -197,10 +197,15 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     let Some(p) = bound else {
         return false;
     };
-    // A list of one, as a select of one is, is that one value.
-    if ctx.entry_kind(&ListEntry::Ref(p)) != Some(ValueKind::List)
-        || ctx.static_entries(p) == Some(1)
-    {
+    // A list of one, as a select of one is, is that one value; a property
+    // of several (`$f.maxima`) is a list whatever its count.
+    let several = ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::List)
+        && ctx.static_entries(p) != Some(1);
+    let points = ctx
+        .ref_prop_name(p)
+        .is_some_and(|name| crate::components::types::POINTS_AS_MATH.contains(&&*name))
+        && ctx.list_as_one_value(p).is_some();
+    if !several && !points {
         return false;
     }
     let source = ctx.ref_shown(p);

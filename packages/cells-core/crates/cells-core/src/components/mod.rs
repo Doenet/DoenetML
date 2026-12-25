@@ -2449,6 +2449,12 @@ impl ComponentType {
         ComponentType::AddedChildren
     }
 
+    /// The type of the repeat over the picks of a select whose count only the
+    /// check knows, which a list of them reads (#4531).
+    pub fn repeat_over_picks() -> ComponentType {
+        ComponentType::RepeatFor
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -3431,7 +3437,7 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 280;
+        const PLAN_CTX_METHODS: usize = 281;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
