@@ -335,12 +335,11 @@ impl<'a> SourceReader<'a> {
         if self.names_live_math(ar, t, p) || self.live_vertex(ar, t, p, depth + 1).is_some() {
             return true;
         }
-        if let Some((rt, e)) = self.whole_coords(ar, t, p) {
-            if self.follows_dims(ar, rt, e, depth + 1)
-                || self.is_item_of_a_value(ar, rt, e, depth + 1)
-            {
-                return true;
-            }
+        if let Some((rt, e)) = self.whole_coords(ar, t, p)
+            && (self.follows_dims(ar, rt, e, depth + 1)
+                || self.is_item_of_a_value(ar, rt, e, depth + 1))
+        {
+            return true;
         }
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
