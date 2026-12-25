@@ -790,8 +790,10 @@ impl<'a> Planning<'a> {
         of.node = NodeId::NONE;
         let of = self.ar.push_ref(of);
         let item = &mut self.tables[sub.index()].plans[0];
-        item.settings_entry = Some(q);
-        item.settings_from = Some(of);
+        item.settings = Some(Box::new(SettingsOf {
+            from: of,
+            entry: Some(q),
+        }));
     }
 
     /// A reference to the cell of the index outlining made beside a
@@ -1220,7 +1222,8 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
-            self.tables[sub.index()].plans[0].settings_from = settings_from;
+            self.tables[sub.index()].plans[0].settings =
+                settings_from.map(|from| Box::new(SettingsOf { from, entry: None }));
         }
         Some(())
     }
