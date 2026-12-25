@@ -1788,8 +1788,8 @@ steps:
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
 expectedFailures:
     cells:
-        ref: "#4531, #4681"
-        reason: "an evaluation inside a math given a select is refused, and an entry of another count typed into a list holding a one-pick select snaps back, not passed to the list its pick is"
+        ref: "#4681"
+        reason: "an evaluation inside a math given a select is refused"
         fails:
             - 'after the load: shows'
             - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
@@ -1840,14 +1840,6 @@ steps:
     - { do: typeMath, name: iso, value: "5, 6, 7", expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
     - { do: reload, expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
     - { do: typeMath, name: iso, value: "1", expect: { shows: "1 [1] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4531"
-        reason: "an entry of another count typed into a list holding a one-pick select snaps back, not passed to the list its pick is"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (reload): shows"
-            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
