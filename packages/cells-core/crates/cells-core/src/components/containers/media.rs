@@ -130,6 +130,7 @@ pub(crate) fn layout_following(
             let equals = OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
                 exact: true,
+                blanks: true,
             });
             let mut pick = constant(wiring, 0.0);
             for (k, &key) in keys.iter().enumerate() {
