@@ -76,3 +76,98 @@ fn a_cobwebs_length_with_numpoints_from_an_input_is_refused() {
         doc.diagnostics()
     );
 }
+
+/// A cobweb's vertices read as a list are as many as `numPoints` says, a
+/// value; those past it are blank, and where they were when it shows them
+/// again.
+#[test]
+fn vertices_of_a_live_count_are_a_list_of_as_many() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"><label>n</label></mathInput>
+           <graph name="g" decorative><function name="f">x+1</function><circle name="c" radius="2"/><line name="k">y=0</line>
+           <cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/>
+           <intersection name="is">$c $k</intersection></graph>
+           <p name="bare">$cw.vertices</p>
+           <p name="points"><list>$cw.vertices</list></p>
+           <p name="after"><list name="l" type="point">(7,8) $cw.vertices</list>, $l.numItems, $l[2], $l[3].x</p>
+           <p name="maths"><list type="math">$cw.vertices</list></p>
+           <p name="count"><count>$cw.vertices</count>, <count>$l</count></p>
+           <p name="past">$cw.vertices[3].x</p>
+           <p name="meet"><list>$is</list>, $is[2].x</p>"#,
+    )
+    .unwrap();
+    let text = |doc: &cells_core::Document, p: &str| {
+        doc.rendered_text(doc.resolve_path(p).unwrap())
+            .replace(' ', "")
+    };
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    for p in ["bare", "points", "maths"] {
+        assert_eq!(text(&doc, p), "(1,0),(0,0)", "{p}");
+    }
+    assert_eq!(text(&doc, "after"), "(7,8),(1,0),(0,0),3,(1,0),0");
+    assert_eq!(text(&doc, "count"), "2,3");
+    assert_eq!(text(&doc, "past"), "＿");
+    assert_eq!(text(&doc, "meet"), "(2,0),(-2,0),-2");
+    set(&mut doc, "n", "value", 3.0);
+    for p in ["bare", "points", "maths"] {
+        assert_eq!(text(&doc, p), "(1,0),(0,0),(0,0)", "{p}");
+    }
+    assert_eq!(text(&doc, "count"), "3,4");
+    assert_eq!(text(&doc, "past"), "0");
+}
+
+/// Where points are as many as the source says, a list of a live count is
+/// refused, not read as its first; of a count written, its points.
+#[test]
+fn vertices_of_a_live_count_are_no_polylines_vertices() {
+    let src = |n: &str| {
+        format!(
+            r#"<number name="n">2</number><graph decorative><function name="f">x+1</function>
+               <cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="{n}"/>
+               <polyline name="pl" vertices="$cw.vertices"/></graph><p name="p">$pl.numVertices</p>"#
+        )
+    };
+    let doc = load(&src("$n")).unwrap();
+    assert_eq!(doc.diagnostics()[0].code, "cells-unsupported");
+    let doc = load(&src("2")).unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2");
+}
+
+/// `correctVertices` is a flag for each vertex graded, as many as a count
+/// a value gives leaves: shown, repeated over, indexed, and the operands
+/// of a connective, each past them no operand (LISTS-2.5).
+#[test]
+fn the_flags_of_a_live_count_are_the_operands_of_a_connective() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="3"/><graph decorative><function name="f">x/2</function>
+             <cobwebPolyline name="c" function="$f" initialPoint="(1,0)" numPoints="$n"/></graph>
+           <p name="flags">$c.correctVertices|<list>$c.correctVertices</list>|<repeat for="$c.correctVertices" valueName="v">$v</repeat>|$c.correctVertices[2]</p>
+           <p name="iterates"><list>$c.iterateValues</list></p>
+           <p name="ops"><and>$c.correctVertices</and> <or>$c.correctVertices</or> <xor>$c.correctVertices</xor> <iff>$c.correctVertices</iff> <and>true $c.correctVertices</and> <or>$c.correctVertices true</or></p>
+           <sequence name="s" length="$n"/><repeat name="r" for="$s" valueName="v"><boolean>$v &lt; 4</boolean></repeat>
+           <p name="rep"><and>$r</and> <or>$r</or> <xor>$r</xor> <iff>$r</iff></p>"#,
+    )
+    .unwrap();
+    let text =
+        |doc: &cells_core::Document, p: &str| doc.rendered_text(doc.resolve_path(p).unwrap());
+    let ops = "false true true false false true";
+    assert_eq!(
+        text(&doc, "flags"),
+        "false, true|false, true|false, true|true"
+    );
+    assert_eq!(text(&doc, "iterates"), "1, 0");
+    assert_eq!(text(&doc, "ops"), ops);
+    assert_eq!(text(&doc, "rep"), "true true false true");
+    common::type_into(&mut doc, "n", "5");
+    assert_eq!(
+        text(&doc, "flags"),
+        "false, true, true, true|false, true, true, true|false, true, true, true|true"
+    );
+    assert_eq!(text(&doc, "ops"), "false true false false false true");
+    assert_eq!(text(&doc, "rep"), "false true false false");
+    // None graded: what each gives of no operand.
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(text(&doc, "flags"), "|||\u{ff3f}");
+    assert_eq!(text(&doc, "ops"), "true false false true true true");
+    assert_eq!(text(&doc, "rep"), "true true true true");
+}

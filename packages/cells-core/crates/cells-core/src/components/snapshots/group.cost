@@ -4,4 +4,4 @@ asList is displayWithCommas, deprecated: cells 11 · essential 0 · constant 11 
 asList beside displayWithCommas is ignored: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
 a group holding one reference stands for what it names: cells 101 · essential 12 · constant 78 · instrs 11 · components 31
 a group extending an iteration copies it and reads its value and index: cells 54 · essential 0 · constant 41 · instrs 13 · components 15
-a group extending an iteration by an index a reader changes is refused: cells 45 · essential 7 · constant 34 · instrs 4 · components 10
+a group extending an iteration by an index a reader changes follows it: cells 46 · essential 7 · constant 34 · instrs 5 · components 11

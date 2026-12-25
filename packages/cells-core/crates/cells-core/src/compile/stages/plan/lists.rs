@@ -95,6 +95,16 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// How many points reference `p`, planned from template `t`, names when
+    /// it names a list of points whole, as many as the source counts.
+    pub(super) fn static_points(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        match self.splice_within(t, p, &mut Vec::new(), true) {
+            Splice::Entries(n) => Some(n),
+            Splice::Nothing => None,
+            Splice::Value => self.rd.array_items_of_plan(&self.ar, t, p).ok()?,
+        }
+    }
+
     /// An error at reference `p`, planned from template `t`, when it is a
     /// literal index past an end the DoenetML fixes (`$l[5]` of a list of
     /// three), which names nothing in any state (DIAGNOSTICS-2.7).
@@ -1010,6 +1020,16 @@ impl<'a> Planning<'a> {
                                         }
                                     }
                                 }
+                                // A shape's points (`$pg.vertices`), as many
+                                // as its source counts.
+                                Splice::Value
+                                    if points
+                                        && el.component_type.lists_points()
+                                        && let Ok(Some(k)) =
+                                            self.rd.array_items_of_plan(&self.ar, t, *q) =>
+                                {
+                                    k
+                                }
                                 Splice::Value => one(*q, visiting),
                                 Splice::Nothing => 1,
                                 Splice::Entries(k) => k,
@@ -1385,6 +1405,26 @@ impl<'a> Planning<'a> {
             self.group_holds(rt, self.rd.referent_row(rt, x)),
             Some(GroupItem::Several { collection: false })
         )
+    }
+
+    /// How many components the `<group>` of several that reference `p`
+    /// names holds, and the tag of the first; None where
+    /// [`Self::names_group_of_several`] is false.
+    pub(super) fn held_by_group(&self, t: TemplateId, p: RefId) -> Option<(usize, String)> {
+        if !self.names_group_of_several(t, p) {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.rd.template_up(t, plan.hops);
+        let held = self.rd.group_components(rt, x)?;
+        let first = match held[0] {
+            Child::Elem(y) => self.rd.written_tag(rt, *y),
+            _ => "number".to_string(),
+        };
+        Some((held.len(), first))
     }
 
     /// What the `<group>` reference `p`, planned from template `t`, names
@@ -1866,6 +1906,9 @@ impl<'a> Planning<'a> {
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None if self.rd.names_live_points(&self.ar, t, p) => {
+                            return Err(crate::compile::read::live_points());
+                        }
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
                             // A collect's points, where its source counts
@@ -2218,7 +2261,15 @@ impl<'a> Planning<'a> {
         let width = if of_points {
             2
         } else {
-            plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8)
+            plan.prop.map_or(1, |rp| match rp.sel {
+                // A named sequence's entries are its own, one value each or
+                // points, whatever the type's list holds (a cobweb's
+                // `correctVertices`, beside its vertices).
+                PropSel::At(PropAt::Sequence(i)) => {
+                    crate::components::ListShape::new(rp.of, None).sequence_width(i) as u8
+                }
+                _ => rp.of.list_width().max(1) as u8,
+            })
         };
         plan.entries.push(EntryIndex {
             index: IndexPlan::constant(k as i64),

@@ -356,6 +356,20 @@ impl Error {
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
+            Error::IndexSelectsNothing { reference, tag } => {
+                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
+            }
+            Error::SortOfGroup {
+                component,
+                count,
+                first,
+            } => BTreeMap::from([
+                ("component", component.clone()),
+                ("itemKind", "group".to_string()),
+                ("item", "group".to_string()),
+                ("itemCount", count.to_string()),
+                ("firstType", first.clone()),
+            ]),
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             Error::UpdateValueTypeDisagrees {
                 written,
@@ -451,9 +465,12 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
+            IndexSelectsNothing { .. } => "doenet-w0180",
+            SortOfGroup { .. } => "doenet-e0077",
             UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             NoSuchAction { .. } => "cells-no-such-action",

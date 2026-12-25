@@ -4,6 +4,8 @@
 //! its references name, else math (the type declares how:
 //! [`Settle::ListByEntry`]).
 
+use std::collections::BTreeMap;
+
 use super::Outlining;
 use crate::compile::*;
 use crate::components::values::list::Settled;
@@ -145,6 +147,17 @@ impl Outlining<'_> {
                 Ok(s) => {
                     // A collection whose count is a cell among its items:
                     // the capped list of its type (ADR 0129, amended).
+                    // Among points, a list of points of one (a cobweb's
+                    // `vertices`).
+                    if s.ty == Role::PointValues.ty()
+                        && refs[k]
+                            .iter()
+                            .any(|&p| self.rd().names_live_points(&self.ar, t, p))
+                    {
+                        let el = &mut self.outlined_mut(t).elems[e.index()];
+                        el.component_type = Role::CappedPointValues.ty();
+                        el.planned_as = el.component_type;
+                    }
                     if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
                         // A module's attribute too (ADR 0117, amended): a
                         // copy of the module may give it as many entries as
@@ -399,22 +412,28 @@ impl Outlining<'_> {
             text.push_str(d.str(c));
         }
         match list::hint(&text) {
-            Some(Hint::Words(w)) => self.ar.warn(
-                node,
-                "doenet-i0062",
-                &format!(
-                    "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
-                ),
-            ),
-            Some(Hint::Tuples(p)) if self.under_graph(t, e) => self.ar.warn(
-                node,
-                "doenet-i0063",
-                &format!(
-                    "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
-                ),
-            ),
-            _ => return,
-        };
+            Some(Hint::Words(w)) => {
+                self.ar.warn_with(
+                    node,
+                    "doenet-i0062",
+                    &format!(
+                        "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
+                    ),
+                    BTreeMap::from([("piece", w.to_string())]),
+                );
+            }
+            Some(Hint::Tuples(p)) if self.under_graph(t, e) => {
+                self.ar.warn_with(
+                    node,
+                    "doenet-i0063",
+                    &format!(
+                        "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
+                    ),
+                    BTreeMap::from([("piece", p.to_string())]),
+                );
+            }
+            _ => {}
+        }
     }
 
     /// The diagnostic that the brackets in `<list>` `e` of template `t`,
@@ -438,10 +457,12 @@ impl Outlining<'_> {
             "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
             d.str(node)
         );
+        let args = BTreeMap::from([("componentType", d.str(node).to_string())]);
         if ty.list_entry() == Some(crate::components::EntryKind::Text) {
-            self.ar.warn(node, "doenet-i0058", &message);
+            self.ar.warn_with(node, "doenet-i0058", &message, args);
         } else {
-            self.ar.warn_as_warning(node, "doenet-i0058", &message);
+            self.ar
+                .warn_as_warning_with(node, "doenet-i0058", &message, args);
         }
     }
 
