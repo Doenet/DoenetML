@@ -29,7 +29,7 @@ pub(crate) mod tabular_tag {
         /// borders are its own words, else their defaults, and a cell's
         /// fall back on its row's, its column's and the tabular's.
         tags: ["tabular"],
-        flags: [container],
+        flags: [container, gathered_whole],
         list_item: Top,
         props {
             hAlign: by_planner { text, derived },
@@ -105,7 +105,7 @@ pub(crate) mod row {
         /// whether it is a header row. Where it lands (`rowNum`) is
         /// presentation, as written (ADR 0089).
         tags: ["row"],
-        flags: [container],
+        flags: [container, gathered_whole],
         props {
             hAlign: by_planner { text, derived },
             vAlign: by_planner { text, derived },

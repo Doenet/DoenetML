@@ -22,6 +22,17 @@ fn whole_type(ty: ComponentType) -> Option<ComponentType> {
     }
 }
 
+/// Whether attribute `name` of a list is one a list over a value reads. A
+/// `<list>`'s `type` says what it settled as; a list over a value reads
+/// `maxNumber` too (ACTIONS-1.4), and passes its `styleNumber` to its items
+/// (CORE-REQUESTS row 192), as its display settings (LISTS-1.5).
+fn over_value_reads(name: &str) -> bool {
+    matches!(
+        name,
+        "name" | "type" | "maxNumber" | "styleNumber" | "hide" | "asList"
+    ) || crate::document::DISPLAY_SETTINGS.contains(&name)
+}
+
 /// Whether a list of type `over` can be over the value a list of type
 /// `held` is over: both over a math, both over a text of one kind, one of
 /// maths over a text (the expressions its items write), or one of texts
@@ -50,12 +61,7 @@ impl Outlining<'_> {
         let mut extend = false;
         for a in d.attrs(el) {
             match d.attr_name(a) {
-                // A `<list>`'s `type` says what it settled as; a list over
-                // a value reads `maxNumber` too (ACTIONS-1.4), and passes
-                // its `styleNumber` to its items (CORE-REQUESTS row 192), as
-                // its display settings (LISTS-1.5).
-                "name" | "type" | "maxNumber" | "styleNumber" | "hide" | "asList" => {}
-                n if crate::document::DISPLAY_SETTINGS.contains(&n) => {}
+                n if over_value_reads(n) => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -84,8 +90,16 @@ impl Outlining<'_> {
         settled.extend(self.settle_spatial_point_lists(&settled));
         // One may extend another written after it, so until none settles.
         let mut left = std::mem::take(&mut self.over_values);
+        let mut joins = self.lists_of_several();
         loop {
-            let before = left.len();
+            let before = left.len() + joins.len();
+            joins.retain(|&(t, e)| {
+                let made = !settled.contains(&(t, e)) && self.settle_joined(t, e);
+                if made {
+                    settled.insert((t, e));
+                }
+                !made
+            });
             left.retain(|&(t, e)| {
                 let made = self.settle_over_value(t, e);
                 if made {
@@ -93,7 +107,7 @@ impl Outlining<'_> {
                 }
                 !made
             });
-            if left.is_empty() || left.len() == before {
+            if left.len() + joins.len() == before {
                 break;
             }
         }
@@ -834,10 +848,9 @@ impl Outlining<'_> {
         let one_list =
             d.attr_peek(node, "extend").is_some() || self.one_reference_content(node) == Some(m);
         let extends_over_value = one_list
-            && self.one_named(p).is_some_and(|x| {
-                self.whole_named(t, x)
-                    .is_some_and(|source| same_whole(source, over))
-            });
+            && self
+                .whole_type_of(t, p)
+                .is_some_and(|source| same_whole(source, over));
         if !extends_over_value && (of_text || !self.names_math_value(t, p)) {
             return false;
         }
@@ -845,6 +858,118 @@ impl Outlining<'_> {
         // It reads the reference itself, as its `extend` attribute or its
         // child: no copy of what it names.
         self.outlined_mut(t).elems[e.index()].extend = None;
+        self.make_over_value(t, e, over);
+        true
+    }
+
+    /// The lists of maths or numbers that hold references or elements among
+    /// other items, with no attribute a list over a value does not read:
+    /// what [`settle_joined`](Self::settle_joined) may settle.
+    fn lists_of_several(&self) -> Vec<(TemplateId, ElemId)> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                let ty = el.component_type;
+                if whole_type(ty).is_none()
+                    || ty.lists_points()
+                    || el.extend.is_some()
+                    || el.node == NodeId::NONE
+                    || d.kind(el.node) != NodeKind::Element
+                    || !d.attrs(el.node).all(|a| over_value_reads(d.attr_name(a)))
+                {
+                    continue;
+                }
+                let kids = d.children(el.node);
+                let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+                if kids.iter().any(|&n| d.kind(n) != NodeKind::Text)
+                    && kids.iter().filter(|&&n| !blank(n)).count() > 1
+                {
+                    out.push((TemplateId::from_index(ti), ElemId::from_index(ei)));
+                }
+            }
+        }
+        out
+    }
+
+    /// Settle list `e` of template `t`, of several items, as one over the
+    /// value they join to, where one of them is a list written whole: that
+    /// list is its items here, of a count a value gives (LISTS-2.4,
+    /// ACTIONS-1.4), not one entry.
+    fn settle_joined(&mut self, t: TemplateId, e: ElemId) -> bool {
+        if self.tables[t.index()].is_box(e) {
+            return false;
+        }
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        let Some(over) = whole_type(el.component_type) else {
+            return false;
+        };
+        // A list of maths alone joins a list input's or a repeat's.
+        let of_maths = el.component_type.over_value().is_some();
+        let held: Vec<ElemId> = el
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(k) => Some(*k),
+                _ => None,
+            })
+            .collect();
+        let mut whole = Vec::new();
+        for k in held {
+            if self
+                .whole_named(t, k)
+                .is_some_and(|ty| same_whole(ty, over))
+            {
+                whole.push(self.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(k)],
+                    None,
+                    RefDisplay::Spelled("(the list written in it)".into()),
+                )));
+            }
+        }
+        // A reference alone, not one inside an entry's brackets (`($e, 1)`).
+        let mut depth = 0i32;
+        for &n in d.children(node) {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for c in d.str(n).chars() {
+                        match c {
+                            '(' | '[' | '{' | '⟨' => depth += 1,
+                            ')' | ']' | '}' | '⟩' => depth -= 1,
+                            _ => {}
+                        }
+                    }
+                }
+                NodeKind::Macro if depth == 0 => {
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, n) else {
+                        continue;
+                    };
+                    let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
+                    let several = of_maths
+                        && self
+                            .names_whole(p)
+                            .is_some_and(|x| self.rd().holds_several(up, x));
+                    if several
+                        || self
+                            .whole_type_of(t, p)
+                            .is_some_and(|ty| same_whole(ty, over))
+                    {
+                        whole.push(p);
+                    }
+                }
+                _ => {}
+            }
+        }
+        if whole.is_empty() {
+            return false;
+        }
+        for p in whole {
+            crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        }
         self.make_over_value(t, e, over);
         true
     }
@@ -891,8 +1016,23 @@ impl Outlining<'_> {
     /// The element of this template reference `p` names whole: by a path
     /// of names in it, or as the one pick of the select that is there.
     fn one_named(&self, p: RefId) -> Option<ElemId> {
+        (self.ar.refs[p.index()].hops == 0)
+            .then(|| self.names_whole(p))
+            .flatten()
+    }
+
+    /// The type of the list written whole that reference `p` of template `t`
+    /// names whole, in it or in one around it (an iteration's `$l`).
+    fn whole_type_of(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let x = self.names_whole(p)?;
+        let rt = self.rd().template_up(t, self.ar.refs[p.index()].hops);
+        self.whole_named(rt, x)
+    }
+
+    /// [`one_named`](Self::one_named), in this template or one around it.
+    fn names_whole(&self, p: RefId) -> Option<ElemId> {
         let plan = &self.ar.refs[p.index()];
-        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+        if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
         match plan.steps[..] {

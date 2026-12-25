@@ -718,20 +718,7 @@ impl Outlining<'_> {
             self.work.to_plan.push((bt, r));
             // Its names are the option's: visible from the option's root,
             // as the select's interface reads them.
-            let names = &mut self.settled.names;
-            let lifted: Vec<(NameId, ElemId)> = names
-                .by_scope
-                .iter()
-                .filter(|&(&(st, a, _), _)| st == bt && a == r)
-                .map(|(&(_, _, id), &x)| (id, x))
-                .collect();
-            for (id, x) in lifted {
-                names
-                    .by_scope
-                    .entry((bt, ROOT_SCOPE, id))
-                    .and_modify(|o| *o = AMBIGUOUS)
-                    .or_insert(x);
-            }
+            self.lift_names(bt, r);
             branches.push(bt);
         }
         let n = branches.len();
@@ -756,7 +743,7 @@ impl Outlining<'_> {
             by_iteration: false,
         });
         self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
-        self.register_branch_names(t, ne, &branches);
+        self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.children.insert(0, Child::Elem(ne));
@@ -914,6 +901,8 @@ impl Outlining<'_> {
                 }
             };
             self.outlined_mut(bt).children = vec![Child::Elem(r)];
+            // Its names are the copy's: seen through the copy's name.
+            self.lift_names(bt, r);
             branches.push(bt);
         }
         let id = self.settled.choices.len();
@@ -937,7 +926,7 @@ impl Outlining<'_> {
             by_iteration: false,
         });
         self.outlined_mut(t).elems[ne.index()].body = Body::Choice(ChoiceId::from_index(id));
-        self.register_branch_names(t, ne, &branches);
+        self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         Ok(ne)
     }
@@ -2184,11 +2173,27 @@ impl Outlining<'_> {
                 self.work.macros.push((t, id));
                 continue;
             }
-            match self.container_ref(t, id) {
+            match self.container_ref(t, id, false) {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => self.work.macros.push((t, id)),
             }
         }
+    }
+
+    /// Each bare `$ref` child that waited for the container copies it reads
+    /// through, once they are made: a container it names is copied, as
+    /// [`Self::make_container_refs`] copies one.
+    pub(super) fn make_awaiting_container_refs(&mut self) {
+        for (t, id) in std::mem::take(&mut self.awaiting_container_refs) {
+            if !self.work.macros.contains(&(t, id)) {
+                continue;
+            }
+            if let Some(e) = self.container_ref(t, id, true) {
+                self.work.macros.retain(|&k| k != (t, id));
+                self.replace_ref_child(t, id, e);
+            }
+        }
+        self.expand_container_copies();
     }
 
     /// Make each bare `$d` that names the item of a repeat over a repeat
@@ -2214,7 +2219,7 @@ impl Outlining<'_> {
             } else {
                 self.settled.records.contains_key(&t)
             };
-            match bare.then(|| self.container_ref(t, id)).flatten() {
+            match bare.then(|| self.container_ref(t, id, false)).flatten() {
                 Some(e) => self.replace_ref_child(t, id, e),
                 None => self.work.macros.push((t, id)),
             }
@@ -2288,7 +2293,7 @@ impl Outlining<'_> {
 
     /// The container copy made for `$ref` child `id`, if it names a
     /// container element of its template.
-    fn container_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+    fn container_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<ElemId> {
         let RefChild {
             node: m,
             owner,
@@ -2308,8 +2313,17 @@ impl Outlining<'_> {
         self.ar.case_copy = false;
         let p = match planned {
             Ok(p) => Some(p),
-            Err(_) => {
+            // One that reads through a container copy (`$m2.cc.w` of a
+            // copied module) waits for its clones.
+            Err(Error::AwaitsClones { .. }) if !late => {
+                self.awaiting_container_refs.push((t, id));
                 self.unnamed_refs.push((t, scope, m));
+                None
+            }
+            Err(_) => {
+                if !late {
+                    self.unnamed_refs.push((t, scope, m));
+                }
                 None
             }
         };
@@ -2351,10 +2365,12 @@ impl Outlining<'_> {
             // read through its path (REFERENCES-1.3).
             let through_iteration = has_index
                 && plan.steps.iter().any(|s| matches!(s, Step::Iter(_)))
-                && matches!(plan.steps.last(), Some(Step::Elem(_)))
-                && plan.steps.iter().all(|s| match s {
+                && matches!(plan.steps.last(), Some(Step::Elem(_) | Step::Iface(..)))
+                && plan.steps.iter().enumerate().all(|(k, s)| match s {
                     Step::Elem(_) => true,
                     Step::Iter(ip) => ip.constant_value().is_some(),
+                    // A name in a conditional there (`$r[1].cc.w`).
+                    Step::Iface(..) => k + 1 == plan.steps.len(),
                     _ => false,
                 });
             if has_index

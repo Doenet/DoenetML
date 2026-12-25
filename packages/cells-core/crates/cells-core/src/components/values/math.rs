@@ -524,7 +524,7 @@ fn with_entry_cells(
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
             Source::Flow(Flow::Math(id)) => entry_as(&mut wiring, id, post),
-            planned => planned.into(),
+            planned => ctx.exact_entry(planned, id).into(),
         });
     }
     wiring.set_sequence("entries", cells);

@@ -8,10 +8,74 @@
 //! cell; each entry one item per iteration, the `k`-th piece.
 
 use crate::compile::api::*;
+use crate::components::Role;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::program::SymKind;
 use crate::program::text_ops::SplitBy;
+
+/// The text of a list whose items are among them a list written whole (`$l
+/// d`): the list they join to, that list its items (LISTS-2.4), a write of
+/// as many as it holds written to each (ACTIONS-1.4).
+fn joined(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: &[ListPiece],
+) -> Result<Wire> {
+    let (mut inputs, mut lists) = (Vec::with_capacity(pieces.len()), 0u64);
+    for (k, piece) in pieces.iter().enumerate() {
+        let wire = match piece {
+            ListPiece::Text(text) => {
+                Wire::given_text(GivenId::Children(k as u32), ctx.intern(text))
+            }
+            ListPiece::Reference(p) | ListPiece::Element(p) => {
+                // A select of one is the list it picks (CHOICES-1.8).
+                let picked = ctx.one_pick_whole(*p);
+                let p = &picked.unwrap_or(*p);
+                let ty = ctx.ref_elem_type(*p);
+                let whole = ty.is_some_and(|ty| {
+                    ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+                });
+                // One of maths, its items as they show.
+                let maths = picked.is_some() || ty.is_some_and(super::over_value::is_over_value);
+                if maths && k < 64 {
+                    lists |= 1 << k;
+                }
+                let kind = ctx.entry_kind(&ListEntry::Ref(*p));
+                if whole && k < 64 {
+                    lists |= 1 << k;
+                    Source::reference(ctx.with_prop(*p, "written")?).into()
+                } else if let Some(text) = kind
+                    .filter(|_| !whole && !ctx.reads_as_list(*p))
+                    .and_then(|kind| match kind {
+                        ValueKind::Text => Some(Source::reference(*p)),
+                        kind => super::text::shown(ctx, wiring, *p, kind),
+                    })
+                {
+                    text.into()
+                } else {
+                    return Err(Error::Unsupported(
+                        "a list of texts or booleans joining a list an input writes and what is no one text".into(),
+                    ));
+                }
+            }
+            ListPiece::Math(_) => {
+                return Err(Error::Unsupported(
+                    "a list of texts joining a list an input writes and brackets around a reference"
+                        .into(),
+                ));
+            }
+        };
+        inputs.push(wiring.hidden_wire(wire));
+    }
+    ctx.piece_rows(pieces);
+    let n = u8::try_from(inputs.len())
+        .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    Ok(Wire::computed(
+        OpSpec::Sym(SymKind::TextListJoin { n, lists }),
+        inputs,
+    ))
+}
 
 /// How the written text breaks into items.
 const BY: SplitBy = SplitBy::ListEntry;
@@ -20,7 +84,11 @@ const BY: SplitBy = SplitBy::ListEntry;
 /// given text a write replaces. One that extends another such list, or is
 /// that list again (`<list>$l</list>`), holds its text, written through it.
 /// `extend` is what its attribute names.
-fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
+fn written(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    extend: Option<RefId>,
+) -> Result<Wire> {
     let pieces = match ctx.copied_list_pieces() {
         Some(pieces) => pieces?,
         None => match (extend, ctx.record().list_pieces()) {
@@ -44,6 +112,10 @@ fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
                     return Ok(Source::op(OpSpec::Sym(kind), args).into());
                 }
                 return Ok(Source::reference(ctx.with_prop(p, "written")?).into());
+            }
+            (None, pieces) if !pieces.iter().all(|p| matches!(p, ListPiece::Text(_))) => {
+                let pieces = pieces.to_vec();
+                return joined(ctx, wiring, &pieces);
             }
             (None, pieces) => pieces.to_vec(),
         },
@@ -95,7 +167,7 @@ pub(crate) mod text_list {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let extend = Attrs::of(ctx.record()).extend;
-        let text = written(ctx, extend)?;
+        let text = written(ctx, &mut wiring, extend)?;
         wiring.set_planned(Planned { written: text });
         Ok(wiring)
     }
@@ -147,7 +219,7 @@ pub(crate) mod boolean_list {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
         let extend = Attrs::of(ctx.record()).extend;
-        let text = written(ctx, extend)?;
+        let text = written(ctx, &mut wiring, extend)?;
         let word = ctx.intern("true");
         wiring.set_planned(Planned {
             written: text,

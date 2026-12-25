@@ -23,7 +23,7 @@ component! {
     /// headers, what stays in view and what is hidden are presentation
     /// as written (ADR 0089), read back as props (ADR 0124).
     tags: ["spreadsheet"],
-    flags: [container],
+    flags: [container, gathered_whole],
     list_item: Top,
     props {
         numRows: by_planner { rendered },
