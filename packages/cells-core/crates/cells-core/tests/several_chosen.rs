@@ -68,7 +68,7 @@ fn bare_it_is_the_list_of_what_is_chosen() {
             ("<math>$ci.selectedIndices</math>", "＿", "＿"),
             ("<math>($ci.selectedIndices)</math>", "＿", "(1, 3)"),
             ("<list>$ci.selectedIndices</list>", "", "1, 3"),
-            ("$ci.selectedValue", "", "cat"),
+            ("$ci.selectedValue", "＿", "cat"),
         ],
     );
 }

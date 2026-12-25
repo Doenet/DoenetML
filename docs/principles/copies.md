@@ -1280,7 +1280,7 @@ and `initialValue` says what the author means, whatever `x0` is written as.
 **Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.1, INTERACTION-1.3.
 
 **Status.** Known violations: #3244 (`initialValue` is not implemented on the value tags), #4260 (a
-slider follows the value until it is moved), #4232 (the cells core: a slider writes back to it).
+slider follows the value until it is moved).
 
 **Cases.**
 
@@ -1600,7 +1600,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
+**Status.** Holds.
 
 **Cases.**
 
@@ -1623,12 +1623,6 @@ expect:
 name: a copy of a label doesn't take its for, and one written on the copy applies
 doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/></p><p><label copy="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
-expectedFailures:
-    cells:
-        ref: "#4649"
-        reason: "the label in the <setup> still labels the input, so it isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -1665,8 +1659,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't
-added).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
+written in a copy of a `<choiceInput>` of maths is an error).
 
 **Cases.**
 
@@ -1884,12 +1878,6 @@ doenetML: |
     <piecewiseFunction name="pf"><function domain="(-10,0)">-x</function></piecewiseFunction><piecewiseFunction name="pfc" copy="$pf"><function domain="[0,10)">x</function></piecewiseFunction></setup>
     <p name="p">$fr.formula|$gr.formula|$fh.formula|$fl.formula $fl.label|$mp $mc|$$pf(-2) $$pfc(-2) $$pfc(2)</p>
 expect: { showsOf: [{ name: p, shows: "x^{3}|x^{3}|x^{2}|x^{2} L|true false|2 NaN 2" }] }
-expectedFailures:
-    cells:
-        ref: "#4296"
-        reason: "a piecewise function given an argument shows its cases, not evaluated"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

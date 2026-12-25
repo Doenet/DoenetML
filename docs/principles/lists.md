@@ -5643,13 +5643,12 @@ expect:
         - { level: warning, marks: '<list type="point" name="pl">( $x 2</list>', code: doenet-i0058 }
 expectedFailures:
     cells:
-        ref: "#3445, #4389"
-        reason: 'unsupported: a <list type="vector">; a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
+        ref: "#4389"
+        reason: 'a list of points with a piece that is not a pair is refused (cells-bad-math), with no warning'
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
             - 'after the load: unexpected error cells-bad-math at "<list type=\"point\" name=\"pl\">( $x 2</list>"'
-            - 'after the load: unexpected error cells-bad-math at "<list type=\"vector\" name=\"vl\">⟨$x, 2⟩ ⟨3, $x⟩</list>"'
 ```
 
 ```yaml case
@@ -10302,14 +10301,6 @@ steps:
       name: pz
       value: true
       expect: { shows: "[4] [true] 9.123, 10.02, 10.12|2.00, 3.00, 7.00|5, 9.123, 10.02, 10.12|8, 9.5, 10|3, 1, 2|10.02 10.02|2.000|10.02|9.123, 10.02, 10.12" }
-expectedFailures:
-    cells:
-        ref: "#3645"
-        reason: "a sort by a property of a list operator's results keeps their order"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (typeMath): shows'
-            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case

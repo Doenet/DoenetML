@@ -229,3 +229,27 @@ fn a_math_takes_an_equation_or_an_inequality_as_a_new_value() {
         assert_eq!(shown(&doc, "a"), want);
     }
 }
+
+/// A dragged line opens where it was left in a core that reads other things
+/// of it than the one that saved it.
+#[test]
+fn a_dragged_line_is_restored_whatever_reads_it() {
+    let line = r#"<graph><line name="l">y = 2x - 4</line></graph>"#;
+    let read = format!(r#"{line}<p name="p">$l.equation</p>"#);
+    for (from, to) in [(line, read.as_str()), (read.as_str(), line)] {
+        let mut doc = load(from).unwrap();
+        drag_line(&mut doc, "l", [0.0, 3.0, 1.0, 5.0]);
+        let c = |d: &cells_core::Document| {
+            [
+                d.value("l", "coeff0"),
+                d.value("l", "coeffvar1"),
+                d.value("l", "coeffvar2"),
+            ]
+        };
+        let was = c(&doc);
+        assert_ne!(was, c(&load(from).unwrap()));
+        let mut again = load(to).unwrap();
+        again.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(c(&again), was);
+    }
+}

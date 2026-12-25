@@ -656,7 +656,7 @@ fn a_cases_choices_are_there_while_it_is_shown() {
     ))
     .unwrap();
     let p = |doc: &cells_core::Document| common::text(doc, "p");
-    assert_eq!(p(&doc), "|2|one, three|1, 3");
+    assert_eq!(p(&doc), "＿|2|one, three|1, 3");
     set(&mut doc, "c", "selectedIndex", 2.0);
     assert_eq!(p(&doc), "three|2|one, three|1, 3");
     set(&mut doc, "b", "value", 1.0);
@@ -944,6 +944,40 @@ fn an_answer_grades_a_copied_choice_input_as_its_source_says() {
                 assert_eq!(common::text(&doc, "p"), format!("bee|bee|{credit}"), "{at}");
                 assert_eq!(doc.submission(q)[0].text, "bee", "{at}");
             }
+        }
+    }
+}
+
+/// With nothing chosen, a choice input's value is a blank, not the empty
+/// text, wherever it is read (choiceInput.choose, #3722).
+#[test]
+fn with_nothing_chosen_the_value_is_a_blank() {
+    for attrs in ["", "shuffleOrder", "selectMultiple"] {
+        for (read, want) in [
+            ("$c|$c.selectedValue", "＿|＿"),
+            (
+                r#"<text extend="$c"/>|<text>[$c.selectedValue]</text>"#,
+                "＿|[＿]",
+            ),
+            (
+                r#"<boolean>$c = dog</boolean>|<boolean>$c != dog</boolean>|<boolean>$c = "" </boolean>"#,
+                "false|true|false",
+            ),
+            ("<m>x = $c</m>", "x = ＿"),
+            (
+                r#"<list type="text">a $c.selectedValue b</list>"#,
+                "a, ＿, b",
+            ),
+            (
+                r#"<text name="t" extend="$c" hide/>$t.numCharacters|$t.numWords"#,
+                "0|0",
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"<choiceInput name="c" {attrs}><choice>dog</choice><choice>cat</choice></choiceInput><p name="p">{read}</p>"#
+            ))
+            .unwrap();
+            assert_eq!(common::text(&doc, "p"), want, "{attrs}: {read}");
         }
     }
 }
