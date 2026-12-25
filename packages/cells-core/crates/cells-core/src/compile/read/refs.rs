@@ -453,18 +453,45 @@ impl<'a> SourceReader<'a> {
         let crate::components::Live::Prop(live) = shape.live_of(sel)? else {
             return None;
         };
-        let kids = self.elem_children(rt, x);
-        let choices = kids
-            .iter()
-            .all(|&k| self.outlined(rt).elems[k.index()].component_type.tag() == "choice")
-            .then_some(kids.len())
-            .filter(|&n| n > 0 && crate::components::is_choice_input(ty));
+        let choices = (crate::components::is_choice_input(ty))
+            .then(|| self.choices_written(ar, rt, x))
+            .flatten();
         Some(LiveSequence {
             prop: RefProp::of(ty, sel),
             live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
             entries: choices,
             several: self.chooses_several(ar, rt, x),
         })
+    }
+
+    /// How many choices the choice input `x` has, each written in it, beside
+    /// what describes it (its `<label>`). None where another child may make
+    /// some, and for none. An extend has its source's, and can't add one.
+    fn choices_written(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> Option<usize> {
+        let (mut t, mut x) = (t, x);
+        for _ in 0..64 {
+            let row = &self.outlined(t).elems[x.index()];
+            match row.extend.filter(|_| row.copy == CopyKind::Extend) {
+                Some(p) => (t, x) = self.static_target(ar, t, p)?,
+                None => break,
+            }
+        }
+        let mut n = 0;
+        for c in &self.outlined(t).elems[x.index()].children {
+            match c {
+                Child::Elem(k) => {
+                    let ty = self.outlined(t).elems[k.index()].component_type;
+                    if ty.tag() == "choice" {
+                        n += 1;
+                    } else if !crate::components::DESCRIBING.contains(&ty) {
+                        return None;
+                    }
+                }
+                Child::Macro(_) => return None,
+                Child::Text(_) => {}
+            }
+        }
+        (n > 0).then_some(n)
     }
 
     /// The prop that counts the pieces reference `p` names whole, by a path
@@ -3746,6 +3773,15 @@ impl<'a> SourceReader<'a> {
                 .copy_written
                 .get(&cur_t)
                 .is_some_and(|(macros, src)| macros.contains(&m) && src.contains(&e0))
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
+        // A case's name alone names nothing: it is no component
+        // (REFERENCES-1.9), whatever it tells about its condition.
+        if names.len() == 1
+            && self.outlined(cur_t).elems[e0.index()]
+                .component_type
+                .plays(Role::CaseCondition)
         {
             return Err(Error::UnknownName(d.strings.get(names[0]).into()));
         }
@@ -7477,8 +7513,37 @@ impl<'a> SourceReader<'a> {
     ) -> Option<(RefId, ChoiceId)> {
         let d = self.dast;
         let names = d.macro_path(m);
-        if names.len() != 1 || d.macro_has_index(m) {
+        if names.is_empty() || d.macro_has_index(m) {
             return None;
+        }
+        // One a path of names reaches (`$g.s`), as any reference is read.
+        if names.len() > 1 {
+            let n = ar.refs.len();
+            let was = std::mem::replace(&mut ar.whole_select, true);
+            let p = self.plan_ref_naming(ar, t, scope, m);
+            ar.whole_select = was;
+            let found = p.ok().and_then(|p| {
+                let plan = &ar.refs[p.index()];
+                let &Step::Elem(x) = plan.steps.last()? else {
+                    return None;
+                };
+                let by_names = plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && plan.steps.iter().all(|s| matches!(s, Step::Elem(_)));
+                let Body::Choice(cid) = self
+                    .outlined(self.template_up(t, plan.hops))
+                    .elems
+                    .get(x.index())?
+                    .body
+                else {
+                    return None;
+                };
+                (by_names && !self.choice(cid).reactive).then_some((p, cid))
+            });
+            if found.is_none() {
+                ar.truncate_refs(n);
+            }
+            return found;
         }
         let doc = if d.has_source_docs() {
             d.source_doc(m)

@@ -1026,6 +1026,11 @@ pub(crate) fn tokenize_with(
                 "pi" => Token::Num(std::f64::consts::PI),
                 _ => Token::Ident(s),
             });
+        } else if chars[i..].starts_with(&['.'; 3]) {
+            // The entries left out (`1, ..., $n`): a symbol of no value
+            // here, the engine's to read by its spelling.
+            out.push(Token::Ident("...".into()));
+            i += 3;
         } else {
             out.push(match c {
                 '+' | '-' | '*' | '/' | '^' => Token::Op(c),
@@ -1038,6 +1043,9 @@ pub(crate) fn tokenize_with(
                 // engine's to read, as it reads one in text with no
                 // reference (#4790).
                 '\'' => Token::Op(c),
+                // A subscript of what is before it (`x_$k`), the engine's
+                // to read too.
+                '_' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,

@@ -254,6 +254,24 @@ impl Outlining<'_> {
                 }
             }
         }
+        // An `<else>` (a case with no condition, once read) that holds
+        // nothing is a conditional with none: what a
+        // tag is made of is missing while it is chosen (VALUES-1.2, #4457).
+        if reactive
+            && branches.len() > 1
+            && let Some((None, body, _)) = branches.last()
+            && body
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+            && written_in
+                .last()
+                .is_some_and(|n| n.is_some_and(|n| d.attrs(n).len() == 0))
+        {
+            branches.pop();
+            branch_keys.pop();
+            keeps_blank.pop();
+            written_in.pop();
+        }
         for n in no_options {
             self.warn_no_option(n);
         }
@@ -273,6 +291,26 @@ impl Outlining<'_> {
         // (`$$f(1) = 2`) is the choice's.
         for condition in branches.iter().filter_map(|b| b.0) {
             self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
+        }
+        // What a named case tells about its condition, where something
+        // reads it (#3835). An `<else>` has none to tell
+        // (conditionalContent.else-no-condition): the parser writes one as
+        // a case with no condition, so a case with none tells nothing.
+        for (k, n) in written_in.iter().enumerate() {
+            if let Some(n) = *n
+                && branches[k].0.is_some()
+                && let Some(name) = self.rd().attr_name_str(n, "name")
+                // One name of two branches is neither's (NAMES-1.2).
+                && branch_keys.iter().filter(|key| ***key == *d.strings.get(name).trim()).count() == 1
+                && self.condition_told(name)
+            {
+                let ty = Role::CaseCondition.ty();
+                let x = self.push_elem(t, NodeId::NONE, ty, name, e)?;
+                let told = &mut self.outlined_mut(t).elems[x.index()];
+                told.value = true;
+                told.source = n;
+                self.work.to_plan.push((t, x));
+            }
         }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A
@@ -476,6 +514,25 @@ impl Outlining<'_> {
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
+    }
+
+    /// Whether a reference reads `conditionSatisfied` after `name`.
+    fn condition_told(&self, name: StrId) -> bool {
+        let d = self.dast;
+        if !d.mentions_part("conditionSatisfied") {
+            return false;
+        }
+        let name = d.strings.get(name).trim();
+        (0..d.len()).map(NodeId::from_index).any(|m| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_path(m).windows(2).any(|w| {
+                    d.strings
+                        .get(w[1])
+                        .trim()
+                        .eq_ignore_ascii_case("conditionSatisfied")
+                        && d.strings.get(w[0]).trim() == name
+                })
+        })
     }
 
     /// Whether child `n` of a choice is no branch of it, but made where the
@@ -2056,6 +2113,49 @@ impl Outlining<'_> {
                 .clones
                 .ref_children
                 .insert((ys, y), ((xs, x), ROOT_SCOPE));
+        }
+    }
+}
+
+impl Outlining<'_> {
+    /// Make beside each `<select>` whose count only the check knows, its
+    /// options each one component of one type, the repeat over its picks,
+    /// which a list or an operator that names the select, or holds it,
+    /// reads for it (LISTS-2.5, #4531). Nothing shows the repeat.
+    pub(super) fn repeat_computed_picks(&mut self) {
+        let mut made = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            let t = TemplateId::from_index(ti);
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                let e = ElemId::from_index(ei);
+                let Body::Choice(cid) = el.body else { continue };
+                let def = &self.settled.choices[cid.index()];
+                if def.reactive
+                    || def.num_to_select.is_some()
+                    || self.settled.pick_repeats.contains_key(&(t, e))
+                    || self.tables[ti].is_box(e)
+                {
+                    continue;
+                }
+                let types = self.rd().option_types(cid);
+                if let [Some(ty), ..] = types[..]
+                    && types.iter().all(|&it| it == Some(ty))
+                    && ty
+                        .typing()
+                        .is_some_and(|k| k.kind != crate::components::types::TypeKind::Content)
+                {
+                    made.push((t, e, ty));
+                }
+            }
+        }
+        for (t, e, ty) in made {
+            let r = self.add_synthetic(t, ComponentType::repeat_over_picks(), StrId::NONE);
+            let sub = self.push_template(Some((t, r)));
+            let it = self.add_synthetic(sub, ty, StrId::NONE);
+            self.outlined_mut(sub).children = vec![Child::Elem(it)];
+            self.outlined_mut(t).elems[r.index()].body = Body::Repeat { template: sub };
+            self.settled.pick_repeats.insert((t, e), r);
+            self.work.to_plan.push((t, r));
         }
     }
 }

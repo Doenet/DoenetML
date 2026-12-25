@@ -1,5 +1,5 @@
 blank, it is the empty set: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
-a prefill read in its variable: cells 25 · essential 2 · constant 12 · instrs 11 · components 3
+a prefill read in its variable: cells 24 · essential 2 · constant 11 · instrs 11 · components 3
 points added, toggled and deleted: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 intervals toggled between shown points: cells 18 · essential 2 · constant 11 · instrs 5 · components 2
 a point inside an interval is additional, and splits it when toggled: cells 18 · essential 2 · constant 11 · instrs 5 · components 2

@@ -14,6 +14,7 @@ mod inner;
 mod lists;
 mod over_iterations;
 mod over_values;
+pub(in crate::compile) use over_values::is_whole;
 mod repeat_copies;
 mod repeat_items;
 
@@ -357,6 +358,7 @@ impl<'a> Outlining<'a> {
         self.rebuild_choice_extends();
         self.make_case_lists();
         self.type_copies_of_substitutes();
+        self.repeat_computed_picks();
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
         self.drop_unlike_case_lists();
@@ -389,6 +391,7 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
         // source's did.
         self.settle_lists();

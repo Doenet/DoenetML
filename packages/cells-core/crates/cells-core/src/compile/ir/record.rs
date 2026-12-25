@@ -649,6 +649,11 @@ impl Record {
             }
         }
         if rw.same_template() {
+            // The components written in a list that is copied are the
+            // copy's clones of them (#4438).
+            if let Content::List(pieces) = &mut self.children.content {
+                rebase_pieces(pieces, rw);
+            }
             return Lost::default();
         }
         // Children name nodes planned where the referent sits. A list's
@@ -2630,7 +2635,14 @@ impl SourceReader<'_> {
                     match piece {
                         ListPiece::Element(p) => match self.picks_written(ar, t, p) {
                             Some(picks) => {
-                                pieces.extend(picks.into_iter().map(ListPiece::Element));
+                                // The repeat over picks the check counts, as
+                                // one named there (#4531).
+                                pieces.extend(picks.into_iter().map(|q| {
+                                    match ar.refs[q.index()].steps.last() {
+                                        Some(Step::Item(..)) => ListPiece::Element(q),
+                                        _ => ListPiece::Reference(q),
+                                    }
+                                }));
                             }
                             None => pieces.push(piece),
                         },
@@ -2721,6 +2733,7 @@ impl SourceReader<'_> {
             // no item would show.
             Err(error) => match self.plan_whole_select(ar, t, scope, n) {
                 Some((_, cid)) if self.options_hold_text(cid) => Err(error),
+                Some((p, cid)) if let Some(q) = self.first_listed_pick(ar, p, cid) => Ok(vec![q]),
                 _ => self.select_picks(ar, t, scope, n).ok_or(error),
             },
         }

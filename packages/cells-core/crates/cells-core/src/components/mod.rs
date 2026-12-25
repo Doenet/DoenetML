@@ -430,6 +430,7 @@ component_types! {
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
     AddedChildren => structure::added_children::DEFINITION,
+    CaseCondition => structure::case_condition::DEFINITION,
     ClampFunction => values::function_operators::TAGS["clampFunction"],
     WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,
@@ -2449,6 +2450,12 @@ impl ComponentType {
         ComponentType::AddedChildren
     }
 
+    /// The type of the repeat over the picks of a select whose count only the
+    /// check knows, which a list of them reads (#4531).
+    pub fn repeat_over_picks() -> ComponentType {
+        ComponentType::RepeatFor
+    }
+
     /// Whether the type is a sticky group ([`Encloses::Sticky`]).
     pub fn is_sticky_group(self) -> bool {
         matches!(self.encloses(), Some(Encloses::Sticky { .. }))
@@ -3433,7 +3440,7 @@ mod tests {
         // `conditional_shown`: a text reads a conditional a reference names.
         // `weight_unused_while_zero`: a weight its section doesn't carry
         // (#3010).
-        const PLAN_CTX_METHODS: usize = 281;
+        const PLAN_CTX_METHODS: usize = 283;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
