@@ -168,6 +168,8 @@ fn plan_over(
         (None, [ListPiece::Reference(p) | ListPiece::Element(p)])
             if !spliced && ctx.ref_kind(*p) != Some(ValueKind::Point) =>
         {
+            // Its items are that one's, each hidden with it (LISTS-1.5).
+            ctx.piece_rows(children);
             *p
         }
         // A list of its own pieces, written as a whole (ACTIONS-1.4): the

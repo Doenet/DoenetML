@@ -236,6 +236,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
+    // How it reads math, where it writes none, is as the answer it is
+    // written in says (#3740).
+    let is_false = |s: &str| s.trim().eq_ignore_ascii_case("false");
+    if ctx.written_attr_nodes("splitSymbols").is_none()
+        && let Some(split) = ctx.answer_setting("splitSymbols")
+    {
+        attrs.splitSymbols = !is_false(&split);
+    }
+    if ctx.written_attr_nodes("parseScientificNotation").is_none()
+        && let Some(scientific) = ctx.answer_setting("parseScientificNotation")
+    {
+        attrs.parseScientificNotation = !is_false(&scientific);
+    }
     // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
     let has_content = !matches!(attrs.children.value, ChildValue::Blank);
     if has_content {

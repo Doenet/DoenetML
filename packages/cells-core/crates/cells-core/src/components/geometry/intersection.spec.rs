@@ -180,7 +180,7 @@ spec! {
                     <point name="P"/>
                     <intersection name="int">$l $P</intersection>
                   </graph>"#;
-        diagnostics["cells-intersection-unsupported"]
+        diagnostics["cells-limit-reached"]
         expect { "int.numPoints" = 0 }
     }
 }
