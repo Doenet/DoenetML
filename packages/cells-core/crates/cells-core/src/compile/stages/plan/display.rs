@@ -320,6 +320,12 @@ impl Planning<'_> {
                     // An extend's is its source's (INHERITANCE-1.8).
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.owner_setting(t, e, def.name)?
+                {
+                    // A value's is its owner's (PROPERTIES-1.1).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
@@ -486,7 +492,7 @@ impl Planning<'_> {
                 _ => return Ok(None),
             }
         }
-        let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
+        let Some(m) = sole else {
             return Ok(None);
         };
         // A select picking several names no one entry (#3668).
@@ -502,6 +508,31 @@ impl Planning<'_> {
             && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
         {
             self.ar.truncate_refs(n);
+            return Ok(None);
+        }
+        // A prop of a component (`$P.x`), or a component named through
+        // others (`$s.n`, `$r[2].n`) or holding its settings as attributes
+        // alone (a point): as it shows, by its owner's settings or its own
+        // (VALUES-2.1, PROPERTIES-1.1, #4450).
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_none()
+            && !plan.names_nothing()
+            && plan.entries.is_empty()
+            && matches!(plan.steps.last(), Some(Step::Elem(_)))
+        {
+            // A count, a whole number, shows as one (#4562).
+            if let Some(rp) = plan.prop {
+                return Ok((!rp.of.prop_is_integer(&rp.name())).then_some((p, None)));
+            }
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            if ty.is_some_and(|ty| match ty.prop_index("displayDigits") {
+                Some(_) => d.macro_path(m).len() > 1,
+                None => ty.is_graphical(),
+            }) {
+                return Ok(Some((p, None)));
+            }
+        }
+        if d.macro_path(m).len() > 1 && self.ar.refs[p.index()].entries.is_empty() {
             return Ok(None);
         }
         if !d.macro_has_index(m) {
@@ -637,6 +668,81 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name)
+    }
+
+    /// Setting `name` of the component whose settings fill in element
+    /// `e`'s ([`SettingsOf`]), where it is not one entry of a list: what
+    /// that component holds, or the literal a type that holds none (a
+    /// point) writes. The view finds it by itself; what reads the element's
+    /// `text` or setting in the tick reads this.
+    fn owner_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some(from) = self.tables[t.index()].plans[e.index()]
+            .settings()
+            .filter(|s| s.entry.is_none())
+            .map(|s| s.from)
+        else {
+            return Ok(None);
+        };
+        let mut owner = self.ar.refs[from.index()].clone();
+        if owner
+            .prop
+            .is_some_and(|rp| rp.of.prop_is_integer(&rp.name()))
+            || !owner.entries.is_empty()
+            || owner.then.is_some()
+            || owner.names_nothing()
+        {
+            return Ok(None);
+        }
+        owner.prop = None;
+        // The one component of a repeat's iteration (`$r[$i]`).
+        if matches!(owner.steps.last(), Some(Step::Iter(_))) {
+            let mut whole = owner.clone();
+            whole.steps.pop();
+            if !matches!(whole.steps.last(), Some(Step::Elem(_))) {
+                return Ok(None);
+            }
+            let whole = self.ar.push_ref(whole);
+            let Some((_, refs)) = self.first_repeat_objects(t, whole, 1) else {
+                return Ok(None);
+            };
+            let Some(Step::Elem(x)) = self.ar.refs[refs[0].index()].steps.last().cloned() else {
+                return Ok(None);
+            };
+            owner.steps.push(Step::Elem(x));
+        }
+        let owner = self.ar.push_ref(owner);
+        let Some(ty) = self.rd.ref_target_type(&self.ar, t, owner)? else {
+            return Ok(None);
+        };
+        if let Some(pi) = ty.prop_index(name) {
+            if ty.prop_defs()[pi].unnamed {
+                return Ok(None);
+            }
+            return self.setting_of(t, owner, name);
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+            return Ok(None);
+        };
+        let node = self.rd.referent_row(rt, x).node;
+        if node == NodeId::NONE {
+            return Ok(None);
+        }
+        Ok(self
+            .rd
+            .dast
+            .attr_peek(node, name)
+            .and_then(|a| self.rd.attr_text(a))
+            .map(|text| literal_setting(name, &text))
+            .filter(|v| !v.is_nan())
+            .map(Source::constant))
     }
 
     /// A `hide` written as an expression (`hide="not $b"`), a condition

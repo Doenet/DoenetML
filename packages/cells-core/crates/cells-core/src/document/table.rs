@@ -9,6 +9,18 @@ use crate::fmath;
 /// entry at a place (0-based) of a list.
 pub(crate) type Operand = (CompIdx, Option<u32>);
 
+/// Whose display settings a component shows by, an index that cells give
+/// choosing among several ([`ComponentTable::settings_by_cell`]).
+#[derive(Debug, Clone)]
+pub struct ChosenSettings {
+    /// What is added to the index's cells.
+    pub base: i64,
+    /// The index's cells, summed; with `true`, subtracted.
+    pub index: Vec<(CellIdx, bool)>,
+    /// What the index names at 1, 2 and so on.
+    pub of: Vec<Option<CompIdx>>,
+}
+
 /// The component table as parallel arrays indexed by [`CompIdx`]. Props are
 /// implicit: component `c` of type `k` owns `prop_cells[prop_base[c] + i]` for
 /// each `i` in `k.prop_defs()`, then two per point of its list, up to
@@ -99,6 +111,10 @@ pub struct ComponentTable {
     /// is added to the index, and its cell: it shows by the settings of
     /// the entry there now (LISTS-1.4, #3810).
     pub entry_by_cell: crate::fx::HashMap<CompIdx, (CompIdx, i64, CellIdx)>,
+    /// Each component showing whichever of several an index cells give
+    /// names (`<math>$r[$i]</math>` of a repeat): it shows by the settings
+    /// of the one there now (VALUES-2.1).
+    pub settings_by_cell: crate::fx::HashMap<CompIdx, ChosenSettings>,
     /// Each `$ref` child that names its referent's own value by a prop
     /// (`$P.coords`), shown as the referent is: a value, drawn though the
     /// referent is hidden (#3944).
@@ -339,6 +355,12 @@ impl ComponentTable {
             + self.entry_of.capacity() * 12
             + self.row_of_entry.capacity() * 12
             + self.entry_by_cell.capacity() * 24
+            + self.settings_by_cell.capacity() * 64
+            + self
+                .settings_by_cell
+                .values()
+                .map(|s| s.of.capacity() * 8 + s.index.capacity() * 8)
+                .sum::<usize>()
             + self.shown_as_value.capacity() * 4
             + self.response_digits.capacity() * 8
             + self.ref_node.capacity() * 8

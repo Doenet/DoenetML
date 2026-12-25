@@ -366,6 +366,9 @@ pub enum Sep {
     /// (`$ans.feedbacks[2]`, PROPERTIES-1.5), each kept whole
     /// ([`SplitBy::Entry`](super::text_ops::SplitBy::Entry)).
     Entries,
+    /// `\\\\` between the texts that are not empty, as [`Sep::Words`]: the
+    /// LaTeX of a display's rows, those hidden or past a count left out.
+    Rows,
     /// The unit separator (U+001F): a spreadsheet's row of places' texts,
     /// as its formulas read them (`spreadsheet.evaluated-cells`).
     Unit,
@@ -383,6 +386,7 @@ impl Sep {
             Sep::Empty => "",
             Sep::Words => " ",
             Sep::Commas => ", ",
+            Sep::Rows => "\\\\",
             Sep::Unit => "\u{1f}",
             Sep::Entries | Sep::Record => "\u{1e}",
         }

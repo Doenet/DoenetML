@@ -1063,8 +1063,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and an element's its LaTeX, a space between two side by side, and
     /// an input written there and left empty a blank to write on
     /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
-    /// build knows: an element that has no LaTeX or text (a `<p>`), a row's
-    /// `number` or `hide` that is a reference, or rows a repeat gives.
+    /// build knows: an element that has no LaTeX or text (a `<p>`), or rows
+    /// a conditional or a collect gives.
     pub(crate) fn notation_latex(
         &mut self,
         wiring: &mut ElemWiring,
@@ -1072,74 +1072,249 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<(Source, bool)>> {
         let (t, e) = (self.t, self.e);
         let children = self.elem().children.clone();
-        let row_elems: Vec<ElemId> = match rows {
-            Some((row_type, _)) => children
-                .iter()
-                .filter_map(|ch| match *ch {
-                    Child::Elem(k) if self.p.rd.own_row(t, k).component_type == row_type => Some(k),
-                    _ => None,
-                })
-                .collect(),
-            None => Vec::new(),
+        let mut places = Vec::new();
+        let known = match rows {
+            Some((row_type, _)) => self.row_places(&children, row_type, &mut places),
+            None => true,
         };
-        let Some((row_type, numbered_default)) = rows.filter(|_| !row_elems.is_empty()) else {
+        let Some((row_type, numbered_default)) = rows.filter(|_| !places.is_empty()) else {
             let scope = self.p.rd.child_scope(t, e);
             return Ok(match self.latex_parts(&children, scope, wiring)? {
                 Some(parts) => self.joined_parts(parts).map(|s| (s, false)),
                 None => None,
             });
         };
-        // The rows a repeat, a group or a conditional gives among them only a
-        // build knows.
-        if children.iter().any(|ch| {
-            matches!(*ch, Child::Elem(k)
-                if self.p.rd.own_row(t, k).component_type.structure_kind().is_some())
-        }) {
+        if !known {
             return Ok(None);
         }
-        let mut parts = Vec::new();
-        for &row in &row_elems {
-            // A hidden row is left out, as its display leaves it.
-            match self.written_hide(row) {
-                None => return Ok(None),
-                Some(true) => continue,
-                Some(false) => {}
-            }
-            if !parts.is_empty() {
-                parts.push(self.literal_port(wiring, "\\\\"));
-            }
-            let numbered = match self.written_flag(row, "number") {
-                None => return Ok(None),
-                Some(Some(on)) => on,
-                // A copied row by what its source writes.
-                Some(None) => (self.p.rd.own_row(t, row).extend)
-                    .and_then(|p| self.p.number_written(t, p))
-                    .unwrap_or(numbered_default),
+        let mut texts = Vec::new();
+        for place in places {
+            let more = match place {
+                RowPlace::Written(row) => self
+                    .written_row_latex(wiring, row, row_type, numbered_default)?
+                    .map(|text| vec![text]),
+                RowPlace::Repeated(k) => {
+                    self.repeated_rows_latex(wiring, k, row_type, numbered_default)
+                }
             };
-            if numbered {
-                let Some(tag) = RefProp::named(row_type, "equationTag") else {
-                    return Ok(None);
-                };
-                let p = self.p.ar.push_ref(RefPlan::made(
-                    0,
-                    vec![Step::Elem(row)],
-                    Some(tag),
-                    RefDisplay::Spelled(format!("<{}>", row_type.tag()).into()),
-                ));
-                parts.push(self.literal_port(wiring, "\\tag{"));
-                parts.push(wiring.hidden(Source::reference(p)));
-                parts.push(self.literal_port(wiring, "}"));
-            } else {
-                parts.push(self.literal_port(wiring, "\\notag "));
-            }
-            let row_children = self.p.rd.own_row(t, row).children.clone();
-            let scope = self.p.rd.child_scope(t, row);
-            match self.latex_parts(&row_children, scope, wiring)? {
-                Some(row_parts) => parts.extend(row_parts),
+            match more {
+                Some(more) => texts.extend(more),
                 None => return Ok(None),
             }
         }
-        Ok(self.joined_parts(parts).map(|s| (s, true)))
+        if texts.len() > usize::from(u8::MAX) {
+            return Ok(None);
+        }
+        let join = SymKind::JoinWith {
+            n: byte(texts.len()),
+            kinds: 0,
+            sep: crate::program::texts::Sep::Rows,
+        };
+        Ok(Some((Source::computed(OpSpec::Sym(join), texts), true)))
+    }
+
+    /// Where the rows among `children` come from, in order, pushed onto
+    /// `places`: those written there or in a `<group>`, and repeats. False
+    /// where some come from what only a build knows (a conditional, a
+    /// collect), or from what may be hidden as a whole.
+    fn row_places(
+        &self,
+        children: &[Child],
+        row_type: ComponentType,
+        places: &mut Vec<RowPlace>,
+    ) -> bool {
+        let mut known = true;
+        for ch in children {
+            let &Child::Elem(k) = ch else { continue };
+            let row = self.p.rd.own_row(self.t, k);
+            let ty = row.component_type;
+            if ty == row_type {
+                places.push(RowPlace::Written(k));
+                continue;
+            }
+            if ty.structure_kind().is_none() {
+                continue;
+            }
+            match (&row.body, self.written_hide(k)) {
+                (_, Some(true)) => {}
+                (Body::Repeat { .. }, Some(false)) => places.push(RowPlace::Repeated(k)),
+                (Body::Plain, Some(false)) if ty.plays(Role::Group) && row.extend.is_none() => {
+                    known &= self.row_places(&row.children, row_type, places);
+                }
+                _ => known = false,
+            }
+        }
+        known
+    }
+
+    /// Whether row `row` of template `t` is numbered: by the `number` it
+    /// writes, or what it extends writes, else as its display numbers them.
+    /// None where that is no literal.
+    fn row_numbered(&mut self, t: TemplateId, row: ElemId, default: bool) -> Option<bool> {
+        let own = self.p.rd.own_row(t, row);
+        if own.node != NodeId::NONE
+            && let Some(a) = self.p.rd.dast.attr_peek(own.node, "number")
+        {
+            self.p.rd.attr_text(a)?;
+            return Some(self.p.rd.attr_flag(own.node, "number"));
+        }
+        let extend = own.extend;
+        Some(
+            extend
+                .and_then(|p| self.p.number_written(t, p))
+                .unwrap_or(default),
+        )
+    }
+
+    /// The LaTeX a row begins with: its number's tag, read of the row `p`
+    /// names, or that it has none.
+    fn row_tag(
+        &mut self,
+        wiring: &mut ElemWiring,
+        p: RefId,
+        numbered: bool,
+        parts: &mut Vec<Port>,
+    ) -> Option<()> {
+        if !numbered {
+            parts.push(self.literal_port(wiring, "\\notag "));
+            return Some(());
+        }
+        let tag = self.with_prop(p, "equationTag").ok()?;
+        parts.push(self.literal_port(wiring, "\\tag{"));
+        parts.push(wiring.hidden(Source::reference(tag)));
+        parts.push(self.literal_port(wiring, "}"));
+        Some(())
+    }
+
+    /// `text` while `gone` is 0, else the empty text, which a join of rows
+    /// leaves out.
+    fn row_while(&mut self, wiring: &mut ElemWiring, text: Port, gone: Port) -> Port {
+        let one = wiring.hidden(Source::constant(1.0));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, gone]));
+        let empty = self.literal_port(wiring, "");
+        wiring.hidden(Source::vector(
+            crate::program::VecOp::Choose { n: 2 },
+            vec![pick, text, empty],
+        ))
+    }
+
+    /// The LaTeX of row `row`, written in the display; the empty text while
+    /// it is hidden, as its display leaves it out.
+    fn written_row_latex(
+        &mut self,
+        wiring: &mut ElemWiring,
+        row: ElemId,
+        row_type: ComponentType,
+        default: bool,
+    ) -> Result<Option<Port>> {
+        let t = self.t;
+        let Some(numbered) = self.row_numbered(t, row, default) else {
+            return Ok(None);
+        };
+        let p = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(row)],
+            None,
+            RefDisplay::Spelled(format!("<{}>", row_type.tag()).into()),
+        ));
+        let mut parts = Vec::new();
+        if self.row_tag(wiring, p, numbered, &mut parts).is_none() {
+            return Ok(None);
+        }
+        let children = self.p.rd.own_row(t, row).children.clone();
+        let scope = self.p.rd.child_scope(t, row);
+        match self.latex_parts(&children, scope, wiring)? {
+            Some(more) => parts.extend(more),
+            None => return Ok(None),
+        }
+        let Some(text) = self.joined_parts(parts) else {
+            return Ok(None);
+        };
+        let text = wiring.hidden(text);
+        Ok(match self.written_hide(row) {
+            Some(false) => Some(text),
+            Some(true) => Some(self.literal_port(wiring, "")),
+            None => self.with_prop(p, "hide").ok().map(|hide| {
+                let hide = wiring.hidden(Source::reference(hide));
+                let gone = wiring.hidden(Source::computed(OpSpec::Truthy, vec![hide]));
+                self.row_while(wiring, text, gone)
+            }),
+        })
+    }
+
+    /// The LaTeX of each row the repeat `k` makes, in order; the empty text
+    /// past its count, or while the row is hidden. None for a repeat of
+    /// anything but rows.
+    fn repeated_rows_latex(
+        &mut self,
+        wiring: &mut ElemWiring,
+        k: ElemId,
+        row_type: ComponentType,
+        default: bool,
+    ) -> Option<Vec<Port>> {
+        let (t, d) = (self.t, self.p.rd.dast);
+        let made = self.p.rd.own_row(t, k);
+        let ty = made.component_type;
+        let Body::Repeat { template } = made.body else {
+            return None;
+        };
+        let mut rows = Vec::new();
+        for ch in self.p.rd.template_children(template).to_vec() {
+            match ch {
+                Child::Elem(x) if self.p.rd.own_row(template, x).component_type == row_type => {
+                    rows.push((x, self.row_numbered(template, x, default)?));
+                }
+                Child::Text(s) if d.strings.get(s).trim().is_empty() => {}
+                _ => return None,
+            }
+        }
+        if rows.is_empty() {
+            return None;
+        }
+        let most = crate::components::operators::sort::MAX_READ_ITEMS / rows.len();
+        let p = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let written = self.written_items(p).filter(|&n| n <= most);
+        let read = written.unwrap_or_else(|| self.live_cap().min(most));
+        let count = self.items_count(p)?;
+        let count = wiring.hidden(Source::reference(count));
+        if written.is_none() {
+            wiring.caps(count, read, most);
+        }
+        let zero = wiring.hidden(Source::constant(0.0));
+        let mut texts = Vec::with_capacity(read * rows.len());
+        for nth in 1..=read {
+            let at = wiring.hidden(Source::constant(nth as f64));
+            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, at]));
+            for &(x, numbered) in &rows {
+                let row = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![
+                        Step::Elem(k),
+                        Step::Iter(IndexPlan::constant(nth as i64)),
+                        Step::Elem(x),
+                    ],
+                    None,
+                    RefDisplay::Spelled(format!("<{}>", row_type.tag()).into()),
+                ));
+                let mut parts = Vec::new();
+                self.row_tag(wiring, row, numbered, &mut parts)?;
+                let latex = self.with_prop(row, "latex").ok()?;
+                parts.push(wiring.hidden(Source::reference(latex)));
+                let text = self.joined_parts(parts)?;
+                let text = wiring.hidden(text);
+                let hide = self.with_prop(row, "hide").ok()?;
+                let hide = wiring.hidden(Source::reference(hide));
+                let hide = wiring.hidden(Source::computed(OpSpec::NanTo, vec![hide, zero]));
+                let gone = wiring.hidden(Source::computed(OpSpec::Max, vec![past, hide]));
+                texts.push(self.row_while(wiring, text, gone));
+            }
+        }
+        Some(texts)
     }
 
     /// The pieces of math notation's LaTeX that `children` are
@@ -6681,6 +6856,14 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
         || text
             .split(|ch: char| !ch.is_alphanumeric())
             .any(|w| matches!(w, "and" | "or" | "not"))
+}
+
+/// Where rows of a display come from ([`PlanCtx::notation_latex`]).
+enum RowPlace {
+    /// A row written there.
+    Written(ElemId),
+    /// A repeat that makes one an iteration.
+    Repeated(ElemId),
 }
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,

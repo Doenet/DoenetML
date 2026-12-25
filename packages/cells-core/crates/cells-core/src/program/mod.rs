@@ -1923,7 +1923,10 @@ fn run_text(
             let words = matches!(
                 kind,
                 SymKind::JoinWith {
-                    sep: texts::Sep::Words | texts::Sep::Commas | texts::Sep::Entries,
+                    sep: texts::Sep::Words
+                        | texts::Sep::Commas
+                        | texts::Sep::Entries
+                        | texts::Sep::Rows,
                     ..
                 }
             );

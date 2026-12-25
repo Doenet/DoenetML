@@ -49,6 +49,7 @@ pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
+pub(crate) use table::ChosenSettings;
 pub use table::{Child, ComponentTable};
 
 pub use crate::index::{CellIdx, CompIdx};
