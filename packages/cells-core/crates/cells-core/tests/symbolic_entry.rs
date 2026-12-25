@@ -383,3 +383,16 @@ fn a_math_of_a_number_with_no_value_shows_nan() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "NaN|(NaN, 2)|(＿, 2)");
 }
+
+/// An ODE system's solution, called by its path or by a name for it
+/// (CORE-REQUESTS row 247).
+#[test]
+fn an_ode_solution_at_a_blank_is_the_blank() {
+    let mut doc = load(
+        r#"<odeSystem name="ode" variables="x" initialConditions="1"><rightHandSide>0</rightHandSide></odeSystem><function name="f" extend="$ode.numericalSolutions[1]"/><mathInput name="i"/><p name="p"><m>x($i) = $$ode.numericalSolutions[1]($i)</m>|<math>$$ode.numericalSolutions[1]($i)</math>|<number>$$ode.numericalSolutions[1]($i)</number>|<m>$$f($i)</m></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x(＿) = ＿|＿|＿|＿");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(text(&doc, "p"), "x(2) = 1|1|1|1");
+}
