@@ -807,7 +807,7 @@ pub(super) fn bound_expr(
                     Source::op(
                         OpSpec::Sym(SymKind::NumberAsMath {
                             writes: true,
-                            symbolic: false,
+                            symbolic: true,
                         }),
                         vec![*arg],
                     )
@@ -1183,11 +1183,15 @@ fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
 }
 
 /// Whether what reference `p` names, if a number, may be one a math holds:
-/// no property, which no path of names leads to (`$s.q` of a choice's
-/// option, `$r[1].q`, a list's entry), or a coordinate of a `<math>`'s tuple.
+/// what no path of names leads to (`$s.q` of a choice's option, `$r[1].q`,
+/// a list's entry), a `<math>` that shows one (`<math>$s.q</math>`), a
+/// repeat's value (no tag of its own), or a coordinate of a `<math>`'s
+/// tuple; not an operator's or a shape's number.
 fn held_by_a_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
     match ctx.ref_prop_name(p) {
-        None => ctx.ref_of_elem(p).is_none(),
+        None => {
+            ctx.ref_of_elem(p).is_none() || matches!(ctx.ref_written_tag(p), None | Some("math"))
+        }
         // `$m.x`, `$m.y`: a tuple's entries, a private sequence.
         Some(name) => name == "entries",
     }

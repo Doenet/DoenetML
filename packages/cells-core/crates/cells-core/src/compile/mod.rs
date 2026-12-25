@@ -1200,7 +1200,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     let mut read = Vec::new();
     let mut by_path = Vec::new();
     // A collection's list of its items' values (`values`, #3822) is read
-    // where a bare reference names it whole, or where it is written inside
+    // where a reference's last name names it whole (`$r`, `$s.r` of a
+    // section's), or where it is written inside
     // an element that reads values, as a `<sum>` does.
     // A `<sequence>` is one too where its count follows a value (a
     // structural sequence, #4176), which its tag doesn't tell.
@@ -1253,7 +1254,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
         if !values_read
             && dast.kind(n) == crate::dast::NodeKind::Macro
-            && let [part] = dast.macro_path(n)
+            && let [.., part] = dast.macro_path(n)
             && collections.contains(&dast.strings.get(*part))
         {
             values_read = true;
@@ -1551,7 +1552,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 .map(crate::dast::NodeId::from_index)
                 .any(|n| {
                     dast.kind(n) == crate::dast::NodeKind::Macro
-                        && matches!(dast.macro_path(n), [part]
+                        && matches!(dast.macro_path(n), [.., part]
                             if named.contains(&dast.strings.get(*part).trim()))
                 }))
     {
