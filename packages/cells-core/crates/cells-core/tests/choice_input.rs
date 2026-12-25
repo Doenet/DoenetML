@@ -445,3 +445,197 @@ fn places_and_texts_written_to_a_shuffled_input_of_several_choose() {
         assert_eq!(doc.rendered_text(p), "1", "seed {seed}");
     }
 }
+
+/// Each choice input's `inline` and `placeHolder`, as the view sends them.
+fn forms(source: &str) -> Vec<(bool, String)> {
+    let doc = cells_core::testing::test_utils::load(source).unwrap();
+    let flat = cells_core::view::View::new(
+        &doc,
+        cells_core::view::DisplayFlags::default(),
+        Default::default(),
+    )
+    .flat_dast(&doc);
+    let mut found = Vec::new();
+    fn walk(v: &serde_json::Value, out: &mut Vec<(bool, String)>) {
+        match v {
+            serde_json::Value::Object(m) => {
+                if let (Some(i), Some(p)) = (m.get("inline"), m.get("placeHolder")) {
+                    out.push((i.as_bool().unwrap(), p.as_str().unwrap().to_string()));
+                }
+                m.values().for_each(|v| walk(v, out));
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    walk(&serde_json::to_value(&flat).unwrap(), &mut found);
+    found
+}
+
+/// An extend or a copy of a choice input, alone or in what holds it, is
+/// drawn in its source's form, unless it writes its own
+/// (choiceInput.inline).
+#[test]
+fn a_copied_choice_input_keeps_its_form() {
+    let c = r#"<choiceInput name="c" inline placeHolder="Pick"><choice>a</choice></choiceInput>"#;
+    let pick = (true, "Pick".to_string());
+    for copy in [
+        r#"<choiceInput extend="$c"/>"#,
+        r#"<choiceInput copy="$c"/>"#,
+        r#"<group extend="$g"/>"#,
+        r#"<group copy="$g"/>"#,
+    ] {
+        let source = format!(r#"<group name="g">{c}</group>{copy}"#);
+        assert_eq!(forms(&source), [pick.clone(), pick.clone()], "{copy}");
+    }
+    let source = format!(r#"{c}<choiceInput extend="$c" inline="false" placeHolder="Q"/>"#);
+    assert_eq!(forms(&source), [pick, (false, "Q".to_string())]);
+}
+
+/// The input in an inline answer is inline, and in a copy of the answer,
+/// which may write its own `inline`; an extend of the input alone sits
+/// elsewhere, and isn't.
+#[test]
+fn a_copied_answers_choice_input_takes_the_copys_form() {
+    let inline = |source: &str| -> Vec<bool> { forms(source).iter().map(|f| f.0).collect() };
+    for held in [
+        r#"<choiceInput name="k"><choice credit="1">a</choice></choiceInput>"#,
+        r#"<choice credit="1">a</choice>"#,
+    ] {
+        for (first, copy, want) in [
+            ("inline", r#"extend="$a""#, [true, true]),
+            ("inline", r#"copy="$a""#, [true, true]),
+            ("inline", r#"extend="$a" inline="false""#, [true, false]),
+            ("", r#"extend="$a" inline"#, [false, true]),
+        ] {
+            let source = format!(r#"<answer name="a" {first}>{held}</answer><answer {copy}/>"#);
+            assert_eq!(inline(&source), want, "{source}");
+        }
+    }
+    assert_eq!(
+        inline(
+            r#"<answer inline><choiceInput name="k"><choice>a</choice></choiceInput></answer><choiceInput extend="$k"/>"#
+        ),
+        [true, false]
+    );
+}
+
+/// The texts of choice input `c`'s choices, with `kids` its children.
+fn choice_texts(kids: &str) -> String {
+    let doc = load(&format!(
+        r#"<setup><list name="l">4 5 6</list></setup><choiceInput name="c">{kids}</choiceInput><p name="p">$c.choiceTexts</p>"#
+    ))
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{kids}"
+    );
+    common::text(&doc, "p")
+}
+
+/// A repeat over values written in it gives a choice for each, as if each
+/// were written (choiceInput.order, #3694).
+#[test]
+fn a_repeat_over_written_values_gives_its_choices() {
+    for (kids, want) in [
+        (
+            r#"<choice>z</choice><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat><choice>c</choice>"#,
+            "z, b, a, c",
+        ),
+        (
+            r#"<repeat for="5 7" valueName="v" indexName="k"><choice>$v/$k</choice><choice>n$k</choice></repeat>"#,
+            "5/1, n1, 7/2, n2",
+        ),
+        (
+            r#"<repeatForSequence from="2" to="8" step="3" valueName="v"><choice>n$v</choice></repeatForSequence>"#,
+            "n2, n5, n8",
+        ),
+        (
+            r#"<repeatForSequence from="0" to="1" length="3" valueName="v"><choice>$v</choice></repeatForSequence>"#,
+            "0, 0.5, 1",
+        ),
+        (
+            r#"<sort sortByProp="text"><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat></sort>"#,
+            "a, b",
+        ),
+        (
+            r#"<repeat for="1 3" valueName="v"><choice>$l[$v]</choice></repeat>"#,
+            "4, 6",
+        ),
+    ] {
+        assert_eq!(choice_texts(kids), want, "{kids}");
+    }
+}
+
+/// A value stands for its name in an attribute too: the credit is each
+/// choice's own, and what is wrong with a choice is told once, where it is
+/// written.
+#[test]
+fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="c"><repeat for="0 0.5 1" valueName="v"><choice credit="$v" foo="1">$v</choice></repeat></choiceInput></answer>"#,
+    )
+    .unwrap();
+    let told = doc.diagnostics();
+    let foo = told.iter().filter(|d| d.message.contains("'foo'"));
+    assert_eq!(foo.count(), 1);
+    set(&mut doc, "c", "selectedIndex", 2.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.5);
+}
+
+/// A repeat whose values a reference gives, whose choices are read by
+/// name, or whose value is read into is refused, never read as another.
+#[test]
+fn a_repeat_that_cannot_be_written_out_is_refused() {
+    for repeat in [
+        r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,
+        r#"<choiceInput><repeat for="(1,2)" valueName="v"><choice>$v.x</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice credit="0$v">$v</choice></repeat></choiceInput>"#,
+    ] {
+        let doc = load(repeat).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{repeat}"
+        );
+    }
+}
+
+/// A choice's text is its content's, whatever holds it (choiceInput.
+/// choice-content): maths notation holds, a block, a group, a list, a
+/// repeat of values. One only a build knows is a warning, not a blank.
+#[test]
+fn a_choices_text_is_all_its_contents() {
+    let load_choice = |content: &str| {
+        load(&format!(
+            r#"<setup><math name="z">x+1</math><text name="t">cat</text></setup><choiceInput name="c"><choice>{content}</choice></choiceInput><p name="p">$c.choiceTexts</p>"#
+        ))
+        .unwrap()
+    };
+    for (content, want) in [
+        ("<m>2$z</m>", "2 x + 1"),
+        ("f is <me>$z</me>", "f is x + 1"),
+        ("<p>a <m>$z</m></p>", "a x + 1"),
+        ("<group>hi $t</group>", "hi cat"),
+        ("x <list>4 5</list>", "x 4, 5"),
+        (
+            r#"<repeat for="1 2" valueName="v"><number>$v+1</number></repeat>"#,
+            "2, 3",
+        ),
+    ] {
+        assert_eq!(common::text(&load_choice(content), "p"), want, "{content}");
+    }
+    let doc = load_choice(r#"<repeat for="1 2" valueName="v">q$v </repeat>"#);
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("this <choice>'s text is not known"))
+    );
+}

@@ -82,8 +82,8 @@ impl Document {
         None
     }
 
-    /// Whether `c` is a choice input written `inline`, or made by an
-    /// answer written so.
+    /// Whether `c` is a choice input written `inline`, or an extend or a
+    /// copy of one, or made by an answer written so.
     fn written_inline(&self, c: CompIdx) -> bool {
         let on = |c: CompIdx| {
             self.attr_through(c, "inline")

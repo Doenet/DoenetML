@@ -144,16 +144,6 @@ expectedFailures:
             - "after the load: shows"
             - "after the load: $pw.text is"
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3837"
-        reason: "the text of a paragraph that holds a collect isn't known: a blank, with a warning"
-        fails:
-            - "after the load: $pd.text is"
-            - "after the load: $pw.text is"
-            - "after the load: $pa.text is"
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pd\"><collect componentType=\"text\" from=\"$p\"/></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pw\"><collect componentType=\"text\" from=\"$p\" displayWithCommas=\"false\"/></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"pa\"><collect componentType=\"text\" from=\"$p\" asList=\"false\"/></p>"'
 ```
 
 ```yaml case
