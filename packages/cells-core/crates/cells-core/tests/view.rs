@@ -6118,6 +6118,7 @@ fn a_property_holding_points_is_drawn_as_points() {
             <number name="n">2</number><math name="two">3,4</math>
             <curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
             <group name="g">$f.minima</group><graph name="h">$f.maxima $m.vector</graph>
+            <graph><regularPolygon name="r" numSides="$n"/></graph>
             <section name="s">{content}</section>"#
         ))
         .unwrap();
@@ -6145,6 +6146,9 @@ fn a_property_holding_points_is_drawn_as_points() {
         ("<graph>$f.minima[2][1]</graph>", "math"),
         ("<graph>$f.maxima[5]</graph>", ""),
         ("<graph>$c.curvatureChangePoints</graph>", "point point"),
+        ("<graph>$r.vertices</graph>", "point point"),
+        ("<graph>$r.vertices[2]</graph>", "point"),
+        ("<graph><group>$r.vertices</group></graph>", "point point"),
         ("<graph>$m.vector</graph>", "vector"),
         // Two values are no vector.
         ("<graph>$two.vector</graph>", ""),

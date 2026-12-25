@@ -323,10 +323,8 @@ macro_rules! sectioning_scoring {
         cw::warn_unused_weight($ctx, aggregate);
         // One that does not aggregate carries no weight.
         let weight_written = if aggregate {
-            $attrs
-                .weight
-                .clone()
-                .map_or(Wire::constant(1.0), Wire::from)
+            let written = $attrs.weight.clone();
+            written.map_or(Wire::constant(1.0), |w| $wiring.held_weight(w).into())
         } else {
             Wire::constant(0.0)
         };

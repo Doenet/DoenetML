@@ -353,17 +353,15 @@ spec! {
         expect { "l.coeffvar1" = 1, "l.coeffvar2" = 0, "l.coeff0" = -4 }
     }
 
-    // The coefficients have no inverse (ADR 0008): the current core writes
-    // the equation back.
-    case "a drag of a line of a math value is dropped" {
+    // The equation is written back, as the current core does (#4102).
+    case "a drag of a line of a math value writes the math" {
         doenet r#"<mathInput name="equation">5x-2y=3</mathInput>
                   <graph><line name="l" equation="$equation"/></graph>"#;
         request {
             "l.point1" = (11.0 / 29.0 + 1.0, -16.0 / 29.0),
             "l.point2" = (13.0 / 29.0 + 1.0, -11.0 / 29.0),
         }
-        dropped(1)
-        expect { "l.point1" = (11.0 / 29.0, -16.0 / 29.0), "l.coeff0" = -3 }
+        expect { "l.coeffvar1" = 5, "l.coeffvar2" = -2, "l.coeff0" = -8 }
     }
 
     // A two-point line's intercepts read its first point along two paths

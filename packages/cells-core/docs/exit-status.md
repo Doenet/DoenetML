@@ -1,7 +1,8 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
 Measured 2026-12-25 against [exit-criteria.md](exit-criteria.md), at 10:30 to 11:00 UTC on
-`05ad4781c` unless a line names another commit. All runs are local, on cloud containers: CI has
+`05ad4781c` unless a line names another commit; events, size, memory and counts again at 15:00 on
+`7ddce8b18`. All runs are local, on cloud containers: CI has
 finished no run of the branch since 12-22. The integrator (stream 14) replaces this file at each
 six-hourly re-check. Streams S and W measured what is marked with their letter. Reds on the tip are
 in [known-tip-reds.md](known-tip-reds.md).
@@ -10,13 +11,13 @@ in [known-tip-reds.md](known-tip-reds.md).
 | ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
 | 1. The specification holds          | fail   | 5,475 cases; 709 carry a `cells` marker: 576 to do, 133 accepted divergences                             |
 | 2. Nothing silently missing         | gap    | 159 schema gaps; 59 docs examples known to fail                                                          |
-| 3. Every consumer on the core API   | fail   | #2934 and #2930 open; 10 of 245 parity rows open (S); no API test for printing, the docs site, the editor |
-| 4. Students' work is safe           | fail   | The `submitted` event loses responses; 43 marked cases fail at or after a reload                         |
+| 3. Every consumer on the core API | gap | #2930 open; 10 of 245 parity rows open (S) |
+| 4. Students' work is safe           | fail   | 43 marked cases fail at or after a reload                         |
 | 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
 | 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
-| The wasm's size                     | fail   | 9,195.9 kB raw and 2,567.8 kB brotli, both about 0.2% over their ceilings; stream 6 has a cut in testing |
-| Long-session memory                 | pass   | 131 of 138 pages; no core leaves a byte behind                                                           |
-| Exact counts of the core's work     | fail   | `load_peak_bytes` on refs and `load_bytes` on coords grow for each element; see known-tip-reds.md        |
+| The wasm's size | fail | 8,996.3 kB raw, under its ceiling; 2,570.6 kB brotli, 0.3% over; `9af0337da` takes about 47 kB off |
+| Long-session memory | pass | 113 of 138 pages; no core leaves a byte behind |
+| Exact counts of the core's work | fail | `load_allocs` on refs grows for each element; see known-tip-reds.md |
 
 ## 1. The specification holds: fail
 
@@ -32,25 +33,26 @@ in [known-tip-reds.md](known-tip-reds.md).
 - **Properties and attributes:** `schema-gaps.txt` has 159 entries.
 - **Docs examples:** 59 known failures. Three more fail and are with their owners.
 
-## 3. Every consumer on the core API: fail
+## 3. Every consumer on the core API: gap
 
 - **Component specs** (S, on `267d00acb`): of 153 cases, 130 are covered, 1 is blocked by #2930, and
   the rest are kept or JS-only.
-- **End-to-end specs:** the port (#2934) is open.
+- **End-to-end specs** (W, #2934): every source case is ported or settled, by the title-level map in
+  [cypress-specs.md](../../doenetml-prototype/docs/cypress-specs.md) §5.3.
 - **Parity rows** (S): of 245, 216 are fixed on the core side and 121 of those checked gone; 19 are
   closed otherwise; 10 are open, each with an owner.
 - **Parity lock** (on `39389c647`): 62 documents, no difference without a record.
 - **PreTeXt export:** 1,838 examples; 3 are worse than recorded, 14 records were removed.
 - **Pruned loads:** the viewer loads pruned, the spec runner doesn't. On `39389c647` 9 documents
   differ, 2 of them really, and `a53fa3e1b` fixed those.
-- **Other consumers** (S): headless grading, the language server and PreTeXt export have an API test.
-  Printing, the docs site and the editor don't.
+- **Other consumers:** headless grading, the language server and PreTeXt export have an API test (S). W
+  added one each for printing (`a35a77f3c`), the docs site (`c7fa1d7db`) and the editor (`584868a0b`);
+  stream 14 hasn't run the last two, which need Cypress.
 
 ## 4. Students' work is safe: fail
 
-- **What a host receives** (on `39389c647`, 29 documents, compared with the JavaScript core's): a
-  matching, a `selectMultiple` choice and an answer whose only input is a list store a wrong or empty
-  response. The code for the matching is the same on `main`. The scores agree. Stream 2b has it.
+- **What a host receives** (on `7ddce8b18`, 29 documents, compared with the JavaScript core's): every
+  `submitted` event is the same. What is sent while the reader works still differs in 20.
 - **Reloads:** 43 marked cases fail at or after a reload, 2 of them by decision. All but 1 also fail
   before it. Five of the six cases named here on 12-23 pass now (S).
 - **Clean slate:** decided (2026-12-16). Nothing to check.

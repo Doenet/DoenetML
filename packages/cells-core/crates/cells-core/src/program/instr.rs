@@ -1834,6 +1834,9 @@ impl SymKind {
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
+            // A line's coefficients write the equation they are read from
+            // (#4102).
+            SymKind::LineCoeffs => 1,
             // A math's entries as a list write its expression (#2987).
             SymKind::EntriesList | SymKind::EntriesVector => 1,
             // A math read as a matrix, or its rows or columns, writes its
