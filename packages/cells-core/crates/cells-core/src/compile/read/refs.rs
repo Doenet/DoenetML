@@ -3900,9 +3900,12 @@ impl<'a> SourceReader<'a> {
                         && unindexed
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
-                        return Err(Error::Unsupported(format!(
-                            "'${display}': a spreadsheet's whole row, column or range"
-                        )));
+                        return Err(Error::UnsupportedFor {
+                            reason: "cells",
+                            message: format!(
+                                "'${display}': a spreadsheet's whole row, column or range"
+                            ),
+                        });
                     }
                     // Its grid, or its referent's for a linked extend, which
                     // is the spreadsheet again (REFERENCES-1.9).

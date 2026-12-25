@@ -267,6 +267,9 @@ struct Rare {
     /// The choices written for repeats that give a choice input choices
     /// ([`Dast::write_choice_repeats`]).
     choice_copies: Option<Box<choice_repeats::ChoiceCopies>>,
+    /// The `<boolean>`s made of boolean attributes written as expressions
+    /// ([`Dast::write_conditions`]), each with its element, in node order.
+    conditions: Vec<(NodeId, NodeId)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -939,6 +942,48 @@ impl Dast {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
         self.gather_table_rows();
+        self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Each boolean attribute `is_flag` names, by its element's tag and its
+    /// name, that is written as an expression (`draggable="!$b"`) becomes
+    /// one holding a `<boolean>` of it, whose value it reads
+    /// (ATTRIBUTES-1.3, ADR 0113). Its node comes after the document's.
+    fn write_conditions(&mut self, is_flag: impl Fn(&str, &str) -> bool) {
+        let expression = |d: &Dast, a: AttrId| {
+            let kids = d.attr_children(a);
+            let read = |k: &&NodeId| match d.kind(**k) {
+                NodeKind::Macro => true,
+                NodeKind::Element => d.str(**k) == "evaluate",
+                _ => false,
+            };
+            let text = |k: &NodeId| d.kind(*k) == NodeKind::Text && !d.str(*k).trim().is_empty();
+            kids.iter().any(|k| read(&k)) && kids.iter().any(text)
+        };
+        let found: Vec<(NodeId, AttrId)> = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| self.attrs(n).map(move |a| (n, a)))
+            .filter(|&(n, a)| expression(self, a) && is_flag(self.str(n), self.attr_name(a)))
+            .collect();
+        if found.is_empty() {
+            return;
+        }
+        let mut w = DastWriter::resume(std::mem::take(self));
+        let tag = w.intern("boolean");
+        let mut made = Vec::with_capacity(found.len());
+        for (n, a) in found {
+            let kids = w.dast.attr_children(a).to_vec();
+            let b = w.element(tag, Vec::new(), &kids);
+            let doc = w.dast.source_doc(n);
+            w.set_source_doc(b, doc);
+            made.push((b, n));
+            let d = &mut w.dast;
+            d.attr_c_start[a.index()] = d.children.len() as u32;
+            d.attr_c_count[a.index()] = 1;
+            d.children.push(b);
+        }
+        *self = w.dast;
+        self.rare_mut().conditions = made;
     }
 
     /// The `<row>`s written directly in a `<table>` become the children of
@@ -968,6 +1013,19 @@ impl Dast {
             w.set_children(table, &rest);
         }
         *self = w.dast;
+    }
+
+    /// Whether node `n` is the `<boolean>` a boolean attribute written as an
+    /// expression holds ([`Dast::write_conditions`]).
+    pub(crate) fn is_condition(&self, n: NodeId) -> bool {
+        self.condition_owner(self.original(n)).is_some()
+    }
+
+    /// The element whose attribute holds condition `n`.
+    pub(crate) fn condition_owner(&self, n: NodeId) -> Option<NodeId> {
+        let made = &self.rare.as_ref()?.conditions;
+        let i = made.binary_search_by_key(&n, |&(c, _)| c).ok()?;
+        Some(made[i].1)
     }
 
     /// The attributes the parser's external expansion writes for its own
