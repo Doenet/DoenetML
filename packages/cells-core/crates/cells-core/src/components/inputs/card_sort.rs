@@ -276,15 +276,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         })
         .collect();
 
-    let mut active_mask: Option<Port> = None;
-    for (k, &a) in active.iter().enumerate() {
-        let bit = wiring.hidden(Source::computed_k(OpSpec::Mul, a, (1u64 << k) as f64));
-        active_mask = Some(match active_mask {
-            None => bit,
-            Some(m) => wiring.hidden(Source::computed(OpSpec::Add, vec![m, bit])),
-        });
-    }
-    let active_mask = active_mask.map_or(Wire::constant(0.0), Wire::own);
+    let active_mask = super::matching::active_mask(&mut wiring, &active);
 
     // The student's piles, and what the grading reads: a pair per card,
     // its pile (-1 for a card taking no part) and its key group.

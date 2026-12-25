@@ -1211,6 +1211,11 @@ pub enum Reduction {
         /// Partial credit, one share per premise (`matchPartial`).
         partial: bool,
     },
+    /// A `<matching>` premise's matches that take part, over the mask of
+    /// the responses it is matched to, the mask of the responses shown,
+    /// and 1 when the premise is shown: the mask of both, 0 for a hidden
+    /// premise.
+    MatchesShown,
     /// A `<cardSort>`'s grading, as the current core's
     /// `calculateCardSortCredit`, over a pair per card in the order
     /// written (its pile, its key group): see `program/card_sort.rs`.
@@ -1295,15 +1300,18 @@ fn parsons_credit(needed: u8, inp: &[f64]) -> f64 {
     (score / f64::from(needed)).clamp(0.0, 1.0)
 }
 
+/// The set of places a matching holds as a number, a bit each; none for
+/// what is no whole number.
+fn mask(x: f64) -> u64 {
+    if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
+        x as u64
+    } else {
+        0
+    }
+}
+
 /// [`Reduction::MatchingCredit`] over `inp`: a triple per premise.
 fn matching_credit(partial: bool, inp: &[f64]) -> f64 {
-    let mask = |x: f64| -> u64 {
-        if x.is_finite() && x >= 0.0 && x.fract() == 0.0 {
-            x as u64
-        } else {
-            0
-        }
-    };
     let premises: Vec<(u64, u64)> = inp
         .as_chunks::<3>()
         .0
@@ -1668,6 +1676,10 @@ impl Reduction {
             Reduction::ParsonsCredit { needed } => parsons_credit(needed, inp),
             Reduction::PretzelCredit { circuit } => pretzel_credit(circuit, inp),
             Reduction::MatchingCredit { partial } => matching_credit(partial, inp),
+            Reduction::MatchesShown => match *inp {
+                [matched, shown, 1.0] => (mask(matched) & mask(shown)) as f64,
+                _ => 0.0,
+            },
             Reduction::CardSort { out } => super::card_sort::card_sort(out, inp),
             Reduction::AwardCredited { k, j } => {
                 let (n, rest) = award_count(k, inp);
@@ -2883,6 +2895,7 @@ impl VecOp {
                     | Reduction::ParsonsCredit { .. }
                     | Reduction::PretzelCredit { .. }
                     | Reduction::MatchingCredit { .. }
+                    | Reduction::MatchesShown
                     | Reduction::CardSort { .. }
             ),
             _ => true,

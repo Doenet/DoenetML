@@ -343,7 +343,7 @@ pub(crate) mod proof {
             aggregateScores: LiteralFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
-            // Read by the answers in it (`passed_disable_after_correct`).
+            // Read by the answers in it (`nearest_attr`, #3221).
             disableAfterCorrect: LiteralFlag,
             showCorrectness: OptFlag,
             colorCorrectness: OptFlag,

@@ -586,6 +586,8 @@ impl ComponentType {
             Matching => &[
                 ("numPremises", Is(Integer)),
                 ("numResponses", Is(Integer)),
+                ("activePremises", Is(Integer)),
+                ("activeResponses", Is(Integer)),
                 ("responseOrder", Is(Math)),
                 ("allowMultipleMatches", Is(Boolean)),
                 ("showItemFeedback", Is(Boolean)),
@@ -602,6 +604,8 @@ impl ComponentType {
                 ("matchState", ListOf(Integer)),
                 ("currentResponses", ListOf(Math)),
                 ("submittedResponses", ListOf(Math)),
+                ("currentState", ListOf(Integer)),
+                ("submittedState", ListOf(Integer)),
             ],
             CardSort => &[
                 ("numPremises", Is(Integer)),
