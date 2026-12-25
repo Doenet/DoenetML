@@ -76,8 +76,6 @@ pub(crate) mod repeat_for_sequence {
             lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]) { unnamed },
             lengthUpToMax: computed(OpSpec::Min, [lengthNonNeg, maxNumber]) { unnamed },
             count: computed(OpSpec::NanTo, [lengthUpToMax, (0.0)]),
-            // How many iterations it makes, as the current core names it.
-            numItems: count,
             // Hides it and what it holds: a literal or a reference a
             // tick may change, planned as a display setting is (ADR 0071).
             hide: display,
@@ -87,6 +85,10 @@ pub(crate) mod repeat_for_sequence {
             // Where each iteration holds several, the list of their
             // products: what a math reads of it (ADR 0136).
             products: aggregate(Products, Iterations) { unnamed, derived },
+        }
+        alternate_names {
+            // How many iterations it makes, as the current core names it.
+            numItems: count,
         }
         presentation { asList }
         // `type="number"`, or one the attribute does not allow, is numbers,
