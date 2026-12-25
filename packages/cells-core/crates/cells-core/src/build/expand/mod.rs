@@ -239,6 +239,9 @@ pub(in crate::build) struct Builder<'c> {
     /// and scope that name it (#3444): resolved once, so a drag writes
     /// both coordinates through one value.
     pub(in crate::build) coord_maths: HashMap<(RefId, ScopeId), SlotId>,
+    /// By the choose of what a cell indexes, a value of several symbolic
+    /// maths (`$r[$k].m`), the choose of their expressions.
+    pub(in crate::build) chosen_exprs: HashMap<SlotId, SlotId>,
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
@@ -307,7 +310,7 @@ pub(in crate::build) struct Builder<'c> {
     /// The cell leaves of the build's arena that read a value that is
     /// math, or a text, where a coordinate may read one
     /// (`Plans::coord_maths`).
-    pub(in crate::build) math_leaves: crate::fx::HashSet<ExprId>,
+    pub(in crate::build) math_leaves: crate::compile::ir::expr::ExprSet,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none
@@ -833,6 +836,7 @@ impl<'c> Builder<'c> {
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             coord_maths: HashMap::default(),
+            chosen_exprs: HashMap::default(),
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),

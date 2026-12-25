@@ -68,7 +68,7 @@ pub(crate) struct Plans {
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
-    pub(crate) coord_maths: crate::fx::HashSet<ExprId>,
+    pub(crate) coord_maths: crate::compile::ir::expr::ExprSet,
     /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
     /// by place: a list entry's function symbols, them all and each.
     pub(crate) entry_words: [Option<StrId>; 3],
