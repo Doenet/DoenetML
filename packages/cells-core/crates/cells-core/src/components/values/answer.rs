@@ -87,7 +87,8 @@ component! {
         // A hand-graded answer (ADR 0098): a literal 0/1, its credit 0,
         // and what a cascade reads of it as its progress, `responded`: 1
         // once the response it last submitted is not blank.
-        handGraded: by_planner { boolean },
+        // Read as an edit clears `justSubmitted`, so kept in a pruned load.
+        handGraded: by_planner { read_by_action, boolean },
         responded: by_planner { boolean },
         // Whether it was ever submitted (the current core's
         // `responseHasBeenSubmitted`).

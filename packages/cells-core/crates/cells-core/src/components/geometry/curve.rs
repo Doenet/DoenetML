@@ -140,8 +140,8 @@ component! {
         // points, each side a list of points (ADR 0091), which a renderer
         // draws and drags as it does the points. `$c.controlVectors[k][j]`
         // is side `j`'s vector at point `k`, as the current core's.
-        // Whether each point's controls are hidden: none is, as `hide` on
-        // a `<controlVectors>` is refused.
+        // Whether each point's controls are hidden: the `hide` of the
+        // `<controlVectors>` that gives them.
         sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
         // The current core names only the groups.
         unnamed: [
@@ -233,11 +233,14 @@ pub(crate) mod control_vectors_tag {
         props {
             direction: by_planner { text },
             pointNumber: by_planner,
+            // How many vectors it is given.
+            numItems: by_planner,
             numDimensions: computed(OpSpec::Copy, [(2.0)]),
         }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),
+            hide: Flag(false),
         }
         children: Math { vectors: [Vector] },
         owner: BezierControls,
@@ -270,6 +273,7 @@ pub(crate) mod control_vectors_tag {
         wiring.set_planned(Planned {
             direction,
             pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
+            numItems: Wire::constant(a.vectors.len() as f64),
         });
         Ok(wiring)
     }
@@ -492,8 +496,14 @@ fn formula(
 }
 
 /// Control vectors as written: the point they are for (when named), their
-/// direction (when given) and the vectors.
-type Written = (Option<usize>, Option<OrRef<&'static str>>, Vec<[Source; 2]>);
+/// direction (when given), the vectors, and their `hide` (none for vectors
+/// not in a `<controlVectors>`).
+type Written = (
+    Option<usize>,
+    Option<OrRef<&'static str>>,
+    Vec<[Source; 2]>,
+    Option<Source>,
+);
 
 /// What `<bezierControls>` gives a through point (ADR 0091): its
 /// direction and the vectors `VecOp::BezierControl` reads by it, each a
@@ -509,6 +519,8 @@ struct PointControls {
     prev: [Port; 2],
     next: [Port; 2],
     second: [Port; 2],
+    /// Whether they are hidden: none where nothing hides them.
+    hide: Option<Port>,
 }
 
 /// The controls `<bezierControls>` gives each of `n` through points (ADR
@@ -544,6 +556,7 @@ fn given_controls(
             prev,
             next,
             second: next,
+            hide: None,
         });
     }
     let Some(controls) = have else {
@@ -555,7 +568,7 @@ fn given_controls(
     if let Some(nodes) = controls_attrs.children.as_deref() {
         let (toks, _) = ctx.math_tokens(nodes)?;
         for v in vectors_in(&toks) {
-            written.push((None, None, vec![vector(&v)?]));
+            written.push((None, None, vec![vector(&v)?], None));
         }
     }
     for member in &controls_attrs.entries {
@@ -575,10 +588,10 @@ fn given_controls(
             .ok()
             .filter(|k| k.is_finite() && *k >= 1.0)
             .map(|k| k as usize - 1);
-        written.push((k, cv.direction, vs));
+        written.push((k, cv.direction, vs, Some(cv.hide)));
     }
     let mut next = 0;
-    for (k, direction, vs) in written {
+    for (k, direction, vs, hide) in written {
         let k = k.unwrap_or(next);
         next = k + 1;
         if k >= n {
@@ -599,6 +612,7 @@ fn given_controls(
         };
         let point = &mut out[k];
         point.dir = wiring.hidden(dir);
+        point.hide = hide.map(|hide| wiring.hidden(hide));
         let mut vs = vs.into_iter();
         if let Some([x, y]) = vs.next() {
             let first = [wiring.hidden(x), wiring.hidden(y)];
@@ -961,6 +975,7 @@ pub(crate) fn plan_curve(
         // Each point's control vectors by its direction (ADR 0091), and
         // its control points, the point plus each.
         let mut directions = Vec::with_capacity(n);
+        let mut hidden = Vec::with_capacity(n);
         let mut sequences: [Vec<Wire>; 4] = std::array::from_fn(|_| Vec::with_capacity(2 * n));
         for (k, c) in controls.into_iter().enumerate() {
             let [x, y] = wiring.item(k);
@@ -982,6 +997,7 @@ pub(crate) fn plan_curve(
             inputs.extend([x, y, cv[0], cv[1], cv[2], cv[3], both]);
             let at = [x, y, x, y];
             directions.push(c.dir);
+            hidden.push(c.hide.map_or(Wire::constant(0.0), Wire::own));
             // Each side's vector, x then y, and its point.
             for j in 0..4 {
                 sequences[j / 2].push(Wire::own(cv[j]));
@@ -994,6 +1010,7 @@ pub(crate) fn plan_curve(
             .map(|&c| Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![c]))
             .collect();
         wiring.set_sequence("controlDirectionWords", words);
+        wiring.set_sequence("hiddenControls", hidden);
         wiring.set_sequence(
             "vectorControlDirections",
             directions.into_iter().map(Wire::own).collect(),
@@ -1345,13 +1362,6 @@ pub(crate) fn plan_spline_extras(
         };
         wiring.set_prop(mode, wire);
     }
-    // No point's controls hidden, as `hide` on a `<controlVectors>` is
-    // refused.
-    let n = Attrs::of(ctx.record()).through.len();
-    wiring.set_sequence(
-        "hiddenControls",
-        (0..n).map(|_| Wire::constant(0.0)).collect(),
-    );
     let mut spline = spline;
     let kinds = [
         (x, num_x, "xCriticalPoints", "numXCriticalPoints"),
