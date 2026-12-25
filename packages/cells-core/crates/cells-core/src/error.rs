@@ -909,8 +909,9 @@ pub enum Error {
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
-        /// The values that fill the code's message, where they are known.
-        args: Vec<(&'static str, String)>,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A reference that reads an answer's responses, whose types what is
     /// written doesn't decide: of more than one type, in places known only
@@ -940,8 +941,9 @@ pub enum Error {
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
-        /// The values that fill the code's message, where they are known.
-        args: Vec<(&'static str, String)>,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A tag that makes its content itself (a `<repeat>`) made from what
     /// a choice shows, which is no one such tag written in the source
@@ -966,8 +968,9 @@ pub enum Error {
         reason: String,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
-        /// The values that fill the code's message, where they are known.
-        args: Vec<(&'static str, String)>,
+        /// The values that fill the code's message, where they are known:
+        /// boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A property after a `<group>` or an iteration that holds several
     /// components, which stands for none of them (LISTS-2.4, #4514).
@@ -996,8 +999,8 @@ pub enum Error {
         /// (`doenet-e0093`).
         types_differ: bool,
         /// The values that fill the code's message but the reference,
-        /// where they are known.
-        args: Vec<(&'static str, String)>,
+        /// where they are known: boxed, as most are none.
+        args: Box<Vec<(&'static str, String)>>,
     },
 }
 

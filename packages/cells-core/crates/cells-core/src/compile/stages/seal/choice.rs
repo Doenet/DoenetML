@@ -356,7 +356,7 @@ impl Seal<'_> {
                                     name,
                                     reason,
                                     mark,
-                                    args: Vec::new(),
+                                    args: Box::default(),
                                 },
                                 other => other,
                             };
@@ -770,7 +770,7 @@ impl Seal<'_> {
                         self.view(t).row(x).component_type.tag()
                     ),
                     mark,
-                    args: Vec::new(),
+                    args: Box::default(),
                 },
                 node: Some(node),
             });
@@ -1104,7 +1104,7 @@ impl Seal<'_> {
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;
-        let mut args = Vec::new();
+        let mut args: Box<Vec<(&'static str, String)>> = Box::default();
         let reason = if empty_branch {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
@@ -1145,13 +1145,13 @@ impl Seal<'_> {
                         ty.tag(),
                     );
                     if !name.is_empty() {
-                        args = crate::diagnostics::type_change_args(
+                        args = Box::new(crate::diagnostics::type_change_args(
                             "",
                             name,
                             what,
                             &choice,
                             ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
-                        );
+                        ));
                     }
                     types_differ = true;
                     break;
@@ -1179,7 +1179,7 @@ impl Seal<'_> {
                                     i.tag(),
                                 );
                                 if !name.is_empty() {
-                                    args = crate::diagnostics::type_change_args(
+                                    args = Box::new(crate::diagnostics::type_change_args(
                                         "",
                                         name,
                                         what,
@@ -1191,7 +1191,7 @@ impl Seal<'_> {
                                             "secondItemType",
                                             i.tag(),
                                         ),
-                                    );
+                                    ));
                                 }
                                 types_differ = true;
                                 break;
@@ -1208,7 +1208,7 @@ impl Seal<'_> {
                                     component_type.tag(),
                                 );
                                 if !name.is_empty() {
-                                    args = crate::diagnostics::type_change_args(
+                                    args = Box::new(crate::diagnostics::type_change_args(
                                         "",
                                         name,
                                         what,
@@ -1220,7 +1220,7 @@ impl Seal<'_> {
                                             "secondType",
                                             component_type.tag(),
                                         ),
-                                    );
+                                    ));
                                 }
                                 types_differ = true;
                                 break;

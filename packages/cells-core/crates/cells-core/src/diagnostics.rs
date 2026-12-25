@@ -317,9 +317,10 @@ impl Error {
             }
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
-            Error::UnusableParameters { args, .. }
-            | Error::PropertyAfterSeveral { args, .. }
-            | Error::NameMissingInBranch { args, .. }
+            Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
+                args.iter().cloned().collect()
+            }
+            Error::NameMissingInBranch { args, .. }
             | Error::NameTypeChangesWithBranch { args, .. }
             | Error::IndexIntoBranches { args, .. }
             | Error::NotInInterface { args, .. } => args.iter().cloned().collect(),
