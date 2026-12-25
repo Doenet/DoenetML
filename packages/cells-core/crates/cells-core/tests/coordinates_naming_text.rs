@@ -39,7 +39,11 @@ fn a_fraction_is_kept_but_by_a_circles_center_a_number() {
             r#"<text name="t">1/2</text><graph>{point}</graph><p name="p">$P</p>"#
         ))
         .unwrap();
-        let want = if point.contains("<circle") { "(0.5, 1)" } else { "(1/2, 1)" };
+        let want = if point.contains("<circle") {
+            "(0.5, 1)"
+        } else {
+            "(1/2, 1)"
+        };
         assert_eq!(text(&doc, "p"), want, "{point}");
     }
 }
