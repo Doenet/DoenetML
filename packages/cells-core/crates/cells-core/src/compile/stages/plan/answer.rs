@@ -1900,7 +1900,7 @@ impl<'a> Planning<'a> {
             if d.kind(m) == crate::dast::NodeKind::Element {
                 let tag = d.str(m);
                 let kind = match tag {
-                    "math" | "number" => ValueKind::Math,
+                    "math" | "number" | "evaluate" => ValueKind::Math,
                     "text" => ValueKind::Text,
                     // A list of texts (LISTS-2.8), its entries' type.
                     "list"
@@ -2695,7 +2695,7 @@ impl<'a> Planning<'a> {
                             listed
                         } else {
                             let correct =
-                                self.plan_text_content(t, scope, &mut wiring, content_el)?;
+                                self.plan_text_content(t, e, scope, &mut wiring, content_el)?;
                             wiring.hidden(Source::computed(equals, vec![ports.submitted, correct]))
                         }
                     }
@@ -2779,8 +2779,13 @@ impl<'a> Planning<'a> {
                     )? {
                         listed
                     } else {
-                        let correct =
-                            self.plan_text_content(t, scope, &mut award_wiring, form.content_el)?;
+                        let correct = self.plan_text_content(
+                            t,
+                            e,
+                            scope,
+                            &mut award_wiring,
+                            form.content_el,
+                        )?;
                         // Without regard to case as the award, else its
                         // answer, says.
                         let equals = OpSpec::Sym(SymKind::TextEquals {
@@ -4665,6 +4670,23 @@ impl<'a> Planning<'a> {
         self.hold_made_input(t, ci)
     }
 
+    /// The text the value of reference `p`, of kind `kind`, shows as, as a
+    /// `<text>` of it shows it: read for answer `e`.
+    fn text_shown(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        kind: ValueKind,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let record = self.parsed.record(t, e)?;
+        let mut ctx = super::ctx::PlanCtx::new(self, t, e, record, Vec::new(), None);
+        let source = crate::components::values::text::shown(&mut ctx, wiring, p, kind)
+            .unwrap_or_else(|| Source::reference(p));
+        Ok(wiring.hidden(source))
+    }
+
     /// The text the content of `el` (a text answer or one of its awards)
     /// writes, as a hidden port of `wiring`: literal text as written, one
     /// reference what it names, and text and references together their
@@ -4673,11 +4695,25 @@ impl<'a> Planning<'a> {
     fn plan_text_content(
         &mut self,
         t: TemplateId,
+        e: ElemId,
         scope: ElemId,
         wiring: &mut ElemWiring,
         el: NodeId,
     ) -> Result<Port> {
         let d = self.rd.dast;
+        // A `<text>` holding an element that is no value here (a `<math>`
+        // in an award's `<text>`): the text it is itself.
+        if d.str(el) == "text"
+            && d.children(el).iter().any(|&n| {
+                d.kind(n) == NodeKind::Element
+                    && !self.rd.is_not_content(n)
+                    && self.rd.value_elem(t, n).is_none()
+            })
+            && let Some((k, ty)) = self.rd.text_element(t, el)
+        {
+            let at = text_value_prop(ty)?;
+            return Ok(wiring.hidden(Source::alias(Arg::Elem(k, Port::table(at)))));
+        }
         // Text, references, and elements written as values (ADR 0113).
         let nodes: Vec<NodeId> = d
             .children(el)
@@ -4709,13 +4745,20 @@ impl<'a> Planning<'a> {
                 let p = self
                     .rd
                     .plan_value_ref(&mut self.ar, t, scope, n, "a text")?;
-                // A math among text reads as its expression's text, not
-                // its number (`<math>x</math> y`, #3666).
                 let p = match self.rd.ref_value_kind(&self.ar, t, p) {
-                    Some(ValueKind::Math) if !lone => self
-                        .rd
-                        .plan_with_prop(&mut self.ar, t, p, "expr")
-                        .unwrap_or(p),
+                    // A number, a math or a boolean is the text it shows
+                    // (`<text>$n</text>`), alone or among text (`<math>x</math>
+                    // y`, #3666): never the number it is, which no text
+                    // equals. Written alone with no `<text>` around it, it
+                    // is one, compared with a text: it never earns credit
+                    // (`doenet-w0205`).
+                    Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Boolean))
+                        if (!lone || d.str(el) == "text")
+                            && !self.rd.names_a_list(&self.ar, t, p) =>
+                    {
+                        parts.push(self.text_shown(t, e, p, kind, wiring)?);
+                        continue;
+                    }
                     // A list is the text of its entries, as a text shows
                     // it (a `<textList>`'s words, joined).
                     _ if self.rd.names_a_list(&self.ar, t, p) => self

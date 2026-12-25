@@ -667,6 +667,16 @@ spec! {
         diagnostics []
     }
 
+    // LISTS-1.7: a property of several values is a list, as `$l` is.
+    case "a property of several values alone in a math or a number is a blank" {
+        doenet r#"<sideBySide name="s"><p>a</p><p>b</p></sideBySide>
+                  <graph><polygon name="g" vertices="(3,4) (1,2)"/></graph>
+                  <math name="m">$s.widths</math><math name="k">($s.widths)</math>
+                  <math name="v">$g.vertices</math><number name="n">$s.widths</number>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "m.expr" = "＿", "k.expr" = "(50, 50)", "v.expr" = "＿" }
+    }
+
     // An extend is its source shown another way, so a write to either is one
     // to both (REFERENCES-1.1); one that simplifies still does.
     case "an extend with display settings of its own shares what is written" {

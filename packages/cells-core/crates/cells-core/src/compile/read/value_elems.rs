@@ -629,10 +629,42 @@ impl SourceReader<'_> {
             .iter()
             .copied()
             .filter(|&n| match d.kind(n) {
-                NodeKind::Element => self.value_elem(t, n).is_some(),
+                NodeKind::Element => {
+                    self.value_elem(t, n).is_some() || self.is_inlined_evaluation(n)
+                }
                 _ => !self.is_blank(n),
             })
             .collect()
+    }
+
+    /// Whether `n` is an evaluation (`$$f(2)`) of a plain function, which
+    /// the math it is written in inlines (ADR 0088).
+    fn is_inlined_evaluation(&self, n: NodeId) -> bool {
+        self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "evaluate"
+            && self.evaluation_inlines(n)
+    }
+
+    /// The references written in the arguments of evaluation `n`, those of
+    /// one nested in them too, each read from `scope`.
+    fn argument_macros(&self, n: NodeId, scope: ElemId, out: &mut Vec<(NodeId, ElemId)>) {
+        let d = self.dast;
+        let mut stack: Vec<NodeId> = d
+            .attr_peek(n, "input")
+            .map(|a| d.attr_children(a).iter().rev().copied().collect())
+            .unwrap_or_default();
+        while let Some(m) = stack.pop() {
+            match d.kind(m) {
+                NodeKind::Macro => out.push((m, scope)),
+                NodeKind::Element if d.str(m) == "evaluate" => {
+                    if let Some(a) = d.attr_peek(m, "input") {
+                        stack.extend(d.attr_children(a).iter().rev());
+                    }
+                }
+                NodeKind::Element => stack.extend(d.children(m).iter().rev()),
+                _ => {}
+            }
+        }
     }
 
     /// Refuse an element inside `<when>` `w_el` that it reads no value of:
@@ -647,7 +679,8 @@ impl SourceReader<'_> {
             if d.kind(n) != NodeKind::Element || self.is_not_content(n) {
                 continue;
             }
-            if self.value_elem(t, n).is_none() {
+            // An evaluation of a plain function is inlined (ADR 0088).
+            if self.value_elem(t, n).is_none() && !self.is_inlined_evaluation(n) {
                 return Err(Error::Unsupported(format!(
                     "a <{}> inside a <when>",
                     d.str(n)
@@ -670,7 +703,10 @@ impl SourceReader<'_> {
             && !ty.plays(Role::Award)
             && !ty.plays(Role::ConsiderAsResponses)
             && !self.is_presentation_child(el.node)
-            && (self.is_when_value_element(el.node) || shows_notation(ty))
+            && (self.is_when_value_element(el.node)
+                || shows_notation(ty)
+                // Built, of a plain function too: the value it is.
+                || self.dast.str(el.node) == "evaluate")
             // A group with no input in it is a value as what it holds is;
             // so is notation, an `<m>` or an `<me>` (#3666).
             && self.inputs_inside(t, k).is_none_or(|inputs| {
@@ -814,6 +850,9 @@ impl SourceReader<'_> {
             for &n in d.children(el) {
                 match d.kind(n) {
                     NodeKind::Macro => out.push((n, copy)),
+                    NodeKind::Element if self.is_inlined_evaluation(n) => {
+                        self.argument_macros(n, copy, &mut out);
+                    }
                     NodeKind::Element if self.transparent_in_copied_when(n) => {
                         out.extend(self.extend_macro(n).map(|m| (m, copy)));
                         inner.push(n);
@@ -850,6 +889,12 @@ impl SourceReader<'_> {
             for &n in d.children(el) {
                 match d.kind(n) {
                     NodeKind::Macro => out.push((n, scope)),
+                    // What an evaluation's arguments read is read by the
+                    // condition (`$$f($mi) = 9`).
+                    NodeKind::Element if d.str(n) == "evaluate" => {
+                        let scope = self.value_elem(t, n).unwrap_or(scope);
+                        self.argument_macros(n, scope, &mut out);
+                    }
                     NodeKind::Element => {
                         if let Some(x) = self.value_elem(t, n)
                             && self.outlined(t).elems[x.index()].value

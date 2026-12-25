@@ -601,6 +601,7 @@ impl SourceReader<'_> {
                 && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
+                    || self.names_a_list_prop(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
                     || self.names_iterations(ar, t, p, true)
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))

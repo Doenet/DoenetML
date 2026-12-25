@@ -185,6 +185,15 @@ was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
 - An evaluation is inlined only where the function's formula holds numbers
   by its elements' tags. Any other is an `<evaluate>`, no longer refused.
 
+## Amendment (2026-12-25): an evaluation inside a condition is read
+
+`<when>$mi = $$f(2)</when>` and `<when>$$f($mi) = 9</when>` were refused.
+A condition now reads an evaluation as math does: one of a plain function
+inlined, any other a leaf. A reference in its argument is the condition's
+own, so `$mi` there is the submitted response, not the input's value now.
+An evaluation is also the content of an `<answer>` or an `<award>`
+(`<answer>$$f(2)</answer>`), always as a leaf.
+
 ## Amendment (2026-12-25): a math shows an evaluation as its value
 
 `docs/tags/function.md` (function.evaluate) settles what the first
@@ -204,6 +213,9 @@ for the maintainers to object to.
   there, its value a leaf. So a list is its inputs (#4681), a wrong number of
   them the blank with its warning, and it is read with `format`,
   `splitSymbols` or `functionSymbols` as a reference is.
+  This replaces "inlined" in the amendment above for a condition: every
+  evaluation there is a leaf, a reference in its argument still the
+  condition's own, so an award's reads the submitted response.
 - One written in an attribute is an `<evaluate>` built there too, of any
   function (`radius="$$f(1)"`, `hide="$$f(1)=1"`), a case's condition's the
   choice's.

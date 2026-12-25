@@ -137,6 +137,9 @@ spec! {
                   <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>
                   <boolean name="b">$$g(2) = 4</boolean><boolean name="c">$$g(2) = 5</boolean>"#;
         expect { "b.value" = 1, "c.value" = 0 }
+        request { "mi.expr" = "4" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
     }
 
     // Its text, LaTeX and shape, as a `<math>`'s: the current core's

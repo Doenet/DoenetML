@@ -92,6 +92,24 @@ fn a_math_shows_an_evaluation_as_its_value() {
     }
 }
 
+/// A condition reads one as math does (ADR 0088, amended 2026-12-25).
+#[test]
+fn an_evaluation_in_a_condition_is_its_value() {
+    for symbolic in ["true", "false"] {
+        let doc = load(&format!(
+            r#"<function name="f" symbolic="{symbolic}">x^2</function><number name="n">2</number>
+               <p name="p"><boolean>$$f(2) > 3</boolean> <boolean>$$f($n) + 1 = 6</boolean>
+               <boolean>not ($$f($n) = 4)</boolean></p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            text(&doc, "p").split_whitespace().collect::<Vec<_>>(),
+            ["true", "false", "false"]
+        );
+    }
+}
+
 /// A condition reads an evaluation as it does any element with a value
 /// (PLACEMENT-1.1).
 #[test]

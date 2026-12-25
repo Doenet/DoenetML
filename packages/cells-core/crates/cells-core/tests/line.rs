@@ -15,7 +15,7 @@ use common::*;
 fn a_group_of_point_requests_moves_by_the_snapped_shift_and_scalars_do_not() {
     let mut doc = load(
         r#"<graph>
-             <point name="a">(0,0)<constraints><constrainToGrid dx="2" dy="3"/></constraints></point>
+             <point name="a">(0,0)<constrainToGrid dx="2" dy="3"/></point>
              <point name="b">(5,5)</point>
              <line name="l" through="$a $b"/>
            </graph>"#,

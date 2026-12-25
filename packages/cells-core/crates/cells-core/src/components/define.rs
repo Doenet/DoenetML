@@ -1388,7 +1388,8 @@ pub(crate) const fn str_eq(a: &str, b: &str) -> bool {
 /// lists the type's actions, each a function over an
 /// [`ActionView`](crate::document::ActionView) returning requests, an
 /// act unless marked a `[Click]` or `[Focus]` ([`super::ActionDecl`], ADR
-/// 0040). A prop option `infinite` lets a prop hold infinity. A prop
+/// 0040); `[Act, allowReflection]` names the prop that refuses it while it
+/// is false. A prop option `infinite` lets a prop hold infinity. A prop
 /// option `expr_of: expr` or `expr_when: submitted` says the prop stands
 /// for an expression ([`super::ExprOf`]).
 ///
@@ -1585,7 +1586,7 @@ macro_rules! component {
         $(value_attributes { $($vaname:ident),* $(,)? })?
         $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
-        $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
+        $(actions { $($actname:ident : $actfn:path $([$actev:ident $(, $actif:ident)?])?),* $(,)? })?
         $(children: $ckind:ident $({ $($gname:ident : [$($gty:ident),* $(,)?]),* $(,)? })? $(,)?)?
         $(machinery: $mach:ident,)?
         $(owner: $owner:ident,)?
@@ -1631,6 +1632,7 @@ macro_rules! component {
                     name: stringify!($actname),
                     run: $actfn,
                     event: $crate::components::define::component!(@event $($actev)?),
+                    only_if: $crate::components::define::component!(@only_if $($($actif)?)?),
                 }),*]))?
                 .children(CHILDREN)
                 $(.machinery($crate::components::Machinery::$mach))?
@@ -1733,7 +1735,7 @@ macro_rules! component {
         })?
         $(read_once { $($roty:ident),* $(,)? })?
         $(attributes { $($aname:ident : $akind:ident $(($($akarg:tt)*))?),* $(,)? })?
-        $(actions { $($actname:ident : $actfn:path $([$actev:ident])?),* $(,)? })?
+        $(actions { $($actname:ident : $actfn:path $([$actev:ident $(, $actif:ident)?])?),* $(,)? })?
         $(params { $($param:ident),* $(,)? })?
         $(inner { $($iname:ident : $ity:ident),* $(,)? })?
         $(static_count: $scfn:path,)?
@@ -1879,6 +1881,7 @@ macro_rules! component {
                     name: stringify!($actname),
                     run: $actfn,
                     event: $crate::components::define::component!(@event $($actev)?),
+                    only_if: $crate::components::define::component!(@only_if $($($actif)?)?),
                 }),*]))?
                 .children(CHILDREN)
                 $(.params(&[$(stringify!($param)),*]))?
@@ -2162,6 +2165,11 @@ macro_rules! component {
     // marked `[Click]` or `[Focus]`.
     (@event) => { $crate::components::Event::Act };
     (@event $ev:ident) => { $crate::components::Event::$ev };
+    // The prop that refuses an action while it is false.
+    (@only_if) => { None };
+    (@only_if $prop:ident) => {
+        Some($crate::components::define::at(PROPS, stringify!($prop)))
+    };
     // How a number and title read.
     (@numbered Titled($include:ident, $label:ident, $title:path)) => {
         $crate::components::Numbered {

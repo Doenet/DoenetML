@@ -130,6 +130,38 @@ fn a_curve_is_not_extrapolated_and_hides_no_controls() {
 }
 
 #[test]
+fn hide_on_control_vectors_hides_their_points_controls() {
+    let mut d = load(
+        r#"<booleanInput name="b" prefill="true"/>
+           <graph>
+             <curve name="c" through="(1,2) (3,4) (5,1)"><bezierControls>
+               <controlVectors hide>(3,-3)</controlVectors>
+               <controlVectors>(3,3)</controlVectors>
+               <controlVectors hide="$b" direction="both">(1,1) (2,1)</controlVectors>
+             </bezierControls></curve>
+             <curve name="again" through="(1,2) (3,4)"><bezierControls>
+               <controlVectors pointNumber="2" hide>(3,-3)</controlVectors>
+               <controlVectors pointNumber="2">(3,3)</controlVectors>
+             </bezierControls></curve>
+             <curve name="whole" through="(1,2) (3,4)"><bezierControls hide>
+               <controlVectors>(3,-3)</controlVectors>
+             </bezierControls></curve>
+           </graph>
+           <p name="p">$c.hiddenControls; $again.hiddenControls; $whole.hiddenControls</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&d, "p"),
+        "true, false, true; false, false; false, false"
+    );
+    common::set(&mut d, "b", "value", 0.0);
+    assert_eq!(
+        common::text(&d, "p"),
+        "true, false, false; false, false; false, false"
+    );
+}
+
+#[test]
 fn a_curves_kind_is_the_current_cores_word() {
     let d = load(
         r#"<graph><curve name="c" through="(1,2) (3,4) (5,1)"/>
