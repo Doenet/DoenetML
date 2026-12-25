@@ -1494,7 +1494,7 @@ impl SourceReader<'_> {
         let parts = expr::bracket_parts(&toks);
         let list_of = |ar: &Arenas, part: &[Token]| match part {
             [Token::Cell(p)]
-                if self.names_a_list(ar, t, *p)
+                if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p) =>
             {
