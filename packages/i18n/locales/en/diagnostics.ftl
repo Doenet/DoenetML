@@ -4261,6 +4261,7 @@ not-supported-yet =
         [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
         [cells] A whole row, column or range of a spreadsheet can't be used here. Refer to one cell, such as `$s.cells[1][2]`.
         [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
+        [tagsElsewhere] An `extend` or a `copy` that writes attributes of its own can't be made here, because what it names has tags in its content. Write the content again in this `<{ $componentType }>`.
         [property] This attribute must name a component, not one of its properties.
         [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
         [textInMath] A text can't be used inside math.

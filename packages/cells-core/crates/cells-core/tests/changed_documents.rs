@@ -499,3 +499,46 @@ fn an_empty_index_and_a_name_in_an_option_in_error() {
     let src = r#"<select name="o"><option><math><answer/><math name="v">x</math></math></option></select><p>$o.v</p>"#;
     assert!(has(&load(src).unwrap(), "cells-unsupported"));
 }
+
+/// A list of over 8128 iterates, 64 joins of 127, is joined in more steps.
+#[test]
+fn the_most_iterates_are_listed() {
+    shows(
+        r#"<function name="f">x+1</function><functionIterates name="i" function="$f" initialValue="1" numIterates="10000"/>
+           <p name="q">$i.iterates[1]|$i.iterates[10000]|$i.finalIterate</p>"#,
+        "2|10001|10001",
+    );
+}
+
+/// A power of an exponent that is no integer, far below 1, is the math
+/// crate's `exp` of a number far below 0, which took gigabytes (#4213).
+#[test]
+fn a_small_power_of_a_decimal_exponent_has_a_value() {
+    shows(
+        r#"<number name="a">2^(.815^42755.55)</number><number name="b">1+.815^1000.5</number><number name="c">2^(-.5^2.5)</number>
+           <p name="q">$a|$b|$c</p>"#,
+        "1|1|0.885",
+    );
+}
+
+/// A repeat's bare reference is planned apart from the document's own
+/// references, one of which the element it names extends.
+#[test]
+fn a_repeat_of_the_points_of_an_extend_loads() {
+    shows(
+        r#"<line name="l" extend="$m"/><text><repeat for="1 2">$l.points</repeat></text><p name="q">$l.slope</p>"#,
+        "0",
+    );
+}
+
+/// Lists of lists that double have more items than an element has ports.
+#[test]
+fn lists_that_double_are_refused_where_they_are_too_long() {
+    let mut source = String::from(r#"<list name="v0">1</list>"#);
+    for k in 1..=18 {
+        let from = k - 1;
+        source += &format!(r#"<list name="v{k}">$v{from} $v{from}</list>"#);
+    }
+    source += r#"<p name="q">ok</p>"#;
+    shows(&source, "ok");
+}

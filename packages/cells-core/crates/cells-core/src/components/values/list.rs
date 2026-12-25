@@ -133,6 +133,15 @@ pub(crate) fn is_settled_list(ty: ComponentType) -> bool {
     TYPES.iter().any(|&(_, t)| t == Some(ty))
 }
 
+/// Whether `ty` is a typed list to an author, laid out any way: of a count
+/// the DoenetML gives, or only the run.
+pub(crate) fn is_typed_list(ty: ComponentType) -> bool {
+    TYPES
+        .iter()
+        .filter_map(|&(_, t)| t)
+        .any(|listed| ty == listed || laid_out_otherwise(ty, listed))
+}
+
 /// Whether `name`, read on a list, names nothing (LISTS-2.3): the list's
 /// text, which is its entries' and not its own, and `numComponents`, the
 /// older name of its count. The core reads both by position.

@@ -1553,7 +1553,7 @@ impl<'a> Planning<'a> {
             return None;
         };
         // Planned apart: the repeat's own plan reads it, and reports it.
-        let mut ar = Arenas::default();
+        let mut ar = self.ar.apart();
         let p = self.rd.plan_ref(&mut ar, t, row.name_scope, m).ok()?;
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
@@ -2277,6 +2277,15 @@ impl<'a> Planning<'a> {
             // blank entry (ADR 0046).
             Splice::Value | Splice::Nothing => entries.push(ListEntry::Ref(p)),
             Splice::Entries(n) => {
+                // More than an element has ports for: lists of lists that
+                // double are not spelled out.
+                let total = entries.len() + n;
+                if total > usize::from(u16::MAX) {
+                    return Err(Error::TooLarge(format!(
+                        "this <{}> lists {total} items, more than one element reads; list fewer",
+                        self.rd.own_row(t, e).planned_as.tag(),
+                    )));
+                }
                 for k in 1..=n {
                     entries.push(ListEntry::Ref(self.entry_ref(t, p, k)));
                 }

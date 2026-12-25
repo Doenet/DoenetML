@@ -2025,7 +2025,10 @@ fn run_text(
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
                 SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
-                SymKind::JoinWith { n, kinds, sep } => (n, kinds, false, sep.as_str()),
+                SymKind::JoinWith { n, kinds, sep } => {
+                    let booleans = matches!(sep, texts::Sep::Live { booleans: true });
+                    (n, kinds, booleans, sep.as_str())
+                }
                 _ => unreachable!(),
             };
             if n == 0 {
@@ -2066,7 +2069,14 @@ fn run_text(
                 return;
             }
             let kinds = engine.kinds(kinds, inputs.len());
-            for i in 0..n as usize {
+            let count = match kind {
+                SymKind::JoinWith {
+                    sep: texts::Sep::Live { .. },
+                    ..
+                } => (v(n as usize - 1) as usize).min(n as usize - 1),
+                _ => n as usize,
+            };
+            for i in 0..count {
                 let x = v(i);
                 if words {
                     let empty = x.is_nan() && !is_missing(x) && symbolic_handle(x).is_none()
