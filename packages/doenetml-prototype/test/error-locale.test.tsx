@@ -150,6 +150,7 @@ describe("the diagnostics policy", () => {
         english: () => "the English entry",
         strip: (t: string) => t,
         messageOnly: new Set(messageOnly),
+        missing: () => [],
     });
     const d = (args: Record<string, string> = {}) =>
         ({
