@@ -144,8 +144,10 @@ fn values(ctx: &mut PlanCtx<'_, '_>) -> Result<Vec<Written>> {
     for value in ctx.content_written()? {
         match value {
             Written::Text => {}
+            // One that is an error box says so itself.
             Written::Elem(c)
-                if matches!(c.ty, ComponentType::Label | ComponentType::ShortDescription) => {}
+                if matches!(c.ty, ComponentType::Label | ComponentType::ShortDescription)
+                    || c.ty.plays(crate::components::Role::Refused) => {}
             Written::Ref(p) if ctx.reference_entries(p).is_some() => return Err(several()),
             value => out.push(value),
         }

@@ -234,6 +234,10 @@ fn what_is_written_in_a_slider_is_its_values() {
     ] {
         assert_eq!(codes(held), ["cells-unsupported"], "{held}");
     }
+    // What is an error itself, as `<markers>`, which this core has not, is
+    // reported once.
+    assert_eq!(codes("<markers><number>1</number></markers>").len(), 1);
+    assert_eq!(codes("<markers><number>1</number></markers>$n").len(), 1);
     // Text is no value of one, and a warning.
     assert_eq!(codes("3 5"), ["doenet-w0107"]);
     assert_eq!(codes("<number>3</number> 5"), ["doenet-w0107"]);

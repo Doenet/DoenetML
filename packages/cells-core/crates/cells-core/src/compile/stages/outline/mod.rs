@@ -1049,7 +1049,9 @@ impl<'a> Outlining<'a> {
             written_type.as_deref(),
             d.children(el).iter().any(|&k| match d.kind(k) {
                 crate::dast::NodeKind::Text | crate::dast::NodeKind::Other => false,
-                crate::dast::NodeKind::Element => !matches!(d.str(k), "label" | "shortDescription"),
+                crate::dast::NodeKind::Element => {
+                    !matches!(d.str(k), "label" | "shortDescription" | "markers")
+                }
                 crate::dast::NodeKind::Macro => true,
             }),
         );
