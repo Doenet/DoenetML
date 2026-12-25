@@ -1047,6 +1047,49 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // A list of texts joined from others: each the items where
+                // it stands, for as many as it holds (ACTIONS-1.4).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextListJoin { .. }
+                    ) =>
+                {
+                    use crate::program::text_ops::{SplitBy, joined_items, split};
+                    let SymKind::TextListJoin { n, lists } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    // All of it or none (#4106).
+                    let refused = !inputs.iter().all(|&c| self.entry_lands(c));
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut() {
+                        Some(texts) if !refused => {
+                            let want = split(texts.get(d).unwrap_or(""), SplitBy::ListEntry);
+                            let have: Vec<Vec<String>> = inputs
+                                .iter()
+                                .enumerate()
+                                .map(|(k, c)| {
+                                    let text = texts.get(self.cells[c.index()]).unwrap_or("");
+                                    joined_items(text, k < 64 && lists >> k & 1 == 1)
+                                })
+                                .collect();
+                            let fits = want.len() == have.iter().map(Vec::len).sum::<usize>();
+                            let mut at = 0;
+                            for (&input, have) in inputs.iter().zip(&have).filter(|_| fits) {
+                                let items: Vec<&str> =
+                                    want[at..at + have.len()].iter().map(|x| x.trim()).collect();
+                                at += have.len();
+                                if items != *have {
+                                    produced.write(input, texts.intern(&items.join(", ")));
+                                }
+                            }
+                            fits
+                        }
+                        _ => false,
+                    }
+                }
                 // A subset of the reals: the desired subset, as the
                 // subset writes it, to what it reads (`<subsetOfReals>`).
                 Op::Sym(_, _, s, start)
@@ -1891,6 +1934,25 @@ impl RequestEngine<'_> {
                         produced.write(input, d);
                     }
                     fits
+                }
+                // A vertex of a shape in space given by a math (ADR 0137):
+                // the math with the coordinates that change.
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::PointInSpace =>
+                {
+                    let inputs = self.program.operands_at(start, 2);
+                    let (h, dims) = (self.value_after(inputs[0]), self.cells[inputs[1].index()]);
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
+                            crate::sym::math_ops::with_point_in_space(self.sym.engine, h, dims, d)
+                        })
+                        .flatten();
+                    if let Some(w) = written {
+                        produced.write(inputs[0], w.to_value());
+                    }
+                    written.is_some()
                 }
                 // A math's entries as a list (#2987), or as a vector (`$m.x`,
                 // `$m.vector[k]`): the math with those entries, its shape

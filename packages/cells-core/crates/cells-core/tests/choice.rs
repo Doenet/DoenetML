@@ -2598,3 +2598,66 @@ fn a_list_of_a_collection_the_cases_name_follows_the_case() {
         }
     }
 }
+
+/// A list written whole among other items is its items there, of a count
+/// its writes give, and a write of the joined list's count reaches each
+/// (LISTS-2.4, ACTIONS-1.4).
+#[test]
+fn a_list_joins_the_list_an_input_writes() {
+    let mut doc = load(
+        r#"<list name="e" type="math">x y</list><mathInput list name="i">$e</mathInput><math name="m">z</math>
+<p name="p"><list name="w" type="math">$e $m 5</list>|$w.numItems|$w[3]</p><mathInput list name="k">$w</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x, y, z, 5|4|z");
+    type_into(&mut doc, "i", "a, b, c");
+    assert_eq!(text(&doc, "p"), "a, b, c, z, 5|5|c");
+    type_into(&mut doc, "k", "q, r, s, t, u");
+    assert_eq!(text(&doc, "p"), "q, r, s, t, u|5|s");
+    // Another count snaps back.
+    type_into(&mut doc, "k", "q, r");
+    assert_eq!(text(&doc, "p"), "q, r, s, t, u|5|s");
+}
+
+/// So of a list of texts, one of booleans, a repeat not last and a list
+/// input.
+#[test]
+fn a_list_of_any_type_joins_what_holds_several() {
+    let mut doc = load(
+        r#"<list name="e" type="text">a c</list><mathInput list name="i">$e</mathInput>
+<p name="p"><list name="w" type="text">$e d</list>|$w.numItems|$w[3]</p><mathInput list name="k">$w</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a, c, d|3|d");
+    type_into(&mut doc, "i", "a, b, c");
+    assert_eq!(text(&doc, "p"), "a, b, c, d|4|c");
+    type_into(&mut doc, "k", "q, r, s, t");
+    assert_eq!(text(&doc, "p"), "q, r, s, t|4|s");
+    assert_eq!(text(&doc, "e"), "q, r, s");
+    let doc = load(
+        r#"<mathInput list name="i" prefill="x,y"/><repeat name="r" for="$i" valueName="v"><math>$v</math></repeat>
+<p name="p"><list name="w" type="math">$r $i z</list>|$w.numItems|$w[5]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x, y, x, y, z|5|z");
+}
+
+/// A list that is again one written whole outside the repeat it is in has
+/// that list's count.
+#[test]
+fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
+    let mut doc = load(
+        r#"<list name="l" type="math">x y</list><mathInput list name="i">$l</mathInput>
+<p name="p"><repeat name="q" for="1 2" valueName="v"><list name="w" type="math">$l</list>;$w.numItems;<list name="u" type="math">$v $l</list>;$u.numItems </repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p").split_whitespace().collect::<String>(),
+        "x,y;2;1,x,y;3,x,y;2;2,x,y;3"
+    );
+    type_into(&mut doc, "i", "a");
+    assert_eq!(
+        text(&doc, "p").split_whitespace().collect::<String>(),
+        "a;1;1,a;2,a;1;2,a;2"
+    );
+}
