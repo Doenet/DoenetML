@@ -1,9 +1,12 @@
 //! `<repeatForSequence>`, `<collect>`, indexed references and rebuilds.
 
+mod common;
+
 use cells_core::CellIdx;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error, load_via_binary};
 use cells_core::{Child, Document, Request};
+use common::{text, type_into};
 
 fn req(cell: CellIdx, value: f64) -> Request {
     Request { cell, value }
@@ -1128,4 +1131,73 @@ fn a_group_extends_the_iteration_a_cell_names() {
             .any(|d| d.code == "cells-uncopyable-type")
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
+}
+
+/// `$r[$n]` is the one component iteration `n` holds, shown as `$r[2]` is
+/// (REPEATS-1.2, #3794): a formula as written, in a sentence and in math,
+/// and an input bound to it writes through it.
+#[test]
+fn an_iteration_a_cell_picks_shows_and_takes_writes_as_one_a_number_picks() {
+    for index in ["$n", "2"] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="2"/><math name="a">6</math>
+<repeat for="1 $a" valueName="v" name="r"><math>$v/3</math></repeat>
+<repeat for="1 2" name="w"><math>x</math></repeat>
+<repeat for="1 2" valueName="i" name="q"><repeat for="7 8" valueName="j"><math>$i$j</math></repeat></repeat>
+<p name="p">$r[{index}]|<math>$r[{index}]</math>|<m>$r[{index}]</m>|<number>$r[{index}]</number>|$q[2][{index}]|$q[{index}][1]</p><p name="p2">$w[1] $w[2]</p>
+<mathInput name="i">$w[{index}]</mathInput>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "6/3|6/3|6/3|2|2 * 8|2 * 7", "{index}");
+        type_into(&mut doc, "i", "9");
+        assert_eq!(text(&doc, "p2"), "x 9", "{index}");
+        if index == "$n" {
+            type_into(&mut doc, "n", "1");
+            assert_eq!(text(&doc, "p"), "1/3|1/3|1/3|0.333|2 * 7|1 * 7");
+        }
+    }
+}
+
+/// An iteration that holds a repeat, or a component with no value, is
+/// shown whole by its index (REPEATS-1.2, #3794); an index past what the
+/// repeats around it make is an error.
+#[test]
+fn an_iteration_holding_a_repeat_or_a_paragraph_is_shown_by_its_index() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat>
+<repeat for="1 2 3" valueName="i" name="s"><p>a$i</p></repeat>
+<p name="p">$r[2][1]</p><section name="q">$s[3]</section>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 * 7 * 4, 2 * 7 * 5");
+    assert_eq!(text(&doc, "q"), "a3");
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat><p name="p">$r[3][1]</p>"#,
+    )
+    .unwrap();
+    assert!(!doc.diagnostics().is_empty());
+    let sequence = r#"<repeatForSequence type="letters" from="a" to="c" valueName="i" name="r"><repeatForSequence type="letters" from="a" to="b" valueName="j"><text>$i$j</text></repeatForSequence></repeatForSequence>"#;
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[2] $r[3][2]</p>"#)).unwrap();
+    assert_eq!(text(&doc, "p"), "ba, bb cb");
+    assert!(doc.diagnostics().is_empty());
+    let doc = load(&format!(r#"{sequence}<p name="p">$r[4]</p>"#)).unwrap();
+    assert!(!doc.diagnostics().is_empty());
+}
+
+/// An index a cell gives, then one within that iteration's own repeat: a
+/// blank where that repeat makes fewer (REPEATS-1.2), and the component's
+/// own display settings, by a name too.
+#[test]
+fn a_cell_index_reaches_into_repeats_of_different_lengths() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/>
+<repeatForSequence from="1" to="3" valueName="i" name="r"><repeatForSequence from="1" to="$i" valueName="j" name="q"><number name="m" displayDigits="5">$i+$j/7</number></repeatForSequence></repeatForSequence>
+<p name="p">[$r[$n].q[2]] [$r[$n][3]] [$r[$n][1].m]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[2.2857] [＿] [2.1429]");
+    type_into(&mut doc, "n", "3");
+    assert_eq!(text(&doc, "p"), "[3.2857] [3.4286] [3.1429]");
+    type_into(&mut doc, "n", "7");
+    assert_eq!(text(&doc, "p"), "[＿] [＿] [＿]");
 }

@@ -1349,11 +1349,9 @@ steps:
       }
 expectedFailures:
     cells:
-        ref: "#3794, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "$r[3], an iteration of a paragraph read by index outside a math, is refused: an error box; the info stays once the index is valid"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input is decided at compile and stays once the index is valid"
         fails:
-            - "shows"
-            - 'unexpected error cells-uncopyable-type at "$r[3]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$g[$n]"'
 ```
 

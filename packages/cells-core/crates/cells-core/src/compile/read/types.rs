@@ -698,7 +698,7 @@ mod tests {
     #[test]
     fn an_iteration_a_gathered_item_and_a_pick() {
         let src = r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
-            <repeatForSequence name="two" length="2"><number>1</number><text>a</text></repeatForSequence>
+            <repeatForSequence name="two" length="2" exclude="9"><number>1</number><text>a</text></repeatForSequence>
             <collect name="c" from="$r" componentType="number"/>
             <select name="s" numToSelect="2"><option><number>1</number></option><option><math>x</math></option></select>
             <select name="pv"><option><point>(1,2)</point></option><option><vector>(1,2)</vector></option></select>
@@ -708,7 +708,8 @@ mod tests {
             [
                 Typed::Is(Is(C::Number)),
                 Typed::Is(Is(C::Number)),
-                // An iteration of several components is no one value.
+                // An iteration of several components is no one value (one
+                // the repeat surely has is copied, #3794).
                 Typed::Unknown,
                 Typed::Is(Is(C::Number)),
                 // A collect's own prop.
