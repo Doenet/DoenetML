@@ -627,7 +627,7 @@ fn settle(
         };
         let (mut built, mut returned) = {
             let _s = crate::trace::span("schedule");
-            let (built, returned) = built.schedule_built()?;
+            let (built, returned) = built.schedule_built(math)?;
             crate::trace::count("instructions", built.program.len());
             (built, returned)
         };

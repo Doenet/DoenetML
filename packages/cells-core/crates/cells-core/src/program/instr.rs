@@ -1380,20 +1380,46 @@ pub enum Post {
 }
 
 impl Post {
+    /// Whether a template with this post is a `<math>`'s formula, solved
+    /// for its one changeable leaf, each entry of a tuple on its own, when
+    /// its value is asked for (INTERACTION-1.3, INTERACTION-2.2): written
+    /// or simplified, expanded, or its tuples made vectors or intervals.
+    pub fn solves(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Simplify
+                | Post::Expand
+                | Post::SimplifyExpand
+                | Post::Shapes { .. }
+                | Post::Level { .. }
+        )
+    }
+
+    /// Whether a formula with this post stays as written, neither simplified
+    /// nor expanded: a value asked of it does too.
+    pub fn keeps_form(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Shapes {
+                    simplify: false,
+                    expand: false,
+                    ..
+                }
+        )
+    }
+
     /// Whether a template with this post writes its leaves when its value
     /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
-    /// `<math>` of maths and references each, by where it stands
-    /// (CORE-REQUESTS row 77), or, simplified or expanded, the one leaf
-    /// it is solved for (ADR 0141, #3821). Not a lowered math's `blank`,
-    /// made while its value is missing, nor, unsimplified, one reference
-    /// `lone`, which stands for what it names. After any other post the
-    /// leaves' parts are not where they stand.
+    /// formula the leaf it is solved for ([`Self::solves`]). Not a lowered
+    /// math's `blank`, made while its value is missing, nor, unsimplified,
+    /// one reference `lone`, which stands for what it names.
     pub fn writes_through(self, blank: bool, lone: bool) -> bool {
         match self {
             Post::Matrix { .. } => true,
             Post::None => !blank && !lone,
-            Post::Simplify | Post::Expand | Post::SimplifyExpand => !blank,
-            _ => false,
+            _ => self.solves() && !blank,
         }
     }
 }
@@ -1702,8 +1728,8 @@ impl SymKind {
                 post: Post::Matrix { .. },
                 ..
             } => u64::MAX,
-            // A `<math>` of maths and references writes each, by where it
-            // stands in the expression (CORE-REQUESTS row 77).
+            // A `<math>` of maths and references writes the one it is
+            // solved for, each entry of a tuple on its own.
             SymKind::Instantiate { post, .. } if post.writes_through(false, false) => u64::MAX,
             _ => 0,
         }

@@ -1483,7 +1483,7 @@ fn builds_forcing(
     let mut counts = Counts::default();
     for _ in 0..MAX_PASSES {
         let (doc, next) = build(compiled, session, math, &counts, false)
-            .and_then(|built| built.schedule_built())
+            .and_then(|built| built.schedule_built(math))
             .expect("a build of a document that loaded");
         *session = next;
         let mut settled = true;

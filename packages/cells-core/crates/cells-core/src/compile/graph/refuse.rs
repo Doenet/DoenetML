@@ -19,10 +19,15 @@ struct Cells<'a> {
     /// The cells after the head that a vector operator writes, each with
     /// its place among the operator's outputs, by its defining node.
     vec_outs: FxMap<GraphNode, Vec<(u8, GraphNode)>>,
+    c: CompiledRef<'a>,
+    /// The formulas asked about, each leaf numbered by its input, made as
+    /// they are (the compile has no engine).
+    engine: std::cell::RefCell<crate::sym::Engine>,
+    formulas: std::cell::RefCell<FxMap<u32, crate::sym::Handle>>,
 }
 
 impl<'a> Cells<'a> {
-    fn new(g: &'a TemplateGraph, d: &'a Defined) -> Self {
+    fn new(g: &'a TemplateGraph, d: &'a Defined, c: CompiledRef<'a>) -> Self {
         let mut outs: FxMap<GraphNode, Vec<(u8, GraphNode)>> = FxMap::default();
         for (s, def) in g.defs.iter().enumerate() {
             let s = GraphNode::from_index(s);
@@ -40,7 +45,37 @@ impl<'a> Cells<'a> {
                 (op, outs)
             })
             .collect();
-        Cells { g, d, vec_outs }
+        Cells {
+            g,
+            d,
+            vec_outs,
+            c,
+            engine: Default::default(),
+            formulas: Default::default(),
+        }
+    }
+
+    /// The template of `node`, a formula whose value is asked of its leaves
+    /// ([`Post::solves`]), its leaves numbered by input.
+    fn formula(&self, node: GraphNode) -> Option<crate::sym::Handle> {
+        let Def::Op(op) = &self.g.defs[node.index()] else {
+            return None;
+        };
+        let GraphOp::Template(k) = **op else {
+            return None;
+        };
+        let template = &self.g.templates[k as usize];
+        if !template.post.solves() || !template.writes_through() {
+            return None;
+        }
+        if let Some(&h) = self.formulas.borrow().get(&k) {
+            return Some(h);
+        }
+        let mut engine = self.engine.borrow_mut();
+        let tree = template.tree(self.c, &mut engine, &mut |k| k)?;
+        let h = engine.import(&tree);
+        self.formulas.borrow_mut().insert(k, h);
+        Some(h)
     }
 
     fn def(&self, cell: GraphNode) -> &Def {
@@ -117,7 +152,7 @@ impl Graph for Cells<'_> {
             Def::Op(op) => match **op {
                 GraphOp::Spec(spec) => spec.writes(),
                 // A `<matrix>`'s template writes its entries (ADR 0060), a
-                // `<math>`'s its leaves (CORE-REQUESTS row 77).
+                // `<math>`'s the leaf it is solved for ([`Self::reach`]).
                 GraphOp::Template(k) if self.g.templates[k as usize].writes_through() => u64::MAX,
                 GraphOp::Template(_) => 0,
             },
@@ -150,19 +185,31 @@ impl Graph for Cells<'_> {
         )
     }
 
+    fn reach(&self, node: GraphNode, lands: &dyn Fn(GraphNode) -> bool) -> Option<Vec<GraphNode>> {
+        let h = self.formula(node)?;
+        let inputs: Vec<GraphNode> = self.inputs(node).collect();
+        let reach = self
+            .engine
+            .borrow()
+            .template_reach(h, &|k| lands(inputs[k as usize]));
+        Some(reach.into_iter().map(|k| inputs[k as usize]).collect())
+    }
+
     fn first_wins(&self, node: GraphNode) -> bool {
-        matches!(
-            &self.g.defs[node.index()],
-            Def::Op(op) if matches!(
-                **op,
-                GraphOp::Spec(OpSpec::Sym(
-                    crate::program::SymKind::Tuple { .. }
-                        | crate::program::SymKind::ListOf { .. }
-                        | crate::program::SymKind::LiveList { .. }
-                        | crate::program::SymKind::Bracketed { .. }
-                ))
+        self.formula(node)
+            .is_some_and(|h| self.engine.borrow().template_has_entries(h))
+            || matches!(
+                &self.g.defs[node.index()],
+                Def::Op(op) if matches!(
+                    **op,
+                    GraphOp::Spec(OpSpec::Sym(
+                        crate::program::SymKind::Tuple { .. }
+                            | crate::program::SymKind::ListOf { .. }
+                            | crate::program::SymKind::LiveList { .. }
+                            | crate::program::SymKind::Bracketed { .. }
+                    ))
+                )
             )
-        )
     }
 
     fn shape_only(&self, node: GraphNode) -> bool {
@@ -209,7 +256,7 @@ pub(crate) fn refuse_warnings(
     let mut is_asked = vec![false; g.nodes.len()];
     // Inputs on their value bound to a cell another component asked first.
     let mut again: Vec<(GraphNode, usize, usize, usize)> = Vec::new();
-    let cells = Cells::new(g, d);
+    let cells = Cells::new(g, d, c);
     for (ci, comp) in g.comps.iter().enumerate() {
         let (ty, np) = (comp.component_type, comp.n_public as usize);
         // A reader asks nothing of an input disabled for good (ADR 0122).
@@ -896,7 +943,7 @@ pub(crate) fn written_maths(
     d: &Defined,
     c: CompiledRef<'_>,
 ) -> crate::fx::HashSet<crate::dast::NodeId> {
-    let cells = Cells::new(g, d);
+    let cells = Cells::new(g, d, c);
     let mut written = crate::fx::HashSet::default();
     for comp in &g.comps {
         let ty = comp.component_type;

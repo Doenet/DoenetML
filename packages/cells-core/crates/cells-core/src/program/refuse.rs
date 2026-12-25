@@ -81,10 +81,9 @@ pub(crate) trait Graph {
     /// of as many written at once): its outputs read
     /// together are one path to what it writes.
     fn joint(&self, node: Self::Node) -> bool;
-    /// Whether symbolic node `node` inverts entry by entry, a cell two
-    /// entries read taking the first entry's write (a tuple of
-    /// references, `($a, $a)`, INTERACTION-2.4): the cell read twice is
-    /// one path through it.
+    /// Whether symbolic node `node` inverts entry by entry, a value two
+    /// entries write taking the first entry's (a tuple, `($a, 2$a)`,
+    /// INTERACTION-2.4): each entry is a path of its own.
     fn first_wins(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` reads only its input's shape, the
     /// count of its entries (`numDimensions`, a gate on it, #2989): no
@@ -96,6 +95,16 @@ pub(crate) trait Graph {
     fn first_only(&self, _node: Self::Node) -> bool {
         false
     }
+    /// Of the inputs symbolic node `node` reads, those its inverse writes
+    /// when the inputs a request can change are `lands`: a formula's one
+    /// changeable value, reached through `+ − × ÷`, and each entry's of a
+    /// tuple (INTERACTION-2.2). None for a node whose inverse writes all of
+    /// [`Self::writes`] whatever they are.
+    fn reach(
+        &self,
+        node: Self::Node,
+        lands: &dyn Fn(Self::Cell) -> bool,
+    ) -> Option<Vec<Self::Cell>>;
     fn is_essential(&self, cell: Self::Cell) -> bool;
     /// Whether a constant flag holds `cell`, so no request reaches it and
     /// its inverse writes nothing.
@@ -112,6 +121,8 @@ pub(crate) struct ProgramGraph<'a> {
     essentials: std::ops::Range<usize>,
     /// Per cell, whether a constant flag holds it.
     held_always: &'a [bool],
+    /// Where the program's templates are.
+    engine: &'a crate::sym::Engine,
 }
 
 impl<'a> ProgramGraph<'a> {
@@ -120,6 +131,7 @@ impl<'a> ProgramGraph<'a> {
         program: &'a Program,
         essentials: std::ops::Range<usize>,
         held_always: &'a [bool],
+        engine: &'a crate::sym::Engine,
     ) -> Self {
         ProgramGraph {
             instrs: &program.instrs,
@@ -129,6 +141,18 @@ impl<'a> ProgramGraph<'a> {
             producer: &program.producer,
             essentials,
             held_always,
+            engine,
+        }
+    }
+
+    /// The template of `node`, a formula whose value is asked of its leaves.
+    fn formula(&self, node: InstrIdx) -> Option<crate::sym::Handle> {
+        match self.instrs[node.index()].op {
+            Op::Sym(_, _, s, _) => match self.syms[s.index()].kind {
+                super::SymKind::Instantiate { template, post } => post.solves().then_some(template),
+                _ => None,
+            },
+            _ => None,
         }
     }
 }
@@ -190,17 +214,26 @@ impl Graph for ProgramGraph<'_> {
         )
     }
 
+    fn reach(&self, node: InstrIdx, lands: &dyn Fn(CellIdx) -> bool) -> Option<Vec<CellIdx>> {
+        let cells = self
+            .engine
+            .template_reach(self.formula(node)?, &|c| lands(CellIdx::new(c)));
+        Some(cells.into_iter().map(CellIdx::new).collect())
+    }
+
     fn first_wins(&self, node: InstrIdx) -> bool {
-        matches!(
-            self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if matches!(
-                self.syms[s.index()].kind,
-                super::SymKind::Tuple { .. }
-                    | super::SymKind::ListOf { .. }
-                    | super::SymKind::LiveList { .. }
-                    | super::SymKind::Bracketed { .. }
+        self.formula(node)
+            .is_some_and(|h| self.engine.template_has_entries(h))
+            || matches!(
+                self.instrs[node.index()].op,
+                Op::Sym(_, _, s, _) if matches!(
+                    self.syms[s.index()].kind,
+                    super::SymKind::Tuple { .. }
+                        | super::SymKind::ListOf { .. }
+                        | super::SymKind::LiveList { .. }
+                        | super::SymKind::Bracketed { .. }
+                )
             )
-        )
     }
 
     fn shape_only(&self, node: InstrIdx) -> bool {
@@ -285,7 +318,7 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
     by_source.retain(|(e, group)| group.iter().any(|&a| asked[a] != *e));
     let mut twice: Vec<Option<G::Cell>> = vec![None; asked.len()];
     if !by_source.is_empty() {
-        count_groups(&mut walker, asked, &mut by_source, &mut twice);
+        count_groups(&mut walker, &memo, asked, &mut by_source, &mut twice);
     }
     asked
         .iter()
@@ -314,6 +347,7 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
 /// reached once everywhere, and is not counted.
 fn count_groups<G: Graph>(
     walker: &mut Walker<'_, G>,
+    memo: &Memo<G::Cell>,
     asked: &[G::Cell],
     by_source: &mut [(G::Cell, Vec<usize>)],
     twice: &mut [Option<G::Cell>],
@@ -335,7 +369,7 @@ fn count_groups<G: Graph>(
             if walker.readers.is_empty() {
                 walker.index_readers();
             }
-            walker.count_from(*e, &mut scratch);
+            walker.count_from(*e, memo, &mut scratch);
             for &a in group {
                 if twice[a].is_none() && scratch.count[asked[a].index()] > 1 {
                     twice[a] = Some(*e);
@@ -550,6 +584,28 @@ impl<G: Graph> Walker<'_, G> {
                 }
                 continue;
             }
+            // A formula's inverse writes the leaves it can be solved for: with
+            // several changeable ones, or one in a power, none, and every
+            // request is dropped (INTERACTION-2.2).
+            let lands = |b: &G::Cell| {
+                memo.get(b.index())
+                    .is_some_and(|w| !w.written.as_slice().is_empty())
+            };
+            if below.iter().any(lands)
+                && let Some(reach) = self.graph.reach(node, &|b| lands(&b))
+            {
+                if reach.is_empty() {
+                    memo.set(
+                        i,
+                        Walked {
+                            drops: true,
+                            ..Walked::default()
+                        },
+                    );
+                    continue;
+                }
+                below.retain(|b| reach.contains(b));
+            }
             let own_drops = below.is_empty()
                 && self.graph.kind(node) == NodeKind::Scalar
                 && self.graph.inputs(node).next().is_some();
@@ -633,7 +689,12 @@ impl<G: Graph> Walker<'_, G> {
     /// How many paths lead from cell `e` to each cell downstream of it,
     /// saturating at 2, into `scratch`: a scalar or symbolic node sums its
     /// inputs' counts, a vector one takes their largest.
-    fn count_from(&self, e: G::Cell, scratch: &mut Scratch<G::Cell, G::Node>) {
+    fn count_from(
+        &self,
+        e: G::Cell,
+        memo: &Memo<G::Cell>,
+        scratch: &mut Scratch<G::Cell, G::Node>,
+    ) {
         let graph = self.graph;
         scratch.count[e.index()] = 1;
         scratch.touched.push(e);
@@ -679,22 +740,36 @@ impl<G: Graph> Walker<'_, G> {
             // The same output read twice is two.
             let mut sum = 0u32;
             let mut joint: Vec<(G::Node, Vec<G::Cell>, u32)> = Vec::new();
-            // A cell an entry-by-entry node reads again is one path.
+            // An entry-by-entry node's entries are written each on its own,
+            // the first write to a value winning (INTERACTION-2.4): the most
+            // paths through one entry that writes `e`. The tick writes an
+            // entry that is `e` itself before one computed from it, so where
+            // the first entry that writes `e` is computed, another can land
+            // in its place, and the request is refused. Entries one joint
+            // node computes are written together, and are no rivals.
             let first_wins = graph.first_wins(node);
-            let mut read_once: Vec<G::Cell> = Vec::new();
+            let writes_e = |c: G::Cell| {
+                memo.get(c.index())
+                    .is_none_or(|w| w.written.as_slice().contains(&e))
+            };
+            let mut first_entry: Option<(G::Cell, Option<G::Node>)> = None;
             let shape_only = graph.shape_only(node);
             let first_only = graph.first_only(node);
             for (i, (c, &k)) in graph.inputs(node).zip(&counts).enumerate() {
                 if shape_only || (first_only && i > 0) {
                     continue;
                 }
-                if first_wins {
-                    if read_once.contains(&c) {
-                        continue;
-                    }
-                    read_once.push(c);
-                }
                 let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
+                if first_wins {
+                    if k > 0 && writes_e(c) {
+                        let lands = first_entry.is_none_or(|(f, joint)| {
+                            f == c || f == e || (joint.is_some() && joint == producer)
+                        });
+                        sum = sum.max(if lands { k } else { 2 });
+                        first_entry.get_or_insert((c, producer));
+                    }
+                    continue;
+                }
                 match producer {
                     None => sum += k,
                     Some(p) => match joint.iter_mut().find(|(q, _, _)| *q == p) {

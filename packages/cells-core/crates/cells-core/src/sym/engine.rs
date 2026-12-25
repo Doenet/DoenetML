@@ -1224,73 +1224,6 @@ impl Engine {
         }
     }
 
-    /// What each cell leaf of `template` is in `desired`, as (cell, is
-    /// math, expression): the part of `desired` where the template has the
-    /// leaf, when the template with each leaf so replaced is `desired`
-    /// syntactically, and each number leaf's part a number. None for a
-    /// template of another shape, a leaf at two places given two values,
-    /// a number leaf given what is no number, a template of no leaf, or
-    /// one that is a leaf alone (a reference standing for its referent,
-    /// which a box bound to it splits as its own: a `<fractionInput>`'s). What a `<math>`
-    /// holding maths or references is set to writes through to them, as
-    /// the current core's does (CORE-REQUESTS row 77): `x + y`, its `y` a
-    /// `<math>`, set to `x + 2` writes `2` to it.
-    pub fn template_binds(
-        &mut self,
-        template: Handle,
-        desired: Handle,
-    ) -> Option<Vec<(u32, bool, Handle)>> {
-        fn walk<'a>(t: &'a Expr, d: &'a Expr, out: &mut Vec<(String, &'a Expr)>) -> bool {
-            if let Expr::Sym(s) = t {
-                let name = s.name().to_string();
-                if leaf_of(&name).is_some() {
-                    out.push((name, d));
-                    return true;
-                }
-            }
-            if std::mem::discriminant(t) != std::mem::discriminant(d) {
-                return false;
-            }
-            let (tc, dc) = (t.children(), d.children());
-            tc.len() == dc.len() && tc.iter().zip(&dc).all(|(a, b)| walk(a, b, out))
-        }
-        let t = self.exprs[template.index()].clone();
-        if matches!(&t, Expr::Sym(s) if leaf_of(&s.name()).is_some()) {
-            return None;
-        }
-        // A value that names no expression (a number asked of a math
-        // cell) matches nothing.
-        let d = self.exprs.get(desired.index())?.clone();
-        let mut found = Vec::new();
-        if !walk(&t, &d, &mut found) {
-            return None;
-        }
-        let mut subs: HashMap<String, Expr> = HashMap::new();
-        for (name, e) in found {
-            match subs.get(&name) {
-                Some(prev) if prev != e => return None,
-                _ => {
-                    subs.insert(name, e.clone());
-                }
-            }
-        }
-        if subs.is_empty() {
-            return None;
-        }
-        let back = me::substitute(&t, &subs);
-        let back = self.push(back);
-        if !self.equals_syntax(back, desired) {
-            return None;
-        }
-        subs.into_iter()
-            .map(|(name, e)| {
-                let (cell, math) = leaf_of(&name)?;
-                let h = self.push(e);
-                (math || self.evaluate(h, None).is_finite()).then_some((cell, math, h))
-            })
-            .collect()
-    }
-
     /// The cell leaves of `template`, as (cell, is math), one for each place
     /// a leaf stands.
     pub fn template_leaves(&self, template: Handle) -> Vec<(u32, bool)> {
@@ -1314,18 +1247,17 @@ impl Engine {
     /// negations and division by a constant, however nested, and a constant
     /// or an entry may be an expression (INTERACTION-1.3): `2$a+1` set to 11
     /// gives `a` 5, and set to `y`, `y/2 - 1/2`. A tuple (or list) set to one
-    /// of as many entries is solved entry by entry (INTERACTION-2.4), an
-    /// entry first matched as [`Self::template_binds`] does when it is
-    /// `as_written`; one that is already what is asked keeps its leaf, and
+    /// of as many entries is solved entry by entry (INTERACTION-2.4), a tuple
+    /// in it too; an entry that is already what is asked keeps its leaf, and
     /// a leaf two entries give takes the first. Empty when nothing is
     /// solved: no changeable leaf or more than one, a power, a factor of
-    /// zero or with a vector (INTERACTION-2.2). A decimal typed is that
-    /// decimal unless `exact` (ADR 0141).
+    /// zero or with a vector (INTERACTION-2.2), or a tuple of another count
+    /// anywhere in it. A decimal typed is that decimal unless `exact` (ADR
+    /// 0141). [`Self::template_reach`] says which leaves that can be.
     pub fn solve_template(
         &mut self,
         template: Handle,
         desired: Handle,
-        as_written: bool,
         exact: bool,
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
@@ -1334,43 +1266,101 @@ impl Engine {
         let Some(d) = self.exprs.get(desired.index()).cloned() else {
             return Vec::new();
         };
-        let (Expr::Seq(tk, ts), Expr::Seq(dk, ds)) = (&t, &d) else {
+        if entries_of(&t).is_none() {
             return self
                 .solve_scalar(&t, &d, exact, changeable, value_of)
                 .into_iter()
                 .collect();
-        };
-        if tk != dk || ts.len() != ds.len() {
-            return Vec::new();
         }
-        let mut out: Vec<(u32, bool, Handle)> = Vec::new();
+        let mut out = Vec::new();
+        if self.template_fits(template, desired) {
+            self.solve_entries(&t, &d, exact, changeable, value_of, &mut out);
+        }
+        out
+    }
+
+    /// [`Self::solve_template`] of a tuple `t`, what it writes added to
+    /// `out`, for a `d` it fits.
+    fn solve_entries(
+        &mut self,
+        t: &Expr,
+        d: &Expr,
+        exact: bool,
+        changeable: &dyn Fn(u32) -> bool,
+        value_of: &dyn Fn(u32) -> Option<f64>,
+        out: &mut Vec<(u32, bool, Handle)>,
+    ) {
+        let (Some((_, ts)), Some((_, ds))) = (entries_of(t), entries_of(d)) else {
+            return;
+        };
         for (te, de) in ts.iter().zip(ds) {
+            if entries_of(te).is_some() {
+                self.solve_entries(te, de, exact, changeable, value_of, out);
+                continue;
+            }
             let dh = self.push(de.clone());
             let leaf = match te {
                 Expr::Sym(s) => leaf_of(&s.name()),
                 _ => None,
             };
-            let binds = if let Some((cell, math)) = leaf {
-                (math || self.evaluate(dh, None).is_finite()).then(|| vec![(cell, math, dh)])
-            } else if as_written {
-                let th = self.push(te.clone());
-                self.template_binds(th, dh)
-            } else {
-                None
-            };
-            let binds = binds.unwrap_or_else(|| {
-                let solved = self.solve_scalar(te, de, exact, changeable, value_of);
-                // An entry a write only carries is what it was.
-                let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
-                solved.filter(|_| !kept).into_iter().collect()
-            });
-            for b in binds {
-                if out.iter().all(|&(cell, _, _)| cell != b.0) {
-                    out.push(b);
+            let bind = match leaf {
+                Some((cell, math)) if math || self.evaluate(dh, None).is_finite() => {
+                    Some((cell, math, dh))
                 }
+                _ => {
+                    let solved = self.solve_scalar(te, de, exact, changeable, value_of);
+                    // An entry a write only carries is what it was.
+                    let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
+                    solved.filter(|_| !kept)
+                }
+            };
+            if let Some(b) = bind
+                && out.iter().all(|&(cell, _, _)| cell != b.0)
+            {
+                out.push(b);
+            }
+        }
+    }
+
+    /// Whether `desired` has the entries `template` has, in each tuple in it
+    /// too: what [`Self::solve_template`] solves entry by entry.
+    pub fn template_fits(&self, template: Handle, desired: Handle) -> bool {
+        fn fits(t: &Expr, d: &Expr) -> bool {
+            let list = |k| k == me::expr::SeqKind::List;
+            match (entries_of(t), entries_of(d)) {
+                (None, _) => true,
+                (Some((tk, ts)), Some((dk, ds))) => {
+                    list(tk) == list(dk)
+                        && ts.len() == ds.len()
+                        && ts.iter().zip(ds).all(|(t, d)| fits(t, d))
+                }
+                _ => false,
+            }
+        }
+        self.exprs
+            .get(desired.index())
+            .is_some_and(|d| fits(&self.exprs[template.index()], d))
+    }
+
+    /// The places of the leaves of `template` that
+    /// [`Self::solve_template`] can write, of the leaves `changeable` (by
+    /// cell): the one of a formula, or each entry's of a tuple.
+    pub fn template_reach(&self, template: Handle, changeable: &dyn Fn(u32) -> bool) -> Vec<u32> {
+        let mut todo = vec![&self.exprs[template.index()]];
+        let mut out = Vec::new();
+        while let Some(e) = todo.pop() {
+            match entries_of(e) {
+                Some((_, xs)) => todo.extend(xs),
+                None => out.extend(reach_scalar(e, changeable)),
             }
         }
         out
+    }
+
+    /// Whether a change to `template` goes entry by entry: a tuple, a
+    /// vector or a list.
+    pub fn template_has_entries(&self, template: Handle) -> bool {
+        entries_of(&self.exprs[template.index()]).is_some()
     }
 
     /// Whether the template `t`, its leaves at their values, is the number
@@ -1422,23 +1412,11 @@ impl Engine {
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
     ) -> Option<(u32, bool, Handle)> {
-        /// The changeable leaves of `e`, one for each place.
-        fn count(e: &Expr, changeable: &dyn Fn(u32) -> bool) -> usize {
-            let own = match e {
-                Expr::Sym(s) => leaf_of(&s.name()).is_some_and(|(c, _)| changeable(c)),
-                _ => false,
-            };
-            usize::from(own)
-                + e.children()
-                    .iter()
-                    .map(|c| count(c, changeable))
-                    .sum::<usize>()
-        }
         fn any(e: &Expr, is: &dyn Fn(&Expr) -> bool) -> bool {
             is(e) || e.children().into_iter().any(|c| any(c, is))
         }
         let blank = |e: &Expr| any(e, &|e| matches!(e, Expr::Blank));
-        if count(t, changeable) != 1 || blank(d) {
+        if changeable_in(t, changeable) != 1 || blank(d) {
             return None;
         }
         let mut t = t;
@@ -1455,7 +1433,7 @@ impl Engine {
                     x
                 }
                 Expr::Add(xs) | Expr::Mul(xs) => {
-                    let at = xs.iter().position(|x| count(x, changeable) == 1)?;
+                    let at = xs.iter().position(|x| changeable_in(x, changeable) == 1)?;
                     let mut others = Vec::with_capacity(xs.len());
                     for (_, x) in xs.iter().enumerate().filter(|&(j, _)| j != at) {
                         others.push(self.filled(x, value_of)?);
@@ -1476,7 +1454,7 @@ impl Engine {
                     }
                     &xs[at]
                 }
-                Expr::Div(a, b) if count(b, changeable) == 0 => {
+                Expr::Div(a, b) if changeable_in(b, changeable) == 0 => {
                     let k = self.filled(b, value_of)?;
                     if blank(&k) || !self.divides(&k) {
                         return None;
@@ -3236,6 +3214,73 @@ pub(crate) fn template_text<L: Leaf>(tree: &Tree<L>) -> String {
         &convert(tree, &mut Vec::new(), &mut parser()),
         &TextOpts::default(),
     )
+}
+
+/// The one changeable leaf of the formula `t` a value asked of it is
+/// solved for: reached through sums, products, negations and division
+/// by what is constant, no factor written that can't be divided by.
+fn reach_scalar(mut t: &Expr, changeable: &dyn Fn(u32) -> bool) -> Option<u32> {
+    if changeable_in(t, changeable) != 1 {
+        return None;
+    }
+    loop {
+        t = match t {
+            Expr::Sym(s) => return leaf_of(&s.name()).map(|(cell, _)| cell),
+            Expr::Neg(x) => x,
+            Expr::Add(xs) => xs.iter().find(|x| changeable_in(x, changeable) == 1)?,
+            Expr::Mul(xs) => {
+                let at = xs.iter().position(|x| changeable_in(x, changeable) == 1)?;
+                for (_, x) in xs.iter().enumerate().filter(|&(j, _)| j != at) {
+                    if changeable_in(x, &|_| true) == 0 && never_divides(x) {
+                        return None;
+                    }
+                }
+                &xs[at]
+            }
+            Expr::Div(a, b) if changeable_in(b, changeable) == 0 => {
+                if changeable_in(b, &|_| true) == 0 && never_divides(b) {
+                    return None;
+                }
+                a
+            }
+            _ => return None,
+        };
+    }
+}
+
+/// Whether the constant `k`, as written, can't be divided by: a zero, or
+/// one with a vector or a matrix in it ([`Engine::divides`]).
+fn never_divides(k: &Expr) -> bool {
+    fn grid(e: &Expr) -> bool {
+        matches!(e, Expr::Seq(..) | Expr::Matrix(_)) || e.children().into_iter().any(grid)
+    }
+    grid(k) || me::simplify(k) == number(0.0)
+}
+
+/// The leaves of `e` whose cell is `changeable`, one for each place.
+fn changeable_in(e: &Expr, changeable: &dyn Fn(u32) -> bool) -> usize {
+    let own = match e {
+        Expr::Sym(s) => leaf_of(&s.name()).is_some_and(|(c, _)| changeable(c)),
+        _ => false,
+    };
+    usize::from(own)
+        + e.children()
+            .iter()
+            .map(|c| changeable_in(c, changeable))
+            .sum::<usize>()
+}
+
+/// The entries of a tuple, a vector or a list, which take a change each on
+/// its own (INTERACTION-1.3), with its kind: not a set's or an array's.
+fn entries_of(e: &Expr) -> Option<(me::expr::SeqKind, &[Expr])> {
+    use me::expr::SeqKind;
+    match e {
+        Expr::Seq(
+            k @ (SeqKind::Tuple | SeqKind::List | SeqKind::Vector | SeqKind::AltVector),
+            xs,
+        ) => Some((*k, xs)),
+        _ => None,
+    }
 }
 
 /// The cell leaf a symbol names, if it is one.

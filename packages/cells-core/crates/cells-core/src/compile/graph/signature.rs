@@ -516,54 +516,20 @@ impl<'a, 'c> Signer<'a, 'c> {
         };
         match **planned {
             GraphOp::Template(i) => {
-                let TemplateOp {
-                    expr,
-                    post,
-                    math,
-                    shaped,
-                    blank,
-                    ..
-                } = &self.g.templates[i as usize];
+                let template = &self.g.templates[i as usize];
+                let TemplateOp { post, blank, .. } = template;
                 // A lowered math's value comes first, before the leaves.
                 let inputs = if *blank { &inputs[1..] } else { inputs };
-                let tree = self.c.plans.sym_text[expr]
-                    .parse_tree::<RefId>(self.c.dast, &mut self.engine)
-                    .expect("a symbolic template parses");
                 // Leaf k is input k: numbered by the first input of its
-                // cell. A reference leaf binds one input, or a tuple or a
-                // list of several (ADR 0089).
-                let mut k = 0;
-                let mut occurrence = 0;
-                let tree: Tree<u32> = tree
-                    .try_expand_leaves(
-                        &mut |_, _| {
-                            let mut next = || {
-                                let pos = inputs
-                                    .iter()
-                                    .position(|&x| x == inputs[k])
-                                    .map_or(u32::MAX, |p| p as u32);
-                                let leaf = Tree::Cell {
-                                    cell: pos,
-                                    math: math[k],
-                                };
-                                k += 1;
-                                leaf
-                            };
-                            let tree = match shaped.get(occurrence).copied().flatten() {
-                                None => next(),
-                                Some((shape, n)) => {
-                                    let cells = (0..n).map(|_| next()).collect();
-                                    shape
-                                        .tree(cells)
-                                        .unwrap_or_else(|| Tree::Sym("missing".into()))
-                                }
-                            };
-                            occurrence += 1;
-                            Ok::<_, std::convert::Infallible>(tree)
-                        },
-                        &|_| false,
-                    )
-                    .unwrap_or_else(|never| match never {});
+                // cell.
+                let tree = template
+                    .tree(self.c, &mut self.engine, &mut |k| {
+                        inputs
+                            .iter()
+                            .position(|&x| x == inputs[k as usize])
+                            .map_or(u32::MAX, |p| p as u32)
+                    })
+                    .expect("a symbolic template parses");
                 hash_of((
                     if *blank {
                         "instantiate blank"
