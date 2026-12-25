@@ -1031,6 +1031,26 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// What reference `m`, read in `scope`, names by `name` inside the
+    /// element it is written in an attribute of. One in an attribute of an
+    /// element where `scope` is the element's own scope resolves from the
+    /// element: as if written in a child of its tag, so its children come
+    /// first (NAMES-2.1). What a copy holds as clones of its referent's
+    /// children is no child written in it: an attribute of the copy sees
+    /// only those written inside it (NAMES-2.1).
+    pub(super) fn owners_child(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let owner = self.settled.attr_owner.get(&m)?;
+        let &e = self.settled.elem_at.get(&(t, *owner))?;
+        (self.outlined(t).elems[e.index()].name_scope == scope)
+            .then(|| self.written_child(t, e, name))?
+    }
+
     /// Whether reference `m`, read from `start`, in or on element `at`,
     /// which is outlined again from another's DoenetML, is written in that
     /// DoenetML, not in what `at` writes itself. Where `m` is not known, it
@@ -3429,21 +3449,9 @@ impl<'a> SourceReader<'a> {
         } else {
             0
         };
-        // A reference in an attribute of an element where `scope` is the
-        // element's own scope resolves from the element: as if written in
-        // a child of its tag, so its children come first (NAMES-2.1).
-        // What a copy holds as clones of its referent's children is no
-        // child written in it: an attribute of the copy sees only those
-        // written inside it (NAMES-2.1).
-        let own_child = match self.settled.attr_owner.get(&m) {
-            _ if from.is_some() => from.map(|(x, _)| x),
-            Some(owner) => match self.settled.elem_at.get(&(t, *owner)) {
-                Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
-                    self.written_child(t, e, names[0])
-                }
-                _ => None,
-            },
-            None => None,
+        let own_child = match from {
+            Some((x, _)) => Some(x),
+            None => self.owners_child(t, scope, m, names[0]),
         };
         let mut through = None;
         let (hops, e0) = match own_child {
@@ -6274,6 +6282,22 @@ impl<'a> SourceReader<'a> {
                         // cell.
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
+                        }
+                        // Named in a pick, one that picks one stands for the
+                        // component it shows, which has no picks to index.
+                        if after_iface && self.choice(cid).num_to_select == Some(1) {
+                            let ty = self.branches_type(&self.choice(cid).branches);
+                            if ty.is_some_and(|ty| {
+                                matches!(
+                                    crate::components::PropType::Is(ty).value_kind(),
+                                    Some(ValueKind::Text | ValueKind::Number | ValueKind::Boolean)
+                                )
+                            }) {
+                                return Err(Error::NotIndexable(display.to_string()));
+                            }
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' is an index into the one pick of a <select> in an option: name what its options hold, and index that"
+                            )));
                         }
                         // A select of one pick is what it shows, so a name
                         // after an index into it reads into the pick

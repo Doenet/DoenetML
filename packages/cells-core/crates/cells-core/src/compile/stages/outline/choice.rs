@@ -1415,6 +1415,7 @@ impl Outlining<'_> {
             self.refuse_choice_changed_by_extend(t, e, p)?;
             let own = self.outlined(t).elems[e.index()].node;
             let source = self.source_node(rt, re);
+            self.has_source(source, p)?;
             // A copy's branches read what is in its source's `<setup>`,
             // which is not made again: refused where a copy's would differ,
             // in what is drawn at random or a reader changes.
@@ -1572,6 +1573,18 @@ impl Outlining<'_> {
         self.clones_outlined.clear();
     }
 
+    /// Fails where the choice `p` names has no `source`: one made for what
+    /// each case or option holds has no DoenetML to make it from again.
+    fn has_source(&self, source: NodeId, p: RefId) -> Result<()> {
+        if source != NodeId::NONE {
+            return Ok(());
+        }
+        Err(Error::Unsupported(format!(
+            "a copy of '{}', which is itself made from what each case or option holds: name what the case or option holds",
+            self.ar.ref_display(self.dast, p)
+        )))
+    }
+
     /// [`Self::add_choice`] of a container copy's clone `e` of choice `of`,
     /// whose DoenetML is `source`: with what a copy that made `of` wrote,
     /// its condition or count and the branches it added. `named` is the
@@ -1584,6 +1597,7 @@ impl Outlining<'_> {
         of: (TemplateId, ElemId),
         named: RefId,
     ) -> Result<()> {
+        self.has_source(source, named)?;
         self.outlined_again(t, e, of);
         let body = self.outlined(of.0).elems[of.1.index()].body.clone();
         if let Some(made) = self.choices_made.get(&of).cloned() {

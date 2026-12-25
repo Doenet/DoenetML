@@ -252,7 +252,7 @@ pub(crate) mod boolean_list {
             value: Wire::computed(
                 OpSpec::Sym(SymKind::TextEquals {
                     case_insensitive: true,
-                    exact: false,
+                    matching: crate::program::TextMatch::Answer,
                     blanks: true,
                 }),
                 vec![piece, word],

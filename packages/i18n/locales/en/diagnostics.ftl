@@ -4255,7 +4255,7 @@ not-supported-yet =
         [misplaced] A `<{ $componentType }>` can be written only inside the tag it belongs to.
         [needsType] This `<{ $componentType }>` needs a `type`.
         [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
-        [cells] A whole row, column or range of a spreadsheet can't be used here yet. Refer to one cell, such as `$s.cells[1][2]`.
+        [cells] A whole row, column or range of a spreadsheet can't be used here. Refer to one cell, such as `$s.cells[1][2]`.
         [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
         [property] This attribute must name a component, not one of its properties.
         [textCompared] A text can be compared only with `=` or `!=`, and only with another text.

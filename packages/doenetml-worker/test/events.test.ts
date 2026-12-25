@@ -960,7 +960,7 @@ describe("what a host receives of a submission", () => {
         // `selected`.
         const working = (kind: "cells" | "javascript") =>
             out[kind].other.filter((e: any) =>
-                ["answered", "selected"].includes(e.verb),
+                ["answered", "selected", "interacted"].includes(e.verb),
             );
         if (name in WORKING_DIFFERS) {
             expect(working("cells")).not.toEqual(working("javascript"));

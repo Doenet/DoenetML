@@ -140,8 +140,6 @@ pub(super) struct RandomProps {
     pub(super) probability: Wire,
 }
 
-/// How many values a sampler draws, from its literal count attribute
-/// `attr`: a whole number the list can hold.
 /// The most values a selection whose `numToSelect` is no literal holds:
 /// a capped list of this many, its live length the count (ADR 0129).
 pub(crate) const MAX_PICKS: usize = 32;
@@ -167,9 +165,12 @@ pub(super) fn picks(
     }
 }
 
+/// How many values a sampler draws, from its literal count attribute
+/// `attr`, up to what the list can hold: one a reference gives is rounded
+/// as one written is (`Dast::round_counts`).
 pub(super) fn draw_count(attr: &str, n: Result<f64>) -> Result<usize> {
-    let n = n?;
-    if n < 0.0 || n.fract() != 0.0 || n > u8::MAX as f64 {
+    let n = crate::program::js_round(n?).max(0.0);
+    if n.is_nan() || n > u8::MAX as f64 {
         return Err(Error::BadValue {
             attr: attr.into(),
             text: n.to_string(),
@@ -260,7 +261,35 @@ pub(super) fn plan_random(
         _ => None,
     };
     let mut reported = Vec::new();
-    let (dist, params, excludes) = match kind.as_deref().unwrap_or("uniform") {
+    // A parameter written as text that is no number: nothing can be drawn.
+    let of = kind.as_deref().unwrap_or("uniform");
+    let no_number = READ_BY
+        .iter()
+        .filter(|(name, kinds)| {
+            !matches!(
+                *name,
+                "means" | "standardDeviations" | "variances" | "weights" | "exclude"
+            ) && kinds.iter().any(|k| k.eq_ignore_ascii_case(of))
+        })
+        .find_map(|&(name, _)| Some((name, ctx.no_number_written(name)?)));
+    let (dist, params, excludes) = match of {
+        _ if let Some((at, (attr, text))) = no_number => {
+            ctx.unusable_parameters(
+                "cells-bad-attribute-value",
+                Some(at),
+                &format!("attribute '{attr}' cannot be '{text}': it takes a number, so nothing can be drawn"),
+                &[
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("wanted", "other".to_string()),
+                ],
+            );
+            (
+                Dist::Uniform,
+                vec![Source::absent(), Source::absent()],
+                Vec::new(),
+            )
+        }
         "uniform" => {
             let from = p.from.unwrap_or_else(|| Source::constant(0.0));
             let to = match p.to {
