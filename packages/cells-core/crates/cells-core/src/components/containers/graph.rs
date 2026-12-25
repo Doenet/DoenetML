@@ -35,7 +35,7 @@ component! {
         // its width in pixels, and how it aligns and displays. The
         // renderer draws all but the preset (#3345).
         size: by_planner { text },
-        width: by_planner { rendered },
+        width: by_planner { text, rendered },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
         // What it shows, each a 0/1 value a reference may give (ADR 0100):
@@ -134,7 +134,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     prefigure_warnings(ctx);
     let mut wiring = ElemWiring::of(ComponentType::Graph);
-    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM)?;
+    let l = layout_following(ctx, &mut wiring, a.size, a.width, MEDIUM, true)?;
     // A setting given, else shown: a value of its own where the document
     // reads a property of its name, which an input bound to it writes
     // (ATTRIBUTES-2.1, #4076).

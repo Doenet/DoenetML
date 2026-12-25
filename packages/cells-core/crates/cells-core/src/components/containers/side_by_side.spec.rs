@@ -20,6 +20,13 @@ spec! {
         expect { "d.value" = 10 }
     }
 
+    // Text beside blocks is a panel of its own (sideBySide.panels, #4359).
+    case "loose text is a panel" {
+        doenet r#"<sbsGroup widths="10% 20% 30%"><sideBySide name="s"><p>a</p>loose words <p>b</p></sideBySide></sbsGroup>"#;
+        expect { "s.widths" = [10, 20, 30] }
+        diagnostics["cells-side-by-side-not-a-block"]
+    }
+
     case "a size in em is relative" {
         doenet r#"<sideBySide widths="20em 10em" margins="1em"><p>a</p><p><number name="n">1</number></p></sideBySide>"#;
         expect { "n.value" = 1 }

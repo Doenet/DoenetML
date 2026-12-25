@@ -30,11 +30,10 @@ spec! {
                   <number name="two">$l[2]</number>
                   <number name="past">$l[4]</number>
                   <number name="half">$l[1.5]</number>
-                  <number name="byName">$l.numbers[3]</number>
                   <number name="byK">$l[$k]</number>"#;
         expect {
             "two.value" = 2.5, "past.value" = crate::program::MISSING, "half.value" = crate::program::MISSING,
-            "byName.value" = 3, "byK.value" = 2.5,
+            "byK.value" = 2.5,
         }
         request { "k.value" = 3 }
         expect { "byK.value" = 3 }
@@ -121,13 +120,24 @@ spec! {
         expect { "l.numbers" = [3, 5] }
     }
 
+    // `$l` and `$l[2]` read a list; its entries by a name are no property
+    // of it (LISTS-2.3).
+    case "a list's entries by a name name nothing" {
+        doenet r#"<list type="number" name="l">4 5</list>
+                  <number name="a">$l.numbers[2]</number>
+                  <number name="b">$l.number1</number>
+                  <count name="c">$l.values</count>"#;
+        diagnostics["doenet-e0106", "doenet-e0106", "doenet-e0106"]
+        expect { "a.value" = crate::program::MISSING, "b.value" = crate::program::MISSING }
+    }
+
     case "an extend of a prop is the list of that prop's entries" {
         // ADR 0073: the value is the list's one child.
         doenet r#"<matrix name="A" numRows="2" numColumns="3"/>
                   <list type="number" name="s" extend="$A.matrixSize"/>
                   <list type="number" name="l">4 5 6</list>
-                  <list type="number" name="n" extend="$l.numbers"/>
-                  <list type="number" name="own" extend="$l.numbers">7</list>
+                  <list name="n" extend="$l"/>
+                  <list type="number" name="own" extend="$A.matrixSize">7</list>
                   <mathInput name="mi" bindValueTo="$n[2]"><label>m</label></mathInput>"#;
         expect {
             "s.numbers" = [2, 3], "s.numComponents" = 2,

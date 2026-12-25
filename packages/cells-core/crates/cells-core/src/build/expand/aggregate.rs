@@ -143,11 +143,15 @@ impl<'c> Builder<'c> {
             .collect();
             // The components an iteration holds: its template's.
             let per = match plans.templates[inst.template.index()].row(inst.elem).body {
-                Body::Repeat { template } => plans.templates[template.index()]
-                    .children
-                    .iter()
-                    .filter(|c| !matches!(c, Child::Text(_)))
-                    .count(),
+                Body::Repeat { template } => {
+                    let held = &plans.templates[template.index()];
+                    let shown = |c: &&Child| match c {
+                        Child::Text(_) => false,
+                        Child::Elem(x) => !held.row(*x).component_type.is_aside(),
+                        _ => true,
+                    };
+                    held.children.iter().filter(shown).count()
+                }
                 _ => 1,
             };
             for (pi, first, over, products) in lists {
@@ -157,7 +161,7 @@ impl<'c> Builder<'c> {
                     .into_iter()
                     .flat_map(|s| [s, s])
                     .collect();
-                for item in self.child_comps(c) {
+                for item in self.shown_child_comps(c) {
                     // A collect's copy reads its original's slots; an
                     // iteration's extend its own, which alias them, as the
                     // template graph has it.
