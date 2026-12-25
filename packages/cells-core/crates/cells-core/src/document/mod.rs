@@ -94,6 +94,9 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// The input a reader last typed in without entering it, by key: while
+    /// it is in sight its edit may go on (SAVING-2.4).
+    editing: Option<act::Key>,
     /// What submitted since a host last asked
     /// ([`Self::take_submitters`]), in turn, each with its
     /// [`Submitted::number`] and `left`.
@@ -447,6 +450,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            editing: None,
             submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,
@@ -489,7 +493,8 @@ impl Document {
             // in any order.
             #[allow(clippy::iter_over_hash_type)]
             for &h in built.sym.exact.values() {
-                root(f64::from(h));
+                root(h.typed().to_value());
+                root(h.number().to_value());
             }
         });
         // Every handle a value holds by its type is live: a math cell's,
@@ -859,11 +864,35 @@ impl Document {
     }
 
     /// The value of `cell` as what shows it as math reads it: a number
-    /// with an exact form (`1/2`, ADR 0141) as the symbolic number of it.
+    /// with an exact form (`1/2`, ADR 0141) as the symbolic number of it,
+    /// simplified.
     pub(crate) fn shown_value(&self, cell: CellIdx) -> f64 {
         match self.sym.exact.get(&cell) {
-            Some(&h) => crate::program::symbolic(h),
+            Some(h) => crate::program::symbolic(h.number().get()),
             None => self.cells[cell.index()],
+        }
+    }
+
+    /// Whether `cell` is an entry of the tuple a math holds, which
+    /// component `c` was made to show (`$m.x`): a math, though its cell is a
+    /// number.
+    pub(crate) fn is_entry_of_math(&self, c: CompIdx, cell: CellIdx) -> bool {
+        self.components.settings_from.get(&c).is_some_and(|&owner| {
+            let ty = self.component_type(owner);
+            ty.prop_index("written").is_some()
+                && self
+                    .prop_cells(owner, "entries")
+                    .is_some_and(|cells| cells.contains(&cell))
+        })
+    }
+
+    /// [`Self::shown_value`] of `cell`, the value of component `c`: as typed
+    /// where `c` is an entry of a math, which isn't simplified as a point's
+    /// coordinate is.
+    pub(crate) fn shown_value_of(&self, c: CompIdx, cell: CellIdx) -> f64 {
+        match self.sym.exact.get(&cell) {
+            Some(h) if self.is_entry_of_math(c, cell) => crate::program::symbolic(h.typed().get()),
+            _ => self.shown_value(cell),
         }
     }
 
