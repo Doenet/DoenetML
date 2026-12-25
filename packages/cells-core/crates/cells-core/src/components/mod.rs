@@ -3446,7 +3446,7 @@ mod tests {
         // reference, whose count is fixed (#4389).
         // `never_shows`: a conditional whose conditions are written false
         // gives a function no input (#4581).
-        const PLAN_CTX_METHODS: usize = 285;
+        const PLAN_CTX_METHODS: usize = 286;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
