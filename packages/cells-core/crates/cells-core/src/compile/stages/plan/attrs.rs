@@ -716,10 +716,15 @@ impl<'a> Planning<'a> {
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
-            ChildValue::Reference(p) => match self.splice(t, e, *p) {
-                super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
-                _ => Source::reference(*p),
-            },
+            ChildValue::Reference(p) => {
+                if shows_number && let Some(text) = self.written_in_math(t, *p) {
+                    self.warn_if_complex(self.ar.refs[p.index()].node, &text);
+                }
+                match self.splice(t, e, *p) {
+                    super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
+                    _ => Source::reference(*p),
+                }
+            }
             // `true` and `false` are words only a boolean, and a number
             // that counts booleans (`convertBoolean`), reads as 1 and 0
             // (VALUES-1.4); a number reads them as a math does, so it is
@@ -750,6 +755,9 @@ impl<'a> Planning<'a> {
                 };
                 self.ar.booleans_in_math = was;
                 self.ar.one_value_math = one_value;
+                if shows_number && let ChildValue::Text { text, .. } = &v.value {
+                    self.warn_if_complex(el.node, text);
+                }
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -762,6 +770,44 @@ impl<'a> Planning<'a> {
                 }
             }
         })
+    }
+
+    /// The text the `<math>` reference `p` names whole is written with, where
+    /// text is all it holds.
+    fn written_in_math(&self, t: TemplateId, p: RefId) -> Option<String> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let el = self.rd.own_row(rt, x);
+        let d = self.rd.dast;
+        let math = matches!(
+            el.component_type.text_kind(),
+            Some(crate::components::TextKind::Math(..))
+        ) && el.component_type.def().children.kind
+            == crate::components::ChildrenKind::Math;
+        if !math || el.node == NodeId::NONE {
+            return None;
+        }
+        let kids = d.children(el.node);
+        kids.iter()
+            .all(|&n| d.kind(n) == NodeKind::Text)
+            .then(|| kids.iter().map(|&n| d.str(n)).collect())
+    }
+
+    /// Warns at `node`, a number, where the constant `text` it holds is a
+    /// complex number (`1+i`, `sqrt(-4)`): a number here holds a real one
+    /// alone, so it is NaN, where the current core keeps it (#3501).
+    fn warn_if_complex(&mut self, node: NodeId, text: &str) {
+        if node == NodeId::NONE || !crate::sym::engine::is_complex_constant(text) {
+            return;
+        }
+        let message = format!(
+            "`{}` is a complex number, which a number in this core doesn't hold yet, so it is NaN. A <math> holds one",
+            text.trim()
+        );
+        self.ar.warn(node, "cells-unsupported", &message);
     }
 
     /// Whether element `e` is written to count booleans as 1 or 0

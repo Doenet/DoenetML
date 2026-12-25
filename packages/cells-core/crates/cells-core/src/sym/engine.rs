@@ -173,6 +173,22 @@ fn has_unit(e: &Expr) -> bool {
     }
 }
 
+/// Whether `text`, read as math, is a constant whose value is a complex
+/// number, not a real one (`1+i`, `sqrt(-4)`).
+pub(crate) fn is_complex_constant(text: &str) -> bool {
+    // A plain decimal, the common case, without the parser.
+    let plain = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+' | b' ');
+    if text.bytes().all(plain) {
+        return false;
+    }
+    let mut engine = Engine::new();
+    let Ok(h) = engine.parse(text) else {
+        return false;
+    };
+    evaluate_to_constant(&engine.exprs[h.index()])
+        .is_some_and(|z| z.re.is_finite() && z.im.is_finite() && real(Some(z)).is_nan())
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
