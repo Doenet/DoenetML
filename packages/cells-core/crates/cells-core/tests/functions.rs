@@ -5,6 +5,8 @@
 //! show as props is their specs': `src/components/values/curve.spec.rs`,
 //! `src/components/values/piecewise_function.spec.rs`.
 
+mod common;
+
 use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
@@ -88,5 +90,129 @@ fn a_spline_segment_is_the_bezier_cubic_of_its_control_points() {
         };
         assert!((doc.cells[xs + k] - b(0)).abs() < 1e-12, "x at {k}");
         assert!((doc.cells[ys + k] - b(1)).abs() < 1e-12, "y at {k}");
+    }
+}
+
+/// A function by its extrema or through points has no formula, a blank,
+/// and is `symbolic` as written, as the current core has it, though it
+/// evaluates through its pieces; a periodic set is named as DoenetML names
+/// it.
+#[test]
+fn a_function_with_no_formula_has_a_blank_one() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><function name="g" minima="(1,2)"/><function name="h" symbolic="false" through="(1,2) (3,4)"/><periodicSet name="s" offsets="1" period="3"/></setup><p name="p">$g.formula|$g.symbolic|$$g(1)|<math>$g</math>|$h.formula|$h.symbolic</p><p name="q">$s.latex|<math>$s</math></p>"#,
+    )
+    .unwrap();
+    let shown = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shown("p"), "＿|true|2|＿|＿|false");
+    assert_eq!(
+        shown("q"),
+        r"\operatorname{periodic_set}\left(\left( 1, 3, -\infty, \infty \right)\right)|periodic_set((1, 3, -∞, ∞))"
+    );
+}
+
+/// A function, a derivative or a clamp of a function that has no formula,
+/// an interpolated or a piecewise one, is evaluated piece by piece, and
+/// has a blank formula, as the current core has them.
+#[test]
+fn a_function_of_one_with_no_formula_is_evaluated_through_its_pieces() {
+    let shown = |h: &str, of: &str| {
+        let doc = load(&format!(
+            r#"<setup>{h}<function name="e">$h</function><function name="ee">$e</function><derivative name="d">$h</derivative><derivative name="dd">$d</derivative><clampFunction name="c" upperValue="3">$h</clampFunction><wrapFunctionPeriodic name="w" upperValue="3">$h</wrapFunctionPeriodic></setup><p name="p">{of}</p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let spline = r#"<function name="h" through="(1,2) (3,4) (5,0)"/>"#;
+    let pieces = r#"<piecewiseFunction name="h"><function domain="(-10,3]">x+1</function><function>10-2x</function></piecewiseFunction>"#;
+    let values = "$$e(3) $$ee(3) $$c(2) $$c(4) $$w(4)";
+    assert_eq!(shown(spline, values), "4 4 3 3 0");
+    assert_eq!(shown(pieces, values), "4 4 3 2 2");
+    assert_eq!(shown(spline, "$$d(2) $$d(4) $$dd(2)"), "1 -2 -1");
+    // A piecewise function, which is not symbolic, has no derivative.
+    assert_eq!(shown(pieces, "$$d(2)"), "NaN");
+    let formulas = "$e.formula $d.formula $c.formula";
+    assert_eq!(shown(spline, formulas), "＿ ＿ ＿");
+    assert_eq!(shown(pieces, formulas), "＿ ＿ ＿");
+    let told = "$h.symbolic $e.symbolic $e.maxima";
+    assert_eq!(shown(spline, told), "true true (3, 4)");
+    assert_eq!(shown(pieces, told), "false false (3, 4)");
+}
+
+/// A function whose formula evaluates one with no formula (interpolated,
+/// piecewise, numerical, their derivative) has its value wherever it is
+/// evaluated, and shows the blank for a formula.
+#[test]
+fn a_function_of_an_evaluation_of_one_with_no_formula() {
+    const GIVEN: &str = r#"<setup><number name="n">2</number>
+        <function name="h" through="(0,0) (1,1) (2,4) (3,9)"/>
+        <piecewiseFunction name="q"><function domain="(0,2)">x</function><function domain="[2,5)">x^2</function></piecewiseFunction>
+        <derivative name="d">$h</derivative>
+        <function name="v">$h</function>
+        <function name="numeric" symbolic="false">x^2</function>
+        <function name="cube">x^3</function></setup>"#;
+    for (formula, shows) in [
+        ("$$h(x)+1", "5|2|＿|＿|5"),
+        ("$$q(x)+$n", "6|3|＿|＿|6"),
+        ("2$$h(x)$$q(x)", "32|2|＿|＿|32"),
+        ("$$h(x-1)", "1|0|＿|＿|1"),
+        ("$$h(x^2)", "15|1|＿|＿|15"),
+        ("$$d(x)+1", "5|3|＿|＿|5"),
+        ("$$v(x)+1", "5|2|＿|＿|5"),
+        ("$$numeric(x)+1", "5|2|＿|＿|5"),
+        ("sin($$h(x))", "sin(4)|sin(1)|＿|＿|-0.757"),
+        // At a number, or of a function with a formula, a formula.
+        ("$$h($n)+x", "6|5|4 + x|y + 4|6"),
+        ("$$cube(x)+1", "9|2|x³ + 1|y³ + 1|9"),
+        (
+            "<derivative>$cube</derivative>+1",
+            "13|4|3 x² + 1|3 y² + 1|13",
+        ),
+        ("<sign>x</sign>", "1|1|sign(x)|sign(y)|1"),
+    ] {
+        for unpruned in [false, true] {
+            let src = format!(
+                r#"{GIVEN}<graph><function name="f">{formula}</function>
+                <point name="P" x="2" y="0"><constrainTo>$f</constrainTo></point></graph>
+                <p name="p">$$f(2)|$$f(1)|<math>$f.formula</math>|<math>$$f(y)</math>|<number>$P.y</number></p>"#
+            );
+            let doc = match unpruned {
+                true => cells_core::testing::test_utils::load_unpruned(&src).unwrap(),
+                false => load(&src).unwrap(),
+            };
+            assert_eq!(common::text(&doc, "p"), shows, "{formula}");
+            assert_eq!(cells_core::testing::reference::check(&doc), None);
+        }
+    }
+}
+
+/// An evaluation in math of a function whose formula reads more than
+/// numbers is its value (CORE-REQUESTS row 227).
+#[test]
+fn an_evaluation_in_math_of_any_formula() {
+    for (function, shows) in [
+        (r#"<function name="f"><sign>x</sign></function>"#, "1|1 + 1"),
+        (
+            r#"<function name="g">x^2</function><function name="f">$g</function>"#,
+            "9|9 + 1",
+        ),
+        (
+            r#"<function name="g">x^2</function><function name="f">$$g(x)+1</function>"#,
+            "10|10 + 1",
+        ),
+        (
+            r#"<mathInput name="i" prefill="x^2"/><function name="f">$i</function>"#,
+            "9|9 + 1",
+        ),
+        (
+            r#"<math name="m">3</math><function name="f">$m x</function>"#,
+            "9|9 + 1",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{function}<p name="p"><math>$$f(3)</math>|<math>$$f(3)+1</math></p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), shows, "{function}");
     }
 }

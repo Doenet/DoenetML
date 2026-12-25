@@ -19,7 +19,7 @@ use super::RefId;
 use super::expr::{Arena, Expr, ExprId, Func, Token, spell_into, too_deep};
 use crate::limits::MAX_MATH_DEPTH;
 use crate::sym::engine::{compile_text_options, has_blank, leaf_of};
-use crate::sym::workarounds::{longest_chain, regroup_powers};
+use crate::sym::workarounds::{longest_chain, regroup_powers, signed_leaf};
 
 thread_local! {
     /// The engine's parser the compile reads math text with: building one
@@ -241,6 +241,14 @@ impl Lower<'_> {
             E::Num(n) => self.push(Expr::Num(n.to_f64())),
             E::Sym(s) => {
                 let name = s.name();
+                // A reference and a trailing sign (`$n+`) lacks an operand,
+                // as `x+$n+` does; a number's is a symbol (`2+`).
+                if let Some((leaf, _)) = signed_leaf(&name)
+                    && let Some((k, _)) = leaf_of(leaf)
+                    && matches!(self.leaves.get(k as usize), Some(Leaf::Ref(_)))
+                {
+                    return Err("a missing operand".into());
+                }
                 self.push(match leaf_of(&name) {
                     Some((k, _)) => self.leaf(k)?,
                     // π, which the parser reads as a symbol.
@@ -308,6 +316,21 @@ impl Lower<'_> {
             E::Seq(_, xs) => self.shape(xs.iter()),
             E::Interval { endpoints, .. } => self.shape([&endpoints.0, &endpoints.1].into_iter()),
             E::Matrix(m) => self.shape(m.entries().iter()),
+            // A unit is its value where math is numeric, as the current
+            // core's (math.notation): `50%` is 0.5, `180 deg` is π and `$5`
+            // is 5 (the dollar only marks its value). A unit with no value
+            // (`circ`) is the engine's.
+            E::OtherOp(name, _) if name.name() == "unit" => {
+                let plain = me::desugar_units(e);
+                if plain == *e {
+                    return self.written(e);
+                }
+                let dollar = std::collections::HashMap::from([(
+                    "$".to_string(),
+                    crate::sym::engine::number(1.0),
+                )]);
+                self.expr(&me::substitute(&plain, &dollar))
+            }
             _ => self.written(e),
         }
     }

@@ -36,6 +36,31 @@ pub struct Repeat {
     pub iterations: u32,
 }
 
+/// A case a `<collect>` gathers through (#3848): what the case holds is
+/// gathered only while it is shown, so a change of that rebuilds.
+#[derive(Debug, Clone, Copy)]
+pub struct Gate {
+    /// The case's component.
+    pub case: CompIdx,
+    /// The scope of what it holds, which names it in every build.
+    pub scope: ScopeId,
+    /// Whether the build gathered through it.
+    pub open: bool,
+}
+
+/// A list whose live length a value gives, whose entries a `<collect>`
+/// gathers: only the live ones, so a change of the length rebuilds.
+#[derive(Debug, Clone, Copy)]
+pub struct Length {
+    /// The list's component.
+    pub list: CompIdx,
+    /// The scope and the element that name it in every build: its own, or
+    /// for a copy those of the list it copies.
+    pub key: (ScopeId, NodeId),
+    /// How many entries the build gathered from.
+    pub gathered: u32,
+}
+
 /// A reference site as built (a core API `showReference`, ADR 0120): the
 /// site, by its place in the DAST's sites, the component it stands in as
 /// if its last child (in the iteration it is in), and the component the
@@ -124,6 +149,10 @@ pub struct Structure {
     pub essential_defaults: Vec<f64>,
     /// Every repeat it expanded.
     pub repeats: Vec<Repeat>,
+    /// Every case a collect gathers through.
+    pub gates: Vec<Gate>,
+    /// Every list of a live length a collect gathers from.
+    pub lengths: Vec<Length>,
     /// Every reference site it built.
     pub sites: Vec<SiteComp>,
     /// Each seeded cell of a copy with state (ADR 0056), in component
@@ -138,6 +167,10 @@ pub struct Structure {
     /// from: once computed, the build gives each its source's value again,
     /// which a computed source has only then (ADR 0056, decision 4).
     pub late_seeds: Vec<(crate::document::CellIdx, crate::document::CellIdx)>,
+    /// Each component that reads the first items of a collection
+    /// (`ElemPlan::capped`), by the cell of the collection's count, with
+    /// how many it reads.
+    pub capped: Vec<(crate::document::CellIdx, crate::CompIdx, u32)>,
     /// Per value slot this build's own walk finds writable, in slot order:
     /// its essential key, whatever the record says.
     #[cfg(feature = "slot-records")]

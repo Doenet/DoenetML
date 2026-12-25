@@ -76,9 +76,66 @@ spec! {
         expect { "q.credit" = 0 }
     }
 
-    // An input outside the answer that its when reads is a response: the
-    // when reads what was submitted, a text input's as a math input's.
-    case "an outside text input is read as submitted" {
+    // ANSWERS-1.2: with an input of its own, an input elsewhere that its
+    // whens read is no response, in an answer of any type; the credit is
+    // recorded at the submission all the same.
+    case "an outside input is no response of an answer with an input" {
+        doenet r#"<mathInput name="o"/><textInput name="u"/><booleanInput name="v"/>
+                  <answer name="a"><mathInput name="mi"/><award><when>$mi = $o</when></award></answer>
+                  <answer name="t" type="text"><textInput name="ti"/><award><when>$ti = $u</when></award></answer>
+                  <answer name="b" type="boolean"><booleanInput name="bi"/><award><when>$bi and $v</when></award></answer>
+                  <answer name="c"><choiceInput name="ci"><choice>x</choice><choice>y</choice></choiceInput><award><when>$ci = x and $o = 2</when></award></answer>
+                  <answer name="d"><considerAsResponses>$o</considerAsResponses><award><when>$o = 2 and $v</when></award></answer>
+                  <math name="s">$a.submittedResponse</math>"#;
+        expect { "a.numResponses" = 1, "t.numResponses" = 1, "b.numResponses" = 1, "c.numResponses" = 1, "d.numResponses" = 1 }
+        request { "o.expr" = "2", "mi.expr" = "2", "u.value" = "hi", "ti.value" = "hi", "v.value" = 1, "bi.value" = 1 }
+        act("ci", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        act("t", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "t.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 1, "s.expr" = "2", "a.justSubmitted" = 1 }
+        request { "o.expr" = "3", "u.value" = "ho", "v.value" = 0 }
+        expect { "a.credit" = 1, "t.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        act("t", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0, "t.credit" = 0, "b.credit" = 0 }
+    }
+
+    // answer.just-submitted, #3737: a response no award reads leaves it
+    // true, but where whether anything is entered changes; one emptied in
+    // its editor (`＿`) is no entry (#3781).
+    case "a response no award reads leaves justSubmitted true" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/><textInput name="ti"/>
+                  <answer name="a"><award><when>$mi != 5</when></award><considerAsResponses>$mi $mj $ti</considerAsResponses></answer>
+                  <answer name="h" handGraded><mathInput name="mh"/></answer>"#;
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "3" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "4" }
+        request { "ti.value" = "hi" }
+        expect { "a.justSubmitted" = 1 }
+        request { "mj.expr" = "＿" }
+        expect { "a.justSubmitted" = 1 }
+        request { "ti.value" = " " }
+        expect { "a.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "6" }
+        expect { "a.justSubmitted" = 0 }
+        act("h", "submitAnswer")
+        request { "mh.expr" = "1" }
+        expect { "h.justSubmitted" = 0 }
+    }
+
+    // An input outside an answer that has its own is read by its whens, a
+    // text input's as a math input's, and credits only a submission.
+    case "an outside text input is credited at the submission" {
         doenet r#"<textInput name="ti"/>
                   <answer name="a"><mathInput name="mi"/><award><when>$ti = hello</when></award></answer>"#;
         expect { "a.credit" = 0 }
@@ -1507,5 +1564,40 @@ spec! {
         request { "m.expr" = "(x,y)" }
         act("a", "submitAnswer")
         expect { "c.value" = 1 }
+    }
+
+    // ANSWERS-1.9, ANSWERS-1.2: inputs in a repeat's iterations are its
+    // responses, so nothing entered in any of them earns nothing.
+    case "nothing entered in the inputs of a repeat earns no credit" {
+        doenet r#"<answer name="a"><repeat name="r" for="1 2"><mathInput name="mi"><label>m</label></mathInput></repeat>
+                    <award><when>$r[1].mi != 5</when></award></answer>
+                  <answer name="b"><mathInput name="o"><label>o</label></mathInput><repeat name="s" for="1 2"><mathInput name="mj"><label>t</label></mathInput></repeat>
+                    <award><when>$s[1].mj != 5 and $o != 3</when></award></answer>
+                  <answer name="c" matchBlanks><repeat name="u" for="1 2"><mathInput name="mi"><label>m</label></mathInput></repeat>
+                    <award><when>$u[1].mi != 5</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 1 }
+        request { "r[2].mi.expr" = "3", "s[1].mj.expr" = "y" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+    }
+
+    // ANSWERS-1.9: an award's own `matchBlanks`, else its answer's.
+    case "matchBlanks on an award is that award's" {
+        doenet r#"<mathInput name="mi"><label>m</label></mathInput>
+                  <answer name="a"><award matchBlanks><when>$mi != 1</when></award></answer>
+                  <answer name="b"><award credit="0.5" matchBlanks><when>$mi != 1</when></award><award><when>$mi != 2</when></award></answer>
+                  <answer name="c" matchBlanks><award matchBlanks="false"><when>$mi != 1</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 0.5, "c.credit" = 0 }
+        request { "mi.expr" = "3" }
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "b.credit" = 1, "c.credit" = 1 }
     }
 }

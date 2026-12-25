@@ -99,9 +99,9 @@ spec! {
                     <cobwebPolyline name="cw" function="$f" numPoints="3"
                         initialPoint="(0.5,0)" defaultPoint="(a,b)" attractThreshold="0.5"/>
                   </graph>"#;
-        expect { "cw.correctVertices" = [0, 0, 0] }
+        expect { "cw.correctVertices" = [0.0, 0.0, f64::NAN] }
         request { "cw.vertex2" = (0.5, 0.75) }
-        expect { "cw.correctVertices" = [1, 0, 0],
+        expect { "cw.correctVertices" = [1.0, 0.0, f64::NAN],
                  "cw.numCorrectVertices" = 1 }
     }
 
@@ -116,7 +116,7 @@ spec! {
         request { "cw.vertex2" = (2, 1) }
         request { "cw.vertex3" = (1, 1) }
         expect { "cw.vertices" = [2, 0, 2, 1, 1, 1], "cw.initialPoint" = (2, 0),
-                 "cw.iterateValues" = [2.0, 1.0, f64::NAN], "cw.correctVertices" = [1, 1, 0] }
+                 "cw.iterateValues" = [2.0, 1.0, f64::NAN], "cw.correctVertices" = [1.0, 1.0, f64::NAN] }
     }
 
     case "a repeat over its iterate values counts their live length" {

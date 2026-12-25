@@ -220,17 +220,19 @@ impl<'a> Planning<'a> {
                     None => default(def.default, pi),
                 },
                 (None, PropFrom::AttributeOr { alias }) => {
-                    match site_attr(d, &sites, def.attr_name()) {
+                    let given = match site_attr(d, &sites, def.attr_name()) {
                         Some((si, a)) => {
                             let site = &sites[si];
-                            let v = self.rd.plan_value(
-                                &mut self.ar,
-                                site.t,
-                                site.scope,
-                                def.attr_name(),
-                                d.attr_children(a),
-                                None,
-                            )?;
+                            let node = self.rd.own_row(site.t, site.e).node;
+                            self.rd
+                                .plan_number_attr(&mut self.ar, site.t, site.scope, node, a)?
+                                .map(|v| (si, v))
+                        }
+                        None => None,
+                    };
+                    match given {
+                        Some((si, v)) => {
+                            let site = &sites[si];
                             // A number, as the prop it stands in for is.
                             let v = self.number_of_math_ref(site.t, v);
                             self.read_at_site(site, v)
@@ -251,6 +253,15 @@ impl<'a> Planning<'a> {
                 (None, PropFrom::Children) => match &children.value {
                     // A mathInput's `prefill` stands in for blank children.
                     ChildValue::Blank => match def.attr.and_then(|a| site_attr(d, &sites, a)) {
+                        // Several values where one is read: an error at
+                        // it, and it is as if not written (LISTS-1.7).
+                        Some((si, a))
+                            if let node = self.rd.own_row(sites[si].t, sites[si].e).node
+                                && let Some(error) = self.rd.attr_commas(node, a) =>
+                        {
+                            self.ar.error_at(node, &error);
+                            default(def.default, pi)
+                        }
                         Some((si, a)) => {
                             let site = &sites[si];
                             let v = match self.rd.try_value(
@@ -302,9 +313,17 @@ impl<'a> Planning<'a> {
                             &mut hidden,
                         )? {
                             Some(source) => source,
-                            None => self.plan_value_children(
-                                site.t, site.e, site.scope, &children, scientific,
-                            )?,
+                            None => match self.plan_counting(
+                                site,
+                                &children,
+                                component_type,
+                                &mut hidden,
+                            )? {
+                                Some(source) => source,
+                                None => self.plan_value_children(
+                                    site.t, site.e, site.scope, &children, scientific,
+                                )?,
+                            },
                         };
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden, true)
@@ -402,7 +421,7 @@ impl<'a> Planning<'a> {
                 // (#2987).
                 if matches!(
                     source,
-                    Source::Leaf(Leaf::Given(_) | Leaf::GivenText(_) | Leaf::GivenMath(_))
+                    Source::Leaf(Leaf::Given(_, _) | Leaf::GivenText(_) | Leaf::GivenMath(_))
                 ) {
                     self.planned
                         .given
@@ -436,6 +455,8 @@ impl<'a> Planning<'a> {
     /// list is read as it is. With `content`, the reference is what the
     /// element holds, which reads a text math reads as no number as NaN
     /// (VALUES-2.8, #4335); an extend reads it as missing (REFERENCES-1.1).
+    /// Math text of the imaginary unit (`i^2`) is evaluated by the engine:
+    /// its number where that is real, NaN where it is complex.
     pub(super) fn read_as_number(
         &self,
         t: TemplateId,
@@ -450,9 +471,6 @@ impl<'a> Planning<'a> {
             component_type.text_kind(),
             Some(TextKind::Number(v)) if v == pi
         );
-        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
-            return source;
-        };
         // A prop the type declares a number (an `<integer>`'s value before
         // it is rounded), though not the one it shows.
         let declared_number = component_type
@@ -460,6 +478,24 @@ impl<'a> Planning<'a> {
             .get(pi)
             .and_then(|def| component_type.prop_type(def.name))
             .is_some_and(PropType::is_number);
+        // A number only the engine finds: of math no operators compute
+        // (`i^2`, -1, with `i` the imaginary unit; `sum(3, 4)`), and of a
+        // list in brackets or a function's parentheses, its items there
+        // (`($l, 7)`, `max($l)`; LISTS-2.9, #4315).
+        if let Source::Flow(Flow::Math(id) | Flow::Symbol(id)) = source
+            && (shows_number || declared_number)
+            && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
+            // Not math no cell holds (a relation, `$n > 1`): no number, as
+            // the current core has it.
+            && self.engine_reads(id)
+        {
+            let held = Port::table(component_type.prop_defs().len() + hidden.len());
+            hidden.push(Source::sym_expr(id, crate::program::Post::None));
+            return Source::computed(OpSpec::Sym(crate::program::SymKind::Evaluate), vec![held]);
+        }
+        let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = source else {
+            return source;
+        };
         let kind = self.rd.ref_value_kind(&self.ar, t, p);
         let held = Port::table(component_type.prop_defs().len() + hidden.len());
         match kind {
@@ -597,13 +633,15 @@ impl<'a> Planning<'a> {
             el.component_type.text_kind(),
             Some(crate::components::TextKind::Number(_))
         );
-        let convert_boolean = shows_number
-            && el.node != NodeId::NONE
-            && self.rd.dast.attr(el.node, "convertBoolean").is_some()
-            && self.rd.attr_on(el.node, "convertBoolean");
+        let convert_boolean = shows_number && self.counts_booleans(el.node);
         Ok(match &v.value {
+            // Nor is it a number a test of one (an `<isNumber>`) finds.
             ChildValue::Reference(p)
-                if shows_number
+                if (shows_number
+                    || matches!(
+                        el.component_type.text_kind(),
+                        Some(crate::components::TextKind::Boolean(_))
+                    ))
                     && !convert_boolean
                     && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
             {
@@ -624,11 +662,15 @@ impl<'a> Planning<'a> {
                 );
                 self.ar.type_mix(node, &message)
             }
-            // A repeat, a select of several or a group holding a repeat is
-            // several components, not the one value a `<number>` reads: a
-            // type mismatch, the blank (LISTS-1.7, #3015), as in a math.
+            // A list, a repeat, a select of several or a group holding a repeat
+            // is several (a list whatever its count, #4458), and so is what a
+            // collect gathers, not the one value a `<number>` reads: a type
+            // mismatch, the blank (LISTS-1.7, #3015), as in a math.
             ChildValue::Reference(p)
-                if shows_number && self.rd.names_several_whole(&self.ar, t, *p) =>
+                if shows_number
+                    && (self.rd.names_several_whole(&self.ar, t, *p)
+                        || self.rd.names_a_collect(&self.ar, t, *p)
+                        || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
                 let message = list_in_math(&self.rd.dast.macro_display(node));
@@ -639,6 +681,12 @@ impl<'a> Planning<'a> {
             ChildValue::Reference(p) if self.rd.group_of_several(&self.ar, t, *p).is_some() => {
                 Source::math(self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)?)
             }
+            // A boolean counted as 1 or 0: a `hide` not given is 0.
+            ChildValue::Reference(p)
+                if shows_number && let Some(p) = self.ar.own_hide_as_number(*p) =>
+            {
+                Source::reference(p)
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
@@ -646,12 +694,27 @@ impl<'a> Planning<'a> {
                 super::lists::Splice::Entries(0) => Source::constant(crate::program::MISSING),
                 _ => Source::reference(*p),
             },
-            ChildValue::Text { text, .. } if literal_value(text.trim()).is_some() => {
+            // `true` and `false` are words only a boolean, and a number
+            // that counts booleans (`convertBoolean`), reads as 1 and 0
+            // (VALUES-1.4); a number reads them as a math does, so it is
+            // NaN (VALUES-2.8), as the current core's.
+            ChildValue::Text { text, .. }
+                if literal_value(text.trim()).is_some()
+                    && !(shows_number
+                        && !convert_boolean
+                        && ["true", "false"]
+                            .iter()
+                            .any(|w| text.trim().eq_ignore_ascii_case(w))) =>
+            {
                 literal_value(text.trim()).expect("a literal")
             }
             // Not a single literal or reference: math text.
             _ => {
                 let was = std::mem::replace(&mut self.ar.booleans_in_math, convert_boolean);
+                // A `<number>` is one value: a list in it outside brackets
+                // is a type mismatch, as in a `<math>` (LISTS-1.7, #4458).
+                let one_value = self.ar.one_value_math;
+                self.ar.one_value_math |= shows_number;
                 let r = if scientific {
                     self.rd
                         .scientific_math_text(&v.nodes)
@@ -660,6 +723,7 @@ impl<'a> Planning<'a> {
                     self.rd.plan_math(&mut self.ar, t, scope, &v.nodes)
                 };
                 self.ar.booleans_in_math = was;
+                self.ar.one_value_math = one_value;
                 match r {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
@@ -670,6 +734,69 @@ impl<'a> Planning<'a> {
                     r => Source::math(r?),
                 }
             }
+        })
+    }
+
+    /// Whether the element at `node` is written to count booleans as 1 or 0
+    /// (`convertBoolean`, VALUES-1.4).
+    fn counts_booleans(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && self.rd.dast.attr(node, "convertBoolean").is_some()
+            && self.rd.attr_on(node, "convertBoolean")
+    }
+
+    /// The value of a number whose content, at `site`, writes booleans it
+    /// counts as 1 or 0 (`plan_counted`); `None` for any other content.
+    fn plan_counting(
+        &mut self,
+        site: &AttrSite,
+        v: &ValueChildren,
+        component_type: ComponentType,
+        hidden: &mut Vec<Source>,
+    ) -> Result<Option<Source>> {
+        let node = self.rd.own_row(site.t, site.e).node;
+        if matches!(v.value, ChildValue::Reference(_))
+            || !matches!(
+                component_type.text_kind(),
+                Some(crate::components::TextKind::Number(_))
+            )
+            || !self.counts_booleans(node)
+        {
+            return Ok(None);
+        }
+        match self.plan_counted(site.t, site.scope, &v.nodes, component_type, hidden) {
+            // As math that doesn't parse (VALUES-1.2, DIAGNOSTICS-2.2).
+            Err(error @ Error::BadMath { .. }) => {
+                self.ar.warn(node, error.code(), &error.to_string());
+                Ok(Some(Source::constant(crate::program::MISSING)))
+            }
+            r => r,
+        }
+    }
+
+    /// Whether the engine reads the text of expression `id` as math a cell
+    /// holds: not a relation, logic or a log with a base.
+    fn engine_reads(&self, id: ExprId) -> bool {
+        self.ar.sym_text.get(&id).is_some_and(|text| {
+            text.parse_tree::<RefId>(self.rd.dast, &mut crate::sym::Engine::new())
+                .is_ok()
+        })
+    }
+
+    /// Whether expression `id`, of math text read from template `t`, reads
+    /// a list in brackets, where it is its items (LISTS-2.9).
+    fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        // Most documents have none: no list of leaves is made for them.
+        if self.ar.list_brackets.is_empty() {
+            return false;
+        }
+        let mut leaves = Vec::new();
+        self.ar.arena.cell_leaves(id, &mut leaves);
+        leaves.into_iter().any(|p| {
+            self.ar.list_brackets.contains_key(&p)
+                && (self.rd.names_a_list_value(&self.ar, t, p)
+                    || self.rd.names_iterations(&self.ar, t, p, false)
+                    || self.rd.names_a_collect(&self.ar, t, p))
         })
     }
 
@@ -869,17 +996,18 @@ impl<'a> Planning<'a> {
 }
 
 /// Whether `source` is a given value a copy with state seeds from its
-/// referent's (ADR 0056): a given leaf, or a seed of its own.
+/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol, or a seed of its own.
 pub(super) fn is_seeded_leaf(source: &Source) -> bool {
-    matches!(
-        source,
-        Source::Leaf(
-            Leaf::Given(_)
-                | Leaf::GivenText(_)
-                | Leaf::GivenMath(_)
-                | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+    matches!(source, Source::Flow(Flow::Symbol(_)))
+        || matches!(
+            source,
+            Source::Leaf(
+                Leaf::Given(_, _)
+                    | Leaf::GivenText(_)
+                    | Leaf::GivenMath(_)
+                    | Leaf::Scope(ScopeConst::SeedEntry(..) | ScopeConst::SeedOf(_))
+            )
         )
-    )
 }
 
 #[cfg(test)]

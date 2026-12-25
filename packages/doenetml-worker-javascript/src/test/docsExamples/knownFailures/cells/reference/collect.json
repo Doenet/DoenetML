@@ -1,6 +1,0 @@
-{
-    "reference/collect.mdx#f6d58b6179": {
-        "ref": "#3847",
-        "reason": "cells-unsupported: a collect read as points (a polygon's vertices, a list of points) is refused at load: its count is known only when built"
-    }
-}

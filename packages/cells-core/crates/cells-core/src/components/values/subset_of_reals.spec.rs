@@ -127,4 +127,10 @@ spec! {
         request { "input8.expr" = "x != -6" }
         expect { "s8.expr" = "(-∞, -6) ∪ (-6, ∞)", "input0.expr" = "(-∞, -6) ∪ (-6, ∞)" }
     }
+
+    case "a math's settings are read back and change no subset" {
+        doenet r#"<subsetOfReals name="s" simplify="none" expand createVectors createIntervals assumptions="x>0">(1+1,4) union (3,5)</subsetOfReals>
+                  <text name="t">$s.simplify $s.expand $s.createVectors $s.assumptions</text>"#;
+        expect { "s.expr" = "(2, 5)", "t.value" = "none true true x > 0" }
+    }
 }

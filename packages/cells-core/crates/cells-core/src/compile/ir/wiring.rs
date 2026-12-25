@@ -125,6 +125,14 @@ impl Wire {
             given: Some(id),
         }
     }
+    /// A given number held as a number alone, whatever exact one it was
+    /// written as (ADR 0141).
+    pub(crate) fn inexact(mut self) -> Self {
+        if let Source::Leaf(Leaf::Given(_, exact)) = &mut self.source {
+            *exact = StrId::NONE;
+        }
+        self
+    }
     /// A given value `v` of attribute `attr` (its first leaf).
     pub(crate) fn given_by(attr: Attr, v: f64) -> Self {
         Wire::given(GivenId::Attr(attr, 0), v)
@@ -218,7 +226,12 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            Source::Leaf(Leaf::Given(v)) => Wire::given(id, v),
+            // A coordinate written as a symbol too, `(2x, 2)`, which holds
+            // what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_)) => Wire {
+                source,
+                given: Some(id),
+            },
             other => other.into(),
         }
     }
@@ -251,10 +264,7 @@ impl Wire {
     /// A point's two coordinates, a literal coordinate a given leaf whose
     /// identity `id` names by coordinate.
     pub(crate) fn point_given(p: &GivenPoint, id: impl Fn(usize) -> GivenId) -> [Self; 2] {
-        std::array::from_fn(|j| match p.coord(j) {
-            Source::Leaf(Leaf::Given(v)) => Wire::given(id(j), v),
-            other => other.into(),
-        })
+        std::array::from_fn(|j| Wire::scalar(p.coord(j), id(j)))
     }
 }
 
@@ -275,6 +285,11 @@ pub(crate) struct ElemWiring {
     given: HashMap<GivenId, Port>,
     /// What the element's draw depends on, when it draws one.
     draw_on: Option<DrawOn>,
+    /// Which ports hold the count of a collection read up to a cap
+    /// (`ElemPlan::capped`).
+    capped: Vec<Capped>,
+    /// Whether only the run knows the list's live length.
+    varies: bool,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -359,7 +374,17 @@ impl ElemWiring {
             own_entry: None,
             given: HashMap::default(),
             draw_on: None,
+            capped: Vec::new(),
+            varies: false,
         }
+    }
+
+    /// Wiring for an element of `component_type`, whose table's ports are
+    /// planned elsewhere, going on from the `hidden` ports it has so far.
+    pub(crate) fn continuing(component_type: ComponentType, hidden: Vec<Source>) -> Self {
+        let mut wiring = Self::of(component_type);
+        wiring.props.extend(hidden.into_iter().map(Some));
+        wiring
     }
 
     /// Wiring for an element of `component_type` whose list holds
@@ -548,15 +573,41 @@ impl ElemWiring {
         self.set_hides(hides);
     }
 
-    /// A capped list's live length `live` (ADR 0041 decision 2), which
-    /// its live prop aliases, each row hidden past it or with the list
-    /// (its `hide`).
     /// The element's own `hide`, where its type has one: what a capped
     /// list's rows hide with.
     pub(crate) fn own_hide(&self) -> Option<Port> {
         self.component_type.prop_index("hide").map(Port::table)
     }
 
+    /// Port `count` holds the count of a collection whose first `read`
+    /// items alone are read, of `most` it could be compiled to read.
+    pub(crate) fn caps(&mut self, count: Port, read: usize, most: usize) {
+        self.capped.push(Capped {
+            count,
+            read: read as u32,
+            most: most as u32,
+        });
+    }
+
+    /// The ports [`caps`](Self::caps) was given.
+    pub(in crate::compile) fn capped(&self) -> &[Capped] {
+        &self.capped
+    }
+
+    /// Whether the live length of the list is one only the run knows
+    /// ([`length_varies`](Self::length_varies)).
+    pub(crate) fn varies(&self) -> bool {
+        self.varies
+    }
+
+    /// Says a collection whose count a value gives is among the entries.
+    pub(crate) fn length_varies(&mut self) {
+        self.varies = true;
+    }
+
+    /// A capped list's live length `live` (ADR 0041 decision 2), which
+    /// its live prop aliases, each row hidden past it or with the list
+    /// (its `hide`).
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
@@ -752,6 +803,11 @@ impl ElemWiring {
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }
+    /// The source planned for the public `port`, taken so another can be
+    /// planned over it.
+    pub(crate) fn take_prop(&mut self, port: Port) -> Option<Source> {
+        self.props[port.index()].take()
+    }
     /// The list's points, which fill the public ports after the table's
     /// props (`item`), with their given leaves.
     pub(crate) fn set_list(&mut self, points: Vec<[Wire; 2]>) {
@@ -819,10 +875,14 @@ impl ElemWiring {
     /// `<textInput>` holds), or state the planner adds (an input's edit,
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
+    /// `<video>`'s `size`) follows the copy's own settings. A coordinate
+    /// written as a symbol (`(2x, 2)`) is as a number is.
     pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
-            Some(Source::Leaf(Leaf::Given(_) | Leaf::GivenMath(_))) => true,
+            Some(
+                Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))
+                | Source::Flow(Flow::Symbol(_)),
+            ) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",

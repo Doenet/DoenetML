@@ -455,12 +455,6 @@ refuses a property after a property).
 name: a property after a math property is that math's
 doenetML: <point name="Q">(x^2,2)</point><p>$Q.x.latex</p>
 expect: { shows: "(x^{2}, 2) x^{2}" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -484,13 +478,6 @@ steps:
       name: mi
       value: 3y
       expect: { shows: "(3 y, 2) [3 y] 3 y" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a property after a property is cells-path-too-deep: an error with a box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -545,13 +532,6 @@ doenetML: |
     <p name="p">$Q.x.latex|$Q.xs[1].latex|$Q.x.text|$Q.xs[1].text|$Q.coords.text|$Q.x.latex.text</p>
     <p name="q">$Q.latex|$Q.coords.latex</p>
 expect: { showsOf: [{ name: p, shows: "\\frac{1}{2}|\\frac{1}{2}|1/2|1/2|(1/2, 2)|\\frac{1}{2}" }, { name: q, shows: "\\left( \\frac{1}{2}, 2 \\right)|\\left( \\frac{1}{2}, 2 \\right)" }] }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
 ```
 
 ```yaml case
@@ -578,9 +558,8 @@ expect: { renders: { R: { coords: [5, 8] } }, showsOf: [{ name: p, shows: "7|\\f
 expectedFailures:
     cells:
         ref: "#4417, #2987"
-        reason: "a coordinate after a point's coords is refused as too deep, and a point's coordinates are numbers, so 1/2 shows as 0.5"
+        reason: "a coordinate after a vertex's coords, in an attribute, is refused as too deep"
         fails:
-            - "after the load: p shows"
             - "after the load: renders R: coords is"
             - 'after the load: unexpected error cells-path-too-deep at "$pg.vertices[3].coords.x"'
 ```
@@ -637,29 +616,27 @@ steps:
     - { do: typeMath, name: pn, value: "2", expect: { showsOf: [{ name: p, shows: "10|\\left( 9, 10 \\right)|(9, 10) 9|10|\\left( 9, 10 \\right)" }, { name: q, shows: "(7, 8)" }] } }
 expectedFailures:
     cells:
-        ref: "#3477, #2987"
-        reason: "an index from an input gives an info at each reference, and a copy of a point's coords through it is refused"
+        ref: "#2987"
+        reason: "an index from an input gives an info at each reference"
         fails:
-            - 'after the load: q shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
-            - 'after step 2 (typeMath): q shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after the load: unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].xs[$cn]"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math name=\"m\" extend=\"$l.points[$pn].coords\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math extend=\"$l.points[2].xs[$pn]\"/>"'
-            - 'after the load: unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
-            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
-            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$l.points[$pn].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$l.points[$pn].coords.latex\"/>"'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<math copy=\"$l.points[$pn].coords\"/>"'
 ```
 
 ```yaml case
@@ -695,14 +672,6 @@ steps:
     - { do: typeMath, name: mi, value: "3", expect: { showsOf: [{ name: p, shows: "(3, 8)|\\frac{1}{2}" }], renders: { l: { points: [[3, 8], [9, 10]] } } } }
     - { do: drag, name: Q, to: [5, 6], expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }, { name: ti, shows: "[5]" }] } }
     - { do: reload, expect: { showsOf: [{ name: p, shows: "(3, 8)|5" }] } }
-expectedFailures:
-    cells:
-        ref: "#2987"
-        reason: "a point's coordinates are numbers, so 1/2 shows as 0.5"
-        fails:
-            - "after the load: p shows"
-            - "after the load: ti shows"
-            - "after step 1 (typeMath): p shows"
 ```
 
 ```yaml case
@@ -777,11 +746,6 @@ expectedFailures:
             - 'after the load: no error at "$v.xs[3].text"'
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0].latex"'
             - 'after the load: unexpected warning doenet-w0104 at "$Q.xs[0]"'
-    cells:
-        ref: "#3075, #4587"
-        reason: "a literal index past the end of a list of points is silent, a blank"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

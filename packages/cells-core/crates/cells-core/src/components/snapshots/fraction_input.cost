@@ -8,3 +8,4 @@ it is an answer's input: cells 37 · essential 9 · constant 15 · instrs 12 · 
 bound to a value, its boxes split it: cells 45 · essential 15 · constant 12 · instrs 18 · components 13
 bound to a number, it shows it over 1: cells 16 · essential 2 · constant 14 · instrs 0 · components 5
 a math child binds it as a reference does: cells 14 · essential 3 · constant 7 · instrs 4 · components 5
+prefills with references are followed until an entry: cells 33 · essential 13 · constant 11 · instrs 9 · components 5

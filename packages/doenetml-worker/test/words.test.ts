@@ -108,6 +108,18 @@ describe("the words of the document's language", () => {
         expect(de["section-name.problem"]).not.toBe("Problem");
     });
 
+    it("render the core's own words: an answer's labels, a table's and a figure's name", () => {
+        const words = cellsWords(dast(SECTIONS), localeData("es"));
+        for (const map of [words.core, words.bridge]) {
+            expect(map["answer-submit-label"]).toBe("Revisar");
+            expect(map["answer-submit-label-no-correctness"]).toBe(
+                "Enviar respuesta",
+            );
+            expect(map["table-name"]).toBe("Tabla");
+            expect(map["figure-name"]).toBe("Figura");
+        }
+    });
+
     it("render the title template with the core's placeholders", () => {
         const words = cellsWords(dast(SECTIONS), localeData("es")).core;
         expect(words["section-title-prefix[name-number]"]).toBe(

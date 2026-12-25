@@ -1,12 +1,4 @@
 {
-    "reference/conditionalContent.mdx#0992e262cb": {
-        "ref": "#3536",
-        "reason": "a list of one isn't equal to its entry, so no case shows after a choice",
-        "fails": [
-            "after step 1 (choose): shows",
-            "after step 2 (choose): shows"
-        ]
-    },
     "reference/conditionalContent.mdx#7f6f16dcb7": {
         "ref": "#3536",
         "reason": "a list of texts in a comparison is refused, so no shape is drawn",

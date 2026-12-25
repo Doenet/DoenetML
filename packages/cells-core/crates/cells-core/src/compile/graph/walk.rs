@@ -392,20 +392,33 @@ impl<'c> Stamp<'c> {
         // Any option may be this pick, so what a whole pick names must not
         // depend on which (ADR 0014).
         let branches = self.c.plans.choices[cid.index()].branches.clone();
-        let members: Vec<Option<Comp>> = branches
+        let mut members: Vec<Option<Comp>> = branches
             .iter()
-            .map(|&b| match self.root_children(b)[..] {
+            .map(|&b| match self.wrapped(b)[..] {
                 [one] => Some(one),
                 _ => None,
             })
             .collect();
+        let of_one_type = |s: &Self, members: &[Option<Comp>]| {
+            let mut types = members.iter().map(|m| m.map(|m| s.component_type(m)));
+            let first = types.next().flatten();
+            first.is_some() && types.all(|ty| ty == first)
+        };
+        // A group of one beside a component of its type stands for the one
+        // it holds (CHOICES-1.5, #3668), as the build has it. One that
+        // writes a `hide` does not: its hide would be lost.
+        if !of_one_type(self, &members) {
+            for m in members.iter_mut().flatten() {
+                while self.component_type(*m).stands_for_its_one()
+                    && !self.writes_hide(*m)
+                    && let [one] = self.shown_children(*m)[..]
+                {
+                    *m = one;
+                }
+            }
+        }
+        let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
-        let alike = first.is_some_and(|f| {
-            let ty = self.component_type(f);
-            members
-                .iter()
-                .all(|m| m.is_some_and(|m| self.component_type(m) == ty))
-        });
         let Some(first) = first.filter(|_| alike) else {
             self.fail(Error::Unsupported(format!(
                 "'${}' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
@@ -425,7 +438,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn single_component(&mut self, at: At) -> Option<Comp> {
         match at {
             At::Comp(c) => Some(c),
-            At::Iter(s) => match self.root_children(s)[..] {
+            At::Iter(s) => match self.wrapped(s)[..] {
                 [one] => Some(one),
                 ref comps => {
                     let n = comps.len();
@@ -488,6 +501,11 @@ impl<'c> Stamp<'c> {
         if then.hide {
             return (vec![Some(self.constant(0.0))], Label::new());
         }
+        // A generated entry's function symbols, the default's.
+        if let Some(k) = then.words {
+            let text = self.c.plans.entry_words[usize::from(k)].expect("kept with the plan");
+            return (vec![Some(self.constant(text.index() as f64))], Label::new());
+        }
         // An ordered entry's own hide or hidden: its cell of the list's
         // own-hide or hide sequence (#2982).
         if let Some(which) = then.entry_hide {
@@ -496,7 +514,7 @@ impl<'c> Stamp<'c> {
                 .first()
                 .and_then(|e| e.index.constant_value())
                 .and_then(|k| usize::try_from(k).ok());
-            let node = self.single_component(at).and_then(|c| {
+            let node = self.single_component(at.clone()).and_then(|c| {
                 let (shape, n) = (self.shape(c), self.n_public(c));
                 let pi = k.and_then(|k| match which {
                     EntryHide::Hidden => shape.row_hide_slot(n, k),
@@ -506,12 +524,48 @@ impl<'c> Stamp<'c> {
                 })?;
                 Some(self.slot(c, pi))
             });
+            // Hidden with what is around the list too (LISTS-2.7).
+            if matches!(which, EntryHide::Hidden)
+                && let (Some(own), At::Comp(c)) = (node, &at)
+                && let Some(hidden) = RefProp::named(self.component_type(*c), "hidden")
+                && let ([Some(list)], _) = {
+                    let (nodes, l) =
+                        self.value_targets(p, at.clone(), Some(hidden), Label::new(), t, None);
+                    (nodes.try_into().unwrap_or([None]), l)
+                }
+            {
+                let s = self.op(t, OpSpec::Max, vec![own, list]);
+                self.label(s, own, &label);
+                return (vec![Some(s)], Label::new());
+            }
             return (vec![node], label);
         }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.
-        let (nodes, label) = self.value_targets(p, at, prop, label, t, None);
+        // The coordinates of a point whose count follows a value: the tuple
+        // of those it has (#2989).
+        let coords = prop.and_then(|prop| self.live_coords(p, &at, prop, label.clone(), t));
+        let (nodes, label) = match coords {
+            Some((parts, live, label)) => {
+                let spec = OpSpec::Sym(SymKind::LiveList {
+                    n: crate::limits::byte(parts.len()),
+                    width: 1,
+                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
+                    kinds: 0,
+                });
+                let inputs: Vec<GraphNode> = std::iter::once(live)
+                    .chain(parts)
+                    .map(|n| self.or_missing(n))
+                    .collect();
+                let s = self.op(t, spec, inputs.clone());
+                for n in inputs {
+                    self.label(s, n, &label);
+                }
+                (vec![Some(s)], Label::new())
+            }
+            None => self.value_targets(p, at, prop, label, t, None),
+        };
         let missing = self.missing();
         // A boolean's text: `true` or `false` (#4378).
         if then.boolean {
@@ -563,8 +617,50 @@ impl<'c> Stamp<'c> {
         (vec![Some(s)], Label::new())
     }
 
+    /// The piece `p`'s one index takes of the text `node` holds, as a build
+    /// takes it (`Builder::piece_of`); none where it takes none.
+    fn piece_of(
+        &mut self,
+        op: u8,
+        node: GraphNode,
+        p: RefId,
+        label: &Label,
+        t: TemplateId,
+    ) -> Option<GraphNode> {
+        let by = crate::components::derived::pieces_split(op)?;
+        let [entry] = &self.c.plans.refs[p.index()].entries[..] else {
+            return None;
+        };
+        let entry = entry.clone();
+        Some(self.piece_at(node, &entry, by, label, t))
+    }
+
+    /// The piece of the text `node` holds, broken `by`, that `entry`'s
+    /// index takes.
+    fn piece_at(
+        &mut self,
+        node: GraphNode,
+        entry: &EntryIndex,
+        by: crate::program::text_ops::SplitBy,
+        label: &Label,
+        t: TemplateId,
+    ) -> GraphNode {
+        let (index, index_label) = if entry.index.is_dynamic() {
+            let (index, index_label) = self.dynamic_index(&entry.index, t);
+            (self.or_missing(index), index_label)
+        } else {
+            let k = self.index_value(&entry.index, t);
+            (self.constant(k as f64), Label::new())
+        };
+        let how = self.constant(by.code());
+        let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
+        self.label(s, node, label);
+        self.label(s, index, &index_label);
+        s
+    }
+
     /// `port_targets` before a text or LaTeX after the prop.
-    fn value_targets(
+    pub(super) fn value_targets(
         &mut self,
         p: RefId,
         at: At,
@@ -580,6 +676,9 @@ impl<'c> Stamp<'c> {
             && crate::components::derived::echo_of(op).is_some()
         {
             let node = self.echo_node(at, op, 0);
+            if let Some(piece) = self.piece_of(op, node, p, &label, t) {
+                return (vec![Some(piece)], Label::new());
+            }
             return (vec![Some(node)], label);
         }
         // A style's text prop (ADR 0126, decision 2): one op over its
@@ -677,23 +776,8 @@ impl<'c> Stamp<'c> {
             }
             let spec = crate::components::derived::indexed_spec(op, entries.len());
             let node = self.op(t, spec, inputs);
-            // A text's piece by its index (`$t.words[2]`, #2988), as a
-            // build takes it.
-            if let Some(by) = crate::components::derived::pieces_split(op)
-                && let [entry] = &entries[..]
-            {
-                let (index, index_label) = if entry.index.is_dynamic() {
-                    let (index, index_label) = self.dynamic_index(&entry.index, t);
-                    (self.or_missing(index), index_label)
-                } else {
-                    let k = self.index_value(&entry.index, t);
-                    (self.constant(k as f64), Label::new())
-                };
-                let how = self.constant(by.code());
-                let s = self.op(t, OpSpec::Sym(SymKind::SplitPiece), vec![node, index, how]);
-                self.label(s, node, &label);
-                self.label(s, index, &index_label);
-                return (vec![Some(s)], Label::new());
+            if let Some(piece) = self.piece_of(op, node, p, &label, t) {
+                return (vec![Some(piece)], Label::new());
             }
             if crate::components::derived::indexed_in_handle(op) {
                 // A derived prop that holds a math is one, as a build
@@ -880,7 +964,7 @@ impl<'c> Stamp<'c> {
                         .into_iter()
                         .map(|node| self.or_missing(node))
                         .collect();
-                    Some(self.choose_over(index, &index_label, &column, &label, t))
+                    Some(self.choose_over(index, &index_label, &column, &label, j == 1, t))
                 })
                 .collect();
             return (out, Label::new());
@@ -905,6 +989,12 @@ impl<'c> Stamp<'c> {
         let &[Some(node)] = nodes else {
             return (vec![None], label);
         };
+        // The words an element writes, held as one text: one of them.
+        if self.value_type(node) == PortType::Text {
+            let by = crate::program::text_ops::SplitBy::ListItem;
+            let s = self.piece_at(node, entry, by, &label, t);
+            return (vec![Some(s)], Label::new());
+        }
         let cell = if entry.index.is_dynamic() {
             let (index, index_label) = self.dynamic_index(&entry.index, t);
             Some((self.or_missing(index), index_label))
@@ -914,6 +1004,10 @@ impl<'c> Stamp<'c> {
         if let Some(expr) = self.math_target(node) {
             return self.entry_of_math(expr, cell, entry, label, t);
         }
+        // A number, a text or a boolean an author indexes has no entries.
+        if entry.width == EntryIndex::INSIDE {
+            return (vec![None], label);
+        }
         match cell {
             Some((index, index_label)) => (
                 vec![Some(self.choose_over(
@@ -921,6 +1015,7 @@ impl<'c> Stamp<'c> {
                     &index_label,
                     &[node],
                     &label,
+                    false,
                     t,
                 ))],
                 Label::new(),
@@ -949,7 +1044,7 @@ impl<'c> Stamp<'c> {
                 (self.constant(k as f64), Label::new())
             }
         };
-        let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, index]);
+        let s = self.op(t, OpSpec::Sym(entry.projection()), vec![expr, index]);
         self.label(s, expr, &label);
         self.label(s, index, &index_label);
         (vec![Some(s)], Label::new())
@@ -971,6 +1066,65 @@ impl<'c> Stamp<'c> {
             None
         };
         self.entry_of_math(node, cell, entry, label, t)
+    }
+
+    /// Whether `c`, which gives no value here, gives none whatever its
+    /// conditions: a conditional with a value in one of its cases does.
+    fn never_has_value(&self, c: Comp) -> bool {
+        let choice = matches!(c, Comp::Elem(t, e)
+            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Choice(..)));
+        !choice || self.children(c).iter().all(|&k| self.holds_no_value(k))
+    }
+
+    /// Whether `c`, in a case, is none of a component with a value, a
+    /// wrapper of one and a conditional that can show one.
+    fn holds_no_value(&self, c: Comp) -> bool {
+        let ty = self.component_type(c);
+        if ty.stands_for_its_one() {
+            return self.children(c).iter().all(|&k| self.holds_no_value(k));
+        }
+        ty.value_sel().is_none() && self.never_has_value(c)
+    }
+
+    /// The type mismatch of the reference being walked, written where one
+    /// value is read, which names `c`, a component with none; None where
+    /// it is no reference an author wrote there, or what the element
+    /// reading it is made from.
+    fn no_value_to_read(&self, c: Comp) -> Option<Error> {
+        use crate::dast::NodeKind as DastKind;
+        let d = self.c.dast;
+        let mark = self.c.plans.refs[self.walking.index()].node;
+        let reader = self.context;
+        let is = |n: NodeId, kind| n != NodeId::NONE && d.kind(n) == kind;
+        if !is(mark, DastKind::Macro) || !is(reader, DastKind::Element) {
+            return None;
+        }
+        let made_from =
+            |a| crate::dast::is_extend_attr(d.attr_name(a)) && d.attr_children(a).contains(&mark);
+        if d.attrs(reader).any(made_from)
+            || !crate::components::values::boolean::reads_one_value(d.str(reader))
+            || !self.never_has_value(c)
+            || (std::iter::once(&c).chain(&self.children(c))).any(|&k| {
+                let ty = self.component_type(k);
+                crate::components::values::boolean::has_a_value_unread(d.str(reader), ty)
+            })
+        {
+            return None;
+        }
+        let tag = match c {
+            Comp::Elem(t, e) => {
+                let node = self.c.plans.templates[t.index()].row(e).node;
+                is(node, DastKind::Element).then(|| d.str(node))
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| self.component_type(c).tag());
+        Some(Error::NoValueToRead {
+            mark,
+            shown: d.reference_written(mark),
+            what: format!("a <{tag}>"),
+            reader: format!("a <{}>", d.str(reader)),
+        })
     }
 
     /// The nodes a walk labelled `label` names, by its port or the type's
@@ -1006,14 +1160,14 @@ impl<'c> Stamp<'c> {
         // its component (ACTIONS-1.6, LISTS-2.4).
         let mut c = c;
         while prop.is_none() && self.component_type(c).stands_for_its_one() {
-            match self.children(c)[..] {
+            match self.shown_children(c)[..] {
                 [one] => c = one,
                 _ => break,
             }
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let c = match self.children(c)[..] {
+        let c = match self.shown_children(c)[..] {
             [one]
                 if prop.is_none()
                     && self.component_type(c).value_sel().is_none()
@@ -1057,7 +1211,12 @@ impl<'c> Stamp<'c> {
                     Some(sel)
                 }
                 _ => {
-                    self.fail(Error::NoDefaultProp(self.comp_label(c)));
+                    let error = match expected {
+                        Some(_) => self.no_value_to_read(c),
+                        None => None,
+                    };
+                    let error = error.unwrap_or_else(|| Error::NoDefaultProp(self.comp_label(c)));
+                    self.fail(error);
                     return none(label);
                 }
             },
@@ -1121,21 +1280,57 @@ impl<'c> Stamp<'c> {
                     .into_iter()
                     .map(|n| self.or_missing(n))
                     .collect();
-                Some(self.choose_over(index, &index_label, &nodes, &walk_label, t))
+                let chosen = self.choose_over(index, &index_label, &nodes, &walk_label, false, t);
+                // A symbolic math's own cell holds no number: a math that
+                // reads the choose reads the expression chosen.
+                if let Some(exprs) = self.as_expressions(&nodes, t) {
+                    let expr = self.choose_over(index, &index_label, &exprs, &walk_label, false, t);
+                    self.chosen_exprs.insert(chosen, expr);
+                }
+                Some(chosen)
             })
             .collect()
+    }
+
+    /// The expression of each of `nodes`, what a cell chooses among, when
+    /// one stands for an expression (a symbolic math's `value`): a number
+    /// is one. None when none does. As the build's `as_expressions`.
+    fn as_expressions(&mut self, nodes: &[GraphNode], t: TemplateId) -> Option<Vec<GraphNode>> {
+        let exprs: Vec<Option<GraphNode>> = nodes.iter().map(|&n| self.expr_target(n)).collect();
+        if exprs.iter().all(Option::is_none) {
+            return None;
+        }
+        let missing = self.missing();
+        let mut out = Vec::with_capacity(nodes.len());
+        for (&n, expr) in nodes.iter().zip(exprs) {
+            out.push(match expr {
+                Some(expr) => expr,
+                None if n == missing || self.value_type(n) != PortType::Num => n,
+                None => self.op(
+                    t,
+                    OpSpec::Sym(SymKind::NumberAsMath {
+                        writes: false,
+                        symbolic: false,
+                    }),
+                    vec![n],
+                ),
+            });
+        }
+        Some(out)
     }
 
     /// A choose in template `t` among `items` by `index`, read with
     /// `index_label`, each item with `item_label`. More items than one
     /// choose reads are read in chunks, a choose over the chunks by the
     /// index's chunk number.
+    /// `second` for the second coordinates of points (`VecOp::ChooseY`).
     fn choose_over(
         &mut self,
         index: GraphNode,
         index_label: &[Coord],
         items: &[GraphNode],
         item_label: &[Coord],
+        second: bool,
         t: TemplateId,
     ) -> GraphNode {
         const CAP: usize = crate::limits::MAX_VEC_IN - 1;
@@ -1144,7 +1339,11 @@ impl<'c> Stamp<'c> {
             let inputs = std::iter::once(index)
                 .chain(items.iter().copied())
                 .collect();
-            let s = self.op(t, OpSpec::Vec(VecOp::Choose { n }), inputs);
+            let op = match second {
+                true => VecOp::ChooseY { n },
+                false => VecOp::Choose { n },
+            };
+            let s = self.op(t, OpSpec::Vec(op), inputs);
             self.label(s, index, index_label);
             for &item in items {
                 self.label(s, item, item_label);
@@ -1161,7 +1360,7 @@ impl<'c> Stamp<'c> {
                 self.label(s, index, index_label);
                 s
             };
-            chunks.push(self.choose_over(local, index_label, chunk, item_label, t));
+            chunks.push(self.choose_over(local, index_label, chunk, item_label, second, t));
         }
         // The chunk the index falls in: floor((index - 1) / CAP) + 1.
         let (one, cap) = (self.constant(1.0), self.constant(CAP as f64));
@@ -1170,7 +1369,7 @@ impl<'c> Stamp<'c> {
         let q = self.op(t, OpSpec::Div, vec![less, cap]);
         let f = self.op(t, OpSpec::Floor, vec![q]);
         let which = self.op(t, OpSpec::Add, vec![f, one]);
-        self.choose_over(which, &[], &chunks, &[], t)
+        self.choose_over(which, &[], &chunks, &[], second, t)
     }
 
     /// The coordinate nodes of each item of a list prop plan `p` names

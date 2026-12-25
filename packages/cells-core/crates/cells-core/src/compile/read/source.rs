@@ -17,7 +17,10 @@ impl SourceReader<'_> {
 
     /// Whether a child node is presentation a renderer reads rather than
     /// content a planner does: a `<label>`, `<shortDescription>` or
-    /// `<description>` element (the last added by the markup-text group).
+    /// `<description>` element (the last added by the markup-text group),
+    /// or a child its element leaves out ([`Settled::left_out`]).
+    ///
+    /// [`Settled::left_out`]: crate::compile::ir::Settled
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
         (self.dast.kind(n) == NodeKind::Element
             && matches!(
@@ -26,6 +29,7 @@ impl SourceReader<'_> {
             )
             && !self.settled.content_labels.contains(&n))
             || self.names_description(n)
+            || self.settled.left_out.contains(&n)
     }
 
     /// Whether `n` is a reference to a `<description>` (`$d`), told from
@@ -103,7 +107,7 @@ impl SourceReader<'_> {
     }
 
     /// Whether `v`, the value planned for attribute `a` that takes one
-    /// value, is one reference alone to a group of several: no one value,
+    /// value, is one reference alone to a list or a group of several: no one value,
     /// so a type mismatch, warned at the reference (VALUES-1.4, #3015).
     pub(in crate::compile) fn several_in_one(
         &self,
@@ -118,6 +122,15 @@ impl SourceReader<'_> {
         let Some(m) = self.single_macro(a) else {
             return false;
         };
+        // A list is no one value either, whatever its count (LISTS-1.7,
+        // #4458); an `<updateValue>`'s `newValue` sets a list as a whole.
+        if !crate::dast::same_attr(self.dast.attr_name(a), "newValue")
+            && self.names_a_list_value(ar, t, p)
+        {
+            let message = super::maths::list_as_one_value(&self.dast.macro_display(m));
+            ar.type_mix(m, &message);
+            return true;
+        }
         if self.group_of_several(ar, t, p).is_none() {
             return false;
         }

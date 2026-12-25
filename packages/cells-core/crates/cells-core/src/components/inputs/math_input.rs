@@ -2,6 +2,7 @@
 
 use crate::compile::api::*;
 use crate::components::ComponentType;
+use crate::components::Role;
 use crate::components::define::*;
 use crate::document::ActionView;
 use crate::error::{Error, Result};
@@ -218,6 +219,9 @@ pub const EXPR: usize = Props::AT.expr;
 /// A `prefill="$n"` is not a binding: the expression starts as `$n`'s
 /// value when the input is first built.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    if let Some(error) = ctx.input_as_content() {
+        return Err(error);
+    }
     let defaults = Defaults {
         digits: ctx.written_attr_nodes("displayDigits").is_none()
             && ctx.written_attr_nodes("displayDecimals").is_none(),
@@ -225,6 +229,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let at = Props::PORTS;
     let mut attrs = Attrs::of(ctx.record());
+    // Its content comes before `bindValueTo` (INTERACTION-1.1, #3607).
+    let has_content = !matches!(attrs.children.value, ChildValue::Blank);
+    if has_content {
+        attrs.bindValueTo = None;
+    }
     let unbound = unbind_from_list(ctx, &mut attrs);
     let blank = matches!(attrs.children.value, ChildValue::Blank);
     function_names(ctx, &attrs);
@@ -239,7 +248,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         },
         None => (None, None),
     };
-    let prefill_latex = latex_written.as_deref().map(|l| ctx.intern(l));
+    let prefill_latex = latex_written
+        .as_deref()
+        .map(|l| PrefillLatex::Written(ctx.intern(l)));
     let mut min_width = Texts {
         min_width: ctx.intern(&min_width),
         empty: ctx.intern(""),
@@ -268,19 +279,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // CORE-REQUESTS row 168).
     if attrs.bindValueTo.is_none()
         && !unbound
+        && !has_content
         && let Some(nodes) = ctx.written_attr_nodes("bindValueTo")
         // One reference alone is a binding the record read (a list's is
         // none), not an expression.
         && !matches!(ctx.math_tokens(&nodes).ok(), Some((toks, _)) if matches!(toks[..], [Token::Cell(_)]))
         && let Some(id) = ctx.content_math(&nodes)
     {
-        planned(
-            &mut wiring,
-            min_width,
-            evaluated().into(),
-            Source::Flow(Flow::MathHandle(id, Post::None)).into(),
-            defaults,
-        );
+        let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
         return Ok(wiring);
     }
     // A list input bound to a list: the list of its entries, which typing
@@ -329,9 +336,50 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     crate::components::values::over_value::is_over_value(ty) || ty.gathers()
                 })
     };
+    // A list of texts written whole: the list of the expressions its texts
+    // write, an entry its items as texts (REFERENCES-2.2, ACTIONS-1.4). One
+    // of booleans holds no numbers: the blank, with a warning (VALUES-1.4).
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
-        && over_list(ctx, p)
+        && let Ok(Some(ty)) = ctx.reference_type(p)
+        && (ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans))
+    {
+        let expr = if ty.plays(Role::WrittenTexts) {
+            let text = wiring.hidden(Source::reference(p));
+            Source::computed(OpSpec::Sym(SymKind::TextListAsMath), vec![text])
+        } else {
+            let message = ctx.boolean_as_number(p);
+            ctx.type_mix(Some(p), &message)
+        };
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr.into(),
+            defaults,
+        );
+        return Ok(wiring);
+    }
+    // A select of one is the list it picks, written whole where that is one
+    // written whole (CHOICES-1.8, ACTIONS-1.4).
+    let picked = bound_by.and_then(|p| ctx.one_pick_whole(p));
+    let bound_by = picked.or(bound_by);
+    // So is the list of the places chosen in a choice input that selects
+    // several, `$ci.selectedIndices` (#3695); of one that selects one, it
+    // is bound to that place, a list of one entry.
+    let places = bound_by
+        .filter(|&p| ctx.ref_prop_name(p).as_deref() == Some("selectedIndices"))
+        .and_then(|p| Some((p, ctx.names_capped(p)?)));
+    let bound_by = match places {
+        Some((p, places)) if !places.several => ctx
+            .capped_items(p, places.entries.unwrap_or(1))
+            .and_then(|(_, items)| items.first().copied())
+            .or(bound_by),
+        _ => bound_by,
+    };
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = bound_by
+        && (picked.is_some() || places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {
@@ -381,6 +429,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
+    let latex_format = attrs
+        .format
+        .as_deref()
+        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
+    let opts = reading(&attrs, latex_format);
+    let entry = Entry {
+        remove: words(&attrs.removeStrings),
+        union_from_u: attrs.unionFromU,
+        split: attrs.splitSymbols,
+    };
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is
@@ -412,7 +470,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             None => number.into(),
         };
-        let expr = following(&mut wiring);
+        let expr = following(ctx, &mut wiring, &entry, &opts, &mut min_width);
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
+        wiring.set_planned([(at.prefill, source)]);
+        return Ok(wiring);
+    }
+    // A prefill written as math with references in it (`$m+x`): that math,
+    // read with the input's options and followed the same way, never
+    // written through (#3649).
+    if attrs.bindValueTo.is_none()
+        && blank
+        && let Some(prefill) = &attrs.prefill
+        && prefill.references > 0
+        && matches!(prefill.value, ChildValue::Math)
+    {
+        let nodes = prefill.nodes.to_vec();
+        let id = ctx.math_read_with(&nodes, opts.clone())?;
+        let source: Wire = Source::sym_expr(id, Post::None).into();
+        let expr = following(ctx, &mut wiring, &entry, &opts, &mut min_width);
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         wiring.set_planned([(at.prefill, source)]);
         return Ok(wiring);
@@ -433,11 +508,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
-    let latex_format = attrs
-        .format
-        .as_deref()
-        .is_some_and(|f| f.trim().eq_ignore_ascii_case("latex"));
-    let opts = reading(&attrs, latex_format);
     // LaTeX it starts as, read as an entry is: the blank when it reads as
     // none (#2996).
     if blank
@@ -480,11 +550,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         GivenId::Children(0)
     };
-    let entry = Entry {
-        remove: words(&attrs.removeStrings),
-        union_from_u: attrs.unionFromU,
-        split: attrs.splitSymbols,
-    };
+    // Its content a formula, text and references mixed
+    // (`<mathInput>2$m+1</mathInput>`): that math, its expression the
+    // input's, which typing writes back through (mathInput.child-formula,
+    // INTERACTION-1.3, #3601).
+    if attrs.bindValueTo.is_none()
+        && attrs.prefill.is_none()
+        && attrs.children.references > 0
+        && matches!(attrs.children.value, ChildValue::Math)
+    {
+        let nodes = attrs.children.nodes.to_vec();
+        let id = ctx.math_read_with(&nodes, opts)?;
+        let (value, expr) = formula(ctx, &mut wiring, id, &nodes);
+        planned(&mut wiring, min_width, value, expr, defaults);
+        return Ok(wiring);
+    }
     let text_of = attrs.prefill.unwrap_or(attrs.children);
     let bound = matches!(value, Source::Flow(Flow::Alias(_))) || text_of.references > 0;
     if bound {
@@ -505,23 +585,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 vec![*arg],
             )
             .into(),
-            // A math the build lowers, one number written (`<math>1</math>`):
-            // its number as math, which takes an entry that is no number
-            // as a symbolic number (ADR 0139, amended), as JS takes `x`.
-            Source::Flow(Flow::Alias(arg))
-                if matches!(*arg, Arg::Ref(p, _)
-                    if ctx.ref_written_tag(p) == Some("math")
-                        && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal)) =>
-            {
-                Source::op(
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: true,
-                        symbolic: true,
-                    }),
-                    vec![*arg],
-                )
-                .into()
-            }
             Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
                 // A `<math simplify>` lowered to numbers (ADR 0005), whose
                 // expression is its number: that number as math, which an
@@ -539,37 +602,37 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                                 // symbols.
                                 && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Exact)) =>
                 {
-                    Source::op(
-                        OpSpec::Sym(SymKind::NumberAsMath {
-                            writes: true,
-                            symbolic: false,
-                        }),
-                        vec![*arg],
-                    )
-                    .into()
+                    // What a reference in it names may be symbolic
+                    // (`<math simplify>$k+1</math>`, `$k` being `3x`), which
+                    // the type pass tells: its expression then.
+                    // Shown as the math is, simplified (`5/2`).
+                    let shown = match arg {
+                        Arg::Ref(p, _) => ctx.lowered_math(*p),
+                        _ => None,
+                    };
+                    let number = wiring.hidden(shown.unwrap_or_else(|| {
+                        Source::op(
+                            OpSpec::Sym(SymKind::NumberAsMath {
+                                writes: true,
+                                symbolic: false,
+                            }),
+                            vec![*arg],
+                        )
+                    }));
+                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                    Source::held_of(expr, number).into()
                 }
-                // A math the build lowers to a chain of numbers (`2$n`, `$n/2`,
-                // a number or such a math each reference names): its number
-                // as math, whose request runs back through the chain's
-                // scalar inverses, solving it for its one changeable number
-                // (`2$n` set to 50 gives `n` 25), as the current core does.
-                // Its expression, made only while its value is missing,
-                // writes nothing through.
-                Some(_)
-                    if matches!(*arg, Arg::Ref(p, _)
-                        if ctx.ref_written_tag(p) == Some("math")
-                            && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Lowered)) =>
-                {
-                    Source::op(
-                        OpSpec::Sym(SymKind::NumberAsMath {
-                            writes: true,
-                            symbolic: false,
-                        }),
-                        vec![*arg],
-                    )
-                    .into()
+                // A math the build lowers, a number written or a chain of
+                // them (`2$n`, `$n/2`): as written, taking an entry that
+                // runs back through the chain's scalar inverses to its one
+                // changeable number (`2$n` set to 50 gives `n` 25), as the
+                // current core does.
+                Some(id) => match arg {
+                    Arg::Ref(p, _) => ctx.lowered_math(*p),
+                    _ => None,
                 }
-                Some(id) => Source::Flow(Flow::MathHandle(id, Post::None)).into(),
+                .unwrap_or(Source::Flow(Flow::MathHandle(id, Post::None)))
+                .into(),
                 None => Wire::absent(),
             },
             _ => Wire::absent(),
@@ -581,6 +644,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ChildValue::Text { text, .. } => text.trim(),
         _ => "",
     };
+    // A literal prefill a document reads (`$mi.prefill`) is one it may
+    // write: followed until the reader enters a value (ADR 0012, amended).
+    let followed = matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill");
     let tree = if text.is_empty() {
         None
     } else {
@@ -598,10 +664,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // entry is (mathInput.remove-strings, #2996).
             // Its `rawRendererValue` is that LaTeX until it is touched,
             // as a `prefillLatex` is.
-            Ok(tree) if matches!(given, GivenId::Attr(..)) => {
+            // One followed is read so as the document runs.
+            Ok(tree) if matches!(given, GivenId::Attr(..)) && !followed => {
                 match prefill_read_as_entry(&mut engine, &tree, &entry, &opts) {
                     Some((read, shown)) => {
-                        min_width.prefill_latex = Some(ctx.intern(&shown));
+                        min_width.prefill_latex = Some(PrefillLatex::Written(ctx.intern(&shown)));
                         Some(read)
                     }
                     None => Some(tree),
@@ -632,10 +699,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
         }
     };
-    // A literal prefill a document reads (`$mi.prefill`) is one it may
-    // write: followed until the reader enters a value (ADR 0012, amended).
-    if matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill") {
-        let expr = following(&mut wiring);
+    if followed {
+        let expr = following(ctx, &mut wiring, &entry, &opts, &mut min_width);
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         wiring.set_planned([(at.prefill, Wire::given_math(given, tree))]);
         return Ok(wiring);
@@ -648,6 +713,36 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         defaults,
     );
     Ok(wiring)
+}
+
+/// The `value` and `expr` of an input whose value is the formula `id`,
+/// written as `nodes` (`2$m+1`), which an entry is written back through.
+/// Of numbers alone (`2$n+1` of a `<number>`), its expression is the formula
+/// over its number, whose request solves it for its one changeable number. Where a
+/// reference in it may be symbolic, its value is the numbers' and its
+/// expression the formula, made while that is missing. Each is as of an
+/// input bound to a `<math>` of the formula.
+fn formula(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    id: ExprId,
+    nodes: &[crate::dast::NodeId],
+) -> (Wire, Wire) {
+    let at = Props::PORTS;
+    let handle = Source::Flow(Flow::MathHandle(id, Post::None)).into();
+    if !ctx.expr_is_numeric(id) {
+        let value = Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]);
+        return (value.into(), handle);
+    }
+    let value = ctx.plan_expr(id).into();
+    if !ctx.own_one_number(nodes, crate::compile::api::Numbers::Lowered) {
+        return (value, handle);
+    }
+    // It shows the formula (mathInput.child-formula), `$n+1` as `3 + 1`.
+    let as_math = OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false });
+    let written = wiring.hidden(Source::sym_expr(id, Post::None));
+    let inputs = vec![at.value, written, written];
+    (value, Source::computed(as_math, inputs).into())
 }
 
 /// The input's expression given by attribute `name`, read as a `<math>`'s
@@ -893,7 +988,23 @@ mod spec;
 pub(crate) struct Texts {
     pub(crate) min_width: crate::dast::StrId,
     pub(crate) empty: crate::dast::StrId,
-    pub(crate) prefill_latex: Option<crate::dast::StrId>,
+    pub(crate) prefill_latex: Option<PrefillLatex>,
+}
+
+/// The LaTeX a math input's box shows of its prefill until it is touched.
+#[derive(Clone, Copy)]
+pub(crate) enum PrefillLatex {
+    /// Its `prefillLatex`, or a literal prefill's, as written.
+    Written(crate::dast::StrId),
+    /// That of a followed prefill, text port `latex`, while the input
+    /// holds `read`, the prefill read again as an entry, and that is not
+    /// the prefill's own math (mathInput.remove-strings).
+    Followed {
+        /// The prefill's LaTeX.
+        latex: Port,
+        /// The prefill read again ([`SymKind::EntryAsMath`]).
+        read: Port,
+    },
 }
 
 pub(crate) fn wiring_of(min_width: Texts, value: Wire, expr: Wire) -> ElemWiring {
@@ -972,6 +1083,23 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
     ));
     let blank_count = wiring.hidden(Source::computed(OpSpec::Mul, vec![count, blank]));
     let raw = raw_renderer_value(wiring, &texts, current, blank);
+    // What it shows while nothing is typed, where the document reads
+    // `immediateValue`: its expression, or bound to a number, which has
+    // none, that number as math.
+    let shown = if crate::compile::name_read("immediateValue") {
+        let number = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: false,
+            }),
+            vec![at.value],
+        ));
+        // One of the two by type, never both: a request on it has one way
+        // back.
+        wiring.hidden(Source::held_by(at.expr, at.expr, number))
+    } else {
+        at.expr
+    };
     wiring.set_planned(Planned {
         x,
         y,
@@ -982,11 +1110,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         focused: Wire::param(param::FOCUSED, 0.0),
         value,
         expr,
-        immediateValue: Source::vector(
-            VecOp::Choose { n: 2 },
-            vec![pick, at.expr, at.immediateEdit],
-        )
-        .into(),
+        immediateValue: Source::vector(VecOp::Choose { n: 2 }, vec![pick, shown, at.immediateEdit])
+            .into(),
         immediateEdit: Wire::given_math(GivenId::Param(param::IMMEDIATE_EDIT), None),
         // No expression: no edit yet.
         immediateBase: Wire::param(param::IMMEDIATE_BASE, -1.0),
@@ -994,7 +1119,8 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         minWidth: Source::Leaf(Leaf::GivenText(Some(texts.min_width))).into(),
         typedLatex: Wire::given_text(GivenId::Param(param::TYPED_LATEX), texts.empty),
         rawRendererValue: raw,
-        prefill: Wire::absent(),
+        // Not written: blank.
+        prefill: Wire::missing(),
     });
 }
 
@@ -1009,12 +1135,46 @@ pub(crate) const PREFILL_LATEX: u16 = attr::prefillLatex.index() as u16;
 /// ends the following and changes nothing, INTERACTION-1.8) are saved.
 /// Any write, the reader's entry or another's, lands there and sets the
 /// flag (`VecOp::Follow`); the prefill, planned by the caller after
-/// [`planned`], is never written through it.
-fn following(wiring: &mut ElemWiring) -> Wire {
+/// [`planned`], is never written through it. With `removeStrings`, the
+/// prefill read again as an entry is (mathInput.remove-strings, #3602),
+/// its LaTeX the box's until then, set in `texts`.
+fn following(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entry: &Entry,
+    opts: &crate::sym::ParseOpts,
+    texts: &mut Texts,
+) -> Wire {
     let at = Props::PORTS;
+    let mut prefill = at.prefill;
+    if !entry.remove.is_empty() {
+        let latex = wiring.hidden(crate::compile::api::math_latex(at.prefill));
+        let mut text = |words: &str| {
+            let id = ctx.intern(words);
+            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+        };
+        let remove = text(&entry.remove.join(" "));
+        let functions = opts.function_symbols.as_ref().map(|f| text(&f.join(" ")));
+        let functions = functions.map_or(Arg::Const(crate::program::MISSING), Arg::Own);
+        let read = wiring.hidden(Source::op(
+            OpSpec::Sym(SymKind::EntryAsMath {
+                split: entry.split,
+                scientific: opts.scientific,
+                union_from_u: entry.union_from_u,
+            }),
+            vec![
+                Arg::Own(at.prefill),
+                Arg::Own(latex),
+                Arg::Own(remove),
+                functions,
+            ],
+        ));
+        texts.prefill_latex = Some(PrefillLatex::Followed { latex, read });
+        prefill = read;
+    }
     let entered = wiring.hidden_wire(Wire::param(param::ENTERED, 0.0));
     let held = wiring.hidden_wire(Wire::given_math(GivenId::Children(0), None));
-    Source::vector(VecOp::Follow, vec![entered, at.prefill, held]).into()
+    Source::vector(VecOp::Follow, vec![entered, prefill, held]).into()
 }
 
 /// `rawRendererValue`, where the document reads it (CORE-REQUESTS row
@@ -1087,12 +1247,30 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
         OpSpec::Add,
         vec![at.valueChanged, at.immediateValueChanged],
     ));
+    // A followed prefill's only while the input holds what it is read as,
+    // and that is not its math as it is.
+    let touched = match prefill_latex {
+        PrefillLatex::Written(_) => touched,
+        PrefillLatex::Followed { read, .. } => {
+            let as_it_is = wiring.hidden(Source::computed(OpSpec::Same, vec![read, at.prefill]));
+            let held = wiring.hidden(Source::computed(OpSpec::Same, vec![read, at.expr]));
+            let other = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Own(held), Arg::Const(1.0)],
+            ));
+            let not_shown = wiring.hidden(Source::computed(OpSpec::Add, vec![as_it_is, other]));
+            wiring.hidden(Source::computed(OpSpec::Add, vec![touched, not_shown]))
+        }
+    };
     let touched = wiring.hidden(Source::op(
         OpSpec::Lt,
         vec![Arg::Const(0.0), Arg::Own(touched)],
     ));
     let touched_pick = wiring.hidden(Source::computed_k(OpSpec::Add, touched, 1.0));
-    let written = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(prefill_latex))));
+    let written = match prefill_latex {
+        PrefillLatex::Written(id) => wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))),
+        PrefillLatex::Followed { latex, .. } => latex,
+    };
     Source::computed(
         OpSpec::Vec(VecOp::Choose { n: 2 }),
         vec![touched_pick, written, raw],

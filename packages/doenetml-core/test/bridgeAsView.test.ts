@@ -2699,6 +2699,7 @@ describe("function operators and triangles", () => {
             ],
             draggable: true,
             verticesDraggable: true,
+            vertexIndicesDraggable: [0, 1, 2],
         });
         let payload = send("triangle", "movePolygon", {
             pointCoords: { 2: [2, 4] },
@@ -2944,7 +2945,7 @@ describe("a line in text", () => {
             [`through="(0,1) (1,0)"`, "0 = x + y - 1"],
             [`through="(2,0) (2,5)"`, "0 = -5 x + 10"],
             [`through="(0,3) (4,3)"`, "0 = 4 y - 12"],
-            [`through="(1.5,2) (3,5.25)"`, "0 = -3.25 x + 1.5 y + 1.875"],
+            [`through="(1.5,2) (3,5.25)"`, "0 = -3.25 x + 1.5 y + 1.88"],
             [`through="(0,0) (1,1)" variables="s t"`, "0 = -s + t"],
             [`through="(1,1) (1,1)"`, "＿"],
         ];
@@ -2965,8 +2966,8 @@ describe("a line in text", () => {
         const lines = byName(root, "line");
         expect(lines.map((e) => (e.data as any).props.latex)).toEqual([
             "0 = -3 x + 2 y - 1",
-            // Written from the fitted line's own two points.
-            "0 = -0.5 x + 0.5 y",
+            // Its fitted equation, as the current core writes it.
+            "y = x",
         ]);
         const p = bridge._idByComponent.get(bridge.core.resolve_path("P"))!;
         const updates = bridge.dispatch({
@@ -3775,6 +3776,15 @@ describe("values, chemistry, markup and math operators", () => {
                 shortDescription: "Counts",
                 decorative: false,
                 values: [4, 9, 2],
+                // The style it draws in, and its frame, as a graph's.
+                selectedStyle: expect.objectContaining({
+                    lineColor: expect.any(String),
+                }),
+                width: { size: 425, isAbsolute: true },
+                aspectRatio: 1.5,
+                showBorder: true,
+                displayMode: "block",
+                horizontalAlign: "center",
             },
             {
                 chartType: null,

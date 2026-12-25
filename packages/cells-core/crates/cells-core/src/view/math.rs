@@ -9,7 +9,7 @@ use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
-use super::graph::{insert_text_style, math_number};
+use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, children_of_type, prop_cell};
 use super::values::{embedded_input, format_number_decimals, number_latex};
 
@@ -36,10 +36,12 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    match r.doc.number_shown_math(c, value) {
+    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.shown_value(cell));
+    match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
         Some(h) => r.doc.math.engine.display_text(h, &display),
+        None if crate::program::is_blank_number(value) => BLANK.into(),
         None => display.number_text(value),
     }
 }
@@ -67,7 +69,7 @@ fn expr_or_number_latex(r: &mut Reader<'_>, c: CompIdx, expr: &str, prop: &str) 
     if r.missing(c, prop) {
         return BLANK.into();
     }
-    let v = r.num(c, prop);
+    let v = prop_cell(r.doc, c, prop).map_or(f64::NAN, |cell| r.shown_value(cell));
     if v.is_finite() {
         number_latex(v)
     } else {
@@ -164,8 +166,11 @@ pub(crate) fn displayed_held_latex(r: &mut Reader<'_>, c: CompIdx, cell: CellIdx
             r.doc.display_latex(cell, &display)
         }
         Some(ValueType::Text) | Some(ValueType::Math) => r.held_latex(cell),
-        _ if !r.missing_cell(cell) && v.is_finite() => r.display(c).number_latex(v),
-        _ => r.held_latex(cell),
+        _ if r.missing_cell(cell) => r.held_latex(cell),
+        _ => {
+            let (shown, display) = (r.shown_value(cell), r.display(c));
+            r.number_shown_latex(shown, &display)
+        }
     }
 }
 
@@ -277,9 +282,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     // One of a literal LaTeX a change can set (#4375): its
                     // `latex`, where planned.
-                    let given = r.prop_cell(c, "latex").is_some()
-                        && !r.missing(c, "latex")
-                        && !r.num(c, "latex").is_nan()
+                    let given = r.kept_prop(c, "latex").is_some_and(|v| !v.is_nan())
                         && r.doc.children(c).all(|ch| matches!(ch, Child::Text(_)));
                     let latex = if given {
                         r.text(c, "latex")
@@ -317,6 +320,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },
@@ -347,6 +351,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("equationTag", r.text(c, "equationTag").into()),
                     ]);
                     insert_template(r.children_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },
@@ -362,6 +367,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         ("renderMode", "align".into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
+                    insert_text_style(r, c, &mut out);
                     out
                 })
             },
@@ -369,34 +375,6 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         // A number shown as math notation.
         ("clampNumber", with(math_props)),
         ("evaluate", with(math_props)),
-        (
-            "tuple",
-            with(|r, c| {
-                let n = r.num(c, "n");
-                let count = if n.fract() == 0.0 && n.is_finite() {
-                    n.clamp(0.0, 8.0) as usize
-                } else {
-                    0
-                };
-                let entries: Vec<String> = (1..=count)
-                    .map(|i| {
-                        let name = format!("x{i}");
-                        if r.missing(c, &name) {
-                            BLANK.to_string()
-                        } else {
-                            math_number(r.num(c, &name))
-                        }
-                    })
-                    .collect();
-                props([
-                    (
-                        "latex",
-                        format!("\\left( {} \\right)", entries.join(", ")).into(),
-                    ),
-                    ("renderMode", "inline".into()),
-                ])
-            }),
-        ),
         // A part of a math, and its top operator as text (ADR 0104).
         (
             "extractMathOperator",
@@ -519,6 +497,23 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
         ("subsetOfReals", as_math(false)),
         ("matrix", as_math(true)),
         ("coords", as_math(false)),
+        // An iterate of a `<functionIterates>`: its number, or the tuple of
+        // its entries (#3436).
+        (
+            "tuple",
+            Contract {
+                name: Some("math"),
+                props: Some(|r, c| {
+                    let latex = match prop_cell(r.doc, c, "value") {
+                        Some(cell) => displayed_held_latex(r, c, cell),
+                        None => BLANK.into(),
+                    };
+                    props([("latex", latex.into()), ("renderMode", "inline".into())])
+                }),
+                no_children: true,
+                ..Contract::default()
+            },
+        ),
         // Summary statistics (ADR 0067): the statistics `statisticsShown`
         // masks in, each as text rounded by its number-display settings
         // (ADR 0071); its operands are never drawn.
@@ -593,7 +588,7 @@ const BOOLEAN_OPERATORS: [&str; 12] = [
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::super::graph::math_number;
 
     #[test]
     fn a_tuple_entry_has_six_significant_digits() {

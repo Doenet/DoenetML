@@ -94,9 +94,14 @@ function findWasmBindgen(version) {
     return found;
 }
 
+/** The Cargo profile of the shipped binding: the release profile, but
+ * optimized for size (`[profile.wasm-release]` in Cargo.toml, which says
+ * why). wasm-pack runs its default wasm-opt `-O` on it as on `--release`. */
+const WASM_PROFILE = "wasm-release";
+
 /** Build the binding into `outDir` with `features`: wasm-pack, then its
  * glue again with the reset function. A `dev` build is unoptimized, with
- * no link-time optimization. */
+ * no link-time optimization; otherwise it is built with `WASM_PROFILE`. */
 function build(outDir, features, { dev = false } = {}) {
     run("npx", [
         "wasm-pack",
@@ -104,7 +109,7 @@ function build(outDir, features, { dev = false } = {}) {
         "crates/cells-wasm",
         "--target",
         "web",
-        dev ? "--dev" : "--release",
+        ...(dev ? ["--dev"] : ["--profile", WASM_PROFILE]),
         "--out-dir",
         path.join("../..", outDir),
         "--out-name",
@@ -124,7 +129,8 @@ function build(outDir, features, { dev = false } = {}) {
             path.join(
                 targetDir,
                 "wasm32-unknown-unknown",
-                dev ? "debug" : "release",
+                // Cargo names a profile's folder after it, except dev's.
+                dev ? "debug" : WASM_PROFILE,
                 `${OUT_NAME}.wasm`,
             ),
             "--target",

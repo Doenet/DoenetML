@@ -939,3 +939,11 @@ reads entry 2, as `$l[2.4]` does, on a component, on a prop and inside a
 value, and a write through it writes that entry. An index of 0, a
 negative one, one past the end, or one that is not a finite number still
 names nothing.
+
+2026-12-24 (#3816): the amendment above holds as the document runs too.
+An index an author writes (`$x[1]`, `$l[2][1]`, `$m.value[1]`), and `.x`,
+`.y` and `.z` of a math, project with `SymKind::EntryInside`, to which a
+scalar has no entries: the missing value, and a write through it dropped.
+The blank still takes what is typed as its first entry. The planner's own
+readers of a sequence held in one cell keep `SymKind::Entry`, to which a
+scalar is a sequence of one.

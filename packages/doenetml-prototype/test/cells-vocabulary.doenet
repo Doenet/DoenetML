@@ -9,6 +9,8 @@
     <number name="n">3</number>
     <text name="t">dog</text>
     <boolean name="b">true</boolean>
+    <!-- A size, chiefly a module attribute; it shows nothing. -->
+    <componentSize name="w">300px</componentSize>
     <function name="f">x^2</function>
     <point name="P1">(0,0)</point>
     <point name="P2">(1,1)</point>

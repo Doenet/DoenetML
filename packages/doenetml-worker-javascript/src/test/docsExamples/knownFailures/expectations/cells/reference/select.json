@@ -4,12 +4,8 @@
         "reason": "$f[1].formula is an unknown reference and $$f[1](0) is refused: blanks and error boxes",
         "fails": [
             "after the load (variant 1): shows",
-            "after the load (variant 1): unexpected error doenet-w0104 at \"$f[1].formula\"",
-            "after the load (variant 1): unexpected error doenet-w0104 at \"$f[2].formula\"",
             "after the load (variant 1): unexpected error cells-unsupported at \"<point",
             "after the load (variant 2): shows",
-            "after the load (variant 2): unexpected error doenet-w0104 at \"$f[1].formula\"",
-            "after the load (variant 2): unexpected error doenet-w0104 at \"$f[2].formula\"",
             "after the load (variant 2): unexpected error cells-unsupported at \"<point"
         ]
     }

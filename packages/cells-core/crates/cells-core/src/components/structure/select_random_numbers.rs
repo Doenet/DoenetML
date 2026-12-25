@@ -176,6 +176,70 @@ pub(super) fn draw_count(attr: &str, n: Result<f64>) -> Result<usize> {
     Ok(n as usize)
 }
 
+/// The parameters of a sampler that some of its distributions read, each
+/// with those that do, as `type` spells them.
+const READ_BY: &[(&str, &[&str])] = &[
+    ("mean", &["gaussian", "poisson"]),
+    ("standardDeviation", &["gaussian"]),
+    ("variance", &["gaussian"]),
+    ("logMean", &["logNormal"]),
+    ("logStandardDeviation", &["logNormal"]),
+    ("logVariance", &["logNormal"]),
+    ("means", &["normalMixture"]),
+    ("standardDeviations", &["normalMixture"]),
+    ("variances", &["normalMixture"]),
+    ("weights", &["normalMixture"]),
+    ("from", &["uniform", "discreteUniform"]),
+    ("to", &["uniform", "discreteUniform"]),
+    ("step", &["discreteUniform"]),
+    ("exclude", &["discreteUniform"]),
+    ("numTotal", &["hypergeometric"]),
+    ("numSuccesses", &["hypergeometric"]),
+    ("numDraws", &["hypergeometric"]),
+    ("numTrials", &["binomial"]),
+    ("probability", &["binomial"]),
+];
+
+/// `doenet-w0217` at each parameter written on a sampler that its
+/// distribution `kind` (lower case; `written` or the default) doesn't read:
+/// it does nothing (DIAGNOSTICS-2.8, #3926).
+fn warn_unread(ctx: &mut PlanCtx<'_, '_>, kind: &str, written: bool) {
+    let Some(spelled) = READ_BY
+        .iter()
+        .flat_map(|(_, kinds)| *kinds)
+        .find(|k| k.eq_ignore_ascii_case(kind))
+    else {
+        return;
+    };
+    let tag = ctx.component_type().tag();
+    for (attr, kinds) in READ_BY {
+        if kinds.contains(spelled) || ctx.written_attr_nodes(attr).is_none() {
+            continue;
+        }
+        let values = kinds
+            .iter()
+            .map(|k| format!("`{k}`"))
+            .collect::<Vec<_>>()
+            .join(" or ");
+        let default = if written { "" } else { " (the default)" };
+        ctx.warn_at_attribute(
+            attr,
+            "doenet-w0217",
+            &format!(
+                "The `{attr}` attribute is ignored: a `<{tag}>` reads it only when `type` is {values}, and here `type` is `{spelled}`{default}."
+            ),
+            &[
+                ("attribute", attr.to_string()),
+                ("componentType", tag.to_string()),
+                ("mode", "type".into()),
+                ("values", values.clone()),
+                ("value", spelled.to_string()),
+                ("written", written.to_string()),
+            ],
+        );
+    }
+}
+
 /// A random-number sampler's list of `n` values ([`plan_draws`]), from
 /// the distribution `p` names, and what it reports of it.
 pub(super) fn plan_random(
@@ -185,44 +249,17 @@ pub(super) fn plan_random(
 ) -> Result<(ElemWiring, RandomProps)> {
     let kind = p.kind.as_deref().map(|t| t.trim().to_ascii_lowercase());
     let tag = ctx.component_type().tag();
-    let refuse_unused = |unused: &[(&str, bool)], kind: &str| -> Result<()> {
-        match unused.iter().find(|(_, given)| *given) {
-            Some((attr, _)) => Err(Error::Unsupported(format!(
-                "<{tag} {attr}> with type=\"{kind}\""
-            ))),
-            None => Ok(()),
-        }
-    };
-    let gaussian_attrs = [
-        ("mean", p.mean.is_some()),
-        ("standardDeviation", p.standard_deviation.is_some()),
-        ("variance", p.variance.is_some()),
-    ];
-    let range_attrs = [
-        ("from", p.from.is_some()),
-        ("to", p.to.is_some()),
-        ("step", p.step.is_some()),
-        ("exclude", !p.exclude.is_empty()),
-    ];
-    let more_attrs = p.more.given();
+    let written = p.kind.is_some();
+    warn_unread(ctx, kind.as_deref().unwrap_or("uniform"), written);
     // A default `to` is one past a literal `from`: by 1 for a uniform, by
     // the step for a discrete one.
     let one_past = |from: &Source, by: f64| match from {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(Source::constant(v + by)),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(Source::constant(v + by)),
         _ => None,
     };
     let mut reported = Vec::new();
     let (dist, params, excludes) = match kind.as_deref().unwrap_or("uniform") {
         "uniform" => {
-            refuse_unused(&gaussian_attrs, "uniform")?;
-            refuse_unused(&more_attrs, "uniform")?;
-            refuse_unused(
-                &[
-                    ("step", p.step.is_some()),
-                    ("exclude", !p.exclude.is_empty()),
-                ],
-                "uniform",
-            )?;
             let from = p.from.unwrap_or_else(|| Source::constant(0.0));
             let to = match p.to {
                 Some(to) => to,
@@ -238,8 +275,6 @@ pub(super) fn plan_random(
             (Dist::Uniform, vec![from, to], Vec::new())
         }
         "discreteuniform" => {
-            refuse_unused(&gaussian_attrs, "discreteUniform")?;
-            refuse_unused(&more_attrs, "discreteUniform")?;
             let (from, step, to) =
                 discrete_bounds(p.from, p.step, p.to, &p.exclude).ok_or_else(|| {
                     Error::Unsupported(format!(
@@ -253,6 +288,7 @@ pub(super) fn plan_random(
                     &format!(
                         "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
                     ),
+                    &[],
                 );
                 // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
                 (
@@ -264,7 +300,7 @@ pub(super) fn plan_random(
                 // A step of 0 from a `from` that is `to`: that one value
                 // (#3935), as a step of 1 makes it.
                 let step = match step {
-                    Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) if v == 0.0 => {
+                    Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) if v == 0.0 => {
                         Source::constant(1.0)
                     }
                     step => step,
@@ -278,8 +314,6 @@ pub(super) fn plan_random(
             }
         }
         "gaussian" => {
-            refuse_unused(&range_attrs, "gaussian")?;
-            refuse_unused(&more_attrs, "gaussian")?;
             let mean = p.mean.unwrap_or_else(|| Source::constant(0.0));
             let spread = if p.standard_deviation.is_some() || p.variance.is_none() {
                 "standardDeviation"
@@ -290,7 +324,7 @@ pub(super) fn plan_random(
                 (Some(sd), _) => sd,
                 (None, None) => Source::constant(1.0),
                 // A variance is the square of the deviation it stands for.
-                (None, Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v)))) => {
+                (None, Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)))) => {
                     Source::constant(v.sqrt())
                 }
                 (None, Some(_)) => {
@@ -300,7 +334,7 @@ pub(super) fn plan_random(
                 }
             };
             let literal = |s: &Source| match s {
-                Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+                Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
                 _ => None,
             };
             if let (Some(m), Some(d)) = (literal(&mean), literal(&sd))
@@ -313,36 +347,15 @@ pub(super) fn plan_random(
                     &format!(
                         "Invalid mean ({m}) or standardDeviation ({d}) for a gaussian random variable. The mean must be a finite number, and the standardDeviation (or the variance it is derived from) must be finite and non-negative. No numbers can be sampled."
                     ),
+                    &[("mean", m.to_string()), ("standardDeviation", d.to_string())],
                 );
             }
             (Dist::Gaussian, vec![mean, sd], Vec::new())
         }
         other => {
-            // A poisson's rate is `mean`; no other of these reads the
-            // gaussian's parameters or a range.
-            let own: &[&str] = match other {
-                "lognormal" => &["logMean", "logStandardDeviation", "logVariance"],
-                "normalmixture" => &["means", "standardDeviations", "variances", "weights"],
-                "hypergeometric" => &["numTotal", "numSuccesses", "numDraws"],
-                "binomial" => &["numTrials", "probability"],
-                _ => &[],
-            };
-            let others: Vec<(&str, bool)> = more_attrs
-                .iter()
-                .filter(|(name, _)| !own.contains(name))
-                .copied()
-                .collect();
-            let gaussian_unused = if other == "poisson" {
-                &gaussian_attrs[1..]
-            } else {
-                &gaussian_attrs[..]
-            };
             let Some(planned) = distributions::plan(ctx, other, p.more, p.mean)? else {
                 return Err(Error::Unsupported(format!("<{tag} type=\"{other}\">")));
             };
-            refuse_unused(gaussian_unused, other)?;
-            refuse_unused(&range_attrs, other)?;
-            refuse_unused(&others, other)?;
             reported = planned.reported;
             (planned.dist, planned.params, Vec::new())
         }
@@ -383,7 +396,7 @@ fn empty_sequence(
     excludes: &[Source],
 ) -> Option<&'static str> {
     let literal = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
     let (f, s, t) = (literal(from)?, literal(step)?, literal(to)?);
@@ -426,7 +439,7 @@ fn discrete_bounds(
     excludes: &[Source],
 ) -> Option<(Source, Source, Source)> {
     let literal = |s: &Source| match s {
-        Source::Leaf(Leaf::Given(v) | Leaf::Const(v)) => Some(*v),
+        Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => Some(*v),
         _ => None,
     };
     let step = step.unwrap_or_else(|| Source::constant(1.0));
@@ -518,7 +531,7 @@ pub(super) fn plan_draws_avoiding(
         )));
     }
     let param = |source: Source| match source {
-        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
         source => source,
     };
     let n_exclude = byte(excludes.len());
@@ -597,16 +610,15 @@ pub(super) fn plan_draws_avoiding(
 /// Excludes with each reference to a list whole (`exclude="$l"`) read as
 /// its entries (#3011): a list of a static length spliced into them, and
 /// one math value holding a list (a list input's, whose length can
-/// change) read as its first [`MAX_LIVE_ITEMS`] items, the missing value
-/// past its end, which excludes nothing.
-///
-/// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+/// change) read as its first [`PlanCtx::live_cap`] items, the missing value
+/// past its end, which excludes nothing. A longer one is read whole at load,
+/// and refused as the document runs, never cut.
 fn list_excludes(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     excludes: Vec<Source>,
 ) -> Result<Vec<Source>> {
-    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    let cap = ctx.live_cap();
     let mut out = Vec::with_capacity(excludes.len());
     for s in excludes {
         let Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) = s else {
@@ -622,12 +634,33 @@ fn list_excludes(
                     .entry_math(&ListEntry::Ref(*q))
                     .expect("a reference is math");
                 let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
-                for k in 1..=MAX_LIVE_ITEMS {
-                    let k = wiring.hidden(Source::constant(k as f64));
-                    let item = wiring.hidden(Source::computed(
+                let count = wiring.hidden(Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::ListCount),
+                    vec![held],
+                ));
+                wiring.caps(
+                    count,
+                    cap,
+                    crate::components::operators::sort::MAX_READ_ITEMS,
+                );
+                for k in 1..=cap {
+                    let at = wiring.hidden(Source::constant(k as f64));
+                    let mut item = wiring.hidden(Source::computed(
                         OpSpec::Sym(crate::program::SymKind::ListItem),
-                        vec![held, k],
+                        vec![held, at],
                     ));
+                    // The first reads the count too, missing where there is
+                    // none: a count nothing reads is no cell, and one past
+                    // what is read would go unseen.
+                    if k == 1 {
+                        let any = wiring.hidden(Source::computed(OpSpec::Le, vec![at, count]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                        let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                        item = wiring.hidden(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, missing, item],
+                        ));
+                    }
                     out.push(Source::value_of(item, item));
                 }
             }

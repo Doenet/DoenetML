@@ -8,7 +8,8 @@ impl Dast {
         let mut b = DastWriter::new();
         let kids = parse_root(&mut b, json)?;
         let mut dast = b.finish(&kids);
-        dast.hide_empty_values(crate::components::attr_takes_one_value);
+        dast.take_out_dollar_spaces();
+        dast.settle_attributes();
         Ok(dast)
     }
 }

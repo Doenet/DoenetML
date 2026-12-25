@@ -280,13 +280,15 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
         let index = found.unwrap_or_else(|| {
             // Written empty, it is read as not written (#4199).
             if lower.is_empty() {
-                diags.push(Diagnostic::info(
-                    "doenet-i0048",
-                    Some(p),
-                    format!(
-                        "Invalid value `{name}` for attribute `palette`, using value `default`"
-                    ),
-                ));
+                diags.push(Diagnostic {
+                    attribute: Some("palette".to_string()),
+                    args: crate::diagnostics::texts([("attribute", "palette".to_string())]),
+                    ..Diagnostic::warning(
+                        "doenet-e0072",
+                        Some(p),
+                        "the `palette` attribute is empty, so it is read as not written".into(),
+                    )
+                });
                 return 0;
             }
             let mut e = Diagnostic::error(
@@ -727,4 +729,10 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
     };
     walk(d, Dast::ROOT, tables, &at, &mut out);
     out
+}
+
+/// Whether `attr` is a style's setting of one value (`markerSize`,
+/// `lineColor`), a flag aside: written with no value, a flag is on.
+pub(crate) fn is_setting(attr: &str) -> bool {
+    Key::of(attr).is_some_and(|k| k.kind() != table::Kind::Boolean)
 }

@@ -18,12 +18,17 @@ import { ClickToToggle, DisclosureButton } from "./_disclosure";
 
 import "../../../../doenetml/src/Viewer/renderers/section.css";
 import { useCoreAction } from "./_core-action";
+import { useTextRendererStyle } from "../../utils/use-renderer-style";
+import type { ResolvedStyleDefinition } from "@doenet/utils";
 
 /** What a division may be drawn as (its view's `containerTag`). */
 const CONTAINER_TAGS = ["section", "article", "aside", "div"] as const;
 
 type DivisionData = {
     props: {
+        /** Its own style (`styleNumber`), which colors its words, as
+         * `DoenetViewer`'s `section.tsx`. */
+        selectedStyle?: ResolvedStyleDefinition;
         /**
          * The id of the title element.
          */
@@ -209,6 +214,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
     const elmType = node.name;
     const send = useCoreAction(elmType, node.data.id);
     const darkMode = useAppSelector(darkModeSelector);
+    const textStyle = useTextRendererStyle(node.data.props.selectedStyle);
     const {
         collapsible,
         open,
@@ -286,7 +292,11 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
                   }
                 : { margin: "12px 0" };
         return (
-            <Container id={htmlId} ref={visibilityRef as any} style={style}>
+            <Container
+                id={htmlId}
+                ref={visibilityRef as any}
+                style={{ ...style, ...textStyle }}
+            >
                 {isListItem && heading ? (
                     <div
                         id={`${id}-heading-wrapper`}
@@ -376,7 +386,7 @@ export const Division: BasicComponentWithPassthroughChildren<DivisionData> = ({
         <Container
             id={htmlId}
             ref={visibilityRef as any}
-            style={{ margin: "12px 0" }}
+            style={{ margin: "12px 0", ...textStyle }}
         >
             <div
                 style={{

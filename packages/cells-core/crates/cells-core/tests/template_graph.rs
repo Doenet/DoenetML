@@ -110,10 +110,19 @@ const PREFILLS: &[Findings] = &[
 const RESOLVE_FAILURES: &[Findings] = &[
     (
         "no-default-prop",
-        // A graph a conditional shows, which only the walk sees; one named
-        // directly is a blank with a warning at load (#4513).
-        r#"<conditionalContent name="cc"><case condition="true"><graph name="g"><point name="p">(1,2)</point></graph></case></conditionalContent><number name="y">$cc</number>"#,
+        // A graph a conditional shows, which only the walk sees, where
+        // several values are read.
+        r#"<conditionalContent name="cc"><case condition="true"><graph name="g"><point name="p">(1,2)</point></graph></case></conditionalContent><sum name="y">$cc</sum>"#,
         &["'g' has no default prop, so a bare reference to it cannot supply a value"],
+    ),
+    (
+        "no-value-where-one-is-read",
+        // The same where one value is read: a warning, and a blank there
+        // (#3163), as one named directly is (#4513).
+        r#"<conditionalContent name="cc"><case condition="true"><graph name="g"><point name="p">(1,2)</point></graph></case></conditionalContent><number name="y">$cc</number>"#,
+        &[
+            "$cc is a <graph>, which has no value a <number> can read, so it is a blank here. To read a property of it, or of a component in it, name that and write $cc.name",
+        ],
     ),
     (
         "numeric-function-in-symbolic-math",
@@ -159,7 +168,7 @@ const RESOLVE_FAILURES: &[Findings] = &[
         <numberInput name="k" value="1"/>
         <number name="y" extend="$r[$k]"/>"#,
         &[
-            "unsupported: '$r' names a component by a cell, which only a value can be read through: name a prop of it",
+            "the `<number>` made from `$r[$k]` can't be built: unsupported: '$r' names a component by a cell, which only a value can be read through: name a prop of it",
         ],
     ),
     (

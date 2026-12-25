@@ -9,16 +9,6 @@
         "reason": "the empty count gives no info",
         "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
     },
-    "reference/collect.mdx#f6d58b6179": {
-        "ref": "#3847",
-        "reason": "a collect read as a polygon's vertices is refused at load: the polygon is an error, its box in the graph",
-        "fails": [
-            "after the load: shows",
-            "unexpected error cells-unsupported at",
-            "after step 1 (click): shows",
-            "after step 2 (click): shows"
-        ]
-    },
     "reference/collect.mdx#f97b8f1e44": {
         "ref": "#3797",
         "reason": "the empty count gives no info",

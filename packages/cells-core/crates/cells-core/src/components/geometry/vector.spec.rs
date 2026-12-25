@@ -133,7 +133,8 @@ spec! {
         expect { "a.x" = 1, "a.numDimensions" = 1, "a.head" = 1,
                  "b.displacement" = (1, 2, 3), "b.head" = (1, 2, 3), "b.tail" = (0, 0, 0),
                  "b.numDimensions" = 3,
-                 "c.displacement" = (1, 2, 3) }
+                 "c.displacement" = (1, 2, 3),
+                 "a.magnitude" = 1, "b.magnitude" = 14f64.sqrt(), "c.magnitude" = 14f64.sqrt() }
         request { "b.headX" = 4, "b.headY" = 5 }
         expect { "b.head" = (4, 5, 3) }
     }

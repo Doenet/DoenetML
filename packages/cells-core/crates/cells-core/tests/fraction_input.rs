@@ -182,8 +182,11 @@ fn a_reading_setting_written_with_a_reference_is_an_error_at_it() {
     let h = doc.parse_math_latex_for(mi, "A U B").unwrap();
     assert_eq!(doc.handle_text_latex(h).0, "A U B");
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "＿|x y");
-    let boxed =
+    // A text input's prefill may name a value, which it follows until
+    // the reader enters one (#3649).
+    let follows =
         load(r#"<textInput name="a" prefill="hi"/><textInput name="b" prefill="$a"/>"#).unwrap();
-    let b = boxed.resolve_path("b").unwrap();
-    assert_eq!(boxed.component_type(b), ComponentType::Error);
+    let b = follows.resolve_path("b").unwrap();
+    assert_eq!(follows.component_type(b), ComponentType::TextInput);
+    assert_eq!(follows.rendered_text(b), "hi");
 }

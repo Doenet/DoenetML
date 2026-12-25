@@ -34,6 +34,9 @@ component! {
         feedback: by_planner,
         // Every feedback it shows, joined by a space.
         feedbacks: by_planner,
+        // The same, as an index takes one (`$x.feedbacks[2]`):
+        // joined by U+001E, planned where the document reads them.
+        feedbackEntries: by_planner { text, private },
         // Attributes read back as the current core shows them (ADR 0124).
         matchPartial: echo("false"),
         symbolicEquality: echo("false"),

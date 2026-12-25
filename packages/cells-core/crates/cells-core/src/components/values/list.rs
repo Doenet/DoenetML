@@ -88,6 +88,30 @@ pub(crate) fn retired(tag: &str) -> Option<&'static str> {
         .map(|&(_, w)| w)
 }
 
+/// The typed list a `<collect>` whose `componentType` is `tag`, a tag
+/// `<list>` replaced, gathers (`collect.component-type`, #4804): each
+/// `<list>` of that type is one item. `None` for any other tag.
+pub(crate) fn gathered_by_tag(tag: &str) -> Option<ComponentType> {
+    gathered_tags().find(|&(t, _)| t == tag).map(|(_, ty)| ty)
+}
+
+/// The tags [`gathered_by_tag`] takes, each with its list.
+pub(crate) fn gathered_tags() -> impl Iterator<Item = (&'static str, ComponentType)> {
+    RETIRED.iter().filter_map(|&(tag, _)| {
+        TYPES
+            .iter()
+            .find_map(|&(_, ty)| ty.filter(|ty| ty.def().tags.contains(&tag)))
+            .map(|ty| (tag, ty))
+    })
+}
+
+/// Whether `ty` is a list an author would call a `listed`, laid out another
+/// way (over one value, or of a length a value gives), which a collect of
+/// `listed` can't gather beside the others.
+pub(crate) fn laid_out_otherwise(ty: ComponentType, listed: ComponentType) -> bool {
+    ty != listed && is_settled_list(listed) && ty.def().tags.first() == listed.def().tags.first()
+}
+
 /// Whether a child of tag `tag` written directly in a `<list>` is left
 /// out, with `doenet-w0212`: an `<li>`, which belongs in a `<ul>` or an
 /// `<ol>` (LISTS-1.8).
@@ -219,7 +243,7 @@ pub(crate) fn joined_op(
 
 /// A hidden port per entry of `entries`, holding its value: an entry that
 /// holds math its expression, which a write through it writes.
-fn entry_ports(
+pub(super) fn entry_ports(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     entries: &[ListEntry],
@@ -230,32 +254,29 @@ fn entry_ports(
             // An entry that holds math: its expression, which a write
             // through it writes, as a bound math input's (a symbolic
             // `<math>`'s value is no number).
+            // A math the build lowers to numbers (ADR 0005), as written,
+            // which a write through it writes as its number.
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
+                if let Some(source) = ctx.lowered_math(*q) {
+                    ports.push(wiring.hidden(source));
+                    continue;
+                }
                 // As a bound math input reads it: the referent's expression,
                 // a lowered math's number as math (#4324).
                 match ctx.operand_expr(&Source::reference(*q)) {
-                    // A math the build lowers to a number (ADR 0005), one
-                    // number written, whose expression is NaN: its number
-                    // as math, which a write through it writes as its
-                    // number, or a symbolic number (ADR 0139, amended).
-                    Some(_)
-                        if ctx.ref_written_tag(*q) == Some("math")
-                            && ctx.ref_content_one_number(
-                                *q,
-                                crate::compile::api::Numbers::Literal,
-                            ) =>
-                    {
-                        Source::op(
-                            OpSpec::Sym(SymKind::NumberAsMath {
-                                writes: true,
-                                symbolic: true,
-                            }),
-                            vec![Arg::Ref(*q, crate::compile::ir::Sel::Whole)],
-                        )
-                    }
                     Some(id) => Source::Flow(Flow::MathHandle(id, crate::program::Post::None)),
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
+            }
+            // A text is the expression it writes (REFERENCES-2.2).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
+                let text = wiring.hidden(Source::reference(*q));
+                Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+            }
+            // A boolean is no number (VALUES-1.4).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {
+                let message = ctx.boolean_as_number(*q);
+                ctx.type_mix(Some(*q), &message)
             }
             ListEntry::Ref(q) => Source::reference(*q),
             other => {
@@ -280,8 +301,9 @@ fn entry_ports(
 pub(crate) struct Settled {
     /// The typed list it is.
     pub ty: ComponentType,
-    /// A `type` written in another letter case (`Text`), applied.
-    pub case_warning: Option<String>,
+    /// A `type` written in another letter case (`Text`), applied: the
+    /// type it names, and the `type` as written.
+    pub case_warning: Option<(String, String)>,
     /// A `type` naming no type of list (`doenet-e0099`), ignored.
     pub unknown_type: Option<String>,
 }
@@ -300,7 +322,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
         match TYPES.iter().find(|(t, _)| t.eq_ignore_ascii_case(w)) {
             Some((t, ty)) => {
                 if *t != w {
-                    out.case_warning = Some((*t).to_string());
+                    out.case_warning = Some(((*t).to_string(), w.to_string()));
                 }
                 out.ty = ty.ok_or_else(|| Error::Unsupported(format!("a <list type=\"{t}\">")))?;
                 return Ok(out);
@@ -309,7 +331,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
             // each its own item, shown one after another.
             None if w.eq_ignore_ascii_case("content") => {
                 if w != "content" {
-                    out.case_warning = Some("content".into());
+                    out.case_warning = Some(("content".into(), w.to_string()));
                 }
                 out.ty = ComponentType::ItemList;
                 return Ok(out);
@@ -406,9 +428,13 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     {
         return None;
     }
-    // An object or notation with no value (a `<line>`, an `<m>`) among
-    // booleans is false, with a warning, as in a `<boolean>` (#3163).
-    if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
+    // One that shows as a math or a text (a `<line>`, an `<m>`) among
+    // booleans is false, with a warning, as in a `<boolean>`; one that
+    // shows as neither (a `<circle>`) is refused (#3163).
+    if *t == "boolean"
+        && crate::components::values::boolean::valueless(item.tag())
+        && item.typing().is_some_and(|ty| ty.stands_in.is_some())
+    {
         return None;
     }
     // An object or notation with no value (an `<atom>`, an `<m>`, a

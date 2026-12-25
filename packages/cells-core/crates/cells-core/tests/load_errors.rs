@@ -69,7 +69,7 @@ fn a_name_after_an_index_into_a_select_of_one_holding_several_is_an_error() {
         );
     }
     // Every option one component of one type: it reads the pick's name.
-    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s[1].t.n</number></p>"#;
+    let one = r#"<select name="s"><option><table name="t"><number name="n">1</number></table></option><option><table name="t"><number name="n">2</number></table></option></select><p><number name="m">$s.t.n</number></p>"#;
     let doc = load(one).unwrap();
     assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
 }
@@ -213,7 +213,7 @@ fn a_prefill_naming_a_whole_pick_loads_in_every_option() {
     <option><number name="a">2$x</number></option>
   </select>
 </repeatForSequence>
-<mathInput name="mi" prefill="$r[2].s[1]"/>"#;
+<mathInput name="mi" prefill="$r[2].s"/>"#;
     for seed in 0..8 {
         let mut doc = load_with_seed(src, seed).unwrap();
         let at_load = errors(&doc);
@@ -510,11 +510,13 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
         "cells-choice-domain",
         "exclude can leave nothing",
     );
-    // A list is written with spaces, as every DoenetML list is.
+    // A list is written with spaces or with commas (LISTS-1.6), so this one
+    // leaves a value and the next, the whole of its domain, none.
+    accepted(r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#);
     refused(
-        r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#,
-        "cells-bad-attribute-value",
-        "'exclude'",
+        r#"<selectFromSequence from="1" to="2" exclude="1, 2"/>"#,
+        "cells-choice-domain",
+        "exclude can leave nothing",
     );
 }
 
@@ -650,6 +652,23 @@ fn a_document_inside_an_element_is_a_container_or_refused_where_it_is() {
     );
     assert!(refused[0].node.is_some());
     assert_eq!(v(&doc, "n", "value"), 2.0);
+}
+
+// A setup written in math text holds nothing the math reads, and a group
+// there is its content: the merge of equal sources once read a plan for
+// each, and panicked for want of one (found by the fuzzer,
+// `fuzz/regressions/load_json`).
+#[test]
+fn a_setup_or_a_group_in_a_functions_formula_loads() {
+    let doc = load(
+        r#"<function name="e"><setup/></function>
+           <function name="f"><setup><number name="a">2</number></setup>$a x</function>
+           <function name="g"><group>$a<math>3</math></group>x</function>
+           <p name="p"><evaluate function="$f" input="3"/>|<evaluate function="$g" input="3"/></p>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "6|18");
 }
 
 // A reference (`$a.b`) always has a path of at least one part as the

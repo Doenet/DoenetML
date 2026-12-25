@@ -5,7 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{SymKind, VecOp};
 
@@ -14,7 +14,7 @@ component! {
     /// fitting the points whose coordinates are numbers, as the current
     /// core fits it; with none, no line.
     tags: ["bestFitLine"],
-    flags: [copyable],
+    flags: [copyable, value_in_text],
     props {
         // Two points of the line, as a line's from its equation.
         x1: by_planner { rendered },
@@ -37,15 +37,18 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::LINE_LABEL_POSITIONS) { rendered },
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // It follows the data: never dragged, as the current core's.
-        draggable: computed(OpSpec::Copy, [(0.0)]) { boolean },
+        draggable: computed(OpSpec::Copy, [(0.0)]) { rendered, boolean },
         // Its equation `y = m x + k`, as the current core's, and its
         // variables.
         equation: by_planner { expr_of: equation },
         variables: by_planner,
+        // Its data points, as one math (CORE-REQUESTS row 229): a list made
+        // of it, or a reference drawn in a graph, has a point for each.
+        data: by_planner { derived, expr_when: data },
         // How its equation's numbers show (ADR 0058), and its equation as
         // text and as LaTeX, rounded as they ask, derived (ADR 0127), as
         // a line's.
@@ -81,7 +84,13 @@ component! {
     presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel }
     constrain_target { ports: [x1, y1, x2, y2], shape: Line }
     attributes {
-        data: Points,
+        data: LivePoints,
+        // The names of its equation's variables, as a line's.
+        variables: Text,
+        // The current core takes a line's here and follows neither: its
+        // data place it. Taken, and said to do nothing.
+        parallelTo: Written,
+        perpendicularTo: Written,
     }
     children: None,
     planner: Plan(plan),
@@ -92,11 +101,44 @@ component! {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let at = Props::PORTS;
     let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
-    let data = Attrs::of(ctx.record()).data;
+    let attrs = Attrs::of(ctx.record());
+    let (x, y) = super::line::variables(attrs.variables.as_deref());
+    for (name, written) in [
+        ("parallelTo", attrs.parallelTo),
+        ("perpendicularTo", attrs.perpendicularTo),
+    ] {
+        if written {
+            ctx.warn_at_attribute(
+                name,
+                "cells-attribute-ignored",
+                &format!(
+                    "the `{name}` attribute is ignored: a `<bestFitLine>` has the direction its `data` give it"
+                ),
+                &[],
+            );
+        }
+    }
+    let data = attrs.data;
     let n = data.len();
+    let reads_data = ctx.reads_prop("data");
+    let mut points = None;
+    // Which of them are a collect whose count a build decides.
+    let counted: Vec<bool> = data
+        .iter()
+        .map(|p| matches!(p, GivenPoint::Ref(r) if ctx.names_points_collect(*r)))
+        .collect();
     let [m, b, k] = if n == 0 {
         // No data: no line, as the current core's blank equation.
         [Wire::absent(), Wire::absent(), Wire::absent()]
+    } else if counted.contains(&true) {
+        let joined = joined_points(&mut wiring, &data, &counted)?;
+        points = Some(joined);
+        let head = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::FitPoints),
+            vec![joined],
+        ));
+        let made = wiring.outputs(head, 3);
+        [0, 1, 2].map(|k| Wire::computed(OpSpec::Copy, vec![made[k]]))
     } else if 2 * n > MAX_VEC_IN {
         let w = ctx.warn(
             "cells-best-fit-line-too-many-points",
@@ -118,16 +160,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             args,
         )
     };
+    let points = match points {
+        None if reads_data => Some(joined_points(&mut wiring, &data, &counted)?),
+        made => made,
+    };
     let [x1, y1, x2, y2] = ElemWiring::vector(
         [at.x1, at.y1, at.x2, at.y2],
         VecOp::LinePointsFromCoeffs,
         vec![at.coeffvar1, at.coeffvar2, at.coeff0],
     );
-    let (vx, vy) = (
-        wiring.hidden(ctx.symbol("x")),
-        wiring.hidden(ctx.symbol("y")),
-    );
-    // `y = m x + k`, as the current core writes the fit; blank with no
+    let (vx, vy) = (wiring.hidden(ctx.symbol(&x)), wiring.hidden(ctx.symbol(&y)));
+    // `y = m x + k` in its variables, as the current core writes the fit; blank with no
     // fit.
     let equation = Wire::computed(
         OpSpec::Sym(SymKind::SlopeIntercept),
@@ -150,8 +193,48 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         coeff0: k,
         equation,
         variables,
+        data: points.map_or_else(Wire::absent, Wire::own),
     });
     Ok(wiring)
+}
+
+/// The points of `data` as one list of math, a collect among it whose
+/// count a build decides (points an action adds), as `counted` tells,
+/// giving every point of the list its value is, however many.
+fn joined_points(wiring: &mut ElemWiring, data: &[GivenPoint], counted: &[bool]) -> Result<Port> {
+    /// The parts a join takes: a bit of `lists` each.
+    const MOST: usize = 64;
+    if data.len() > MOST {
+        return Err(Error::Unsupported(format!(
+            "the data of a best-fit line of more than {MOST} points, read or gathered as the document runs"
+        )));
+    }
+    let mut lists = 0;
+    let mut parts = Vec::with_capacity(data.len());
+    for (k, p) in data.iter().enumerate() {
+        parts.push(match p {
+            GivenPoint::Ref(r) if counted[k] => {
+                lists |= 1 << k;
+                wiring.hidden(Source::reference(*r))
+            }
+            p => {
+                let xy = wiring.hidden_point_of(p, attr::data, k).to_vec();
+                wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
+                    xy,
+                ))
+            }
+        });
+    }
+    Ok(wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::ListJoin {
+            n: byte(parts.len()),
+            lists,
+            kinds: 0,
+            writes: false,
+        }),
+        parts,
+    )))
 }
 
 #[cfg(all(test, feature = "testing"))]

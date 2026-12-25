@@ -81,7 +81,7 @@ component! {
     // Its style overrides (ADR 0084), over its style's.
     presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     attributes {
-        vertices: Points,
+        vertices: PlanarPoints,
         center: Point,
         numVertices: Scalar,
         numSides: Scalar,
@@ -165,7 +165,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         attr::verticesDraggable,
         at.draggable,
     );
-    let center = attrs.center.map(PointAttr::point).transpose()?;
+    let center = super::in_plane(ctx, "center", attrs.center)?;
     let vertices = attrs.vertices;
     // The circumradius from the first size given.
     let circumradius = |wiring: &mut ElemWiring| -> Port {
@@ -296,8 +296,9 @@ fn vertex(ctx: &mut ItemCtx<'_>) -> crate::components::prop::point::Planned {
     crate::components::prop::point::Planned {
         x,
         y,
-        // Drawn as the polygon's vertex, never as a point of its own.
-        hide: Wire::constant(1.0),
+        // Not hidden: a reference to it shows its coordinates. The polygon
+        // draws it as its vertex, none of its children.
+        hide: Wire::constant(0.0),
         // Unconstrained and draggable (ADR 0080, ADR 0070): the polygon's
         // flags gate a drag.
         constraintUsed: Wire::constant(0.0),

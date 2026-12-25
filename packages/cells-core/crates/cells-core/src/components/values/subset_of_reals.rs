@@ -4,6 +4,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::components::operators::over_math;
 use crate::error::{Error, Result};
 use crate::program::{Post, SymKind};
 use crate::sym::SubsetPart;
@@ -56,6 +57,9 @@ component! {
         // Whether its value is compared in any order, as a `<math>`'s: as
         // written, else not given (#2866).
         unordered: display,
+        // Its `assumptions` as written, else the blank; made only where
+        // read (ADR 0127).
+        assumptions: by_planner { derived, expr_of: assumptions },
         ..anchor
     }
     // How it is typeset, inline or display: its view's, as a `<math>`'s
@@ -65,6 +69,13 @@ component! {
         variable: Content,
         displayMode: Content,
         unordered: Flag(false),
+        // A `<math>`'s, read back: a subset is written merged into
+        // intervals and points whatever they say.
+        simplify: Text,
+        expand: On,
+        createVectors: On,
+        createIntervals: On,
+        assumptions: Math,
     }
     children: Math,
     planner: Plan(plan),
@@ -98,6 +109,7 @@ fn wiring_of(id: ExprId, variable: Source, inequalities: bool) -> ElemWiring {
         pointsClosed: part(SubsetPart::PointsClosed),
         intervals: part(SubsetPart::Intervals),
         isolatedPoints: part(SubsetPart::IsolatedPoints),
+        assumptions: Wire::absent(),
     });
     wiring
 }
@@ -150,7 +162,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             false
         }
     };
-    Ok(wiring_of(id, variable, inequalities))
+    let mut wiring = wiring_of(id, variable, inequalities);
+    crate::components::values::math::told_simplify(ctx, attrs.simplify.as_deref());
+    let assumptions = attrs.assumptions.as_deref();
+    let (_, prop) =
+        over_math::assuming(ctx, &mut wiring, assumptions, None, false, Wire::absent())?;
+    wiring.set_planned([(Props::PORTS.assumptions, prop)]);
+    Ok(wiring)
 }
 
 #[cfg(test)]

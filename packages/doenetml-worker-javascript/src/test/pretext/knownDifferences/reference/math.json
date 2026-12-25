@@ -17,10 +17,6 @@
     "reference/math.mdx#5c36d010c2": {
         "first": "<p>"
     },
-    "reference/math.mdx#600a8b9fce": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/math.mdx:894): xml: <vector> missing; xml: <label> extra; xml: <m> extra"
-    },
     "reference/math.mdx#66051ada6c": {
         "first": "<p>"
     },

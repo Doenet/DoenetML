@@ -101,7 +101,7 @@ fn an_element_planned_with_more_ports_than_it_holds_is_an_error() {
     one_error(
         &format!(r#"<number name="n">1</number><conditionalContent>{cases}</conditionalContent>"#),
         "cells-too-large",
-        "more than the 1024 one element holds",
+        "more than the 2048 one element holds",
     );
 }
 

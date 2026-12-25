@@ -30,7 +30,8 @@ impl Linking<'_, '_> {
                 .filter(|d| d.code == "doenet-e0100")
                 .filter_map(|d| d.node),
         );
-        let unread = unread_attributes(self.rd.dast, &skipped, &mut found);
+        let mut unread = unread_attributes(self.rd.dast, &skipped, &mut found);
+        unread.extend(self.digits_on_no_numbers(&skipped));
         if unread.is_empty() {
             return found;
         }
@@ -56,11 +57,20 @@ impl Linking<'_, '_> {
                 }
                 error => error,
             };
+            // Marked at the reference that names the module's own
+            // attribute, which the module is made without (NAMES-1.5).
+            if let Error::ModuleAttributeReadsItself { attr } = &error {
+                let d = self.rd.dast;
+                let at = d
+                    .attr_peek(node, attr)
+                    .and_then(|a| self.rd.single_macro(a))
+                    .unwrap_or(node);
+                found.push(Diagnostic::error(Some(at), &error));
+                continue;
+            }
             if matches!(
                 error,
-                Error::UnsupportedAttribute { .. }
-                    | Error::UndeclaredModuleAttribute { .. }
-                    | Error::ModuleAttributeReadsItself { .. }
+                Error::UnsupportedAttribute { .. } | Error::UndeclaredModuleAttribute { .. }
             ) {
                 found.push(Diagnostic::error(Some(node), &error));
                 continue;
@@ -77,6 +87,61 @@ impl Linking<'_, '_> {
                 .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
         }
         found
+    }
+
+    /// The attributes for how a number shows (`displayDigits`) written on a
+    /// `<list>` outside `skipped` that holds none, a list of texts, of
+    /// booleans, or of objects or content: a list of its type doesn't take
+    /// them (DIAGNOSTICS-2.8, #4532), though a list of numbers does.
+    fn digits_on_no_numbers(&self, skipped: &HashSet<NodeId>) -> Vec<(NodeId, Error)> {
+        const DIGITS: [&str; 6] = [
+            "displayDigits",
+            "displayDecimals",
+            "displaySmallAsZero",
+            "padZeros",
+            "avoidScientificNotation",
+            "displayBlanks",
+        ];
+        let d = self.rd.dast;
+        let mut out = Vec::new();
+        for ti in 0..self.tables.len() {
+            let tpl = self.rd.outlined(TemplateId::from_index(ti));
+            for el in &tpl.elems {
+                let ty = el.component_type;
+                // One with no `type` that holds a wrapper may hold numbers.
+                let wraps = el.children.iter().any(|c| {
+                    matches!(c, Child::Elem(k) if tpl.elems[k.index()]
+                        .component_type
+                        .structure_kind()
+                        .is_some())
+                });
+                let typed = el.node != NodeId::NONE && d.attr_peek(el.node, "type").is_some();
+                let no_numbers = ty.plays(Role::ItemList) && (typed || !wraps)
+                    || matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(x)
+                        if matches!(x.tag(), "text" | "boolean"));
+                if !no_numbers
+                    || el.node == NodeId::NONE
+                    || el.cloned
+                    || skipped.contains(&el.node)
+                    || !matches!(d.str(el.node), "list" | "textList" | "booleanList")
+                {
+                    continue;
+                }
+                for a in d.attrs(el.node) {
+                    let attr = d.attr_name(a);
+                    if DIGITS.iter().any(|x| crate::dast::same_attr(x, attr)) {
+                        out.push((
+                            el.node,
+                            Error::UnsupportedAttribute {
+                                tag: "list".into(),
+                                attr: attr.to_string(),
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The error of attribute `attr`, which nothing read, on the `<module>`
@@ -148,8 +213,7 @@ fn unread_attributes(
     boxed: &HashSet<NodeId>,
     renamed: &mut Vec<Diagnostic>,
 ) -> Vec<(NodeId, Error)> {
-    let presentation = |tag: &str, name: &str| {
-        let ty = ComponentType::from_tag(tag);
+    let presentation = |ty: Option<ComponentType>, name: &str| {
         let of_type = ty.map_or(&[][..], |k| k.def().presentation);
         let of_anchor = match ty.and_then(|k| k.anchor_props()) {
             Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
@@ -197,9 +261,10 @@ fn unread_attributes(
             if tag.starts_with('_') {
                 continue;
             }
+            let ty = ComponentType::from_tag(tag);
             // A layout attribute is read as written: a reference in it
             // would do nothing (ADR 0089).
-            let layout = ComponentType::from_tag(tag).and_then(|ty| {
+            let layout = ty.and_then(|ty| {
                 dast.attrs(n).find(|&a| {
                     crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
                         && dast
@@ -211,7 +276,7 @@ fn unread_attributes(
             // An attribute outlining reads as written, before references
             // are (a select's `type`, a choice input's `inline`): a
             // reference in it is an error at it (ATTRIBUTES-1.2).
-            let early = ComponentType::from_tag(tag).and_then(|ty| {
+            let early = ty.and_then(|ty| {
                 dast.attrs(n).find(|&a| {
                     read_as_written(ty, dast.attr_name(a))
                         && dast
@@ -244,11 +309,10 @@ fn unread_attributes(
             // can't take: an error at it, and the style keeps its own
             // (DIAGNOSTICS-2.8, #3072).
             // A `<styleDefinition>`'s are checked where styles are settled.
-            let defines_style =
-                ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.style_definition);
+            let defines_style = ty.is_some_and(|ty| ty.def().flags.style_definition);
             for a in dast
                 .attrs(n)
-                .filter(|&a| !defines_style && presentation(tag, dast.attr_name(a)))
+                .filter(|&a| !defines_style && presentation(ty, dast.attr_name(a)))
             {
                 if let Some(error) = crate::style::override_error(dast, a) {
                     renamed.push(Diagnostic::error(Some(n), &error));
@@ -260,6 +324,11 @@ fn unread_attributes(
             for a in dast.attrs(n).filter(|&a| {
                 !dast.attr_read(a) && crate::dast::same_attr("isResponse", dast.attr_name(a))
             }) {
+                // On a copy of a module that declares the name, the warning
+                // at the declaration says it (`doenet-w0075`).
+                if tag == "module" && crate::compile::stages::lint::declares_is_response(dast) {
+                    continue;
+                }
                 renamed.push(Diagnostic {
                     attribute: Some(dast.attr_name(a).to_string()),
                     ..Diagnostic::warning(
@@ -276,12 +345,12 @@ fn unread_attributes(
                 !dast.attr_read(a)
                     && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
-                    && !presentation(tag, name)
+                    && !presentation(ty, name)
                     && !old_beside_new(dast, n, name)
                     // The digits its credit shows: read where a reference
                     // reads the credit (`credit_digits`).
                     && !(crate::dast::same_attr("displayDigitsForCreditAchieved", name)
-                        && ComponentType::from_tag(tag).is_some_and(|ty| {
+                        && ty.is_some_and(|ty| {
                             ty.prop_index("displayDigitsForCreditAchieved").is_some()
                         }))
             }) {
@@ -295,7 +364,7 @@ fn unread_attributes(
             }
             // Content that is another document's source (a code editor's,
             // ADR 0118) is not this document's to check.
-            if ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.source_content) {
+            if ty.is_some_and(|ty| ty.def().flags.source_content) {
                 continue;
             }
         }

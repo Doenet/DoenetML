@@ -93,12 +93,13 @@ expect:
         - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
 expectedFailures:
     cells:
-        ref: "#4402"
-        reason: "no diagnostic for the first, and a warning for the second"
+        ref: "#4797"
+        reason: "the errors are at the attribute, as LISTS-1.7 puts them, not at the circle"
         fails:
             - 'after the load: no error at "<circle center=\"1,2\"/>"'
             - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle center=\"&lt;1,2&gt;\"/>"'
+            - 'after the load: unexpected error doenet-e0098 at "center=\"1,2\""'
+            - 'after the load: unexpected error doenet-e0098 at "center=\"&lt;1,2&gt;\""'
 ```
 
 ### circle.through: points written as `through` the circle passes through
@@ -518,14 +519,6 @@ expectedFailures:
         reason: "the symbol is padded to the point (A, ＿)"
         fails:
             - "after the load: $c.center is"
-    cells:
-        ref: "#4070, #3441"
-        reason: "the center is NaN, and a center or a through point that isn't a point is a warning at the whole tag"
-        fails:
-            - "after the load: $c.center is"
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"c\"'
-            - 'after the load: unexpected warning cells-point-not-numerical at "<circle name=\"d\"'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle name=\"d\"'
 ```
 
 ```yaml case

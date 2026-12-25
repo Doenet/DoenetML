@@ -14,6 +14,13 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_rows(&mut self) {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
+            // An extend of an entry of a list hides by it.
+            if let Some(p) = (self.c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
+                && !self.c.plans.refs[p.index()].entries.is_empty()
+                && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
+            {
+                self.view_reads_hides(list);
+            }
             if self.component_type(Comp::Elem(t, e)).entry_row().is_none()
                 || (self.component_type(Comp::Elem(t, e)).holds_list_points()
                     && self.c.plans.templates[t.index()]
@@ -29,16 +36,39 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
-                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) => None,
+                    EntryOf::StyleOf(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             let styles: Vec<(u32, RefId)> = entries
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_) | EntryOf::HiddenWith(_) => None,
+                    EntryOf::Elem(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
+            let hiders: Vec<RefId> = entries
+                .iter()
+                .filter_map(|&(_, x)| match x {
+                    EntryOf::HiddenWith(p) => Some(p),
+                    EntryOf::Elem(_)
+                    | EntryOf::StyleOf(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
+                })
+                .collect();
+            for (i, &p) in hiders.iter().enumerate() {
+                if (i == 0 || hiders[i - 1] != p)
+                    && let (At::Comp(of), None, _) = self.resolve(p, t)
+                {
+                    self.view_reads_hides(of);
+                }
+            }
             let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
             // A row a reference gives takes the style of what it names
             // (`EntryOf::StyleOf`), as the build gives it.
@@ -59,6 +89,80 @@ impl<'c> Stamp<'c> {
                 }
             }
             self.elem_children.insert((t, e), kids);
+        }
+    }
+
+    /// The view reads the hides of list `c`'s entries where they show
+    /// elsewhere (`hidden_with`, `entry_of`): a capped list's hide
+    /// sequence and own-hide sequence, as the build keeps them live.
+    pub(super) fn view_reads_hides(&mut self, c: Comp) {
+        let (shape, n) = (self.shape(c), self.n_public(c));
+        for pi in shape.hide_slots(n).chain(shape.own_hide_slots(n)) {
+            let s = self.slot(c, pi);
+            self.g.view_reads.push(s);
+        }
+    }
+
+    /// The view reads the style overrides written as a reference
+    /// (`lineWidth="$w"`, `Document::selected_style`), of an element that
+    /// is not drawn too: a copy that is takes its source's.
+    pub(super) fn view_reads_style_overrides(&mut self) {
+        let plans = self.c.plans;
+        if plans.style_overrides.is_empty() {
+            return;
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let node = plans.templates[t.index()].row(e).node;
+            for k in 0..crate::style::OVERRIDES.len() as u8 {
+                if let Some(&port) = plans.style_overrides.get(&(node, k)) {
+                    let read = self.g.port(t, e, port.index());
+                    self.g.view_reads.push(read);
+                }
+            }
+        }
+    }
+
+    /// The view reads the hides of what gives a list of values its entries
+    /// (`EntryOf`): the component named or written there, what it holds and
+    /// extends, and the repeat or select it is an item of, as the build
+    /// keeps them live (`Components::givers`).
+    pub(super) fn view_reads_givers(&mut self) {
+        let mut givers = std::mem::take(&mut self.picked);
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let plans = self.c.plans;
+            for &(_, x) in &plans.templates[t.index()].plan(e).entry_elems {
+                let (EntryOf::HiddenWith(p) | EntryOf::Piece(p) | EntryOf::Operand(p)) = x else {
+                    continue;
+                };
+                match self.resolve(p, t).0 {
+                    At::Comp(of) => givers.push(of),
+                    At::Iter(of) => {
+                        givers.extend(self.root_children(of));
+                        let around = plans.templates[of.index()].parent;
+                        givers.extend(around.map(|(t, e)| Comp::Elem(t, e)));
+                    }
+                    At::Missing | At::Chosen { .. } => {}
+                }
+            }
+        }
+        let mut seen = HashSet::default();
+        while let Some(c) = givers.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
+            if let Some(pi) = self.component_type(c).prop_index("hide") {
+                let hide = self.slot(c, pi);
+                // A constant one is read from what is written.
+                if !matches!(self.g.defs[hide.index()], Def::Const(_)) {
+                    self.g.view_reads.push(hide);
+                }
+            }
+            givers.extend(self.children(c));
+            if let Comp::Elem(t, e) = c {
+                givers.extend(self.extends.get(&(t, e)).copied());
+            }
         }
     }
 
@@ -120,6 +224,7 @@ impl<'c> Stamp<'c> {
                 };
                 self.set(s, def);
             }
+            self.row_of.insert(Comp::Made(m), (c, k));
             kids.push(Comp::Made(m));
         }
         kids

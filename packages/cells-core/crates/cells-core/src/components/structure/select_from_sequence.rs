@@ -108,7 +108,7 @@ const DRAW_ON: DrawOn = DrawOn {
 fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
     let literal = |source: &Option<Source>| match source {
         None => Some(None),
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) => Some(Some(*v)),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(Some(*v)),
         Some(_) => None,
     };
     // With no `from`, literal `to` and `step` count the run down from
@@ -179,15 +179,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // `excludeCombinations` and on letters or math (ADR 0079).
     let mut coprime = attrs.coprime;
     if coprime && kind != SeqKind::Number {
-        ctx.warn(
+        ctx.warn_at_attribute(
+            "coprime",
             "doenet-w0051",
             "coprime ignored since not selecting numbers",
+            &[],
         );
         coprime = false;
     } else if coprime && has_combos {
-        ctx.warn(
+        ctx.warn_at_attribute(
+            "coprime",
             "doenet-w0052",
             "coprime ignored since excludeCombinations specified",
+            &[],
         );
         coprime = false;
     }
@@ -397,7 +401,7 @@ fn plan_typed(
     };
     let length = match &attrs.length {
         None => None,
-        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) => Some(*v),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Some(*v),
         Some(_) => {
             return Err(Error::Unsupported(format!(
                 "<{tag} type=\"{written}\"> whose `length` is no number"
@@ -594,7 +598,7 @@ fn one_pick(
     // A literal parameter is a constant: never state, as no request
     // passes a pick.
     let param = |source: Source| match source {
-        Source::Leaf(Leaf::Given(v)) => Source::constant(v),
+        Source::Leaf(Leaf::Given(v, _)) => Source::constant(v),
         source => source,
     };
     let mut wiring = ElemWiring::with_list(ctx.component_type(), 1);

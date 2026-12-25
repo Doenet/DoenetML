@@ -3,3 +3,4 @@ a subscripted variable: cells 6 · essential 0 · constant 6 · instrs 0 · comp
 the range it searches: cells 6 · essential 0 · constant 6 · instrs 0 · components 4
 no equation has no solutions: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 an index on a solver: cells 15 · essential 0 · constant 15 · instrs 0 · components 4
+its variable as a list: cells 14 · essential 0 · constant 14 · instrs 0 · components 4

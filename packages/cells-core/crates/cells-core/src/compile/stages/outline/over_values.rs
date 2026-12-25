@@ -9,6 +9,29 @@
 use super::Outlining;
 use crate::compile::*;
 
+/// The type a list of type `ty` written as a whole has: a list of texts or
+/// booleans holds what is written, a text (#4107), any other a math value.
+/// None for a type no list written whole has.
+fn whole_type(ty: ComponentType) -> Option<ComponentType> {
+    if ty == Role::TextValues.ty() || ty == Role::WrittenTexts.ty() {
+        Some(Role::WrittenTexts.ty())
+    } else if ty == Role::BooleanValues.ty() || ty == Role::WrittenBooleans.ty() {
+        Some(Role::WrittenBooleans.ty())
+    } else {
+        ty.over_value()
+    }
+}
+
+/// Whether a list of type `over` can be over the value a list of type
+/// `held` is over: both over a math, both over a text of one kind, one of
+/// maths over a text (the expressions its items write), or one of texts
+/// over a math (REFERENCES-2.2).
+fn same_whole(held: ComponentType, over: ComponentType) -> bool {
+    use crate::components::values::over_value::is_over_value;
+    let text = Role::WrittenTexts.ty();
+    held == over || (is_over_value(held) || held == text) && (is_over_value(over) || over == text)
+}
+
 /// Outlining, a list over a math value: reads the name table and the type
 /// of what the one reference names, and writes the element's type and its
 /// body.
@@ -16,10 +39,11 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t`, of a type with an
     /// [`over_value`](ComponentType::over_value) type, reads as one
     /// reference alone: an `extend` and no children, or no `extend` and one
-    /// reference among its children, and no attribute but `name` beside.
+    /// reference or element among its children, and no attribute beside that
+    /// a list over a value does not read.
     /// Such an element is settled once names resolve.
     pub(super) fn may_be_over_value(&self, el: NodeId, component_type: ComponentType) -> bool {
-        if component_type.over_value().is_none() {
+        if whole_type(component_type).is_none() {
             return false;
         }
         let d = self.dast;
@@ -28,8 +52,10 @@ impl Outlining<'_> {
             match d.attr_name(a) {
                 // A `<list>`'s `type` says what it settled as; a list over
                 // a value reads `maxNumber` too (ACTIONS-1.4), and passes
-                // its `styleNumber` to its items (CORE-REQUESTS row 192).
-                "name" | "type" | "maxNumber" | "styleNumber" => {}
+                // its `styleNumber` to its items (CORE-REQUESTS row 192), as
+                // its display settings (LISTS-1.5).
+                "name" | "type" | "maxNumber" | "styleNumber" | "hide" | "asList" => {}
+                n if crate::document::DISPLAY_SETTINGS.contains(&n) => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }
@@ -37,7 +63,9 @@ impl Outlining<'_> {
         let mut macros = 0;
         for &n in d.children(el) {
             match d.kind(n) {
-                NodeKind::Macro => macros += 1,
+                // One list or select written in it is read as a reference
+                // to it is.
+                NodeKind::Macro | NodeKind::Element => macros += 1,
                 NodeKind::Text if d.str(n).trim().is_empty() => {}
                 _ => return false,
             }
@@ -54,13 +82,24 @@ impl Outlining<'_> {
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
         settled.extend(self.settle_spatial_point_lists(&settled));
-        for (t, e) in std::mem::take(&mut self.over_values) {
-            if self.settle_over_value(t, e) {
-                settled.insert((t, e));
+        // One may extend another written after it, so until none settles.
+        let mut left = std::mem::take(&mut self.over_values);
+        loop {
+            let before = left.len();
+            left.retain(|&(t, e)| {
+                let made = self.settle_over_value(t, e);
+                if made {
+                    settled.insert((t, e));
+                }
+                !made
+            });
+            if left.is_empty() || left.len() == before {
+                break;
             }
         }
         if !settled.is_empty() {
             self.retype_extended_props();
+            self.restep_extended_entries();
         }
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
@@ -213,11 +252,67 @@ impl Outlining<'_> {
         }
     }
 
+    /// An extend of an entry, planned before the lists were settled, steps
+    /// to one of its list's points (`<point extend="$l[2]"/>`): in a list
+    /// settled over a value since, whose entries are a repeat's iterations,
+    /// to that iteration's item, as a reference planned now steps. The
+    /// template graph makes one iteration for them all, so a step to a
+    /// second point there would find none.
+    fn restep_extended_entries(&mut self) {
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let Some(p) = self.outlined(t).elems[e.index()].extend else {
+                    continue;
+                };
+                let plan = &self.ar.refs[p.index()];
+                let listed = |s: &Step| matches!(s, Step::Item(Collection::ListPoints, _));
+                if !plan.steps.iter().any(listed) {
+                    continue;
+                }
+                let mut cur = Some(self.rd().template_up(t, plan.hops));
+                let mut at: Option<ElemId> = None;
+                let mut steps = Vec::with_capacity(plan.steps.len() + 1);
+                for step in &plan.steps {
+                    let body = cur
+                        .zip(at)
+                        .map(|(c, x)| &self.outlined(c).elems[x.index()].body);
+                    match (step, body) {
+                        (Step::Elem(x), _) => {
+                            at = Some(*x);
+                            steps.push(step.clone());
+                        }
+                        (Step::Iter(_), Some(&Body::Repeat { template })) => {
+                            (cur, at) = (Some(template), None);
+                            steps.push(step.clone());
+                        }
+                        (
+                            Step::Item(Collection::ListPoints, ip),
+                            Some(&Body::Repeat { template }),
+                        ) => {
+                            let item = ElemId::from_index(0);
+                            (cur, at) = (Some(template), Some(item));
+                            steps.extend([Step::Iter(ip.clone()), Step::Elem(item)]);
+                        }
+                        // Any other step ends what is followed here.
+                        _ => {
+                            (cur, at) = (None, None);
+                            steps.push(step.clone());
+                        }
+                    }
+                }
+                self.ar.refs[p.index()].steps = steps;
+            }
+        }
+    }
+
     /// Each list of points of its own literal pieces with a piece of other
     /// than two entries (`<list type="point">(1,2,3) (4,5,6)</list>`,
     /// #2989, ADR 0137 amended): a list over a value of its own, so each
     /// entry keeps its own dimension, which a list of points of two cells
-    /// each could not. Returns the lists made so.
+    /// each could not. So is one of such pieces and references to points or
+    /// vectors, one of either of another dimension or of as many as a value
+    /// gives (`$P (1,2)`). Returns the lists made so.
     fn settle_spatial_point_lists(
         &mut self,
         made: &HashSet<(TemplateId, ElemId)>,
@@ -244,28 +339,176 @@ impl Outlining<'_> {
                     continue;
                 }
                 let kids = d.children(el.node);
-                if kids.is_empty() || !kids.iter().all(|&n| d.kind(n) == NodeKind::Text) {
+                if kids.is_empty()
+                    || !kids
+                        .iter()
+                        .all(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                {
                     continue;
                 }
-                let text: String = kids.iter().map(|&n| d.str(n)).collect();
+                // A reference as a blank name: one alone is a piece of its
+                // own, and one inside brackets an entry of that piece.
+                const REF: &str = "\u{ff3f}";
+                let text: String = kids
+                    .iter()
+                    .map(|&n| match d.kind(n) {
+                        NodeKind::Text => d.str(n),
+                        _ => REF,
+                    })
+                    .collect();
                 // An array or a set (`[5,6]`) is no coordinates, which the
                 // list's own planner reports, and an angle-bracket tuple
                 // (`⟨3,4⟩`) it reads itself: such a list is left to it.
-                let spatial = !text.contains(['[', ']', '{', '}', '⟨', '⟩'])
-                    && crate::components::values::list::split_pieces(&text)
-                        .iter()
-                        .any(|piece| crate::compile::tuple_dims(piece) != Some(2));
-                if spatial {
-                    lists.push((t, x, over));
+                if text.contains(['[', ']', '{', '}', '⟨', '⟩']) {
+                    continue;
+                }
+                let pieces = crate::components::values::list::split_pieces(&text);
+                let written = |piece: &str| crate::compile::tuple_dims(piece) != Some(2);
+                let alone = pieces.iter().filter(|p| p.trim() == REF).count();
+                let refs: Vec<NodeId> = kids
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .collect();
+                // Each reference a piece of its own.
+                if alone != refs.len() {
+                    continue;
+                }
+                let spatial = pieces.iter().any(|p| p.trim() != REF && written(p));
+                if spatial || !refs.is_empty() {
+                    lists.push((t, x, over, el.name_scope, refs, spatial));
                 }
             }
         }
         let mut out = HashSet::default();
-        for (t, x, over) in lists {
-            self.make_over_value(t, x, over);
-            out.insert((t, x));
+        // One made so may be read by another, written before it.
+        loop {
+            let mut left = Vec::new();
+            let before = out.len();
+            for (t, x, over, scope, refs, spatial) in lists {
+                // Each reference a point or a vector.
+                let dims: Option<Vec<bool>> = refs
+                    .iter()
+                    .map(|&m| self.other_dims(t, scope, m, 0))
+                    .collect();
+                if dims.is_some_and(|dims| spatial || dims.contains(&true)) {
+                    self.make_over_value(t, x, over);
+                    out.insert((t, x));
+                } else {
+                    left.push((t, x, over, scope, refs, spatial));
+                }
+            }
+            lists = left;
+            if out.len() == before {
+                return out;
+            }
         }
-        out
+    }
+
+    /// Whether reference `m`, written in `scope` of template `t`, names a
+    /// point or a vector of other than two coordinates, as far as its
+    /// DoenetML tells: one written so, one whose coordinates are one
+    /// reference to such a point, or to a math, which holds as many as its
+    /// value has. None where it names neither (#2989). `depth` is how many
+    /// references led here, which a cycle would not end.
+    fn other_dims(&mut self, t: TemplateId, scope: ElemId, m: NodeId, depth: u8) -> Option<bool> {
+        let rd = Reader::new(self.dast, &self.settled);
+        let p = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+        self.other_dims_of(t, p, depth)
+    }
+
+    /// [`other_dims`](Self::other_dims) of the reference planned as `p`.
+    fn other_dims_of(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
+        use crate::components::TextKind;
+        const DEEPEST: u8 = 32;
+        if depth > DEEPEST {
+            return None;
+        }
+        let plan = self.ar.refs[p.index()].clone();
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        // An entry of a list over a value: as many as its value has.
+        if let [Step::Elem(list), Step::Iter(_)]
+        | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]
+        | [Step::Elem(list), Step::Item(Collection::ListPoints, _)] = plan.steps[..]
+        {
+            let list = &self.outlined(self.rd().template_up(t, plan.hops)).elems[list.index()];
+            let over = crate::components::values::over_value::is_over_value(list.component_type);
+            // Of another repeat, its body's one component, known no further.
+            return (plan.prop.is_none() && (over || list.component_type.lists_points()))
+                .then_some(over);
+        }
+        let (rt, e) = self.rd().static_target(&self.ar, t, p)?;
+        let el = &self.outlined(rt).elems[e.index()];
+        let (node, scope, extend, ty) = (el.node, el.name_scope, el.extend, el.component_type);
+        if !matches!(ty.text_kind(), Some(TextKind::Coords(..)))
+            || self.tables[rt.index()].is_box(e)
+        {
+            return None;
+        }
+        if plan
+            .prop
+            .is_some_and(|rp| matches!(rp.sel, PropSel::Parts { list: true, .. }))
+            || plan
+                .prop
+                .is_some_and(|rp| rp.sel.parts().len() != crate::limits::MAX_POINT_DIMS)
+        {
+            return None;
+        }
+        if node == NodeId::NONE {
+            return Some(false);
+        }
+        let d = self.dast;
+        if d.attr_peek(node, "z").is_some() {
+            return Some(true);
+        }
+        if let Some(n) = self.rd().written_dims(rt, e) {
+            return Some(n != 2);
+        }
+        let given = ["coords", "displacement", "head", "tail"]
+            .iter()
+            .find_map(|a| d.attr_peek(node, a));
+        // What gives its coordinates: an attribute, else its content.
+        let m = match given {
+            Some(a) => self.rd().single_macro(a),
+            None => self.one_reference_content(node),
+        };
+        let Some(m) = m else {
+            return match extend {
+                Some(q) if given.is_none() => self.other_dims_of(rt, q, depth + 1),
+                _ => Some(false),
+            };
+        };
+        let rd = Reader::new(self.dast, &self.settled);
+        let Ok(q) = rd.plan_ref_naming(&mut self.ar, rt, scope, m) else {
+            return Some(false);
+        };
+        if let Some(dims) = self.other_dims_of(rt, q, depth + 1) {
+            return Some(dims);
+        }
+        // A math of one literal tuple of two has two; any other may have as
+        // many as its value.
+        let math = self.rd().ref_value_kind(&self.ar, rt, q)
+            == Some(crate::compile::read::ValueKind::Math);
+        let two = self
+            .rd()
+            .static_target(&self.ar, rt, q)
+            .is_some_and(|(mt, me)| {
+                let node = self.outlined(mt).elems[me.index()].node;
+                node != NodeId::NONE
+                    && !d.children(node).is_empty()
+                    && d.children(node)
+                        .iter()
+                        .all(|&n| d.kind(n) == NodeKind::Text)
+                    && crate::compile::tuple_dims(
+                        &d.children(node)
+                            .iter()
+                            .map(|&n| d.str(n))
+                            .collect::<String>(),
+                    ) == Some(2)
+            });
+        Some(math && !two)
     }
 
     /// Each list of its own literal pieces that an element writes as a
@@ -314,77 +557,75 @@ impl Outlining<'_> {
             if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
                 continue;
             }
-            let Some(&Step::Elem(x)) = plan.steps.last() else {
+            // By a path of names, or the one pick of a select.
+            let path = match &plan.steps[..] {
+                [
+                    path @ ..,
+                    Step::Item(crate::components::Collection::Picks, _),
+                ] => path,
+                path => path,
+            };
+            let Some(&Step::Elem(x)) = path.last() else {
                 continue;
             };
-            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            if !path.iter().all(|s| matches!(s, Step::Elem(_))) {
                 continue;
             }
             // A bare extend of a list passes the write to the list it
             // extends (#4106): that list is the one written, and the
             // extend is settled over the same value.
             // A wrapper of one written is its component (LISTS-2.4).
-            let mut x = x;
-            while let Some(k) = self
-                .rd()
-                .one_held(t, x)
-                .or_else(|| self.one_list_held(t, x))
-            {
-                x = k;
+            let mut lists = Vec::new();
+            self.lists_written(t, x, 0, &mut lists);
+            for (t, x) in lists {
+                if made.contains(&(t, x)) {
+                    continue;
+                }
+                let el = &self.outlined(t).elems[x.index()];
+                let Some(over) = whole_type(el.component_type) else {
+                    continue;
+                };
+                let Some(copied) = self.whole_pieces(t, x) else {
+                    continue;
+                };
+                if let Some(node) = copied {
+                    self.outlined_mut(t).elems[x.index()].extend = None;
+                    self.settled.copied_lists.insert((t, x), node);
+                }
+                self.make_over_value(t, x, over);
+                made.insert((t, x));
             }
-            let x = self.bare_list_extend_source(t, x).unwrap_or(x);
-            if made.contains(&(t, x)) {
-                continue;
-            }
-            let el = &self.outlined(t).elems[x.index()];
-            // A list of texts or booleans written whole holds what is
-            // written, a text (#4107).
-            let written_over = if el.component_type == Role::TextValues.ty() {
-                Some(Role::WrittenTexts.ty())
-            } else if el.component_type == Role::BooleanValues.ty() {
-                Some(Role::WrittenBooleans.ty())
-            } else {
-                None
-            };
-            let Some(over) = el.component_type.over_value().or(written_over) else {
-                continue;
-            };
-            // Its own pieces alone: text, no reference, element or extend,
-            // and no attribute a list over a value does not read
-            // (`maxNumber`, a display setting), so it keeps those.
-            let own = el.extend.is_none()
-                && el.node != NodeId::NONE
-                && d.children(el.node)
-                    .iter()
-                    .all(|&n| d.kind(n) == NodeKind::Text)
-                && d.attrs(el.node)
-                    .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
-            // A bare copy of such a list has one of its own, of the same
-            // pieces (#4106): its extend dropped, the list it copies kept.
-            let copied = if own {
-                None
-            } else {
-                self.copied_own_pieces(t, x)
-            };
-            if !(own || copied.is_some()) || self.tables[t.index()].is_box(x) {
-                continue;
-            }
-            if let Some(node) = copied {
-                self.outlined_mut(t).elems[x.index()].extend = None;
-                self.settled.copied_lists.insert((t, x), node);
-            }
-            self.make_over_value(t, x, over);
-            made.insert((t, x));
         }
         made
     }
 
-    /// The list element `x` of template `t` passes a write to, through
-    /// bare extends (an `extend` in this template, no children, and no
-    /// attribute but `name` and `type`) and lists that are one list again
-    /// (`<list name="l3">$l</list>`: its content one reference to a list,
-    /// and no attribute but `name` and `type`), when `x` is one; None
-    /// otherwise.
+    /// Whether list `x` of template `t` can be one over a value of its own:
+    /// Some(None) for one of its own pieces, Some of the list whose pieces
+    /// it takes for a bare copy of one; None for any other.
+    fn whole_pieces(&self, t: TemplateId, x: ElemId) -> Option<Option<NodeId>> {
+        if self.tables[t.index()].is_box(x) {
+            return None;
+        }
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        // Its own pieces alone: text, no reference, element or extend, and
+        // no attribute a list over a value does not read (`maxNumber`, a
+        // display setting), so it keeps those.
+        let own = el.extend.is_none()
+            && el.node != NodeId::NONE
+            && d.children(el.node)
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text)
+            && d.attrs(el.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
+        // A bare copy of such a list has one of its own, of the same pieces
+        // (#4106): its extend dropped, the list it copies kept.
+        match own {
+            true => Some(None),
+            false => self.copied_own_pieces(t, x).map(Some),
+        }
+    }
+
     /// The one list a value list `x` of template `t` holds and nothing
     /// else, a name and a type aside (`<list><list>1 2</list></list>`): the
     /// list it stands for where it is written whole (#4106).
@@ -451,6 +692,12 @@ impl Outlining<'_> {
         own.then_some(s.node)
     }
 
+    /// The list element `x` of template `t` passes a write to, through
+    /// bare extends (an `extend` in this template, no children, and no
+    /// attribute but `name` and `type`) and lists that are one list again
+    /// (`<list name="l3">$l</list>`: its content one reference to a list,
+    /// and no attribute but `name` and `type`), when `x` is one; None
+    /// otherwise.
     fn bare_list_extend_source(&mut self, t: TemplateId, x: ElemId) -> Option<ElemId> {
         let d = self.dast;
         let mut at = x;
@@ -458,7 +705,7 @@ impl Outlining<'_> {
         for _ in 0..16 {
             let el = &self.outlined(t).elems[at.index()];
             if el.node == NodeId::NONE
-                || el.component_type.over_value().is_none()
+                || whole_type(el.component_type).is_none()
                 || !d.attrs(el.node).all(|a| {
                     let n = d.attr_name(a);
                     matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
@@ -497,11 +744,7 @@ impl Outlining<'_> {
             if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
             }
-            if self.outlined(t).elems[src.index()]
-                .component_type
-                .over_value()
-                .is_none()
-            {
+            if whole_type(self.outlined(t).elems[src.index()].component_type).is_none() {
                 break;
             }
             at = src;
@@ -512,7 +755,7 @@ impl Outlining<'_> {
 
     /// The one reference that is all of `node`'s content, with nothing but
     /// blank text beside it; None otherwise.
-    fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
+    pub(super) fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
         let d = self.dast;
         let mut one = None;
         for &n in d.children(node) {
@@ -550,9 +793,12 @@ impl Outlining<'_> {
         }
         let el = &self.outlined(t).elems[e.index()];
         let (node, name_scope, ty) = (el.node, el.name_scope, el.component_type);
-        let Some(over) = ty.over_value() else {
+        let Some(over) = whole_type(ty) else {
             return false;
         };
+        // One of texts or booleans is over the text another holds, not over
+        // a math.
+        let of_text = ty.over_value().is_none();
         // Its one reference: its `extend`, else its child.
         let d = self.dast;
         let m = match d.attr_peek(node, "extend") {
@@ -564,7 +810,7 @@ impl Outlining<'_> {
                 .find(|&n| d.kind(n) == NodeKind::Macro),
         };
         let Some(m) = m else {
-            return false;
+            return self.settle_over_held(t, e, over);
         };
         let rd = Reader::new(self.dast, &self.settled);
         let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
@@ -572,7 +818,8 @@ impl Outlining<'_> {
         };
         // One entry of a point list (`$l.points[$n]`): a list of it, or
         // of none, by the index (ADR 0074).
-        if let Some(entry) = ty.over_entry()
+        if !of_text
+            && let Some(entry) = ty.over_entry()
             && d.attr_peek(node, "extend").is_some()
             && self.names_point_entry(p)
         {
@@ -586,17 +833,12 @@ impl Outlining<'_> {
         // that is that list again, its content one reference to it.
         let one_list =
             d.attr_peek(node, "extend").is_some() || self.one_reference_content(node) == Some(m);
-        let extends_over_value = one_list && {
-            let plan = &self.ar.refs[p.index()];
-            matches!(plan.steps[..], [Step::Elem(x)]
-            if plan.hops == 0
-                && plan.prop.is_none()
-                && plan.entries.is_empty()
-                && crate::components::values::over_value::is_over_value(
-                    self.outlined(t).elems[x.index()].component_type,
-                ))
-        };
-        if !extends_over_value && !self.names_math_value(t, p) {
+        let extends_over_value = one_list
+            && self.one_named(p).is_some_and(|x| {
+                self.whole_named(t, x)
+                    .is_some_and(|source| same_whole(source, over))
+            });
+        if !extends_over_value && (of_text || !self.names_math_value(t, p)) {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
@@ -605,6 +847,482 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = None;
         self.make_over_value(t, e, over);
         true
+    }
+
+    /// Settle element `e` of template `t`, whose content is one element
+    /// written in it (`<list><list>1 2</list></list>`, `<list><select>…`),
+    /// over the value of the list that element is, where that list is over
+    /// one: the outer list is that list (LISTS-2.4, #4106, #4531), its count
+    /// included.
+    fn settle_over_held(&mut self, t: TemplateId, e: ElemId, over: ComponentType) -> bool {
+        let Some(k) = self.only_element(t, e) else {
+            return false;
+        };
+        if !self
+            .whole_named(t, k)
+            .is_some_and(|ty| same_whole(ty, over))
+        {
+            return false;
+        }
+        let p = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled("(the list written in it)".into()),
+        ));
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.make_over_value(t, e, over);
+        true
+    }
+
+    /// The one element that is all of element `e`'s content but blank text.
+    fn only_element(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        let mut one = None;
+        for child in &self.outlined(t).elems[e.index()].children {
+            match child {
+                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
+                Child::Elem(k) if one.is_none() => one = Some(*k),
+                _ => return None,
+            }
+        }
+        one
+    }
+
+    /// The element of this template reference `p` names whole: by a path
+    /// of names in it, or as the one pick of the select that is there.
+    fn one_named(&self, p: RefId) -> Option<ElemId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        match plan.steps[..] {
+            [Step::Elem(x)] => Some(x),
+            [
+                Step::Elem(x),
+                Step::Item(crate::components::Collection::Picks, _),
+            ] => Some(x),
+            _ => None,
+        }
+    }
+
+    /// The options of element `x`, a `<select>` that picks one by its tag
+    /// (CHOICES-1.8), as their templates; None for any other.
+    fn options_of_one_pick(&self, t: TemplateId, x: ElemId) -> Option<Vec<TemplateId>> {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        (!def.reactive && def.num_to_select == Some(1)).then(|| def.branches.clone())
+    }
+
+    /// Whether every reference to select `x` of template `t`, to one of
+    /// `lists` its options hold, or to a list that is one of these is where
+    /// a list written whole reads right: such a list's count is a cell, so
+    /// an operator that orders or pairs entries (`<indexOf>`, `<shuffle>`),
+    /// a computed index or a write of one entry would lose what a list of
+    /// written entries gives there (#4531). By name: a reference to
+    /// another component of the same name counts too.
+    fn read_as_lists_written_whole(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        lists: &[(TemplateId, ElemId)],
+    ) -> bool {
+        let d = self.dast;
+        let text = |id: StrId| d.strings.get(id).trim().to_ascii_lowercase();
+        let mut names: HashSet<String> = HashSet::default();
+        let select = self.outlined(t).elems[x.index()].node;
+        for &(t, x) in [(t, x)].iter().chain(lists) {
+            let name = self.outlined(t).elems[x.index()].name;
+            if name != StrId::NONE {
+                names.insert(text(name));
+            }
+        }
+        let nodes = || (0..d.len()).map(NodeId::from_index);
+        let names_one = |names: &HashSet<String>, m: NodeId| {
+            d.kind(m) == NodeKind::Macro
+                && d.macro_path(m)
+                    .iter()
+                    .any(|&part| names.contains(&text(part)))
+        };
+        let is_list = |n: NodeId| {
+            matches!(
+                d.str(n).to_ascii_lowercase().as_str(),
+                "list" | "mathlist" | "numberlist"
+            )
+        };
+        // The lists these are again, by their content or what they extend.
+        loop {
+            let before = names.len();
+            for n in nodes().filter(|&n| d.kind(n) == NodeKind::Element && is_list(n)) {
+                let is_one = d
+                    .children(n)
+                    .iter()
+                    .any(|&k| k == select || names_one(&names, k))
+                    || d.attrs(n).any(|a| {
+                        crate::dast::is_extend_attr(d.attr_name(a))
+                            && d.attr_children(a).iter().any(|&k| names_one(&names, k))
+                    });
+                if is_one
+                    && let Some(name) = d.attr_peek(n, "name")
+                    && let Some(name) = self.rd().attr_text(name)
+                {
+                    names.insert(name.trim().to_ascii_lowercase());
+                }
+            }
+            if names.len() == before {
+                break;
+            }
+        }
+        // By its names, `numItems`, and at most one index, a number.
+        let plain = |m: NodeId, indexed: bool| {
+            let mut indices = 0;
+            let written = d.macro_parts(m).zip(d.macro_path(m)).all(|(part, &name)| {
+                let name = text(name);
+                (names.contains(&name) || matches!(name.as_str(), "numitems" | "numcomponents"))
+                    && d.part_indices(part).all(|index| {
+                        indices += 1;
+                        matches!(index, [k] if d.kind(*k) == NodeKind::Text
+                            && d.str(*k).trim().parse::<u32>().is_ok())
+                    })
+            });
+            written && indices <= usize::from(indexed) && !d.is_function_macro(m)
+        };
+        let mut right = HashSet::default();
+        for n in nodes().filter(|&n| d.kind(n) == NodeKind::Element) {
+            let tag = d.str(n).to_ascii_lowercase();
+            let reads = matches!(
+                tag.as_str(),
+                "document"
+                    | "p"
+                    | "div"
+                    | "section"
+                    | "problem"
+                    | "li"
+                    | "math"
+                    | "text"
+                    | "number"
+                    | "boolean"
+                    | "sum"
+                    | "product"
+                    | "max"
+                    | "min"
+                    | "count"
+                    | "median"
+                    | "when"
+                    | "case"
+                    | "mathinput"
+            ) || is_list(n)
+                || n == crate::dast::Dast::ROOT;
+            // Several operands are no one list there.
+            let several = d
+                .children(n)
+                .iter()
+                .filter(|&&k| !self.rd().is_blank(k))
+                .count()
+                > 1;
+            let operator = matches!(
+                tag.as_str(),
+                "sum" | "product" | "max" | "min" | "count" | "median"
+            );
+            if reads && !(operator && several) {
+                right.extend(
+                    d.children(n)
+                        .iter()
+                        .copied()
+                        .filter(|&m| names_one(&names, m) && plain(m, true)),
+                );
+            }
+            for a in d.attrs(n) {
+                let name = d.attr_name(a);
+                let whole = (crate::dast::is_extend_attr(name)
+                    && (is_list(n) || tag.starts_with("select")))
+                    || name.eq_ignore_ascii_case("bindValueTo") && tag == "mathinput"
+                    || name.eq_ignore_ascii_case("target") && tag == "updatevalue";
+                if whole
+                    && let Some(m) = self.rd().single_macro(a)
+                    && names_one(&names, m)
+                    && plain(m, false)
+                {
+                    right.insert(m);
+                }
+            }
+        }
+        nodes()
+            .filter(|&m| names_one(&names, m))
+            .all(|m| right.contains(&m))
+    }
+
+    /// Whether an element is made from something in one of `options`, a
+    /// select's: a copy of a select's pick or of a name in it, which cannot
+    /// be made from a list over a value.
+    fn copied_from_options(&self, options: &[TemplateId]) -> bool {
+        let rd = self.rd();
+        self.settled.templates.iter().enumerate().any(|(ti, tpl)| {
+            let t = TemplateId::from_index(ti);
+            tpl.elems.iter().filter_map(|el| el.extend).any(|p| {
+                let plan = &self.ar.refs[p.index()];
+                options.contains(&rd.template_up(t, plan.hops))
+                    || plan.steps.iter().any(|s| match s {
+                        Step::InOption(b) => options.contains(b),
+                        Step::Iface(cid, _) => {
+                            self.settled.choices[cid.index()].branches == options
+                        }
+                        _ => false,
+                    })
+            })
+        })
+    }
+
+    /// The one element template `t`, an option, holds beside what is never
+    /// shown (a `<setup>`).
+    fn only_shown(&self, t: TemplateId) -> Option<ElemId> {
+        let rd = self.rd();
+        let mut one = None;
+        for child in &self.outlined(t).children {
+            match child {
+                c if rd.never_shown(t, c) => {}
+                Child::Text(s) if self.dast.strings.get(*s).trim().is_empty() => {}
+                Child::Elem(k) if one.is_none() => one = Some(*k),
+                _ => return None,
+            }
+        }
+        one
+    }
+
+    /// The type of the list written whole that element `x` of template `t`
+    /// is, or stands for: through a wrapper of one, and a select of one each
+    /// of whose options holds one. None where it is none.
+    fn whole_named(&self, t: TemplateId, mut x: ElemId) -> Option<ComponentType> {
+        while let Some(k) = self.rd().one_held(t, x) {
+            x = k;
+        }
+        if let Some(options) = self.options_of_one_pick(t, x) {
+            let mut tys = options.iter().map(|&b| {
+                let k = self.only_shown(b)?;
+                self.whole_named(b, k)
+            });
+            let first = tys.next()??;
+            return (crate::components::values::over_value::is_over_value(first)
+                && tys.all(|ty| ty == Some(first)))
+            .then_some(first);
+        }
+        let ty = self.outlined(t).elems[x.index()].component_type;
+        (crate::components::values::over_value::is_over_value(ty)
+            || ty == Role::WrittenTexts.ty()
+            || ty == Role::WrittenBooleans.ty())
+        .then_some(ty)
+    }
+
+    /// The lists a write to element `x` of template `t` as a whole lands
+    /// on, in `out`: `x` or the list it stands for or passes the write to,
+    /// through bare extends, lists of one list and wrappers of one, and
+    /// the one of each option of a select of one (ACTIONS-1.4, #4531).
+    fn lists_written(
+        &mut self,
+        t: TemplateId,
+        mut x: ElemId,
+        depth: u8,
+        out: &mut Vec<(TemplateId, ElemId)>,
+    ) {
+        if depth > 16 {
+            return;
+        }
+        while let Some(k) = self
+            .rd()
+            .one_held(t, x)
+            .or_else(|| self.one_list_held(t, x))
+        {
+            x = k;
+        }
+        x = self.bare_list_extend_source(t, x).unwrap_or(x);
+        if let Some(options) = self.options_of_one_pick(t, x) {
+            // Each option's list, where each can be written whole, all of
+            // one type, of math values; else the select's entries are
+            // written one by one.
+            let mut lists = Vec::new();
+            for &b in &options {
+                let Some(k) = self.only_shown(b) else {
+                    return;
+                };
+                self.lists_written(b, k, depth + 1, &mut lists);
+            }
+            let over = |s: &Self, &(t, x): &(TemplateId, ElemId)| {
+                let over = s.outlined(t).elems[x.index()].component_type.over_value();
+                over.filter(|_| s.whole_pieces(t, x).is_some())
+            };
+            let first = lists.first().and_then(|l| over(self, l));
+            if lists.len() == options.len()
+                && first.is_some()
+                && !self.copied_from_options(&options)
+                && self.read_as_lists_written_whole(t, x, &lists)
+                && lists.iter().all(|l| over(self, l) == first)
+            {
+                out.extend(lists);
+            }
+            return;
+        }
+        // A list whose content is a select of one, written or named there.
+        let d = self.dast;
+        let el = &self.outlined(t).elems[x.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        if node != NodeId::NONE
+            && el.extend.is_none()
+            && whole_type(el.component_type).is_some()
+            && d.attrs(node)
+                .all(|a| matches!(d.attr_name(a), "name" | "type"))
+        {
+            let select = match self.only_element(t, x) {
+                Some(k) => Some(k),
+                None => self.one_reference_content(node).and_then(|m| {
+                    let rd = Reader::new(self.dast, &self.settled);
+                    let p = rd.plan_ref_naming(&mut self.ar, t, scope, m).ok()?;
+                    self.one_named(p)
+                }),
+            };
+            if let Some(k) = select.filter(|&k| self.options_of_one_pick(t, k).is_some()) {
+                return self.lists_written(t, k, depth + 1, out);
+            }
+        }
+        out.push((t, x));
+    }
+
+    /// Each `$ref` child drawn in a graph that names a property holding
+    /// points as one math (`$f.maxima`, `$c.xCriticalPoints[1]`) or a
+    /// math's `vector` (CORE-REQUESTS row 221): the points, or the vector,
+    /// drawn there as `<list extend="$f.maxima"/>` draws them, where the
+    /// value alone would be drawn as a label. A linked copy of what holds
+    /// the reference holds that `$ref` child too, so each of its holders
+    /// that is drawn in a graph gets an element of its own.
+    pub(super) fn make_drawn_refs(&mut self) {
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            let holds = |kids: &[Child]| {
+                kids.iter()
+                    .any(|c| matches!(c, Child::Macro(k) if *k == id))
+            };
+            let Some((p, over)) = self.drawn_ref(t, id) else {
+                self.work.macros.push((t, id));
+                continue;
+            };
+            let mut left = false;
+            let at_top = holds(&self.outlined(t).children).then_some(None);
+            let holders: Vec<Option<ElemId>> = ElemId::below(self.outlined(t).elems.len())
+                .filter(|&e| holds(&self.outlined(t).elems[e.index()].children))
+                .map(Some)
+                .chain(at_top)
+                .collect();
+            for holder in holders {
+                if self.drawn_in_graph(t, holder) {
+                    let e = self.make_drawn(t, holder, p, over);
+                    let kids = match holder {
+                        Some(h) => &mut self.outlined_mut(t).elems[h.index()].children,
+                        None => &mut self.outlined_mut(t).children,
+                    };
+                    for c in kids {
+                        if matches!(c, Child::Macro(k) if *k == id) {
+                            *c = Child::Elem(e);
+                        }
+                    }
+                } else {
+                    left = true;
+                }
+            }
+            if left {
+                self.work.macros.push((t, id));
+            }
+        }
+    }
+
+    /// What `$ref` child `id` of template `t` names and is drawn as, when
+    /// a graph draws it so somewhere and it is no reference site.
+    fn drawn_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        // A property is named after a dot: nothing is planned for the rest.
+        if self.dast.macro_path(m).len() < 2
+            || self.boxes.prior.contains(&m)
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .and_then(|p| Some((p, self.drawn_as(p)?)));
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found
+    }
+
+    /// The list of type `over` reading reference `p`, made among the
+    /// children of `holder`.
+    fn make_drawn(
+        &mut self,
+        t: TemplateId,
+        holder: Option<ElemId>,
+        p: RefId,
+        over: ComponentType,
+    ) -> ElemId {
+        let scope = holder.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let node = self.ar.refs[p.index()].node;
+        let e = self
+            .push_elem(t, node, over, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.make_over_value(t, e, over);
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.extend = Some(p);
+        el.copy = CopyKind::Extend;
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        e
+    }
+
+    /// Whether the children of `owner` (the template's own when None) are
+    /// drawn in a graph: a graph's, or those of a group, a repeat or a
+    /// choice that is.
+    fn drawn_in_graph(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
+        loop {
+            let Some(e) = owner else {
+                let Some((pt, pe)) = self.outlined(t).parent else {
+                    return false;
+                };
+                (t, owner) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(t).elems[e.index()];
+            if el.component_type.graph_bounds().is_some() {
+                return true;
+            }
+            if !el.component_type.plays(Role::Group)
+                && !matches!(el.body, Body::Repeat { .. } | Body::Choice(_))
+            {
+                return false;
+            }
+            owner = Some(el.name_scope).filter(|&s| s != ROOT_SCOPE && s != e);
+        }
+    }
+
+    /// What reference `p`, planned from template `t`, is drawn as in a
+    /// graph: a list of points, for a property holding points or one of
+    /// them; a list of one vector, for a math's `vector`. None for
+    /// anything else, a coordinate of a point among them.
+    fn drawn_as(&self, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let rp = plan.prop?;
+        let (over, entries) = crate::components::values::over_value::drawn_as(rp.of, &rp.name())?;
+        if plan.entries.len() > entries || !plan.entries.iter().all(EntryIndex::in_handle) {
+            return None;
+        }
+        Some(over)
     }
 
     /// Whether reference `p` names one entry of a list of points by an

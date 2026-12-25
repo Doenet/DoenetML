@@ -80,23 +80,25 @@ spec! {
         expect { "h.selectedValue" = "last" }
     }
 
-    case "a request naming no choice chooses none" {
+    // choiceInput.write, #3721.
+    case "a request naming no choice is refused" {
         doenet r#"<choiceInput name="ci"><label>c</label><choice>a</choice><choice>b</choice><choice>c</choice></choiceInput>"#;
         request { "ci.selectedIndex" = 2 }
         request { "ci.selectedIndex" = 2.5 }
-        expect { "ci.selectedIndex" = crate::program::MISSING, "ci.preliminaryIndex" = crate::program::MISSING }
-        request { "ci.selectedIndex" = 2 }
+        dropped(1)
+        expect { "ci.selectedIndex" = 2, "ci.preliminaryIndex" = 2 }
         request { "ci.selectedIndex" = 7 }
-        expect { "ci.selectedIndex" = crate::program::MISSING, "ci.preliminaryIndex" = crate::program::MISSING }
-        request { "ci.selectedIndex" = 2 }
+        dropped(1)
+        expect { "ci.selectedIndex" = 2 }
         request { "ci.selectedIndex" = -1 }
-        expect { "ci.selectedIndex" = crate::program::MISSING }
-        request { "ci.selectedIndex" = 2 }
+        dropped(1)
+        expect { "ci.selectedIndex" = 2 }
         request { "ci.selectedIndex" = f64::NAN }
-        expect { "ci.selectedIndex" = crate::program::MISSING }
-        request { "ci.selectedIndex" = 2 }
+        dropped(1)
+        expect { "ci.selectedIndex" = 2 }
         request { "ci.selectedIndex" = 0 }
-        expect { "ci.selectedIndex" = crate::program::MISSING, "ci.selectedChoice" = 0 }
+        dropped(1)
+        expect { "ci.selectedIndex" = 2, "ci.selectedChoice" = 2 }
     }
 
     case "an infinite request is dropped" {
@@ -113,7 +115,8 @@ spec! {
         request { "i.value" = 3 }
         expect { "ci.selectedIndex" = 3 }
         request { "i.value" = 2.5 }
-        expect { "ci.selectedIndex" = crate::program::MISSING, "i.value" = crate::program::MISSING }
+        dropped(1)
+        expect { "ci.selectedIndex" = 3, "i.value" = 3 }
     }
 
     case "selectedIndex chooses at first, when it names a choice" {
@@ -290,5 +293,12 @@ spec! {
         expect { "ci.selectedIndex" = 2, "n.expr" = "2" }
         request { "w.selectedIndex" = 2 }
         expect { "t.value" = "y" }
+    }
+
+    // `labelPosition` places a dropdown's label alone (#3728).
+    case "labelPosition on a list of buttons is a warning" {
+        doenet r#"<choiceInput labelPosition="start"><label>P</label><choice>a</choice></choiceInput>
+                  <choiceInput inline labelPosition="end"><label>P</label><choice>a</choice></choiceInput>"#;
+        diagnostics["doenet-w0012"]
     }
 }

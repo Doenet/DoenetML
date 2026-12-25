@@ -290,6 +290,45 @@ describe("graphToPrefigure on the cells view", () => {
         expect(xml).toContain('function="curve_0_3_f(x)=0" domain="(-12,-2)"');
     });
 
+    it("draws a case on a union of domains as pieces, or as one piece when earlier pieces take its gaps", () => {
+        const open = (lo: number, hi: number) => [
+            "lts",
+            ["tuple", lo, "x", hi],
+            ["tuple", true, true],
+        ];
+        const drawn = (pieces: unknown[]) =>
+            graphToPrefigure(
+                viewOf([
+                    el("polyline", {
+                        componentType: "piecewiseFunction",
+                        numericalVertices: [],
+                        selectedStyle: STYLE,
+                        fDefinitions: [
+                            {
+                                functionType: "formula",
+                                variables: ["x"],
+                                domain: null,
+                                formula: ["piecewise", ...pieces],
+                            },
+                        ],
+                    }),
+                ]),
+            ).xml;
+        // Two pieces of one formula, on (-8,-6) and (-6,-4): a piece each.
+        const split = drawn([
+            ["tuple", "x", ["or", open(-8, -6), open(-6, -4)]],
+        ]);
+        expect(split).toContain('function="curve_0_0_f(x)=x" domain="(-8,-6)"');
+        expect(split).toContain('function="curve_0_1_f(x)=x" domain="(-6,-4)"');
+        // What of (-5,5) the piece on (-5,-2) leaves: the one piece.
+        const hull = drawn([
+            ["tuple", -2, open(-5, -2)],
+            ["tuple", 1, ["or", open(-5, -2.5), open(-2, 5)]],
+        ]);
+        expect(hull).toContain('function="curve_0_1_f(x)=1" domain="(-2,5)"');
+        expect(hull).not.toContain('domain="(-5,-2.5)"');
+    });
+
     it("draws nothing for a graph inside a graph", () => {
         const inner = el("graph", GRAPH_PROPS);
         const view = viewOf([inner]);

@@ -161,3 +161,17 @@ pub(crate) fn one_draw_count_attr(ty: crate::components::ComponentType) -> Optio
         _ => None,
     }
 }
+
+/// The attribute a list of type `ty` is made from, one entry or more for
+/// what it holds, whatever the content: an `<indexOf>`'s `target`, a
+/// `<binCounts>`'s `bins`. None for a list its content makes.
+pub(crate) fn entries_attr(ty: crate::components::ComponentType) -> Option<&'static str> {
+    use crate::components::ComponentType as C;
+    match ty {
+        C::IndexOfList => Some("target"),
+        C::BinCounts => Some("bins"),
+        C::Tally => Some("categories"),
+        C::SampleMultivariateRandomNumber => Some("mean"),
+        _ => None,
+    }
+}

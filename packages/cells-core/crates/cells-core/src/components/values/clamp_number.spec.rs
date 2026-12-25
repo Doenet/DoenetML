@@ -78,4 +78,16 @@ spec! {
             "t.value" = "true true true full false",
         }
     }
+
+    // Bounds the DoenetML shows the wrong way round, a default included,
+    // are an error that boxes it (clampNumber.impossible); equal bounds
+    // give that bound, and bounds read from elsewhere are its props'.
+    case "a lowerValue above upperValue is an error" {
+        doenet r#"<clampNumber name="w" lowerValue="10" upperValue="0">5</clampNumber>
+                  <clampNumber name="d" lowerValue="10">5</clampNumber>
+                  <clampNumber name="q" lowerValue="3" upperValue="3">5</clampNumber>
+                  <number name="n">10</number><clampNumber name="r" lowerValue="$n">5</clampNumber>"#;
+        expect { "q.value" = 3, "r.value" = 1 }
+        diagnostics ["cells-clamp-empty-range", "cells-clamp-empty-range"]
+    }
 }

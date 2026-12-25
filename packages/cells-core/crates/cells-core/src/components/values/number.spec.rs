@@ -7,6 +7,19 @@ use crate::spec;
 spec! {
     number;
 
+    // A list is not one value, whatever its count (LISTS-1.7, #4458): the
+    // blank, with a warning at the reference; in brackets, a function's
+    // arguments.
+    case "a list of one where a number, an index or an attribute reads one value" {
+        doenet r#"<list name="one" type="number">2</list><list name="l" type="number">5 6 7</list>
+                  <number name="n">$one</number><number name="sum">$one + 1</number>
+                  <number name="ix">$l[$one]</number><number name="most">max($one, 1)</number>
+                  <number name="entry">$one[1] + 1</number><number name="ixe">$l[$one[1]]</number>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "most.value" = 2, "entry.value" = 3, "ixe.value" = 6 }
+    }
+
+
     // A number or an integer whose content is a conditional is the value
     // of the case shown, missing while none holds (unit-circle, venn).
     case "a conditional in a number is the case it shows" {
@@ -29,6 +42,23 @@ spec! {
         expect { "ta.value" = "NaN", "tb.value" = "＿" }
         request { "ti.value" = "7" }
         expect { "a.value" = 7, "ta.value" = "7" }
+    }
+
+    // `i` is the imaginary unit, as `<math>i^2</math>` and its number read
+    // it: what is real is its number, what isn't is NaN (what a complex
+    // number is in a number is open, #3501).
+    case "powers and products of i that are real are their number" {
+        doenet r#"<number name="a">i^2</number><number name="b">(1+i)(1-i)</number>
+                  <number name="c">|3+4i|</number><number name="d">i</number>
+                  <mathInput name="t" prefill="2"/><number name="e">i^$t + 3</number>
+                  <number name="m"><math>i^2</math></number>
+                  <integer name="j">i^2</integer><number name="x">i^2 + x</number>
+                  <list type="number" name="l">i^2 3</list><number name="l1">$l[1]</number>"#;
+        expect { "a.value" = -1, "b.value" = 2, "c.value" = 5, "d.value" = f64::NAN,
+                 "e.value" = 2, "m.value" = -1, "j.value" = -1, "x.value" = f64::NAN,
+                 "l1.value" = -1 }
+        request { "t.value" = 4 }
+        expect { "e.value" = 4 }
     }
 
     case "a display setting written as math text is read as math (ATTRIBUTES-1.1)" {
@@ -263,5 +293,25 @@ spec! {
             "c.value" = 2, "w.value" = 1, "r.value" = 2.72, "s1.value" = 2, "s2.value" = 3,
             "ln.slope" = 2,
         }
+    }
+
+    case "a text comparison counts in arithmetic with convertBoolean" {
+        doenet r#"<textInput name="t" prefill="7"><label>t</label></textInput><mathInput name="m" prefill="1"><label>m</label></mathInput>
+                  <number name="a" convertBoolean>($t = 7) + 1</number>
+                  <number name="b" convertBoolean>($t = 7) + ($t != 7)</number>
+                  <number name="c" convertBoolean>3($t = hi) - 1</number>
+                  <number name="d" convertBoolean>($t = 7 and $m = 1) + 1</number>"#;
+        expect { "a.value" = 2, "b.value" = 1, "c.value" = -1, "d.value" = 2 }
+        request { "t.value" = "hi" }
+        expect { "a.value" = 1, "b.value" = 1, "c.value" = 2, "d.value" = 1 }
+    }
+
+    // `true` and `false` are 1 and 0 only where booleans are counted
+    // (`convertBoolean`, VALUES-1.4); else a number reads them as a math
+    // does, NaN (VALUES-2.8), as the current core's.
+    case "a true or false written in it is a number only with convertBoolean" {
+        doenet r#"<number name="a">true</number><number name="b">FALSE</number><integer name="i">true</integer>
+                  <number name="c" convertBoolean>true</number><number name="d" convertBoolean>False</number>"#;
+        expect { "a.value" = f64::NAN, "b.value" = f64::NAN, "i.value" = f64::NAN, "c.value" = 1, "d.value" = 0 }
     }
 }

@@ -3,7 +3,8 @@
 //! another shape (as written, or as a clone in a copied container), is
 //! settled once every name is in the table, by what the reference names:
 //! a repeat-like element whose iterations each hold one point (a repeat,
-//! a list over a math value's points, another shape settled so) makes it
+//! a list over a math value's points, another shape settled so) or a
+//! collect of points whose count its source does not say makes it
 //! a repeat-like type of its own, its count the source's and its item a
 //! point per iteration; anything else leaves it the static shape it is.
 
@@ -122,6 +123,16 @@ impl Outlining<'_> {
             }
             let ty = self.outlined(t).elems[e.index()].component_type;
             let item = ty.over_iterations()?.def().item?.ty;
+            // A collect of points whose count a repeat, a choice or an
+            // action decides (#3847): a point per component gathered. One
+            // counted by its source leaves the static shape, which reads
+            // each (`SourceReader::collect_points`).
+            if let Body::Collect { component_type } = self.outlined(st).elems[se.index()].body {
+                let rd = Reader::new(self.dast, &self.settled);
+                return (component_type == item
+                    && rd.gathered_count(&mut self.ar, st, se).is_none())
+                .then_some(p);
+            }
             self.rd().point_per_iteration(st, se, item).map(|_| p)
         });
         let Some(p) = over else {
@@ -137,7 +148,9 @@ impl Outlining<'_> {
 
     /// The one reference shape `e` of template `t` reads its vertices
     /// from: its `vertices` when they are one reference and nothing else,
-    /// else what it extends when it gives no `vertices`.
+    /// else what it extends when it gives no `vertices`; for a list of
+    /// points, the reference it extends or its content is
+    /// (`<list type="point">$rp.vertices</list>`).
     fn over_iteration_source(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
         if self.tables[t.index()].is_box(e) {
             return None;
@@ -148,6 +161,28 @@ impl Outlining<'_> {
             return None;
         }
         let d = self.dast;
+        // A list, which its content gives: a shape lists its points too,
+        // but by an attribute.
+        if el.component_type.def().children.kind == crate::components::ChildrenKind::List
+            && extend.is_none()
+        {
+            // `maxNumber` cuts a list of its own pieces alone.
+            if d.attr_peek(node, "maxNumber").is_some() {
+                return None;
+            }
+            let m = self.one_reference_content(node)?;
+            let rd = Reader::new(self.dast, &self.settled);
+            let p = rd.plan_ref_naming(&mut self.ar, t, name_scope, m).ok()?;
+            // A shape is no point itself (`$rp`); its vertices are named.
+            let shape = self
+                .rd()
+                .static_target(&self.ar, t, p)
+                .is_some_and(|(st, se)| {
+                    let ty = self.outlined(st).elems[se.index()].component_type;
+                    ty.def().items_named.is_some() && !ty.lists_points()
+                });
+            return (!shape || self.rd().names_all_items(&self.ar, t, p).is_some()).then_some(p);
+        }
         match d.attr_peek(node, "vertices") {
             Some(a) => {
                 let m = self.rd().single_macro(a)?;

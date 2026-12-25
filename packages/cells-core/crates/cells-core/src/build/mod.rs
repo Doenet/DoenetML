@@ -68,7 +68,7 @@ use emit::Emit;
 use slot_cells::SlotCells;
 #[cfg(feature = "testing")]
 pub use structure::SlotClass;
-pub use structure::{Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
+pub use structure::{Gate, Length, Repeat, ScopeId, ScopeTable, Structure, TemplateSlot};
 
 crate::index::index_type! {
     /// A build's slot: one prop of one stamped element, before emit gives it
@@ -200,6 +200,10 @@ pub struct BuildOutput {
     owners: CellOwners,
     /// Which cells the document computes.
     live: Live,
+    /// The exact number of each cell that has one (ADR 0141).
+    exact: crate::fx::FxMap<CellIdx, u32>,
+    /// `SymState::decimal`.
+    decimal: crate::fx::HashSet<CellIdx>,
 }
 
 /// Which cells a build computes: a bit per cell, set for one some output
@@ -220,7 +224,7 @@ impl BuildOutput {
         compiled: Arc<Compiled>,
         math: MathStore,
     ) -> std::result::Result<Document, BuildError> {
-        let (built, session) = self.schedule_built()?;
+        let (built, session) = self.schedule_built(&math)?;
         Ok(Document::new(
             built,
             session,
@@ -231,9 +235,10 @@ impl BuildOutput {
 
     /// Schedule the program: what the build made, as a document holds it,
     /// and the session the build returned. For a caller that keeps the
-    /// math it lent the build itself, rather than in a document.
+    /// math it lent the build itself, rather than in a document, given here.
     pub fn schedule_built(
         self,
+        math: &MathStore,
     ) -> std::result::Result<(crate::document::Built, Session), BuildError> {
         let n = self.cells.len();
         let program = match Program::schedule(self.instrs, n, self.operands) {
@@ -249,7 +254,7 @@ impl BuildOutput {
                 return Err(BuildError::Unchecked(cycle.to_string()));
             }
         };
-        let built = crate::document::Built::new(
+        let mut built = crate::document::Built::new(
             self.cells,
             self.n_essential,
             self.n_const,
@@ -261,7 +266,10 @@ impl BuildOutput {
             self.structure,
             &self.session,
             self.live,
+            &math.engine,
         );
+        built.sym.exact = self.exact;
+        built.sym.decimal = self.decimal;
         Ok((built, self.session))
     }
 }

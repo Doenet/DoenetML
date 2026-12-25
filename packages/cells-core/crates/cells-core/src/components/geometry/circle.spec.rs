@@ -303,10 +303,9 @@ spec! {
         expect { "c.radius" = 2 }
     }
 
-    case "a center that is not a point" {
+    case "a center that is a symbol keeps its math, with no diagnostic (#4070)" {
         doenet r#"<graph><circle name="c" center="A"/></graph>"#;
-        diagnostics["doenet-w0033"]
-        expect { "c.center" = (f64::NAN, f64::NAN), "c.cx" = f64::NAN, "c.radius" = 1 }
+        expect { "c.cx" = f64::NAN, "c.radius" = 1 }
     }
 
     case "a copy of an over-determined circle says so too" {

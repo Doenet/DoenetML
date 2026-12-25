@@ -6,7 +6,8 @@
 //! math a template over its leaves.
 
 use super::*;
-use crate::compile::ir::expr::{Func, Lowered};
+use crate::compile::ir::expr::{Bracketed, Func, Lowered};
+use crate::components::values::math::{MAX_FORMS, WrittenForm, form_ports, written_form};
 
 /// Stamping, math: an expression instantiated per template, numeric math
 /// lowered to operator nodes, symbolic math a template over its leaves.
@@ -23,13 +24,14 @@ impl<'c> Stamp<'c> {
             return done;
         }
         let e = self.c.plans.arena.get(id).clone();
+        let mut math = false;
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
             // `e` and infinity where math is numeric (ADR 0083).
             Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
             Expr::Sym(s) => Expr::Sym(s),
             Expr::Cell(plan) => {
-                let (target, label) = self.math_ref(plan, t);
+                let (target, label) = self.math_ref(plan, t, &mut math);
                 Expr::Cell(self.leaf(target, t, &label))
             }
             Expr::Add(a, b)
@@ -56,6 +58,9 @@ impl<'c> Stamp<'c> {
             }
         };
         let done = self.x.push(out);
+        if math {
+            self.math_leaves.insert(done);
+        }
         if let Some(key) = class {
             self.instantiated.insert(key, done);
         }
@@ -66,9 +71,12 @@ impl<'c> Stamp<'c> {
     /// reference's label: one cell, else a failure (the missing value
     /// stands in). A text is the number it writes, read in the tick
     /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as a build reads it:
-    /// the read carries the reference's label.
-    fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
+    /// the read carries the reference's label. `math` is set where what it
+    /// names is math, or a text, and a coordinate may read it.
+    fn math_ref(&mut self, p: RefId, t: TemplateId, math: &mut bool) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
+        *math = !self.c.plans.coord_maths.is_empty()
+            && (self.value_type(target) == PortType::Text || self.math_target(target).is_some());
         if self.value_type(target) == PortType::Text {
             // A text read as LaTeX (VALUES-2.7, #4336): the number the math
             // it writes evaluates to.
@@ -316,6 +324,23 @@ impl<'c> Stamp<'c> {
         Def::op(GraphOp::Template(template), leaves)
     }
 
+    /// The value of coordinate `id`, math with references, read as math, as
+    /// a build makes it.
+    pub(super) fn coord_math(&mut self, id: ExprId, t: TemplateId) -> GraphNode {
+        let math = self.sym_source(id, Post::None, t);
+        let math = self.value(t, math);
+        self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![math])
+    }
+
+    /// Whether coordinate `id`, math with references, instantiated as
+    /// `made`, reads a value that is math, or a text, as a build asks it.
+    pub(super) fn is_math_coord(&self, id: ExprId, made: ExprId) -> bool {
+        self.c.plans.coord_maths.contains(&id)
+            && self
+                .x
+                .any_cell(made, &|leaf| self.math_leaves.contains(&leaf))
+    }
+
     /// The leaf nodes of reference leaves `plans`, in order, appended to
     /// `leaves` with whether each is a math leaf: one per occurrence, or,
     /// where a reference names a value of several cells (ADR 0089), one
@@ -338,21 +363,22 @@ impl<'c> Stamp<'c> {
                 }
                 // A capped list read whole: one value of its live entries
                 // (ADR 0041 decision 2), as a build binds it.
-                // A list in one math cell alone in parentheses: the tuple
-                // of its entries, as a build binds it (LISTS-2.9).
-                Some(&LeafShape::ListTuple) => {
+                // A list in one math cell in brackets: what they make of
+                // its entries, as a build binds it (LISTS-2.9).
+                Some(&LeafShape::ListCell { bracket }) => {
                     shaped.push(None);
                     let (target, label) = self.one_ref(p, t);
                     let target = self.math_target(target).unwrap_or(target);
-                    let node = self.op(t, OpSpec::Sym(SymKind::ListAsTuple), vec![target]);
+                    let node =
+                        self.op(t, OpSpec::Sym(SymKind::ListAmong { bracket }), vec![target]);
                     self.label(node, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
                 }
-                Some(&LeafShape::Live { width, tuple }) => {
+                Some(&LeafShape::Live { width, bracket }) => {
                     shaped.push(None);
-                    let (node, label) = self.live_list(p, t, width, tuple);
+                    let (node, label) = self.live_list(p, t, width, bracket);
                     math.push(true);
                     leaves.push(self.leaf(node, t, &label));
                     continue;
@@ -390,11 +416,8 @@ impl<'c> Stamp<'c> {
                 // (REFERENCES-2.2, ADR 0064 §3), as a build binds it: the parse
                 // reads the text through the reference's label.
                 if self.value_type(target) == PortType::Text {
-                    let parse = match self.c.plans.latex_texts.contains(&p) {
-                        true => SymKind::LatexAsMath,
-                        false => SymKind::TextAsMath,
-                    };
-                    let parsed = self.op(t, OpSpec::Sym(parse), vec![target]);
+                    let parse = self.c.plans.parse_of_text(p);
+                    let parsed = self.op(t, parse, vec![target]);
                     self.label(parsed, target, &label);
                     math.push(true);
                     leaves.push(self.leaf(parsed, t, &[]));
@@ -402,7 +425,15 @@ impl<'c> Stamp<'c> {
                 }
                 let (target, is_math) = match self.math_target(target) {
                     Some(m) => (m, true),
-                    None => (target, false),
+                    // A lowered math as written, as a build binds it.
+                    None => match self.lowered_form(target, t, &label) {
+                        Some(form) => {
+                            math.push(true);
+                            leaves.push(self.leaf(form, t, &[]));
+                            continue;
+                        }
+                        None => (target, false),
+                    },
                 };
                 math.push(is_math);
                 leaves.push(self.leaf(target, t, &label));
@@ -411,26 +442,100 @@ impl<'c> Stamp<'c> {
         shaped
     }
 
+    /// A lowered math whose `expr` or `value` is `target`, read with
+    /// `label`, as math that reads it holds it: as the build's
+    /// `lowered_form`.
+    pub(super) fn lowered_form(
+        &mut self,
+        target: GraphNode,
+        t: TemplateId,
+        label: &[Coord],
+    ) -> Option<GraphNode> {
+        let inputs = self.lowered_ports(target, MAX_FORMS)?;
+        let form = self.op(
+            t,
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
+            inputs.to_vec(),
+        );
+        for input in inputs {
+            self.label(form, input, label);
+        }
+        Some(form)
+    }
+
+    /// The `written` of `<math>$q</math>`, one reference: that of the
+    /// lowered math it names, if it has one.
+    pub(super) fn referent_form(&mut self, expr: ExprId, t: TemplateId) -> Option<GraphNode> {
+        let &Expr::Cell(p) = self.c.plans.arena.get(expr) else {
+            return None;
+        };
+        if self.c.plans.leaf_shapes.contains_key(&p) {
+            return None;
+        }
+        let (target, label) = self.one_ref(p, t);
+        self.lowered_form(target, t, &label)
+    }
+
+    /// The `value`, `written` and `expr` nodes of the lowered math
+    /// `target` is one of, when it has a text as written.
+    fn lowered_ports(&mut self, target: GraphNode, depth: u32) -> Option<[GraphNode; 3]> {
+        let (c, pi) = self.comp_of(target)?;
+        let ports = form_ports(self.component_type(c))?;
+        let Comp::Elem(t, e) = c else { return None };
+        if depth == 0 || !ports.contains(&pi) || self.is_symbolic(c) {
+            return None;
+        }
+        let plan = self.c.plans.templates[t.index()].plan(e);
+        let has = match written_form(self.component_type(c), self.c.plans, &plan.props) {
+            WrittenForm::Own => true,
+            WrittenForm::None => false,
+            WrittenForm::Of(p) => {
+                let (of, _) = self.one_ref(p, t);
+                self.lowered_ports(of, depth - 1).is_some()
+            }
+        };
+        has.then(|| ports.map(|pi| self.slot(c, pi)))
+    }
+
     /// A capped list reference `p` reads whole, as one math value: a
     /// `SymKind::LiveList` node over its live length and its entries,
     /// `width` cells each; the missing node when it names no capped list.
-    fn live_list(&mut self, p: RefId, t: TemplateId, width: u8, tuple: bool) -> (GraphNode, Label) {
+    fn live_list(
+        &mut self,
+        p: RefId,
+        t: TemplateId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> (GraphNode, Label) {
         let (at, prop, label) = self.resolve(p, t);
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
-        let of = match (&prop, &at) {
-            (Some(q), _) => Some(q.of),
-            (None, super::walk::At::Comp(c)) => Some(self.component_type(*c)),
-            _ => None,
+        let ty = self.type_named(&at);
+        let of = match (&prop, ty) {
+            (Some(q), Some(ty)) => Some((q.of, q.sel_on(ty))),
+            (Some(q), None) => Some((q.of, Some(q.sel))),
+            (None, Some(ty)) => Some((ty, ty.value_sel())),
+            (None, None) => None,
         };
-        let Some((of, live_at)) = of.and_then(|of| Some((of, of.live_len()?))) else {
+        let Some((of, sel, live_at)) =
+            of.and_then(|(of, sel)| Some((of, sel, of.live_value(sel)?)))
+        else {
             return (self.or_missing(None), label);
         };
-        let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
-        let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
-        let (live, _) = self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
-        let Some(&live) = live.first() else {
-            return (self.or_missing(None), label);
+        // A point's coordinates (#2989), every one it can have; else a
+        // list's entries.
+        let (entries, live, label) = match sel {
+            Some(sel @ PropSel::Parts { .. }) => self.coords_of(p, &at, of, sel, live_at, label, t),
+            _ => {
+                let (entries, label) = self.port_targets(p, at.clone(), prop, label, t, None);
+                let live_prop = RefProp::of(of, PropSel::At(PropAt::Position(live_at)));
+                let (live, _) =
+                    self.port_targets(p, at, Some(live_prop), label.clone(), t, Some(1));
+                let Some(&live) = live.first() else {
+                    return (self.or_missing(None), label);
+                };
+                (entries, live, label)
+            }
         };
         let n = entries.len() / usize::from(width.max(1));
         let mut inputs = Vec::with_capacity(1 + entries.len());
@@ -439,10 +544,79 @@ impl<'c> Stamp<'c> {
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
-            tuple,
+            bracket,
             kinds: 0,
         });
         (self.op(t, spec, inputs), label)
+    }
+
+    /// Every coordinate a point or a vector can have and the count of those
+    /// it has, as the build reads them (`Expander::coords_of`).
+    #[allow(clippy::too_many_arguments)]
+    fn coords_of(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        of: crate::components::ComponentType,
+        sel: PropSel,
+        live_at: usize,
+        mut label: Label,
+        t: TemplateId,
+    ) -> (Vec<Option<GraphNode>>, Option<GraphNode>, Label) {
+        let mut nodes = Vec::with_capacity(1 + sel.parts().len());
+        for pi in sel
+            .parts()
+            .iter()
+            .map(|&pi| usize::from(pi))
+            .chain([live_at])
+        {
+            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+            let (one, l) = self.value_targets(p, at.clone(), Some(part), label, t, Some(1));
+            nodes.push(one.first().copied().flatten());
+            label = l;
+        }
+        let live = nodes.pop().flatten();
+        (nodes, live, label)
+    }
+
+    /// The coordinates of a point or a vector whose count follows a value,
+    /// where `prop` of `at` is them, as the build finds them
+    /// (`Expander::live_coords`).
+    pub(super) fn live_coords(
+        &mut self,
+        p: RefId,
+        at: &super::walk::At,
+        prop: RefProp,
+        label: Label,
+        t: TemplateId,
+    ) -> Option<(Vec<Option<GraphNode>>, Option<GraphNode>, Label)> {
+        let c = self.component_named(at)?;
+        let ty = self.component_type(c);
+        let sel = prop
+            .sel_on(ty)
+            .filter(|s| matches!(s, PropSel::Parts { .. }))?;
+        let live_at = ty.live_parts(sel, crate::aggregate::AggregateTree::plan_props(self, c))?;
+        Some(self.coords_of(p, at, ty, sel, live_at, label, t))
+    }
+
+    /// The type of the component `at` names, as a build finds it: an
+    /// iteration's, its one component's; one an index chooses, any of them.
+    fn type_named(&self, at: &super::walk::At) -> Option<crate::components::ComponentType> {
+        self.component_named(at).map(|c| self.component_type(c))
+    }
+
+    /// The component [`type_named`](Self::type_named) reads the type of.
+    fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
+        use super::walk::At;
+        match at {
+            At::Comp(c) => Some(*c),
+            At::Iter(s) => match self.root_children(*s)[..] {
+                [one] => Some(one),
+                _ => None,
+            },
+            At::Chosen { items, .. } => items.iter().find_map(|x| self.component_named(x)),
+            At::Missing => None,
+        }
     }
 
     /// The value prop of element `e` that stands for its expression prop

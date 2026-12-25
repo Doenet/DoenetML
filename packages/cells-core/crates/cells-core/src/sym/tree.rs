@@ -1,5 +1,7 @@
 //! An expression as the builder produces it, before it enters the engine.
 
+use math_expressions::expr::RelOp;
+
 /// What a tree's `Cell` leaves name, by stage: a reference plan id in the
 /// compile's trees, a slot in a build's templates, a cell once rebound
 /// (`CellIdx`).
@@ -81,6 +83,31 @@ pub enum Tree<L> {
     Written(String),
 }
 
+/// The brackets a value of several items is written in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Brackets {
+    /// `(a, b)`.
+    Round,
+    /// `⟨a, b⟩`.
+    Angle,
+    /// `[a, b]`.
+    Square,
+    /// `{a, b}`.
+    Braces,
+}
+
+impl Brackets {
+    /// What the brackets make of their items.
+    pub fn shape(self) -> Shape {
+        match self {
+            Brackets::Round => Shape::Tuple,
+            Brackets::Angle => Shape::AltVector,
+            Brackets::Square => Shape::Array,
+            Brackets::Braces => Shape::Set,
+        }
+    }
+}
+
 /// The head of a [`Tree::Shape`]: what kind of value its entries make.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Shape {
@@ -109,25 +136,132 @@ pub enum Shape {
     Union,
     /// An intersection of sets.
     Intersect,
-    /// An equation, its sides in order: `y = a x + b` (ADR 0100), the
-    /// one relation a tree with cell leaves says.
+    /// An equation, its sides in order: `y = a x + b` (ADR 0100).
     Equation,
+    /// Any other relation, a chain included, its sides in order:
+    /// `0 < $a <= 5`.
+    Relation(Relations),
+    /// `$p and $q`.
+    And,
+    /// `$p or $q`.
+    Or,
+    /// Its one entry negated, `not ($a = 1)`.
+    Not,
+    /// Its entries joined by a connective the engine holds by name:
+    /// `$p iff $q`.
+    Connective(Connective),
     /// Its one entry as a percent, `$n%` (math.notation's `25%`).
     Percent,
+    /// Its one entry in degrees, `$n deg` (math.notation's `60 deg`).
+    Degree,
+    /// Its one entry as an amount of dollars, `$5` (math.notation's).
+    Dollar,
+    /// Its one entry with a prime, `$f'` (#4790).
+    Prime,
+}
+
+/// A connective the engine holds by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Connective {
+    /// `p iff q`.
+    Iff,
+    /// `p implies q`.
+    Implies,
+    /// `p impliedby q`.
+    ImpliedBy,
+}
+
+impl Connective {
+    /// The connective the engine calls `name`, if it is one.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        [Self::Iff, Self::Implies, Self::ImpliedBy]
+            .into_iter()
+            .find(|c| c.name() == name)
+    }
+
+    /// Its name in the engine.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Iff => "iff",
+            Self::Implies => "implies",
+            Self::ImpliedBy => "impliedby",
+        }
+    }
+}
+
+/// The relation between each two sides of a chain, first to last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Relations {
+    ops: [RelOp; Relations::MOST],
+    len: u8,
+}
+
+impl Relations {
+    /// The longest chain a tree says; a longer one is refused.
+    const MOST: usize = 6;
+
+    /// The relations `ops`, unless there are none or too many.
+    pub(crate) fn new(ops: &[RelOp]) -> Option<Self> {
+        if ops.is_empty() || ops.len() > Self::MOST {
+            return None;
+        }
+        let mut held = [RelOp::Eq; Self::MOST];
+        held[..ops.len()].copy_from_slice(ops);
+        Some(Self {
+            ops: held,
+            len: ops.len() as u8,
+        })
+    }
+
+    /// The relations, first to last.
+    pub(crate) fn ops(&self) -> &[RelOp] {
+        &self.ops[..self.len as usize]
+    }
+}
+
+/// Where a reference to a list sits among brackets in math text (LISTS-2.9):
+/// a list in brackets is its items written there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Bracketed {
+    /// Not directly inside brackets: the list of its entries.
+    None,
+    /// Alone between a pair of brackets of this kind, `($l)`, `{$l}`: the
+    /// value they make of its items.
+    Alone(Shape),
+    /// One entry among others between brackets, `($l, 7)`: its items are
+    /// entries there, spliced in by the shape around it.
+    Entry,
+}
+
+impl Bracketed {
+    /// The value brackets of kind `kind` make of `entries` written in them,
+    /// as the text written out reads: a set is a set of any count; a tuple,
+    /// an array or a vector of one entry is that entry, of none the
+    /// missing value (`None`, the blank).
+    pub(crate) fn around<L>(kind: Shape, mut entries: Vec<Tree<L>>) -> Option<Tree<L>> {
+        if kind == Shape::Set || entries.len() > 1 {
+            // A set of any count; and a set alone in braces is spliced as
+            // an entry, so `Alone` is never a set.
+            return Some(Tree::Shape(kind, entries));
+        }
+        entries.pop()
+    }
 }
 
 impl<L: Copy> Tree<L> {
     /// The same tree with each leaf replaced by the tree `f` makes of it,
     /// given whether it is a math leaf: a reference that names several
-    /// cells is a tuple or a list of them (ADR 0089).
+    /// cells is a tuple or a list of them (ADR 0089). `among` says which
+    /// new leaves are a list's entries for the shape around them.
     pub fn try_expand_leaves<M, E>(
         &self,
         f: &mut impl FnMut(L, bool) -> Result<Tree<M>, E>,
+        among: &impl Fn(&M) -> bool,
     ) -> Result<Tree<M>, E> {
-        let one = |t: &Tree<L>, f: &mut _| t.try_expand_leaves(f).map(Box::new);
+        let one = |t: &Tree<L>, f: &mut _| t.try_expand_leaves(f, among).map(Box::new);
         let all = |ts: &[Tree<L>], f: &mut _| {
             ts.iter()
-                .map(|t| t.try_expand_leaves(f))
+                .map(|t| t.try_expand_leaves(f, among))
                 .collect::<Result<Vec<_>, _>>()
         };
         Ok(match self {
@@ -159,7 +293,7 @@ impl<L: Copy> Tree<L> {
                 let mut entries = Vec::with_capacity(ts.len());
                 let mut spliced = false;
                 for t in ts {
-                    match (t, t.try_expand_leaves(f)?) {
+                    match (t, t.try_expand_leaves(f, among)?) {
                         (Tree::Cell { .. }, Tree::Shape(Shape::List, items))
                             if *head != Shape::List =>
                         {
@@ -173,7 +307,14 @@ impl<L: Copy> Tree<L> {
                 // written out with them reads: a tuple, an array or a vector
                 // of one entry that entry, of none an empty list, which the
                 // build reads as the blank (#4315).
-                if spliced && !matches!(*head, Shape::Set | Shape::List) && entries.len() <= 1 {
+                // One `among` says is a list's entries, counted in the tick,
+                // keeps the brackets, which the engine reads with them.
+                let live = matches!(&entries[..], [Tree::Cell { cell, .. }] if among(cell));
+                if spliced
+                    && !live
+                    && !matches!(*head, Shape::Set | Shape::List)
+                    && entries.len() <= 1
+                {
                     return Ok(entries
                         .pop()
                         .unwrap_or(Tree::Shape(Shape::List, Vec::new())));
@@ -203,8 +344,10 @@ impl<L: Copy> Tree<L> {
 
     /// The same tree with each leaf mapped by `f`, keeping its kind.
     pub fn map_leaves<M>(&self, mut f: impl FnMut(L) -> M) -> Tree<M> {
-        let r: Result<_, std::convert::Infallible> =
-            self.try_expand_leaves(&mut |l, math| Ok(Tree::Cell { cell: f(l), math }));
+        let r: Result<_, std::convert::Infallible> = self
+            .try_expand_leaves(&mut |l, math| Ok(Tree::Cell { cell: f(l), math }), &|_| {
+                false
+            });
         match r {
             Ok(t) => t,
         }

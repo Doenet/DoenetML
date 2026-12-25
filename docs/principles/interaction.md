@@ -109,12 +109,9 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
-it, written to a `<boolean>`); #3552 (the cells core shows a `<boolean>` in a text input as nothing, or `document`,
-and takes `1` and `0`, not the words); #3634 (the cells core refuses a value written
+it, written to a `<boolean>`); #3634 (the cells core refuses a value written
 in place as an input's content); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
-#3602 (the cells core: a math input's prefill can't name another input); #3649 (the cells core: a
-text input's prefill can't be a reference, and a boolean input's is a binding that writes back);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
 input bound to a graph's bound, makes the bound `NaN`).
@@ -174,13 +171,6 @@ steps:
       name: mi
       value: "5"
       expect: { shows: "5 4 [5]" }
-expectedFailures:
-    cells:
-        ref: "#3607"
-        reason: "bindValueTo is used: the input shows 4, and typing writes k"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -456,18 +446,6 @@ steps:
           shows: "[later] [mine] mine"
           references:
               - { ref: $b, value: mine }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "a text input's prefill can't be a reference: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
-            - "after step 1 (typeText): shows"
-            - "after step 1 (typeText): $b is"
-            - "after step 1 (typeText): $b.valueChanged is"
-            - "after step 2 (typeText): Error"
 ```
 
 ```yaml case
@@ -520,17 +498,6 @@ steps:
           shows: "[true] [false] false"
           references:
               - { ref: $b, value: false }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "the prefill is a binding: unchecking b unchecks a, and b keeps following a, after a reload too"
-        fails:
-            - "after step 2 (setBoolean): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 4 (setBoolean): $b is"
-            - "after step 5 (reload): shows"
-            - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $b is"
 ```
 
 ```yaml case
@@ -605,14 +572,6 @@ expectedFailures:
         fails:
             - "after step 2 (typeText): shows"
             - "after step 2 (typeText): $b is"
-    cells:
-        ref: "#3649"
-        reason: "a text input's prefill can't be a reference: errors, and no inputs"
-        fails:
-            - "after the load: shows"
-            - "after the load: $b is"
-            - 'unexpected error doenet-e0090 at "prefill=\"$a\""'
-            - "after step 1 (typeText): Error"
 ```
 
 ```yaml case
@@ -657,21 +616,6 @@ steps:
               - { ref: $b, value: 3 }
               - { ref: $t, value: bye }
               - { ref: $d, value: false }
-expectedFailures:
-    cells:
-        ref: "#3649"
-        reason: "a text input's prefill can't be a reference; a math input's can't name another input (#3602): errors, and no inputs"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0090 at "prefill=\"$s\""'
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (reload): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeText): shows"
-            - "after step 7 (setBoolean): shows"
-            - "after step 7 (setBoolean): $t is"
 ```
 
 ```yaml case
@@ -1205,25 +1149,6 @@ steps:
     - { do: typeText, name: x, value: "4", expect: { shows: "[false] [4] no 4" } }
     - { do: reload, expect: { shows: "[false] [4] no 4" } }
     - { do: setBoolean, name: b, value: true, expect: { shows: "[true] [4] [4] 4" } }
-expectedFailures:
-    cells:
-        ref: "#4434"
-        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
-        fails:
-            - "after step 4 (typeText): shows"
-            - "after step 5 (setBoolean): shows"
-            - "after step 10 (typeText): shows"
-            - "after step 11 (setBoolean): shows"
-            - "after step 16 (typeText): shows"
-            - "after step 17 (reload): shows"
-            - "after step 18 (setBoolean): shows"
-            - "after step 22 (typeText): shows"
-            - "after step 23 (reload): shows"
-            - "after step 28 (typeText): shows"
-            - "after step 29 (setBoolean): shows"
-            - "after step 34 (typeText): shows"
-            - "after step 35 (reload): shows"
-            - "after step 36 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -1807,14 +1732,6 @@ steps:
     - { do: typeMath, name: free, value: "1", expect: { shows: "«a» [«a»] [1]" } }
     - { do: reload, expect: { shows: "«a» [«a»] [1]" } }
     - { do: typeMath, name: isel, value: "7", expect: { shows: "«a» [«a»] [1]" } }
-expectedFailures:
-    cells:
-        ref: "#4531"
-        reason: "a select of several written in a list is read as a group, an error at the list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"sel\" type=\"math\"><select name=\"s\" '
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1844,14 +1761,14 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported)"
+        ref: "#4273, #4531, #3903, #4802"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"se\" type=\"math\"><select/></list>"'
+            - 'after the load: unexpected error cells-unsupported at "<select/>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -1871,14 +1788,15 @@ steps:
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
 expectedFailures:
     cells:
-        ref: "#3893, #3894, #4681"
-        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list names several values where an item is one (cells-unsupported)"
+        ref: "#4681"
+        reason: "an evaluation inside a math given a select is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"w\"><select copy=\"$s\"/></list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
+            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1903,7 +1821,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a list holding a select of several, or a copy of one, is refused (cells-banned), an error box no input can type into"
+        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, is refused (cells-banned), an error box no input can type into"
         fails:
             - "after the load: shows"
             - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
@@ -1922,15 +1840,6 @@ steps:
     - { do: typeMath, name: iso, value: "5, 6, 7", expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
     - { do: reload, expect: { shows: "5, 6, 7 [5, 6, 7] 5, 6, 7" } }
     - { do: typeMath, name: iso, value: "1", expect: { shows: "1 [1] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4531"
-        reason: "a list holding a select is refused, with w0213 at the select"
-        fails:
-            - "after the load: shows"
-            - 'unexpected warning doenet-w0213 at "<select><option><list name=\"e\" type=\"math\">1 2</list><'
-            - 'unexpected error cells-no-default-prop at "<mathInput list name=\"iso\">$so</mathInput>"'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -2759,8 +2668,7 @@ INTERACTION-2.3.
 **Related.** INTERACTION-1.2, INTERACTION-2.2, INTERACTION-2.3, LISTS-2.9.
 
 **Status.** Known violations: #4351 (the JavaScript core: a drag back through a product writes a
-fraction in a math or a math input), #4706 (the cells core: an entry back through a list's items in
-brackets changes nothing).
+fraction in a math or a math input).
 
 **Cases.**
 
@@ -2795,15 +2703,6 @@ steps:
       name: mi
       value: (5,6)
       expect: { shows: "2 6 (2^{2},6) [(2^{2},6)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "it shows (4, 3), simplified, and reports an info that the binding meets a power"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -3474,13 +3373,6 @@ steps:
       name: ci
       value: "\\langle c, d \\rangle"
       expect: { shows: "y [y] \\langle c, d \\rangle [\\langle c, d \\rangle] c, d" }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "an empty list beside one value in brackets keeps the brackets, and neither input takes an entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3499,16 +3391,6 @@ steps:
     - { do: typeMath, name: ci, value: "(e, f, g)", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: ei, value: "\\{5\\}", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] x [x]" } }
     - { do: typeMath, name: wi, value: "y", expect: { shows: "y [y] (c, d) [(c, d)] c, d \\{\\} [\\{\\}] y [y]" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "an empty list beside one value in brackets keeps the brackets, and no input takes an entry"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3542,21 +3424,6 @@ steps:
     - { do: typeMath, name: n, value: "1", expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: reload, expect: { shows: "[1] (1, z) [(1, z)] (1, z) [(1, z)]" } }
     - { do: typeMath, name: n, value: "2", expect: { shows: "[2] (1, 2, z) [(1, 2, z)] (1, 2, z) [(1, 2, z)]" } }
-expectedFailures:
-    cells:
-        ref: "#4706"
-        reason: "a sequence in a math's brackets, written or referenced, is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
-            - "after step 7 (typeMath): shows"
-            - "after step 8 (reload): shows"
-            - "after step 9 (typeMath): shows"
 ```
 
 ### INTERACTION-2.2: what doesn't run backward snaps back
@@ -3851,6 +3718,14 @@ steps:
       name: i2
       value: "8"
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+expectedFailures:
+    cells:
+        ref: "#4805"
+        reason: "the case expects no diagnostic where its rule has a warning at the binding, which is given"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case

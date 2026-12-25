@@ -64,15 +64,15 @@ spec! {
         expect { "f.expr" = "x^2 + 5" }
     }
 
-    case "a math of a numeric math reads its number" {
+    case "a math of a numeric math reads it as written" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="m">$a + 1</math>
                   <math name="n">2$m</math>
                   <math name="g">$m + y</math>"#;
         // A numeric math has no expression, and shows its text as
-        // written, its leaves' values in it (#3471); a math of it reads its
-        // number.
-        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+        // written, its leaves' values in it (#3471); a math of it holds it
+        // as written (math.content, VALUES-1.1), and computes its number.
+        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "n.written" = "2 (2 + 1)", "g.value" = f64::NAN, "g.expr" = "2 + 1 + y" }
     }
 
     case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
@@ -114,6 +114,19 @@ spec! {
         expect { "b.expr" = "3+", "k.value" = 1 }
     }
 
+    case "a relation or a connective over references is held as written" {
+        doenet r#"<mathInput name="i" prefill="1"><label>i</label></mathInput><mathInput name="j" prefill="x"><label>j</label></mathInput>
+                  <math name="n">not ($i = 1)</math><math name="a">$i = 1 and $j &lt; 2</math>
+                  <math name="o">$n or x</math><math name="c">0 &lt; $i &lt;= 5</math><math name="f">$i iff $j</math>
+                  <math name="s" simplify>$i + 1 &lt; $j + $j</math>
+                  <boolean name="b">$c = (0 &lt; 1 &lt;= 5)</boolean>"#;
+        diagnostics[]
+        expect { "n.expr" = "¬(1 = 1)", "a.expr" = "(1 = 1) and (x < 2)", "o.expr" = "(¬(1 = 1)) or x",
+                 "c.expr" = "0 < 1 ≤ 5", "f.expr" = "1 ⟺ x", "s.expr" = "2 < 2 x", "b.value" = 1 }
+        request { "i.expr" = "y" }
+        expect { "n.expr" = "¬(y = 1)", "c.expr" = "0 < y ≤ 5", "b.value" = 0 }
+    }
+
     case "simplify and expand" {
         doenet r#"<numberInput name="n" value="3"><label>n</label></numberInput>
                   <math name="s" simplify>$n x + 2x</math>
@@ -146,11 +159,67 @@ spec! {
         expect { "c.value" = 1 }
     }
 
+    // COPIES-1.5 (#3477, #4444): a copy of a math-valued prop, or of an
+    // entry of a list of maths, holds the math it had, and takes a write.
+    case "a math copy of a math prop or entry" {
+        doenet r#"<math name="m" simplify>x+x</math><math name="c" copy="$m.value"/>
+                  <list name="l" type="math">y^2 3.5</list><math name="d" copy="$l[1]"/><math name="e" copy="$l[2]"/>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>
+                  <mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>"#;
+        expect { "c.expr" = "2 x", "d.expr" = "y^2", "e.value" = 3.5 }
+        request { "mi.expr" = "z" }
+        expect { "m.expr" = "z", "c.expr" = "2 x" }
+        request { "ci.expr" = "w + 1" }
+        expect { "c.expr" = "w + 1", "m.expr" = "z" }
+    }
+
     // LISTS-1.7: a list in brackets is its items, beside other entries.
     case "a list in a tuple is its items" {
         doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>
                   <math name="b">{$l}</math><math name="d">(0, $l)</math>"#;
         expect { "a.expr" = "(1, 2, 7)", "b.expr" = "{1, 2}", "d.expr" = "(0, 1, 2)" }
+    }
+
+    // LISTS-2.9, INTERACTION-1.3 (#4706): each item written where it
+    // stands, the value beside the list held as its own; an entry of
+    // another count, or one that changes an item no write reaches, takes
+    // nothing.
+    case "a math of a list and a value in brackets is written item by item, all or none" {
+        doenet r#"<setup><list name="l" type="math"/><list name="m" type="math">a b</list></setup>
+                  <math name="b">($l, x)</math><math name="c">($m, x)</math>
+                  <math name="s">[$m, x]</math>
+                  <math name="p">($g, x)</math><collect name="g" componentType="math" from="$h"/>
+                  <group name="h"><math>u</math><math>v</math></group>
+                  <mathInput name="bi" bindValueTo="$b"><label>b</label></mathInput><mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>
+                  <mathInput name="pi" bindValueTo="$p"><label>p</label></mathInput>"#;
+        expect { "b.expr" = "x", "c.expr" = "(a, b, x)", "s.expr" = "[a, b, x]", "p.expr" = "(u, v, x)" }
+        request { "bi.expr" = "y" }
+        expect { "b.expr" = "y", "c.expr" = "(a, b, x)" }
+        request { "ci.expr" = "(d,b,z)" }
+        expect { "c.expr" = "(d, b, z)", "s.expr" = "[d, b, x]" }
+        request { "ci.expr" = "(d,z)" }
+        dropped(1)
+        expect { "c.expr" = "(d, b, z)" }
+        request { "pi.expr" = "(u,w,z)" }
+        dropped(1)
+        expect { "p.expr" = "(u, v, x)" }
+        request { "pi.expr" = "(u,v,z)" }
+        expect { "p.expr" = "(u, v, z)" }
+    }
+
+    case "a value in brackets beside a sequence stays as the sequence's length changes" {
+        doenet r#"<number name="n">2</number><sequence name="l" length="$n"/>
+                  <math name="r">($l, x)</math>
+                  <mathInput name="ri" bindValueTo="$r"><label>r</label></mathInput><mathInput name="ni" bindValueTo="$n"><label>n</label></mathInput>"#;
+        expect { "r.expr" = "(1, 2, x)" }
+        request { "ri.expr" = "(1,2,y)" }
+        request { "ni.value" = 3 }
+        expect { "r.expr" = "(1, 2, 3, y)" }
+        request { "ni.value" = 0 }
+        expect { "r.expr" = "y" }
+        request { "ri.expr" = "z" }
+        request { "ni.value" = 1 }
+        expect { "r.expr" = "(1, z)" }
     }
 
     case "format=latex reads LaTeX" {
@@ -427,11 +496,12 @@ spec! {
 
     // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
     // entry is numeric and a math cell where it is symbolic.
+    // As written (math.content).
     case "a tuple holds its entries" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
                   <math name="sx">(x, 1)</math><math name="sxp">(x+1, 2)</math>"#;
         expect {
-            "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
+            "m.expr" = "(1, 2)", "m3.expr" = "(1 + 1, 2, 3)", "m3.numDimensions" = 3,
             "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
         }
     }

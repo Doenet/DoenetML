@@ -102,4 +102,12 @@ spec! {
         expect { "t.value" = "\\frac{1}{2} y^{2}|\\frac{1}{2} y^{2}|7|3", "m.value" = 7 }
         diagnostics []
     }
+
+    // An sbsGroup's layout, that of a row of as many panels as its widest
+    // (#2866).
+    case "an sbsGroup's layout read back" {
+        doenet r#"<sbsGroup name="g" widths="30% 40%" margins="5%" vAligns="top bottom"><sideBySide><p>a</p></sideBySide><sideBySide><p>a</p><p>b</p></sideBySide></sbsGroup>
+                  <text name="t">$g.widths[1]|$g.margins[2]|$g.gapWidth|$g.vAligns[2]|$g.absoluteMeasurements|$g.widths[2]</text>"#;
+        expect { "t.value" = "30|5|10|bottom|false|40" }
+    }
 }

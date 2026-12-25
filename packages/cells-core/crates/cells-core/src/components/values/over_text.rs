@@ -17,19 +17,46 @@ use crate::program::text_ops::SplitBy;
 const BY: SplitBy = SplitBy::ListEntry;
 
 /// Its text: its own pieces joined with commas, so each stays one item; a
-/// given text a write replaces.
-fn written(ctx: &mut PlanCtx<'_, '_>) -> Wire {
-    let pieces: Vec<String> = ctx
-        .record()
-        .list_pieces()
+/// given text a write replaces. One that extends another such list, or is
+/// that list again (`<list>$l</list>`), holds its text, written through it.
+/// `extend` is what its attribute names.
+fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
+    let pieces = match ctx.copied_list_pieces() {
+        Some(pieces) => pieces?,
+        None => match (extend, ctx.record().list_pieces()) {
+            (Some(p), _) | (None, &[ListPiece::Reference(p) | ListPiece::Element(p)]) => {
+                // Over a list of maths written whole: its text, each entry
+                // as it is written (REFERENCES-2.2).
+                if let Ok(Some(ty)) = ctx.reference_type(p)
+                    && super::over_value::is_over_value(ty)
+                {
+                    let mut args = vec![
+                        ctx.reference_prop(p, "expr")?,
+                        ctx.reference_prop(p, "value")?,
+                    ];
+                    // No display setting: the text of what it holds.
+                    args.resize(7, Arg::Const(NO_VALUE));
+                    let kind = SymKind::MathText {
+                        latex: false,
+                        number: false,
+                        rounded: false,
+                    };
+                    return Ok(Source::op(OpSpec::Sym(kind), args).into());
+                }
+                return Ok(Source::reference(ctx.with_prop(p, "written")?).into());
+            }
+            (None, pieces) => pieces.to_vec(),
+        },
+    };
+    let texts: Vec<&str> = pieces
         .iter()
         .filter_map(|p| match p {
-            ListPiece::Text(t) => Some(t.clone()),
+            ListPiece::Text(t) => Some(t.as_str()),
             _ => None,
         })
         .collect();
-    let id = ctx.intern(&pieces.join(", "));
-    Wire::given_text(GivenId::Children(0), id)
+    let id = ctx.intern(&texts.join(", "));
+    Ok(Wire::given_text(GivenId::Children(0), id))
 }
 
 pub(crate) mod text_list {
@@ -40,9 +67,12 @@ pub(crate) mod text_list {
         /// holds.
         tags: ["textList"],
         flags: [internal, copyable],
+        // A bare reference reads what it holds, a text.
+        reads_as: Text,
         roles: [WrittenTexts],
         structure: Repeat { count: numComponents },
         item: Text(item),
+        extend_value: Children,
         default_prop: written,
         props {
             // What it holds, as written or as a write set it.
@@ -55,6 +85,7 @@ pub(crate) mod text_list {
         }
         presentation { asList }
         attributes {
+            extend: Ref,
             maxNumber: Literal(f64::INFINITY),
         }
         children: List,
@@ -63,7 +94,8 @@ pub(crate) mod text_list {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let text = written(ctx);
+        let extend = Attrs::of(ctx.record()).extend;
+        let text = written(ctx, extend)?;
         wiring.set_planned(Planned { written: text });
         Ok(wiring)
     }
@@ -86,9 +118,11 @@ pub(crate) mod boolean_list {
         /// what it holds, true where the item is `true` in any case.
         tags: ["booleanList"],
         flags: [internal, copyable],
+        reads_as: Text,
         roles: [WrittenBooleans],
         structure: Repeat { count: numComponents },
         item: Boolean(item),
+        extend_value: Children,
         default_prop: written,
         props {
             // What it holds, as written or as a write set it.
@@ -103,6 +137,7 @@ pub(crate) mod boolean_list {
         }
         presentation { asList }
         attributes {
+            extend: Ref,
             maxNumber: Literal(f64::INFINITY),
         }
         children: List,
@@ -111,7 +146,8 @@ pub(crate) mod boolean_list {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let text = written(ctx);
+        let extend = Attrs::of(ctx.record()).extend;
+        let text = written(ctx, extend)?;
         let word = ctx.intern("true");
         wiring.set_planned(Planned {
             written: text,

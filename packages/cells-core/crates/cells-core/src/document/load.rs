@@ -86,8 +86,9 @@ pub struct LoadOptions {
 
 impl LoadOptions {
     /// The host's cap on submissions as the planners take it
-    /// (`max_num_attempts`, normalized).
-    fn host(&self) -> crate::compile::HostSettings {
+    /// (`max_num_attempts`, normalized), and how many items of a collection
+    /// what reads one must read.
+    fn host(&self, live_needs: crate::compile::LiveNeeds) -> crate::compile::HostSettings {
         let max_num_attempts = self
             .max_num_attempts
             .filter(|m| !m.is_nan() && *m != f64::INFINITY)
@@ -97,6 +98,7 @@ impl LoadOptions {
             words: std::sync::Arc::new(self.words.clone()),
             show_correctness: self.show_correctness,
             show_feedback: self.show_feedback,
+            live_needs,
         }
     }
 
@@ -226,12 +228,46 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 /// `count` cell.
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
-    /// `count` cell now holds.
+    /// `count` cell now holds, and every collect gathered from the cases
+    /// now shown and the entries lists now have.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
             .iter()
             .all(|r| self.repeat_count(r) == r.iterations)
+            && self
+                .structure
+                .gates
+                .iter()
+                .all(|g| self.case_shown(g) == g.open)
+            && self
+                .structure
+                .lengths
+                .iter()
+                .all(|l| self.live_length(l) == l.gathered)
+    }
+
+    /// How many entries list `l`, which a collect gathers from, now has.
+    pub fn live_length(&self, l: &crate::build::Length) -> u32 {
+        let live = self
+            .component_type(l.list)
+            .live_len()
+            .expect("a list of a live length");
+        let v = self.cells[self.comp_cells(l.list)[live].index()];
+        if v >= 0.0 {
+            v.min(f64::from(u32::MAX)) as u32
+        } else {
+            0
+        }
+    }
+
+    /// Whether the case of `g`, which a collect gathers through, is shown.
+    pub fn case_shown(&self, g: &Gate) -> bool {
+        let active = self
+            .component_type(g.case)
+            .gate_prop()
+            .expect("a case is a gate");
+        self.cells[self.comp_cells(g.case)[active].index()] == 1.0
     }
 
     /// The iteration count a repeat's `count` cell currently asks for.
@@ -293,7 +329,7 @@ impl Document {
         Self::load_compiled_with(options, move || {
             let mut dast = dast()?;
             dast.append_sites(&compile_options.sites)?;
-            Self::compile(dast, &compile_options)
+            Self::compile(dast, &compile_options, Default::default())
         })
     }
 
@@ -316,9 +352,12 @@ impl Document {
 
     /// Compile, then build until the structure settles; with the document,
     /// its structural depth as the check bounded it.
-    /// Compile `dast` once (ADR 0015); every pass is a build of that
-    /// compile.
-    fn compile(dast: Dast, options: &LoadOptions) -> crate::Result<Arc<crate::compile::Compiled>> {
+    /// Compile `dast` (ADR 0015); every pass is a build of that compile.
+    fn compile(
+        dast: Dast,
+        options: &LoadOptions,
+        live_needs: crate::compile::LiveNeeds,
+    ) -> crate::Result<Arc<crate::compile::Compiled>> {
         let _s = crate::trace::span("compile");
         let crate::compile::CompileOutput { compiled } = crate::compile::compile(
             dast,
@@ -327,15 +366,74 @@ impl Document {
             options.prune,
             options.folds(),
             options.shares(),
-            options.host(),
+            options.host(live_needs),
         )?;
         Ok(compiled)
     }
 
-    fn settle_load(
-        compiled: Arc<crate::compile::Compiled>,
+    /// Where the document as loaded has more items in a collection than
+    /// what reads it was compiled for, it is compiled again to read them
+    /// all, until none has more (#3847).
+    pub(crate) fn settle_load(
+        mut compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
     ) -> crate::Result<(Document, u32)> {
+        loop {
+            let mut doc = Self::settle_once(&compiled, &options)?;
+            let Some(needs) = doc.needs_more(&compiled) else {
+                doc.loaded.options = doc.reads_first_items().then(|| Arc::new(options));
+                return Ok((doc, compiled.plans.structural_depth));
+            };
+            drop(doc);
+            let dast = match Arc::try_unwrap(compiled) {
+                Ok(c) => c.dast,
+                Err(c) => c.dast.clone(),
+            };
+            compiled = Self::compile(dast, &options, needs)?;
+        }
+    }
+
+    /// Whether an element reads the first items of a collection.
+    fn reads_first_items(&self) -> bool {
+        !self.built.structure.capped.is_empty()
+    }
+
+    /// How many items elements must be compiled to read, where one was
+    /// compiled for fewer than its collection now has.
+    fn needs_more(&self, compiled: &Compiled) -> Option<crate::compile::LiveNeeds> {
+        let mut needs = compiled.plans.live_needs.clone();
+        let found = self
+            .built
+            .past_cap()
+            .map(|(node, _, n)| (node, n.min(f64::from(u32::MAX)) as u32));
+        crate::compile::add_needs(&mut needs, found).then_some(needs)
+    }
+
+    /// After a state is restored: where a collection now has more items
+    /// than what reads it was compiled for, the document compiled again to
+    /// read them all and loaded afresh, to restore the state to; None where
+    /// none has.
+    pub(super) fn recompiled_for_state(&self) -> crate::Result<Option<Document>> {
+        let (Some(compiled), Some(options)) = (&self.loaded.compiled, &self.loaded.options) else {
+            return Ok(None);
+        };
+        let Some(needs) = self.needs_more(compiled) else {
+            return Ok(None);
+        };
+        let compiled = Self::compile(compiled.dast.clone(), options, needs)?;
+        let (mut doc, _) = Self::settle_load(compiled, LoadOptions::clone(options))?;
+        doc.reader_styles = self.reader_styles.clone();
+        doc.recompute = self.recompute;
+        doc.read_only = self.read_only;
+        doc.set_auto_submit(self.auto_submit);
+        Ok(Some(doc))
+    }
+
+    /// One load of `compiled`, built until the structure settles.
+    fn settle_once(
+        compiled: &Arc<crate::compile::Compiled>,
+        options: &LoadOptions,
+    ) -> crate::Result<Document> {
         let mut session = Session {
             #[cfg(feature = "testing")]
             sample_with_engine: options.sample_with_engine,
@@ -354,20 +452,22 @@ impl Document {
         // After the first pass no student has changed a value yet, so a
         // seeded cell takes its seed again, from the counts the pass stamps.
         let mut math = MathStore::default();
-        let (built, session, _) = settle(&compiled, &session, &mut math, Counts::default(), true)?;
+        let (built, session, _) = settle(compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
         doc.set_auto_submit(options.auto_submit);
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
         doc.loaded.literal_attrs = Arc::new(crate::dast::LiteralAttrs::new(&compiled.dast));
-        Ok((doc, compiled.plans.structural_depth))
+        Ok(doc)
     }
 
     /// What the build reported about the elements it stamped: the errors of
     /// the elements that became `_error` components and the warnings of the
     /// rest, in node order. It depends on the source alone: the same at every
-    /// count and every seed, and equal to [`crate::diagnose`]'s list.
+    /// count and every seed, and equal to [`crate::diagnose`]'s list; but for
+    /// an element that reads a collection of more items, as the document
+    /// loads, than it can be compiled to read, which is an error here.
     pub fn diagnostics(&self) -> &[crate::Diagnostic] {
         &self.loaded.diagnostics
     }
@@ -431,7 +531,33 @@ impl Document {
         result
     }
 
+    /// [`Self::rebuild`] for what a reader asks: refused, the document
+    /// left as it was, when it would take a collection past what an
+    /// element that reads its first items reads, which would then show
+    /// nothing. An element past it already (at load, or by a state
+    /// restored), one of `past`, refuses nothing.
+    pub(super) fn rebuild_for_request(
+        &mut self,
+        past: crate::fx::HashSet<crate::dast::NodeId>,
+    ) -> crate::Result<u32> {
+        self.rebuild_allowing(Some(past))
+    }
+
+    /// The elements past what they read of a collection now.
+    pub(super) fn past_cap(&self) -> crate::fx::HashSet<crate::dast::NodeId> {
+        self.built.past_cap().map(|(node, ..)| node).collect()
+    }
+
     fn rebuild_passes(&mut self) -> crate::Result<u32> {
+        self.rebuild_allowing(None)
+    }
+
+    /// A rebuild; with `past`, one that takes no element past what it
+    /// reads but those written at `past`.
+    fn rebuild_allowing(
+        &mut self,
+        past: Option<crate::fx::HashSet<crate::dast::NodeId>>,
+    ) -> crate::Result<u32> {
         // Without a repeat the structure never changes: nothing to rebuild.
         let Some(compiled) = self.loaded.compiled.clone() else {
             return Ok(0);
@@ -450,6 +576,15 @@ impl Document {
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        if let Some(past) = past
+            && let Some((node, read, n)) = built.past_cap().find(|(node, ..)| !past.contains(node))
+        {
+            return Err(crate::Error::TooLarge(format!(
+                "a <{}> of a collection of {n} items: it reads at most {read} when their count is computed",
+                compiled.dast.str(node),
+            )));
+        }
+        self.withhold(&built, &mut session);
         self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
         // returned.
@@ -461,6 +596,24 @@ impl Document {
 }
 
 impl Document {
+    /// Keep in `session` what a student changed that `built` has no cell
+    /// for, as it is saved, and let go of what it has a cell for again
+    /// (#3795).
+    fn withhold(&self, built: &Built, session: &mut Session) {
+        let dropped = self.withheld_by(built);
+        if dropped.is_empty() && session.withheld.is_empty() {
+            return;
+        }
+        let withheld = Arc::make_mut(&mut session.withheld);
+        if !withheld.is_empty() {
+            let st = &built.structure;
+            for (&(scope, _), &(key, prop)) in st.essential_slots.iter().zip(&st.essential_keys) {
+                withheld.remove(&(scope, key, prop));
+            }
+        }
+        withheld.extend(dropped);
+    }
+
     /// The iterations `built` drops of a type that forgets them
     /// ([`ComponentType::forgets_dropped_iterations`]): what was written
     /// to them is forgotten in `session`, so one brought back is made
@@ -488,8 +641,28 @@ impl Document {
                 .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
             if forgets {
                 session.forget(scope);
+                Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);
             }
         }
+    }
+}
+
+impl Built {
+    /// The elements that read the first items of a collection holding more
+    /// than they read, each with how many it reads and the collection's
+    /// count.
+    fn past_cap(&self) -> impl Iterator<Item = (crate::dast::NodeId, u32, f64)> + '_ {
+        self.structure
+            .capped
+            .iter()
+            .map(|&(cell, c, read)| {
+                (
+                    self.components.dast_node[c.index()],
+                    read,
+                    self.cells[cell.index()],
+                )
+            })
+            .filter(|&(node, read, n)| n > f64::from(read) && !node.is_none())
     }
 }
 
@@ -520,7 +693,7 @@ fn settle(
         };
         let (mut built, mut returned) = {
             let _s = crate::trace::span("schedule");
-            let (built, returned) = built.schedule_built()?;
+            let (built, returned) = built.schedule_built(math)?;
             crate::trace::count("instructions", built.program.len());
             (built, returned)
         };

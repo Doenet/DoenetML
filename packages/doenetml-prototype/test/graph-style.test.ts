@@ -10,6 +10,7 @@ import JXG from "jsxgraph";
 import type * as JSG from "jsxgraph";
 import {
     applyStyle,
+    boardLayer,
     dashOf,
     fillAttributes,
     labelColor,
@@ -233,6 +234,58 @@ describe("a style drawn on a board", () => {
             false,
         );
         expect(ring.getAttribute("fillColor")).toBe("#1f5dff");
+    });
+
+    test("shows a point's and a shape's handles' coordinates while dragged unless showCoordsWhenDragging is false", () => {
+        const info = (o: JSG.GeometryElement) => o.getAttribute("showInfobox");
+        // As look.vertex() makes a shape's handle: no coordinates.
+        const handle = () =>
+            board.create("point", [1, 1], { showInfobox: false } as any);
+        const point = board.create("point", [0, 0]);
+        const vertex = handle();
+        const part = handle();
+        applyStyle(
+            { marker: point, drag: [point], handles: [vertex], parts: [part] },
+            {},
+            false,
+        );
+        expect([info(point), info(vertex), info(part)]).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        // Written false: none.
+        applyStyle(
+            { marker: point, drag: [point], handles: [vertex], parts: [part] },
+            { showCoordsWhenDragging: false },
+            false,
+        );
+        expect([info(point), info(vertex), info(part)]).toEqual([
+            false,
+            false,
+            false,
+        ]);
+        // Held in place, or drawn at the edge for being off the board: none.
+        const held = board.create("point", [0, 0]);
+        applyStyle({ marker: held, drag: [held] }, { fixed: true }, false);
+        expect(info(held)).toBe(false);
+        const off = board.create("point", [0, 0]);
+        applyStyle({ marker: off, offSides: [1, 0] }, {}, false);
+        expect(info(off)).toBe(false);
+    });
+
+    test("draws an object on a layer JSXGraph has, whatever layer the author writes", () => {
+        // `layer="-1"` threw in JSXGraph's setLayer (the crash audit).
+        for (const layer of [-1, NaN, 1e308, 0.5]) {
+            const circle = board.create("circle", [[0, 0], 1], { layer: 3 });
+            applyStyle({ stroke: [circle] }, { layer }, false);
+            const drawn = circle.getAttribute("layer") as number;
+            // Above its last, JSXGraph draws on its last.
+            expect(drawn >= 0, `layer ${layer}`).toBe(true);
+        }
+        expect(boardLayer(-7)).toBe(0);
+        expect(boardLayer(NaN)).toBe(0);
+        expect(boardLayer(33)).toBe(33);
     });
 
     test("places a point off the board at its edge, and keeps a drag inside", () => {

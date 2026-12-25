@@ -184,7 +184,11 @@ impl Document {
                 .and_then(|v| v.first().copied())
                 .map(|k| self.cells[k.index()])
         };
-        let expr = cell("functionExpr")?;
+        // A function's graph's with no formula, its pieces.
+        let pieces = (k == 0).then(|| cell("evalExpr")).flatten();
+        let expr = pieces
+            .filter(|v| !v.is_nan())
+            .or_else(|| cell("functionExpr"))?;
         let var = cell(FUNCTION_PROPS[0])?;
         if var.is_nan() {
             return None;

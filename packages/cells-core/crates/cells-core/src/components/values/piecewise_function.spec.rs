@@ -134,14 +134,14 @@ spec! {
     }
 
     // How it evaluates, its variables and label, as the current core's
-    // (#2866): one input, its first piece's outputs, symbolic unless
-    // written false; `variable` names its variable as `variables` does.
+    // (#2866): one input, its first piece's outputs, numerical unless
+    // written symbolic; `variable` names its variable as `variables` does.
     case "it says how it evaluates, its variables and its label" {
         doenet r#"<piecewiseFunction name="f" variable="t"><function variables="t" domain="(-Infinity,0]">t^2</function><function>2</function></piecewiseFunction>
                   <piecewiseFunction name="g" symbolic="false"><label>G</label><function>(x, 1)</function></piecewiseFunction>
                   <piecewiseFunction name="e"/>
                   <text name="p">$f.variables|$f.numInputs|$f.numOutputs|$f.symbolic|$g.variables[1]|$g.numOutputs|$g.symbolic|$g.label|$e.numOutputs</text>"#;
-        expect { "p.value" = "t|1|1|true|x|2|false|G|1" }
+        expect { "p.value" = "t|1|1|false|x|2|false|G|1" }
     }
 
     // A piece interpolated through points is evaluated on its domain, as
@@ -151,5 +151,21 @@ spec! {
         doenet r#"<piecewiseFunction name="h"><function through="(0,0) (1,1) (2,0)" domain="(-2,2)"/><function>x^2</function></piecewiseFunction>
                   <text name="o">$$h(-1.5) $$h(0.5) $$h(3) $$h(-2)|<evaluate function="$h" input="1.5"/>|$h.formula|$h.numMaxima</text>"#;
         expect { "o.value" = "-3 0.75 9 4|0.75|＿|0" }
+    }
+
+    // Its yScale, which the current core's reads only where a function is
+    // made through points, is read back (#2866).
+    case "a yScale is read back" {
+        doenet r#"<piecewiseFunction name="c" yScale="3"><function>x^2</function></piecewiseFunction>
+                  <text name="p">$c.yScale $$c(2)</text>"#;
+        expect { "p.value" = "3 4" }
+    }
+
+    // Its simplify and expand, read back, change no value of it, as in
+    // the current core.
+    case "simplify and expand change no value of it" {
+        doenet r#"<piecewiseFunction name="c" simplify="none" expand><function>x(x+1)</function></piecewiseFunction>
+                  <text name="p">$c.simplify $c.expand $$c(2)</text>"#;
+        expect { "p.value" = "none true 6" }
     }
 }

@@ -4,13 +4,19 @@ import { SubmitAllButton } from "./_check-work";
 import type { PPropsInText } from "@doenet/doenetml-worker";
 import { useAppSelector } from "../../state/hooks";
 import { elementsArraySelector } from "../../state/redux-slices/dast";
+import { useTextRendererStyle } from "../../utils/use-renderer-style";
+import type { ResolvedStyleDefinition } from "@doenet/utils";
 
 export const P: BasicComponentWithPassthroughChildren<{
     props: PPropsInText & {
         /** It leads a list item, so it is drawn without its top margin. */
         renderInlineForListItem?: boolean;
+        /** Its own style (`styleNumber`), which colors its words, as
+         * `DoenetViewer`'s `p.tsx`. */
+        selectedStyle?: ResolvedStyleDefinition;
     };
 }> = ({ children, node, ancestors, htmlId }) => {
+    const textStyle = useTextRendererStyle(node.data.props.selectedStyle);
     const leadsListItem = useAppSelector((state) =>
         leadsItsListItem(node.data.id, ancestors, elementsArraySelector(state)),
     );
@@ -28,8 +34,8 @@ export const P: BasicComponentWithPassthroughChildren<{
             role={leadsListItem ? "presentation" : "paragraph"}
             style={
                 leadsListItem || node.data.props.renderInlineForListItem
-                    ? { marginTop: 0 }
-                    : undefined
+                    ? { ...textStyle, marginTop: 0 }
+                    : textStyle
             }
         >
             {children}

@@ -141,6 +141,7 @@ spec! {
                   <number name="m">1</number><number name="mp">$m + 1</number>
                   <updateValue name="a" target="$n" newValue="$np"><label>a</label></updateValue>
                   <updateValue name="b" target="$m" newValue="$mp" triggerWith="$a" triggerWhen="false"/>"#;
+        diagnostics["cells-attribute-ignored"]
         act("a", "trigger")
         expect { "n.value" = 2, "m.value" = 1 }
     }
@@ -225,6 +226,7 @@ spec! {
                   <number name="n">0</number>
                   <updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t" />
                   <updateValue name="uw" target="$n" newValue="$n+10" triggerWhen="false" triggerWhenObjectsClicked="$u" />"#;
+        diagnostics["cells-attribute-ignored"]
         act("t", "textClicked")
         expect { "n.value" = 1 }
         act("u", "textClicked")
@@ -338,6 +340,19 @@ spec! {
         doenet r#"<conditionalContent name="cc"><case condition="false"><number>1</number></case></conditionalContent><updateValue name="uc" target="$cc" newValue="5"/>
                   <booleanInput name="b"/><conditionalContent name="dd"><case condition="$b"><number>1</number></case></conditionalContent><updateValue name="ud" target="$dd" newValue="5"/>"#;
         diagnostics["cells-action-never-acts"]
+    }
+
+    // A wrapper of several, a group, a repeat or a repeatForSequence, names
+    // no one component to change: an error at load that quotes it
+    // (ACTIONS-1.6, #4120); one of the group's or an iteration acts.
+    case "a wrapper of several can't be an action's target" {
+        doenet r#"<group name="g"><number name="a">1</number><number name="b">2</number></group>
+                  <p><repeat name="r" for="1 2" valueName="v"><number>$v</number></repeat> <repeatForSequence name="s" from="1" to="2"><number>3</number></repeatForSequence></p>
+                  <updateValue name="ug" target="$g" newValue="7"/><updateValue name="ur" target="$r" newValue="7"/><updateValue name="us" target="$s" newValue="7"/>
+                  <updateValue name="ua" target="$g.a" newValue="7"/><updateValue name="u2" target="$r[2]" newValue="8"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts"]
+        act("ua", "updateValue")
+        expect { "a.value" = 7 }
     }
 
     // An input bound to a repeatForSequence's value can never land, a

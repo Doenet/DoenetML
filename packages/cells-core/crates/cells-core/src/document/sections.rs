@@ -15,6 +15,25 @@ impl Document {
         self.act(answer, "submitAnswer", &[])
     }
 
+    /// What a submission takes of response cell `live`: its value, but
+    /// nothing of a math wholly blank (`＿`, an input emptied in its
+    /// editor), which is no entry, as one never typed in (ANSWERS-1.9,
+    /// #3781).
+    pub(crate) fn submitted_value(&self, live: CellIdx) -> f64 {
+        let v = self.cells[live.index()];
+        let math = self.value_types[live.index()] == crate::program::ValueType::Math;
+        if math
+            && !v.is_nan()
+            && self
+                .math
+                .engine
+                .is_wholly_blank(crate::sym::Handle::from_value(v))
+        {
+            return crate::program::MISSING;
+        }
+        v
+    }
+
     /// An answer's responses as (live cell, submitted cell): its own pair,
     /// then one per `response` child its awards reference, each once.
     pub fn answer_responses(&self, answer: CompIdx) -> Vec<(CellIdx, CellIdx)> {
@@ -161,10 +180,14 @@ impl Document {
             return false;
         };
         // A choice input beside other inputs, or written elsewhere with
-        // `forAnswer`, is read as the text of the choice chosen (#4604).
+        // `forAnswer`, is read as the text of the choice chosen (#4604),
+        // and one an award names by its `selectedValue` as that, which is
+        // the same cell only where the load keeps both. A cell the load
+        // doesn't keep is no answer's reading.
         let texts = || {
             matches!(r, ResponseKind::Index(_))
-                && ["responseValue", "responseValues"]
+                && self.is_live(cell)
+                && ["responseValue", "responseValues", "selectedValue"]
                     .iter()
                     .filter_map(|n| ty.prop_index(n))
                     .any(|k| cells[k] == cell)

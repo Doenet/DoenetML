@@ -35,4 +35,9 @@ spec! {
         doenet r#"<graph name="g"/><image name="i" source="a.png"/><text name="t">[$g.shortDescription][$i.shortDescription]</text>"#;
         expect { "t.value" = "[][]" }
     }
+
+    case "its text by the name text" {
+        doenet r#"<graph><shortDescription name="s">a plot</shortDescription></graph><text name="t">$s.text</text>"#;
+        expect { "t.value" = "a plot" }
+    }
 }

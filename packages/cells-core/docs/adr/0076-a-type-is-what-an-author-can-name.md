@@ -565,3 +565,12 @@ types that join, now reads the shown case's value through the interface
 (`Step::Iface` with the cases' default prop), the missing value while no
 case is shown (#3668; `SourceReader::cases_in_math`, `seal/choice.rs`):
 `<math>($c)</math>` of a case holding `<list>1 2</list>` is (1, 2).
+
+## Amendment: a tag made from a conditional with no else, 2026-12-24
+
+`<math extend="$cc"/>` of a conditional with no `<else>`, each of whose cases
+holds one component, extends the component of the case shown, as it does with
+an else. While no case is shown it is the missing value, with `doenet-i0055` at
+the tag, decided at load, as for a tag made from a name in such a conditional
+(VALUES-1.2). It was refused (`doenet-e0065`, #4457). An empty `<else/>` is
+still refused: a branch that holds nothing has no component to stand for.

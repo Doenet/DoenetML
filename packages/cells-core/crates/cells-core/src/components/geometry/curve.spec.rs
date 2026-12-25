@@ -188,7 +188,7 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>"#;
-        diagnostics["cells-bad-attribute-value"]
+        diagnostics["cells-bad-keyword"]
     }
 
     case "its control directions, vectors and points, by its points (ADR 0091)" {
@@ -222,12 +222,12 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>
-                  <point name="a" extend="$c.nextControls[1]"/>
+                  <point name="a" extend="$c.controlVectors[1][2]"/>
                   <point name="b" extend="$c.controlVectors[2][2]"/>
                   <number name="c1">$c.controlVectors[1][2][2]</number>
                   <number name="c2">$c.controlVectors[2][1].x</number>
                   <point name="d" extend="$c.controlPoints[1][1]"/>
-                  <number name="e">$c.previousControlPoints[2].y</number>"#;
+                  <number name="e">$c.controlPoints[2][1].y</number>"#;
         expect {
             "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
             "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,
@@ -245,5 +245,16 @@ spec! {
         doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
                   <p>$c.controlVectors[1]</p>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    // It has no formula: its pieces are drawn and ridden.
+    case "the graph of an interpolated function" {
+        doenet r#"<function name="f" maxima="(2,5)" minima="(-2,-3)"/>
+                  <graph><curve name="c">$f</curve><curve name="d" flipFunction>$f</curve>
+                    <point name="P" x="2" y="8"><constrainTo>$c</constrainTo></point>
+                    <point name="Q" x="8" y="2"><constrainTo>$d</constrainTo></point></graph>"#;
+        expect { "P.x" = 2, "P.y" = 5, "Q.x" = 5, "Q.y" = 2 }
+        request { "P.x" = -2 }
+        expect { "P.x" = -2, "P.y" = -3 }
     }
 }

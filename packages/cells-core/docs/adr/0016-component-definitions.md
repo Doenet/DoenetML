@@ -448,7 +448,8 @@ case), carry every piece before other components follow:
    given is one. Two silent cases now warn: a line whose equation is not
    linear (`doenet-w0004`, as the current core; the line spec states it),
    and a symbol in a point list (`through="A"`), for every type that
-   takes one (`cells-point-not-numerical`, in `compile/points.rs`, tested
+   takes one (`cells-point-not-numerical`, dropped since: ADR 0139 keeps the
+   symbol, #4070; it was in `compile/points.rs`, tested
    with `<testList>`). The golden diff is identical: only diagnostics are
    new.
    **Done: every component has a spec, or is listed without one.**

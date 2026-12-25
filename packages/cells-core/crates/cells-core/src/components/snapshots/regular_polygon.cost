@@ -15,3 +15,4 @@ two vertices keep their places when the count changes: cells 64 · essential 15 
 a count from a number, which an input writes: cells 71 · essential 16 · constant 34 · instrs 12 · components 10
 its vertices by name, and a point list of them: cells 70 · essential 9 · constant 33 · instrs 20 · components 14
 a copy and a clone in a copied graph share its state: cells 105 · essential 20 · constant 50 · instrs 19 · components 20
+a vertex shows its coordinates in text: cells 59 · essential 9 · constant 33 · instrs 9 · components 8

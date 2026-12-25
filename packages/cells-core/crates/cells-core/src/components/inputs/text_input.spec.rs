@@ -56,4 +56,32 @@ spec! {
         request { "ti.value" = "bye" }
         expect { "ti.text" = "bye" }
     }
+
+    // Text and references mixed are followed as one reference is, until an
+    // entry (INTERACTION-1.2, #3649).
+    case "a prefill of text and references is followed until an entry" {
+        doenet r#"<textInput name="a" prefill="hi"/><textInput name="b" prefill="$a there"/>
+                  <number name="k">3</number><textInput name="c" prefill="k is $k"/>"#;
+        expect { "b.value" = "hi there", "c.value" = "k is 3" }
+        request { "a.value" = "yo" }
+        expect { "b.value" = "yo there" }
+        request { "b.value" = "mine" }
+        expect { "a.value" = "yo", "b.value" = "mine" }
+        request { "a.value" = "zz" }
+        expect { "b.value" = "mine" }
+    }
+
+    // Bound to a boolean, it shows the word, and takes it in any case
+    // (#3552, #3543).
+    case "bound to a boolean, it shows its word and takes one" {
+        doenet r#"<boolean name="b">false</boolean><textInput name="ti">$b</textInput>"#;
+        expect { "ti.value" = "false" }
+        request { "ti.value" = " tRuE " }
+        expect { "b.value" = 1, "ti.value" = "true" }
+        request { "ti.value" = "0" }
+        dropped(1)
+        expect { "b.value" = 1, "ti.value" = "true" }
+        request { "ti.value" = "FALSE" }
+        expect { "b.value" = 0, "ti.value" = "false" }
+    }
 }

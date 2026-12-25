@@ -22,13 +22,17 @@ component! {
     text: Text(linkText),
     props {
         url: by_planner { text },
-        linkText: by_planner { text },
+        linkText: by_planner { rendered, text },
         activityId: by_planner { text },
         activityUrlPostfix: by_planner { text },
         // Attributes read back as the current core shows them (ADR 0124).
         textType: echo("type-global"),
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+    }
+    // Its text is what it shows, as the current core's.
+    alternate_names {
+        text: linkText,
     }
     // Drawn as a button rather than a link (#3350).
     presentation { createButton, textType }
