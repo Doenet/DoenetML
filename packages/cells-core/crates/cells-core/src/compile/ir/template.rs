@@ -223,7 +223,7 @@ pub(crate) enum EntryOf {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct RarePlan {
     settings: Option<SettingsOf>,
-    capped: Vec<Port>,
+    capped: Vec<Capped>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -284,6 +284,19 @@ pub(crate) struct ElemPlan {
     pub(crate) several_responses: bool,
 }
 
+/// A collection an element reads the first items of: where the DoenetML or
+/// the load finds more, the element is compiled again to read them all, an
+/// error past the most it can (`check_choices`, `Document::settle_load`).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Capped {
+    /// The element's port that holds the collection's count.
+    pub(crate) count: Port,
+    /// How many items it reads.
+    pub(crate) read: u32,
+    /// How many it could be compiled to read.
+    pub(crate) most: u32,
+}
+
 // Every element pays for its plan's size at the load's peak: what few
 // elements need is boxed.
 const _: () = assert!(std::mem::size_of::<ElemPlan>() <= 136);
@@ -330,16 +343,13 @@ impl ElemPlan {
         }
     }
 
-    /// Its ports that hold the count of a collection it reads the first
-    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS)
-    /// items of: a count the DoenetML fixes past that is an error at load
-    /// (`check_choices`).
-    pub(crate) fn capped(&self) -> &[Port] {
+    /// The collections it reads the first items of.
+    pub(crate) fn capped(&self) -> &[Capped] {
         self.rare.as_ref().map_or(&[], |r| &r.capped)
     }
 
     /// Sets [`Self::capped`].
-    pub(crate) fn set_capped(&mut self, capped: Vec<Port>) {
+    pub(crate) fn set_capped(&mut self, capped: Vec<Capped>) {
         if !capped.is_empty() || self.rare.is_some() {
             self.rare.get_or_insert_default().capped = capped;
         }

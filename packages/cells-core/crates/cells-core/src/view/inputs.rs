@@ -139,7 +139,6 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     } else {
         items.into()
     };
-    out.insert("numItems".into(), r.num(c, "numItems").into());
     out.insert("index".into(), r.num(c, "index").into());
     out.insert("items".into(), items);
     out.insert("type".into(), kind.into());
@@ -222,7 +221,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // So does one followed, while the input holds what it is read as.
     let followed_latex = |r: &mut Reader<'_>| {
         r.doc.attr_text(c, "removeStrings")?;
-        let mut cell = |name| prop_cell(r.doc, c, name).map(|k| r.cell(k));
+        let mut cell = |name| r.kept_prop(c, name);
         let (prefill, held) = (cell("prefill")?, cell("expr")?);
         r.doc.followed_prefill_latex(c, prefill, held)
     };
@@ -783,7 +782,7 @@ pub(crate) fn record_all(r: &mut Reader<'_>, c: CompIdx) {
     let mut todo = vec![c];
     while let Some(k) = todo.pop() {
         for &cell in doc.comp_cells(k) {
-            r.cell(cell);
+            r.follow(cell);
         }
         todo.extend(doc.children(k).filter_map(|ch| match ch {
             Child::Component(k) => Some(k),
@@ -882,6 +881,9 @@ fn written_label(r: &mut Reader<'_>, c: CompIdx, named: bool) -> Option<String> 
     {
         return None;
     }
+    // One the load doesn't keep is given no label.
+    let cell = r.prop_cell(c, "label")?;
+    r.kept(cell)?;
     Some(r.text(c, "label"))
 }
 
@@ -943,11 +945,15 @@ pub(crate) fn label_value(r: &mut Reader<'_>, c: CompIdx) -> String {
     // label changes (`<textInput>$P.label</textInput>`, #3398): drawn as
     // its value, which the view follows.
     if is_tag(doc, c, "label")
-        && matches!(&doc.children(c).collect::<Vec<_>>()[..], [Child::Text(_)])
+        && let [Child::Text(text)] = &doc.children(c).collect::<Vec<_>>()[..]
         && let Some(cell) = prop_cell(doc, c, "value")
-        && !r.cell(cell).is_nan()
     {
-        return r.text(c, "value");
+        match r.kept(cell) {
+            // Kept for no one (a legend's): nothing writes it.
+            None => return text.to_string(),
+            Some(v) if !v.is_nan() => return r.text(c, "value"),
+            Some(_) => {}
+        }
     }
     let mut out = String::new();
     for child in doc.children(c) {

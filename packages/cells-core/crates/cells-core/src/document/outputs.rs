@@ -7,6 +7,22 @@ use super::*;
 
 /// Outputs: which cells leave the core (rendered props, scores) and which the
 /// document computes (the live ones).
+impl super::Document {
+    /// Whether the load keeps `cell`'s value: always, or where it is live
+    /// for a load that leaves out what nothing reads
+    /// ([`LoadOptions::prune`](crate::LoadOptions::prune)). So a reader that takes what stands for a
+    /// value not kept shows a difference between the two loads where it
+    /// stands for another (`testing::views_agree`).
+    pub(crate) fn keeps(&self, cell: CellIdx) -> bool {
+        self.is_live(cell)
+            || self
+                .loaded
+                .compiled
+                .as_ref()
+                .is_some_and(|c| !c.plans.prune)
+    }
+}
+
 impl Built {
     /// Per component, whether it is rendered: the document is, and a
     /// component is when its parent is and its type's rule allows it

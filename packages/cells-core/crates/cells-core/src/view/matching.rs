@@ -79,7 +79,8 @@ fn response_order(r: &mut Reader<'_>, c: CompIdx, m: usize) -> Vec<f64> {
     let Some(cell) = prop_cell(r.doc, c, "responseOrder") else {
         return Vec::new();
     };
-    if r.cell(cell).is_nan() && m == 0 {
+    // A card sort's is none, which nothing keeps.
+    if r.kept(cell).is_none_or(f64::is_nan) && m == 0 {
         return Vec::new();
     }
     match serde_json::from_str::<Value>(&r.doc.math_ast(cell)) {

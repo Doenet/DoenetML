@@ -162,17 +162,16 @@ pub enum SymKind {
     },
     /// `n` numbers with `lists` lists among them, each of so many live
     /// items: inputs 2k and 2k + 1 are where list k's items start (from
-    /// 0) and how many are live, of the [`MAX_LIVE_ITEMS`] it has places
-    /// for; the numbers come after those. Its outputs are the numbers
+    /// 0) and how many are live, of the `cap` it has places for; the numbers come after those. Its outputs are the numbers
     /// with each list's items past its live ones taken out, then the
     /// missing value; every one the missing value where a count is none.
-    ///
-    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     PackLists {
         /// How many numbers.
         n: u8,
         /// How many lists are among them.
         lists: u8,
+        /// How many places each list has.
+        cap: u8,
     },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
@@ -1400,20 +1399,46 @@ pub enum Post {
 }
 
 impl Post {
+    /// Whether a template with this post is a `<math>`'s formula, solved
+    /// for its one changeable leaf, each entry of a tuple on its own, when
+    /// its value is asked for (INTERACTION-1.3, INTERACTION-2.2): written
+    /// or simplified, expanded, or its tuples made vectors or intervals.
+    pub fn solves(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Simplify
+                | Post::Expand
+                | Post::SimplifyExpand
+                | Post::Shapes { .. }
+                | Post::Level { .. }
+        )
+    }
+
+    /// Whether a formula with this post stays as written, neither simplified
+    /// nor expanded: a value asked of it does too.
+    pub fn keeps_form(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Shapes {
+                    simplify: false,
+                    expand: false,
+                    ..
+                }
+        )
+    }
+
     /// Whether a template with this post writes its leaves when its value
     /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
-    /// `<math>` of maths and references each, by where it stands
-    /// (CORE-REQUESTS row 77), or, simplified or expanded, the one leaf
-    /// it is solved for (ADR 0141, #3821). Not a lowered math's `blank`,
-    /// made while its value is missing, nor, unsimplified, one reference
-    /// `lone`, which stands for what it names. After any other post the
-    /// leaves' parts are not where they stand.
+    /// formula the leaf it is solved for ([`Self::solves`]). Not a lowered
+    /// math's `blank`, made while its value is missing, nor, unsimplified,
+    /// one reference `lone`, which stands for what it names.
     pub fn writes_through(self, blank: bool, lone: bool) -> bool {
         match self {
             Post::Matrix { .. } => true,
             Post::None => !blank && !lone,
-            Post::Simplify | Post::Expand | Post::SimplifyExpand => !blank,
-            _ => false,
+            _ => self.solves() && !blank,
         }
     }
 }
@@ -1690,8 +1715,9 @@ impl SymKind {
                 ..
             } => 0b10,
             // A text read as math writes the text of the math asked: a
-            // spreadsheet's cell read as math (#3444, SAVING-2.1).
-            SymKind::TextAsMath | SymKind::TextListAsMath => 1,
+            // spreadsheet's cell read as math (#3444, SAVING-2.1); one read
+            // as LaTeX, its LaTeX.
+            SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -1723,8 +1749,8 @@ impl SymKind {
                 post: Post::Matrix { .. },
                 ..
             } => u64::MAX,
-            // A `<math>` of maths and references writes each, by where it
-            // stands in the expression (CORE-REQUESTS row 77).
+            // A `<math>` of maths and references writes the one it is
+            // solved for, each entry of a tuple on its own.
             SymKind::Instantiate { post, .. } if post.writes_through(false, false) => u64::MAX,
             _ => 0,
         }
@@ -1878,6 +1904,12 @@ impl SymKind {
             *kinds = told;
         }
         self
+    }
+
+    /// Whether output `k`, past the first, is an expression handle too: a
+    /// periodic set's listing.
+    pub(crate) fn makes_math_at(self, k: u8) -> bool {
+        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
     }
 
     /// Whether the output is an expression handle (a math cell).
@@ -2104,7 +2136,7 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
-            OpSpec::Sym(SymKind::PackLists { n, lists }) => *n as usize + 2 * *lists as usize,
+            OpSpec::Sym(SymKind::PackLists { n, lists, .. }) => *n as usize + 2 * *lists as usize,
             OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
                 *n as usize
             }
@@ -2432,7 +2464,11 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
-            OpSpec::Sym(SymKind::PackLists { n: 33, lists: 1 }),
+            OpSpec::Sym(SymKind::PackLists {
+                n: 33,
+                lists: 1,
+                cap: 32,
+            }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),

@@ -260,10 +260,10 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"nope\""'
             - 'after the load: unexpected warning doenet-w0198 at "sortByProp=\"nope\""'
     cells:
-        ref: "#4503"
-        reason: "no diagnostic"
+        ref: "#4797"
+        reason: "an error box follows each sort, as DIAGNOSTICS-1.2 says; the case shows none"
         fails:
-            - 'after the load: no error at "sortByProp=\"nope\""'
+            - "after the load: shows"
 ```
 
 ## As the document runs

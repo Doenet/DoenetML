@@ -287,7 +287,7 @@ pub(crate) struct ElemWiring {
     draw_on: Option<DrawOn>,
     /// Which ports hold the count of a collection read up to a cap
     /// (`ElemPlan::capped`).
-    capped: Vec<Port>,
+    capped: Vec<Capped>,
     /// Whether only the run knows the list's live length.
     varies: bool,
 }
@@ -579,14 +579,18 @@ impl ElemWiring {
         self.component_type.prop_index("hide").map(Port::table)
     }
 
-    /// Port `count` holds the count of a collection whose first
-    /// `MAX_LIVE_ITEMS` items alone are read.
-    pub(crate) fn caps(&mut self, count: Port) {
-        self.capped.push(count);
+    /// Port `count` holds the count of a collection whose first `read`
+    /// items alone are read, of `most` it could be compiled to read.
+    pub(crate) fn caps(&mut self, count: Port, read: usize, most: usize) {
+        self.capped.push(Capped {
+            count,
+            read: read as u32,
+            most: most as u32,
+        });
     }
 
     /// The ports [`caps`](Self::caps) was given.
-    pub(in crate::compile) fn capped(&self) -> &[Port] {
+    pub(in crate::compile) fn capped(&self) -> &[Capped] {
         &self.capped
     }
 

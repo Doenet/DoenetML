@@ -2076,7 +2076,11 @@ impl<'c> Builder<'c> {
                     }
                     live => live,
                 };
-                self.place_value_list(idx, prop, &targets, live, scope);
+                let role = match self.compiled.plans.boolean_refs.contains(&plan) {
+                    true => Some(Role::BooleanValue),
+                    false => prop.of.shows_as(prop.sel),
+                };
+                self.place_value_list(idx, role, &targets, live, scope);
             }
             (target, Some(prop)) => {
                 // A prop its element types, of an element planning decided
@@ -2100,7 +2104,7 @@ impl<'c> Builder<'c> {
                                     == Some(crate::components::EntryKind::Boolean)
                     }
                     _ => false,
-                };
+                } || self.compiled.plans.boolean_refs.contains(&plan);
                 // A label's value, shown, is drawn as the label is: its math
                 // typeset (#4375), as the current core makes a label of it.
                 let label_value = match &target {
@@ -2335,15 +2339,12 @@ impl<'c> Builder<'c> {
     fn place_value_list(
         &mut self,
         idx: CompIdx,
-        prop: RefProp,
+        role: Option<Role>,
         targets: &[SlotId],
         live: Option<SlotId>,
         scope: ScopeId,
     ) {
-        let ty = value_list_type(
-            prop.of.shows_as(prop.sel),
-            targets.first().map(|&t| self.value_type(t)),
-        );
+        let ty = value_list_type(role, targets.first().map(|&t| self.value_type(t)));
         let ty = if live.is_some() {
             capped_list_type(ty)
         } else {

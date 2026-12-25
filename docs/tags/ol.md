@@ -147,12 +147,6 @@ expect:
     shows: a stray
     diagnostics:
         - { level: warning, marks: "<ol><li>a</li><p>stray</p></ol>", code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4124"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<ol><li>a</li><p>stray</p></ol>"'
 ```
 
 ```yaml case

@@ -2674,12 +2674,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$P.xs.numComponents"'
             - 'after the load: unexpected warning doenet-w0104 at "$P.xs[2].numItems"'
             - 'after the load: unexpected warning doenet-w0104 at "$poly.vertices[2].numItems"'
-    cells:
-        ref: "#3852"
-        reason: "numItems after a property of several values is refused (cells-path-too-deep)"
-        fails:
-            - 'after the load: q3 shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
 ```
 
 ```yaml case
@@ -2736,22 +2730,6 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$r.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$g.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$s.x"'
-    cells:
-        ref: "#3852, #4714, #3853"
-        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after the load: unexpected error cells-banned at "$s.x"'
-            - 'after the load: unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after step 1 (reload): unexpected error cells-banned at "$s.x"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
-            - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g[1].x"]'
-            - 'after step 2 (load): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 2 (load): unexpected error cells-banned at "$s.x"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them
@@ -5838,12 +5816,6 @@ doenetML: |
     <sideBySide name="a" widths="30%, 70%"><p>a</p><p>b</p></sideBySide>
     <sideBySide name="b" widths="30% 70%"><p>c</p><p>d</p></sideBySide>
 expect: { shows: "a b c d", renders: { a: { widths: [30, 70] }, b: { widths: [30, 70] } } }
-expectedFailures:
-    cells:
-        ref: "#4688"
-        reason: "widths separated by a comma are a warning that absolute widths aren't implemented"
-        fails:
-            - 'after the load: unexpected warning doenet-w0018 at "<sideBySide name=\"a\" widths=\"30%, 70%\"><p>a</p><p>b</p></sideBySide>"'
 ```
 
 ```yaml case
@@ -8709,12 +8681,6 @@ doenetML: |
     <p><math>($s)</math>|<math>[$s]</math>|<math>{$s}</math>|<math>($s, 7)</math>|<math>{$s, 7}</math>|<math>⟨$s⟩</math>|<math>⟨$s, 7⟩</math></p>
     <p><math>($c)</math>|<math>[$c]</math>|<math>{$c}</math>|<math>($c, 7)</math>|<math>{$c, 7}</math>|<math>⟨$c⟩</math>|<math>⟨$c, 7⟩</math></p>
 expect: { shows: "＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$l' }, { level: info, marks: '$ml' }, { level: info, marks: '$ml' }, { level: info, marks: '$ml' }, { level: info, marks: '$nl' }, { level: info, marks: '$nl' }, { level: info, marks: '$nl' }, { level: info, marks: '$s' }, { level: info, marks: '$s' }, { level: info, marks: '$s' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }, { level: info, marks: '$c' }] }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "an empty collect in brackets gives no info"
-        fails:
-            - 'after the load: no info at "$c"'
 ```
 
 ```yaml case
@@ -8725,14 +8691,6 @@ doenetML: |
     <p><math>($sh)</math>|<math>[$sh]</math>|<math>{$sh}</math>|<math>($sh, 7)</math>|<math>{$sh, 7}</math>|<math>⟨$sh⟩</math>|<math>⟨$sh, 7⟩</math></p>
     <p><math>($r)</math>|<math>[$r]</math>|<math>{$r}</math>|<math>($r, 7)</math>|<math>{$r, 7}</math>|<math>⟨$r⟩</math>|<math>⟨$r, 7⟩</math></p>
 expect: { shows: "＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7 ＿|＿|\\{ \\}|7|\\{ 7 \\}|＿|7", diagnostics: [{ level: info, marks: '$so' }, { level: info, marks: '$so' }, { level: info, marks: '$so' }, { level: info, marks: '$sh' }, { level: info, marks: '$sh' }, { level: info, marks: '$sh' }, { level: info, marks: '$r' }, { level: info, marks: '$r' }, { level: info, marks: '$r' }] }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "an empty sort, shuffle or repeat in brackets gives no info"
-        fails:
-            - 'after the load: no info at "$so'
-            - 'after the load: no info at "$sh'
-            - 'after the load: no info at "$r'
 ```
 
 ```yaml case
@@ -9879,14 +9837,6 @@ doenetML: |
 expect: { shows: "[6] 2.71828, 3.14 2.71828 3.14 2.71828" }
 steps:
     - { do: typeMath, name: dd, value: "2", expect: { showsOf: [ { name: pl, shows: "2.7, 3.14" }, { name: pi, shows: "2.7 3.14" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4277, #4444"
-        reason: "the copy of the entry as a <math> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math name=\"m\" copy=\"$l[1]\"/>"'
 ```
 ### LISTS-2.6: a list entry is a target as the component it came from is
 
@@ -10546,14 +10496,6 @@ expectedFailures:
         fails:
             - "after the load: cl shows"
             - "after the load: el shows"
-    cells:
-        ref: "#4277, #4444"
-        reason: "the copies of an entry as a <math> are refused"
-        fails:
-            - 'after the load: ce shows'
-            - 'after the load: il shows'
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$l[2]\" displayDecimals=\"1\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list type=\"math\" displayDigits=\"5\"><math copy=\"$l[2]\"/></list>"'
 ```
 
 ```yaml case
@@ -10594,15 +10536,12 @@ steps:
       expect: { shows: "[4] [true] 9.123, 10.02, 10.12|2.00, 3.00, 7.00|5, 9.123, 10.02, 10.12|8, 9.5, 10|3, 1, 2|10.02 10.02|2.000|10.02|9.123, 10.02, 10.12" }
 expectedFailures:
     cells:
-        ref: "#3645, #4444"
-        reason: "the cumulativeSum's displayDigits is dropped, and a math made from an entry of it is refused"
+        ref: "#3645"
+        reason: "a sort by a property of a list operator's results keeps their order"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
-            - "after step 2 (setBoolean): shows"
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copy=\"$c[2]\"/>"'
+            - 'after the load: shows'
+            - 'after step 1 (typeMath): shows'
+            - 'after step 2 (setBoolean): shows'
 ```
 
 ```yaml case

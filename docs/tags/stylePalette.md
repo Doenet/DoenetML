@@ -196,12 +196,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "palette=\"\""'
             - 'after the load: unexpected info doenet-i0048 at "<stylePalette palette=\"\"/>'
-    cells:
-        ref: "#4199"
-        reason: "an info at the whole tag, not a warning at the attribute"
-        fails:
-            - 'after the load: no warning at "palette=\"\""'
-            - 'after the load: unexpected info doenet-i0048 at "<stylePalette palette=\"\"/>'
 ```
 
 ### stylePalette.reference: `palette` may be a reference, and the palette follows it as it changes

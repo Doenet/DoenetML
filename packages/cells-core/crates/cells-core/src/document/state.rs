@@ -266,9 +266,21 @@ impl Document {
     /// Apply saved state to a freshly loaded document and recompute,
     /// rebuilding if a count changed. Entries whose scope is not live wait
     /// for the build that stamps it, so an iteration that comes back finds
-    /// them.
+    /// them. Where it gives a collection more items than what reads it was
+    /// compiled for, the document is compiled again to read them all, and
+    /// the state applied to that (#3847).
     pub fn restore_state(&mut self, state: &str) -> crate::Result<()> {
         let saved: Value = serde_json::from_str(state)?;
+        self.restore_saved(&saved)?;
+        while let Some(mut doc) = self.recompiled_for_state()? {
+            doc.restore_saved(&saved)?;
+            *self = doc;
+        }
+        Ok(())
+    }
+
+    /// Applies `saved` to the document as it is compiled.
+    fn restore_saved(&mut self, saved: &Value) -> crate::Result<()> {
         // Nothing is read from state another format or release wrote.
         let version = saved.get("v").and_then(Value::as_u64);
         if version != Some(FORMAT) {
@@ -496,7 +508,7 @@ impl Document {
         self.reseed_restored_copies();
         // Nothing is being edited after a reload: an edit saved typed and
         // not entered is entered (SAVING-2.4).
-        self.enter_edits(&mut crate::tick::TickOutcome::default(), true);
+        self.enter_restored_edits();
         Ok(())
     }
 

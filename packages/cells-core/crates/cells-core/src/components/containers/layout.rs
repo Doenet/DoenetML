@@ -474,7 +474,7 @@ pub(crate) mod axis_label {
         /// and its graph's `xLabel` or `yLabel` (#3000).
         tags: ["xLabel", "yLabel"],
         // A bare reference reads its value, as a `<title>`'s does.
-        flags: [container, copyable],
+        flags: [container, copyable, drawn_by_parent],
         renders: Never,
         reads_as: Text,
         default_prop: value,
@@ -604,7 +604,8 @@ pub(crate) fn absolute_sizes(
                 return false;
             }
             let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split_whitespace()
+            text.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|size| !size.is_empty())
                 .take(at_most)
                 .any(|size| size_is_absolute(size) == Some(true))
         })
