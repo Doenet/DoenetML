@@ -284,9 +284,23 @@ impl Document {
         }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
-        let owner = chain
-            .iter()
-            .find_map(|at| self.components.settings_from.get(at).copied());
+        let owner = chain.iter().find_map(|at| {
+            let shown = &self.components;
+            if let Some(&owner) = shown.settings_from.get(at) {
+                return Some(owner);
+            }
+            let chosen = shown.settings_by_cell.get(at)?;
+            let mut k = chosen.base as f64;
+            for &(cell, neg) in &chosen.index {
+                reads.push(cell);
+                let v = self.cells[cell.index()];
+                k += if neg { -v } else { v };
+            }
+            if k < 1.0 || k.fract() != 0.0 {
+                return None;
+            }
+            chosen.of.get(k as usize - 1).copied().flatten()
+        });
         // Its own chain, which goes on where it is itself an entry of a list
         // or a copy of a prop (`$ev.number` of an item of a repeat over a
         // list, whose settings are the entry's).

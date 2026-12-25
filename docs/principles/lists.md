@@ -621,16 +621,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: $d.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number>1</number><number>2</number></group>|<group><number>1</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><group><number>1</number><number>2</number></group><number>3</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"d\"><repeatForSequence from=\"1\" to=\"2\" valueName=\"v\"><list>$v 9</list>'
 ```
 
 ```yaml case
@@ -661,16 +651,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><sequence length=\"0\"/><number>2</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number hide>1</number><number>2</number><number>3</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>'
 ```
 
 ```yaml case
@@ -695,16 +675,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><number>2</number><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><list>1 2</list><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">lead <group asList><list>1 2</list><me>x</me></group></p>"'
 ```
 
 ```yaml case

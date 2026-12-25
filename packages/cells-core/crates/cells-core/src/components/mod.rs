@@ -2016,6 +2016,12 @@ impl ComponentType {
         self.def().flags.container
     }
 
+    /// Drawn as a block (a `<p>`, an `<me>`), which turns off the commas of
+    /// a list that holds it (LISTS-1.1), as the view draws it.
+    pub fn is_block(self) -> bool {
+        crate::view::kinds::is(self, crate::view::kinds::BLOCK)
+    }
+
     /// A container never drawn (a `<setup>`), or the response an answer
     /// makes (in an iteration it records, #3715): no component of the
     /// group, iteration, pick or case that holds it (LISTS-2.4).
