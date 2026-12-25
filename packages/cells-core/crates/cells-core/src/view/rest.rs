@@ -1157,6 +1157,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     let (rows, columns) = (r.num(c, "numRows"), r.num(c, "numColumns"));
                     // Shown unless written false: the core's default (`echo("true")`).
                     let show = super::graph::flag_or(r.doc, c, "showSizeControls", true);
+                    let width = r.num(c, "minComponentWidth");
                     let mut out = input_with(
                         r,
                         c,
@@ -1164,6 +1165,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             ("numRows", rows.into()),
                             ("numColumns", columns.into()),
                             ("showSizeControls", show.into()),
+                            ("minComponentWidth", width.into()),
                         ],
                     );
                     input_credit(r, c, &mut out);
@@ -1205,7 +1207,8 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "fractionInput",
             Contract {
                 props: Some(|r, c| {
-                    let mut out = input_with(r, c, []);
+                    let width = r.num(c, "minComponentWidth");
+                    let mut out = input_with(r, c, [("minComponentWidth", width.into())]);
                     input_credit(r, c, &mut out);
                     out
                 }),
