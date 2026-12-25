@@ -360,6 +360,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
         return Ok(wiring);
     }
+    // A select of one is the list it picks, written whole where that is one
+    // written whole (CHOICES-1.8, ACTIONS-1.4).
+    let picked = bound_by.and_then(|p| ctx.one_pick_whole(p));
+    let bound_by = picked.or(bound_by);
     // So is the list of the places chosen in a choice input that selects
     // several, `$ci.selectedIndices` (#3695); of one that selects one, it
     // is bound to that place, a list of one entry.
@@ -375,7 +379,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
-        && (places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
+        && (picked.is_some() || places.is_some_and(|(_, c)| c.several) || over_list(ctx, p))
     {
         let bound = Source::reference(p);
         let expr = ctx.operand_expr(&bound).map_or_else(Wire::absent, |id| {

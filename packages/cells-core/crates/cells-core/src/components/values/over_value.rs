@@ -137,7 +137,11 @@ fn plan_over(
     let p = match (extend, children) {
         (Some(p), []) => p,
         // A point alone is one entry, below.
-        (None, [ListPiece::Reference(p)]) if ctx.ref_kind(*p) != Some(ValueKind::Point) => *p,
+        (None, [ListPiece::Reference(p) | ListPiece::Element(p)])
+            if ctx.ref_kind(*p) != Some(ValueKind::Point) =>
+        {
+            *p
+        }
         // A list of its own pieces, written as a whole (ACTIONS-1.4): the
         // list of them, an essential math cell a write changes, any count.
         (None, pieces) if pieces.iter().all(|x| matches!(x, ListPiece::Text(_))) => {
@@ -220,6 +224,20 @@ fn plan_over(
             ));
         }
     };
+    // A select of one is the list it picks (CHOICES-1.8, #4531).
+    let p = ctx.one_pick_whole(p).unwrap_or(p);
+    // A list of texts written whole: the expressions its items write, an
+    // entry its items as texts (REFERENCES-2.2).
+    if let Ok(Some(ty)) = ctx.reference_type(p)
+        && ty.plays(crate::components::Role::WrittenTexts)
+    {
+        let text = wiring.hidden(Source::reference(p));
+        let math = Wire::computed(OpSpec::Sym(SymKind::TextListAsMath), vec![text]);
+        return Ok((
+            capped(wiring, math),
+            Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+        ));
+    }
     let id = ctx
         .entry_math(&ListEntry::Ref(p))
         .expect("a reference is math");

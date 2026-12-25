@@ -2134,3 +2134,94 @@ fn an_extend_s_display_setting_read_by_name_is_its_source_s() {
     assert_eq!(text(&doc, "p"), "1.2 2 1.2346 5");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// What a reader types through a select of several options lands on the
+/// pick, whichever option it is (INTERACTION-1.7).
+#[test]
+fn a_write_through_a_select_lands_on_whichever_option_is_picked() {
+    let src = r#"<select name="s"><option><math name="m">a</math></option><option><math name="m">b</math></option></select>
+<p name="p">$s</p><mathInput name="i">$s</mathInput><mathInput name="j">$s.m</mathInput>"#;
+    let mut picked = std::collections::BTreeSet::new();
+    for seed in 0..8 {
+        let mut doc = load_seeded(src, seed);
+        picked.insert(text(&doc, "p"));
+        type_into(&mut doc, "i", "x");
+        assert_eq!(text(&doc, "p"), "x", "seed {seed}");
+        type_into(&mut doc, "j", "y");
+        assert_eq!(text(&doc, "p"), "y", "seed {seed}");
+    }
+    assert_eq!(picked.len(), 2, "both options are picked by some seed");
+}
+
+/// A list input bound to a select of one, or to a list holding one, writes
+/// the list it picks whole, any count (ACTIONS-1.4, #4531).
+#[test]
+fn a_list_input_writes_the_list_a_select_picks_whole() {
+    let options = r#"<option><list type="math">1 2</list></option><option><list type="math">1 2</list></option>"#;
+    for src in [
+        format!(
+            r#"<select name="s">{options}</select><mathInput list name="i">$s</mathInput><p name="p">$s</p>"#
+        ),
+        format!(
+            r#"<select name="s">{options}</select><list name="w">$s</list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+        format!(
+            r#"<list name="w"><select>{options}</select></list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+    ] {
+        for seed in 0..4 {
+            let mut doc = load_seeded(&src, seed);
+            assert_eq!(text(&doc, "p"), "1, 2", "{src}");
+            for typed in ["5, 6, 7", "8"] {
+                type_into(&mut doc, "i", typed);
+                assert_eq!(text(&doc, "p"), typed, "seed {seed}: {src}");
+            }
+        }
+    }
+}
+
+/// Where something reads the select's entries in a way a list written whole
+/// has none for, they stay written one by one (#4531).
+#[test]
+fn a_select_whose_entries_are_ordered_keeps_them() {
+    let doc = load(
+        r#"<select name="s"><option><list type="math">1 2</list></option></select>
+<mathInput list name="i">$s</mathInput><indexOf name="x" target="2">$s</indexOf><p name="p">$x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2");
+}
+
+/// A list whose only content is a list an input writes has that list's
+/// items, not one (LISTS-2.4).
+#[test]
+fn a_list_of_one_written_list_counts_its_items() {
+    let mut doc = load(
+        r#"<list name="w"><list name="e" type="math">1 2</list></list><mathInput list name="i">$w</mathInput>
+<p name="p">$w.numItems|$w[2]|<mean>$w 7</mean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p").split('|').next(), Some("2"));
+    assert_eq!(text(&doc, "p").split('|').nth(1), Some("2"));
+    type_into(&mut doc, "i", "4, 5, 6");
+    assert_eq!(text(&doc, "p"), "3|5|5.5");
+}
+
+/// A list of texts an input writes is drawn by a bare reference, and read
+/// by a list of another type as its items (REFERENCES-2.2).
+#[test]
+fn a_list_of_texts_written_whole_is_read_and_drawn() {
+    let mut doc = load(
+        r#"<list name="u" type="text">a b</list><mathInput list name="i">$u</mathInput>
+<p name="p">$u|<list name="w" type="math">$u</list>|$w.numItems</p>
+<list name="m" type="math">1 2</list><mathInput list name="j">$m</mathInput>
+<p name="q"><list name="v" type="text">$m</list>|$v|$v.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a, b|a, b|2");
+    assert_eq!(text(&doc, "q"), "1, 2|1, 2|2");
+    type_into(&mut doc, "i", "c, d, e");
+    type_into(&mut doc, "j", "3");
+    assert_eq!(text(&doc, "p"), "c, d, e|c, d, e|3");
+    assert_eq!(text(&doc, "q"), "3|3|1");
+}

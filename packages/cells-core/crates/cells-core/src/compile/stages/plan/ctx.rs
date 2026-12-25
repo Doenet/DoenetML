@@ -2045,6 +2045,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.target_through_one(self.t, p)
     }
 
+    /// Reference `p` to a select of one whose pick is one list written
+    /// whole, as that list; None for any other.
+    pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
+        self.p.one_pick_whole(self.t, p)
+    }
+
     /// How a point is constrained to what `p` names: its type's
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
