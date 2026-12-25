@@ -3530,3 +3530,56 @@ fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
 }
+
+/// A select of more picks than the core holds is refused where it is
+/// written, a list of it too, whether its count is a literal, a value or
+/// drawn in a repeat: it ran out of memory or stopped the core.
+#[test]
+fn a_select_of_too_many_picks_is_refused() {
+    for src in [
+        r#"<select name="s" numToSelect="4294967295" withReplacement type="number">1</select>"#,
+        r#"<list><select numToSelect="4294967295" withReplacement><option>1</option><option>2</option></select></list>"#,
+        r#"<number name="n">65536</number><select name="s" numToSelect="$n" withReplacement type="number">1</select>"#,
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
+        assert!(codes_of(&doc).contains(&"cells-too-large"), "{src}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("q").unwrap()),
+            "a",
+            "{src}"
+        );
+    }
+    let doc = load(
+        r#"<select name="s" numToSelect="65535" withReplacement type="number">1</select><p name="q">$s[65535]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "1");
+}
+
+/// A select or a selection a module's copy asks too much of fails that
+/// copy, not the document.
+#[test]
+fn a_select_that_fails_in_a_module_copy_fails_the_copy() {
+    for (select, code) in [
+        (
+            r#"<select name="s" numToSelect="$k" type="number">1 1</select>"#,
+            "doenet-e0035",
+        ),
+        (
+            r#"<selectFromSequence name="s" numToSelect="$k" from="1" to="1"/>"#,
+            "doenet-e0036",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<module name="m"><moduleAttributes><number name="k">1</number></moduleAttributes>{select}</module>
+               <module copy="$m" k="5" name="w"/><p name="q">$m.s[1]</p>"#
+        ))
+        .unwrap();
+        assert!(codes_of(&doc).contains(&code), "{select}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("q").unwrap()),
+            "1",
+            "{select}"
+        );
+    }
+}
