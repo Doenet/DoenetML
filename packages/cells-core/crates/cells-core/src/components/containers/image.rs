@@ -19,7 +19,7 @@ component! {
     needs: Description,
     list_item: Top,
     props {
-        size: by_planner,
+        size: by_planner { text },
         width: by_planner { rendered },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
@@ -81,7 +81,7 @@ component! {
 /// aspect ratio values.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(ctx, attrs.size, attrs.width, attr::size, MEDIUM);
+    let l = layout(ctx, attrs.size, attrs.width, MEDIUM);
     let mut wiring = ElemWiring::of(ctx.component_type());
     // A code that is no license's: an error at `licenseCodes`, read as
     // not written (DIAGNOSTICS-2.8).

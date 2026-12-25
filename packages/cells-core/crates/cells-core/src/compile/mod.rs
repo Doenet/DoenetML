@@ -220,6 +220,9 @@ pub(crate) fn compile(
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let mut dast = dast;
+    if let Some(made) = dast.with_shown_items() {
+        dast = made;
+    }
     dast.write_choice_repeats();
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
@@ -458,6 +461,8 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // As a load compiles it.
+    let shown = dast.with_shown_items();
+    let dast = shown.as_ref().unwrap_or(dast);
     let made = (dast.has_choice_repeats() || dast.case_list_reads().is_some()).then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();
@@ -770,6 +775,11 @@ fn plan_and_check<T>(
                 for d in errors.iter_mut() {
                     if let Some(m) = d.node.and_then(|n| dast.case_list_read(n)) {
                         d.node = Some(m);
+                        d.attribute = None;
+                    }
+                    // Of a list made around a conditional, at that.
+                    if let Some(item) = d.node.and_then(|n| dast.shown_list_item(n)) {
+                        d.node = Some(item);
                         d.attribute = None;
                     }
                 }

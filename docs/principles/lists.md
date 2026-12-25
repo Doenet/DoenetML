@@ -9243,15 +9243,6 @@ expectedFailures:
             - "after step 4 (reload): no error"
             - "after step 5 (setBoolean): shows"
             - "after step 5 (setBoolean): no error"
-    cells:
-        ref: "#4273, #3822"
-        reason: "a conditional among a list's items is an error at the list (cells-no-default-prop), and a repeat whose iterations each make several has no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: ptl shows'
-            - 'after the load: no error'
-            - 'after the load: unexpected error cells-no-default-prop'
-            - 'after step 1 (typeText)'
 ```
 
 ```yaml case

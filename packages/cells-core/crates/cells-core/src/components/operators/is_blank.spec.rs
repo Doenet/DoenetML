@@ -18,6 +18,11 @@ spec! {
         expect { "a.value" = 0 }
     }
 
+    case "a blank written on purpose is blank, with no warning" {
+        doenet r#"<isBlank name="a">＿</isBlank><isBlank name="b">( )</isBlank>"#;
+        expect { "a.value" = 1, "b.value" = 1 }
+    }
+
     case "an empty text is blank" {
         doenet r#"<textInput name="ti"><label>t</label></textInput>
                   <isBlank name="a">$ti</isBlank>"#;

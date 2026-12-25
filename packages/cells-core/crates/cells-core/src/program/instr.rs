@@ -459,6 +459,14 @@ pub enum SymKind {
         /// two points.
         coeffs: bool,
     },
+    /// What a line through two points, inputs 0 to 3, has where a
+    /// coordinate is a symbolic number, as math (ADR 0139): `(b - d)/(a - c)`
+    /// of `(a,b)` and `(c,d)`. The missing value where a coordinate is, or
+    /// where every one is a number, whose arithmetic says it. One-way.
+    LineMath {
+        /// Which of them.
+        of: crate::sym::LineMath,
+    },
     /// `vy = m vx + k` of a slope `m` (input 0) and an intercept `k`
     /// (input 1) in the variables inputs 2 and 3, as the current core's
     /// best-fit line writes its equation; blank where either is no
@@ -528,6 +536,10 @@ pub enum SymKind {
         case_insensitive: bool,
         /// Compare the texts as written (a condition's `=`).
         exact: bool,
+        /// When `exact`, whether a text holding a blank (`＿`) may equal
+        /// another: it equals nothing, itself included, unless a condition
+        /// matches blanks (VALUES-2.4, #4486).
+        blanks: bool,
     },
     /// A presentation setting written as a text (ADR 0089): of the `n`
     /// pairs after input 1, the second text of the first pair whose first
@@ -1874,6 +1886,13 @@ impl SymKind {
             SymKind::ListJoin { writes: true, .. } | SymKind::Bracketed { .. } => u64::MAX,
             // A capped list read whole writes its live entries, never its
             // live length (#3892).
+            // Nor the flag that says its brackets.
+            SymKind::LiveList {
+                n,
+                width: 1,
+                bracket: Bracketed::Angled,
+                ..
+            } => !1 & !(1u64.checked_shl(u32::from(n) + 1).unwrap_or(0)),
             SymKind::LiveList { width: 1, .. } => !1,
             // A number read as math writes the number it evaluates to.
             SymKind::NumberAsMath { writes: true, .. } => 1,
@@ -2041,6 +2060,21 @@ impl SymKind {
             *kinds = told;
         }
         self
+    }
+
+    /// What makes the tuple of the `n` coordinates a point or a vector can
+    /// have of those it has (#2989), its brackets as a flag says where
+    /// `angled` (#3428).
+    pub(crate) fn live_coords(n: usize, angled: bool) -> SymKind {
+        SymKind::LiveList {
+            n: crate::limits::byte(n),
+            width: 1,
+            bracket: match angled {
+                true => Bracketed::Angled,
+                false => Bracketed::Alone(crate::sym::Shape::Tuple),
+            },
+            kinds: 0,
+        }
     }
 
     /// Whether output `k`, past the first, is an expression handle too: a
@@ -2265,7 +2299,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::MathNumber) => 2,
             OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
-            OpSpec::Sym(SymKind::SlopeIntercept) => 4,
+            OpSpec::Sym(SymKind::SlopeIntercept | SymKind::LineMath { .. }) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
                 if *coeffs {
                     9
@@ -2363,7 +2397,9 @@ impl OpSpec {
                 | SymKind::ListJoin { n, .. }
                 | SymKind::Bracketed { n, .. },
             ) => *n as usize,
-            OpSpec::Sym(SymKind::LiveList { n, width, .. }) => 1 + *n as usize * *width as usize,
+            OpSpec::Sym(SymKind::LiveList {
+                n, width, bracket, ..
+            }) => 1 + *n as usize * *width as usize + matches!(bracket, Bracketed::Angled) as usize,
             OpSpec::Sym(SymKind::LineCoeffs) => 3,
             OpSpec::Sym(SymKind::FitPoints) => 1,
             OpSpec::Sym(SymKind::SequenceTerm) => 3,
@@ -2709,6 +2745,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
                 exact: false,
+                blanks: true,
             }),
             OpSpec::Sym(SymKind::TextListEquals {
                 typed: 0,
@@ -2753,6 +2790,9 @@ mod arity {
             OpSpec::Sym(SymKind::HasLatex),
             OpSpec::Sym(SymKind::LineEquation { coeffs: false }),
             OpSpec::Sym(SymKind::SlopeIntercept),
+            OpSpec::Sym(SymKind::LineMath {
+                of: crate::sym::LineMath::Slope,
+            }),
             OpSpec::Sym(SymKind::NumberAsMath {
                 writes: false,
                 symbolic: false,
@@ -3056,6 +3096,7 @@ mod arity {
                     SymKind::BezierEnds { .. } => 131,
                     SymKind::Column { .. } => 126,
                     SymKind::SlopeIntercept => 127,
+                    SymKind::LineMath { .. } => 159,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
@@ -3087,7 +3128,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 187;
+    const N_TAGS: usize = 188;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

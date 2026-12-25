@@ -185,7 +185,7 @@ impl Outlining<'_> {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
                             el.planned_as = capped;
-                        } else if !refs[k].is_empty() {
+                        } else {
                             self.uncapped_lists.push((t, e, refs[k].clone()));
                         }
                     }
@@ -362,6 +362,14 @@ impl Outlining<'_> {
             if live(t, x) {
                 live_nodes.push(self.outlined(t).elems[x.index()].node);
             }
+            // A capped list written in it, its live entries (#4273).
+            let kid = self.rd().stands_in_element(t, x).unwrap_or(x);
+            capped |= self.outlined(t).elems[kid.index()]
+                .component_type
+                .live_len()
+                .is_some()
+                || written.len() == 1 && self.shows_none_at_times(t, kid)
+                || self.shows_live_list(t, kid);
         }
         for &p in refs {
             let plan = &self.ar.refs[p.index()];
@@ -420,7 +428,9 @@ impl Outlining<'_> {
             capped |= self.outlined(rt).elems[x.index()]
                 .component_type
                 .live_len()
-                .is_some();
+                .is_some()
+                || written.len() == 1 && self.shows_none_at_times(rt, x)
+                || self.shows_live_list(rt, x);
         }
         // One collection, written last: its items the list's last live
         // entries. One elsewhere, or several, stay as they were read
@@ -454,6 +464,32 @@ impl Outlining<'_> {
         capped
             || live_nodes.len() == 1
                 && (packs || as_content || written.last() == live_nodes.first())
+    }
+
+    /// Whether element `x` of template `t` is a conditional one of whose
+    /// cases holds a list of a live length alone.
+    fn shows_live_list(&self, t: TemplateId, x: ElemId) -> bool {
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return false;
+        };
+        let def = self.rd().choice(cid);
+        def.reactive
+            && def.branches.iter().any(|&b| {
+                self.rd().one_elem(b).is_some_and(|x| {
+                    self.outlined(b).elems[x.index()]
+                        .component_type
+                        .live_len()
+                        .is_some()
+                })
+            })
+    }
+
+    /// Whether element `x` of template `t` is a conditional with no else,
+    /// each case of which holds one component: a list of it alone has no
+    /// items while it shows nothing (#4273).
+    fn shows_none_at_times(&self, t: TemplateId, x: ElemId) -> bool {
+        matches!(self.outlined(t).elems[x.index()].body, Body::Choice(cid)
+            if self.rd().one_component_each_case(cid) && !self.rd().one_component_cases(cid))
     }
 
     /// Whether reference `p` of template `t` names, by a path of names
@@ -1198,13 +1234,16 @@ impl Outlining<'_> {
                 .children
                 .iter()
                 .filter_map(|c| match c {
-                    Child::Elem(k) => self.made_type(t, *k),
+                    Child::Elem(k) => self.made_type_in(t, *k, orders),
                     _ => None,
                 })
                 .map(|x| entry(x).unwrap_or(x))
                 .collect();
             if made.len() == composites
-                && (text_beside || !inputs.is_empty() || items.len() > composites)
+                && (text_beside
+                    || !inputs.is_empty()
+                    || items.len() > composites
+                    || !collection && settle(None, &made).is_ok_and(|s| holds_values(s.ty)))
             {
                 items.retain(|&i| !composite(i));
                 items.extend(made);
@@ -1520,6 +1559,44 @@ impl Outlining<'_> {
             _ => return None,
         };
         (PropType::Is(ty).value_kind().is_some() || is_one_component(ty)).then_some(ty)
+    }
+
+    /// [`Self::made_type`] of an item of a list: a sort's or a shuffle's
+    /// operands' type where they tell it, and a text or a math for a sequence
+    /// of letters or of maths.
+    fn made_type_in(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        orders: &SortOperands,
+    ) -> Option<ComponentType> {
+        let rd = self.rd();
+        let el = &self.outlined(t).elems[e.index()];
+        let kind = if el.component_type.reads_literals_as_math() {
+            let refs = orders.get(&(t, e)).map_or(&[][..], Vec::as_slice);
+            if let Some(x) = self.order_items(t, e, refs) {
+                return Some(x);
+            }
+            rd.record_order_kind(t, e)
+                .or_else(|| self.settled.order_kinds.get(&(t, e)).copied())
+        } else {
+            (el.node != NodeId::NONE)
+                .then(|| self.dast.attr(el.node, "type"))
+                .flatten()
+                .and_then(|a| rd.attr_text(a))
+                .and_then(|w| match w.trim().to_ascii_lowercase().as_str() {
+                    "letters" => Some(ValueKind::Text),
+                    "math" => Some(ValueKind::Math),
+                    _ => None,
+                })
+        };
+        match kind {
+            Some(ValueKind::Text) => Some(Role::TextValue.ty()),
+            Some(ValueKind::Math) => Some(Role::MathValue.ty()),
+            Some(ValueKind::Number) => Some(Role::Value.ty()),
+            Some(ValueKind::Boolean) => Some(Role::BooleanValue.ty()),
+            _ => self.made_type(t, e),
+        }
     }
 
     /// What a `<collect>`, repeat or select of several that reference `p`
