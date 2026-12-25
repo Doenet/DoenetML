@@ -2203,6 +2203,9 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ConstrainTo
+                | ComponentType::ConstrainToGrid
+                | ComponentType::ConstrainToGraph
                 | ComponentType::ControlVectors
         )
     }
@@ -2989,7 +2992,7 @@ mod tests {
         // many, in a list or a sort of any number of them (#3847).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
-        const PLAN_CTX_METHODS: usize = 213;
+        const PLAN_CTX_METHODS: usize = 214;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
