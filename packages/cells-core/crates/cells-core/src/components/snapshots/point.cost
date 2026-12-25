@@ -11,7 +11,7 @@ an object in a group in the constraint: cells 43 · essential 16 · constant 21 
 a constraint in a group applies: cells 31 · essential 6 · constant 19 · instrs 2 · components 4
 constrained to the lines of a repeat: cells 51 · essential 10 · constant 38 · instrs 1 · components 8
 a repeat in a constraint whose count follows a value is refused: cells 60 · essential 17 · constant 32 · instrs 11 · components 9
-a coordinate read from a math list's entry is its number: cells 34 · essential 7 · constant 24 · instrs 3 · components 8
+a coordinate read from a math list's entry is its number: cells 33 · essential 7 · constant 24 · instrs 2 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 numItems after xs counts the coordinates: cells 17 · essential 5 · constant 12 · instrs 0 · components 5
 a hide written as a condition follows it: cells 39 · essential 12 · constant 23 · instrs 4 · components 5

@@ -95,7 +95,8 @@ component! {
         yscale: Scalar,
         variables: Entries,
         variable: Entries,
-        symbolic: Bool(true),
+        // False unless written, whatever its pieces are.
+        symbolic: Bool(false),
         // Read back; a piecewise function is evaluated numerically and
         // shows its pieces as written, so they change no value of it.
         simplify: Text,

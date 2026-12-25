@@ -1263,6 +1263,14 @@ impl<'a> Planning<'a> {
             {
                 self.plan_with_extend(t, e, extend, plan)
             }
+            ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
+                self.plan_extend_prop(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                    from: p,
+                    entry: None,
+                }));
+                Ok(())
+            }
             ElemShape::ByType(_) if component_type.def().flags.owned => self.plan_owned(t, e),
             ElemShape::ByType(_) if let Some(m) = component_type.def().machinery => {
                 self.plan_machinery(t, e, m)
