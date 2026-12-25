@@ -99,7 +99,7 @@ component! {
         // 1 when it is written `unordered`, or holds one reference to a
         // math that is (planned as a display setting is: a sole child's,
         // ADR 0104); not given (NaN) otherwise.
-        unordered: display,
+        unordered: display { boolean },
         // Its attributes, read back as the current core shows them (ADR
         // 0124): a flag on or off, a keyword among its values.
         expand: echo("false"),
@@ -320,7 +320,7 @@ fn on_blank(
     id: ExprId,
     nodes: &[crate::dast::NodeId],
 ) -> Result<ElemWiring> {
-    let fallback = ctx.lenient_math(nodes)?;
+    let fallback = crate::components::operators::over_math::attr_math(ctx, nodes)?;
     let (number, math_ref) = ctx.math_shape(id);
     // A number as written is never blank.
     if number {
@@ -355,7 +355,7 @@ fn assuming(
     shapes: (bool, bool),
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ty);
-    let assumed = ctx.lenient_math(nodes)?;
+    let assumed = crate::components::operators::over_math::attr_math(ctx, nodes)?;
     let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
     let held = wiring.hidden(Source::sym_expr(
         id,
@@ -694,7 +694,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
     let mut wiring = planned_math(ctx, ty, coords, &attrs, post)?;
     if ctx.reads_prop("assumptions") {
         let assumed = match &attrs.assumptions {
-            Some(nodes) => Source::sym_expr(ctx.lenient_math(nodes)?, Post::None),
+            Some(nodes) => Source::sym_expr(
+                crate::components::operators::over_math::attr_math(ctx, nodes)?,
+                Post::None,
+            ),
             None => Source::constant(crate::program::MISSING),
         };
         wiring.set_planned([(Props::PORTS.assumptions, Wire::from(assumed))]);

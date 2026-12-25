@@ -76,7 +76,7 @@ pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
-pub(crate) use stages::plan::constant_math;
+pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -979,7 +979,7 @@ impl Compiler {
             warnings,
             list_answers,
             for_answers,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             style_zero,
@@ -1011,7 +1011,7 @@ impl Compiler {
             entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))

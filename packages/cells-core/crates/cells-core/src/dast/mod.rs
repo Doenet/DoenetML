@@ -255,6 +255,12 @@ struct Rare {
     /// written and standing as the emptied ones do ([`Dast::take_out`]),
     /// each with its element and why.
     rejected: Vec<(NodeId, AttrId, Rejected)>,
+    /// The text nodes of the boolean attributes loading settled to `true`
+    /// or `false`, each with what it was written as
+    /// ([`Dast::settle_conditions`]).
+    settled: Vec<(NodeId, StrId)>,
+    /// Those attributes that hold a type mix, each with its element.
+    mixed: Vec<(NodeId, AttrId)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
@@ -787,7 +793,9 @@ impl Dast {
         let escape = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;");
         for &n in nodes {
             match self.kind(n) {
-                NodeKind::Text => out.push_str(&escape(self.str(n))),
+                NodeKind::Text => {
+                    out.push_str(&escape(self.strings.get(self.written_id(n))));
+                }
                 NodeKind::Macro => {
                     out.push('$');
                     out.push_str(&self.macro_written(n));
@@ -971,6 +979,7 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.settle_conditions();
         self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
@@ -1044,6 +1053,58 @@ impl Dast {
         }
         *self = w.dast;
         self.rare_mut().conditions = made;
+    }
+
+    /// Each boolean attribute written as a condition of constants (`hide="2
+    /// > 1"`, `hide="not 1"`) is read as the `true` or `false` it says, by
+    /// every reader (ATTRIBUTES-1.3). One holding a type mix is listed for
+    /// the lint to warn at ([`Dast::mixed`], VALUES-1.4, #4485).
+    fn settle_conditions(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            for i in 0..self.a_count[n.index()] as usize {
+                let a = AttrId::from_index(self.a_start[n.index()] as usize + i);
+                let &[text] = self.attr_children(a) else {
+                    continue;
+                };
+                if self.kind(text) != NodeKind::Text
+                    || matches!(self.str(text), "" | "true" | "false")
+                    || !crate::components::attr_is_boolean(self.str(n), self.attr_name(a))
+                {
+                    continue;
+                }
+                let written = self.str(text).trim();
+                if written.eq_ignore_ascii_case("true") || written.eq_ignore_ascii_case("false") {
+                    continue;
+                }
+                let Some(says) = crate::compile::constant_condition(written) else {
+                    continue;
+                };
+                let was = self.str_id(text);
+                self.str_[text.index()] =
+                    self.intern_late(if says.holds { "true" } else { "false" });
+                let rare = self.rare_mut();
+                rare.settled.push((text, was));
+                if says.mixed {
+                    rare.mixed.push((n, a));
+                }
+            }
+        }
+    }
+
+    /// The boolean attributes written as a condition of constants that
+    /// holds a type mix, each with its element.
+    pub(crate) fn mixed(&self) -> &[(NodeId, AttrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.mixed)
+    }
+
+    /// The text node `n` as written, where loading settled it
+    /// ([`Dast::settle_conditions`]).
+    fn written_id(&self, n: NodeId) -> StrId {
+        let settled = self.rare.iter().flat_map(|r| &r.settled);
+        (settled.copied().find(|&(m, _)| m == n)).map_or_else(|| self.str_id(n), |(_, was)| was)
     }
 
     /// The `<row>`s written directly in a `<table>` become the children of

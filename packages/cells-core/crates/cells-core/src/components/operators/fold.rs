@@ -293,10 +293,16 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 (id, over_math::reduce_post(op, false, post))
             }
             // Compared by value, exact values included, and given the item
-            // (min.value, #4236): reduced as the list of its operands.
-            (Fold::Reduce(op @ (Reduction::Min | Reduction::Max), _), None)
-                if kind == Kind::ByOperands && !with_point =>
-            {
+            // (min.value, #4236): reduced as the list of its operands. So is
+            // a gcd or an lcm, a number where each is one as the document
+            // runs (an input's), which the engine finds of a list alone.
+            (
+                Fold::Reduce(
+                    op @ (Reduction::Min | Reduction::Max | Reduction::Gcd | Reduction::Lcm),
+                    _,
+                ),
+                None,
+            ) if kind == Kind::ByOperands && !with_point => {
                 let id = ctx.operator_expr(&args, |texts| texts.join(", "));
                 if let Some(opts) = read {
                     ctx.read_as(id, opts);

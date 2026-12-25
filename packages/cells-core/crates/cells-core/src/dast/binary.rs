@@ -227,7 +227,13 @@ impl Dast {
         while out.len() % 4 != 0 {
             out.push(0);
         }
-        u32s(&mut out, StrId::u32s(&self.str_));
+        // A condition loading settled is written as it was, to be settled
+        // again (`Dast::settle_conditions`).
+        let mut str_ = self.str_.clone();
+        for &(n, was) in self.rare.iter().flat_map(|r| &r.settled) {
+            str_[n.index()] = was;
+        }
+        u32s(&mut out, StrId::u32s(&str_));
         // An attribute written empty, or one of the parser's bookkeeping,
         // is written where it stands, past its element's others
         // (`Dast::hide_empty_values`), which loading hides again.

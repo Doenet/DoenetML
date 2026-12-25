@@ -155,6 +155,10 @@ pub(super) fn warn_valueless_content(
     let [Token::Cell(p)] = toks[..] else {
         return Ok(false);
     };
+    // A boolean, which the math text warned of and made a blank (#4541).
+    if ctx.is_nothing(p) {
+        return Ok(true);
+    }
     let Some(ty) = ctx
         .reference_type(p)?
         .filter(|&ty| crate::components::values::boolean::valueless_but_in_math(ty))
