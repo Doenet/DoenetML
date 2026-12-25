@@ -200,12 +200,15 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
-    /// An evaluation as a function's formula reads it (`$$h(x)+1`): input
-    /// 0, its expression, where it is symbolic (input 1 is 1) and has one;
-    /// else the function inputs 3.. give (`D`, then one piece) applied to
-    /// the math in input 2: its value where that is a number, else a
-    /// marker of it (`sym::applied`). A math cell.
+    /// An evaluation as a function's formula reads it (`$$h(x)+1`): the
+    /// function inputs 3.. give (`D`, then one piece) applied to the math
+    /// in input 2: its value where that is a number, else a marker of it
+    /// (`sym::applied`). Input 0, its expression, where it is symbolic
+    /// (input 1 is 1) and has one, unless a domain has an end. A math cell.
     Applied,
+    /// Input 0, a formula that applies functions (`sym::applied`), as it
+    /// shows: the blank where one has no formula. A math cell.
+    Unapplied,
     /// A `<curve>`'s Bézier spline's analysis, its inputs
     /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
     /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
@@ -422,6 +425,11 @@ pub enum SymKind {
         /// How many items it keeps; `u32::MAX` for no limit.
         max: u32,
     },
+    /// The point the math input 0 holds with as many coordinates, 2 or 3,
+    /// as input 1 says, each evaluated: a vertex of a shape in space, 0
+    /// for a third it hasn't (ADR 0137). Its inverse writes input 0 the
+    /// coordinates that change, of those it has.
+    PointInSpace,
     /// A line's equation from its two points, inputs 0 to 3 (`x1`, `y1`,
     /// `x2`, `y2`), in the variables the math cells inputs 4 and 5 hold
     /// (REFERENCES-2.2): `0 = a x + b y + c`, as the current core writes it, the
@@ -748,8 +756,9 @@ pub enum SymKind {
     /// four numbers per variable as [`SymKind::EvalFunction`] reads `D`
     /// ([`SymKind::Pack`]), or, NaN, inputs 2 to 5 are the one variable's:
     /// where every input is a number and one is outside its variable's,
-    /// the blank symbolically, NaN numerically. A math cell, a tuple of
-    /// outputs a vector.
+    /// the blank symbolically, NaN numerically. Input 9 is the function's
+    /// `evalExpr`, read in place of its expression where it applies another
+    /// function (`sym::applied`). A math cell, a tuple of outputs a vector.
     SubstituteFunction {
         /// How many inputs.
         k: u8,
@@ -1649,6 +1658,31 @@ fn near_integer(v: f64) -> Option<f64> {
     ((r - v).abs() < 1e-15 * v.abs()).then_some(r)
 }
 
+/// What a symbolic operator does with a value's entries
+/// ([`SymKind::entries`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Entries {
+    /// Nothing an inverse passes entry by entry.
+    None,
+    /// Makes a value of its inputs from `from` on, an entry each; its
+    /// inverse writes those that change.
+    Makes {
+        /// Whether an item of the value is one of them; a tuple is one
+        /// item, whole.
+        list: bool,
+        /// The first input that is an entry.
+        from: usize,
+    },
+    /// Takes one entry of input 0, or one item of the list it is, which its
+    /// inverse replaces.
+    Takes {
+        /// An item of a list: a tuple, whole, is one.
+        item: bool,
+    },
+    /// Holds the entries of input 0, its inverse those that change.
+    Keeps,
+}
+
 impl SymKind {
     /// How many cells it writes: [`SAMPLES`] for a sampler, else 1.
     pub fn n_out(self) -> usize {
@@ -1696,6 +1730,31 @@ impl SymKind {
         )
     }
 
+    /// What it does with the entries of a value, for the count of the
+    /// paths a request takes ([`Entries`], ADR 0026, amended).
+    pub fn entries(self) -> Entries {
+        match self {
+            SymKind::ListOf { .. } => Entries::Makes {
+                list: true,
+                from: 0,
+            },
+            SymKind::Tuple { .. } => Entries::Makes {
+                list: false,
+                from: 0,
+            },
+            SymKind::LiveList {
+                width: 1, bracket, ..
+            } => Entries::Makes {
+                list: bracket == crate::sym::Bracketed::None,
+                from: 1,
+            },
+            SymKind::ListItem => Entries::Takes { item: true },
+            SymKind::Entry | SymKind::EntryInside => Entries::Takes { item: false },
+            SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
+            _ => Entries::None,
+        }
+    }
+
     /// The input positions its inverse may write: `Evaluate`'s expression,
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
@@ -1708,6 +1767,7 @@ impl SymKind {
             SymKind::Entry
             | SymKind::EntryInside
             | SymKind::ListItem
+            | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
             // A math's entries as a list write its expression (#2987).
             SymKind::EntriesList | SymKind::EntriesVector => 1,
@@ -1940,10 +2000,12 @@ impl SymKind {
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
                 | SymKind::Applied
+                | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
                 | SymKind::ListItem
+                | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
                 | SymKind::LineEquation { .. }
                 | SymKind::SlopeIntercept
@@ -2172,7 +2234,8 @@ impl OpSpec {
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
-                | SymKind::ListItem,
+                | SymKind::ListItem
+                | SymKind::PointInSpace,
             ) => 2,
             OpSpec::Sym(SymKind::Extrema { .. } | SymKind::BezierPoints { .. }) => usize::MAX,
             OpSpec::Sym(SymKind::PiecewiseCases | SymKind::PiecewisePieces) => usize::MAX,
@@ -2217,11 +2280,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Lorem) => 7,
             OpSpec::Sym(SymKind::EmptyText) => 0,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
-            OpSpec::Sym(SymKind::MathOperator) => 1,
+            OpSpec::Sym(SymKind::MathOperator | SymKind::Unapplied) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
@@ -2571,6 +2634,7 @@ mod arity {
                 remembers: true,
             }),
             OpSpec::Sym(SymKind::ListItem),
+            OpSpec::Sym(SymKind::PointInSpace),
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
@@ -2653,6 +2717,7 @@ mod arity {
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::Applied),
+            OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2826,6 +2891,7 @@ mod arity {
                     SymKind::Grid => 33,
                     SymKind::MatrixSize { .. } => 34,
                     SymKind::ListItem => 35,
+                    SymKind::PointInSpace => 155,
                     SymKind::ListCount => 36,
                     SymKind::TextEquals { .. } => 37,
                     SymKind::TextNumber => 38,
@@ -2923,6 +2989,7 @@ mod arity {
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
                     SymKind::Applied => 152,
+                    SymKind::Unapplied => 154,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -2943,7 +3010,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 182;
+    const N_TAGS: usize = 184;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
