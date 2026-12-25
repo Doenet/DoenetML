@@ -26,6 +26,7 @@ import { cellsCoreSource, cellsCodesRaised } from "../scripts/catalogUtils";
  * of the args the message names. */
 const AWAITING_ARGS = [
     "cells-action-never-acts",
+    "cells-action-refused",
     "cells-action-unsupported",
     "cells-answer-in-math",
     "cells-attribute-ignored",

@@ -257,8 +257,6 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("xmax", Is(C::Number)),
     ("ymin", Is(C::Number)),
     ("ymax", Is(C::Number)),
-    ("xscale", Is(C::Number)),
-    ("yscale", Is(C::Number)),
     // A function's.
     ("variable", Is(C::Math)),
     ("domainMin", Is(C::Number)),
@@ -490,7 +488,6 @@ impl ComponentType {
             | NumberedDisplayMath
             | Stack
             | Row
-            | Legend
             | Em
             | Alert
             | Term
@@ -584,6 +581,8 @@ impl ComponentType {
                 ("currentResponses", ListOf(Text)),
                 ("submittedResponses", ListOf(Text)),
             ],
+            // Lower-cased (`upperright`).
+            Legend => &[("position", Is(Text))],
             Matching => &[
                 ("numPremises", Is(Integer)),
                 ("numResponses", Is(Integer)),

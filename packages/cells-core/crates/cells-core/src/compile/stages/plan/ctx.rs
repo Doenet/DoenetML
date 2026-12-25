@@ -1043,8 +1043,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and an element's its LaTeX, a space between two side by side, and
     /// an input written there and left empty a blank to write on
     /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
-    /// build knows: an element that has no LaTeX or text (a `<p>`), or a
-    /// row's `number` that is a reference.
+    /// build knows: an element that has no LaTeX or text (a `<p>`), a row's
+    /// `number` or `hide` that is a reference, or rows a repeat gives.
     pub(crate) fn notation_latex(
         &mut self,
         wiring: &mut ElemWiring,
@@ -1069,9 +1069,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 None => None,
             });
         };
+        // The rows a repeat, a group or a conditional gives among them only a
+        // build knows.
+        if children.iter().any(|ch| {
+            matches!(*ch, Child::Elem(k)
+                if self.p.rd.own_row(t, k).component_type.structure_kind().is_some())
+        }) {
+            return Ok(None);
+        }
         let mut parts = Vec::new();
-        for (i, &row) in row_elems.iter().enumerate() {
-            if i > 0 {
+        for &row in &row_elems {
+            // A hidden row is left out, as its display leaves it.
+            match self.written_hide(row) {
+                None => return Ok(None),
+                Some(true) => continue,
+                Some(false) => {}
+            }
+            if !parts.is_empty() {
                 parts.push(self.literal_port(wiring, "\\\\"));
             }
             let numbered = match self.written_flag(row, "number") {
@@ -3206,9 +3220,29 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        self.chain_nodes_of(self.t, self.elem())
+    }
+
+    /// Whether the element reference `p` names, or the nearest it extends
+    /// that writes it, has attribute `name` written `false`. False where
+    /// which element it names depends on a value.
+    pub(crate) fn target_writes_false(&self, p: RefId, name: &str) -> bool {
         let rd = &self.p.rd;
-        let mut nodes = vec![self.node()];
-        let (mut t, mut row) = (self.t, self.elem());
+        let d = rd.dast;
+        rd.static_target(&self.p.ar, self.t, p)
+            .and_then(|(rt, re)| {
+                self.chain_nodes_of(rt, rd.referent_row(rt, re))
+                    .into_iter()
+                    .find_map(|n| d.attr_peek(n, name))
+            })
+            .and_then(|a| rd.attr_text(a))
+            .is_some_and(|text| text.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// [`Self::extend_chain_nodes`], of element `row` of template `t`.
+    fn chain_nodes_of<'e>(&'e self, mut t: TemplateId, mut row: &'e Elem) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![row.node];
         while nodes.len() < 32
             && row.copy == crate::dast::CopyKind::Extend
             && let Some(p) = row.extend

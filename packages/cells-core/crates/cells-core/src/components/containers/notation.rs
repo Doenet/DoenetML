@@ -86,7 +86,7 @@ pub(crate) fn latex_and_text(
         ctx.warn(
             "cells-unsupported",
             &format!(
-                "this <{tag}>'s LaTeX is not known: it holds what has no LaTeX or text (a block such as a <p>), or a row whose number is a reference"
+                "this <{tag}>'s LaTeX is not known: it holds what has no LaTeX or text (a block such as a <p>), rows from a repeat, a group or a conditional, or a row whose number or hide is a reference"
             ),
         );
         return Ok((Wire::absent(), Wire::absent()));
