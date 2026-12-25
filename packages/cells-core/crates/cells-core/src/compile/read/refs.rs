@@ -453,18 +453,45 @@ impl<'a> SourceReader<'a> {
         let crate::components::Live::Prop(live) = shape.live_of(sel)? else {
             return None;
         };
-        let kids = self.elem_children(rt, x);
-        let choices = kids
-            .iter()
-            .all(|&k| self.outlined(rt).elems[k.index()].component_type.tag() == "choice")
-            .then_some(kids.len())
-            .filter(|&n| n > 0 && crate::components::is_choice_input(ty));
+        let choices = (crate::components::is_choice_input(ty))
+            .then(|| self.choices_written(ar, rt, x))
+            .flatten();
         Some(LiveSequence {
             prop: RefProp::of(ty, sel),
             live: RefProp::of(ty, PropSel::At(PropAt::Position(live))),
             entries: choices,
             several: self.chooses_several(ar, rt, x),
         })
+    }
+
+    /// How many choices the choice input `x` has, each written in it, beside
+    /// what describes it (its `<label>`). None where another child may make
+    /// some, and for none. An extend has its source's, and can't add one.
+    fn choices_written(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> Option<usize> {
+        let (mut t, mut x) = (t, x);
+        for _ in 0..64 {
+            let row = &self.outlined(t).elems[x.index()];
+            match row.extend.filter(|_| row.copy == CopyKind::Extend) {
+                Some(p) => (t, x) = self.static_target(ar, t, p)?,
+                None => break,
+            }
+        }
+        let mut n = 0;
+        for c in &self.outlined(t).elems[x.index()].children {
+            match c {
+                Child::Elem(k) => {
+                    let ty = self.outlined(t).elems[k.index()].component_type;
+                    if ty.tag() == "choice" {
+                        n += 1;
+                    } else if !crate::components::DESCRIBING.contains(&ty) {
+                        return None;
+                    }
+                }
+                Child::Macro(_) => return None,
+                Child::Text(_) => {}
+            }
+        }
+        (n > 0).then_some(n)
     }
 
     /// The prop that counts the pieces reference `p` names whole, by a path

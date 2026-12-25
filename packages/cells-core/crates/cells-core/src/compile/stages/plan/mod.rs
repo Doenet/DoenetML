@@ -42,7 +42,9 @@ use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
 pub(crate) use lists::{ListEntry, LiveCount, Setting, ShownBy};
 pub(crate) use planner::Planner;
-pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
+pub(in crate::compile) use repeat_literal::{
+    item_type, literal_for, one_value_kind, refs_for, refs_of_for,
+};
 use rows::Rows;
 
 /// A clone planned as its original is where that sits
@@ -76,6 +78,9 @@ struct Planning<'a> {
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
     planned: Planned,
+    /// The conditionals whose text is being planned, outermost first
+    /// (`PlanCtx::choice_shown`).
+    showing: Vec<ChoiceId>,
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
@@ -263,6 +268,7 @@ impl<'a> Planning<'a> {
             tables,
             ar,
             boxes,
+            showing: Vec::new(),
             planned: Planned {
                 reads,
                 ..Default::default()

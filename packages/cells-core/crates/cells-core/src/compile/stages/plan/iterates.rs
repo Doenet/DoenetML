@@ -1163,7 +1163,9 @@ impl<'a> Planning<'a> {
                 rp.of.item_values() && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
             })
             && self.static_entries(t, fp).is_some();
+        // So is one entry of a sort or a shuffle (`$so[2]`, #3858).
         if one_value
+            || self.rd.one_entry_kind(&self.ar, t, fp).is_some()
             || indexed_list
             || coordinates
             || sequence
@@ -1760,6 +1762,44 @@ impl<'a> Planning<'a> {
                 .rd
                 .body_rows(rt, re)
                 .is_some_and(|(_, rows)| rows.is_empty());
+            // An item of another type, which the repeat's `type` gives: the
+            // entry read as that type.
+            let converted = match item {
+                Some(it) if it != declared.ty && !none => {
+                    let q = self.ar.push_ref(RefPlan {
+                        then: None,
+                        hops: base.hops + 1,
+                        steps: steps.clone(),
+                        prop: declared
+                            .ty
+                            .default_sel()
+                            .map(|s| RefProp::of(declared.ty, s)),
+                        entries: Vec::new(),
+                        display: RefDisplay::Spelled(format!("{spelled}[i]").into()),
+                        node: NodeId::NONE,
+                    });
+                    let have = [
+                        EntryKind::Number,
+                        EntryKind::Text,
+                        EntryKind::Boolean,
+                        EntryKind::Math,
+                    ]
+                    .into_iter()
+                    .find(|&k| super::repeat_literal::item_type(k) == declared.ty);
+                    match it.entry_ports()[..] {
+                        [port] if have.is_some() => self
+                            .typed_entry(t, e, it, q, EntriesOf::List(have))
+                            .map(|(entry, hidden)| {
+                                let mut props = vec![Source::absent(); it.prop_defs().len()];
+                                props[port] = entry;
+                                props.extend(hidden);
+                                props
+                            }),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
@@ -1794,7 +1834,7 @@ impl<'a> Planning<'a> {
                     })
                     .collect::<Vec<_>>()
             });
-            (count, props)
+            (count, props.or(converted))
         } else {
             // A static sequence: as many iterations as it has entries; a
             // named sequence with a live length of its own (a cobweb's

@@ -3750,7 +3750,14 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             Expr::sym(&leaf_name(cell, *math))
         }
         Tree::Add(ts) => Expr::Add(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
-        Tree::Mul(ts) => Expr::Mul(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
+        Tree::Mul(ts) => {
+            let scientific = ts.iter().any(is_power_of_ten);
+            let factor = |t: &Tree<L>| match t {
+                Tree::Num(v) if scientific => exact_decimal(*v),
+                t => convert(t, leaves, parser),
+            };
+            Expr::Mul(ts.iter().map(factor).collect())
+        }
         Tree::Sub(a, b) => Expr::Add(vec![
             convert(a, leaves, parser),
             Expr::Neg(Box::new(convert(b, leaves, parser))),
@@ -4114,6 +4121,23 @@ fn is_vector(kind: me::expr::SeqKind) -> bool {
 fn is_transpose(base: &Expr, t: &Expr) -> bool {
     matches!(base, Expr::Seq(kind, _) if is_vector(*kind))
         && matches!(t, Expr::Sym(s) if s.name() == "T")
+}
+
+/// Whether `t` is `10^n`, the power of a number in scientific notation.
+fn is_power_of_ten<L>(t: &Tree<L>) -> bool {
+    matches!(t, Tree::Pow(base, _) if matches!(**base, Tree::Num(10.0)))
+}
+
+/// The number `v` before a power of ten, a decimal exactly, so the product
+/// keeps the digits written (`6.02*10^23`). Any other decimal is its `f64`:
+/// an exact one shows as a fraction (`3*0.5` as `3/2`).
+fn exact_decimal(v: f64) -> Expr {
+    if v.is_finite() && v.fract() != 0.0 {
+        let exact = Number::from_decimal_str(&v.abs().to_string());
+        Expr::Num(if v < 0.0 { exact.neg() } else { exact })
+    } else {
+        number(v)
+    }
 }
 
 pub(crate) fn number(v: f64) -> Expr {

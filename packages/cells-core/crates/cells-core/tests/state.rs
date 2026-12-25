@@ -1007,6 +1007,36 @@ fn a_fraction_input_round_trips() {
     );
 }
 
+/// The math as typed, its number, and what reads the exact number (a sum, a
+/// `<number>`), of numbers a float holds and of ones it rounds.
+#[test]
+fn a_math_typed_in_a_number_round_trips_as_typed() {
+    for (typed, shown, number) in [
+        ("1+1", "1 + 1", 2.0),
+        ("1/3+1/3", "1/3 + 1/3", 2.0 / 3.0),
+        ("0.1+0.2", "0.1 + 0.2", 0.1 + 0.2),
+        (
+            "9007199254740993+0",
+            "9007199254740993 + 0",
+            9007199254740992.0,
+        ),
+    ] {
+        let enter = |doc: &mut Document| {
+            type_into(doc, "i", typed);
+            let m = doc.resolve_path("m").unwrap();
+            assert_eq!(doc.rendered_text(m), shown);
+            let value = v(doc, "m", "value");
+            assert!((value - number).abs() <= 1e-15 * number, "{typed}: {value}");
+        };
+        round_trips(
+            r#"<math name="m">3</math><mathInput name="i">$m</mathInput>
+<p><math simplify>$m+1</math> <number name="n">$m</number> <number name="k">$m*3</number></p>"#,
+            enter,
+            &[("m", "value"), ("n", "value"), ("k", "value")],
+        );
+    }
+}
+
 #[test]
 fn a_matrix_input_round_trips() {
     round_trips(
