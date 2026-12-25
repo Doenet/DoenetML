@@ -401,7 +401,7 @@
         <series name="vSr">1 2 3</series>$vSr.median,
         <periodicSet offsets="1" period="2"/></p>
     <odeSystem initialConditions="1"><rightHandSide>-x</rightHandSide></odeSystem>
-    <chart type="bar" categories="A B" shortDescription="Two bars">4 9</chart>
+    <chart type="bar" categories="A B"><shortDescription>Two bars</shortDescription>4 9</chart>
     <!-- inputs viewer group -->
     <subsetOfRealsInput prefill="(0, 1)" />
     <codeEditor prefill="&lt;p>a&lt;/p>" />
