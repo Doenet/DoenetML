@@ -1109,7 +1109,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // whether it is boxed (CORE-REQUESTS row 21).
                 let position = r
                     .doc
-                    .attr_text(c, "position")
+                    .attr_through(c, "position")
                     .map(|p| p.trim().to_lowercase())
                     .filter(|p| {
                         ["upperright", "upperleft", "lowerright", "lowerleft"].contains(&p.as_str())
