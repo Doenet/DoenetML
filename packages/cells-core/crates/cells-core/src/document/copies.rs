@@ -146,7 +146,8 @@ impl Document {
         let mut changed = Vec::new();
         for (cell, value) in writes {
             let old = self.built.cells[cell.index()];
-            if value != old && !(value.is_nan() && old.is_nan()) {
+            // Two NaNs differ as a blank and no number do (#4477).
+            if value != old && value.to_bits() != old.to_bits() {
                 self.built.cells[cell.index()] = value;
                 changed.push(cell);
             }

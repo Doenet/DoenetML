@@ -158,7 +158,48 @@ impl Outlining<'_> {
         // The reference reads the conditional now, as `follows`.
         self.ar.ref_mut(p).steps.pop();
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        // A tag made of a component of its type in each case is that
+        // component, which the attributes written on it are given to: the
+        // tag itself shows no second section, graph or list around it.
+        let Elem {
+            node,
+            component_type: ty,
+            ..
+        } = self.outlined(t).elems[e.index()];
+        let branches = &self.settled.choices[cid.index()].branches;
+        let stands = node != NodeId::NONE
+            && self.dast.kind(node) == NodeKind::Element
+            && !ty.plays(Role::Group)
+            && branches
+                .iter()
+                .zip(xs)
+                .all(|(&b, &x)| self.outlined(b).elems[x.index()].component_type == ty);
+        // Children written inside it belong in that component, which each
+        // case makes: a block with no look of its own holds both; in any
+        // other they would show beside it.
+        let holds_both = matches!(ty.tag(), "p" | "div" | "span");
+        let own_children = !self.outlined(t).elems[e.index()].children.is_empty();
+        if stands && own_children && !holds_both {
+            return Err(Error::Unsupported(
+                "content written inside a copy or extend of what a conditional's cases hold".into(),
+            ));
+        }
         let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
+        if stands && !own_children {
+            let made = Role::Group.ty();
+            let branches = match self.outlined(t).elems[ne.index()].body {
+                Body::Choice(id) => self.settled.choices[id.index()].branches.clone(),
+                _ => Vec::new(),
+            };
+            for b in branches {
+                if let Some(r) = self.rd().one_elem(b) {
+                    self.outlined_mut(b).elems[r.index()].node = node;
+                }
+            }
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = made;
+            el.planned_as = made;
+        }
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
@@ -1121,7 +1162,12 @@ impl Outlining<'_> {
                     // copyWithState it takes its original's draws; in a
                     // copy it chooses for itself (CHOICES-1.1).
                     let follower = choice == Some(false);
-                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
+                    // An input's boxes start as its `prefill`, not as they
+                    // are where a `copyWithState` is made.
+                    let boxes_held = derived
+                        && component_type.is_input()
+                        && self.outlined(t).elems[root.index()].copy == CopyKind::CopyWithState;
+                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) || boxes_held {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()

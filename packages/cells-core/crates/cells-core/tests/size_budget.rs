@@ -102,6 +102,13 @@ fn a_count_a_student_sets_past_the_budget_is_refused() {
     let failure = tick.rebuild_failure.expect("a diagnostic");
     assert_eq!(failure.kind, cells_core::DiagnosticKind::Warning);
     assert_eq!(failure.code, "cells-too-large");
+    // Its catalog entry says that nothing changed, not that the document as
+    // written is too large.
+    let reason = failure.args.iter().map(|(k, v)| (*k, v.to_string()));
+    assert_eq!(
+        reason.collect::<Vec<_>>(),
+        [("reason", "change".to_string())]
+    );
     assert!(
         failure.message.starts_with("A change was refused"),
         "{}",

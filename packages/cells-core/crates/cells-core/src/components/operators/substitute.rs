@@ -85,6 +85,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let original = operand(ctx, Some(&attrs.children))?;
     let matched = operand(ctx, attrs.r#match.as_ref())?;
     let replacement = operand(ctx, attrs.replacement.as_ref())?;
+    // Without a replacement written there is nothing to match, and the math
+    // stays as it is; a written one that is blank is a blank.
+    let matched = match attrs.replacement {
+        Some(_) => matched,
+        None => replacement,
+    };
     let expr = Wire::computed(
         OpSpec::Sym(SymKind::Substitute { post }),
         vec![original, matched, replacement],

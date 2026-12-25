@@ -5,7 +5,7 @@
 
 mod choice;
 pub(crate) mod keys;
-mod types;
+pub(in crate::compile) mod types;
 
 use crate::compile::*;
 
