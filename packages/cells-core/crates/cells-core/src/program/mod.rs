@@ -1,6 +1,7 @@
 //! The instruction set: what the build emits and a tick runs. This module
 //! holds the instruction list and its topological schedule.
 
+use crate::sym::engine::too_long;
 use crate::sym::{Bracketed, Engine, Handle};
 
 use crate::index::CellIdx;
@@ -169,6 +170,7 @@ pub struct Needs<'a> {
     instr: Option<&'a Instr>,
     operands: &'a [CellIdx],
     flags: &'a [CellIdx],
+    vecs: &'a [VecOp],
 }
 
 impl<'a> Needs<'a> {
@@ -178,6 +180,22 @@ impl<'a> Needs<'a> {
         self.instr
             .into_iter()
             .flat_map(move |instr| instr.op.inputs(operands))
+    }
+
+    /// What its instruction reads while the cells hold `cells`: of a
+    /// choice among branches, the choice and the branch it picks alone, as
+    /// a change to any other can't change its output.
+    pub fn live_inputs(&self, cells: &[f64]) -> Vec<CellIdx> {
+        let inputs: Vec<CellIdx> = self.inputs().collect();
+        match self.instr.map(|instr| &instr.op) {
+            Some(&Op::Vec(_, _, k, _)) if self.vecs[k.index()].picks() => {
+                let picked = self.vecs[k.index()].picked(cells[inputs[0].index()]);
+                std::iter::once(inputs[0])
+                    .chain(picked.map(|k| inputs[k]))
+                    .collect()
+            }
+            _ => inputs,
+        }
     }
 
     /// Everything it needs: its inputs, then its flags.
@@ -194,6 +212,7 @@ impl Program {
             instr,
             operands: &self.operands,
             flags: self.holds.flags(cell),
+            vecs: &self.vecs,
         }
     }
 
@@ -1513,7 +1532,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
-        | SymKind::BooleanWord
+        | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
         | SymKind::TextListAsMath
@@ -1731,6 +1750,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     }
                 })
                 .collect();
+            // An iterate's entries, of one too long: it is that too.
+            if matches!(kind, SymKind::Tuple { .. })
+                && !hs.is_empty()
+                && hs.iter().all(|&h| h == too_long())
+            {
+                out[0] = too_long().to_value();
+                return;
+            }
             out[0] = match kind {
                 SymKind::ListOf { .. } => engine.list(&hs),
                 // A list input's binding keeps a blank as one entry, as a
@@ -2303,12 +2330,8 @@ fn run_text(
                 }
             };
         }
-        SymKind::BooleanWord => {
-            let word = if v(0) != 0.0 && !v(0).is_nan() {
-                "true"
-            } else {
-                "false"
-            };
+        SymKind::BooleanWord { local } => {
+            let word = engine.boolean_word(v(0) != 0.0 && !v(0).is_nan(), local);
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
         SymKind::DirectionWord => {
@@ -2883,14 +2906,21 @@ pub fn eval_function_at(
         };
     }
     if symbolic {
+        if xs.contains(&too_long()) {
+            return too_long();
+        }
         let Some(xs) = xs
             .into_iter()
             .map(|x| engine.bounded_input(x))
             .collect::<Option<Vec<_>>>()
         else {
-            return blank;
+            return too_long();
         };
         let h = engine.substitute_all(e, &names, &xs);
+        // Too long to simplify, and of no number.
+        if values.iter().any(|v| v.is_nan()) && !engine.is_bounded(h) {
+            return too_long();
+        }
         post.apply(engine, h)
     } else {
         engine.evaluate_all(e, &names, &values)
