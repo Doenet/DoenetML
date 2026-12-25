@@ -399,16 +399,6 @@ steps:
     - { do: setBoolean, name: b2, value: true, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), [3, 4] [q][r^2][zz][true][[3, 4]]" } }
     - { do: typeMath, name: i2, value: "(7,8)", expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
     - { do: reload, expect: { shows: "x, y, z q, r^{2}, z a, b a, zz true, false true, true (1, 2), [3, 4] (1, 2), (7, 8) [q][r^2][zz][true][(7,8)]" } }
-expectedFailures:
-    cells:
-        ref: "#4438, #3462"
-        reason: "a value typed into an entry of the copy that is a component written in the list reaches the source too, and those typed into pieces are lost on reload"
-        fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (setBoolean): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (reload): shows"
 ```
 
 ```yaml case
@@ -772,12 +762,9 @@ steps:
     - { do: reload, expect: { shows: "q, r a, z (1, 2), (7, 8) [q][r][z][(7, 8)] [true] q, r | a, z | (1, 2), (7, 8) x, y" } }
 expectedFailures:
     cells:
-        ref: "#4439, #4438, #3462"
-        reason: "a copyWithState of a list of maths or of texts shows nothing; the one made at load follows a value typed into the sources <math>; the value typed into a piece is lost on reload"
+        ref: "#4439"
+        reason: "a copyWithState of a list of maths or of texts made after the load shows nothing"
         fails:
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeMath): shows"
             - "after step 5 (setBoolean): shows"
             - "after step 6 (reload): shows"
 ```
@@ -1110,13 +1097,6 @@ expect: { shows: "1, 1 1, 1 [1][1]" }
 steps:
     - { do: typeMath, name: mc, value: "7", expect: { shows: "1, 1 7, 7 [7][1]" } }
     - { do: typeMath, name: ml, value: "3", expect: { shows: "3, 3 7, 7 [7][3]" } }
-expectedFailures:
-    cells:
-        ref: "#4438"
-        reason: "$c.h names the source's h, not the copy's own counterpart, so a value typed into either reaches both"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
