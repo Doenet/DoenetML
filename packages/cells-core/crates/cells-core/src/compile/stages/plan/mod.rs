@@ -79,6 +79,8 @@ struct Planning<'a> {
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
     flags_named: [bool; 3],
+    /// The components whose flag of [`HOLD_PROPS`] a reference may name.
+    flag_holders: [std::collections::HashSet<String>; 3],
     /// Whether the source names `hide` in a reference anywhere (`$p.hide`):
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
@@ -103,7 +105,7 @@ struct Planning<'a> {
     /// style number is its type's default (ADR 0126).
     style_written: bool,
     /// The components whose `styleNumber` a reference may name
-    /// (`style::named_styles`).
+    /// (`style::named_with`).
     style_named: std::collections::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
@@ -246,8 +248,9 @@ impl<'a> Planning<'a> {
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
-            style_named: style::named_styles(rd.dast),
+            style_named: style::named_with(rd.dast, "styleNumber"),
             flags_named,
+            flag_holders: HOLD_PROPS.map(|name| style::named_with(rd.dast, name)),
             hide_named,
             hidden_named,
             hide_written,
@@ -1276,6 +1279,9 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let written_list = crate::components::ComponentType::from_tag(d.str(row.node))
             .is_some_and(|w| w.def().children.kind == ChildrenKind::List);
+        // A sort or a shuffle makes its items itself: an extend is the same
+        // items, and takes no more.
+        let orders = ty.resolve_prop("componentOrder").is_some();
         // A list's `type` decides how its entries are read, which an extend,
         // the same list again, can't change: an error at it, even naming
         // the source's type (LISTS-2.8, #3075).
@@ -1294,10 +1300,11 @@ impl<'a> Planning<'a> {
                 }),
             });
         }
-        let makes_value = !written_list
-            && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
-                || ty.is_notation()
-                || (ty.list().is_some() && kind != ChildrenKind::List));
+        let makes_value = orders
+            || !written_list
+                && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
+                    || ty.is_notation()
+                    || (ty.list().is_some() && kind != ChildrenKind::List));
         if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
@@ -1306,7 +1313,8 @@ impl<'a> Planning<'a> {
         let written = d.children(row.node).iter().any(|&k| match d.kind(k) {
             crate::dast::NodeKind::Text => !d.str(k).trim().is_empty(),
             crate::dast::NodeKind::Macro => true,
-            crate::dast::NodeKind::Element | crate::dast::NodeKind::Other => false,
+            crate::dast::NodeKind::Element => orders && !self.rd.is_presentation_child(k),
+            crate::dast::NodeKind::Other => false,
         });
         if !written {
             return Ok(());

@@ -219,10 +219,14 @@ impl Document {
         // math that is no number is refused whole, never half applied
         // (INTERACTION-1.1, ACTIONS-1.4). Which one it is, each inverted
         // alone tells.
-        if self.writes_math_to_number(&inv) {
+        // Nor does a `<number>` or an `<integer>` take what a reader emptied.
+        let refuses = |doc: &Self, inv: &crate::tick::invert::Inversion| {
+            doc.writes_math_to_number(inv) || checked && doc.empties_a_number(inv)
+        };
+        if refuses(self, &inv) {
             accepted.retain(|&r| {
                 let alone = self.inverted(&[r], &[]);
-                let refused = self.writes_math_to_number(&alone);
+                let refused = refuses(self, &alone);
                 if refused {
                     tick.dropped.push(r);
                 }
@@ -290,9 +294,11 @@ impl Document {
             }
         }
         for (cell, mut value) in writes {
-            // An emptied entry (the plain NaN) into a number or a text that
-            // starts as the blank is the blank again, as a reload restores
-            // it (#4604): an image's `aspectRatio` cleared (#4555).
+            // What a reader empties (the plain NaN) is the blank, in a
+            // number or a text whatever it held (a circle's radius, a
+            // vertex's coordinate), as in the current core; what an action
+            // computes with no value (`0/0`) is `NaN`, but where the cell
+            // starts as the blank, as a reload restores it (#4604).
             let types = &self.built.value_types;
             let defaults = &self.built.structure.essential_defaults;
             if value.is_nan()
@@ -301,10 +307,11 @@ impl Document {
                     types.get(cell.index()),
                     Some(crate::program::ValueType::Number | crate::program::ValueType::Text)
                 )
-                && (cell.index().checked_sub(essentials.start))
-                    .filter(|_| essentials.contains(&cell.index()))
-                    .and_then(|k| defaults.get(k))
-                    .is_some_and(|&d| crate::program::is_missing(d))
+                && (checked
+                    || (cell.index().checked_sub(essentials.start))
+                        .filter(|_| essentials.contains(&cell.index()))
+                        .and_then(|k| defaults.get(k))
+                        .is_some_and(|&d| crate::program::is_missing(d)))
             {
                 value = crate::program::MISSING;
             }
@@ -762,6 +769,21 @@ impl Document {
                         || ty.prop_index("expr").is_none()
                             && ty.shape().entry() == Some(crate::components::EntryKind::Number)
                 }) || inv.symbolic_leaves.contains(cell) && !maths.contains(cell))
+        })
+    }
+
+    /// Whether a write of `inv` empties a number a value tag holds as its
+    /// own (a `<number>`'s, an `<integer>`'s): a bound input writes one a number or nothing
+    /// (INTERACTION-1.1).
+    fn empties_a_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
+        inv.writes.iter().any(|&(cell, v)| {
+            v.is_nan()
+                && crate::program::symbolic_handle(v).is_none()
+                && self.built.value_types.get(cell.index())
+                    == Some(&crate::program::ValueType::Number)
+                && self.owned_by(cell, |ty| {
+                    Self::number_value(ty).is_some() && !ty.is_input() && !ty.is_graphical()
+                })
         })
     }
 

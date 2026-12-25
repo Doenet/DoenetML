@@ -487,6 +487,17 @@ impl View {
         {
             return;
         }
+        // A title or a caption in a group drawn as a span of its own: as in
+        // what the group is in (PLACEMENT-1.1).
+        if matches!(tag, "title" | "caption")
+            && is(doc.component_type(owner), WRAPPED)
+            && let Some(p) = super::read::shown_parent(doc, owner)
+            && let Some(c) = contract(doc.component_type(p))
+            && (c.exclude_child.is_some_and(|exclude| exclude(doc, k))
+                || c.exclude_child_read.is_some_and(|exclude| exclude(r, p, k)))
+        {
+            return;
+        }
         if let Some(exclude) =
             contract(doc.component_type(owner)).and_then(|c| c.exclude_child_read)
             && exclude(r, owner, k)

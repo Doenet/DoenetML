@@ -7361,6 +7361,9 @@ impl PlanCtx<'_, '_> {
     }
 
     fn kept_child_elem(&self, ty: ComponentType) -> Option<ElemId> {
+        if crate::components::DESCRIBED_THROUGH.contains(&ty) {
+            return self.p.rd.described_by(self.t, self.e, ty);
+        }
         self.p
             .rd
             .elem_children(self.t, self.e)
