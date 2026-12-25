@@ -549,17 +549,127 @@ fn codes_of(doc: &Document) -> Vec<&'static str> {
         .collect()
 }
 
-/// Lists of different lengths named alike in the branches are refused at
-/// a reference that reads them whole or by an entry, never the longest
-/// one's slots or count; their count is read (ADR 0143).
+/// A list of another length in each branch, by the name they share, is the
+/// shown one's: its entries, its count, an entry past its end blank, what
+/// extends or holds it, and a write (ADR 0143, #4584).
 #[test]
-fn lists_of_different_lengths_in_the_branches_are_refused_where_read() {
-    let doc = load(
-        r#"<booleanInput name="bb"/><conditionalContent name="cc"><case condition="$bb"><list type="math" name="x">1 2</list></case><else><list type="math" name="x">3 4 5</list></else></conditionalContent><p name="p">$cc.x</p><p name="q">$cc.x[3]</p><p name="n">$cc.x.numItems</p>"#,
+fn lists_of_different_lengths_in_the_branches_follow_the_case_shown() {
+    for (ty, one, two) in [
+        ("math", "1 2", "3 4 5"),
+        ("number", "1 2", "3 4 5"),
+        ("text", "a b", "c d e"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><mathInput name="k" prefill="3"/>
+            <p name="r"><list extend="$cc.x" name="e"/>|$e[3]|$e.numItems|<list type="{ty}">$cc.x 9</list></p>
+            <conditionalContent name="cc"><case condition="$b"><list type="{ty}" name="x">{one}</list></case><else><list type="{ty}" name="x">{two}</list></else></conditionalContent>
+            <conditionalContent name="d" extend="$cc"/>
+            <p name="p">$cc.x|$cc.x[3]|$cc.x[$k]|$cc.x.numItems|$d.x</p>"#
+        ))
+        .unwrap();
+        let list = |s: &str| s.split(' ').collect::<Vec<_>>().join(", ");
+        let last = two.split(' ').next_back().unwrap();
+        for _ in 0..2 {
+            assert_eq!(told(&doc), Vec::<String>::new(), "{ty}");
+            let l = list(two);
+            assert_eq!(text(&doc, "p"), format!("{l}|{last}|{last}|3|{l}"), "{ty}");
+            assert_eq!(text(&doc, "r"), format!("{l}|{last}|3|{l}, 9"), "{ty}");
+            set(&mut doc, "b", "value", 1.0);
+            let l = list(one);
+            assert_eq!(
+                text(&doc, "p"),
+                format!("{l}|\u{ff3f}|\u{ff3f}|2|{l}"),
+                "{ty}"
+            );
+            assert_eq!(text(&doc, "r"), format!("{l}|\u{ff3f}|2|{l}, 9"), "{ty}");
+            set(&mut doc, "b", "value", 0.0);
+        }
+        assert_eq!(reference::check(&doc), None);
+    }
+}
+
+/// Its items are items of a list or an operator that holds it by that name,
+/// whether the branches' lists are as long or not (LISTS-2.4, #4584); two
+/// of changing lengths in a list are refused, not counted as one item each.
+#[test]
+fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
+    let cases = |ty: &str, one: &str| {
+        format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="{ty}">{one}</list></case><else><list name="x" type="{ty}">2 3</list></else></conditionalContent>"#
+        )
+    };
+    for (ty, one) in [
+        ("math", "1"),
+        ("math", "1 7"),
+        ("number", "1"),
+        ("number", "1 7"),
+        ("text", "1"),
+        ("text", "1 7"),
+    ] {
+        let mut doc = load(&format!(
+            r#"{}<p name="p"><list type="{ty}" name="w">8 $cc.x 9</list>|$w.numItems|$w[4]|<list type="{ty}" name="v">$cc.x</list>|$v.numItems|$v[2]|<count>$cc.x</count></p>"#,
+            cases(ty, one)
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), Vec::<String>::new(), "{ty} {one}");
+        assert_eq!(text(&doc, "p"), "8, 2, 3, 9|4|9|2, 3|2|3|2", "{ty} {one}");
+        set(&mut doc, "b", "value", 1.0);
+        let shown = match one {
+            "1" => "8, 1, 9|3|\u{ff3f}|1|1|\u{ff3f}|1",
+            _ => "8, 1, 7, 9|4|9|1, 7|2|7|2",
+        };
+        assert_eq!(text(&doc, "p"), shown, "{ty} {one}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    for one in ["1", "1 7"] {
+        let mut doc = load(&format!(
+            r#"{}<p name="p"><sum>$cc.x</sum>|<sum>1 $cc.x</sum>|<max>$cc.x</max>|<mean>$cc.x</mean>|<sort>$cc.x</sort></p>"#,
+            cases("number", one)
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "5|6|3|2.5|2, 3");
+        set(&mut doc, "b", "value", 1.0);
+        let shown = if one == "1" {
+            "1|2|1|1|1"
+        } else {
+            "8|9|7|4|1, 7"
+        };
+        assert_eq!(text(&doc, "p"), shown);
+    }
+    for ty in ["math", "number", "text"] {
+        let doc = load(&format!(
+            r#"{}<p name="p"><list type="{ty}">$cc.x $cc.x</list></p>"#,
+            cases(ty, "1")
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), ["cells-unsupported"], "{ty}");
+    }
+}
+
+/// So is one that extends a list elsewhere, whose own references are as
+/// before, an index past its end an error at load.
+#[test]
+fn a_branch_s_extend_of_a_longer_list_follows_the_case_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><list name="l" type="text">p q r</list><list name="m" extend="$l"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="text">a</list></case><else><list name="x" extend="$m"/></else></conditionalContent><p name="p">$cc.x|$cc.x[3]|$m|$l[4]</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["cells-unsupported", "cells-unsupported"]);
-    assert_eq!(text(&doc, "n"), "3");
+    assert_eq!(text(&doc, "p"), "p, q, r|r|p, q, r|\u{ff3f}");
+    assert_eq!(told(&doc), ["cells-bad-index"]);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "a|\u{ff3f}|p, q, r|\u{ff3f}");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// Lists of points, which have no live length to follow, are refused where
+/// read whole.
+#[test]
+fn lists_of_points_of_different_lengths_in_the_branches_are_refused() {
+    let doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="point" name="x">(1,2)</list></case><else><list type="point" name="x">(1,2) (3,4)</list></else></conditionalContent><p name="p">$cc.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), ["cells-unsupported"]);
 }
 
 /// Of collections named in the branches, a property one branch's lacks
@@ -1518,23 +1628,19 @@ fn a_choice_copied_into_itself_is_a_cycle() {
     }
 }
 
-/// Lists of different lengths named alike in the cases are refused by that
-/// name in a copy of the conditional too, not shown with blanks past the
-/// shorter one's end.
+/// Lists of different lengths named alike in the cases are the shown one by
+/// that name in a copy of the conditional too.
 #[test]
-fn lists_of_different_lengths_in_an_extended_conditional_are_refused_by_name() {
+fn lists_of_different_lengths_in_an_extended_conditional_follow_the_case() {
     for tag in ["conditionalContent", "group"] {
-        let doc = load(&format!(
-            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent><{tag} name="d" extend="$cc"/><{tag} name="k" extend="$d"/><p>$d.x</p><p>$k.x</p>"#
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent><{tag} name="d" extend="$cc"/><{tag} name="k" extend="$d"/><p name="p">$d.x|$k.x</p>"#
         ))
         .unwrap();
-        let codes: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
-            .map(|d| d.code)
-            .collect();
-        assert_eq!(codes, ["cells-unsupported"; 2], "{tag}");
+        assert_eq!(told(&doc), Vec::<String>::new(), "{tag}");
+        assert_eq!(text(&doc, "p"), "3, 4, 5|3, 4, 5", "{tag}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "1, 2|1, 2", "{tag}");
     }
 }
 
