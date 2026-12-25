@@ -534,6 +534,34 @@ impl Dast {
         self.attr_name[a.index()]
     }
 
+    /// Whether node `n` is in what element `o` writes: its content, its
+    /// attributes or an index of a reference there.
+    pub(crate) fn holds(&self, o: NodeId, n: NodeId) -> bool {
+        let mut todo = vec![o];
+        while let Some(at) = todo.pop() {
+            if at == n {
+                return true;
+            }
+            match self.kind(at) {
+                NodeKind::Element => {
+                    todo.extend(self.children(at));
+                    for a in self.attrs(at) {
+                        todo.extend(self.attr_children(a));
+                    }
+                }
+                NodeKind::Macro => {
+                    for part in self.macro_parts(at) {
+                        for index in self.part_indices(part) {
+                            todo.extend(index);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// The value of attribute `a`: its text and macro nodes.
     #[inline]
     pub fn attr_children(&self, a: AttrId) -> &[NodeId] {

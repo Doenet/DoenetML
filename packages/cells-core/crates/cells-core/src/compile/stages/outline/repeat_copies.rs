@@ -50,7 +50,9 @@ impl Outlining<'_> {
                 return;
             }
             for (t, e) in pending {
-                self.rebuild_repeat_or_box(t, e);
+                if !self.extend_awaits(t, e) {
+                    self.rebuild_repeat_or_box(t, e);
+                }
             }
         }
     }
@@ -684,6 +686,7 @@ impl Outlining<'_> {
             el.planned_as = ty;
             el.source = source;
         }
+        self.outlined_again(t, e, (rt, re));
         let name_of = |this: &Self, attr: &str| {
             (own != NodeId::NONE)
                 .then(|| this.rd().attr_name_str(own, attr))

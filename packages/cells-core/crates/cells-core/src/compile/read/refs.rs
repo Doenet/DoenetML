@@ -854,7 +854,7 @@ impl<'a> SourceReader<'a> {
             return Ok(self.automatic_document_name(t, name));
         };
         let doc = crate::compile::ir::names::elem_doc(self.dast, self.outlined(t), from);
-        self.lookup_id(t, from, id, doc)
+        self.lookup_id(t, from, id, doc, None)
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
 
@@ -878,7 +878,7 @@ impl<'a> SourceReader<'a> {
         Some((hops, doc))
     }
 
-    /// [`Self::lookup`] for a reference written in source document `doc`
+    /// [`Self::lookup`] for reference `m`, written in source document `doc`
     /// (NAMES-1.6): it sees that document's names, whatever scope it is
     /// resolved from.
     pub(in crate::compile) fn lookup_in_doc(
@@ -887,24 +887,49 @@ impl<'a> SourceReader<'a> {
         from: ElemId,
         name: StrId,
         doc: u32,
+        m: NodeId,
     ) -> Result<Option<(u32, ElemId)>> {
         let names = self.names();
         let Some(id) = names.id_of(self.dast, name) else {
             return Ok(self.automatic_document_name(t, name));
         };
-        self.lookup_id(t, from, id, doc)
+        self.lookup_id(t, from, id, doc, Some(m))
             .map_err(|()| Error::AmbiguousName(self.dast.strings.get(name).trim().to_string()))
     }
 
-    /// `lookup` of name `id`; `Err` when the name is ambiguous.
+    /// `lookup` of name `id`, in reference `m` where that is known; `Err`
+    /// when the name is ambiguous.
     pub(super) fn lookup_id(
         &self,
         mut t: TemplateId,
         mut from: ElemId,
         id: NameId,
         doc: u32,
+        m: Option<NodeId>,
     ) -> std::result::Result<Option<(u32, ElemId)>, ()> {
         let names = self.names();
+        let start = (t, from);
+        let mut moved = false;
+        // One in an attribute of what is outlined again: from where that
+        // attribute is written.
+        if let Some(m) = m
+            && !self.settled.attrs_outlined_from.is_empty()
+            && let Some(&owner) = self.settled.attr_owner.get(&m)
+            && let Some(&(st, se)) = self.settled.attrs_outlined_from.get(&(t, from, owner))
+        {
+            (t, from) = (st, self.outlined(st).elems[se.index()].name_scope);
+            moved = true;
+        }
+        // What is found where a source is written is that many templates up
+        // from the start; one in a template that is not above it (a name of
+        // the source's own iteration) is not named from here.
+        let found = |t: TemplateId, hops: u32, moved: bool, e: ElemId| {
+            if moved {
+                self.hops_to(start.0, t).map(|hops| (hops, e))
+            } else {
+                Some((hops, e))
+            }
+        };
         let mut hops = 0;
         // A reference inside content another document gave sees that
         // document's names, and none of the document around it: it reaches
@@ -916,14 +941,14 @@ impl<'a> SourceReader<'a> {
         let written =
             |el: &Elem| el.node != NodeId::NONE && el.source == NodeId::NONE && !el.cloned;
         let mut in_written = from != ROOT_SCOPE && written(&self.outlined(t).elems[from.index()]);
-        loop {
+        'up: loop {
             let tpl = self.outlined(t);
             let mut a = from;
             loop {
                 if a != ROOT_SCOPE && crate::compile::ir::names::elem_doc(self.dast, tpl, a) != doc
                 {
                     return match names.sealed_at(t, a, id) {
-                        NameHit::One(e) => Ok(Some((hops, e))),
+                        NameHit::One(e) => Ok(found(t, hops, moved, e)),
                         NameHit::Ambiguous => Err(()),
                         NameHit::None => Ok(None),
                     };
@@ -936,7 +961,7 @@ impl<'a> SourceReader<'a> {
                             && a != from
                             && tpl.elems[e.index()].cloned
                             && tpl.elems[e.index()].node == NodeId::NONE => {}
-                    NameHit::One(e) => return Ok(Some((hops, e))),
+                    NameHit::One(e) => return Ok(found(t, hops, moved, e)),
                     NameHit::Ambiguous => return Err(()),
                     NameHit::None => {}
                 }
@@ -944,11 +969,20 @@ impl<'a> SourceReader<'a> {
                     in_written &= written(&tpl.elems[a.index()]);
                     let own = tpl.elems[a.index()].name;
                     if own != StrId::NONE && names.id_of(self.dast, own) == Some(id) {
-                        return Ok(Some((hops, a)));
+                        return Ok(found(t, hops, moved, a));
                     }
                 }
                 if a == ROOT_SCOPE {
                     break;
+                }
+                // Out of what is outlined again: on from where it is
+                // written.
+                if let Some(&source) = self.settled.outlined_from.get(&(t, a))
+                    && self.reads_from_source((t, a), start, m)
+                {
+                    (t, from) = source;
+                    moved = true;
+                    continue 'up;
                 }
                 a = tpl.elems[a.index()].name_scope;
             }
@@ -958,6 +992,29 @@ impl<'a> SourceReader<'a> {
             from = pe;
             t = pt;
             hops += 1;
+        }
+    }
+
+    /// Whether reference `m`, read from `start`, in or on element `at`,
+    /// which is outlined again from another's DoenetML, is written in that
+    /// DoenetML, not in what `at` writes itself. Where `m` is not known, it
+    /// is when `at` writes no content and `start` is within it.
+    fn reads_from_source(
+        &self,
+        at: (TemplateId, ElemId),
+        start: (TemplateId, ElemId),
+        m: Option<NodeId>,
+    ) -> bool {
+        let d = self.dast;
+        let el = &self.outlined(at.0).elems[at.1.index()];
+        match m {
+            Some(m) => el.source != NodeId::NONE && d.holds(el.source, m),
+            None => {
+                start != at
+                    && (el.node == NodeId::NONE
+                        || d.kind(el.node) != NodeKind::Element
+                        || d.children(el.node).iter().all(|&n| self.is_blank(n)))
+            }
         }
     }
 
@@ -1220,7 +1277,7 @@ impl<'a> SourceReader<'a> {
                 } else {
                     0
                 };
-                self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc)?
+                self.lookup_in_doc(t, el.name_scope, d.macro_path(m)[0], doc, m)?
                     .map(|(hops, oe)| (self.template_up(t, hops), oe))
             }
         };
@@ -2071,7 +2128,7 @@ impl<'a> SourceReader<'a> {
             return None;
         };
         let (hops, e) = self
-            .lookup_in_doc(t, el.name_scope, name, 0)
+            .lookup_in_doc(t, el.name_scope, name, 0, k)
             .ok()
             .flatten()?;
         Some((self.template_up(t, hops), e))
@@ -2153,7 +2210,8 @@ impl<'a> SourceReader<'a> {
                             todo.extend(index.iter().map(|&c| (t, scope, c)));
                         }
                     }
-                    let Ok(Some((hops, e))) = self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0)
+                    let Ok(Some((hops, e))) =
+                        self.lookup_in_doc(t, scope, d.macro_path(n)[0], 0, n)
                     else {
                         continue;
                     };
@@ -2203,7 +2261,7 @@ impl<'a> SourceReader<'a> {
             .find_map(|(a, k)| {
                 let names = d.macro_path(k);
                 let (hops, e) = self
-                    .lookup_in_doc(t, el.name_scope, names[0], 0)
+                    .lookup_in_doc(t, el.name_scope, names[0], 0, k)
                     .ok()
                     .flatten()?;
                 if self
@@ -2335,7 +2393,7 @@ impl<'a> SourceReader<'a> {
             0
         };
         matches!(
-            self.lookup_in_doc(t, scope, names[0], doc),
+            self.lookup_in_doc(t, scope, names[0], doc, m),
             Ok(Some((hops, e0)))
                 if e0 == ElemId::new(0)
                     && self.settled.records.contains_key(&self.template_up(t, hops))
@@ -3328,7 +3386,7 @@ impl<'a> SourceReader<'a> {
         let (hops, e0) = match own_child {
             Some(x) => (0, x),
             None => {
-                let found = self.lookup_in_doc(t, scope, names[0], doc)?;
+                let found = self.lookup_in_doc(t, scope, names[0], doc, m)?;
                 through = self.name_in_source_iteration(ar, t, scope, m, names[0], found)?;
                 match &through {
                     Some((hops, _, _, x)) => (*hops, *x),
@@ -3357,7 +3415,7 @@ impl<'a> SourceReader<'a> {
                     |id| matches!(self.names().at_id(t, scope, id), NameHit::One(x) if x == e0),
                 )
             {
-                self.lookup_in_doc(t, els[scope.index()].name_scope, names[0], doc)?
+                self.lookup_in_doc(t, els[scope.index()].name_scope, names[0], doc, m)?
                     .ok_or_else(|| Error::UnknownName(d.strings.get(names[0]).into()))?
             } else {
                 (hops, e0)
@@ -6989,7 +7047,7 @@ impl<'a> SourceReader<'a> {
         } else {
             0
         };
-        let (hops, e0) = self.lookup_in_doc(t, scope, names[0], doc).ok()??;
+        let (hops, e0) = self.lookup_in_doc(t, scope, names[0], doc, m).ok()??;
         let rt = self.template_up(t, hops);
         let Body::Choice(cid) = self.outlined(rt).elems[e0.index()].body else {
             return None;

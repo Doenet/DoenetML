@@ -841,7 +841,9 @@ impl Outlining<'_> {
         let pending = std::mem::take(&mut self.choice_extends);
         let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
         for &(t, e) in &pending {
-            self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
+            if !self.extend_awaits(t, e) {
+                self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
+            }
         }
         // One in a branch so rebuilt is met in the next round (a case that
         // names another conditional, #3015).
@@ -949,21 +951,148 @@ impl Outlining<'_> {
     }
 
     /// Each bare `$ref` child that waited for the container copies it
-    /// reads through (`$g.s`, `g` a group made from a pick), once they are
-    /// made: an extend of the select of several it names, rebuilt as
-    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A reactive
-    /// choice or a select of one so named stays as it was.
-    pub(super) fn rebuild_awaiting_choice_refs(&mut self) {
-        let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
+    /// reads through (`$g.s`, `g` a group made from a pick, or an extend of
+    /// a section holding it), once they are made: an extend of the
+    /// conditional or the select of several it names, rebuilt as
+    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A select
+    /// of one so named stays as it was.
+    ///
+    /// Then those in the templates from the `from`th on, the bodies of the
+    /// repeats and choices the container copies outlined again (`$s.c` in
+    /// a repeat of a section that is extended), which came after
+    /// `rebuild_choice_extends` too.
+    pub(super) fn rebuild_awaiting_choice_refs(&mut self, from: usize) {
+        while let Some(&(t, e)) = self.awaiting_extends.first() {
+            // Made or boxed: the one error is a cycle, its reader's.
+            if self.expand_container_copy(t, e).is_err() {
+                break;
+            }
+            self.awaiting_extends.retain(|&k| k != (t, e));
+        }
         for (t, id) in std::mem::take(&mut self.awaiting_choice_refs) {
-            if !self.work.macros.contains(&(t, id)) {
-                continue;
+            self.make_awaited_ref(t, id);
+        }
+        // One so made may hold others, in templates of its own.
+        let mut seen = HashSet::default();
+        loop {
+            let made: Vec<_> = self
+                .work
+                .macros
+                .iter()
+                .copied()
+                .filter(|&(t, id)| t.index() >= from && seen.insert((t, id)))
+                .collect();
+            if made.is_empty() {
+                break;
             }
-            if let Some((e, p)) = self.choice_ref(t, id, true) {
-                self.work.macros.retain(|&k| k != (t, id));
+            for (t, id) in made {
+                self.make_awaited_ref(t, id);
+            }
+        }
+    }
+
+    /// The conditional, select or repeat that bare `$ref` child `id`, which
+    /// waited for container copies, names, made where it stands, those
+    /// copies first. None where it names no such, or one a copy being made
+    /// holds.
+    fn make_awaited_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        if !self.work.macros.contains(&(t, id)) {
+            return None;
+        }
+        let RefChild { node, owner, .. } = self.outlined(t).ref_children[id.index()];
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        self.await_clones_of(t, scope, node).ok()?;
+        let e = match self.choice_ref(t, id, true) {
+            Some((e, p)) => {
                 self.replace_ref_child(t, id, e);
-                self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+                self.rebuild_choice_extend(t, e, Some(p), &[], &mut HashSet::default(), 0);
+                e
             }
+            None => {
+                let e = self.repeat_ref(t, id)?;
+                self.replace_ref_child(t, id, e);
+                if !self.outlined(t).elems[e.index()].cloned {
+                    self.rebuild_repeat_or_box(t, e);
+                }
+                e
+            }
+        };
+        self.work.macros.retain(|&k| k != (t, id));
+        Some(e)
+    }
+
+    /// [`Self::make_awaited_ref`] of a child about to be cloned, where it
+    /// is one that waits.
+    pub(super) fn awaited_ref_made(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+        self.awaiting_choice_refs
+            .contains(&(t, id))
+            .then(|| self.make_awaited_ref(t, id))
+            .flatten()
+    }
+
+    /// Give the container copies reference `m`, read from `scope` of
+    /// template `t`, goes through their clones. An error is a copy that is
+    /// being made.
+    fn await_clones_of(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<()> {
+        self.with_clones(|cp| {
+            let n = cp.ar.refs.len();
+            cp.ar.whole_select = true;
+            let r = Reader::new(cp.dast, &cp.settled).plan_ref_naming(&mut cp.ar, t, scope, m);
+            cp.ar.whole_select = false;
+            cp.ar.truncate_refs(n);
+            match r {
+                Err(e @ Error::AwaitsClones { .. }) => Err(e),
+                _ => Ok(()),
+            }
+        })
+    }
+
+    /// Whether the referent of `e` of template `t`, an extend or a copy of
+    /// a choice or a repeat, is reached through container copies not made
+    /// yet. It then waits for them ([`Self::make_awaiting_extend`]).
+    pub(super) fn extend_awaits(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let Some((scope, m)) = self.extend_written(t, e) else {
+            return false;
+        };
+        let n = self.ar.refs.len();
+        self.ar.whole_select = true;
+        let r = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.whole_select = false;
+        self.ar.truncate_refs(n);
+        let awaits = matches!(r, Err(Error::AwaitsClones { .. }));
+        if awaits {
+            self.awaiting_extends.push((t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+        awaits
+    }
+
+    /// The one reference element `e` of template `t` writes as its extend,
+    /// not planned yet, and the scope it is read from.
+    fn extend_written(&self, t: TemplateId, e: ElemId) -> Option<(ElemId, NodeId)> {
+        let d = self.dast;
+        let el = &self.outlined(t).elems[e.index()];
+        if el.extend.is_some() || el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+            return None;
+        }
+        let m = d
+            .attr_peek(el.node, "extend")
+            .and_then(|a| self.rd().single_macro(a))?;
+        Some((el.name_scope, m))
+    }
+
+    /// Make `e` of template `t`, which waited ([`Self::extend_awaits`]).
+    pub(super) fn make_awaiting_extend(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        if let Some((scope, m)) = self.extend_written(t, e) {
+            self.await_clones_of(t, scope, m)?;
+        }
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.clones_pending = false;
+        if el.component_type.choice_prop().is_some() || el.component_type.chooses_at_load() {
+            self.rebuild_choice_extend(t, e, None, &[], &mut HashSet::default(), 0);
+            Ok(())
+        } else {
+            self.rebuild_repeat(t, e)
         }
     }
 
@@ -983,7 +1112,7 @@ impl Outlining<'_> {
     /// no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    /// `late`, once the container copies are made, a select alone.
+    /// `late`, once the container copies are made.
     fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
@@ -1023,11 +1152,7 @@ impl Outlining<'_> {
             // stands in as its pick, where one component can.
             let component_type = el.component_type;
             let reactive = self.settled.choices[cid.index()].reactive;
-            let kind = if reactive {
-                !late
-            } else {
-                !self.pick_stands_in(cid)
-            };
+            let kind = reactive || !self.pick_stands_in(cid);
             (kind && !component_type.plays(Role::Group) && !self.within_choice(t, rt, re))
                 .then_some((p, component_type))
         });
@@ -1289,6 +1414,7 @@ impl Outlining<'_> {
             }
             self.outlined_mut(t).elems[e.index()].source = source;
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
+            self.outlined_again(t, e, (rt, re));
             let was = std::mem::replace(&mut self.no_branch_names, true);
             // A choice extending another in a branch of the referent is made
             // before what links to it.
@@ -1399,6 +1525,42 @@ impl Outlining<'_> {
 }
 
 impl Outlining<'_> {
+    /// Element `e` of template `t` is outlined again from the DoenetML of
+    /// `of`: a name in that DoenetML is read where `of` is
+    /// ([`Settled::outlined_from`]). In a copied container it is a clone of
+    /// `of`, whose names are the copy's, so only where `of` was itself
+    /// outlined again are they read elsewhere: where its source is, or that
+    /// source's clone where the container holds it too.
+    pub(super) fn outlined_again(&mut self, t: TemplateId, e: ElemId, of: (TemplateId, ElemId)) {
+        let at = match self.work.clones.rebuilt.get(&(t, e)) {
+            None => of,
+            Some(&root) => {
+                let Some(&at) = self.settled.outlined_from.get(&of) else {
+                    return;
+                };
+                self.clones_outlined.push((t, e, of));
+                let map = &self.work.clones.maps[&(t, root)];
+                match map.elems.get(&at.1) {
+                    Some(&clone) if at.0 == map.from => (t, clone),
+                    _ => at,
+                }
+            }
+        };
+        self.settled.outlined_from.insert((t, e), at);
+        let el = &self.outlined(t).elems[e.index()];
+        let key = (t, el.name_scope, el.source);
+        self.settled.attrs_outlined_from.insert(key, at);
+    }
+
+    /// [`Self::outlined_again`] of the clones made before the clone of what
+    /// they are outlined from, now that every clone is made.
+    pub(super) fn settle_clones_outlined(&mut self) {
+        for (t, e, of) in std::mem::take(&mut self.clones_outlined) {
+            self.outlined_again(t, e, of);
+        }
+        self.clones_outlined.clear();
+    }
+
     /// [`Self::add_choice`] of a container copy's clone `e` of choice `of`,
     /// whose DoenetML is `source`: with what a copy that made `of` wrote,
     /// its condition or count and the branches it added. `named` is the
@@ -1411,6 +1573,7 @@ impl Outlining<'_> {
         of: (TemplateId, ElemId),
         named: RefId,
     ) -> Result<()> {
+        self.outlined_again(t, e, of);
         let body = self.outlined(of.0).elems[of.1.index()].body.clone();
         if let Some(made) = self.choices_made.get(&of).cloned() {
             self.choices_made.insert((t, e), made.clone());
