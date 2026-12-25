@@ -1,7 +1,0 @@
-{
-    "reference/vector.mdx#4955ff319b": {
-        "ref": "#3428",
-        "reason": "displayWithAngleBrackets is refused and a vector has no latex property",
-        "fails": ["after the load: shows"]
-    }
-}
