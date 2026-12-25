@@ -278,3 +278,50 @@ fn a_list_past_what_can_be_read_is_refused_and_nothing_changes() {
     assert!(page.type_into("n", "120").rebuild_failure.is_none());
     assert!(shown(&page.doc).ends_with("119, 120"));
 }
+
+/// What a reader wrote in iterations a shorter count dropped waits through
+/// a new compile, and comes back; and state saved before one, restored into
+/// the document compiled again, is the state it was, an infinite value too.
+#[test]
+fn what_waits_and_what_was_saved_go_through_a_new_compile() {
+    let source = format!(
+        r#"<mathInput name="n" prefill="4"/><mathInput name="big"/>{REPEAT}<p name="q"><sort>$r</sort></p>
+<repeatForSequence name="s" length="$n" valueName="w"><p><textInput name="own"/><mathInput name="m"/></p></repeatForSequence>"#
+    );
+    for open in [pruned, unpruned] {
+        let mut page = Page::open(open(&source));
+        page.type_into("big", "Infinity");
+        page.type_into("s[4].m", "x^4");
+        let id = page.doc.typed_text("fourth");
+        let tick = common::set(&mut page.doc, "s[4].own", "value", id);
+        page.after(&tick);
+        page.type_into("n", "2");
+        // The fourth iteration is gone, and what is in it waits.
+        let (before, made) = (page.doc.save_state(), saved(&page.doc));
+        assert!(before.contains("fourth"), "{before}");
+        assert!(page.type_into("n", "3").rebuild_failure.is_none());
+        assert!(page.type_into("n", "50").rebuild_failure.is_none());
+        assert_eq!(saved(&page.doc), made);
+        assert_eq!(common::text(&page.doc, "s[4].own"), "fourth");
+        // Compiled again while they wait.
+        let mut waits = Page::open(open(&source.replace("$r</sort>", "$r $k</sort>").replace(
+            "<p name=\"q\">",
+            r#"<mathInput name="j" prefill="1"/><setup><repeatForSequence name="k" length="$j" valueName="u"><number>$u</number></repeatForSequence></setup><p name="q">"#,
+        )));
+        waits.type_into("s[4].m", "x^4");
+        waits.type_into("n", "2");
+        let was = saved(&waits.doc);
+        assert!(waits.type_into("j", "50").rebuild_failure.is_none());
+        assert!(waits.type_into("j", "1").rebuild_failure.is_none());
+        let now: Vec<Value> = (saved(&waits.doc).into_iter())
+            .filter(|e| e[1] != "j")
+            .collect();
+        assert_eq!(now, was);
+        waits.type_into("n", "4");
+        assert_eq!(common::text(&waits.doc, "s[4].m"), "x⁴");
+        // Saved before, restored after.
+        page.doc.restore_state(&before).unwrap();
+        assert_eq!(saved(&page.doc), made);
+        assert_eq!(shown(&page.doc), "1, 2");
+    }
+}
