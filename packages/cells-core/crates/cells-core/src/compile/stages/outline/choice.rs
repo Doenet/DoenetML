@@ -1371,7 +1371,10 @@ impl Outlining<'_> {
                 && !self.outlined(t).elems[e.index()].copy.unlinked()
                 && (own == NodeId::NONE
                     || self.dast.kind(own) != NodeKind::Element
-                    || self.only_links(own) && self.dast.attr_peek(own, "condition").is_none())
+                    || self.only_links(own)
+                        && ["condition", "updateWith"]
+                            .iter()
+                            .all(|name| self.dast.attr_peek(own, name).is_none()))
                 && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
             {
                 self.settled.choices[mine.index()].follows = Some(p);
@@ -1648,6 +1651,7 @@ impl Outlining<'_> {
             .filter(|(_, x)| x.node != NodeId::NONE)
             .map(|(i, x)| (x.node, ElemId::from_index(i)))
             .collect();
+        self.link_ref_children(at, ys, xs, label);
         for y in ElemId::below(self.outlined(ys).elems.len()) {
             let row = &self.outlined(ys).elems[y.index()];
             if row.cloned {
@@ -1684,6 +1688,60 @@ impl Outlining<'_> {
             row.copy = CopyKind::Extend;
             self.work.clones.linked.insert((ys, y), (xs, x));
             crate::compile::read::record_read(&mut self.work.reads, ys, y, link);
+        }
+    }
+
+    /// Each `$ref` child of body `ys`, shown again from body `xs`, which
+    /// `at` names from `ys`, is its counterpart in `xs`: it names what that
+    /// one names where it is written, not where `ys` stands (NAMES-1.1,
+    /// REFERENCES-1.9).
+    fn link_ref_children(
+        &mut self,
+        at: &RefPlan,
+        ys: TemplateId,
+        xs: TemplateId,
+        label: &'static str,
+    ) {
+        let by_node: HashMap<NodeId, RefChildId> = self
+            .outlined(xs)
+            .ref_children
+            .iter()
+            .enumerate()
+            .map(|(i, x)| (x.node, RefChildId::from_index(i)))
+            .collect();
+        let pairs: Vec<(RefChildId, RefChildId)> = self
+            .outlined(ys)
+            .ref_children
+            .iter()
+            .enumerate()
+            .filter_map(|(i, y)| Some((RefChildId::from_index(i), *by_node.get(&y.node)?)))
+            .filter(|&(y, _)| !self.work.clones.ref_children.contains_key(&(ys, y)))
+            .collect();
+        if pairs.is_empty() {
+            return;
+        }
+        let plan = RefPlan::made(
+            at.hops,
+            at.steps.clone(),
+            None,
+            RefDisplay::Spelled(label.into()),
+        );
+        let path = self.ar.push_ref(plan);
+        self.work.clones.maps.insert(
+            (ys, ROOT_SCOPE),
+            CopyMap {
+                from: xs,
+                to: ys,
+                path: Some(path),
+                unlinked: false,
+                elems: HashMap::default(),
+            },
+        );
+        for (y, x) in pairs {
+            self.work
+                .clones
+                .ref_children
+                .insert((ys, y), ((xs, x), ROOT_SCOPE));
         }
     }
 }
