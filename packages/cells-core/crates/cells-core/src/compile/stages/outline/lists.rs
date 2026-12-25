@@ -141,18 +141,20 @@ impl Outlining<'_> {
                 self.settled.point_orders.insert((t, e));
             }
         }
+        // A list whose `maxNumber` follows a value has a live length
+        // (list.max-number, #4284), as has one that extends it and writes
+        // none.
+        let limited = self.limits_followed(&lists, &refs);
         // The lists an earlier compile found need a live length (ADR 0143),
         // first: what reads one is capped too.
-        if let Some(live) = self.boxes.live_lists.filter(|l| !l.is_empty()) {
-            for &(t, e, _) in &lists {
-                let el = &mut self.outlined_mut(t).elems[e.index()];
-                if live.contains(&el.node)
-                    && let Some(capped) =
-                        crate::components::values::list::capped_of(el.component_type)
-                {
-                    el.component_type = capped;
-                    el.planned_as = capped;
-                }
+        let live = self.boxes.live_lists;
+        for (k, &(t, e, _)) in lists.iter().enumerate() {
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            if (limited[k] || live.is_some_and(|l| l.contains(&el.node)))
+                && let Some(capped) = crate::components::values::list::capped_of(el.component_type)
+            {
+                el.component_type = capped;
+                el.planned_as = capped;
             }
         }
         for (k, &(t, e, settle)) in lists.iter().enumerate() {
@@ -164,9 +166,10 @@ impl Outlining<'_> {
                     // Among points, a list of points of one (a cobweb's
                     // `vertices`).
                     if s.ty == Role::PointValues.ty()
-                        && refs[k]
-                            .iter()
-                            .any(|&p| self.rd().names_live_points(&self.ar, t, p))
+                        && (limited[k]
+                            || refs[k]
+                                .iter()
+                                .any(|&p| self.rd().names_live_points(&self.ar, t, p)))
                     {
                         let el = &mut self.outlined_mut(t).elems[e.index()];
                         el.component_type = Role::CappedPointValues.ty();
@@ -176,7 +179,8 @@ impl Outlining<'_> {
                         // A module's attribute too (ADR 0117, amended): a
                         // copy of the module may give it as many entries as
                         // it writes, so what reads it reads its live ones.
-                        if self.holds_live_collection(t, e, &refs[k])
+                        if limited[k]
+                            || self.holds_live_collection(t, e, &refs[k])
                             || self.rd().declares_module_attr(&self.ar, t, e)
                             || self.boxes.live_lists.is_some_and(|l| l.contains(&node))
                             // One made in each case of what the case names,
@@ -700,6 +704,74 @@ impl Outlining<'_> {
         })
     }
 
+    /// The list each of `lists` extends, of them: its `extend` names that
+    /// list itself (not a `copy`, a list of its own).
+    fn lists_extended(
+        &self,
+        lists: &[(TemplateId, ElemId, super::ListSettle)],
+        refs: &[Vec<RefId>],
+    ) -> Vec<Option<usize>> {
+        let d = self.dast;
+        let rd = self.rd();
+        let node = |&(t, e, _): &(TemplateId, ElemId, super::ListSettle)| {
+            self.outlined(t).elems[e.index()].node
+        };
+        lists
+            .iter()
+            .enumerate()
+            .map(|(k, l)| {
+                if d.copy_kind(node(l)) != Some(crate::dast::CopyKind::Extend) {
+                    return None;
+                }
+                let m = d
+                    .attr_peek(node(l), "extend")
+                    .and_then(|a| rd.single_macro(a))?;
+                let &p = refs[k]
+                    .iter()
+                    .find(|&&p| self.ar.refs[p.index()].node == m)?;
+                if self.ar.refs[p.index()].prop.is_some() {
+                    return None;
+                }
+                let target = rd.static_target(&self.ar, l.0, p)?;
+                lists.iter().position(|&(t2, e2, _)| (t2, e2) == target)
+            })
+            .collect()
+    }
+
+    /// Whether the `maxNumber` of each of `lists` follows a value
+    /// (list.max-number): its own, or that of the list it extends where it
+    /// writes none.
+    fn limits_followed(
+        &self,
+        lists: &[(TemplateId, ElemId, super::ListSettle)],
+        refs: &[Vec<RefId>],
+    ) -> Vec<bool> {
+        let written: Vec<Option<bool>> = lists
+            .iter()
+            .map(|&(t, e, _)| {
+                let el = &self.outlined(t).elems[e.index()];
+                let a = self.dast.attr_peek(el.node, "maxNumber")?;
+                Some(self.rd().limit_follows(&self.ar, t, el.name_scope, a))
+            })
+            .collect();
+        if !written.contains(&Some(true)) {
+            return vec![false; lists.len()];
+        }
+        let source = self.lists_extended(lists, refs);
+        (0..lists.len())
+            .map(|k| {
+                let mut at = Some(k);
+                for _ in 0..lists.len() {
+                    match at {
+                        Some(k) if written[k].is_none() => at = source[k],
+                        _ => break,
+                    }
+                }
+                at.and_then(|k| written[k]).unwrap_or(false)
+            })
+            .collect()
+    }
+
     /// For each of `lists`, whose references are `refs`, the `type` its
     /// added children are read with when it is an `extend` of a `<list>`
     /// with no `type` of its own: its source's literal `type`, where that
@@ -731,28 +803,7 @@ impl Outlining<'_> {
             .iter()
             .map(|l| d.attr_peek(node(l), "type").is_some())
             .collect();
-        // The list each extends: its `extend` names that list itself (not
-        // a `copy`, a list of its own).
-        let source: Vec<Option<usize>> = lists
-            .iter()
-            .enumerate()
-            .map(|(k, l)| {
-                if d.copy_kind(node(l)) != Some(crate::dast::CopyKind::Extend) {
-                    return None;
-                }
-                let m = d
-                    .attr_peek(node(l), "extend")
-                    .and_then(|a| rd.single_macro(a))?;
-                let &p = refs[k]
-                    .iter()
-                    .find(|&&p| self.ar.refs[p.index()].node == m)?;
-                if self.ar.refs[p.index()].prop.is_some() {
-                    return None;
-                }
-                let target = rd.static_target(&self.ar, l.0, p)?;
-                lists.iter().position(|&(t2, e2, _)| (t2, e2) == target)
-            })
-            .collect();
+        let source = self.lists_extended(lists, refs);
         for _ in 0..lists.len() {
             let mut changed = false;
             for k in 0..lists.len() {
@@ -1353,6 +1404,27 @@ impl Outlining<'_> {
         let values = !own.plays(Role::ItemList) && own.list_entry().is_some();
         for k in kids {
             let row = &self.outlined(t).elems[k.index()];
+            // A collect of lists likewise (LISTS-2.11).
+            if let Body::Collect { component_type } = row.body
+                && row.node != NodeId::NONE
+                && component_type.def().children.kind == crate::components::ChildrenKind::List
+                && crate::components::values::list::is_settled_list(component_type)
+            {
+                let shown = format!("`<{}>`", self.dast.str(row.node));
+                let name = match row.name {
+                    StrId::NONE => "name",
+                    name => self.dast.strings.get(name).trim(),
+                }
+                .to_string();
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    k,
+                    Error::CollectOfLists(shown, format!("${name}")),
+                );
+                continue;
+            }
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
                 continue;
             };

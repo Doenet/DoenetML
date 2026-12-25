@@ -48,3 +48,25 @@ fn a_point_goes_to_the_nearest_point_of_a_graph() {
     near(&doc, "A", 0.0, 0.0);
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+/// `<piecewiseFunction>`: `x` on [0, 1], 9 on (3, 4], none between.
+const PIECES: &str = r#"<piecewiseFunction name="f"><function domain="[0,1]">x</function><function domain="(3,4]">9</function></piecewiseFunction>"#;
+
+/// A `<piecewiseFunction>` is ridden as it is evaluated, the point held in
+/// its domain.
+#[test]
+fn a_point_rides_a_piecewise_function() {
+    let mut doc = load(&format!(
+        r#"{PIECES}<graph><shortDescription>g</shortDescription>
+             <point name="A" x="0.5" y="7"><constrainTo>$f</constrainTo></point>
+             <point name="D" x="6" y="2"><constrainTo>$f</constrainTo></point>
+             <point name="E" x="0.5" y="0.7"><attractTo>$f</attractTo></point></graph>"#
+    ))
+    .unwrap();
+    near(&doc, "A", 0.5, 0.5);
+    near(&doc, "D", 4.0, 9.0);
+    near(&doc, "E", 0.5, 0.5);
+    move_point(&mut doc, "E", 3.5, 8.9);
+    near(&doc, "E", 3.5, 9.0);
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}

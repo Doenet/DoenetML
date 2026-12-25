@@ -763,34 +763,25 @@ impl<G: Graph> Walker<'_, G> {
             let mut joint: Vec<(G::Node, Vec<G::Cell>, u32)> = Vec::new();
             // An entry-by-entry node's entries are written each on its own,
             // the first write to a value winning (INTERACTION-2.4): the most
-            // paths through one entry that writes `e`. The tick writes an
-            // entry that is `e` itself before one computed from it, so where
-            // the first entry that writes `e` is computed, another can land
-            // in its place, and the request is refused. Entries one joint
-            // node computes are written together, and are no rivals.
+            // paths through one entry that writes `e`.
             let first_wins = graph.first_wins(node);
             let writes_e = |c: G::Cell| {
                 memo.get(c.index())
                     .is_none_or(|w| w.written.as_slice().contains(&e))
             };
-            let mut first_entry: Option<(G::Cell, Option<G::Node>)> = None;
             let shape_only = graph.shape_only(node);
             let first_only = graph.first_only(node);
             for (i, (c, &k)) in graph.inputs(node).zip(&counts).enumerate() {
                 if shape_only || (first_only && i > 0) {
                     continue;
                 }
-                let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
                 if first_wins {
-                    if k > 0 && writes_e(c) {
-                        let lands = first_entry.is_none_or(|(f, joint)| {
-                            f == c || f == e || (joint.is_some() && joint == producer)
-                        });
-                        sum = sum.max(if lands { k } else { 2 });
-                        first_entry.get_or_insert((c, producer));
+                    if writes_e(c) {
+                        sum = sum.max(k);
                     }
                     continue;
                 }
+                let producer = graph.producer(c).filter(|&p| p != node && graph.joint(p));
                 match producer {
                     None => sum += k,
                     Some(p) => match joint.iter_mut().find(|(q, _, _)| *q == p) {

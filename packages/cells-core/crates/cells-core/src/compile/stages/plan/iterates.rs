@@ -7,6 +7,7 @@ use crate::compile::*;
 use crate::components::MAX_TUPLE;
 use crate::components::prop::function_iterates;
 use crate::components::{AggOp, Aggregate, Collection};
+use crate::limits::MAX_INPUT_NODES;
 
 /// The name of an iteration's item's prop at position `i`, from its
 /// table.
@@ -337,7 +338,8 @@ impl<'a> Planning<'a> {
     /// one whose formula can be computed as numbers in place: one with a
     /// domain, with no formula or a free symbol in it, of another function
     /// or an extend of one, or one that, or whose initial value, holds a
-    /// symbol or reads a math, which may. None for a plain one.
+    /// symbol or reads a math, which may, or is no decimal but what math
+    /// keeps (`1/3`, `sqrt(2)`). None for a plain one.
     fn evaluated_iterates(
         &mut self,
         t: TemplateId,
@@ -348,6 +350,8 @@ impl<'a> Planning<'a> {
     ) -> Result<Option<(usize, usize)>> {
         let d = self.rd.dast;
         let mut plain = true;
+        // Whether the initial value or the formula holds a free symbol.
+        let mut symbolic = false;
         // The function its formula is written in.
         for _ in 0..MAX_FUNCTIONS_THROUGH {
             let row = self.rd.referent_row(ft, fe);
@@ -397,7 +401,8 @@ impl<'a> Planning<'a> {
             let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
             let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
             let id = self.rd.parse_tokens(&mut self.ar, &toks, src)?;
-            plain &= self.ar.arena.is_numeric(id);
+            symbolic = !self.ar.arena.is_numeric(id);
+            plain &= !symbolic && expr::is_decimal_polynomial(&toks, &[]);
             plain &= !self.reads_a_math(t, &toks);
         } else if let Some(m) = d
             .attr_peek(el, "initialValue")
@@ -405,6 +410,7 @@ impl<'a> Planning<'a> {
         {
             let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
             plain &= !self.reads_a_math(t, &[Token::Cell(p)]);
+            symbolic = self.names_a_symbol(t, p)?;
         }
         // Its formula, a free symbol of which the iterates hold too.
         let node = self.rd.referent_row(ft, fe).node;
@@ -416,13 +422,95 @@ impl<'a> Planning<'a> {
             Some(entries) if entries.len() > 1 => entries,
             _ => vec![toks],
         };
+        // An iterate of a linear function is a linear one of the first.
+        let mut linear = true;
+        let mut sizes = Vec::with_capacity(parts.len());
         for part in &parts {
             let id = self.rd.parse_tokens(&mut self.ar, part, src)?;
             let mut syms = Vec::new();
             self.ar.arena.symbols(id, &mut syms);
-            plain &= syms.iter().all(|s| vars.iter().any(|v| v[..] == s[..]));
+            syms.retain(|s| !vars.iter().any(|v| v[..] == s[..]));
+            plain &= syms.is_empty() && expr::is_decimal_polynomial(part, &vars);
+            linear &= self.ar.arena.is_linear(id, &vars);
+            symbolic |= syms.iter().any(|s| expr::named_constant(s).is_none());
+            let mut uses = vec![0; vars.len()];
+            let size = self.ar.arena.size(id, &vars, &mut uses);
+            sizes.push((size, uses));
+        }
+        if symbolic && !linear && sizes.len() == vars.len() {
+            self.say_iterates_grow(el, &sizes);
         }
         Ok((!plain).then_some((vars.len(), parts.len())))
+    }
+
+    /// Whether reference `p`, read from template `t`, names a math
+    /// written with a free symbol.
+    fn names_a_symbol(&mut self, t: TemplateId, p: RefId) -> Result<bool> {
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Math) {
+            return Ok(false);
+        }
+        let Some((mt, me)) = self.rd.static_target(&self.ar, t, p) else {
+            return Ok(false);
+        };
+        let row = self.rd.referent_row(mt, me);
+        if row.node == NodeId::NONE {
+            return Ok(false);
+        }
+        let nodes: Vec<NodeId> = self.rd.dast.children(row.node).to_vec();
+        let (toks, src) = self.rd.math_tokens(&mut self.ar, mt, me, &nodes)?;
+        // What is no math says so where it is written.
+        let Ok(id) = self.rd.parse_tokens(&mut self.ar, &toks, src) else {
+            return Ok(false);
+        };
+        let mut syms = Vec::new();
+        self.ar.arena.symbols(id, &mut syms);
+        Ok(syms.iter().any(|s| expr::named_constant(s).is_none()))
+    }
+
+    /// An info at the `numIterates` of `<functionIterates>` node `el`, the
+    /// iterates of which hold a symbol, where the last would be too large
+    /// an expression (`MAX_INPUT_NODES`), which leaves a blank: the
+    /// function's entries have `sizes` nodes, and use each variable so
+    /// many times. Said at load, as every diagnostic is (ADR 0013), so for
+    /// a count written as a number.
+    fn say_iterates_grow(&mut self, el: NodeId, sizes: &[(usize, Vec<usize>)]) {
+        let d = self.rd.dast;
+        let count = d
+            .attr_peek(el, "numIterates")
+            .and_then(|a| self.rd.attr_text(a))
+            .and_then(|text| text.trim().parse::<f64>().ok());
+        let Some(count) = count.filter(|&n| n >= 1.0) else {
+            return;
+        };
+        // Each entry of the next iterate has the one before in place of
+        // each use of a variable.
+        let mut at = vec![1usize; sizes.len()];
+        for k in 1..=(count.min(1e6) as usize) {
+            let next: Vec<usize> = sizes
+                .iter()
+                .map(|(size, uses)| {
+                    let put_in = uses.iter().zip(&at).map(|(&n, &s)| n.saturating_mul(s));
+                    put_in.fold(*size, usize::saturating_add)
+                })
+                .collect();
+            // No longer than before: they don't grow.
+            if next == at {
+                return;
+            }
+            at = next;
+            if at.iter().any(|&s| s > MAX_INPUT_NODES) {
+                let mut said = Diagnostic::info(
+                    "cells-iterates-too-long",
+                    Some(el),
+                    format!(
+                        "the iterates hold a symbol and grow longer each time: from about iterate {k} on they are too long to compute, and show blanks"
+                    ),
+                );
+                said.attribute = Some("numIterates".into());
+                self.ar.report(said);
+                return;
+            }
+        }
     }
 
     /// `<functionIterates>` `e` of template `t`, its body `sub`, whose
