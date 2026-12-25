@@ -818,8 +818,8 @@ impl Document {
             return;
         }
         // A `<sort>` or `<shuffle>` of components (LISTS-2.5) shows them
-        // in its order (`componentOrder`, after its entries): content one
-        // after another, objects separated by commas.
+        // in its order (`componentOrder`, after its entries), separated by
+        // commas unless one is a block (LISTS-1.1, LISTS-2.1).
         if ty
             .prop_index("inOrderOfComponents")
             .and_then(value)
@@ -857,16 +857,16 @@ impl Document {
             let n = kids.len();
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);
+            let block = kids.iter().any(|&k| self.component_type(k).is_block())
+                || self
+                    .attr_through(c, "asList")
+                    .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"));
             for (i, cell) in order.iter().enumerate() {
                 let at = self.cells[cell.index()];
                 let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
                     continue;
                 };
-                let content = self
-                    .component_type(k)
-                    .typing()
-                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content);
-                if i > 0 && !content {
+                if i > 0 && !block {
                     out.push_str(", ");
                 }
                 self.push_text(k, out);

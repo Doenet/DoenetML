@@ -237,6 +237,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // any is a text, as booleans when `type` says so, as maths, ordered as
     // a sort orders them, when any is one (plain text is maths, TYPES-2.6,
     // #4535), else as numbers.
+    if attrs.r#type.is_none() {
+        super::sort::refuse_shown_values(ctx, &pieces)?;
+    }
     let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
     let mut ops = operands_of(ctx, pieces.clone(), read)?;
     let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;
@@ -668,6 +671,9 @@ pub(crate) mod list {
         // value past its count, which equals no target, as one target
         // reads them (row 175).
         let (pieces, piece_counts, piece_trailing) = super::super::sort::live_operands(ctx, pieces);
+        if attrs.r#type.is_none() {
+            super::super::sort::refuse_shown_values(ctx, &pieces)?;
+        }
         let read = pieces_of(ctx, attrs.r#type.as_deref(), &pieces, true);
         let mut ops = operands_of(ctx, pieces.clone(), read)?;
         let compared = compared_as(ty, attrs.r#type.as_deref(), read, &mut ops)?;

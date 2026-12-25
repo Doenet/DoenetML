@@ -179,7 +179,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
     let drawn = order == Order::Drawn;
     // Its operands components, objects or content, with no value (LISTS-2.5):
     // they themselves, drawn in its order.
-    if let Some(refs) = component_operands(ctx, &how.children, drawn)? {
+    if let Some(refs) = component_operands(ctx, &how, drawn)? {
         let n = refs.len();
         let mut wiring = wire_components(ctx, &how, drawn, &refs)?;
         wiring.set_planned(Planned {
@@ -206,10 +206,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &order: &Order) -> Result<ElemWiring> {
 /// `<shuffle>`'s (`drawn`) may be groups of several, each kept whole.
 fn component_operands(
     ctx: &mut PlanCtx<'_, '_>,
-    children: &[ListPiece],
+    how: &How,
     drawn: bool,
 ) -> Result<Option<Vec<RefId>>> {
-    use crate::components::types::TypeKind;
+    use crate::components::types::{StandsIn, TypeKind};
+    let children = &how.children;
     let mut written = Vec::with_capacity(children.len());
     for piece in children {
         match piece {
@@ -243,7 +244,13 @@ fn component_operands(
             refs.push(*p);
             continue;
         }
-        if !component || ctx.entry_kind(&ListEntry::Ref(*p)).is_some() {
+        // One that only shows as a value (an `<m>` as its math) is content
+        // or an object still, unless a `type` written reads it as one.
+        let shows = how.r#type.is_none()
+            && ty
+                .and_then(|ty| ty.typing())
+                .is_some_and(|t| matches!(t.stands_in, Some(StandsIn::Shows { .. })));
+        if !component || (!shows && ctx.entry_kind(&ListEntry::Ref(*p)).is_some()) {
             return Ok(None);
         }
         refs.push(*p);
@@ -536,6 +543,9 @@ pub(crate) fn wire_order(
     let (entries, counts, trailing, starts) = live_operands_of(ctx, entries, true);
     let n = entries.len();
     let written = how.r#type.is_some();
+    if !written {
+        refuse_shown_values(ctx, &entries)?;
+    }
     let pieces = pieces_of(ctx, how.r#type.as_deref(), &entries, true);
     let mut ops = operands_of(ctx, entries, pieces)?;
     let converted = how
@@ -994,7 +1004,14 @@ pub(crate) fn operands_of(
 ) -> Result<Vec<Operand>> {
     let tag = ctx.component_type().tag();
     let mut ops = Vec::with_capacity(entries.len());
-    for e in entries {
+    for mut e in entries {
+        // Content or an object that shows as a value is read as what it
+        // shows (LISTS-2.8): an `<m>`'s math.
+        if let Some((p, prop)) = shows_as_value(ctx, &e)
+            && let Some(q) = ctx.ref_prop(p, prop)
+        {
+            e = ListEntry::Ref(q);
+        }
         let kind = match &e {
             ListEntry::Text(..) => match pieces {
                 Pieces::Number => ValueKind::Number,
@@ -1042,6 +1059,45 @@ pub(crate) fn operands_of(
         });
     }
     Ok(ops)
+}
+
+/// The component `e` names whole and the prop it shows by, where that is
+/// content or an object that only shows as a value (an `<m>`, a `<line>`).
+fn shows_as_value(ctx: &mut PlanCtx<'_, '_>, e: &ListEntry) -> Option<(RefId, &'static str)> {
+    use crate::components::types::StandsIn;
+    let ListEntry::Ref(p) = *e else { return None };
+    match ctx.reference_type(p).ok()??.typing()?.stands_in? {
+        StandsIn::Shows { prop, .. } => Some((p, prop)),
+        _ => None,
+    }
+}
+
+/// Refuses content or an object that only shows as a value among the
+/// `entries` of an operator with no `type` written (LISTS-2.5): beside a
+/// value it is of another type, and by itself has nothing to compare.
+pub(crate) fn refuse_shown_values(ctx: &mut PlanCtx<'_, '_>, entries: &[ListEntry]) -> Result<()> {
+    let (mut shown, mut value) = (None, None);
+    for e in entries {
+        let shows = shows_as_value(ctx, e).is_some();
+        let tag = match e {
+            ListEntry::Ref(p) => ctx.reference_type(*p)?.map_or("component", |t| t.tag()),
+            _ => "text",
+        };
+        let of = if shows { &mut shown } else { &mut value };
+        of.get_or_insert(tag);
+    }
+    let Some(item) = shown else { return Ok(()) };
+    let tag = ctx.component_type().tag();
+    Err(match value {
+        Some(value) => Error::ListKindsMix {
+            tag: tag.into(),
+            kinds: format!("<{item}>, <{value}>"),
+            args: Box::default(),
+        },
+        None => Error::Unsupported(format!(
+            "a <{tag}> of <{item}>s, which are no values: write each in a `<math>`"
+        )),
+    })
 }
 
 /// The cell a point operand `p` (coordinates `xy`) is compared by: its
