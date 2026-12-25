@@ -156,7 +156,7 @@ fn an_input_held_however_takes_nothing_entered() {
                 if let Some(d) = doc
                     .diagnostics()
                     .iter()
-                    .find(|d| ["cells-unsupported", "cells-banned"].contains(&&*d.code))
+                    .find(|d| ["cells-unsupported", "cells-banned"].contains(&d.code))
                 {
                     eprintln!("REFUSED {src}: {}", d.message);
                     break;
