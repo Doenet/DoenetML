@@ -60,6 +60,7 @@ const AWAITING_ARGS = [
     "cells-cobweb-measures",
     "cells-cobweb-point",
     "cells-cobweb-too-many",
+    "cells-collect-gathers-nothing",
     "cells-coprime-one",
     "cells-display-mode",
     "cells-dropped-coordinate",
