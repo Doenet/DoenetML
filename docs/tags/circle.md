@@ -93,12 +93,13 @@ expect:
         - { level: error, marks: '<circle center="&lt;1,2&gt;"/>', code: doenet-e0098 }
 expectedFailures:
     cells:
-        ref: "#4402"
-        reason: "no diagnostic for the first, and a warning for the second"
+        ref: "#4797"
+        reason: "the errors are at the attribute, as LISTS-1.7 puts them, not at the circle"
         fails:
             - 'after the load: no error at "<circle center=\"1,2\"/>"'
             - 'after the load: no error at "<circle center=\"&lt;1,2&gt;\"/>"'
-            - 'after the load: unexpected warning doenet-w0033 at "<circle center=\"&lt;1,2&gt;\"/>"'
+            - 'after the load: unexpected error doenet-e0098 at "center=\"1,2\""'
+            - 'after the load: unexpected error doenet-e0098 at "center=\"&lt;1,2&gt;\""'
 ```
 
 ### circle.through: points written as `through` the circle passes through

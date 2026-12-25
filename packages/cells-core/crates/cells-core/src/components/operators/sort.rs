@@ -556,6 +556,9 @@ pub(crate) fn wire_order(
         (_, Mode::Number) => ElemWiring::with_entries(ty, n, EntryKind::Number),
         _ => ElemWiring::with_list(ty, n),
     };
+    if let Some(name) = &by_prop {
+        prop_names_nothing(ctx, &ops, name);
+    }
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
         // An order of texts and maths is told what each of its inputs is, of
@@ -1056,6 +1059,56 @@ fn prop_key(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, e: &ListEntry, n
         Some(q) if ctx.ref_cells(q) == Some(1) => wiring.hidden(Source::reference(q)),
         _ => wiring.hidden(Source::constant(NO_VALUE)),
     }
+}
+
+/// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
+/// no operand has a prop so called: they keep the order written. An operand
+/// that is an entry has the props of its kind's component; one whose
+/// component isn't known is taken to have it.
+fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
+    let mut first = None;
+    for o in ops {
+        let elem = match o.entry {
+            ListEntry::Ref(p) => ctx.ref_of_elem(p),
+            _ => None,
+        };
+        let ty = match (elem, o.kind) {
+            (Some(q), _) => ctx.ref_elem_type(q),
+            (None, ValueKind::Number) => Some(ComponentType::Number),
+            (None, ValueKind::Math) => Some(ComponentType::Math),
+            (None, ValueKind::Text) => Some(ComponentType::Text),
+            (None, ValueKind::Boolean) => Some(ComponentType::Boolean),
+            (None, ValueKind::Point) => Some(ComponentType::Point),
+            (None, _) => None,
+        };
+        let has = match (elem, ty) {
+            (_, None) => true,
+            (Some(q), _) => ctx.ref_prop(q, name).is_some(),
+            (None, Some(ty)) => ty
+                .prop_defs()
+                .iter()
+                .any(|d| d.name.eq_ignore_ascii_case(name)),
+        };
+        if has {
+            return;
+        }
+        first = first.or(ty);
+    }
+    let Some(item) = first else { return };
+    let (component, item) = (ctx.component_type().tag(), item.tag());
+    ctx.unusable_parameters(
+        "doenet-w0198",
+        Some("sortByProp"),
+        &format!(
+            "`sortByProp=\"{name}\"` names no property of a `<{item}>`, so the `<{component}>` can't compare its items by it."
+        ),
+        &[
+            ("component", component.to_string()),
+            ("property", name.to_string()),
+            ("item", item.to_string()),
+            ("hasSuggestion", "false".to_string()),
+        ],
+    );
 }
 
 /// A port per operand, holding the kind `mode` reads: a piece of text a

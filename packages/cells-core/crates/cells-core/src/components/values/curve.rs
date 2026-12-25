@@ -284,6 +284,17 @@ pub(crate) fn written_variables(
     ctx: &mut PlanCtx<'_, '_>,
     attrs: &Attrs,
 ) -> Result<Vec<Option<Variable>>> {
+    // Written with nothing in it: an error at it, and the default variable.
+    if attrs.variables.is_empty()
+        && ctx
+            .written_attr_text("variables")
+            .is_some_and(|text| text.trim().is_empty())
+    {
+        ctx.error_not_boxing(&Error::BadVariable {
+            attr: "variables".to_string(),
+            text: String::new(),
+        });
+    }
     let (name, pieces) = if attrs.variables.is_empty() {
         ("variable", attrs.variable.clone())
     } else {
