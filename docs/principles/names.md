@@ -2094,8 +2094,8 @@ expectedFailures:
             - 'after the load: no error at "$xmin"'
             - 'after the load: unexpected error doenet-e0055 at "<moduleAttributes><number'
     cells:
-        ref: "#4463"
-        reason: "the module attribute is blank, not its own value"
+        ref: "#4797"
+        reason: "an error box follows the module, as DIAGNOSTICS-1.2 says of an attribute in error"
         fails:
             - "after the load: shows"
 ```

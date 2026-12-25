@@ -226,58 +226,76 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
     d.emptied()
         .iter()
         .filter(|(n, _)| !shown.contains(n))
-        .map(|&(n, a)| {
-            let name = d.attr_name(a).to_string();
-            let mut w = Diagnostic::warning(
-                "doenet-e0072",
-                Some(n),
-                if d.attr_is_blank(a) {
-                    format!("the `{name}` attribute is empty, so it is read as not written")
-                } else {
-                    format!(
-                        "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
-                    )
-                },
-            );
-            w.args.insert("attribute", name.clone().into());
-            w.attribute = Some(name);
-            w
-        })
+        .map(|&(n, a)| empty_value(d, n, a))
         .collect()
+}
+
+/// The warning at attribute `a` of `n`, empty and read as not written.
+fn empty_value(d: &Dast, n: NodeId, a: crate::dast::AttrId) -> Diagnostic {
+    let name = d.attr_name(a).to_string();
+    let mut w = Diagnostic::warning(
+        "doenet-e0072",
+        Some(n),
+        if d.attr_is_blank(a) {
+            format!("the `{name}` attribute is empty, so it is read as not written")
+        } else {
+            format!(
+                "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+            )
+        },
+    );
+    w.args.insert("attribute", name.clone().into());
+    w.attribute = Some(name);
+    w
+}
+
+/// What says that attribute `a` of `n`, whose value isn't one of its own
+/// as `why` says, is read as not written.
+pub(crate) fn rejected_value(
+    d: &Dast,
+    n: NodeId,
+    a: crate::dast::AttrId,
+    why: crate::dast::Rejected,
+) -> Diagnostic {
+    use crate::dast::Rejected;
+    use crate::error::Error;
+    let attr = d.attr_name(a).to_string();
+    let text = attr_text(d, a).trim().to_string();
+    let error = match why {
+        Rejected::Blank => return empty_value(d, n, a),
+        Rejected::Number => Error::BadNumber { attr, text },
+        Rejected::Negative => Error::BadParameter {
+            attr,
+            text,
+            wanted: crate::error::Wanted::NotNegative,
+        },
+        Rejected::Letters => Error::BadParameter {
+            attr,
+            text,
+            wanted: crate::error::Wanted::Letters,
+        },
+        Rejected::Type => Error::BadKeyword {
+            attr,
+            text,
+            allowed: crate::components::values::sequence_parameters::TYPES.into(),
+        },
+        Rejected::Boolean => Error::BadKeyword {
+            attr,
+            text,
+            allowed: "true, false".into(),
+        },
+    };
+    Diagnostic::error(Some(n), &error)
 }
 
 /// An error at each attribute whose written value isn't one of its own,
 /// read as not written, as loading took it out ([`Dast::rejected`],
 /// DIAGNOSTICS-2.8, #3798).
 fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
-    use crate::dast::Rejected;
-    use crate::error::Error;
     d.rejected()
         .iter()
         .filter(|(n, ..)| !shown.contains(n))
-        .map(|&(n, a, why)| {
-            let attr = d.attr_name(a).to_string();
-            let text = attr_text(d, a).trim().to_string();
-            let error = match why {
-                Rejected::Blank | Rejected::Number => Error::BadNumber { attr, text },
-                Rejected::Negative => Error::BadParameter {
-                    attr,
-                    text,
-                    wanted: crate::error::Wanted::NotNegative,
-                },
-                Rejected::Letters => Error::BadParameter {
-                    attr,
-                    text,
-                    wanted: crate::error::Wanted::Letters,
-                },
-                Rejected::Type => Error::BadKeyword {
-                    attr,
-                    text,
-                    allowed: crate::components::values::sequence_parameters::TYPES.into(),
-                },
-            };
-            Diagnostic::error(Some(n), &error)
-        })
+        .map(|&(n, a, why)| rejected_value(d, n, a, why))
         .collect()
 }
 

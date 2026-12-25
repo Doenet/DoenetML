@@ -78,6 +78,8 @@ pub(crate) enum Rejected {
     Letters,
     /// No type of a sequence.
     Type,
+    /// No boolean, where it takes one.
+    Boolean,
 }
 
 /// What an element is made from its referent as (ADR 0056).
