@@ -253,8 +253,9 @@ impl Seal<'_> {
         };
         // An extend of a choice itself, not of its one component (no
         // interface step), is refused when it is outlined again (ADR 0076
-        // §5): its props alias the choice's by position and are not
-        // checked.
+        // §5), and one of a component of another type when it is stamped
+        // (doenet-e0065): its props alias the other's by position and are
+        // not checked.
         #[cfg(debug_assertions)]
         let refused = |t: TemplateId, e: ElemId| -> bool {
             let Some(p) = self.templates[t.index()].elems[e.index()].extend else {
@@ -274,13 +275,11 @@ impl Seal<'_> {
                     None => return false,
                 }
             }
-            matches!(
-                self.templates[rt.index()]
-                    .elems
-                    .get(x.index())
-                    .map(|el| &el.body),
-                Some(Body::Choice(_))
-            )
+            let own = self.templates[t.index()].elems[e.index()].component_type;
+            self.templates[rt.index()]
+                .elems
+                .get(x.index())
+                .is_some_and(|el| matches!(el.body, Body::Choice(_)) || el.component_type != own)
         };
         // A reference to an element boxed after it was planned (a cell
         // with a reference in a layout attribute, ADR 0089) reads the
