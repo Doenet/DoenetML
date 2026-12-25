@@ -7,15 +7,21 @@
 use std::collections::HashMap;
 
 use cells_core::api::FlatDastElement;
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use serde_json::{Value, json};
 
 /// Prop `prop` of each element a viewer is sent that has it, by its id.
 fn sent(source: &str, prop: &str) -> Vec<Value> {
-    let doc = load(source).unwrap();
-    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
-    let root = view.flat_dast(&doc);
+    let pruned = sent_by(&load(source).unwrap(), prop);
+    let whole = sent_by(&load_unpruned(source).unwrap(), prop);
+    assert_eq!(pruned, whole, "{prop} of {source}");
+    pruned
+}
+
+fn sent_by(doc: &cells_core::Document, prop: &str) -> Vec<Value> {
+    let mut view = View::new(doc, DisplayFlags::default(), HashMap::new());
+    let root = view.flat_dast(doc);
     let mut found: Vec<(u32, Value)> = root
         .elements
         .iter()
@@ -120,5 +126,23 @@ fn an_extended_input_has_its_description() {
     assert_eq!(
         described(r#"<mathInput extend="$m"><shortDescription>E</shortDescription></mathInput>"#),
         ["D", "E"]
+    );
+}
+
+/// An answer's short description names the input it makes, and an extend's
+/// or a copy's own comes before the source's (COPIES-1.11).
+#[test]
+fn a_copy_of_an_answer_is_named_by_its_own_short_description() {
+    let d = |t: &str| format!("<shortDescription>{t}</shortDescription>");
+    let source = format!(
+        r#"<answer name="a">{}x</answer><answer extend="$a">{}</answer>
+           <answer copy="$a">{}</answer><answer extend="$a"/>"#,
+        d("A"),
+        d("B"),
+        d("C"),
+    );
+    assert_eq!(
+        sent(&source, "shortDescription"),
+        ["A", "A", "B", "B", "C", "C", "A", "A"].map(|t| json!(t))
     );
 }

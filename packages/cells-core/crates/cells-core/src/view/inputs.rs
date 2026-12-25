@@ -1013,9 +1013,24 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
     crate::program::text_ops::name_as_label(&name)
 }
 
+/// What names input `c` for a screen reader: its own short description,
+/// or its answer's, else that of the input it extends (REFERENCES-1.5).
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let own = own_short_description(r, c);
+    let doc = r.doc;
+    match doc.components.referent(c) {
+        Some(referent)
+            if own.is_empty() && doc.component_type(referent) == doc.component_type(c) =>
+        {
+            input_short_description(r, referent)
+        }
+        _ => own,
+    }
+}
+
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.
@@ -1024,15 +1039,6 @@ fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     if let Some(own) = doc.attr_text(c, "shortDescription") {
         return own;
-    }
-    // An input extending another is described as it is (REFERENCES-1.5).
-    if let Some(referent) = doc.components.referent(c)
-        && doc.component_type(referent) == doc.component_type(c)
-    {
-        let theirs = input_short_description(r, referent);
-        if !theirs.is_empty() {
-            return theirs;
-        }
     }
     // A fraction input's box is described by the part it is, "numerator"
     // or "denominator", as the current core's `_fractionInputComponent`.
