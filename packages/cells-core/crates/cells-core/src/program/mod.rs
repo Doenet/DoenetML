@@ -1863,12 +1863,24 @@ fn run_text(
             let n = n as usize;
             let mut order: Vec<usize> = (0..n).collect();
             let t = texts.as_deref();
+            // A blank goes after every value (LISTS-2.12).
+            let blank: Vec<bool> = (0..n)
+                .map(|i| {
+                    is_missing(v(i))
+                        || kinds.at(i) == KIND_MATH
+                            && handle(v(i)).is_none_or(|h| engine.is_blank(h))
+                })
+                .collect();
             if (0..n).any(|i| kinds.at(i) == KIND_TEXT) {
                 // A text among them: every one by its text.
                 let words: Vec<String> = (0..n)
                     .map(|i| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     .collect();
-                order.sort_by(|&a, &b| words[a].cmp(&words[b]));
+                order.sort_by(|&a, &b| {
+                    blank[a]
+                        .cmp(&blank[b])
+                        .then_with(|| words[a].cmp(&words[b]))
+                });
             } else {
                 // Numbers and maths (LISTS-2.5): those with a numerical
                 // value first, by value, a NaN number after them; those
@@ -1889,7 +1901,7 @@ fn run_text(
                             .then(|| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     })
                     .collect();
-                order.sort_by(|&a, &b| match (value[a], value[b]) {
+                let compare = |a: usize, b: usize| match (value[a], value[b]) {
                     (Some(a), Some(b)) => a
                         .is_nan()
                         .cmp(&b.is_nan())
@@ -1897,7 +1909,8 @@ fn run_text(
                     (Some(_), None) => std::cmp::Ordering::Less,
                     (None, Some(_)) => std::cmp::Ordering::Greater,
                     (None, None) => words[a].cmp(&words[b]),
-                });
+                };
+                order.sort_by(|&a, &b| blank[a].cmp(&blank[b]).then_with(|| compare(a, b)));
             }
             for (o, k) in out.iter_mut().zip(order) {
                 *o = (k + 1) as f64;

@@ -121,7 +121,8 @@ pub enum SymKind {
     /// text (a number as JavaScript writes it, an expression as the
     /// engine prints it); else those with a numerical value first, by
     /// value, a NaN number after them, then the expressions with none, by
-    /// their text. Equal inputs keep their order. `kinds` as for `Join`.
+    /// their text. A blank comes after every value. Equal inputs keep
+    /// their order. `kinds` as for `Join`.
     Order {
         /// How many inputs, and outputs.
         n: u8,
