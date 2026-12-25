@@ -382,6 +382,19 @@ scalar_ops! {
         exact |d| (b != 0.0 && b.is_finite()).then_some((A, d / b)),
         range: a.times(b),
     }
+    /// `a * b` where both inputs lead to state: as [`Op::AddBoth`]
+    /// (INTERACTION-2.2, #3608).
+    MulBoth(a, b) {
+        eval: a * b,
+        drops,
+        range: a.times(b),
+    }
+    /// `a / b` where both inputs lead to state: as [`Op::AddBoth`].
+    DivBoth(a, b) {
+        eval: a / b,
+        drops,
+        range: a.over(b),
+    }
     /// `a / b`.
     Div(a, b) {
         eval: a / b,

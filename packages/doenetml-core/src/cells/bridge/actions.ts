@@ -1371,7 +1371,7 @@ export function withValueChanged(
 /** The place written (from 1) of what a matching shows at `slot` (from 1),
  * by `order`, its place written for each place shown; none for a slot out
  * of range or an order not known. */
-function writtenPlace(
+export function writtenPlace(
     order: number[] | null,
     slot: unknown,
 ): number | undefined {

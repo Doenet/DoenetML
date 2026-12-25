@@ -9,7 +9,7 @@ import type { DastRoot } from "@doenet/parser";
 import type { CellsBridge } from "./bridge";
 import { dastNodes } from "./diagnostics";
 import { readProperty } from "./properties";
-import { matchingOrders } from "./actions";
+import { matchingOrders, writtenPlace } from "./actions";
 import { SCORED_BLOCKS } from "./bridge";
 
 /** `SCORED_BLOCKS` as the source writes them, in lower case. */
@@ -80,6 +80,92 @@ export function interactedEvent(action: {
         verb: "interacted",
         object: { componentIdx: action.componentIdx, componentType: "point" },
         result: z === undefined ? { x, y } : { x, y, z },
+    };
+}
+
+/** A matching's matches, each premise's responses in the order written
+ * (a card sort's: each card's pile, none for the pool), as the current
+ * core records them; none for any other component. */
+export function matchesOf(
+    bridge: CellsBridge,
+    action: { componentIdx: number },
+): number[][] | undefined {
+    const t = bridge.table;
+    t.sync();
+    // A card sort's renderer names its actions as a matching's.
+    const type = t.componentType(action.componentIdx);
+    if (type !== "matching" && type !== "cardSort") {
+        return undefined;
+    }
+    const cells = Array.from(
+        bridge.core.prop_cells(action.componentIdx, "matchState"),
+    );
+    return cells.map((cell) => {
+        const v = Number(t.value(cell));
+        if (!Number.isInteger(v) || v <= 0) return [];
+        if (type === "cardSort") return [v];
+        // A premise's responses, a mask: bit `r - 1` for response `r`.
+        const responses: number[] = [];
+        for (let r = 1, m = v; m > 0; r++, m = Math.floor(m / 2)) {
+            if (m % 2 === 1) responses.push(r);
+        }
+        return responses;
+    });
+}
+
+/** The `interacted` event the current core records for a match changed
+ * (`Matching.js`, `CardSort.js`): what the move names, in the places
+ * written, and every premise's matches after it. None for a move that
+ * changed nothing. */
+export function matchEvent(
+    bridge: CellsBridge,
+    action: {
+        component: string;
+        actionName: string;
+        componentIdx: number;
+        args?: Record<string, any>;
+    },
+    before: number[][] | undefined,
+): EventBody | null {
+    const matches = matchesOf(bridge, action);
+    if (!before || !matches) return null;
+    if (JSON.stringify(before) === JSON.stringify(matches)) return null;
+    const args = action.args ?? {};
+    const { premises, responses } = matchingOrders(
+        bridge.table,
+        action.componentIdx,
+    );
+    const card = writtenPlace(premises, args.premiseSlot);
+    const pileOf = (k: number | undefined) =>
+        k === undefined ? undefined : (matches[k - 1]?.[0] ?? 0);
+    const matched = args.matched !== false;
+    const type = bridge.table.componentType(action.componentIdx);
+    let result: Record<string, unknown>;
+    if (action.actionName === "clearMatches") {
+        result = { cleared: true };
+    } else if (type === "cardSort") {
+        result =
+            action.actionName === "setMatchWith"
+                ? {
+                      card,
+                      ontoCard: writtenPlace(premises, args.ontoPremiseSlot),
+                      pile: pileOf(card),
+                  }
+                : { card, pile: pileOf(card), matched };
+    } else {
+        result = {
+            premise: card,
+            response: writtenPlace(responses, args.responseSlot),
+            matched,
+        };
+    }
+    return {
+        verb: "interacted",
+        object: {
+            componentIdx: action.componentIdx,
+            componentType: type,
+        },
+        result: { ...result, matches },
     };
 }
 

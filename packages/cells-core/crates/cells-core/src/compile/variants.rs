@@ -1076,7 +1076,10 @@ impl<'a> Analysis<'a> {
         let el = self.elem(t, e);
         // The choice input an answer makes of its `<choice>`s shuffles as
         // the answer's attributes say (ADR 0088).
-        let n = if el.node == NodeId::NONE && el.component_type.plays(Role::ImplicitChoiceInput) {
+        let n = if el.node == NodeId::NONE
+            && el.name_scope != ElemId::NONE
+            && el.component_type.plays(Role::ImplicitChoiceInput)
+        {
             self.elem(t, el.name_scope).node
         } else {
             el.node

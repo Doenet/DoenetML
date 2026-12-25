@@ -1212,9 +1212,13 @@ impl<'a> SourceReader<'a> {
                     _ => break,
                 }
             }
+            let body = last.and_then(|x| match self.outlined(at).elems[x.index()].body {
+                Body::Repeat { template } => Some(template),
+                Body::Choice(cid) => self.choice(cid).branches.first().copied(),
+                _ => None,
+            });
             if iterations.is_empty()
-                && let Some(x) = last
-                && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                && let Some(template) = body
                 && let Some(&source) = settled.bodies_from_iterations.get(&template)
                 && ar.refs[source.index()].hops >= entered
             {
@@ -6302,6 +6306,22 @@ impl<'a> SourceReader<'a> {
                         // cell.
                         if ip.is_dynamic() {
                             return Err(Error::DynamicIndex(display.to_string()));
+                        }
+                        // Named in a pick, one that picks one stands for the
+                        // component it shows, which has no picks to index.
+                        if after_iface && self.choice(cid).num_to_select == Some(1) {
+                            let ty = self.branches_type(&self.choice(cid).branches);
+                            if ty.is_some_and(|ty| {
+                                matches!(
+                                    crate::components::PropType::Is(ty).value_kind(),
+                                    Some(ValueKind::Text | ValueKind::Number | ValueKind::Boolean)
+                                )
+                            }) {
+                                return Err(Error::NotIndexable(display.to_string()));
+                            }
+                            return Err(Error::Unsupported(format!(
+                                "'${display}' is an index into the one pick of a <select> in an option: name what its options hold, and index that"
+                            )));
                         }
                         // A select of one pick is what it shows, so a name
                         // after an index into it reads into the pick

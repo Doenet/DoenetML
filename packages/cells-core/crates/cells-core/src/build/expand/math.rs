@@ -975,13 +975,11 @@ impl<'c> Builder<'c> {
         s
     }
 
-    /// `op_slot` for an operator lowered from the author's math: a binary
-    /// one is recorded for orientation.
+    /// `op_slot` for an operator lowered from the author's math,
+    /// recorded for orientation.
     fn math_op(&mut self, spec: OpSpec, inputs: &[SlotId], scope: ScopeId) -> SlotId {
         let slot = self.op_slot(spec, inputs, scope);
-        if inputs.len() == 2 {
-            self.author_ops.push(slot);
-        }
+        self.author_ops.push(slot);
         slot
     }
 }
