@@ -2312,17 +2312,6 @@ doenetML: <boolean name="b">true</boolean><conditionalContent name="cc"><case co
 variants: [1, 2]
 expect:
   shows: "true «a», «b» «a», «b» «a», «b»"
-expectedFailures:
-  cells:
-    ref: "#3840"
-    reason: "a <select> in a branch is not followed as the list it shows: refused (cells-unsupported) at each reference that reads it whole"
-    fails:
-      - 'after the load (variant 1): shows'
-      - 'after the load (variant 2): shows'
-      - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$cc.x</list>"'
-      - 'after the load (variant 1): unexpected error cells-unsupported at "<list extend=\"$cc.x\"/>"'
-      - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$cc.x</list>"'
-      - 'after the load (variant 2): unexpected error cells-unsupported at "<list extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -2810,19 +2799,6 @@ steps:
           shows: "[true] 1, 2 1, 2 1, 2 | 1, 2, \\frac{5}{4} ⟦e0071⟧"
           diagnostics:
               - { level: error, marks: <repeat extend="$cc.x"/>, code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a repeat in one case and a select in the other are not followed as one list: refused (cells-unsupported) at each reference that reads them whole"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (setBoolean): shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list>$cc.x</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list>$cc.x 5/4</list>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list>$cc.x</list>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list>$cc.x 5/4</list>"'
 ```
 
 ```yaml case
@@ -3600,17 +3576,6 @@ steps:
           shows: "[true] 1, 2 1, 2 2 1, 2 2 ⟦e0071⟧"
           diagnostics:
               - { level: error, marks: <repeat name="r" extend="$cc.x"/>, code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3894"
-        reason: "a <repeat> and a <select> of one name are not followed as one list: refused (cells-unsupported) at each reference that reads them whole or by index"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (reload): shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case

@@ -32,6 +32,25 @@ enum WrittenEntry {
     TextOf(ElemId),
 }
 
+/// The item of a list of components an index reads, where a repeat or a
+/// select among what is written in the list makes several of them.
+enum ItemMade {
+    /// None there makes several: each is one item.
+    NoneMade,
+    /// The one written at this place, 1 the first.
+    Written(i64),
+    /// An iteration of the repeat, of this template, by an index into it.
+    Iteration(ElemId, TemplateId, IndexPlan),
+    /// A pick of the select, by an index into it.
+    Pick(ElemId, ChoiceId, IndexPlan),
+    /// An item of the collect, by an index into it.
+    Gathered(ElemId, IndexPlan),
+    /// Past the items, as many as this.
+    PastAll(i64),
+    /// After a repeat whose count only the run knows.
+    NotCounted,
+}
+
 /// What [`SourceReader::spatial_read`] finds a reference to read.
 #[derive(Clone)]
 struct SpatialRead {
@@ -5737,8 +5756,49 @@ impl<'a> SourceReader<'a> {
                 // at that place, a list of components in it flattened
                 // (LISTS-2.5); a literal index only.
                 if prop.is_none() && ek.plays(Role::ItemList) {
-                    let index = self.plan_index(ar, t, scope, expr, display)?;
+                    let mut index = self.plan_index(ar, t, scope, expr, display)?;
                     let items = self.list_items(cur_t, e);
+                    // An item a repeat or a select among them makes: its
+                    // iteration or its pick (LISTS-2.5).
+                    match self.item_made_by(cur_t, &items, &index) {
+                        ItemMade::Iteration(x, template, ip) => {
+                            steps.push(Step::Elem(x));
+                            steps.push(Step::Iter(ip));
+                            cur_t = template;
+                            at = At::Iteration;
+                            continue;
+                        }
+                        ItemMade::Pick(x, cid, ip) => {
+                            steps.push(Step::Elem(x));
+                            steps.push(Step::Item(Collection::Picks, ip));
+                            at = At::SelectPick(cid);
+                            continue;
+                        }
+                        ItemMade::Gathered(x, ip) => {
+                            steps.push(Step::Elem(x));
+                            steps.push(Step::Item(Collection::Gathered, ip));
+                            at = At::Elem(x);
+                            continue;
+                        }
+                        ItemMade::PastAll(n) => {
+                            let k = index.constant_value().unwrap_or_default();
+                            return Err(Error::NoEntry {
+                                display: display.to_string(),
+                                entry: k,
+                                referent: self.elem_label(cur_t, e),
+                                has: format!("has {n} items"),
+                            });
+                        }
+                        ItemMade::NotCounted => {
+                            return Err(Error::Unsupported(format!(
+                                "'${display}': an index into a <list> past a repeat whose count only the run knows"
+                            )));
+                        }
+                        ItemMade::Written(k) => {
+                            index = IndexPlan::constant(k);
+                        }
+                        ItemMade::NoneMade => {}
+                    }
                     // An index only the run decides: one of its children,
                     // as the build counts them, where they are its items.
                     let Some(k) = index.constant_value() else {
@@ -6129,6 +6189,21 @@ impl<'a> SourceReader<'a> {
             }
             None => (hops, steps, prop),
         };
+        // A list reading whole a collection every case names reads the list
+        // made of it in each (#3840).
+        let mut steps = steps;
+        if prop.is_none()
+            && entries.is_empty()
+            && !self.settled.case_lists.is_empty()
+            && let Some(Step::Iface(cid, path)) = steps.last_mut()
+            && let Some(&id) = self.settled.case_lists.get(&(*cid, path.clone()))
+            && self
+                .dast
+                .case_lists()
+                .is_some_and(|made| made.reads.contains(&m))
+        {
+            *path = Box::new([id]);
+        }
         let _p = crate::trace::tally("push");
         let plan = RefPlan {
             then: None,
@@ -6315,7 +6390,7 @@ impl<'a> SourceReader<'a> {
         if let Some(k) = parse_index(chars()) {
             return Ok(IndexPlan::constant(k));
         }
-        if let Some(k) = rounded_index(&chars().collect::<String>()) {
+        if let Some(k) = whole_index(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(k));
         }
         if names_nothing(&chars().collect::<String>()) {
@@ -6400,7 +6475,7 @@ impl<'a> SourceReader<'a> {
                         neg = before == Some('-');
                         continue;
                     }
-                    match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
+                    match parse_index(text.chars()).or_else(|| whole_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
                         // A number that is not finite: the whole index
                         // names nothing, whatever else it adds.
@@ -6503,8 +6578,8 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 
 /// Whether index `nodes` are an expression the build reads as a number
 /// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
-/// function call or an operator other than `+` and `-`, or a reference to
-/// an entry, or two values side by side; a bare letter
+/// function call, an operator other than `+` and `-` or, beside a
+/// reference, a decimal point, or a reference to an entry, or two values side by side; a bare letter
 /// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
@@ -6518,6 +6593,8 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // A part of a whole beside a reference (`$i+0.5`).
+        || text.contains('.') && nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
         // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
         || nodes
             .iter()
@@ -6553,12 +6630,12 @@ pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
 }
 
-/// Index text that is a finite number that is no integer (`2.5`), rounded
-/// to one (NAMES-1.3, decided over ADR 0041 §3 on #2880).
-pub(super) fn rounded_index(text: &str) -> Option<i64> {
-    let v = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
-    let r = v.round();
-    (r.abs() < i64::MAX as f64).then_some(r as i64)
+/// Index text that is a whole number written another way (`2.0`, `1e1`).
+/// One written that is no whole number (`2.5`) names nothing: only a
+/// computed index is rounded (NAMES-1.3, DIAGNOSTICS-2.7, #2880, #3078).
+pub(super) fn whole_index(text: &str) -> Option<i64> {
+    let v = text.trim().parse::<f64>().ok()?;
+    (v.fract() == 0.0 && v.abs() < i64::MAX as f64).then_some(v as i64)
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
@@ -7391,6 +7468,62 @@ impl<'a> SourceReader<'a> {
         // A branch carries the name, so the name table has it. Which
         // names references use is sealing's to gather (ADR 0031).
         Ok((Step::Iface(cid, Box::new([id])), tpl, elem))
+    }
+
+    /// Which of `items`, a list of components' in template `t`, index
+    /// `index` reads, where a repeat or a select among them makes several
+    /// (LISTS-2.5).
+    fn item_made_by(&self, t: TemplateId, items: &[Child], index: &IndexPlan) -> ItemMade {
+        let body = |c: &Child| match c {
+            Child::Elem(x) => Some((*x, &self.outlined(t).elems[x.index()].body)),
+            _ => None,
+        };
+        let several = |c: &Child| match body(c) {
+            Some((_, Body::Repeat { .. } | Body::Collect { .. })) => true,
+            Some((_, Body::Choice(cid))) => {
+                let def = self.choice(*cid);
+                !def.reactive && def.num_to_select != Some(1)
+            }
+            _ => false,
+        };
+        if !items.iter().any(several) {
+            return ItemMade::NoneMade;
+        }
+        let Some(mut k) = index.constant_value() else {
+            // Which it is is told of a repeat alone.
+            return match items {
+                [c] if let Some((x, Body::Repeat { template })) = body(c) => {
+                    ItemMade::Iteration(x, *template, index.clone())
+                }
+                [c] if let Some((x, Body::Collect { .. })) = body(c) => {
+                    ItemMade::Gathered(x, index.clone())
+                }
+                _ => ItemMade::NotCounted,
+            };
+        };
+        let asked = k;
+        for (i, c) in items.iter().enumerate() {
+            let made = match body(c) {
+                _ if !several(c) => Some(1),
+                Some((x, Body::Repeat { .. })) => self.written_iterations(t, x),
+                Some((_, Body::Choice(cid))) => self.choice(*cid).num_to_select.map(i64::from),
+                _ => None,
+            };
+            if made.is_none_or(|n| k <= n) || k < 1 {
+                let ip = IndexPlan::constant(k);
+                return match body(c) {
+                    _ if !several(c) => ItemMade::Written(i as i64 + 1),
+                    // Past a count only the run knows, another may hold it.
+                    _ if made.is_none() && i + 1 < items.len() => ItemMade::NotCounted,
+                    Some((x, Body::Repeat { template })) => ItemMade::Iteration(x, *template, ip),
+                    Some((x, Body::Collect { .. })) => ItemMade::Gathered(x, ip),
+                    Some((x, Body::Choice(cid))) => ItemMade::Pick(x, *cid, ip),
+                    _ => ItemMade::NotCounted,
+                };
+            }
+            k -= made.unwrap_or_default();
+        }
+        ItemMade::PastAll(asked - k)
     }
 
     /// The components written in value list `e` of template `t` before any

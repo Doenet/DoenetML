@@ -911,8 +911,10 @@ impl<'a> Planning<'a> {
             return false;
         };
         ty.def().attributes.iter().enumerate().any(|(i, d)| {
-            matches!(d.kind, crate::components::AttrKind::Literal { .. })
-                && mine.literal_at(i) != theirs.literal_at(i)
+            matches!(
+                d.kind,
+                crate::components::AttrKind::Literal { .. } | crate::components::AttrKind::Limit
+            ) && mine.literal_at(i) != theirs.literal_at(i)
         })
     }
 

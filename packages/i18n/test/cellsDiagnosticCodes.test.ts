@@ -79,6 +79,7 @@ const AWAITING_ARGS = [
     "cells-invalid-wire-format",
     "cells-is-response-outside-award",
     "cells-iterates-cannot",
+    "cells-iterates-too-long",
     "cells-label-labels-nothing",
     "cells-legend-label-unpaired",
     "cells-line-one-point",

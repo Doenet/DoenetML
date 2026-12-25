@@ -2169,8 +2169,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The component type of the element a reference names, when it
-    /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
-    /// outlining settled it (a `<math>` may be a point).
+    /// names one by names alone (`$l`, not `$l.x` or `$r[2]`), in this
+    /// template or up the template nesting (a function outside a repeat
+    /// evaluated in it), as outlining settled it (a `<math>` may be a
+    /// point).
     pub(crate) fn reference_type(&mut self, p: RefId) -> Result<Option<ComponentType>> {
         match self.p.rd.plan_elem_target(&self.p.ar, self.t, p) {
             Some(_) => self.p.rd.referent_type(
@@ -2181,7 +2183,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.e,
                 p,
             ),
-            None => Ok(None),
+            None => Ok(self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type)),
         }
     }
 
@@ -2223,23 +2230,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
     pub(crate) fn constrain_target(&mut self, p: RefId) -> Result<ConstrainTarget> {
-        // In this template, or up the template nesting by names alone (a
-        // point in a repeat attracted to one outside it).
-        let target = match self.reference_type(p)? {
-            Some(target) => Some(target),
-            None => self
-                .p
-                .rd
-                .static_target(&self.p.ar, self.t, p)
-                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
-                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type),
-        };
-        let target = target.ok_or_else(|| {
+        let target = self.reference_type(p)?.ok_or_else(|| {
             Error::Unsupported("a constraint's object must name a component by its names".into())
         })?;
+        // A function of pieces is ridden as its evaluation reads it
+        // (`evalExpr`), no one formula.
+        let pieces = target
+            .def()
+            .flags
+            .evaluated_numerically
+            .then_some(ConstrainTarget::Graph {
+                expr: "expr",
+                function: true,
+                flipped: false,
+            });
         let declared = target
             .def()
             .constrain_target
+            .or(pieces)
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
         let ConstrainTarget::ByElement(decide) = declared else {
             return Ok(declared);
@@ -5446,10 +5454,35 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
-    /// How many items a list of components holds: its element and `$ref`
-    /// children (LISTS-2.5).
-    pub(crate) fn item_count(&self) -> usize {
-        self.p.rd.list_items(self.t, self.e).len()
+    /// The count of the items of a list of components (LISTS-2.5): what
+    /// is written in it, one each, and as many as each repeat, collect or
+    /// select there makes.
+    pub(crate) fn items_counted(&mut self, wiring: &mut ElemWiring) -> Source {
+        let mut n = 0;
+        let mut made = None;
+        for item in self.p.rd.list_items(self.t, self.e) {
+            let counts = match &item {
+                Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
+                    Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
+                    Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+                n += 1;
+                continue;
+            };
+            let count = wiring.hidden(Source::reference(p));
+            made = Some(match made {
+                None => count,
+                Some(sum) => wiring.hidden(Source::computed(OpSpec::Add, vec![sum, count])),
+            });
+        }
+        match made {
+            None => Source::constant(f64::from(n)),
+            Some(sum) => Source::computed_k(OpSpec::Add, sum, f64::from(n)),
+        }
     }
 
     /// How many components the element's children are, its element and
