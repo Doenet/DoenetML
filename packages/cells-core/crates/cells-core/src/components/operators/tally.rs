@@ -21,8 +21,8 @@
 //! rows hidden, and `categories` the distinct values themselves.
 
 use super::sort::{
-    Mode, Operand, live_operands, mode_of, one_type, operand_ports, operands_of, pieces_of,
-    real_number,
+    Mode, Operand, live_count, live_operands, mode_of, none_past_cap, one_type, operand_ports,
+    operands_of, pieces_of, real_number,
 };
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -134,7 +134,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A collection whose count only the run knows: its items past the
     // count are the missing value, which equals no category and is no
     // distinct value (ADR 0129, amended).
-    let (entries, _, _) = live_operands(ctx, entries);
+    let (entries, live, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
         // No operands: nothing to count, and no category.
@@ -171,7 +171,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
     }
     if attrs.categories.is_empty() {
-        return plan_distinct(ctx, ops, mode);
+        return plan_distinct(ctx, ops, mode, &live);
     }
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
     let k = cats.len();
@@ -284,6 +284,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ));
         wiring.outputs(head, k).into_iter().map(Wire::own).collect()
     };
+    // More items than it reads: no count, not that of some.
+    let counts = if live.is_empty() {
+        counts
+    } else {
+        let live = live_count(&mut wiring, ctx.live_cap(), 0, &live);
+        none_past_cap(&mut wiring, live, counts)
+    };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", shown);
     // Every declared category is live.
@@ -299,7 +306,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// live as there are distinct values, each counting one in order, its
 /// category the first operand equal to it (shown: a request on it is
 /// dropped), the rest the missing value and their rows hidden.
-fn plan_distinct(ctx: &mut PlanCtx<'_, '_>, ops: Vec<Operand>, mode: Mode) -> Result<ElemWiring> {
+fn plan_distinct(
+    ctx: &mut PlanCtx<'_, '_>,
+    ops: Vec<Operand>,
+    mode: Mode,
+    live: &[RefId],
+) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let n = ops.len();
     if n > 64 {
@@ -333,6 +345,14 @@ fn plan_distinct(ctx: &mut PlanCtx<'_, '_>, ops: Vec<Operand>, mode: Mode) -> Re
         categories.push(Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into());
         counts.push(Wire::own(out(&mut wiring, 1 + n + k)));
     }
+    // More items than it reads: none counted, not some.
+    let head = if live.is_empty() {
+        head
+    } else {
+        let live = live_count(&mut wiring, ctx.live_cap(), 0, live);
+        let distinct = none_past_cap(&mut wiring, live, vec![Wire::own(head)]);
+        wiring.hidden_wire(distinct.into_iter().next().expect("one of one"))
+    };
     wiring.set_entries(counts);
     wiring.set_sequence("categories", categories);
     wiring.hide_past(head, None);

@@ -283,6 +283,8 @@ pub(crate) fn plan_list_as(
         }
     }
     let entries_written = entries.clone();
+    // As many items of each collection as it reads.
+    let cap = ctx.live_cap();
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
     let mut wide = true;
@@ -446,9 +448,9 @@ pub(crate) fn plan_list_as(
         .collect();
     let entries = match packed {
         Some(at) if kind == EntryKind::Number && counts.len() > 1 => {
-            packed_numbers(&mut wiring, entries, &at, &counts)
+            packed_numbers(&mut wiring, cap, entries, &at, &counts)?
         }
-        Some(at) => packed_entries(&mut wiring, entries, &at, &counts)?,
+        Some(at) => packed_entries(&mut wiring, cap, entries, &at, &counts)?,
         None => entries,
     };
     wiring.set_entries(entries);
@@ -458,9 +460,10 @@ pub(crate) fn plan_list_as(
         let others = if padded {
             written
         } else {
-            n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS
+            n - counts.len() * cap
         };
-        let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
+        let live =
+            crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
         wiring.set_live(live);
         if !counts.is_empty() {
             wiring.length_varies();
@@ -470,15 +473,23 @@ pub(crate) fn plan_list_as(
 }
 
 /// [`packed_entries`] of numbers, however many collections are among them:
-/// one instruction, which passes no write to the collections' items.
+/// one instruction, which passes no write to the collections' items, `cap`
+/// of each.
 pub(crate) fn packed_numbers(
     wiring: &mut ElemWiring,
+    cap: usize,
     entries: Vec<Wire>,
     at: &[usize],
     counts: &[RefId],
-) -> Vec<Wire> {
+) -> crate::error::Result<Vec<Wire>> {
     use crate::program::OpSpec;
     let n = entries.len();
+    let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
+    if n > most {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a list of more than {most} numbers, some after a collection whose count a value gives"
+        )));
+    }
     let mut args = Vec::with_capacity(n + 2 * counts.len());
     for (&at, &count) in at.iter().zip(counts) {
         args.push(wiring.hidden(Source::constant(at as f64)));
@@ -489,10 +500,11 @@ pub(crate) fn packed_numbers(
         OpSpec::Sym(SymKind::PackLists {
             n: crate::limits::byte(n),
             lists: crate::limits::byte(counts.len()),
+            cap: crate::limits::byte(cap),
         }),
         args,
     ));
-    wiring.outputs(head, n).into_iter().map(Wire::own).collect()
+    Ok(wiring.outputs(head, n).into_iter().map(Wire::own).collect())
 }
 
 /// The most entries a list with items after a collection's makes: each
@@ -503,14 +515,14 @@ const MAX_PACKED: usize = 4 * crate::components::operators::sort::MAX_LIVE_ITEMS
 /// `counts` of them live, and other items among them, each one after a
 /// collection moved up to follow the last of the items it has: from where
 /// a collection starts, entry `j` is its item `j` while there is one, else
-/// the other entry as far past them.
+/// the other entry as far past them. Each collection has `cap` items.
 pub(crate) fn packed_entries(
     wiring: &mut ElemWiring,
+    cap: usize,
     mut entries: Vec<Wire>,
     at: &[usize],
     counts: &[RefId],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::components::operators::sort::MAX_LIVE_ITEMS;
     use crate::program::OpSpec;
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
@@ -520,14 +532,14 @@ pub(crate) fn packed_entries(
     let one = wiring.hidden(Source::constant(1.0));
     for (&at, &count) in at.iter().zip(counts).rev() {
         let mut items = entries.split_off(at);
-        let after = items.split_off(MAX_LIVE_ITEMS);
+        let after = items.split_off(cap);
         if after.is_empty() {
             entries.append(&mut items);
             continue;
         }
         let count = wiring.hidden(Source::reference(count));
         let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
-        let slots = MAX_LIVE_ITEMS + after.len();
+        let slots = cap + after.len();
         let items = items
             .into_iter()
             .chain(std::iter::repeat_with(Wire::missing));
@@ -582,8 +594,9 @@ pub(crate) fn texts_of_attribute(
     attr: crate::compile::api::Attr,
     pieces: Vec<ListPiece>,
 ) -> crate::error::Result<(Vec<Port>, Option<Port>)> {
-    use crate::components::operators::sort::{MAX_LIVE_ITEMS, live_count, live_operands_of};
+    use crate::components::operators::sort::{live_count, live_operands_of};
     let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    let cap = ctx.live_cap();
     let (entries, counts, trailing, at) = live_operands_of(ctx, entries, true);
     let n = entries.len();
     let mut wires = Vec::with_capacity(n);
@@ -605,10 +618,10 @@ pub(crate) fn texts_of_attribute(
         });
     }
     if !trailing {
-        wires = packed_entries(wiring, wires, &at, &counts)?;
+        wires = packed_entries(wiring, cap, wires, &at, &counts)?;
     }
-    let live = (!counts.is_empty())
-        .then(|| live_count(wiring, n - counts.len() * MAX_LIVE_ITEMS, &counts));
+    let live =
+        (!counts.is_empty()).then(|| live_count(wiring, cap, n - counts.len() * cap, &counts));
     let ports = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
     Ok((ports, live))
 }

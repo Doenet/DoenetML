@@ -2633,11 +2633,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#4570"
-        reason: "the point and the vector given `x` and `y` are blanks, each with an error of its own instead of the invalid tag's, and the other vector has a warning too"
+        reason: "the point and the vector given `x` and `y` are blanks, and the other vector has a warning too"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "<bogusB/>"'
-            - 'after the load: no error at "<bogusC/>"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 

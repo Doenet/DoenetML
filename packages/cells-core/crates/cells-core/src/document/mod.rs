@@ -176,6 +176,9 @@ pub struct Loaded {
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
+    /// How it was loaded, kept where an element reads the first items of a
+    /// collection: a state restored may have it compiled again to read more.
+    pub(crate) options: Option<Arc<LoadOptions>>,
     /// The elements' stable keys, by which saved state names cells.
     pub(crate) keys: Arc<crate::compile::keys::Keys>,
     /// The document's structural depth: zero without repeats.
@@ -351,10 +354,14 @@ impl Loaded {
                     .collect(),
             ),
             source_docs: compiled.dast.source_docs().to_vec(),
+            options: None,
             // Kept to build again: a count may change, or a reload may
             // bring back the seed its free samplers drew from (#3908).
+            // Or a state restored may give a collection more items than
+            // what reads it was compiled for (#3847).
             compiled: (compiled.plans.has_repeats()
-                || !compiled.plans.variants.free_draws.is_empty())
+                || !compiled.plans.variants.free_draws.is_empty()
+                || compiled.plans.reads_first_items())
             .then_some(compiled),
         }
     }

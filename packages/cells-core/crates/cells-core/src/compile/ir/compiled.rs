@@ -48,6 +48,8 @@ pub(crate) struct CollectFlag {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// How many items elements were compiled to read of a collection.
+    pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text
     /// props read where a reference to one is built (ADR 0126).
     pub(crate) styles: Arc<crate::style::StyleTables>,
@@ -402,5 +404,13 @@ impl Plans {
         };
         any(|b| matches!(b, Body::Repeat { .. }))
             || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+    }
+
+    /// Whether an element reads the first items of a collection, which a
+    /// compile for more may read (`ElemPlan::capped`).
+    pub(crate) fn reads_first_items(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|t| t.tables.plans.iter().any(|p| !p.capped.is_empty()))
     }
 }

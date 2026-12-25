@@ -349,8 +349,9 @@ pub(super) fn plan_random(
             (planned.dist, planned.params, Vec::new())
         }
     };
-    let (mut wiring, inputs) = plan_draws(ctx, dist, n, params, excludes, p.on, p.live)?;
-    let [mean, variance, sd] = moments(&mut wiring, dist, inputs.clone());
+    let (mut wiring, inputs, drawn_from) =
+        plan_draws(ctx, dist, n, params, excludes, p.on, p.live)?;
+    let [mean, variance, sd] = moments(&mut wiring, dist, drawn_from);
     let report = |name: &str| -> Wire {
         match reported.iter().find(|(n, _)| *n == name).map(|(_, r)| r) {
             Some(Reported::Param(k)) => Wire::own(inputs[*k]),
@@ -475,7 +476,9 @@ fn discrete_bounds(
 /// distribution never too small to draw from, is the check's (ADR 0037).
 /// A copy shares the draw unless it gives something in `on` (ADR 0059).
 /// The caller sets the table's props; it is given the ports holding the
-/// parameters and the excludes, in order, which the moments read.
+/// parameters and the excludes, in order, then the same as they are drawn
+/// from, which the moments read: none where a list excludes more than is
+/// read of it.
 pub(super) fn plan_draws(
     ctx: &mut PlanCtx<'_, '_>,
     dist: Dist,
@@ -484,7 +487,7 @@ pub(super) fn plan_draws(
     excludes: Vec<Source>,
     on: DrawOn,
     live: Option<Source>,
-) -> Result<(ElemWiring, Vec<Port>)> {
+) -> Result<(ElemWiring, Vec<Port>, Vec<Port>)> {
     plan_draws_avoiding(ctx, dist, n, params, excludes, Vec::new(), on, live)
 }
 
@@ -501,14 +504,14 @@ pub(super) fn plan_draws_avoiding(
     combos: Vec<Source>,
     on: DrawOn,
     live: Option<Source>,
-) -> Result<(ElemWiring, Vec<Port>)> {
+) -> Result<(ElemWiring, Vec<Port>, Vec<Port>)> {
     let ty = ctx.component_type();
     let mut wiring = ElemWiring::with_list(ty, n);
     // A multivariate hypergeometric's "excludes" are its categories'
     // counts, one per value it draws, which its planner counts as
     // written: no list among them is spliced here.
-    let excludes = if dist == Dist::MultivariateHypergeometric {
-        excludes
+    let (excludes, over) = if dist == Dist::MultivariateHypergeometric {
+        (excludes, None)
     } else {
         list_excludes(ctx, &mut wiring, excludes)?
     };
@@ -541,6 +544,17 @@ pub(super) fn plan_draws_avoiding(
         .chain(excludes)
         .map(|s| wiring.hidden(param(s)))
         .collect();
+    // With more to exclude than it reads, no draw and no mean: one of those
+    // it doesn't read could be drawn.
+    let mut drawn_from = inputs.clone();
+    if let (Some(over), Some(first)) = (over, drawn_from.first_mut()) {
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+        let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+        *first = wiring.hidden(Source::computed(
+            OpSpec::Vec(VecOp::Choose { n: 2 }),
+            vec![pick, *first, missing],
+        ));
+    }
     // A combination's entry, as an exclude, read from a text or a list's
     // entry is the number it is (#3892).
     let avoided: Vec<Port> = combos
@@ -562,7 +576,7 @@ pub(super) fn plan_draws_avoiding(
         wiring.set_live(live);
     }
     if let Some(draw) = draw {
-        let mut inputs = inputs.clone();
+        let mut inputs = drawn_from.clone();
         inputs.extend(avoided);
         inputs.extend(live);
         let op = VecOp::Draws {
@@ -593,22 +607,22 @@ pub(super) fn plan_draws_avoiding(
         let head = wiring.entry(0);
         wiring.set_entries(ElemWiring::vector_from(head, op, args, &[]));
     }
-    Ok((wiring, inputs))
+    Ok((wiring, inputs, drawn_from))
 }
 
 /// Excludes with each reference to a list whole (`exclude="$l"`) read as
 /// its entries (#3011): a list of a static length spliced into them, and
 /// one math value holding a list (a list input's, whose length can
-/// change) read as its first [`MAX_LIVE_ITEMS`] items, the missing value
-/// past its end, which excludes nothing.
-///
-/// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+/// change) read as its first [`PlanCtx::live_cap`] items, the missing value
+/// past its end, which excludes nothing; with, where there is one, whether
+/// one holds more.
 fn list_excludes(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     excludes: Vec<Source>,
-) -> Result<Vec<Source>> {
-    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+) -> Result<(Vec<Source>, Option<Port>)> {
+    let cap = ctx.live_cap();
+    let mut over: Option<Port> = None;
     let mut out = Vec::with_capacity(excludes.len());
     for s in excludes {
         let Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) = s else {
@@ -624,7 +638,22 @@ fn list_excludes(
                     .entry_math(&ListEntry::Ref(*q))
                     .expect("a reference is math");
                 let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
-                for k in 1..=MAX_LIVE_ITEMS {
+                let count = wiring.hidden(Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::ListCount),
+                    vec![held],
+                ));
+                wiring.caps(
+                    count,
+                    cap,
+                    crate::components::operators::sort::MAX_READ_ITEMS,
+                );
+                let read = wiring.hidden(Source::constant(cap as f64));
+                let more = wiring.hidden(Source::computed(OpSpec::Lt, vec![read, count]));
+                over = Some(match over {
+                    None => more,
+                    Some(o) => wiring.hidden(Source::computed(OpSpec::Max, vec![o, more])),
+                });
+                for k in 1..=cap {
                     let k = wiring.hidden(Source::constant(k as f64));
                     let item = wiring.hidden(Source::computed(
                         OpSpec::Sym(crate::program::SymKind::ListItem),
@@ -642,7 +671,7 @@ fn list_excludes(
             _ => out.push(s),
         }
     }
-    Ok(out)
+    Ok((out, over))
 }
 
 /// Numbers with each reference to a list of a fixed length whole

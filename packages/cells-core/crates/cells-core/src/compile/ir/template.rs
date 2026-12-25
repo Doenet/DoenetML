@@ -276,11 +276,21 @@ pub(crate) struct ElemPlan {
     pub(crate) reads_as: Option<crate::components::ComponentType>,
     /// An answer with more than one response (`doenet-e0102`).
     pub(crate) several_responses: bool,
-    /// Its ports that hold the count of a collection it reads the first
-    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS)
-    /// items of: a count the DoenetML fixes past that is an error at load
-    /// (`check_choices`).
-    pub(crate) capped: Vec<Port>,
+    /// The collections it reads the first items of: where the DoenetML or
+    /// the load finds more, it is compiled again to read them all, an error
+    /// past the most it can (`check_choices`, `Document::settle_load`).
+    pub(crate) capped: Vec<Capped>,
+}
+
+/// A collection an element reads the first items of.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Capped {
+    /// The element's port that holds the collection's count.
+    pub(crate) count: Port,
+    /// How many items it reads.
+    pub(crate) read: u32,
+    /// How many it could be compiled to read.
+    pub(crate) most: u32,
 }
 
 // Every element pays for its plan's size at the load's peak: what few
