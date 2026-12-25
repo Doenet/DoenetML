@@ -1389,6 +1389,27 @@ impl<'a> SourceReader<'a> {
         self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
     }
 
+    /// Whether reference `p` of template `t` names whole one math that is a
+    /// list of points: a function's `maxima`, or a list input.
+    pub(in crate::compile) fn names_points_as_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_math_list(ar, t, p)
+            && match ar.refs[p.index()].prop {
+                Some(rp) => {
+                    crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+                        && self.static_target(ar, t, p).is_some()
+                }
+                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                    let node = self.elem(rt, x).node;
+                    node != NodeId::NONE && self.is_list_input(node)
+                }),
+            }
+    }
+
     /// Whether reference `p` of template `t` names whole a list of maths
     /// each written as a pair, so a point of two coordinates: a piece of
     /// it, or what one names. One of three would lose its third.
@@ -1463,7 +1484,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether the input at `node` is written `list`: its value its items.
-    fn is_list_input(&self, node: NodeId) -> bool {
+    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
         self.dast.attr_peek(node, "list").is_some_and(|a| {
             !self
                 .attr_text(a)

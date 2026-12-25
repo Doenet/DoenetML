@@ -1408,6 +1408,14 @@ impl RequestEngine<'_> {
                         let math = self.sym.engine.symbolic_number(Handle::from_value(d));
                         produced.write(input, math);
                         true
+                    } else if symbolic
+                        && formula.is_some()
+                        && (d.is_nan() || self.sym.engine.is_the_blank(Handle::from_value(d)))
+                    {
+                        // A `<math>3</math>` takes a blank, as any math does:
+                        // the missing value, not a symbolic number.
+                        produced.write(input, crate::program::MISSING);
+                        true
                     } else if let Some(formula) = formula
                         && !d.is_nan()
                         && !self.sym.engine.is_blank(Handle::from_value(d))
@@ -2141,7 +2149,7 @@ impl RequestEngine<'_> {
                         SymKind::ListAtMost { .. }
                     ) =>
                 {
-                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                    let SymKind::ListAtMost { max, .. } = self.program.syms[s.index()].kind else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
