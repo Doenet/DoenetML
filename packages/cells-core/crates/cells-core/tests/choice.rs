@@ -3043,3 +3043,20 @@ fn a_list_of_points_named_in_the_cases_holds_points() {
             .any(|d| d.code == "cells-unsupported")
     );
 }
+
+/// A `<p>` no name leads to is not warned about when another's `text` is
+/// read: nothing can read its own.
+#[test]
+fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
+    let warned = |name: &str| {
+        load(&format!(
+            r#"<p name="q">k</p><p{name}>a <select><option>b</option></select></p><text name="t">$q.text</text>"#
+        ))
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .any(|d| d.message.contains("text is not known"))
+    };
+    assert!(!warned(""));
+    assert!(warned(r#" name="r""#));
+}

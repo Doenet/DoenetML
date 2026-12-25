@@ -234,6 +234,23 @@ impl PlanCtx<'_, '_> {
         (found.table_part() == Some(part)).then_some((t, e))
     }
 
+    /// Whether a reference can reach the element: it, or what it is in, has
+    /// a name.
+    pub(crate) fn can_be_named(&self) -> bool {
+        let rd = &self.p.rd;
+        let (mut t, mut e) = (self.t, self.e);
+        if rd.own_row(t, e).name != StrId::NONE {
+            return true;
+        }
+        while let Some((at, ae, row)) = rd.enclosing_row(t, e) {
+            if row.name != StrId::NONE {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
+    }
+
     /// Element `e`'s nearest ancestor that is no structure (a group, a
     /// repeat, a choice): the parent the current core expands it into.
     fn non_structure_parent(
