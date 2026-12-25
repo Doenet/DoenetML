@@ -190,6 +190,11 @@ pub(in crate::compile) struct Settled {
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.
     pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
+    /// The lists each collect of lists gathers, by (template, collect),
+    /// where its source alone says
+    /// ([`SourceReader::gathered_members`]): how many entries one has
+    /// (`$c[2]`) is its own list's.
+    pub(in crate::compile) gathered_lists: HashMap<(TemplateId, ElemId), Vec<(TemplateId, ElemId)>>,
     /// What the entries of each sort, shuffle or tally's `categories` are,
     /// by (template, element), where its record alone doesn't tell: a
     /// reference among its operands, or an extend of another. Found once

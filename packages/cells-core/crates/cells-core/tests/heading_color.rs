@@ -5,7 +5,6 @@
 
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
-use serde_json::Value;
 
 /// The `titleColor` of component `S` once the answer `A`, if any, is
 /// submitted.
@@ -23,7 +22,7 @@ fn color(source: &str) -> String {
             .unwrap()
             .values()
             .map(|e| &e["data"])
-            .find(|data| data["id"] == Value::from(id))
+            .find(|data| data["id"] == id)
             .unwrap();
         props["props"]["titleColor"].as_str().unwrap().to_string()
     });
