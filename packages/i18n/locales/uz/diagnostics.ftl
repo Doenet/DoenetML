@@ -480,6 +480,10 @@ reference-no-referent = Havola uchun obyekt topilmadi: `{ $reference }`
 
 reference-multiple-referents = Havola uchun bir nechta obyekt topildi: `{ $reference }`
 
+reference-names-nothing = Havola uchun obyekt topilmadi: `{ $reference }`
+
+reference-names-several = Havola uchun bir nechta obyekt topildi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` elementining { $attribute } atributining formati yaroqsiz.

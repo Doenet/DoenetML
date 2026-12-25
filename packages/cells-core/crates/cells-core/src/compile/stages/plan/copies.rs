@@ -8,7 +8,7 @@
 use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
+use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -46,11 +46,36 @@ impl<'a> Planning<'a> {
                 })
     }
 
+    /// Whether reference `p` reads what a conditional with no `<else>`
+    /// shows, missing while no case is.
+    pub(super) fn shows_nothing_at_times(&self, p: RefId) -> bool {
+        self.ar.refs[p.index()].steps.iter().any(|s| {
+            matches!(s, Step::Iface(cid, _) if {
+                let def = self.rd.choice(*cid);
+                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
+            })
+        })
+    }
+
+    /// Whether reference `p` may name nothing, so read as missing: by an
+    /// index (`$b[$v]`), which may be past the end, or in a conditional
+    /// that may show no case.
+    pub(super) fn may_be_missing(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        !plan.entries.is_empty()
+            || plan
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iter(_) | Step::Item(..) | Step::InOption(_)))
+            || self.shows_nothing_at_times(p)
+    }
+
     /// What a `<boolean>` made from reference `p` reads, `source` as
     /// read so far: an answer's response not yet submitted is missing,
     /// which a boolean is never (VALUES-1.3), so it reads as whether the
     /// response holds, false before the first submission (ANSWERS-1.2);
-    /// any other reference as it is.
+    /// one that may be missing as itself or false, so a write reaches it
+    /// (#4455); any other reference as it is.
     fn boolean_read(
         &self,
         t: TemplateId,
@@ -59,13 +84,52 @@ impl<'a> Planning<'a> {
         source: Source,
         hidden: &mut Vec<Source>,
     ) -> Source {
-        let response = ty.plays(crate::components::Role::BooleanValue) && self.reads_response(t, p);
-        if !response {
+        if !ty.plays(crate::components::Role::BooleanValue) {
+            return source;
+        }
+        let response = self.reads_response(t, p);
+        if !response && !self.may_be_missing(p) {
             return source;
         }
         let held = Port::table(ty.prop_defs().len() + hidden.len());
         hidden.push(source);
-        Source::computed(OpSpec::Truthy, vec![held])
+        if response {
+            Source::computed(OpSpec::Truthy, vec![held])
+        } else {
+            Source::computed_k(OpSpec::BlankTo, held, 0.0)
+        }
+    }
+
+    /// A `<boolean extend="$b">` whose value is its referent's, where that
+    /// may name nothing, reads it as itself or false (VALUES-1.3, #4455),
+    /// as one made from a boolean's value does ([`Self::boolean_read`]).
+    pub(super) fn boolean_never_missing(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let ty = row.component_type;
+        if !ty.plays(crate::components::Role::BooleanValue)
+            || row.node == NodeId::NONE
+            || self.rd.dast.kind(row.node) != NodeKind::Element
+        {
+            return;
+        }
+        let (Some(value), Some(p)) = (
+            ty.prop_index("value"),
+            self.tables[t.index()].plans[e.index()].extend,
+        ) else {
+            return;
+        };
+        if !self.may_be_missing(p) {
+            return;
+        }
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(..)))) = props.get(value) {
+            let held = Port::table(props.len());
+            let read = std::mem::replace(
+                &mut props[value],
+                Source::computed_k(OpSpec::BlankTo, held, 0.0),
+            );
+            props.push(read);
+        }
     }
 
     /// `extend="$c.prop"`: the element's value props alias the named prop.
@@ -912,6 +976,81 @@ impl<'a> Planning<'a> {
         if component_type.has_list_ports() {
             plan.list = ListLen::AsReferent;
         }
+        if !other_type && by_name.is_none() {
+            self.number_where_shown(t, e, extend);
+        }
+    }
+
+    /// A bare copy of an equation is numbered where it is shown, as a
+    /// section is (PROPERTIES-2.2, #4811): it has its own place among the
+    /// document's equations, so its `equationTag` says that number, not its
+    /// source's. A copy of an `<mrow>` is numbered by the `number` its
+    /// source writes, else by the display it sits in.
+    fn number_where_shown(&mut self, t: TemplateId, e: ElemId, extend: RefId) {
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty
+            .aggregate_prop(AggOp::Count, Collection::Equations)
+            .is_none()
+        {
+            return;
+        }
+        let (Some(tag), Some(number)) = (
+            ty.prop_index("equationTag"),
+            ty.prop_index("equationNumber"),
+        ) else {
+            return;
+        };
+        let mut on = true;
+        if let Some(flag) = ty.prop_index("numbered") {
+            on = match self.number_written(t, extend) {
+                Some(on) => on,
+                None => (self.enclosing_type(t, e)).is_some_and(|ty| ty.def().flags.numbers_rows),
+            };
+            self.tables[t.index()].plans[e.index()].props[flag] =
+                Source::constant(f64::from(u8::from(on)));
+        }
+        let text = if on {
+            Source::computed(
+                crate::components::containers::equation::TAG,
+                vec![Port::table(number)],
+            )
+        } else {
+            let empty = self.ar.intern_literal(self.rd.dast, "");
+            Source::Leaf(Leaf::GivenText(Some(empty)))
+        };
+        self.tables[t.index()].plans[e.index()].props[tag] = text;
+    }
+
+    /// The literal `number` written on the `<mrow>` reference `p` names, or
+    /// on the nearest it extends that writes one.
+    pub(super) fn number_written(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
+        let mut p = p;
+        // No more than a chain of references a cycle would not end.
+        for _ in 0..16 {
+            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.own_row(rt, x);
+            if row.node != NodeId::NONE && self.rd.dast.attr_peek(row.node, "number").is_some() {
+                return Some(self.rd.attr_flag(row.node, "number"));
+            }
+            let mut plan = self.ar.refs[row.extend?.index()].clone();
+            plan.hops += self.ar.refs[p.index()].hops;
+            p = self.ar.push_ref(plan);
+        }
+        None
+    }
+
+    /// The type of the nearest element around element `e` of template `t`
+    /// that is no structure.
+    pub(super) fn enclosing_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let (mut t, mut e) = (t, e);
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            let ty = row.component_type;
+            if ty.structure_kind().is_none() {
+                return Some(ty);
+            }
+            (t, e) = (at, ae);
+        }
+        None
     }
 
     /// What stands for a whole select's pick, or for the component of the
@@ -1118,7 +1257,10 @@ impl<'a> Planning<'a> {
             .component_type
             .def()
             .counted
-            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures))
+            // So are the rows of a copied display, which its LaTeX tags with
+            // their numbers.
+            || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
         // A list made from a reference that names nothing holds nothing, so
         // it is a list of no entries, with a count of 0 (DIAGNOSTICS-2.7).
         let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())

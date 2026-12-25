@@ -473,6 +473,10 @@ reference-no-referent = Onge gima oyudi kuom ranyisi: `{ $reference }`
 
 reference-multiple-referents = Oyud gik mang'eny kuom ranyisi: `{ $reference }`
 
+reference-names-nothing = Onge gima oyudi kuom ranyisi: `{ $reference }`
+
+reference-names-several = Oyud gik mang'eny kuom ranyisi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Chal ma ok kare mar alama { $attribute } mar `<{ $componentType }>`.

@@ -679,7 +679,7 @@ impl SourceReader<'_> {
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
-                    std::collections::BTreeMap::from([
+                    Vec::from([
                         ("hasReference", "yes".to_string()),
                         ("reference", written(&display).to_string()),
                     ]),
@@ -1007,8 +1007,16 @@ impl SourceReader<'_> {
         let a = d
             .attr(ev, "input")
             .ok_or_else(|| refuse(format!("of {named} at no input")))?;
-        let entries =
-            self.evaluation_inputs(ar, t, scope, d.attr_children(a), vars.len(), depth, binds)?;
+        let entries = self.evaluation_inputs(
+            ar,
+            t,
+            scope,
+            ev,
+            d.attr_children(a),
+            vars.len(),
+            depth,
+            binds,
+        )?;
         // One group of several given for several variables is no value
         // of them: a type mismatch, the blank (LISTS-1.7).
         if entries.len() != vars.len()
@@ -1061,18 +1069,19 @@ impl SourceReader<'_> {
         Ok((out, plans))
     }
 
-    /// The inputs an evaluation inlined in math writes (`nodes`, its
+    /// The inputs evaluation `ev`, inlined in math, writes (`nodes`, its
     /// `input`), planned from `scope`: split at its top-level commas (a
     /// function macro writes `input="a, b"`), else, for a function of
     /// several variables, at its top-level spaces (`input="x 0 1"`), as
-    /// an `<evaluate>` reads its entries (ADR 0081); one tuple spread over
-    /// the variables. Each entry is its tokens, planned.
+    /// an `<evaluate>` reads its entries (ADR 0081). One tuple is one input
+    /// (LISTS-1.7). Each entry is its tokens, planned.
     #[allow(clippy::too_many_arguments)]
     fn evaluation_inputs(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
+        ev: NodeId,
         nodes: &[NodeId],
         n_vars: usize,
         depth: u32,
@@ -1080,7 +1089,7 @@ impl SourceReader<'_> {
     ) -> Result<Vec<Vec<Token>>> {
         let d = self.dast;
         let mut entries = split_input(d, nodes, false);
-        if entries.len() == 1 && n_vars > 1 {
+        if entries.len() == 1 && n_vars > 1 && !d.is_from_function_macro(ev) {
             let spaced = split_input(d, nodes, true);
             if spaced.len() == n_vars {
                 entries = spaced;
@@ -1120,15 +1129,7 @@ impl SourceReader<'_> {
             };
             out.push(toks);
         }
-        // One tuple over several variables is spread over them.
-        if let [one] = &out[..]
-            && n_vars > 1
-            && let Some(parts) = expr::tuple_entries(one)
-            && parts.len() == n_vars
-        {
-            return Ok(parts);
-        }
-        // So is one list (`$$f($l)`): its entries, the first `n_vars`
+        // One list (`$$f($l)`) is spread over several variables: its entries, the first `n_vars`
         // of them, one an argument (LISTS-1.7).
         if let [one] = &out[..]
             && n_vars > 1
@@ -1182,7 +1183,9 @@ impl SourceReader<'_> {
                 .iter()
                 .any(|p| ar.group_refs.contains(p) || ar.inlined_refs.contains(p))
             && mt.macros.iter().all(|&m| {
-                d.kind(m) != NodeKind::Element || !(d.str(m) == "evaluate" || splices_in_math(d, m))
+                d.kind(m) != NodeKind::Element
+                    || self.value_elem(t, m).is_some()
+                    || !(d.str(m) == "evaluate" || splices_in_math(d, m))
             })
             && spliced(d, &mt.nodes)
                 .iter()

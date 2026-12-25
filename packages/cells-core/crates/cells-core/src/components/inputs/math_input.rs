@@ -493,6 +493,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
+    // Bound to a text: the math the text is, as its content reads it, and an
+    // entry is written to it as text (REFERENCES-2.2, INTERACTION-1.1).
+    if let Some(p) = bound_by
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
+    {
+        let text = wiring.hidden(Source::reference(p));
+        let expr = Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text]);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr.into(),
+            defaults,
+        );
+        return Ok(wiring);
+    }
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is
@@ -561,6 +577,41 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Source::Flow(Flow::MathHandle(id, Post::None)).into(),
             defaults,
         );
+        return Ok(wiring);
+    }
+    // LaTeX that a value gives (`prefillLatex="$ti"`): followed until a
+    // value is entered, as a prefill that names one is (ADR 0012, amended;
+    // INTERACTION-1.2). A text's is read as an entry is, and a math is the
+    // math it is.
+    if attrs.bindValueTo.is_none()
+        && blank
+        && attrs.prefill.is_none()
+        && latex_written.is_none()
+        && let Some(LinkAttr::Component(p)) = attrs.prefillLatex
+    {
+        let source = Source::reference(p);
+        let followed = match ctx.entry_kind(&ListEntry::Ref(p)) {
+            Some(ValueKind::Text) => {
+                let latex = wiring.hidden(source);
+                let none = Arg::Const(crate::program::MISSING);
+                let read = read_entry(ctx, &mut wiring, &entry, &opts, none, latex);
+                min_width.prefill_latex = Some(PrefillLatex::Followed { latex, read });
+                read
+            }
+            Some(ValueKind::Math | ValueKind::Number)
+                if let Some(id) = ctx.operand_expr(&source) =>
+            {
+                wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)))
+            }
+            _ => {
+                let named = ctx.ref_shown(p);
+                return Err(Error::Unsupported(format!(
+                    "a <mathInput> prefillLatex that names what is no text or math, `{named}`"
+                )));
+            }
+        };
+        let expr = until_entered(&mut wiring, followed);
+        planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
     // LaTeX it starts as, read as an entry is: the blank when it reads as
@@ -1250,32 +1301,47 @@ fn following(
     let mut prefill = at.prefill;
     if !entry.remove.is_empty() {
         let latex = wiring.hidden(crate::compile::api::math_latex(at.prefill));
-        let mut text = |words: &str| {
-            let id = ctx.intern(words);
-            wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
-        };
-        let remove = text(&entry.remove.join(" "));
-        let functions = opts.function_symbols.as_ref().map(|f| text(&f.join(" ")));
-        let functions = functions.map_or(Arg::Const(crate::program::MISSING), Arg::Own);
-        let read = wiring.hidden(Source::op(
-            OpSpec::Sym(SymKind::EntryAsMath {
-                split: entry.split,
-                scientific: opts.scientific,
-                union_from_u: entry.union_from_u,
-            }),
-            vec![
-                Arg::Own(at.prefill),
-                Arg::Own(latex),
-                Arg::Own(remove),
-                functions,
-            ],
-        ));
+        let read = read_entry(ctx, wiring, entry, opts, Arg::Own(at.prefill), latex);
         texts.prefill_latex = Some(PrefillLatex::Followed { latex, read });
         prefill = read;
     }
+    until_entered(wiring, prefill)
+}
+
+/// The math `followed` until a value is written to the input, then what
+/// was written ([`following`]).
+fn until_entered(wiring: &mut ElemWiring, followed: Port) -> Wire {
     let entered = wiring.hidden_wire(Wire::param(param::ENTERED, 0.0));
     let held = wiring.hidden_wire(Wire::given_math(GivenId::Children(0), None));
-    Source::vector(VecOp::Follow, vec![entered, prefill, held]).into()
+    Source::vector(VecOp::Follow, vec![entered, followed, held]).into()
+}
+
+/// The LaTeX of text port `latex` read as the input reads an entry
+/// ([`SymKind::EntryAsMath`]): of math `math`, or, with none, any.
+fn read_entry(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entry: &Entry,
+    opts: &crate::sym::ParseOpts,
+    math: Arg,
+    latex: Port,
+) -> Port {
+    let mut text = |words: &str| {
+        let id = ctx.intern(words);
+        wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))))
+    };
+    let remove = text(&entry.remove.join(" "));
+    let functions = opts.function_symbols.as_ref().map(|f| text(&f.join(" ")));
+    let functions = functions.map_or(Arg::Const(crate::program::MISSING), Arg::Own);
+    wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::EntryAsMath {
+            split: entry.split,
+            scientific: opts.scientific,
+            union_from_u: entry.union_from_u,
+            any: matches!(math, Arg::Const(_)),
+        }),
+        vec![math, Arg::Own(latex), Arg::Own(remove), functions],
+    ))
 }
 
 /// `rawRendererValue`, where the document reads it (CORE-REQUESTS row

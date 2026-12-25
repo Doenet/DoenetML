@@ -476,6 +476,10 @@ reference-no-referent = Cha deach adhbhar-iomraidh a lorg airson: `{ $reference 
 
 reference-multiple-referents = Chaidh iomadh adhbhar-iomraidh a lorg airson: `{ $reference }`
 
+reference-names-nothing = Cha deach adhbhar-iomraidh a lorg airson: `{ $reference }`
+
+reference-names-several = Chaidh iomadh adhbhar-iomraidh a lorg airson: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòrmat mì-dhligheach airson na buaidh { $attribute } de `<{ $componentType }>`.

@@ -127,6 +127,8 @@ impl Outlining<'_> {
         let mut for_variants: Vec<Vec<String>> = Vec::new();
         // The `<case>` or `<else>` each branch is written in, if any.
         let mut written_in: Vec<Option<NodeId>> = Vec::new();
+        // The children of a select that do nothing.
+        let mut no_options: Vec<NodeId> = Vec::new();
         // A case's or option's key (ADR 0017): its name, else its tag and
         // its position among the branches with that tag.
         let mut tag_counts: HashMap<&str, u32> = HashMap::default();
@@ -233,6 +235,16 @@ impl Outlining<'_> {
                         });
                         for_variants.push(names.unwrap_or_default());
                     }
+                    // Made beside the choice (`add_children`, #3899).
+                    _ if self.beside_branches(n, reactive) => {}
+                    // Any other child of a select does nothing, with a
+                    // warning at it (DIAGNOSTICS-2.1, #3899).
+                    _ if !reactive => {
+                        super::mark_read(d, n);
+                        if as_written {
+                            no_options.push(n);
+                        }
+                    }
                     _ => {
                         return Err(Error::Unsupported(format!(
                             "the children of <{tag}> must be {want} elements"
@@ -240,6 +252,9 @@ impl Outlining<'_> {
                     }
                 }
             }
+        }
+        for n in no_options {
+            self.warn_no_option(n);
         }
         if branches.is_empty() {
             return Err(Error::Unsupported(if reactive {
@@ -249,6 +264,11 @@ impl Outlining<'_> {
                 // (#3903).
                 format!("<{tag}> with no options: it has nothing to pick")
             }));
+        }
+        // A case is no element of its own, so what its condition evaluates
+        // (`$$f(1) = 2`) is the choice's.
+        for condition in branches.iter().filter_map(|b| b.0) {
+            self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
         }
         // A case is made by its choice, not an element a name reaches: its
         // name keys its saved state (ADR 0017) and names no component. A
@@ -450,6 +470,79 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Whether child `n` of a choice is no branch of it, but made where the
+    /// choice stands, in the choice's names: a `<setup>` (PLACEMENT-1.4);
+    /// and, among a select's options, what is an error where it is written,
+    /// a tag no type has or a reference to an `<option>`, which is no
+    /// component (REFERENCES-1.9). None of them is a branch (#3899).
+    fn beside_branches(&self, n: NodeId, reactive: bool) -> bool {
+        let d = self.dast;
+        match d.kind(n) {
+            NodeKind::Element if d.str(n) == "setup" => true,
+            NodeKind::Element => !reactive && ComponentType::from_tag(d.str(n)).is_none(),
+            NodeKind::Macro if !reactive && !d.macro_has_index(n) => self
+                .named_by_path(d.macro_path(n))
+                .is_ok_and(|o| d.str(o) == "option"),
+            _ => false,
+        }
+    }
+
+    /// The children of choice element `el` [`Self::beside_branches`].
+    pub(super) fn children_beside_branches(&self, el: NodeId) -> Vec<NodeId> {
+        let reactive = match self.dast.str(el) {
+            "select" => false,
+            "conditionalContent" => true,
+            _ => return Vec::new(),
+        };
+        // A conditional with no `<case>` or `<else>` is its content.
+        if reactive && self.is_one_case(el) {
+            return Vec::new();
+        }
+        (self.dast.children(el).iter().copied())
+            .filter(|&n| self.beside_branches(n, reactive))
+            .collect()
+    }
+
+    /// Whether a `<setup>` among the branches of choice element `el` holds
+    /// anything but plain values.
+    fn setup_makes_state(&self, el: NodeId) -> bool {
+        let d = self.dast;
+        let mut stack: Vec<NodeId> = (d.children(el).iter().copied())
+            .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "setup")
+            .flat_map(|n| d.children(n))
+            .copied()
+            .collect();
+        while let Some(n) = stack.pop() {
+            if d.kind(n) == NodeKind::Element {
+                if !matches!(d.str(n), "math" | "number" | "text" | "boolean") {
+                    return true;
+                }
+                stack.extend(d.children(n));
+            }
+        }
+        false
+    }
+
+    /// The warning at child `n` of a `<select>`, which is no option.
+    fn warn_no_option(&mut self, n: NodeId) {
+        let d = self.dast;
+        let child = match d.kind(n) {
+            NodeKind::Element => format!("`<{}>`", d.str(n)),
+            NodeKind::Macro => format!("`{}`", crate::compile::spell_math(d, &[n])),
+            _ => "string".to_string(),
+        };
+        self.ar.warn_with(
+            n,
+            "doenet-w0107",
+            &format!("Invalid children for `<select>`: Found invalid children: {child}"),
+            Vec::from([
+                ("componentType", "select".to_string()),
+                ("children", child.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+        );
+    }
+
     /// The names of the elements of template `b`, and of those inside a
     /// choice there that shows its names (CHOICES-1.5), each once.
     pub(super) fn names_shown_in(&self, b: TemplateId) -> Vec<NameId> {
@@ -625,6 +718,25 @@ impl Outlining<'_> {
             [m] if d.kind(*m) == NodeKind::Macro && !d.macro_has_index(*m) => d.macro_path(*m),
             _ => return Err(refused()),
         };
+        let at = self.named_by_path(path).map_err(|()| refused())?;
+        match at {
+            // One that copies the branch it is in, through a choice inside
+            // it, is a cycle (DIAGNOSTICS-2.4, NAMES-1.7, #4595): its body
+            // would hold itself.
+            o if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
+                label: d.strings.get(path[0]).to_string(),
+                marks: d.attr_children(a).to_vec(),
+                boxes: vec![o],
+            }),
+            o if o != n && d.str(o) == tag => Ok(Some(o)),
+            _ => Err(refused()),
+        }
+    }
+
+    /// The element `path` names: the one of its first name in the
+    /// document, then the one of each next name inside it.
+    fn named_by_path(&self, path: &[StrId]) -> std::result::Result<NodeId, ()> {
+        let d = self.dast;
         let named = |within: Option<NodeId>, name: StrId| -> Option<NodeId> {
             let want = d.strings.get(name);
             let mut found = None;
@@ -658,20 +770,9 @@ impl Outlining<'_> {
         };
         let mut at = None;
         for &name in path {
-            at = Some(named(at, name).ok_or_else(refused)?);
+            at = Some(named(at, name).ok_or(())?);
         }
-        match at {
-            // One that copies the branch it is in, through a choice inside
-            // it, is a cycle (DIAGNOSTICS-2.4, NAMES-1.7, #4595): its body
-            // would hold itself.
-            Some(o) if o != n && d.str(o) == tag && within(d, o, n) => Err(Error::CycleAt {
-                label: d.strings.get(path[0]).to_string(),
-                marks: d.attr_children(a).to_vec(),
-                boxes: vec![o],
-            }),
-            Some(o) if o != n && d.str(o) == tag => Ok(Some(o)),
-            _ => Err(refused()),
-        }
+        at.ok_or(())
     }
 
     /// A case's or option's content. The normalizer wraps a case's children
@@ -1175,6 +1276,14 @@ impl Outlining<'_> {
             self.refuse_choice_changed_by_extend(t, e, p)?;
             let own = self.outlined(t).elems[e.index()].node;
             let source = self.source_node(rt, re);
+            // A copy's branches read what is in its source's `<setup>`,
+            // which is not made again: refused where a copy's would differ,
+            // in what is drawn at random or a reader changes.
+            if self.outlined(t).elems[e.index()].copy.unlinked() && self.setup_makes_state(source) {
+                return Err(Error::Unsupported(format!(
+                    "a copy of a <{tag}> whose <setup> holds more than maths, numbers, texts and booleans"
+                )));
+            }
             self.outlined_mut(t).elems[e.index()].source = source;
             self.outlined_mut(t).elems[e.index()].extend = Some(p);
             let was = std::mem::replace(&mut self.no_branch_names, true);

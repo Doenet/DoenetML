@@ -511,6 +511,10 @@ reference-no-referent = مرجعی سی ارجاع پیدا نوابی: `{ $refe
 
 reference-multiple-referents = بیشتر از یه مرجع سی ارجاع پیدا وابی: `{ $reference }`
 
+reference-names-nothing = مرجعی سی ارجاع پیدا نوابی: `{ $reference }`
+
+reference-names-several = بیشتر از یه مرجع سی ارجاع پیدا وابی: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = قالب ویژگی { $attribute } در `<{ $componentType }>` نامعتبر هه.

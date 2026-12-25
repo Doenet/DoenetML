@@ -480,6 +480,10 @@ reference-no-referent = Шилчилгеге объект тывылбаан: `{
 
 reference-multiple-referents = Шилчилгеге хөй объект тывылган: `{ $reference }`
 
+reference-names-nothing = Шилчилгеге объект тывылбаан: `{ $reference }`
+
+reference-names-several = Шилчилгеге хөй объект тывылган: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементиниң { $attribute } атрибудунуң форматы шын эвес.

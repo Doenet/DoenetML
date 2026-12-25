@@ -2,8 +2,6 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
-use std::collections::BTreeMap;
-
 use crate::compile::*;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
@@ -29,6 +27,15 @@ pub(in crate::compile) struct SourceReader<'a> {
 /// own state between its writes.
 #[derive(Clone, Copy)]
 pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
+
+impl SourceReader<'_> {
+    /// The type of every element outlined, those no one wrote included.
+    pub(in crate::compile) fn settled_types(
+        &self,
+    ) -> impl Iterator<Item = crate::components::ComponentType> {
+        (self.settled.templates.iter()).flat_map(|t| t.elems.iter().map(|e| e.component_type))
+    }
+}
 
 impl<'a> std::ops::Deref for Reader<'a> {
     type Target = SourceReader<'a>;
@@ -588,7 +595,7 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
-        self.warn_with(node, code, message, BTreeMap::new())
+        self.warn_with(node, code, message, Vec::new())
     }
 
     /// A warning about the element at `node`, reported as a warning
@@ -600,7 +607,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.args = crate::diagnostics::texts(args);
@@ -642,7 +649,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         self.warn_with(node, code, message, args);
         if let Some(d) = self
@@ -662,7 +669,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
     }
@@ -713,7 +720,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
     }
