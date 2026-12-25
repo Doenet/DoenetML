@@ -3558,6 +3558,27 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
     }
 
+    /// How many pieces the content of the element reference `p` names by a
+    /// path of names alone has, a reference or an element child among them:
+    /// None for content of text alone, or `p` naming no element so.
+    pub(crate) fn ref_written_pieces(&self, p: RefId) -> Option<usize> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let (mut elsewhere, mut own) = (0, 0);
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => {
+                    own += crate::components::values::list::split_pieces(d.str(k)).len();
+                }
+                _ => elsewhere += 1,
+            }
+        }
+        (elsewhere > 0).then_some(elsewhere + own)
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
