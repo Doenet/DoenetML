@@ -351,7 +351,8 @@ impl<'a> Remap<'a> {
         for s in &mut plan.props {
             self.source(ar, s);
         }
-        for p in [&mut plan.from, &mut plan.extend, &mut plan.settings_entry]
+        let entry = plan.settings.as_mut().and_then(|s| s.entry.as_mut());
+        for p in [plan.from.as_mut(), plan.extend.as_mut(), entry]
             .into_iter()
             .flatten()
         {

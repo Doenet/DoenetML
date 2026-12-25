@@ -172,6 +172,15 @@ pub enum SymKind {
     // `<function>` is one piece on the whole line, its domain `D`.
     /// Input 1.. a function (`D`, then pieces) at input 0.
     EvalFunction,
+    /// Inputs 6.. a function (`D`, then pieces): the parameter of its
+    /// graph's point nearest (input 0, input 1), distances measured in the
+    /// scales of inputs 2 and 3, over the range from input 4 to input 5
+    /// widened by a tenth of its width at each end, NaN for none. Its
+    /// graph is drawn `x = f(y)` when `flipped`.
+    NearestAlong {
+        /// Whether its parameter is the second coordinate.
+        flipped: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -453,10 +462,12 @@ pub enum SymKind {
     /// as written where it is lowered to numbers (`-$n` as `-(-5)`), else
     /// its expression, else its value as a number.
     AsWritten,
-    /// Inputs (expression, value): whether a math is a number as it
+    /// Inputs (expression, value, written): whether a math is a number as it
     /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
-    /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
-    /// none as it stands; its planner says otherwise of a literal.
+    /// number (`isNumeric`; #3646), 1 or 0. One lowered to numbers is a
+    /// number as it stands only where it has no text of its own (`2^2` is
+    /// none, VALUES-2.9); a type with no `written` gives its expression
+    /// again.
     MathIs {
         /// `isNumeric`, not `isNumber`.
         numeric: bool,
@@ -633,6 +644,12 @@ pub enum SymKind {
     /// engine keeps one handle per expression, so a text read again makes
     /// no new one.
     TextAsMath,
+    /// The list of the expressions the items of the text of input 0 are
+    /// ([`SplitBy::ListEntry`](crate::program::text_ops::SplitBy)), each
+    /// read as [`SymKind::TextAsMath`] reads a text; the missing value for a
+    /// missing text: a list of texts written as a whole, read by a list
+    /// input. Its inverse writes the list asked, as text.
+    TextListAsMath,
     /// [`SymKind::TextAsMath`] of a text as one shows a math, its Unicode
     /// subscripts and superscripts read back (`x²/2` is `x^2/2`): a
     /// choice's text a choice input bound to a math compares, as the
@@ -1650,7 +1667,7 @@ impl SymKind {
             } => 0b10,
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1).
-            SymKind::TextAsMath => 1,
+            SymKind::TextAsMath | SymKind::TextListAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -1781,6 +1798,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
@@ -1874,6 +1892,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
                 | SymKind::LatexAsMath
@@ -2033,7 +2052,8 @@ impl OpSpec {
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
-            OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
+            OpSpec::Sym(SymKind::MathNumber) => 2,
+            OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
@@ -2057,6 +2077,7 @@ impl OpSpec {
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::NearestAlong { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
                 | SymKind::BezierEnds { .. },
@@ -2098,6 +2119,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextAsMath) => 1,
             OpSpec::Sym(SymKind::BooleanWord) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
+            OpSpec::Sym(SymKind::TextListAsMath) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
             OpSpec::Sym(SymKind::EntryAsMath { .. }) => 4,
             OpSpec::Sym(SymKind::LatexAsMath) => 1,
@@ -2188,6 +2210,9 @@ impl OpSpec {
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+            }
+            OpSpec::Sym(SymKind::NearestAlong { .. }) => {
+                n > 6 + DOMAIN_CELLS && (n - 6 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::SampleFunction) => {
                 n > 2 + DOMAIN_CELLS && (n - 2 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -2373,6 +2398,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
             OpSpec::Sym(SymKind::EvalFunction),
+            OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -2487,6 +2513,7 @@ mod arity {
             OpSpec::Sym(SymKind::BooleanWord),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
+            OpSpec::Sym(SymKind::TextListAsMath),
             OpSpec::Sym(SymKind::ShownTextAsMath),
             OpSpec::Sym(SymKind::EntryAsMath {
                 split: true,
@@ -2801,6 +2828,7 @@ mod arity {
                     SymKind::SplitJoined => 129,
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
+                    SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
@@ -2813,13 +2841,14 @@ mod arity {
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
+                    SymKind::NearestAlong { .. } => 150,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 177;
+    const N_TAGS: usize = 179;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2883,6 +2912,7 @@ mod arity {
         for spec in ops {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },

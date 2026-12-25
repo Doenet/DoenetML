@@ -38,6 +38,19 @@ pub(in crate::compile) struct NameTable {
 pub(in crate::compile) const NO_NAME: NameId = NameId::NONE;
 
 impl NameTable {
+    /// The table a name is registered in at a scope: `sealed` at the edge
+    /// of the document that gave it, else `by_scope`.
+    pub(in crate::compile) fn table(
+        &mut self,
+        edge: bool,
+    ) -> &mut HashMap<(TemplateId, ElemId, NameId), ElemId> {
+        if edge {
+            &mut self.sealed
+        } else {
+            &mut self.by_scope
+        }
+    }
+
     /// The name with id `id`.
     pub(in crate::compile) fn text(&self, id: NameId) -> &str {
         &self.texts[id.index()]
@@ -167,4 +180,23 @@ pub(in crate::compile) fn elem_doc(dast: &Dast, tpl: &Outlined, mut e: ElemId) -
         }
         e = el.name_scope;
     }
+}
+
+/// The scopes of `tpl` a name from source document `doc` is seen at, from
+/// `scope` outward to the root, each with whether it is the edge of that
+/// document: there the name is sealed, and no scope further out sees it
+/// (NAMES-1.6).
+pub(in crate::compile) fn scopes_outward<'a>(
+    dast: &'a Dast,
+    tpl: &'a Outlined,
+    scope: ElemId,
+    doc: u32,
+) -> impl Iterator<Item = (ElemId, bool)> + 'a {
+    let mut next = Some(scope);
+    std::iter::from_fn(move || {
+        let a = next?;
+        let edge = elem_doc(dast, tpl, a) != doc;
+        next = (a != ROOT_SCOPE && !edge).then(|| tpl.elems[a.index()].name_scope);
+        (a != ROOT_SCOPE || !edge).then_some((a, edge))
+    })
 }

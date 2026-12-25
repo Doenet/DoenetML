@@ -1284,3 +1284,23 @@ fn a_style_number_in_a_module_copy_reads_the_copys_attribute() {
         [2.0, 4.0, 1.0, 3.0, 2.0, 4.0]
     );
 }
+
+/// SAVING-2.1 (#3800): what a reader wrote to a `copyWithState` in an
+/// iteration made after the load is kept through a reload, and an
+/// iteration's snapshot not written is kept too.
+#[test]
+fn a_write_to_a_copy_in_an_iteration_added_later_survives_a_reload() {
+    let source = r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+        <repeatForSequence valueName="v" length="$n" name="r"><graph decorative><point name="P">(<number copyWithState="$n"/>, <number copyWithState="$v"/>)</point></graph></repeatForSequence>
+        <p name="p">$r[1].P $r[2].P $r[3].P</p>"#;
+    let mut doc = load(source).unwrap();
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(common::text(&doc, "p"), "(1, 1) (3, 2) (3, 3)");
+    common::set(&mut doc, "r[3].P", "x", 7.0);
+    assert_eq!(common::text(&doc, "p"), "(1, 1) (3, 2) (7, 3)");
+    let saved = doc.save_state();
+    let mut again = load(source).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&again, "p"), "(1, 1) (3, 2) (7, 3)");
+    assert_eq!(again.save_state(), saved);
+}

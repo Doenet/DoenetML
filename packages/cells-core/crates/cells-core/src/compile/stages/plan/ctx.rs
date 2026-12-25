@@ -2071,13 +2071,23 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(declared);
         };
         // Decided by what the element is (ADR 0087), from its record.
-        let (rt, re) = self
-            .p
-            .rd
-            .static_target(&self.p.ar, self.t, p)
+        let (_, record) = self
+            .target_record(p)?
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
-        let record = self.p.parsed.record(rt, re)?;
         (decide.0)(self, &record)
+    }
+
+    /// The type and the record of the element `p` names, None where it
+    /// names none by its names alone.
+    pub(crate) fn target_record(
+        &mut self,
+        p: RefId,
+    ) -> Result<Option<(ComponentType, record::Record)>> {
+        let Some((rt, re)) = self.p.rd.static_target(&self.p.ar, self.t, p) else {
+            return Ok(None);
+        };
+        let ty = self.p.rd.referent_row(rt, re).component_type;
+        Ok(Some((ty, self.p.parsed.record(rt, re)?)))
     }
 
     /// Math text as tokens, `$ref`s as cell leaves, and where its text came
@@ -4332,6 +4342,20 @@ impl<'a> PlanCtx<'_, 'a> {
     /// gives three coordinates (#2989).
     pub(crate) fn names_three(&mut self, p: RefId) -> bool {
         self.p.rd.names_three(&mut self.p.ar, self.t, p, 0)
+    }
+
+    /// The third coordinate and the count of coordinates of the point `p`
+    /// names, where that count is a value's: an entry of a list over a
+    /// value (#2989). None for any other.
+    pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[RefId; 2]>> {
+        let (rd, ar) = (&self.p.rd, &mut self.p.ar);
+        if !rd.names_live_entry(ar, self.t, p) {
+            return Ok(None);
+        }
+        Ok(Some([
+            rd.plan_with_prop(ar, self.t, p, "z")?,
+            rd.plan_with_prop(ar, self.t, p, "numDimensions")?,
+        ]))
     }
 
     /// The count of coordinates of the element of type `ty` that reference

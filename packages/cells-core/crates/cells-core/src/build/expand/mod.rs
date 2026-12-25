@@ -2121,7 +2121,9 @@ impl<'c> Builder<'c> {
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text
                 // reads it (ADR 0038).
-                if let Some(expr) = self.expr_target(targets[0]) {
+                // A math lowered to numbers shows its text as written.
+                let shown = self.expr_target(targets[0]);
+                if let Some(expr) = shown.or_else(|| self.lowered_form(targets[0], scope)) {
                     targets[0] = expr;
                 }
                 // A string id shows as a text, a math cell as a math; a
@@ -2934,10 +2936,11 @@ impl<'c> Builder<'c> {
         }
         // The owner of the prop it copies, whose display settings fill in
         // its own (ADR 0107).
-        let settings_from = self.compiled.plans.templates[inst.template.index()]
+        let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
-            .settings_from;
-        if let Some(p) = settings_from
+            .settings
+            .as_deref();
+        if let Some(p) = settings.map(|s| s.from)
             && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
         {
             // An item of a repeat over a list: its entry's row, where the
@@ -2977,10 +2980,7 @@ impl<'c> Builder<'c> {
                 self.note_shown_entry(comp, p, inst.scope);
             }
         }
-        let settings_entry = self.compiled.plans.templates[inst.template.index()]
-            .plan(inst.elem)
-            .settings_entry;
-        if let Some(p) = settings_entry {
+        if let Some(p) = settings.and_then(|s| s.entry) {
             self.note_shown_entry(comp, p, inst.scope);
         }
         // A copy of a type with a list was made whole by `place_list_copy`:
@@ -3280,6 +3280,10 @@ impl<'c> Builder<'c> {
                         )
                     {
                         self.written_source(*expr, *post, inst.scope)?
+                    } else if !self.is_symbolic(comp)
+                        && let Some(form) = self.referent_form(*expr, inst.scope)
+                    {
+                        BuiltSource::Alias(form)
                     } else {
                         BuiltSource::Const(f64::NAN)
                     }

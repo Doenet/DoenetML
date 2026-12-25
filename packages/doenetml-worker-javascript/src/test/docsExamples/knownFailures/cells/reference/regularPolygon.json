@@ -1,8 +1,4 @@
 {
-    "reference/regularPolygon.mdx#1654d616a5": {
-        "ref": "#3163",
-        "reason": "doenet-e0065: cannot extend a <regularPolygon> (extend=\"$largePoly.vertices\") as a <group>: a <regularPolygon> is not a <group>, and this core cannot make one of it yet"
-    },
     "reference/regularPolygon.mdx#cd4d769b82": {
         "ref": "#4120",
         "reason": "an updateValue on a fixed polygon can never act, so it is an error at load (#4120), where the example's prose calls the button ineffective; the example wants updating"

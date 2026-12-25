@@ -176,6 +176,34 @@ pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
         && ty.typing().and_then(|t| t.stands_in).is_none()
 }
 
+/// Whether `tag` reads one value where a reference stands in it or in an
+/// attribute of it, so that one naming a component with none is a blank
+/// with a warning (VALUES-1.4, #3163): a value's tag or an object's. A
+/// list, an operator that combines several values and an action have an
+/// error of their own.
+pub(crate) fn reads_one_value(tag: &str) -> bool {
+    use crate::components::types::TypeKind;
+    const VALUES: [&str; 6] = ["math", "number", "integer", "text", "boolean", "evaluate"];
+    VALUES.contains(&tag)
+        || ComponentType::from_tag(tag)
+            .filter(|ty| !ty.is_button())
+            .and_then(|ty| ty.typing())
+            .is_some_and(|ty| ty.kind == TypeKind::Object)
+}
+
+/// Whether a component of type `ty` with no value this core reads has one
+/// by the spec where `tag` reads it: what stands in as another in a math
+/// (an atom, its symbol, #4654), an `<m>` given to a function (LISTS-1.7,
+/// #4581) and a `<cell>` (#4034). Its refusal stays an error: a warning
+/// that it has no value would be false.
+pub(crate) fn has_a_value_unread(tag: &str, ty: ComponentType) -> bool {
+    use crate::components::types::StandsIn;
+    let stands_in = ty.typing().and_then(|t| t.stands_in);
+    ty.tag() == "cell"
+        || tag == "math" && stands_in.is_some()
+        || tag == "evaluate" && matches!(stands_in, Some(StandsIn::Shows { prop: "math", .. }))
+}
+
 /// Whether `tag` names an object or notation with no value of its own (a
 /// `<line>`, an `<m>`): what a `<boolean>` reads as a type mix, false.
 pub(crate) fn valueless(tag: &str) -> bool {

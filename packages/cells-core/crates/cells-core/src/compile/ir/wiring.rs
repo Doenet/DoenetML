@@ -777,6 +777,11 @@ impl ElemWiring {
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }
+    /// The source planned for the public `port`, taken so another can be
+    /// planned over it.
+    pub(crate) fn take_prop(&mut self, port: Port) -> Option<Source> {
+        self.props[port.index()].take()
+    }
     /// The list's points, which fill the public ports after the table's
     /// props (`item`), with their given leaves.
     pub(crate) fn set_list(&mut self, points: Vec<[Wire; 2]>) {

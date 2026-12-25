@@ -751,12 +751,6 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(1,1)" }
               - { ref: "$r[3].P", value: "(7,3)" }
-expectedFailures:
-    cells:
-        ref: "#3800"
-        reason: "the drag of the third iteration's point, made after the load, is lost at the reload: (3, 3)"
-        fails:
-            - "after step 3 (reload): $r[3].P is"
 ```
 
 ```yaml case
@@ -2384,9 +2378,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back; and the list of the repeat's values is shown simplified (2, 4)"
+        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
             - 'after step 3 (reload): shows'

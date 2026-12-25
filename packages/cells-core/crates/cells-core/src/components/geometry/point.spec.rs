@@ -40,6 +40,48 @@ spec! {
         expect { "T.x" = 3, "T.y" = 4, "T.z" = 2, "P.x" = -5, "P.y" = 0 }
     }
 
+    // A point of three coordinates, as the current core constrains it: a
+    // grid holds each coordinate, an object in the plane has its third 0,
+    // and a graph's bounds leave it.
+    case "constraints on a point of three" {
+        doenet r#"<graph><point name="A">(1.2,2.3,3.4)<constrainToGrid/></point>
+                  <point name="B">(1.2,2.3,3.4)<constrainToGrid dz="2" zOffset="1.5"/></point>
+                  <point name="C">(1.2,2.3,3.4)<constrainTo><line>y=x</line></constrainTo></point>
+                  <point name="D">(1.2,20.3,3.4)<constrainToGraph/></point>
+                  <point name="E">(1.2,20.3,3.4)<constrainToGraph/><constrainToGrid/></point></graph>"#;
+        expect { "A.coords" = (1, 2, 3), "B.coords" = (1, 2, 3.5), "C.coords" = (1.75, 1.75, 0),
+                 "D.coords" = (1.2, 9.8, 3.4), "E.coords" = (1, 10, 3), "A.constraintUsed" = 1 }
+        request { "A.x" = 4.4, "A.y" = 4.6 }
+        expect { "A.coords" = (4, 5, 3) }
+    }
+
+    case "a point of three attracted to a grid" {
+        doenet r#"<graph><point name="A">(1.1,2.1,3.1)<attractToGrid/></point>
+                  <point name="B">(1.1,2.1,3.4)<attractToGrid/></point>
+                  <point name="C">(1.4,2.1,3.1)<attractToGrid/></point>
+                  <point name="D">(1.4,2.1,3.1)<attractToGrid includeGridlines/></point>
+                  <point name="E">(1.1,2.1,3.4)<attractToGrid name="g" zThreshold="0.5"/></point></graph>"#;
+        expect { "A.coords" = (1, 2, 3), "B.coords" = (1.1, 2.1, 3.4), "C.coords" = (1.4, 2.1, 3.1),
+                 "D.coords" = (1.4, 2, 3), "E.coords" = (1, 2, 3), "A.constraintUsed" = 1,
+                 "B.constraintUsed" = 0, "C.constraintUsed" = 0, "g.zThreshold" = 0.5, "g.dz" = 1 }
+        request { "C.x" = 0.9 }
+        expect { "C.coords" = (1, 2, 3) }
+    }
+
+    case "a constraint that places no third coordinate is an error at it" {
+        doenet r#"<graph><point name="A">(1.2,2.3,3.4)<constrainTo><point>(1,1)</point></constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
+        expect { "A.coords" = (1.2, 2.3, 3.4) }
+    }
+
+    case "a constraint's attributes read back" {
+        doenet r#"<graph><point>(1,2)<constrainToGrid name="g" dx="2" zOffset="0.5"/></point>
+                  <point>(1,2)<constrainToGraph name="b" buffer="0.1"/></point>
+                  <point>(1,2)<constrainTo name="t" relativeToGraphScales><line/></constrainTo></point></graph>"#;
+        expect { "g.dx" = 2, "g.dy" = 1, "g.dz" = 1, "g.xOffset" = 0, "g.zOffset" = 0.5,
+                 "b.buffer" = 0.1, "t.relativeToGraphScales" = 1 }
+    }
+
     // #4241: the point written whole, as an input bound to it writes it,
     // is constrained: its coordinates invert together, once.
     case "a constrained point written whole is constrained" {

@@ -373,6 +373,18 @@ impl SourceReader<'_> {
                 pieces.push(vec![Token::Cell(nothing)]);
                 continue;
             }
+            // One written there likewise.
+            if one_value
+                && !ar.booleans_in_math
+                && !placeholder_an_entry(around.toks, k)
+                && let Some(picks) = self.written_select_picks(ar, t, m)
+            {
+                let display = self.dast.macro_display(m);
+                let nothing = ar.mix_ref(picks[0], &list_in_math(&display));
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -469,9 +481,8 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 // A reference, or a list written there (`2<sequence/>`,
-                // #4315).
-                && (self.dast.kind(m) == NodeKind::Macro
-                    || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
+                // #4315), a repeat among them (CORE-REQUESTS row 3).
+                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
