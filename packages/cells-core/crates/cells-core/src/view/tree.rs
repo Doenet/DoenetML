@@ -772,6 +772,7 @@ impl View {
                 // Shapes, drawn only in a graph, show nothing in text to
                 // put a comma between.
                 is(ty, BLOCK)
+                    || crate::view::elements::is_feedback(doc, c)
                     || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
             }),
             FlatDastContent::Text(_) => false,

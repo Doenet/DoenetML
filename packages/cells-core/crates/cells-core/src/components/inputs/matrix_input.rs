@@ -22,7 +22,7 @@ component! {
     /// With `bindValueTo` it is a bound matrix input ([`bound`]). An
     /// answer's input (its `expr`).
     tags: ["matrixInput"],
-    flags: [copyable, worked],
+    flags: [copyable, worked, derived_items],
     reads_as: Math,
     structure: Repeat { count: numRows },
     item: MatrixInputRow(row),
@@ -116,7 +116,7 @@ pub(crate) mod bound {
         /// and `defaultEntry` are read and ignored, as in the current
         /// core.
         tags: ["matrixInput"],
-        flags: [copyable, internal, worked],
+        flags: [copyable, internal, worked, derived_items],
         reads_as: Math,
         structure: Repeat { count: numRows },
         item: BoundMatrixInputRow(super::bound_row),
@@ -432,11 +432,14 @@ fn row(ctx: &mut ItemCtx<'_>) -> row::Planned {
 
 /// A box of an unbound grid: an essential expression that starts as the
 /// prefill's entry at its row and column, else the default entry; of a
-/// prefill followed, that entry until one is entered.
+/// prefill followed, that entry until one is entered. An extend's box is
+/// its source's there, which typing writes.
 fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     let at = row::Props::PORTS;
     let own = cell::Props::PORTS;
-    let expr = if ctx.maker_reads("prefill") {
+    let expr: Wire = if let Some(source) = ctx.source_item("expr") {
+        source.into()
+    } else if ctx.maker_reads("prefill") {
         let (line, default, col) = (
             ctx.owner(at.prefill),
             ctx.owner(at.defaultEntry),
@@ -444,13 +447,13 @@ fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
         );
         let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![line, col]);
         let entry = ctx.computed(OpSpec::NanTo, vec![entry, default]);
-        ctx.following(cell::param::ENTERED, entry)
+        ctx.following(cell::param::ENTERED, entry).into()
     } else {
-        ctx.seed_entry(at.prefill, at.defaultEntry)
+        ctx.seed_entry(at.prefill, at.defaultEntry).into()
     };
     cell::Planned {
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]),
-        expr: expr.into(),
+        expr,
     }
 }
 
