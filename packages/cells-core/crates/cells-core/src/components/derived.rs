@@ -104,6 +104,10 @@ const fn shape_row(
 /// `asMath` and `value`).
 const NUMBER_SHAPE_ARGS: &[&str] = &["asMath", "value"];
 
+/// Those of its `isNumber` and `isNumeric`: it has no text as written, so
+/// its expression again.
+const NUMBER_SHAPE_TEST_ARGS: &[&str] = &["asMath", "value", "asMath"];
+
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
 
@@ -1018,7 +1022,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumber",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: false }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1026,7 +1030,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumeric",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: true }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1285,13 +1289,13 @@ pub(crate) const DERIVED: &[Derived] = &[
         NUMBER_SHAPED,
         "isNumber",
         SymKind::MathIs { numeric: false },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     shape_row(
         NUMBER_SHAPED,
         "isNumeric",
         SymKind::MathIs { numeric: true },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     // A matrix's entries as a list, and how many (its own `rows`,
     // `columns` and size are below and its planner's).

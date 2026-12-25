@@ -2375,7 +2375,7 @@ fn open_step(end: f64, width: f64) -> f64 {
 /// `x` held in the domain `d` (lower, upper, lower closed, upper closed):
 /// past an end it stops there when the end is closed, an [`open_step`]
 /// inside it when open. An endpoint that is no number is no bound.
-fn into_domain(x: f64, d: &[f64]) -> f64 {
+pub(super) fn into_domain(x: f64, d: &[f64]) -> f64 {
     let (lo, hi, lo_closed, hi_closed) = (d[0], d[1], d[2], d[3]);
     if x.is_nan() {
         return x;

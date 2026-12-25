@@ -2203,6 +2203,9 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ConstrainTo
+                | ComponentType::ConstrainToGrid
+                | ComponentType::ConstrainToGraph
                 | ComponentType::ControlVectors
         )
     }
