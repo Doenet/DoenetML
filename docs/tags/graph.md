@@ -3519,12 +3519,6 @@ steps:
       value: true
       expect:
           references: [{ ref: $ti2.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4252"
-        reason: "a text input takes no disabled, and a text input and a button have no disabled property"
-        fails:
-            - "after step 5 (setBoolean): $uv.disabled is"
 ```
 
 ```yaml case
@@ -3619,13 +3613,11 @@ steps:
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
 expectedFailures:
     cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
+        ref: "#4237"
+        reason: "a drag moves what its draggable, given by an input, or its fixLocation holds: the adapter's anchor move doesn't ask is_drag_refused"
         fails:
-            - "a1 shows"
             - "renders item1: anchor is"
             - "renders item2: anchor is"
-            - "$item2.disabled is"
 ```
 
 ```yaml case
@@ -3840,12 +3832,11 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153"
-        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
+        ref: "#4237"
+        reason: "a drag moves what its draggable, given by an input, or its fixLocation holds: the adapter's anchor move doesn't ask is_drag_refused"
         fails:
             - 'renders ti'
             - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4060,12 +4051,11 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
+        ref: "#4237"
+        reason: "a drag moves what its draggable, given by an input, or its fixLocation holds: the adapter's anchor move doesn't ask is_drag_refused"
         fails:
             - 'renders ti'
             - 'renders u'
-            - 'after step 1 (drag): a shows'
 ```
 
 ```yaml case
@@ -4133,13 +4123,11 @@ steps:
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
 expectedFailures:
     cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
+        ref: "#4237"
+        reason: "a drag moves what its draggable, given by an input, or its fixLocation holds: the adapter's anchor move doesn't ask is_drag_refused"
         fails:
             - "renders c1: anchor is"
             - "renders t2: anchor is"
-            - "$c2.disabled is"
-            - "$t2.disabled is"
 ```
 
 ```yaml case
