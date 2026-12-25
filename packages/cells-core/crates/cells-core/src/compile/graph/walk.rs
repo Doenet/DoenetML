@@ -24,6 +24,9 @@ pub(super) enum At {
     },
 }
 
+/// The nodes a reference names, with the label of a read of them.
+type Named = (Vec<Option<GraphNode>>, Label);
+
 /// Stamping, references: a reference walked through the stamped templates in
 /// the abstract, as a build resolves it (`build/expand/resolve.rs`).
 impl<'c> Stamp<'c> {
@@ -597,11 +600,7 @@ impl<'c> Stamp<'c> {
     /// reads the first: each value it names is any of theirs, the others'
     /// its definitions in later iterations. Without them, what only a
     /// later one reads would be taken as read by nothing (ADR 0123).
-    pub(super) fn over_items(
-        &mut self,
-        t: TemplateId,
-        read: &dyn Fn(&mut Self) -> (Vec<Option<GraphNode>>, Label),
-    ) -> (Vec<Option<GraphNode>>, Label) {
+    pub(super) fn over_items(&mut self, t: TemplateId, read: &dyn Fn(&mut Self) -> Named) -> Named {
         let outer = std::mem::take(&mut self.items);
         let (mut nodes, label) = read(self);
         let Items { at, count } = std::mem::take(&mut self.items);
