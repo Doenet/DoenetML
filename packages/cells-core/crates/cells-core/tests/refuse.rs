@@ -21,9 +21,10 @@ fn drag(doc: &mut Document, name: &str, x: f64, y: f64) -> usize {
 
 #[test]
 fn a_value_that_feeds_both_operands_is_refused_and_warned() {
-    // `n * n`: the inverse would write `n` holding the other `n` still.
+    // `min(n, n + 1)`: the inverse would write `n` holding the other `n`
+    // still.
     let mut doc = load(
-        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n * $n" y="0"/></graph>"#,
+        r#"<numberInput name="n" value="2"/><graph><point name="p" x="min($n, $n + 1)" y="0"/></graph>"#,
     )
     .unwrap();
     assert!(
@@ -54,9 +55,9 @@ fn a_value_reaching_its_cell_through_another_cell_is_refused() {
 
 #[test]
 fn values_from_different_sources_are_not_refused() {
-    // ADR 0018: `<point x="$k $n"/>` writes `k`, and lands.
+    // `min($k, $n)` writes `k`, and lands.
     let mut doc = load(
-        r#"<number name="k">2</number><numberInput name="n" value="3"/><graph><point name="p" x="$k $n" y="0"/></graph>"#,
+        r#"<number name="k">2</number><numberInput name="n" value="3"/><graph><point name="p" x="min($k, $n)" y="0"/></graph>"#,
     )
     .unwrap();
     assert!(
@@ -64,8 +65,8 @@ fn values_from_different_sources_are_not_refused() {
         "{:?}",
         doc.diagnostics()
     );
-    assert_eq!(drag(&mut doc, "p", 12.0, 0.0), 0);
-    assert_eq!(doc.value("k", "value"), Some(4.0));
+    assert_eq!(drag(&mut doc, "p", 1.0, 0.0), 0);
+    assert_eq!(doc.value("k", "value"), Some(1.0));
 }
 
 #[test]
@@ -85,7 +86,7 @@ fn a_point_is_refused_whole_when_one_coordinate_is() {
     // the current core fails the whole update when one coordinate fails.
     let mut doc = load(
         r#"<numberInput name="n" value="2"/><numberInput name="m" value="0"/>
-           <graph><point name="p" x="$n * $n" y="$m"/></graph>"#,
+           <graph><point name="p" x="min($n, $n + 1)" y="$m"/></graph>"#,
     )
     .unwrap();
     assert_eq!(drag(&mut doc, "p", 9.0, 5.0), 1);
@@ -155,4 +156,36 @@ fn each_input_bound_to_a_fixed_math_is_warned() {
         .filter(|d| d.code == "cells-request-lands-nowhere")
         .count();
     assert_eq!(warned, 2, "{:?}", doc.diagnostics());
+}
+
+#[test]
+fn a_product_of_two_changeable_values_leaves_its_coordinate() {
+    // INTERACTION-2.2: neither value is the one to write (#3608), so the
+    // coordinate stays and the other one lands, with no diagnostic.
+    for x in ["$a $b", "$a / $b", "3 / $a * $b", "$a * $a"] {
+        let mut doc = load(&format!(
+            r#"<numberInput name="a" value="2"/><numberInput name="b" value="4"/><numberInput name="m" value="0"/>
+            <graph><point name="p" x="{x}" y="$m"/></graph>"#
+        ))
+        .unwrap();
+        assert!(
+            !codes(&doc).iter().any(|c| c.starts_with("cells-")),
+            "{x}: {:?}",
+            doc.diagnostics()
+        );
+        drag(&mut doc, "p", 12.0, 5.0);
+        assert_eq!(doc.value("a", "value"), Some(2.0), "{x}");
+        assert_eq!(doc.value("b", "value"), Some(4.0), "{x}");
+        assert_eq!(doc.value("m", "value"), Some(5.0), "{x}");
+    }
+    // Past a fixed number, the one changeable value takes it.
+    for x in ["$k $a", "$a $k", "$a / $k"] {
+        let mut doc = load(&format!(
+            r#"<number name="k" fixed>2</number><numberInput name="a" value="2"/>
+            <graph><point name="p" x="{x}" y="0"/></graph>"#
+        ))
+        .unwrap();
+        assert_eq!(drag(&mut doc, "p", 12.0, 0.0), 0, "{x}");
+        assert_eq!(doc.value("p", "x"), Some(12.0), "{x}");
+    }
 }

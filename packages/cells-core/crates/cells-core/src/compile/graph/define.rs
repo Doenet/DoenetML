@@ -574,8 +574,8 @@ impl Defined {
         if let Some((turned, a, b)) = turn {
             *at.get_mut(g) = Def::op(GraphOp::Spec(turned), vec![b, a]);
         }
-        // A sum or a difference both of whose inputs lead to state doesn't
-        // run backward (INTERACTION-1.1, #4120): no input is the one a
+        // A sum, a difference, a product or a quotient both of whose inputs
+        // lead to state doesn't run backward (INTERACTION-2.2, #4120, #3608): no input is the one a
         // request writes, so none is; a drag or an action through it is
         // dropped, as the refuse analysis tells at load.
         let both = match at.get(g) {
@@ -595,6 +595,16 @@ impl Defined {
                     // `b - a`: the difference of the same two, the other way.
                     GraphOp::Spec(OpSpec::RSub) => {
                         Some((OpSpec::SubBoth, op.inputs()[1], op.inputs()[0]))
+                    }
+                    GraphOp::Spec(OpSpec::Mul) => {
+                        Some((OpSpec::MulBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    GraphOp::Spec(OpSpec::Div) => {
+                        Some((OpSpec::DivBoth, op.inputs()[0], op.inputs()[1]))
+                    }
+                    // `b / a`: the quotient of the same two, the other way.
+                    GraphOp::Spec(OpSpec::RDiv) => {
+                        Some((OpSpec::DivBoth, op.inputs()[1], op.inputs()[0]))
                     }
                     _ => None,
                 }

@@ -8,9 +8,9 @@
 //! somewhere. An input *leads to state* when the writable walk from it
 //! reaches a value slot no constant flag holds.
 //!
-//! A sum or a difference both of whose inputs lead to state becomes
-//! `AddBoth` or `SubBoth`, whose inverse drops: it doesn't run backward
-//! (ADR 0026, amended).
+//! A sum, a difference, a product or a quotient both of whose inputs lead
+//! to state becomes `AddBoth`, `SubBoth`, `MulBoth` or `DivBoth`, whose
+//! inverse drops: it doesn't run backward (ADR 0026, amended).
 //!
 //! A component's own table keeps its operators as written. Operators are
 //! oriented from their inputs up, by a depth-first walk from the author's
@@ -94,8 +94,9 @@ impl SlotCells {
                 **op = PlannedOp::Spec(turned);
             }
         }
-        // A sum or a difference both of whose inputs lead to state doesn't
-        // run backward (INTERACTION-1.1, ADR 0026 amended): its inverse
+        // A sum, a difference, a product or a quotient both of whose inputs
+        // lead to state doesn't run backward (INTERACTION-2.2, ADR 0026
+        // amended): its inverse
         // drops, as the compile's orientation has it.
         if let BuiltSource::Op(op, start, 2) = &x.sources[at.index()]
             && let PlannedOp::Spec(spec) = **op
@@ -108,6 +109,9 @@ impl SlotCells {
                 OpSpec::Add => Some((OpSpec::AddBoth, false)),
                 OpSpec::Sub => Some((OpSpec::SubBoth, false)),
                 OpSpec::RSub => Some((OpSpec::SubBoth, true)),
+                OpSpec::Mul => Some((OpSpec::MulBoth, false)),
+                OpSpec::Div => Some((OpSpec::DivBoth, false)),
+                OpSpec::RDiv => Some((OpSpec::DivBoth, true)),
                 _ => None,
             };
             if let Some((both, swap)) = both {

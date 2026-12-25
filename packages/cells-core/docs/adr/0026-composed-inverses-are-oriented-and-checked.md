@@ -457,7 +457,8 @@ a property of the operator, not of what asks it.
   the refuse analysis finds the drop at load.
 - A sum with one changeable input still writes it (decision 2), past a
   fixed number, a fixed input or a number reading only a fixed one.
-  Products, quotients, `Min` and `Max` keep decision 3.
+  Products, quotients, `Min` and `Max` keep decision 3. (Products and
+  quotients no longer: the amendment below.)
 - A matrix times a point (`$A$P`) has a sum of two changeable terms in
   each coordinate, so a drag of it is dropped; it was refused before as
   reaching its source twice. So is a sum both of whose inputs reach one
@@ -530,3 +531,13 @@ of one that takes an entry (`Entry`, `ListItem`) changes that one alone.
 
 Tests: `list.rs` "a_change_of_one_entry_counts_the_paths_of_that_entry" and
 "a_list_of_a_shapes_points_or_of_an_input_keeps_every_coordinate".
+
+## Amendment: nor does a product or a quotient of two changeable values
+
+2026-12-25 (#3608, INTERACTION-2.2: "a formula that isn't one changeable
+value through `+ − × ÷` by constants takes no change"). An author's `Mul`,
+`Div` or `RDiv` both of whose inputs lead to state becomes `MulBoth` or
+`DivBoth`, as a sum becomes `AddBoth`, with the same results: a drag leaves
+the coordinate, a binding warns (`cells-request-lands-nowhere`), and an
+action whose target is one is an error at load. `Min` and `Max` keep
+decision 3.
