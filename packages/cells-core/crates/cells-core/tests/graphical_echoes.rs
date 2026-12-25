@@ -407,3 +407,22 @@ fn an_anchored_values_draggable_from_an_input_refuses_a_drag() {
     assert!(doc.is_drag_refused(c, "anchor", false, true));
     assert!(!doc.movable(c));
 }
+
+/// One whose `draggable` is written as `false` refuses a drag too, and a copy
+/// of it, though its flag has no cell.
+#[test]
+fn an_anchored_value_written_as_not_draggable_refuses_a_drag() {
+    let doc = load(
+        r#"<graph decorative><number name="n" anchor="(1,2)" draggable="false">3</number><number name="c" extend="$n"/><math name="m" anchor="(1,2)">x</math></graph>"#,
+    )
+    .unwrap();
+    for (name, refused) in [("n", true), ("c", true), ("m", false)] {
+        let c = doc.resolve_path(name).unwrap();
+        assert_eq!(
+            doc.is_drag_refused(c, "anchor", false, true),
+            refused,
+            "{name}"
+        );
+        assert_eq!(doc.movable(c), !refused, "{name}");
+    }
+}
