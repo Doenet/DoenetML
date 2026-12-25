@@ -3121,23 +3121,24 @@ pub fn eval_function_at(
     };
     // An input with no value (an empty math input) is the blank, which a
     // symbolic evaluation puts in.
-    let Some(mut xs) = inputs
+    let Some(xs) = inputs
         .iter()
         .map(|&x| handle(x).or(symbolic.then_some(blank)))
         .collect::<Option<Vec<_>>>()
     else {
         return blank;
     };
-    // One input that is a list is spread over the variables, as the
-    // current core gives a list's items; a tuple or a vector is one input
-    // (LISTS-1.7, #4759), so a function of two variables given one is the
-    // blank, and one of one variable is at the tuple.
-    if let [x] = xs[..]
-        && engine.is_list(x.to_value())
-        && let Some(entries) = engine.entries(x)
-    {
-        xs = entries;
-    }
+    // One that is a list is its items, an input each, as the current core
+    // gives them; a tuple or a vector is one input (LISTS-1.7, #4759), so a
+    // function of two variables given one is the blank, and one of one
+    // variable is at the tuple.
+    let xs: Vec<Handle> = xs
+        .into_iter()
+        .flat_map(|x| match engine.is_list(x.to_value()) {
+            true => engine.entries(x).unwrap_or_else(|| vec![x]),
+            false => vec![x],
+        })
+        .collect();
     if xs.len() != names.len() {
         return blank;
     }
