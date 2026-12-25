@@ -3003,6 +3003,28 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // The item of a repeat over a literal list: its piece's.
+        let piece = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .piece_of()
+            .get((self.scopes[inst.scope].2 as usize).wrapping_sub(1))
+            .copied()
+            .flatten();
+        if let Some(p) = piece
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
+        {
+            let owner = prop
+                .and_then(|rp| self.entry_named(rp.sel, p))
+                .and_then(|j| {
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    self.components.child_list[s..s + n]
+                        .get(j as usize)?
+                        .as_comp()
+                })
+                .unwrap_or(owner);
+            self.components.settings_from.insert(comp, owner);
+        }
         // One named through a choice that has no such name, its reference
         // being an error, has none to show by.
         let named = |p: RefId| {

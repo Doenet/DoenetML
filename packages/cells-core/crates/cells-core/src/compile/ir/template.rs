@@ -233,6 +233,10 @@ pub(crate) enum EntryOf {
 pub(crate) struct RarePlan {
     settings: Option<SettingsOf>,
     capped: Vec<Capped>,
+    /// The piece each iteration's item is, of a repeat over a literal list
+    /// (`for="$m 2"`), where a reference gives it: whose display settings
+    /// it shows by (LISTS-1.5).
+    piece_of: Vec<Option<RefId>>,
 }
 
 /// Whose display settings fill in what an element does not write
@@ -361,6 +365,24 @@ impl ElemPlan {
     pub(crate) fn set_capped(&mut self, capped: Vec<Capped>) {
         if !capped.is_empty() || self.rare.is_some() {
             self.rare.get_or_insert_default().capped = capped;
+        }
+    }
+
+    /// The piece each iteration's item is, where a reference gives it
+    /// ([`RarePlan::piece_of`]).
+    pub(crate) fn piece_of(&self) -> &[Option<RefId>] {
+        self.rare.as_ref().map_or(&[], |r| &r.piece_of)
+    }
+
+    /// [`Self::piece_of`], to rewrite.
+    pub(crate) fn piece_of_mut(&mut self) -> &mut [Option<RefId>] {
+        self.rare.as_mut().map_or(&mut [], |r| &mut r.piece_of)
+    }
+
+    /// Sets [`Self::piece_of`].
+    pub(crate) fn set_piece_of(&mut self, pieces: Vec<Option<RefId>>) {
+        if pieces.iter().any(Option::is_some) || self.rare.is_some() {
+            self.rare.get_or_insert_default().piece_of = pieces;
         }
     }
 

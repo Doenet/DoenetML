@@ -387,6 +387,9 @@ impl<'a> Remap<'a> {
                 *p = self.reference(ar, *p);
             }
         }
+        for p in plan.piece_of_mut().iter_mut().flatten() {
+            *p = self.reference(ar, *p);
+        }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
         }
