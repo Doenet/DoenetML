@@ -704,12 +704,22 @@ impl Template {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Checked {
     pub(crate) attrs: Vec<PortAttrs>,
-    /// The `numToSelect` of each select of the template, by element: a
-    /// document constant the check evaluated (ADR 0037).
-    pub(crate) picks: Vec<(ElemId, u32)>,
+    /// The `numToSelect` of each select of the template, by element, as the
+    /// check evaluated it (ADR 0037).
+    pub(crate) picks: Vec<(ElemId, PickCount)>,
     /// Which ports a build gives a slot (ADR 0123). Empty when it gives
     /// every port one, as an unpruned load does.
     pub(crate) kept: Kept,
+}
+
+/// How many options a select picks: as many everywhere, or up to `most`,
+/// which its scope and the document's variant decide (ADR 0129).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PickCount {
+    pub(crate) most: u32,
+    /// Whether it may pick fewer: a build picks as many as the select's
+    /// `numItems` held in the build before.
+    pub(crate) varies: bool,
 }
 
 /// Which of a template's ports a build gives a slot (ADR 0123). A port
