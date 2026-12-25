@@ -722,11 +722,6 @@ expectedFailures:
         reason: "a missing number response is recorded as NaN, not as a blank"
         fails:
             - "after step 10 (submit): o2 shows"
-    cells:
-        ref: "#4338, #3688, #4610"
-        reason: "a missing boolean entry an award reads is recorded as a blank, not false, a text response is typed as a math, and a missing number is NaN after a reload"
-        fails:
-            - "after step 10 (submit): o3 shows"
 ```
 
 ```yaml case

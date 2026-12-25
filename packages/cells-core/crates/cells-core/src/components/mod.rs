@@ -1697,6 +1697,15 @@ impl ComponentType {
                 .is_some_and(|d| d.is_setting() && given.iter().any(|&(_, name)| name == d.name))
     }
 
+    /// The echo rows that are number display settings (`displayDigits` on
+    /// a `<point>`), which whatever shows the component, or a value of it,
+    /// rounds by: the document reads one given by a value, drawn or not.
+    pub(crate) fn echoed_settings(self) -> impl Iterator<Item = u8> {
+        derived::echoes_of(self)
+            .filter(|(_, row)| crate::document::DISPLAY_SETTINGS.contains(&row.name))
+            .map(|(op, _)| op)
+    }
+
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
     /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
@@ -3271,7 +3280,9 @@ mod tests {
         // of, for the next compile to give live lengths (ADR 0143).
         // `choice_conditionals`: the choices of a `<conditionalContent>`
         // among a choice input's, there while their case is shown (#4447).
-        const PLAN_CTX_METHODS: usize = 258;
+        // `names_a_part`: a coordinate that is no number shows its math in a
+        // text (ADR 0139).
+        const PLAN_CTX_METHODS: usize = 260;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
