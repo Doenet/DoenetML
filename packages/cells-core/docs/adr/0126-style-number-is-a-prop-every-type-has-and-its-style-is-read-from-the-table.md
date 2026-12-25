@@ -30,7 +30,7 @@ them.
 ADR 0084 settled the style tables from the source and reads a
 component's style at view time (`Document::style_number`,
 `Document::selected_style`). Nothing in the cell graph holds either, so a
-reference to one is `cells-unknown-prop`.
+reference to one is `doenet-e0106`.
 
 ## Decision
 

@@ -113,8 +113,8 @@ expectedFailures:
         reason: "a slider has no items or numItems property"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s.items[2]"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.items"'
+            - 'after the load: unexpected error doenet-e0106 at "$s.items[2]"'
 ```
 
 ```yaml case

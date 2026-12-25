@@ -37,9 +37,9 @@ pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
-pub(crate) use lists::ListEntry;
 use lists::Splice;
 pub(in crate::compile) use lists::is_value_list;
+pub(crate) use lists::{ListEntry, Setting, ShownBy};
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
@@ -1108,6 +1108,7 @@ impl<'a> Planning<'a> {
     /// that boxes it.
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_elem_inner(t, e)?;
+        self.boolean_never_missing(t, e);
         self.plan_anchor(t, e)?;
         self.hide_as_copied(t, e);
         self.plan_display(t, e)?;

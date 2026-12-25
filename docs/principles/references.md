@@ -3128,7 +3128,7 @@ expectedFailures:
         reason: "a name inside a list in a conditional's or a select's case is an unknown property (#4437: read through a case, not yet); an extend of a select now shows its picks (ADR 0140)"
         fails:
             - "after the load: shows"
-            - "after the load: unexpected error cells-unknown-prop"
+            - "after the load: unexpected error doenet-e0106"
             - "after step 1 (typeMath)"
 ```
 

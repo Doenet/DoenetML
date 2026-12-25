@@ -100,6 +100,38 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// A `<boolean extend="$b">` whose value is its referent's, where that
+    /// may name nothing, reads it as itself or false (VALUES-1.3, #4455),
+    /// as one made from a boolean's value does ([`Self::boolean_read`]).
+    pub(super) fn boolean_never_missing(&mut self, t: TemplateId, e: ElemId) {
+        let row = self.rd.own_row(t, e);
+        let ty = row.component_type;
+        if !ty.plays(crate::components::Role::BooleanValue)
+            || row.node == NodeId::NONE
+            || self.rd.dast.kind(row.node) != NodeKind::Element
+        {
+            return;
+        }
+        let (Some(value), Some(p)) = (
+            ty.prop_index("value"),
+            self.tables[t.index()].plans[e.index()].extend,
+        ) else {
+            return;
+        };
+        if !self.may_be_missing(p) {
+            return;
+        }
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(..)))) = props.get(value) {
+            let held = Port::table(props.len());
+            let read = std::mem::replace(
+                &mut props[value],
+                Source::computed_k(OpSpec::BlankTo, held, 0.0),
+            );
+            props.push(read);
+        }
+    }
+
     /// `extend="$c.prop"`: the element's value props alias the named prop.
     pub(super) fn plan_extend_prop(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -146,13 +178,19 @@ impl<'a> Planning<'a> {
                 Some(crate::components::TextKind::Coords(..))
             )
             && plan.entries.is_empty()
-            && plan
+            && plan.node != NodeId::NONE
+            && (plan
                 .prop
                 .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
-            && plan.node != NodeId::NONE
-            && !self.rd.own_row(t, e).copy.unlinked()
+                // Or a copy of a value that is a math (a math input's).
+                || self.rd.own_row(t, e).copy.unlinked()
+                    && self.rd.names_live_math(&self.ar, t, p))
         {
-            return self.plan_extend_prop_as_children(t, e, p);
+            self.plan_extend_prop_as_children(t, e, p)?;
+            if self.rd.own_row(t, e).copy.unlinked() {
+                self.seed_what_reads(t, e, p);
+            }
+            return Ok(());
         }
         // A point can't be made from a text either (TYPES-2.2): a text
         // response (`$a.currentResponses.ti`), a text choice's value.
@@ -646,6 +684,32 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?.given_attr(i, value);
         self.plan_record(t, e, component_type, record)
+    }
+
+    /// Each port of planned element `e` that reads reference `p`, a seed of
+    /// what it reads: a copy holds what it is made with (COPIES-1.5).
+    fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let node = self.ar.refs[p.index()].node;
+        let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
+        let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let n = props.len();
+        for k in 0..n {
+            let reads = match &props[k] {
+                Source::Flow(Flow::Alias(a)) => of(a),
+                Source::Flow(Flow::Op(_, args)) => args.iter().any(of),
+                Source::Flow(Flow::MathHandle(id, _)) => {
+                    matches!(*self.ar.arena.get(*id), Expr::Cell(q) if names(q))
+                }
+                _ => false,
+            };
+            if reads {
+                let held = Port::table(props.len());
+                let seed = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
+                let read = std::mem::replace(&mut props[k], seed);
+                props.push(read);
+            }
+        }
     }
 
     /// `extend="$x.prop"` on a type that reads the value as its children
@@ -1162,30 +1226,56 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         // An extend of what names no one element (a name in a pick, read
-        // through the choice's interface) that writes display settings
+        // through the choice's interface), or of a type that shares what a
+        // write sets only as a bare one (a `<math>`), that writes display settings
         // and style settings alone (`hide`, `styleNumber`): a bare copy,
         // those settings its own, which display and style planning read
         // from its attributes (INHERITANCE-2.4, #3894, #3163).
         if let Some(p) = extend
             && !has_children
             && bare
-            && self.extend_referent(t, p).is_none()
-            && !self.ar.refs[p.index()].names_nothing()
+            && match self.extend_referent(t, p) {
+                None => !self.ar.refs[p.index()].names_nothing(),
+                Some(r) => {
+                    ty.def().flags.shown_extend_is_bare
+                        && self.echo_referent_type(t, e, Some(r)) == Some(ty)
+                }
+            }
         {
-            let ty = self.rd.own_row(t, e).component_type;
+            let names_one = self.extend_referent(t, p).is_some();
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
                     ty.prop_defs().iter().position(|d| {
                         matches!(d.from, PropFrom::Display | PropFrom::Style)
                             && d.name.eq_ignore_ascii_case(o)
+                            // An attribute read back (`simplify`) may
+                            // change the value.
+                            && (d.echo.is_none() || !names_one)
                     })
                 })
                 .collect();
             if display.len() == own_attrs.len() {
                 self.plan_bare_copy(t, e);
-                for pi in display {
-                    self.tables[t.index()].plans[e.index()].props[pi] = Source::absent();
+                let props = &mut self.tables[t.index()].plans[e.index()].props;
+                for (pi, def) in ty.prop_defs().iter().enumerate() {
+                    // Its own text and LaTeX, which those settings round.
+                    if display.contains(&pi)
+                        || (def.computed_from(&display) && !unread_derived(def))
+                    {
+                        props[pi] = computed_or_absent(ty, pi);
+                    }
+                }
+                // Of digits and decimals, the one it does not write is not
+                // given, whatever its source says (`own_settings`).
+                let writes = |n: &str| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(n));
+                for (one, other) in crate::compile::ir::COUPLED_SETTINGS {
+                    if writes(other)
+                        && !writes(one)
+                        && let Some(pi) = ty.prop_index(one)
+                    {
+                        props[pi] = Source::absent();
+                    }
                 }
                 return Ok(());
             }

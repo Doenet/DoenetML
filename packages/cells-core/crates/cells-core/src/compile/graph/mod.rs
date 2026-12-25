@@ -665,6 +665,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
             ..Default::default()
         },
         iface: FxMap::default(),
+        index_stand_ins: Vec::new(),
         picks: FxMap::default(),
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
@@ -724,12 +725,24 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
     (s.g, s.failure)
 }
 
+/// How a stand-in chooses by an index from a value: the label of a read of
+/// the index, that of a read of an item, and whether it names none.
+#[derive(Clone, Copy)]
+struct IndexBy<'a> {
+    index_label: &'a [Coord],
+    label: &'a [Coord],
+    none: GraphNode,
+}
+
 /// The stamping's state.
 pub(super) struct Stamp<'c> {
     pub(super) c: CompiledRef<'c>,
     pub(super) g: TemplateGraph,
     /// Each interface stand-in, by (choice, position among the names used).
     pub(super) iface: FxMap<(ChoiceId, usize), u32>,
+    /// Each stand-in for whichever item an index from a value names, with
+    /// that index, the label of a read of it and that of a read of an item.
+    pub(super) index_stand_ins: Vec<(u32, GraphNode, Label, Label)>,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
     /// By the choose of what a cell indexes, a value of several symbolic
@@ -1411,6 +1424,11 @@ impl<'c> Stamp<'c> {
     /// `choice`, a conditional content's, or with none only reads them
     /// (a select built with every option).
     pub(super) fn stand_in_sources(&mut self, w: u32, choice: Option<GraphNode>) {
+        self.stand_in_sources_by(w, choice.map(|c| (c, None)));
+    }
+
+    /// [`Self::stand_in_sources`], or by an index from a value (`by`).
+    fn stand_in_sources_by(&mut self, w: u32, choice: Option<(GraphNode, Option<IndexBy<'_>>)>) {
         let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
             unreachable!("a stand-in")
         };
@@ -1450,6 +1468,7 @@ impl<'c> Stamp<'c> {
                     match self.member_cell(Comp::Made(w), m, port) {
                         SameCell::At(q) => self.slot(m, q),
                         SameCell::PastHidden => self.constant(1.0),
+                        SameCell::Is(v) => self.constant(v as f64),
                         SameCell::Past => self.missing(),
                     }
                 })
@@ -1473,7 +1492,25 @@ impl<'c> Stamp<'c> {
                     self.g.select_reads.insert(s, branch.clone());
                     self.reading(&branch, t)
                 }
-                Some(choice) => {
+                // By an index from a value: in chunks where it chooses among
+                // more than one choose reads, and what it names nothing by.
+                Some((index, Some(by))) => {
+                    let chosen =
+                        self.choose_over(index, by.index_label, &branch, by.label, false, t);
+                    let c = Comp::Made(w);
+                    let hides = self.shape(c).hide_slots(self.n_public(c));
+                    Def::Alias(if ty.live_len() == Some(port) {
+                        let one = self.constant(1.0);
+                        let which = self.op(t, OpSpec::Add, vec![by.none, one]);
+                        self.choose_over(which, &[], &[chosen, one], &[], false, t)
+                    } else if hides.skip(1).any(|h| h == port) {
+                        let hidden = self.op(t, OpSpec::Truthy, vec![chosen]);
+                        self.op(t, OpSpec::Max, vec![hidden, by.none])
+                    } else {
+                        chosen
+                    })
+                }
+                Some((choice, None)) => {
                     let n = byte(members.len());
                     let inputs = std::iter::once(choice).chain(branch).collect();
                     Def::op(GraphOp::Spec(OpSpec::Vec(VecOp::Choose { n })), inputs)
@@ -1563,6 +1600,23 @@ impl<'c> Stamp<'c> {
                 .filter(|_| def.reactive)
                 .map(|pi| self.g.port(t, e, pi));
             self.stand_in_sources(w, choice);
+        }
+        for (w, index, index_label, label) in std::mem::take(&mut self.index_stand_ins) {
+            let MadeKind::StandIn { members } = &self.g.made[w as usize].kind else {
+                unreachable!("a stand-in")
+            };
+            let n = members.len();
+            let t = self.g.made[w as usize].template;
+            let ones = vec![self.constant(1.0); n];
+            let one = self.choose_over(index, &index_label, &ones, &[], false, t);
+            let some = self.op(t, OpSpec::IsFinite, vec![one]);
+            let none = self.op(t, OpSpec::Not, vec![some]);
+            let by = IndexBy {
+                index_label: &index_label,
+                label: &label,
+                none,
+            };
+            self.stand_in_sources_by(w, Some((index, Some(by))));
         }
     }
 
@@ -2341,18 +2395,12 @@ impl<'c> Stamp<'c> {
     /// put it, as the build has it; of a member of another type, the prop
     /// of the same name ([`ComponentType::stand_in_prop`]).
     fn member_cell(&self, w: Comp, member: Comp, pi: usize) -> SameCell {
-        let (ty, of) = (self.component_type(w), self.component_type(member));
-        let n = self.n_public(member);
-        let cell = if ty == of {
-            (self.shape(w)).same_cell(self.n_public(w), pi, self.shape(member), n)
-        } else {
-            ty.stand_in_prop(of, pi)
-                .map_or(SameCell::Past, SameCell::At)
-        };
-        match cell {
-            SameCell::At(q) if q >= n => SameCell::Past,
-            cell => cell,
-        }
+        (self.shape(w)).cell_in(
+            self.n_public(w),
+            pi,
+            self.shape(member),
+            self.n_public(member),
+        )
     }
 
     /// Whether component `c`'s `expr` is a math cell.

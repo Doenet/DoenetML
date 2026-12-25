@@ -1571,6 +1571,11 @@ pub struct Flags {
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
     pub drawn_extend_is_bare: bool,
+    /// Whether an extend that writes display and style settings alone
+    /// (`<math extend="$m" displayDigits="5"/>`) is a bare one with those
+    /// settings, so it shares what a write sets with its referent, whatever
+    /// that was written as (REFERENCES-1.1).
+    pub shown_extend_is_bare: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -2086,6 +2091,13 @@ pub struct ExprOf {
 }
 
 impl PropDef {
+    /// Whether it is computed from one of the props at `positions`.
+    pub(crate) fn computed_from(&self, positions: &[usize]) -> bool {
+        matches!(self.from, PropFrom::Computed { args, .. } if args.iter().any(
+            |&a| matches!(a, ArgFrom::Prop(k) if positions.contains(&usize::from(k)))
+        ))
+    }
+
     /// The attribute that gives the prop: `attr`, or the prop's own name.
     pub fn attr_name(&self) -> &'static str {
         self.attr.unwrap_or(self.name)

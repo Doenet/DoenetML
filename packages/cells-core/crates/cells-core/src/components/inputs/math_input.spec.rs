@@ -316,4 +316,39 @@ spec! {
         request { "j.expr" = "x" }
         expect { "i.expr" = "0", "j.expr" = "x", "k.expr" = "", "bl[1].value" = 1, "b.value" = 1 }
     }
+
+    // The coordinate is the number `$a`, or computed from it, which no math
+    // that is no number is written to; a point's entry is taken whole or not.
+    case "bound to a point over a number, an entry that is no number is refused whole" {
+        doenet r#"<number name="a">1</number><point name="P">($a,2$a)</point><point name="Q">($a,5)</point>
+                  <mathInput name="x">$P.x</mathInput><mathInput name="y">$P.y</mathInput><mathInput name="q">$Q</mathInput>"#;
+        request { "x.expr" = "z+1" }
+        dropped(1)
+        request { "y.expr" = "z+1" }
+        dropped(1)
+        request { "q.expr" = "(z,7)" }
+        dropped(1)
+        expect { "a.value" = 1.0, "Q.y" = 5.0 }
+        request { "q.expr" = "(4,7)" }
+        expect { "a.value" = 4.0, "Q.y" = 7.0, "P.y" = 8.0 }
+    }
+
+    // The constraint moves a number, and leaves a math that is none.
+    case "bound to a coordinate on a grid, an entry that is no number is taken" {
+        doenet r#"<point name="P">(1,2)<constrainToGrid/></point><mathInput name="i">$P.x</mathInput><text name="s">$P</text>"#;
+        request { "i.expr" = "z+1" }
+        expect { "s.value" = "(z + 1, 2)" }
+        request { "i.expr" = "3.2" }
+        expect { "s.value" = "(3, 2)" }
+    }
+
+    // An extend is its source, and a copy a `<math>` of its own.
+    case "bound to an extend or a copy of a math that is a number, an entry is written" {
+        doenet r#"<math name="m">3</math><math name="c" extend="$m"/><math name="d" copy="$m"/>
+                  <mathInput name="i">$c</mathInput><mathInput name="j">$d</mathInput><text name="s">$m, $c, $d</text>"#;
+        request { "i.expr" = "x" }
+        expect { "s.value" = "x, x, 3" }
+        request { "j.expr" = "7" }
+        expect { "s.value" = "x, x, 7" }
+    }
 }

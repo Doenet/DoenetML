@@ -1244,12 +1244,6 @@ steps:
     - { do: typeText, name: "r[1].ti", value: b, expect: {} }
     - { do: submit, name: "r[1].tw", expect: {} }
     - { do: submit, name: "r[2].tw", expect: { showsOf: [{ name: p3, shows: "1|0" }] } }
-expectedFailures:
-    cells:
-        ref: "#2992"
-        reason: "a comparison in an award of a boolean answer is refused, and the answer is an error"
-        fails:
-            - "after step 6 (submit): p1 shows"
 ```
 
 ```yaml case

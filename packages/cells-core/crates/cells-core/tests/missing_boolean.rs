@@ -30,6 +30,23 @@ fn a_boolean_of_what_names_nothing_is_false() {
     );
 }
 
+/// So is a `<boolean>` extending one in a case not shown, where the bare
+/// reference is the blank.
+#[test]
+fn a_boolean_extending_one_not_shown_is_false() {
+    let src = r#"<setup><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><boolean name="B">true</boolean></case></conditionalContent></setup><p name="p"><boolean name="e" extend="$cc.B"/>|<text>x <boolean extend="$cc.B"/></text>|<boolean>$cc.B</boolean>|$cc.B</p><booleanInput name="bi" bindValueTo="$e"/>"#;
+    shows(src, "false|x false|false|\u{ff3f}");
+    for mut doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        common::set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "true|x true|true|true");
+        common::set(&mut doc, "bi", "value", 0.0);
+        assert_eq!(text(&doc, "p"), "false|x false|false|false");
+        common::set(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "p"), "false|x false|false|\u{ff3f}");
+        assert_eq!(reference::check(&doc), None);
+    }
+}
+
 /// A write reaches the entry the boolean names, and nothing where it names
 /// none.
 #[test]

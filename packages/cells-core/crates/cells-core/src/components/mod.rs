@@ -1290,6 +1290,19 @@ impl ComponentType {
             .or_else(|| self.live_len())
     }
 
+    /// Whether `prop`, or a bare reference, of a component of this type
+    /// names whole a list of a live length.
+    pub(crate) fn lists_live(self, prop: Option<crate::compile::api::RefProp>) -> bool {
+        let sel = match prop {
+            Some(p) => p.sel_on(self),
+            None => self.value_sel(),
+        };
+        !matches!(
+            sel,
+            None | Some(PropSel::Parts { .. } | PropSel::At(PropAt::Position(_)))
+        ) && self.live_value(sel).is_some()
+    }
+
     /// Whether the type's given list holds points, two cells an entry.
     pub fn lists_points(self) -> bool {
         self.list_width() == 2
@@ -3229,9 +3242,15 @@ mod tests {
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
         // passed on to (#3581).
+        // `piece_items`: a text's items in a list or an operator (#2988).
+        // `shown_by` and `operands_kind`: the display settings a number in a
+        // list shows by in a text, and whether a sort's are numbers
+        // (LISTS-1.5).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
-        const PLAN_CTX_METHODS: usize = 248;
+        // `need_live_lists`: the lists an index only the run knows names one
+        // of, for the next compile to give live lengths (ADR 0143).
+        const PLAN_CTX_METHODS: usize = 252;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

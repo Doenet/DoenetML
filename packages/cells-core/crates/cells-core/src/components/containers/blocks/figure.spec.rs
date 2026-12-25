@@ -38,7 +38,7 @@ spec! {
 
     case "number is an attribute, no property" {
         doenet r#"<figure name="f"/><p>$f.number</p>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     // An extend of a figure is a figure of its own in the count (#3001).

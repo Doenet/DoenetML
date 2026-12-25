@@ -677,7 +677,7 @@ fn a_list_named_in_the_branches_is_indexed_through_what_holds_it() {
             r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent><repeat name="r" for="1 2">$cc.x</repeat><group name="e" extend="$r[1]"/><group name="g">$cc.x</group><p name="p">{past}</p>"#
         ))
         .unwrap();
-        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(told(&doc), ["cells-no-entry"], "{past}");
         assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
     }
 }
@@ -700,7 +700,7 @@ fn an_index_past_a_fixed_end_is_an_error_wherever_it_is_written() {
         "$s[1][3]",
     ] {
         let doc = load(&format!(r#"{source}<p name="p">{past}</p>"#)).unwrap();
-        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(told(&doc), ["cells-no-entry"], "{past}");
         assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
     }
     let doc = load(
@@ -727,7 +727,7 @@ fn a_point_of_a_list_named_in_the_branches_is_the_shown_case_s() {
     assert_eq!(text(&doc, "p"), "(3, 4)|1|(1, 2)|(9, 9)");
     assert_eq!(reference::check(&doc), None);
     for (at, code) in [
-        ("$cc.q[4]", "cells-bad-index"),
+        ("$cc.q[4]", "cells-no-entry"),
         ("$r[1][2]", "cells-not-indexable"),
     ] {
         let even = cases.replace(" (9,9)", "");
@@ -777,7 +777,7 @@ fn a_branch_s_extend_of_a_longer_list_follows_the_case_shown() {
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "p, q, r|r|p, q, r|\u{ff3f}");
-    assert_eq!(told(&doc), ["cells-bad-index"]);
+    assert_eq!(told(&doc), ["cells-no-entry"]);
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "a|\u{ff3f}|p, q, r|\u{ff3f}");
     assert_eq!(reference::check(&doc), None);
@@ -2439,7 +2439,7 @@ fn a_name_not_in_every_case_of_nested_conditionals_is_an_error() {
     let (_, codes) = through_two(&format!(
         r#"<number name="w">4</number>{NESTED}<p name="p">$w</p>"#
     ));
-    assert_eq!(codes, ["doenet-w0105"]);
+    assert_eq!(codes, ["doenet-e0105"]);
     // A component there that is itself an error.
     let (_, codes) = through_two(
         r#"<conditionalContent name="cc" condition="$b"><conditionalContent name="dd"><case condition="$d"><text>t</text><point name="w">(1,2)</point></case><else><text>t</text><point name="w">(1,2)(3,4)</point></else></conditionalContent></conditionalContent><p name="p">$cc.w.x</p>"#,
@@ -2753,8 +2753,8 @@ fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
 }
 
 /// A list of numbers an input writes holds what its items evaluate to: a
-/// sum and a max of it read numbers, and one that is no
-/// number leaves no value.
+/// sum and a max of it read numbers, and an entry with one that is no
+/// number, or is blank, is refused whole (INTERACTION-1.1, INTERACTION-1.7).
 #[test]
 fn a_list_of_numbers_written_whole_holds_numbers() {
     let mut doc = load(
@@ -2765,8 +2765,27 @@ fn a_list_of_numbers_written_whole_holds_numbers() {
     assert_eq!(text(&doc, "p"), "5|6|3|2, 3, 8|13");
     type_into(&mut doc, "i", "1/2, 2+2, 3");
     assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5");
-    type_into(&mut doc, "i", "3, x");
-    assert_eq!(text(&doc, "p"), "NaN|NaN|NaN|3, NaN, 8|NaN");
+    for refused in ["3, x", "3,,4"] {
+        type_into(&mut doc, "i", refused);
+        assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5", "{refused}");
+    }
+}
+
+/// A list named alone between commas in a new value is its items there, as
+/// between spaces (LISTS-1.6, #4105), an empty list none.
+#[test]
+fn a_list_between_commas_in_a_new_value_is_its_items() {
+    for (content, once, twice) in [("", "3", "3, 3"), ("5 6", "5, 6, 3", "5, 6, 3, 3")] {
+        let mut doc = load(&format!(
+            r#"<list name="l" type="number">{content}</list><updateValue name="u" target="$l" newValue="$l, 3"/><p name="p">$l</p>"#
+        ))
+        .unwrap();
+        for shown in [once, twice] {
+            let u = doc.resolve_path("u").unwrap();
+            doc.act(u, "updateValue", &[]);
+            assert_eq!(text(&doc, "p"), shown);
+        }
+    }
 }
 
 /// A copy of a list an input writes, of a select's option holding one or

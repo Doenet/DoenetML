@@ -163,7 +163,7 @@ spec! {
             // the others are (VALUES-2.3; ADR 0046).
             "past.value" = crate::program::MISSING,
         }
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
     }
 
     case "an element child or a list's entry that is math makes it symbolic (ADR 0043)" {
@@ -280,7 +280,7 @@ spec! {
         doenet r#"<sum name="a" displayDigits="16">1E-15 1</sum><mean name="b">2E1 4</mean>
                   <gcd name="c">2e1 6</gcd><sum name="d">0x1F 2e1 x</sum>
                   <text name="p">$a.value; $b.value; $c.value; $d.text</text>"#;
-        expect { "p.value" = "1.000000000000001; 12; 2; 31 + 20 + x" }
+        expect { "a.value" = 1.000000000000001, "p.value" = "1.000000000000001; 12; 2; 31 + 20 + x" }
     }
 
     // Its text operands, and the maths and operators over math written in

@@ -2381,6 +2381,14 @@ impl SourceReader<'_> {
             pieces: &mut Vec<ListPiece>,
             empty: bool,
         ) {
+            // The blank text beside a reference alone between commas.
+            let blank = |f: &PieceFrag| matches!(f, PieceFrag::Text(t) if t.trim().is_empty());
+            if piece.trim().is_empty()
+                && frags.iter().filter(|f| !blank(f)).count() == 1
+                && frags.iter().any(|f| matches!(f, PieceFrag::Ref(_)))
+            {
+                frags.retain(|f| !blank(f));
+            }
             if frags.is_empty() {
                 let text = piece.trim();
                 if !text.is_empty() || empty {

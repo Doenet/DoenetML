@@ -91,10 +91,10 @@ spec! {
     // A number of places or digits that isn't whole is rounded to the
     // nearest one, over a number, math and a value alike (#4231).
     case "places that are not whole are rounded" {
-        doenet r#"<number name="n">1.5</number><round name="a" numDecimals="1.5">3.14159</round>
-                  <round name="b" numDecimals="$n">3.14159</round><round name="c" numDecimals="1.5">3.14159x</round>
-                  <round name="d" numDigits="2.6">3.14159</round><round name="e" numDecimals="1.4">3.14159</round>
+        doenet r#"<number name="n">1.5</number><round name="a" numDecimals="1.5">2.71828</round>
+                  <round name="b" numDecimals="$n">2.71828</round><round name="c" numDecimals="1.5">2.71828x</round>
+                  <round name="d" numDigits="2.6">2.71828</round><round name="e" numDecimals="1.4">2.71828</round>
                   <text name="t">$c</text>"#;
-        expect { "a.value" = 3.14, "b.value" = 3.14, "t.value" = "3.14 x", "d.value" = 3.14, "e.value" = 3.1 }
+        expect { "a.value" = 2.72, "b.value" = 2.72, "t.value" = "2.72 x", "d.value" = 2.72, "e.value" = 2.7 }
     }
 }
