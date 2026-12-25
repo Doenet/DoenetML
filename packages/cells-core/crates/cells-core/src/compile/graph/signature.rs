@@ -27,13 +27,13 @@ pub(crate) fn sign(
     g: &TemplateGraph,
     d: &Defined,
     c: CompiledRef<'_>,
-    picks: &[(ChoiceId, u32)],
+    picks: &[(ChoiceId, PickCount)],
     rename: &dyn Fn(&str) -> String,
 ) -> Signature {
     let mut signer = Signer::new(g, d, c, rename);
     signer.picks = picks
         .iter()
-        .map(|&(cid, n)| (c.plans.choices[cid.index()].at, n))
+        .map(|&(cid, n)| (c.plans.choices[cid.index()].at, n.most))
         .collect();
     signer.sign()
 }

@@ -31,12 +31,18 @@ impl<'c> Stamp<'c> {
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
                     EntryOf::StyleOf(_)
+                    | EntryOf::MayBeNone
                     | EntryOf::HiddenWith(_)
                     | EntryOf::Piece(_)
                     | EntryOf::Operand(_) => None,
                 })
                 .collect();
-            let kids = self.rows_of(Comp::Elem(t, e), t, &elems);
+            let none: Vec<u32> = entries
+                .iter()
+                .filter(|(_, x)| *x == EntryOf::MayBeNone)
+                .map(|&(k, _)| k)
+                .collect();
+            let kids = self.rows_of(Comp::Elem(t, e), t, &elems, &none);
             self.elem_children.insert((t, e), kids);
             self.row_givers(t, e, false);
         }
@@ -198,8 +204,15 @@ impl<'c> Stamp<'c> {
 
     /// The rows of list `c` of template `t`: entry `k` (0-based) is the
     /// component `elems` pairs with it, else a made row of the list's
-    /// entry type whose entry ports alias the entry's.
-    pub(super) fn rows_of(&mut self, c: Comp, t: TemplateId, elems: &[(u32, Comp)]) -> Vec<Comp> {
+    /// entry type whose entry ports alias the entry's. The rows `none`
+    /// names (0-based) are points that may be none (`EntryOf::MayBeNone`).
+    pub(super) fn rows_of(
+        &mut self,
+        c: Comp,
+        t: TemplateId,
+        elems: &[(u32, Comp)],
+        none: &[u32],
+    ) -> Vec<Comp> {
         let shape = self.shape(c);
         let Some(row) = shape.entry_row() else {
             return Vec::new();
@@ -247,8 +260,18 @@ impl<'c> Stamp<'c> {
                         None => Def::Const(Known::of(0.0)),
                     }
                 } else if Some(pi) == row.prop_index("numDimensions") {
-                    // A point of two coordinates (#2989).
-                    Def::Const(Known::of(2.0))
+                    // A point of two coordinates (#2989), or none.
+                    if none.contains(&(k as u32 - 1))
+                        && let [x, y] = ports[..]
+                    {
+                        self.coord_count(
+                            self.slot(Comp::Made(m), x),
+                            self.slot(Comp::Made(m), y),
+                            t,
+                        )
+                    } else {
+                        Def::Const(Known::of(2.0))
+                    }
                 } else {
                     Def::Alias(self.missing())
                 };

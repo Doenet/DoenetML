@@ -551,9 +551,10 @@ fn a_step_that_may_be_zero_is_refused() {
 }
 
 // `<select numToSelect>` is shape: a document constant the build reads as
-// a number. An author's number may be read; an iteration index may not.
+// a number, or a value its scope decides, whose options cover the most it
+// can be (ADR 0129).
 #[test]
-fn a_selects_num_to_select_is_a_document_constant() {
+fn a_selects_num_to_select_is_one_its_options_cover() {
     let src = r#"<number name="n">2</number>
 <select name="s" numToSelect="$n">
   <option><number name="v">1</number></option>
@@ -571,11 +572,11 @@ fn a_selects_num_to_select_is_a_document_constant() {
         assert!(a != b && (1.0..=3.0).contains(&a) && (1.0..=3.0).contains(&b));
     }
     refused(
-        r#"<repeatForSequence length="3" indexName="i">
+        r#"<repeatForSequence length="4" indexName="i">
   <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
 </repeatForSequence>"#,
         "doenet-e0073",
-        "must be the same in every scope",
+        "it has 3 options, and its numToSelect (\"$i\") is from 1 to 4",
     );
     // More than its options, through a reference: the drawability check
     // reads the number the check evaluated.
