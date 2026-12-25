@@ -24,6 +24,9 @@ pub(super) enum At {
     },
 }
 
+/// The nodes a reference names, with the label of a read of them.
+type Named = (Vec<Option<GraphNode>>, Label);
+
 /// Stamping, references: a reference walked through the stamped templates in
 /// the abstract, as a build resolves it (`build/expand/resolve.rs`).
 impl<'c> Stamp<'c> {
@@ -564,10 +567,30 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
-        self.over_items(t, |this| {
+        self.over_items(t, &|this| {
             let (at, prop, label) = this.resolve(p, t);
             this.port_targets(p, at, prop, label, t, expected)
         })
+    }
+
+    /// [`Self::over_items`] of one value: a list is made only where it is
+    /// one of several, as few references are.
+    pub(super) fn over_items_one(
+        &mut self,
+        t: TemplateId,
+        read: &dyn Fn(&mut Self) -> (Option<GraphNode>, Label),
+    ) -> (Option<GraphNode>, Label) {
+        let outer = std::mem::take(&mut self.items);
+        let one = read(self);
+        let Items { at, count } = std::mem::replace(&mut self.items, outer);
+        if at.is_some() || count < 2 {
+            return one;
+        }
+        let (nodes, label) = self.over_items(t, &|this| {
+            let (node, label) = read(this);
+            (vec![node], label)
+        });
+        (nodes[0], label)
     }
 
     /// What `read` names from template `t`, with the label of a read of it.
@@ -577,11 +600,7 @@ impl<'c> Stamp<'c> {
     /// reads the first: each value it names is any of theirs, the others'
     /// its definitions in later iterations. Without them, what only a
     /// later one reads would be taken as read by nothing (ADR 0123).
-    pub(super) fn over_items(
-        &mut self,
-        t: TemplateId,
-        read: impl Fn(&mut Self) -> (Vec<Option<GraphNode>>, Label),
-    ) -> (Vec<Option<GraphNode>>, Label) {
+    pub(super) fn over_items(&mut self, t: TemplateId, read: &dyn Fn(&mut Self) -> Named) -> Named {
         let outer = std::mem::take(&mut self.items);
         let (mut nodes, label) = read(self);
         let Items { at, count } = std::mem::take(&mut self.items);
@@ -1336,14 +1355,14 @@ impl<'c> Stamp<'c> {
                 // repeat's, one component an iteration.
                 Some(sel)
                     if ty.default_prop().is_some()
-                        || (self.children(c).iter().all(|&k| {
+                        || (self.shown_children(c).iter().all(|&k| {
                             let kt = self.component_type(k);
                             kt.math_list_ports().is_some()
                                 || kt.value_typed_by_element()
                                 || kt.lists_as_coords()
                         }) && (!matches!(c, Comp::Elem(t, e)
                             if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Repeat { .. }))
-                            || self.children(c).len() == 1)) =>
+                            || self.shown_children(c).len() == 1)) =>
                 {
                     Some(sel)
                 }
@@ -1539,7 +1558,7 @@ impl<'c> Stamp<'c> {
         p: RefId,
         t: TemplateId,
     ) -> (Vec<[Option<GraphNode>; 2]>, Label) {
-        let (nodes, label) = self.over_items(t, |this| {
+        let (nodes, label) = self.over_items(t, &|this| {
             let (at, prop, label) = this.resolve(p, t);
             if !this.c.plans.refs[p.index()].entries.is_empty() && !matches!(at, At::Missing) {
                 this.fail(Error::PathTooDeep(this.display()));

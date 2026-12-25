@@ -1756,6 +1756,26 @@ describe("showReference", () => {
         doc.dispose();
     });
 
+    // A value tag is its value (REFERENCES-1.3): a round of an expression
+    // is the rounded expression, as its `value` is (#4677).
+    it("shows a round of an expression as its expression", () => {
+        const doc = core.createDocument({ render: false });
+        doc.load({
+            source: `<round name="q">x+1.6</round><round name="n">3.456</round>`,
+            references: [{ ref: "$q" }, { ref: "$q.value" }, { ref: "$n" }],
+        });
+        expect(doc.showReference("$q").value).toEqual([
+            { componentType: "round", value: "x + 2" },
+        ]);
+        expect(doc.showReference("$q").value[0].value).toEqual(
+            doc.showReference("$q.value").value[0].value,
+        );
+        expect(doc.showReference("$n").value).toEqual([
+            { componentType: "round", value: 3 },
+        ]);
+        doc.dispose();
+    });
+
     it("changes nothing the document shows, saves or reports", () => {
         for (const variantIndex of [1, 2]) {
             const plain = core.createDocument();

@@ -63,7 +63,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             });
         }
     }
-    let Some(n) = ctx.child_count() else {
+    let Some(n) = ctx.panel_count() else {
         let mut wiring = ElemWiring::with_list(ComponentType::SideBySide, 0);
         wiring.set_planned(Planned {
             margin1: Wire::absent(),
