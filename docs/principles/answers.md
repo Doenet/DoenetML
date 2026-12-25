@@ -689,12 +689,6 @@ steps:
       name: ci
       text: [x, y]
       expect: { showsOf: [{ name: p3, shows: "＿" }], diagnostics: [{ level: error, marks: '<text extend="$a.currentResponses.ci[1.5]"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#4416"
-        reason: "an index that is no whole number is no error"
-        fails:
-            - 'no error at "<text extend=\"$a.currentResponses.ci[1.5]\"/>"'
 ```
 
 ```yaml case
