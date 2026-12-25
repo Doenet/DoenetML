@@ -528,9 +528,13 @@ impl Planning<'_> {
         } else if self.ar.refs[p.index()].entries.is_empty() {
             // An item of a list over a value or of a sequence whose count
             // is a cell (`$l[2]`): as the item shows where it stands, by
-            // its list's settings too (LISTS-1.5).
+            // its list's settings too (LISTS-1.5). So is what a collect
+            // gathers (`$c[2]`).
             let plan = &self.ar.refs[p.index()];
-            if !matches!(plan.steps.last(), Some(Step::Iter(_))) {
+            if !matches!(
+                plan.steps.last(),
+                Some(Step::Iter(_) | Step::Item(Collection::Gathered, _))
+            ) {
                 return Ok(None);
             }
             let mut item = plan.clone();
@@ -633,6 +637,46 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name)
+    }
+
+    /// A `hide` written as an expression (`hide="not $b"`), a condition
+    /// (ATTRIBUTES-1.3, ADR 0113), of a type whose planner reads only a
+    /// literal or a reference and left it off: a button, a sequence, a
+    /// select, a repeat, a collect. Its ports go after the plan's. One hidden
+    /// whatever it writes (an action in a `<triggerSet>`) stays so.
+    pub(super) fn hide_condition(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (component_type, scope) = (row.component_type, row.name_scope);
+        let node = row.attr_node(d, "hide");
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        let Some(pi) = component_type
+            .prop_index("hide")
+            .filter(|&pi| component_type.prop_defs()[pi].from != PropFrom::Display)
+        else {
+            return Ok(());
+        };
+        let Some(a) = d.attr_peek(node, "hide") else {
+            return Ok(());
+        };
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let off = match plan.props.get(pi) {
+            Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))) => *v != 1.0,
+            _ => false,
+        };
+        if !off || !self.is_attr_expression(a) {
+            return Ok(());
+        }
+        d.attr(node, "hide");
+        let n_ports = plan.props.len();
+        let nodes = d.attr_children(a);
+        let (port, made) = self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props.extend(made);
+        props[pi] = Source::own(port);
+        Ok(())
     }
 
     /// A copy's own `hide`, where it writes none. A copy of an entry of a
@@ -1230,6 +1274,10 @@ impl Planning<'_> {
                     choice_value(choices[0]),
                 ),
             );
+            d.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(choice_value(choices[0]).to_string()),
+            ));
             d.attribute = Some(attr);
             self.ar.report(d);
         }
@@ -1455,13 +1503,16 @@ impl Planning<'_> {
                 None => {
                     // An error at the attribute, and no grid is drawn
                     // (DIAGNOSTICS-2.8, #3072).
-                    let error = Error::BadKeyword {
-                        attr: self.rd.dast.attr_name(a).to_string(),
-                        text: text.trim().to_string(),
-                        allowed: format!(
-                            "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                    let (attr, text) = (self.rd.dast.attr_name(a), text.trim());
+                    let error = Error::UnusableParameters {
+                        // graph-grid-invalid: the one such setting.
+                        code: "doenet-w0119",
+                        attr: Some(attr.to_string()),
+                        message: format!(
+                            "{attr}=\"{text}\" is not one of the values {attr} takes ({}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"), so the tag is made as if {attr} were not written",
                             choices_allowed(choices)
                         ),
+                        args: vec![("grid", text.to_string())],
                     };
                     self.setting_error(node, component_type, &error);
                     none(self)
@@ -1548,6 +1599,10 @@ impl Planning<'_> {
                     "`{attr}` is read from what a reader enters: while its spacings are not two positive numbers, `{default}` is used"
                 ),
             );
+            info.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(default.to_string()),
+            ));
             info.attribute = Some(attr);
             self.ar.report(info);
         }

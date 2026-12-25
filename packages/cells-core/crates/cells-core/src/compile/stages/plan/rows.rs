@@ -237,7 +237,8 @@ impl<'a> Rows<'a> {
                 return true;
             }
             if scope == ROOT_SCOPE || scope == k {
-                return false;
+                // The document made around what is written holds it all.
+                return t == TemplateId::new(0) && e == ElemId::new(0);
             }
             k = scope;
         }

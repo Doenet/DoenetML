@@ -1590,12 +1590,13 @@ impl<'a> Planning<'a> {
                 .find_map(|&el| d.attr(el, name).map(|at| (el, at)))?;
             let text = self.rd.attr_text(at);
             if text.is_none() {
-                self.ar.warn(
+                self.ar.warn_with(
                     el,
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <award> in this core: feedback is read when the document is compiled, so the award shows none"
                     ),
+                    crate::diagnostics::given_by_reference(name, "award").into(),
                 );
             }
             text

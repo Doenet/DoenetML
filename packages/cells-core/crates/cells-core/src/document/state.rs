@@ -291,6 +291,8 @@ impl Document {
             doc.restore_saved(&saved)?;
             *self = doc;
         }
+        // Or fewer, where they were too many for what reads them.
+        self.recompile_for_shorter();
         Ok(())
     }
 

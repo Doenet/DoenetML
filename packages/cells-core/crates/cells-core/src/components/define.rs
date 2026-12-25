@@ -545,7 +545,6 @@ pub(super) const fn definition(
             shown_extend_is_bare: false,
             lends_owned: false,
             derived_items: false,
-            hide_condition: false,
             prefill_condition: false,
             text_drawn: false,
             rebuilt_on_copy: false,
@@ -1042,11 +1041,6 @@ impl ComponentDef {
         self
     }
 
-    /// Its planner reads a `hide` condition ([`super::Flags::hide_condition`]).
-    pub(super) const fn hide_condition(mut self) -> Self {
-        self.flags.hide_condition = true;
-        self
-    }
     /// Drawn in text as its value ([`super::Flags::value_in_text`]).
     pub(super) const fn value_in_text(mut self) -> Self {
         self.flags.value_in_text = true;

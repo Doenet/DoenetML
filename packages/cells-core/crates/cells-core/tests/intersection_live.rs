@@ -46,3 +46,24 @@ fn an_index_into_an_intersection_is_its_point() {
     );
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
+
+/// An index past the points an intersection holds now names no point: a
+/// blank, not a point of blank coordinates, and not nothing.
+#[test]
+fn an_index_past_the_points_there_are_is_a_blank() {
+    let mut doc = load(
+        r#"<mathInput name="r" prefill="3"><label>r</label></mathInput>
+           <graph decorative><line name="l">y = x - 5</line><circle name="c" radius="$r"/>
+             <intersection name="i">$l $c</intersection></graph>
+           <p name="q">$i[2]|$i[2].x|<math>$i[2]</math>|$i|</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(shown(&doc), "\u{ff3f}|\u{ff3f}|\u{ff3f}||");
+    type_into(&mut doc, "r", "5");
+    assert!(
+        shown(&doc).starts_with("(0, -5)|0|(0, -5)|"),
+        "{}",
+        shown(&doc)
+    );
+}

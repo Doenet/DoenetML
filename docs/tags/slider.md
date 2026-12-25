@@ -648,10 +648,10 @@ expectedFailures:
         ref: "#4773"
         reason: "the errors at step stay after a slide, as every compile error does (ADR 0013), where the case's steps list none"
         fails:
-            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"0\""'
-            - 'after step 1 (slide): unexpected error cells-bad-number at "step=\"-1\""'
-            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"0\""'
-            - 'after step 2 (slide): unexpected error cells-bad-number at "step=\"-1\""'
+            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"0\""'
+            - 'after step 1 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
+            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"0\""'
+            - 'after step 2 (slide): unexpected error doenet-i0051 at "step=\"-1\""'
 ```
 
 ```yaml case

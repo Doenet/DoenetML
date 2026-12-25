@@ -93,7 +93,7 @@ pub(crate) fn trigger_when(
     when: Option<crate::compile::api::ValueChildren>,
     wiring: &mut crate::compile::api::ElemWiring,
 ) -> crate::error::Result<crate::compile::api::Wire> {
-    use crate::compile::api::{ChildValue, Source, Wire};
+    use crate::compile::api::{ChildValue, Wire};
     let Some(when) = when else {
         return Ok(Wire::constant(0.0));
     };
@@ -113,7 +113,10 @@ pub(crate) fn trigger_when(
     };
     Ok(match (literal, when.value) {
         (Some(v), _) => Wire::constant(v),
-        (None, ChildValue::Reference(p)) => Source::reference(p).into(),
+        // Read as a `<boolean>` of it is: a text is not true or false.
+        (None, ChildValue::Reference(p)) => {
+            crate::components::values::boolean::referenced(ctx, p, &when.nodes, wiring)?
+        }
         (None, _) => Wire::own(ctx.condition(&when.nodes, wiring)?),
     })
 }
@@ -570,11 +573,12 @@ pub mod choice {
             ("feedbackCodes", &attrs.feedbackCodes),
         ] {
             if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn(
+                ctx.warn_with(
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
                     ),
+                    &crate::diagnostics::given_by_reference(name, "choice"),
                 );
             }
         }

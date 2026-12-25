@@ -3592,6 +3592,59 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
     }
 
+    /// How many pieces the content of the element reference `p` names by a
+    /// path of names alone has, a reference or an element child among them:
+    /// None for content of text alone, or `p` naming no element so.
+    pub(crate) fn ref_written_pieces(&self, p: RefId) -> Option<usize> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let (mut elsewhere, mut own) = (0, 0);
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => {
+                    own += crate::components::values::list::split_pieces(d.str(k)).len();
+                }
+                _ => elsewhere += 1,
+            }
+        }
+        (elsewhere > 0).then_some(elsewhere + own)
+    }
+
+    /// The references written among the content of the element reference `p`
+    /// names, as [`Self::ref_written_pieces`] counts them, or of the one it
+    /// extends, for a message: `$a`, `$P.x`.
+    pub(crate) fn ref_written_refs(&self, p: RefId) -> Vec<String> {
+        let d = self.p.rd.dast;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return Vec::new();
+        };
+        let mut t = self.p.rd.template_up(self.t, r.hops);
+        let mut row = self.p.rd.referent_row(t, last);
+        // An extend's content is its source's, its own where it has some.
+        for _ in 0..64 {
+            let Some(x) = row.extend.filter(|_| d.children(row.node).is_empty()) else {
+                break;
+            };
+            let of = &self.p.ar.refs[x.index()];
+            let Some(&Step::Elem(last)) = of.steps.last() else {
+                break;
+            };
+            t = self.p.rd.template_up(t, of.hops);
+            row = self.p.rd.referent_row(t, last);
+        }
+        if row.node == NodeId::NONE {
+            return Vec::new();
+        }
+        (d.children(row.node).iter())
+            .filter(|&&k| d.kind(k) == NodeKind::Macro)
+            .map(|&k| format!("${}", d.macro_written(k)))
+            .collect()
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
@@ -4252,6 +4305,7 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .host
             .live_needs
+            .items
             .get(&self.node())
             .map_or(MAX_LIVE_ITEMS, |&n| {
                 usize::try_from(n)
@@ -4418,8 +4472,7 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans, or the repeat or sequence of
-    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// The `<collect>` of values, or the repeat or sequence of them, `p` names whole by a path of names alone, as a capped list's
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
@@ -4448,7 +4501,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
-            Some(ValueKind::Text | ValueKind::Boolean)
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
         ) {
             return None;
         }
@@ -5325,8 +5378,10 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: Option<&str>,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5440,11 +5495,11 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: &str,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) -> Warned {
+        let args = args.iter().cloned().collect();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
-        self.p
-            .ar
-            .warn_at_attribute(node, attr, code, message, Default::default())
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a

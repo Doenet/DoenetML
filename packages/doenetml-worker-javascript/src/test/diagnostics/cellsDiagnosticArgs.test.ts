@@ -121,11 +121,11 @@ const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0071":
         "sends no componentType, makes, source, sourceIs (principles/choices.md)",
     "doenet-e0076":
-        "sends no component, first, firstKind, second, secondKind, suggestType, wrap (principles/lists.md)",
+        "sends them for a list of two components' types, or a written type and a component; none for a sort (whose kinds are its values'), a group, an empty list or content, which the entry words by what the core does not keep (principles/lists.md)",
     "doenet-e0078":
         "sends no componentType, how, parentType, source (principles/answers.md)",
     "doenet-e0081":
-        "sends no first, firstKind, reason, second, secondKind, suggestText (principles/lists.md)",
+        "sends none: the core names its items' value kinds, sorted, not the components or pieces the entry quotes (principles/lists.md)",
     "doenet-e0082": "sends no firstType, secondType (principles/types.md)",
     "doenet-e0083": "sends no attribute, source (principles/references.md)",
     "doenet-e0084": "sends no source (principles/references.md)",

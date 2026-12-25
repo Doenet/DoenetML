@@ -121,8 +121,10 @@ impl<'a> Remap<'a> {
             let Step::Elem(x) = plan.steps[i] else {
                 unreachable!("an element step")
             };
-            let mut steps = vec![Step::Elem(self.steps[k].elems[&x])];
+            let y = self.steps[k].elems[&x];
+            let mut steps = vec![Step::Elem(y)];
             steps.extend(plan.steps.drain(i + 1..));
+            self.choice_names(k, x, y, &mut steps);
             plan.steps = steps;
             for st in &mut plan.steps {
                 if let Step::Iter(ip) | Step::Item(_, ip) = st {
@@ -136,11 +138,13 @@ impl<'a> Remap<'a> {
         }
         let mut changed = false;
         let mut here = plan.hops == 0;
+        let mut choices = Vec::new();
         for st in &mut plan.steps {
             match st {
                 Step::Elem(x) if here => {
                     if let Some(&y) = self.steps[k].elems.get(x) {
                         changed = true;
+                        choices.push((*x, y));
                         *x = y;
                     }
                 }
@@ -153,10 +157,31 @@ impl<'a> Remap<'a> {
                 here = false;
             }
         }
+        for (x, y) in choices {
+            self.choice_names(k, x, y, &mut plan.steps);
+        }
         for entry in &mut plan.entries {
             changed |= self.index(ar, k, &mut entry.index);
         }
         if changed { ar.push_ref(plan) } else { p }
+    }
+
+    /// A name read of choice `x` in `steps` (`$W`, one a
+    /// `<conditionalContent>`'s case holds) is read of its clone `y`,
+    /// through copy `k`.
+    fn choice_names(&self, k: usize, x: ElemId, y: ElemId, steps: &mut [Step]) {
+        let CopyMap { from, to, .. } = self.steps[k];
+        let (Some(original), Some(clone)) = (self.rd.choice_at(from, x), self.rd.choice_at(to, y))
+        else {
+            return;
+        };
+        for st in steps {
+            if let Step::Iface(cid, _) = st
+                && *cid == original
+            {
+                *cid = clone;
+            }
+        }
     }
 
     /// An index's cells rewritten through copy `k`; whether one changed.

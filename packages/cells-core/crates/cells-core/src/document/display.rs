@@ -128,6 +128,21 @@ impl Document {
     /// shadow their owner's settings (ADR 0107).
     /// `reads` takes the cells that say which operand a sort's entry is.
     fn settings_chain(&self, c: CompIdx, reads: &mut Vec<CellIdx>) -> Vec<CompIdx> {
+        self.settings_chain_within(c, reads, &mut Vec::new())
+    }
+
+    /// [`Self::settings_chain`] of `c`, asked for those of `within`: one
+    /// of these again adds nothing (two answers, each the other's value).
+    fn settings_chain_within(
+        &self,
+        c: CompIdx,
+        reads: &mut Vec<CellIdx>,
+        within: &mut Vec<CompIdx>,
+    ) -> Vec<CompIdx> {
+        if within.contains(&c) {
+            return Vec::new();
+        }
+        within.push(c);
         let mut chain = Vec::new();
         let from_each = |start: Option<CompIdx>, chain: &mut Vec<CompIdx>| {
             let mut k = start;
@@ -188,10 +203,10 @@ impl Document {
                     .find_map(|&row| self.entry_source(row))
                     .filter(|source| written.contains(source) || !chain.contains(source))
                 {
-                    chain.extend(self.settings_chain(source, reads));
+                    chain.extend(self.settings_chain_within(source, reads, within));
                 }
                 if let Some((_, of)) = operand {
-                    chain.extend(self.settings_chain(of, reads));
+                    chain.extend(self.settings_chain_within(of, reads, within));
                 }
             }
             None => {
@@ -222,7 +237,7 @@ impl Document {
                         .entry_source(at)
                         .filter(|source| !chain.contains(source))
                     {
-                        chain.extend(self.settings_chain(source, reads));
+                        chain.extend(self.settings_chain_within(source, reads, within));
                     }
                     k = self.components.referent(at);
                 }
@@ -235,7 +250,7 @@ impl Document {
                     })
                 });
                 if let Some(of) = of {
-                    chain.extend(self.settings_chain(of, reads));
+                    chain.extend(self.settings_chain_within(of, reads, within));
                 }
             }
         }
@@ -259,7 +274,7 @@ impl Document {
             && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
             && !chain.contains(&source)
         {
-            chain.extend(self.settings_chain(source, reads));
+            chain.extend(self.settings_chain_within(source, reads, within));
         }
         // A copy of a prop, after its own and its referents', its owner's
         // (ADR 0107).
@@ -270,8 +285,9 @@ impl Document {
         // or a copy of a prop (`$ev.number` of an item of a repeat over a
         // list, whose settings are the entry's).
         if let Some(owner) = owner.filter(|o| !chain.contains(o)) {
-            chain.extend(self.settings_chain(owner, reads));
+            chain.extend(self.settings_chain_within(owner, reads, within));
         }
+        within.pop();
         chain
     }
 
@@ -484,7 +500,10 @@ impl Document {
     /// Whether `c`, or what it is made from before any `hide` is written,
     /// refers to a vertex a shape draws itself (`$p.vertices[2]` of a
     /// `<regularPolygon>`, ADR 0091): the vertex is hidden as a point of its
-    /// own only where it stands, in the shape, so a reference shows it.
+    /// own only where it stands, in the shape, so a reference shows it. So
+    /// is a row of a capped list of points (`$i[2]` of an `<intersection>`)
+    /// that no component gives: its hide is its list's, or says it is past
+    /// the live length, where it is no point and shows the blank.
     pub(crate) fn shows_a_vertex(&self, c: CompIdx) -> bool {
         let mut at = c;
         for _ in 0..self.n_components() {
@@ -496,8 +515,13 @@ impl Document {
             };
             if self.parent(of).is_some_and(|p| {
                 let ty = self.component_type(p);
+                let shape = self.components.shape(p);
                 ty.def().items_named.is_some()
                     && ty.renders() == crate::components::Renders::InGraph
+                    || ty.live_len().is_some()
+                        && shape.lists_points()
+                        && !shape.own_hides()
+                        && !self.components.hidden_with.contains_key(&of)
             }) {
                 return true;
             }

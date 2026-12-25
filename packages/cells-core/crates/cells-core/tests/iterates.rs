@@ -222,10 +222,7 @@ fn function_iterates_count_is_rounded_and_a_missing_or_negative_one_is_an_error(
     assert_eq!((shown.as_str(), diags.len()), ("[2, 4, 8] [8] 3", 0));
     let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1" numIterates="-2""#);
     assert_eq!(shown, "[] [1] 0");
-    assert_eq!(
-        diags,
-        [("cells-bad-number".into(), Some("numIterates".into()))]
-    );
+    assert_eq!(diags, [("doenet-i0051".into(), Some("numIterates".into()))]);
     let (shown, diags) = iterates_of(f, r#"function="$f" initialValue="1""#);
     assert_eq!(shown, "[] [1] 0");
     assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);

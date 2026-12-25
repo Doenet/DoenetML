@@ -123,9 +123,10 @@ pub(crate) mod line {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
+        let text = super::super::joined_entries(&mut wiring, n, false);
         wiring.set_planned(Planned {
             numComponents: Wire::constant(n as f64),
-            text: super::super::joined_entries(&wiring, n, false).into(),
+            text: text.into(),
         });
         Ok(wiring)
     }
@@ -142,13 +143,9 @@ fn size(
 ) -> Result<Option<usize>> {
     match source {
         None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Ok(super::whole_count(
-            ctx,
-            name,
-            v,
-            1..=MAX_MATRIX_ENTRIES,
-            "a whole number from 1 to 100000",
-        )),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Ok(super::whole_count(ctx, name, v, 1..=MAX_MATRIX_ENTRIES))
+        }
         Some(_) => Err(Error::Unsupported(format!(
             "<matrix {name}> that follows a value: a structural matrix"
         ))),

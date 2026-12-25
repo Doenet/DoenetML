@@ -434,7 +434,7 @@ above, it is here.
   load-time choice may read only values no student can change, and
   'k.value' can be changed by a student through 'p'"); a domain that may
   be empty, a step that may be 0, a bound that cannot be bounded and a
-  `numToSelect` that differs between scopes are `cells-choice-domain`,
+  `numToSelect` that differs between scopes are `doenet-e0073`,
   naming the parameters' ranges ("its sequence can be empty (from is 1,
   step is 1, to is from -2 to 2)") rather than the draws that empty it.
 - **`<selectFromSequence numToSelect>`** (2026-11-24, ADR 0041 step 3):

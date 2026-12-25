@@ -86,6 +86,7 @@ import type {
     Expectation,
     Step,
 } from "./specCases";
+import { catalogsFor } from "../utils/test-core";
 
 /** What running a case needs: its document, what must hold after the load,
  * its steps and its variants. A spec file's case has these (`Case`), and so
@@ -1531,9 +1532,14 @@ export async function createCore(
     options: HeadlessCoreOptions,
     styleOverrides: CaseStyleOverrides | null | undefined,
 ): Promise<HeadlessCore> {
-    const core = await made.create(
-        styleOverrides ? { ...options, styleOverrides } : options,
-    );
+    const resources = catalogsFor(undefined, options.doenetML);
+    const core = await made.create({
+        ...options,
+        ...(styleOverrides ? { styleOverrides } : {}),
+        ...(Object.keys(resources).length > 0
+            ? { localeData: { locale: "en", resources } }
+            : {}),
+    });
     if (styleOverrides && !core.capabilities.styleOverrides) {
         await core.terminate();
         throw Error(
@@ -1587,6 +1593,18 @@ export async function enterEdits(
         }
     }
     return failures;
+}
+
+/** The input a click on `name` types in without entering: an
+ * `<updateValue>` whose target is written `$input.immediateValue`; null for
+ * anything else. */
+function typedByClick(doenetML: string, name: string): string | null {
+    for (const [tag] of doenetML.matchAll(/<updateValue\b[^>]*>/g)) {
+        if (/\bname="([^"]*)"/.exec(tag)?.[1] !== name) continue;
+        const target = /\btarget="\$(\w+)\.immediateValue"/.exec(tag);
+        return target?.[1] ?? null;
+    }
+    return null;
 }
 
 /** The reference checks made while each DoenetML is loaded: the case's
@@ -1682,6 +1700,9 @@ export async function runCase(
                     edited.add(step.name);
                 } else if (step.do === "typeMath" || step.do === "typeText") {
                     edited.delete(step.name);
+                } else if (step.do === "click") {
+                    const typedIn = typedByClick(doenetML, step.name);
+                    if (typedIn !== null) edited.add(typedIn);
                 } else if (step.do === "reload" || step.do === "load") {
                     edited.clear();
                 }

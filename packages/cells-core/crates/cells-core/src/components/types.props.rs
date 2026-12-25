@@ -1405,6 +1405,7 @@ impl ComponentType {
                 ("lengthLess1", Is(Number)),
                 ("lengthFloor", Is(Integer)),
                 ("lengthNonNeg", Is(Integer)),
+                ("lengthUpToMax", Is(Integer)),
                 ("values", Is(Math)),
                 ("products", Is(Math)),
             ],

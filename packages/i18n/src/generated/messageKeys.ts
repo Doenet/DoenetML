@@ -912,6 +912,19 @@ export type MessageKey =
     | "list-of-lists-unsupported"
     | "collect-gathers-nothing"
     | "constraint-has-no-object"
+    | "attribute-does-nothing"
+    | "attribute-value-not-taken"
+    | "attribute-value-not-a-keyword"
+    | "attribute-value-not-a-size"
+    | "style-value-not-taken"
+    | "attribute-unsupported"
+    | "slider-range-empty"
+    | "clamp-number-range-empty"
+    | "random-numbers-range-empty"
+    | "choice-parameter-may-change"
+    | "graph-bounds-cross"
+    | "attribute-default-while-unusable"
+    | "choice-input-preselect-names-none"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1905,6 +1918,19 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "list-of-lists-unsupported",
     "collect-gathers-nothing",
     "constraint-has-no-object",
+    "attribute-does-nothing",
+    "attribute-value-not-taken",
+    "attribute-value-not-a-keyword",
+    "attribute-value-not-a-size",
+    "style-value-not-taken",
+    "attribute-unsupported",
+    "slider-range-empty",
+    "clamp-number-range-empty",
+    "random-numbers-range-empty",
+    "choice-parameter-may-change",
+    "graph-bounds-cross",
+    "attribute-default-while-unusable",
+    "choice-input-preselect-names-none",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

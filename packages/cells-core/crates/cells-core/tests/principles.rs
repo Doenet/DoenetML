@@ -1682,12 +1682,12 @@ fn an_attribute_value_that_cant_be_read_is_as_if_not_written() {
     for (src, code, shown) in [
         (
             r#"<answer name="a" weight="x">y</answer><p name="p">$a.weight</p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "1",
         ),
         (
             r#"<answer name="a" maxNumAttempts="x">y</answer><p name="p">$a.maxNumAttempts</p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "∞",
         ),
         (
@@ -1911,7 +1911,7 @@ fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
 fn a_sequences_invalid_parameters_are_told_and_not_read() {
     const EMPTY: &str = "doenet-e0072";
     const VALUE: &str = "cells-bad-attribute-value";
-    const NUMBER: &str = "cells-bad-number";
+    const NUMBER: &str = "doenet-i0051";
     for (src, codes, shown) in [
         (r#"<sequence name="s" length="-0.4"/>"#, vec![], ""),
         (
@@ -2399,7 +2399,7 @@ fn a_value_an_attribute_cannot_take_is_an_error_at_it() {
         ),
         (
             r#"<function variables="">x^2</function>"#,
-            Some("cells-bad-variable"),
+            Some("doenet-w0017"),
             "variables",
         ),
         (

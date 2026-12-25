@@ -183,6 +183,9 @@ pub struct Loaded {
     /// How it was loaded, kept where an element reads the first items of a
     /// collection: a state restored may have it compiled again to read more.
     pub(crate) options: Option<Arc<LoadOptions>>,
+    /// The elements that are errors for a collection too long for them
+    /// (`Plans::overfull`), which a shorter one may bring back.
+    pub(crate) overfull: Arc<[NodeId]>,
     /// The elements' stable keys, by which saved state names cells.
     pub(crate) keys: Arc<crate::compile::keys::Keys>,
     /// The document's structural depth: zero without repeats.
@@ -342,6 +345,7 @@ impl Loaded {
     /// What a load settles from `compiled`, which a document with a
     /// repeat keeps to rebuild from.
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
+        let overfull = compiled.plans.overfull();
         Loaded {
             literal_attrs: Arc::default(),
             list_answers: compiled.plans.list_answers.clone(),
@@ -371,8 +375,10 @@ impl Loaded {
             // what reads it was compiled for (#3847).
             compiled: (compiled.plans.has_repeats()
                 || !compiled.plans.variants.free_draws.is_empty()
-                || compiled.plans.reads_first_items())
+                || compiled.plans.reads_first_items()
+                || !overfull.is_empty())
             .then_some(compiled),
+            overfull: overfull.into(),
         }
     }
 }
@@ -606,7 +612,7 @@ impl Document {
         held: f64,
     ) -> Option<String> {
         let at = |h: f64| {
-            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64)
+            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64)
                 .then(|| Handle::from_value(h))
         };
         let (prefill, held) = (at(prefill)?, at(held)?);
@@ -771,7 +777,7 @@ impl Document {
         };
         if crate::program::is_missing(h) {
             MathAt::Missing
-        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             MathAt::Expr(Handle::from_value(h))
         } else {
             MathAt::Nothing
@@ -782,7 +788,7 @@ impl Document {
     /// returns), as text and as LaTeX: what a math input shows while it is
     /// typed into (#3359). Empty for no expression.
     pub fn handle_text_latex(&self, h: f64) -> (String, String) {
-        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             let h = Handle::from_value(h);
             (self.math.engine.text(h), self.math.engine.latex(h))
         } else {
@@ -952,7 +958,7 @@ impl Document {
             // cells (a fuzz crash, #3281: saved, the leaf did not restore).
             Some(ValueType::Math) => {
                 value.is_nan()
-                    || (index_below(self.math.engine.len())
+                    || (index_below(self.math.engine.end())
                         && self.math.engine.is_value(Handle::from_value(value)))
             }
         }
