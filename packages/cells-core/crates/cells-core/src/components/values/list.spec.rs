@@ -274,4 +274,12 @@ spec! {
                   <number name="c">$r[$u[$j]].k</number><number name="d">$r[$i$j].k</number><number name="e">$r[2$j].k</number>"#;
         expect { "a.value" = 6, "b.value" = 3, "c.value" = 5, "d.value" = 6, "e.value" = 5 }
     }
+
+    // How numbers show is no attribute of a list that holds none
+    // (DIAGNOSTICS-2.8, #4532); one that may hold them takes it.
+    case "a digits attribute on a list of no numbers is an error" {
+        doenet r#"<list type="text" displayDigits="3">a b</list><list displayDigits="3"><p>a</p><p>b</p></list>
+                  <list displayDigits="3">1.23456 2</list><list displayDigits="2"><group><number>1.234</number></group></list>"#;
+        diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
+    }
 }
