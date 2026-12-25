@@ -712,6 +712,12 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether reference `p` of template `t` names a list the DoenetML gives
+    /// no entries.
+    pub(super) fn has_no_entries(&self, t: TemplateId, p: RefId) -> bool {
+        self.splice_within(t, p, &mut Vec::new(), false) == Splice::Entries(0)
+    }
+
     fn splice_within(
         &self,
         t: TemplateId,

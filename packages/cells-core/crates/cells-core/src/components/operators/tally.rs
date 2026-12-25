@@ -131,6 +131,7 @@ enum Written {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    let empty = ctx.empty_list_kinds(&attrs.children);
     let entries = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // A collection whose count only the run knows: its items past the
     // count are the missing value, which equals no category and is no
@@ -138,6 +139,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (entries, live, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
+        if attrs.r#type.is_none() {
+            one_type(ty, &mut [], &empty, false)?;
+        }
         // No operands: nothing to count, and no category.
         let mut wiring = ElemWiring::with_list(ty, 0);
         wiring.set_sequence("categories", Vec::new());
@@ -165,7 +169,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
     if attrs.r#type.is_none() {
-        one_type(ty, &mut ops, false)?;
+        one_type(ty, &mut ops, &empty, false)?;
     }
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {

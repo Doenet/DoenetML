@@ -1297,6 +1297,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
             });
             out[0] = match (as_number(), form) {
+                // A symbolic number's own form is its math simplified, or
+                // expanded (`<math simplify>3</math>` set to `y + y`); one that
+                // is a number is the text it was written over.
+                (Some(Some(_)), Some(h)) if !engine.evaluate(h, None).is_finite() => h.to_value(),
                 (Some(Some(h)), _) => h,
                 (_, Some(h)) => h.to_value(),
                 (None, None) => MISSING,
