@@ -670,27 +670,8 @@ pub(crate) fn formula_definitions(
             num_outputs = outputs;
         }
     }
-    let mut end_of = |name| r.kept_prop(c, name).unwrap_or(f64::NAN);
-    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
-    // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
-    // the converter's math reads as ±∞; `null` it can't read.
-    let end = |v: f64| -> Value {
-        if v.is_infinite() {
-            json!({ "$": if v > 0.0 { "Inf" } else { "-Inf" } })
-        } else {
-            json!(v)
-        }
-    };
-    let domain = if num_inputs == 1.0 && (lo.is_finite() || hi.is_finite()) {
-        json!([[
-            "interval",
-            ["tuple", end(lo), end(hi)],
-            [
-                "tuple",
-                r.bool(c, "domainMinClosed"),
-                r.bool(c, "domainMaxClosed")
-            ]
-        ]])
+    let domain = if num_inputs == 1.0 {
+        super::graph::interval_domain(r, c, "")
     } else if num_inputs >= 2.0 {
         // An interval per input, as its `domain` holds them, where the
         // type has one (a field's, a function's of several variables).

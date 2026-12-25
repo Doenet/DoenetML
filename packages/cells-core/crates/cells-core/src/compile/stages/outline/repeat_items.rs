@@ -221,6 +221,31 @@ impl Outlining<'_> {
             let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                 continue;
             };
+            // One list by an index, an iteration's or a gathered one
+            // (`$r[2]`): each of its entries, as beside others.
+            let plan = &self.ar.refs[p.index()];
+            let indexed_list = plan.prop.is_none()
+                && plan.entries.is_empty()
+                && plan.steps.iter().any(|s| {
+                    matches!(
+                        s,
+                        Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                    )
+                })
+                && rd
+                    .ref_target_type(&self.ar, t, p)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|ty| crate::compile::stages::plan::is_value_list(ty, false));
+            if indexed_list {
+                if let Some(kind) = self.check_for_types(t, e, name_scope, node, &[m]) {
+                    let item = crate::compile::stages::plan::item_type(kind);
+                    let it = &mut self.outlined_mut(sub).elems[0];
+                    it.component_type = item;
+                    it.planned_as = item;
+                }
+                continue;
+            }
             let Some((rt, re)) = rd.static_target(&self.ar, t, p) else {
                 continue;
             };

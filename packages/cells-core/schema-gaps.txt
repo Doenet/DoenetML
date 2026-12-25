@@ -27,8 +27,6 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@feedbackCodes                    #2866
-*@numPeriodicSetMatchesRequired    #2866
 *@referencesAreResponses           #2866
 cobwebPolyline@rotationHandleVertices #2866
 *@video                            #2866
@@ -42,11 +40,8 @@ cobwebPolyline@rotationHandleVertices #2866
 *.controlPoints                    #2866
 *.controlVectors                   #2866
 *.creditAchievedIfSubmit           #2866
-*.creditByAttempt                  #2866
-*.currentResponse                  #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
-*.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
 *.hasAuthorAnnotations             #2866
@@ -60,7 +55,6 @@ cobwebPolyline@rotationHandleVertices #2866
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.submittedResponse                #2866
 *.xLabel                           #2866
 *.yLabel                           #2866
 *.z                                #2866

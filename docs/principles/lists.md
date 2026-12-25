@@ -5070,19 +5070,15 @@ expectedFailures:
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
     cells:
-        ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
+        ref: "#4180, #1965, #4624"
+        reason: "a blank equals a blank in an indexOf; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: po1 shows'
-            - 'after the load: po2 shows'
             - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
             - 'after the load: no info at "<tally categories=\"x $e\">x $e x</tally>"'
             - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): po1 shows'
-            - 'after step 1 (reload): po2 shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"x $e\">x $e x</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"$e $e\">$e</tally>"'
@@ -5146,13 +5142,11 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
     cells:
         ref: "#4342, #4624"
-        reason: "a blank goes before NaN and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
+        reason: "NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
         fails:
-            - 'after the load: pm shows'
             - 'after the load: pi shows'
             - 'after the load: pt shows'
             - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
-            - 'after step 1 (reload): pm shows'
             - 'after step 1 (reload): pi shows'
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
@@ -10118,7 +10112,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
+an item written in it), #4283
 (both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
 
@@ -10238,12 +10232,6 @@ doenetML: |
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10257,12 +10245,6 @@ doenetML: |
     <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
 expect:
     shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's avoidScientificNotation isn't given to its entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
