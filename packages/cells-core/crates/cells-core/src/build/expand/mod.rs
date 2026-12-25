@@ -2828,6 +2828,9 @@ impl<'c> Builder<'c> {
             if !self.lengths.iter().any(|l| l.key == key) {
                 self.lengths.push(Length {
                     list: c,
+                    prop: self.components.component_type[c.index()]
+                        .live_len()
+                        .expect("a list of a live length"),
                     key,
                     gathered,
                 });
@@ -3617,7 +3620,13 @@ impl<'c> Builder<'c> {
                         // A text is the number it writes (LISTS-2.5), not
                         // its place in the table.
                         let text = self.slot(comp, numeric.index());
-                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
+                        self.op_source(
+                            OpSpec::Sym(SymKind::TextAsNumber {
+                                nan: false,
+                                latex: false,
+                            }),
+                            &[text],
+                        )
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }

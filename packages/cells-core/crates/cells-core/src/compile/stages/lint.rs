@@ -2552,21 +2552,22 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
 /// that input is labeled (#2927), as the current core counts it.
 fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
-    // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = crate::fx::HashSet::default();
+    // point, and one in a `<setup>` nowhere: neither names an input
+    // (DIAGNOSTICS-1.3, #4649).
+    let mut elsewhere = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
-        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
+        .filter(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "graph" | "setup"))
         .collect();
     while let Some(n) = stack.pop() {
         for &c in d.children(n) {
-            if d.kind(c) == NodeKind::Element && in_graph.insert(c) {
+            if d.kind(c) == NodeKind::Element && elsewhere.insert(c) {
                 stack.push(c);
             }
         }
     }
     NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "label")
-        .filter(|n| !in_graph.contains(n))
+        .filter(|n| !elsewhere.contains(n))
         .filter_map(|n| d.attr_peek(n, "for"))
         // The last name of its reference (`$t`, `$sec.t`: `t`), as the
         // input's `name` is written.

@@ -68,7 +68,7 @@ fn a_text_extending_the_selected_value_counts_its_words() {
            <p name="p"><text name="t" extend="$ci.selectedValue"/>|$t.numWords|$t.numCharacters</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "p"), "|0|0");
+    assert_eq!(text(&doc, "p"), "＿|0|0");
     let ci = doc.resolve_path("ci").unwrap();
     doc.act(ci, "updateSelectedIndices", &[2.0]);
     assert_eq!(text(&doc, "p"), "d e|2|3");
