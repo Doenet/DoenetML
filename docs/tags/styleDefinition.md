@@ -564,13 +564,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <p><styleDefinition styleNumber="2" markerColor="green"/>a</p> }
         - { level: warning, marks: '<graph><styleDefinition styleNumber="2" markerColor="green"/><point name="P" styleNumber="2">(1,2)</point></graph>' }
-expectedFailures:
-    cells:
-        ref: "#4196"
-        reason: "no warning for a definition where nothing reads it"
-        fails:
-            - 'after the load: no warning at "<p><styleDefinition styleNumber=\"2\" markerColor=\"green\"/>a</p>"'
-            - 'after the load: no warning at "<graph><styleDefinition styleNumber=\"'
 ```
 
 ```yaml case
@@ -590,12 +583,6 @@ expect:
         - { level: warning, marks: <styleDefinition styleNumber="2" markerColor="green"/> }
 expectedFailures:
     js:
-        ref: "#4197"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerSize=\"9\"/>"'
-            - 'after the load: no warning at "<styleDefinition styleNumber=\"2\" markerColor=\"green\"/>"'
-    cells:
         ref: "#4197"
         reason: "no warning"
         fails:

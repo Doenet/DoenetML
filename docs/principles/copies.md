@@ -774,14 +774,6 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(5,8)" }
               - { ref: "$free", value: "(2,2)" }
-expectedFailures:
-    cells:
-        ref: "#3803"
-        reason: "the copy of the repeat's value takes no change: the drag moves only x, (5, 3)"
-        fails:
-            - "after step 1 (drag): $r[1].P is"
-            - "after step 2 (reload): $r[1].P is"
-            - "after step 3 (drag): $r[1].P is"
 ```
 
 ```yaml case
@@ -1616,15 +1608,9 @@ steps:
       expect: { shows: "[0] 0, 2, 4, 6 [2]" }
 expectedFailures:
     cells:
-        ref: "#3803"
-        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949"
+        reason: "the info at an index into what an input sets the length of, decided at compile and kept"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
             - "unexpected info doenet-i0054"
 ```
 

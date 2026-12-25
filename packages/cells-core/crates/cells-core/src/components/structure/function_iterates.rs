@@ -54,6 +54,10 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
     }
+    // Its iterates by the current core's other name.
+    alternate_names {
+        allIterates: iterates,
+    }
     attributes {
         // Its iterates are numbers, as they always are here (a function
         // that is no numeric one is refused): accepted (#2866).

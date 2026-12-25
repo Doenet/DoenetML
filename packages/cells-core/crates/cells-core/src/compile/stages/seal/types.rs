@@ -15,7 +15,7 @@
 use super::Seal;
 use crate::compile::boxes::subtree;
 use crate::compile::*;
-use crate::components::{PropAt, PropSel};
+use crate::components::{PropAt, PropSel, SameCell};
 
 /// What the type pass finds: every port's type, by template and template
 /// slot, and the shapes of references inside math that name several cells.
@@ -570,7 +570,10 @@ impl<'s, 'a> Types<'s, 'a> {
                 Flow::MathWritten(..) => PortType::Math,
                 Flow::Op(spec, args) => {
                     // A join and an order read text (ADR 0053).
-                    let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text());
+                    // A coordinate read from a value parses the text it names.
+                    let reads_text = matches!(**spec, OpSpec::Sym(kind) if kind.reads_text())
+                        || (matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
+                            && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]));
                     // A choose over own ports holds what its branches hold
                     // (a sort's entry, ADR 0041 decision 7).
                     // A follow too: its source and what was written
@@ -1937,11 +1940,27 @@ impl<'s, 'a> Types<'s, 'a> {
         } else {
             component_type.prop_defs().len()
         };
+        // A list's cells sit where its length puts them, another in each
+        // branch where the lengths differ.
+        let shape =
+            |&(mt, me): &(TemplateId, ElemId)| self.seal.view(mt).plan(me).shape(component_type);
+        let whole = members
+            .iter()
+            .max_by_key(|m| n_public(m))
+            .map(shape)
+            .unwrap_or_else(|| component_type.shape());
         let ports: Vec<Vec<Option<usize>>> = (0..n)
             .map(|pi| {
                 members
                     .iter()
                     .map(|m| {
+                        if ty_of(m) == component_type {
+                            let n_m = n_public(m);
+                            return match whole.same_cell(n, pi, shape(m), n_m) {
+                                SameCell::At(q) => Some(q).filter(|&q| q < n_m),
+                                SameCell::Past | SameCell::PastHidden => None,
+                            };
+                        }
                         component_type
                             .stand_in_prop(ty_of(m), pi)
                             .filter(|&q| q < n_public(m))

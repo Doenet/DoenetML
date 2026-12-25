@@ -2202,10 +2202,11 @@ macro_rules! component {
     (@encloses Notation) => {
         $crate::components::Encloses::Notation
     };
-    (@encloses Sticky($threshold:ident, $relative:ident)) => {
+    (@encloses Sticky($threshold:ident, $relative:ident, $angle:ident)) => {
         $crate::components::Encloses::Sticky {
             threshold: $crate::components::define::at(PROPS, stringify!($threshold)),
             relative: $crate::components::define::at(PROPS, stringify!($relative)),
+            angle: $crate::components::define::at(PROPS, stringify!($angle)),
         }
     };
     // A structure kind, each prop it names a position in `PROPS`.

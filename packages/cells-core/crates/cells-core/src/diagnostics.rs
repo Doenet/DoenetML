@@ -353,9 +353,12 @@ impl Error {
             | Error::SelectVariantNotPossible(variant) => {
                 BTreeMap::from([("variantName", variant.clone())])
             }
-            Error::UnknownName(name) | Error::AmbiguousName(name) => {
-                BTreeMap::from([("reference", format!("${name}"))])
-            }
+            // The cells core suggests no other spelling of a name.
+            Error::UnknownName(name) => BTreeMap::from([
+                ("reference", format!("${name}")),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
             Error::IndexSelectsNothing { reference, tag } => {
                 BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
             }
@@ -370,7 +373,15 @@ impl Error {
                 ("itemCount", count.to_string()),
                 ("firstType", first.clone()),
             ]),
-            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::UnsupportedTag(tag) => BTreeMap::from([
+                ("componentType", tag.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::UndeclaredModuleAttribute { attr } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("componentType", "module".to_string()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
             Error::UpdateValueTypeDisagrees {
                 written,
                 target_tag,
@@ -512,7 +523,7 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) | NoGridYet(_) => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children

@@ -307,6 +307,14 @@ impl Record {
         }
     }
 
+    /// A `Bool` as written, none when absent.
+    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
+        match self.get(attr) {
+            AttrValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,
@@ -1432,8 +1440,8 @@ impl Reader<'_> {
     }
 
     /// An attribute's nodes read as a list's entries ([`ListPiece`]):
-    /// split at the spaces outside any bracket pair, a piece that is one
-    /// reference alone a reference, one of text alone text, and one
+    /// split at the commas outside any bracket pair when there is one, else
+    /// at the spaces (LISTS-1.6), a piece that is one reference alone a reference, one of text alone text, and one
     /// mixing them math text (`exclude="$a $b-$a 7"` is three).
     fn parse_attr_entries(
         &self,
@@ -1447,7 +1455,43 @@ impl Reader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+        let bracket = |c: char| match c {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        let commas = {
+            let mut depth = 0i32;
+            (nodes.iter())
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+                .any(|c| {
+                    depth += bracket(c);
+                    c == ',' && depth <= 0
+                })
+        };
+        fn end(
+            frags: &mut Vec<PieceFrag>,
+            piece: &mut String,
+            pieces: &mut Vec<ListPiece>,
+            commas: bool,
+        ) {
+            if commas {
+                // The spaces around an entry are no part of it, and each
+                // comma separates two, an empty one with nothing there.
+                if frags.is_empty() {
+                    pieces.push(ListPiece::Text(piece.trim().to_string()));
+                    piece.clear();
+                    return;
+                }
+                piece.truncate(piece.trim_end().len());
+                if let Some(PieceFrag::Text(first)) = frags.first_mut() {
+                    *first = first.trim_start().to_string();
+                    if first.is_empty() {
+                        frags.remove(0);
+                    }
+                }
+            }
             if !piece.is_empty() {
                 frags.push(PieceFrag::Text(std::mem::take(piece)));
             }
@@ -1462,13 +1506,13 @@ impl Reader<'_> {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
-                        if c.is_whitespace() && depth <= 0 {
-                            end(&mut frags, &mut piece, &mut pieces);
+                        depth += bracket(c);
+                        let separates = match commas {
+                            true => c == ',',
+                            false => c.is_whitespace(),
+                        };
+                        if separates && depth <= 0 {
+                            end(&mut frags, &mut piece, &mut pieces, commas);
                         } else {
                             piece.push(c);
                         }
@@ -1500,7 +1544,7 @@ impl Reader<'_> {
                 _ => {}
             }
         }
-        end(&mut frags, &mut piece, &mut pieces);
+        end(&mut frags, &mut piece, &mut pieces, commas);
         Ok(pieces)
     }
 
@@ -1829,22 +1873,29 @@ impl Reader<'_> {
                 // One written as a symbol (`x="2a"`) is its math.
                 if matches!(decl.name, "x" | "y" | "z") {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
+                    // A value named, `$m`, as in the content (`($m, 2)`): an
+                    // entry's math comes evaluated (`plan_scalar`).
+                    let named = match &v {
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+                        Source::Flow(Flow::Op(spec, args)) => match (&**spec, &**args) {
+                            (OpSpec::Sym(SymKind::Evaluate), [Arg::Ref(p, Sel::Whole)]) => Some(*p),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
                     match v {
+                        _ if let Some(p) = named
+                            && self.coord_may_be_math(ar, t, p)
+                            && !self.names_a_list_value(ar, t, p) =>
+                        {
+                            let id = ar.arena.push(Expr::Cell(p));
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
                         Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
                             v = self.plan_coord(ar, t, id, &toks()?);
                         }
                         // Its text, references and all, is kept already.
                         Source::Flow(Flow::Math(id)) => {
-                            v = self.plan_coord(ar, t, id, &[]);
-                        }
-                        // A math named: the math where it gives no number,
-                        // as in the content (`($m, 2)`).
-                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
-                            if ar.refs[p.index()].entries.is_empty()
-                                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
-                                && !self.names_a_list_value(ar, t, p) =>
-                        {
-                            let id = ar.arena.push(Expr::Cell(p));
                             v = self.plan_coord(ar, t, id, &[]);
                         }
                         ref given if given.literal().is_some() => {
@@ -2029,7 +2080,14 @@ impl Reader<'_> {
                 }
             }
             AttrKind::Literal { .. } => {
-                AttrValue::Literal(self.literal_count(ar, t, scope, a, decl.name))
+                match self.literal_count(ar, t, scope, a, decl.name) {
+                    // `NaN` written is no count (DIAGNOSTICS-2.8).
+                    Ok(v) if v.is_nan() => {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        AttrValue::Absent
+                    }
+                    v => AttrValue::Literal(v),
+                }
             }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)

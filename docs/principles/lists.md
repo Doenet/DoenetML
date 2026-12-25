@@ -1131,12 +1131,6 @@ expect:
     shows: "1, 2.5, 3 x, y + 1, (a, b) a, b, c true, false, true (1, 2), [3, 4] ＿ + 1 a, b, c 6.5 3 1, 2.5, 3, 4 | x, y + 1, (a, b), z | a, b, c, d | true, false, true, false 2.5 (a, b) a false [3, 4] a (1, x) true"
     diagnostics:
         - { level: warning, marks: $ml, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4440"
-        reason: "a point made from a number entry and a math entry that is a symbol shows (1, 0), dropping the symbol"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5292,24 +5286,11 @@ expectedFailures:
             - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
             - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
     cells:
-        ref: "#4575, #4583"
-        reason: "an input written in a list is shown with no error, or makes the list a type mix (e0076 at the list); the error in a `<list type=\"text\">` names it `<textList>`"
+        ref: "#4583"
+        reason: "the error in a `<numberList>` names it `<list>`"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p7 shows'
-            - 'after the load: no error at "<slider/>" quoting ["<slider>","<list>"]'
-            - 'after the load: no error at "<choiceInput><choice>red</choice></choiceInput>" quoting ["<choiceInput>","<list>"]'
-            - 'after the load: no error at "<mathInput prefill=\"x\"/>" quoting ["<mathInput>","<list>"]'
-            - 'after the load: no error at "<textInput/>" quoting ["<textInput>","<list>"]'
-            - 'after the load: no error at "<booleanInput/>" quoting ["<booleanInput>","<list>"]'
-            - 'after the load: no error at "<matrixInput/>" quoting ["<matrixInput>","<list>"]'
-            - 'after the load: no error at "<slider name=\"s2\" extend=\"$s\"/>" quoting ["<slider>","<list>"]'
-            - 'after the load: unexpected error doenet-e0076 at "<list><slider/> <text>q</text></list>"'
-            - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><booleanInput/> <matrixInput/></list>"'
-            - 'after the load: unexpected error doenet-e0100 at "<choiceInput><choice>red</choice></choiceInput>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"x\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<slider name=\"s2\" extend=\"$s\"/>"'
+            - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
+            - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
 ```
 
 ```yaml case
@@ -6350,11 +6331,6 @@ expectedFailures:
             - "after the load: s shows"
             - "after the load: c shows"
             - 'after the load: no warning at "<sum>$empty</sum>"'
-    cells:
-        ref: "#4563"
-        reason: "a text holding the empty list of texts is a blank, ＿"
-        fails:
-            - "after the load: t shows"
 ```
 
 ```yaml case
@@ -6377,11 +6353,6 @@ expectedFailures:
             - "after the load: shows"
             - 'after the load: no warning at "$emptyN"'
             - 'after the load: no warning at "<sum>$empty</sum>"'
-    cells:
-        ref: "#4563"
-        reason: "a text holding the empty results shows ＿, not nothing (the math, the number, the sum and the list are right)"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6434,15 +6405,6 @@ expect:
         - { level: warning, marks: "$$f($m)", code: doenet-w0249 }
         - { level: warning, marks: "$$g($l)", code: doenet-w0249 }
         - { level: warning, marks: '<evaluate function="$g" input="$l"/>', code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4295, #4534"
-        reason: "a math whose value is a list gives its items, 7, and no count of arguments warns"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$$f($m)"'
-            - 'after the load: no warning at "$$g($l)"'
-            - 'after the load: no warning at "<evaluate function=\"$g\" input=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -6456,14 +6418,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$$f($P.x)", code: doenet-w0249 }
         - { level: warning, marks: "$$g($P.xs)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#2989, #4295"
-        reason: "a point has no xs property, and no count of arguments warns"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$$f($P.x)"'
-            - 'after the load: no warning at "$$g($P.xs)"'
 ```
 
 ```yaml case
@@ -6589,14 +6543,6 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a point given to a function of two variables is the blank with no warning, and a list of m's is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$$f($P)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($ml)"'
 ```
 
 ```yaml case
@@ -6631,14 +6577,6 @@ expectedFailures:
             - 'after the load: no warning at "$h" quoting ["$h"]'
             - 'after the load: no warning at "$iv" quoting ["$iv"]'
             - 'after the load: no warning at "$fl" quoting ["$fl"]'
-            - 'after the load: no warning at "$il" quoting ["$il"]'
-    cells:
-        ref: "#4581, #4655"
-        reason: "a function, an interval or a list of intervals is given as a value, with no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$h" quoting ["$h"]'
-            - 'after the load: no warning at "$iv" quoting ["$iv"]'
             - 'after the load: no warning at "$il" quoting ["$il"]'
 ```
 
@@ -7614,12 +7552,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4699"
-        reason: "the error doesn't suggest `number`"
-        fails:
-            - 'after the load: no error at "type=\"integer\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"integer\""'
 ```
 
 ```yaml case
@@ -7636,14 +7568,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4692"
-        reason: 'a content tag in type is e0099, without quoting type="content"'
-        fails:
-            - 'after the load: no error at "type=\"p\"" quoting ["type=\"content\""]'
-            - 'after the load: no error at "type=\"section\"" quoting ["type=\"content\""]'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"p\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"section\""'
 ```
 
 ```yaml case
@@ -10205,11 +10129,6 @@ expectedFailures:
         reason: "the label isn't drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
-    cells:
-        ref: "#4707, #3292"
-        reason: "the label is drawn, with no warning"
-        fails:
-            - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case
@@ -10666,11 +10585,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3645, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

@@ -3,6 +3,7 @@
 //! build reads them.
 
 use crate::compile::*;
+use crate::program::{OpSpec, SymKind};
 
 /// A document as compiled, kept: its source and the plans made from it,
 /// once. What a load keeps to rebuild from, and what a test builds again.
@@ -112,6 +113,17 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+}
+
+impl Plans {
+    /// The operator that parses the text reference `p` names into the math
+    /// it writes: as LaTeX where the reader says so (VALUES-2.7).
+    pub(crate) fn parse_of_text(&self, p: RefId) -> OpSpec {
+        OpSpec::Sym(match self.latex_texts.contains(&p) {
+            true => SymKind::LatexAsMath,
+            false => SymKind::TextAsMath,
+        })
+    }
 }
 
 /// A collect a point list (`vertices="$c"`) read as a point per component

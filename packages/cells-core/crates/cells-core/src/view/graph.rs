@@ -12,7 +12,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
+use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number};
 
@@ -250,9 +250,16 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
 
 /// Whether the renderer leaves out the mark at the graph's edge that
 /// points to `c` while it is off the graph: its `hideOffGraphIndicator`,
-/// as written.
+/// as written, else its graph's `hideOffGraphIndicators`.
 fn off_graph_indicator(doc: &Document, c: CompIdx, out: &mut Props) {
-    if flag_or(doc, c, "hideOffGraphIndicator", false) {
+    let hides = if doc.attr_through(c, "hideOffGraphIndicator").is_some() {
+        flag_or(doc, c, "hideOffGraphIndicator", false)
+    } else {
+        std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+            .find(|&p| is_tag(doc, p, "graph"))
+            .is_some_and(|g| flag_or(doc, g, "hideOffGraphIndicators", false))
+    };
+    if hides {
         out.insert("hideOffGraphIndicator".into(), true.into());
     }
 }
@@ -443,6 +450,43 @@ pub(crate) fn vertex_cells(doc: &Document, c: CompIdx) -> Vec<(CellIdx, CellIdx)
         .collect()
 }
 
+/// Which of a shape's `n` vertices a reader may drag, from 0, as the
+/// current core's `vertexIndicesDraggable`: every one, or none where its
+/// vertices can't be dragged; of a rigid or similar shape, whose vertices
+/// turn or scale it, those `rotationHandleVertices` lists (the first where
+/// it isn't written), or every one where it lists none. A shape that turns
+/// about a vertex has no handle there.
+fn draggable_vertices(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<usize> {
+    if !r.bool(c, "verticesDraggable") {
+        return Vec::new();
+    }
+    let doc = r.doc;
+    let coupled = is_tag(doc, c, "regularPolygon")
+        || flag_or(doc, c, "rigid", false)
+        || flag_or(doc, c, "preserveSimilarity", false);
+    if !coupled {
+        return (0..n).collect();
+    }
+    let about_vertex = (doc.attr_through(c, "rotateAround")).is_some_and(|t| t.trim() == "vertex");
+    let pivot = about_vertex.then(|| {
+        (doc.attr_through(c, "rotationVertex"))
+            .and_then(|t| t.trim().parse::<usize>().ok())
+            .map_or(0, |k| k.max(1) - 1)
+    });
+    let listed = (doc.attr_through(c, "rotationHandleVertices")).unwrap_or_else(|| "1".into());
+    let handles: Vec<usize> = listed
+        .split(|ch: char| ch == ',' || ch.is_whitespace())
+        .filter_map(|t| t.parse::<f64>().ok())
+        .filter(|k| k.fract() == 0.0 && (1.0..=n as f64).contains(k))
+        .map(|k| k as usize - 1)
+        .filter(|&k| Some(k) != pivot)
+        .collect();
+    match handles.is_empty() {
+        true => (0..n).filter(|&k| Some(k) != pivot).collect(),
+        false => handles,
+    }
+}
+
 /// A polygon's, a polyline's, a triangle's, a rectangle's and a regular
 /// polygon's props, drawn only in a graph.
 fn polygon_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -453,10 +497,12 @@ fn polygon_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .into_iter()
         .map(|(x, y)| json!([r.cell(x), r.cell(y)]))
         .collect();
+    let handles = draggable_vertices(r, c, vertices.len());
     let mut out = props([
         ("numericalVertices", vertices.into()),
         ("draggable", r.bool(c, "draggable").into()),
         ("verticesDraggable", r.bool(c, "verticesDraggable").into()),
+        ("vertexIndicesDraggable", handles.into()),
     ]);
     if flag_or(r.doc, c, "filled", false) {
         out.insert("filled".into(), true.into());

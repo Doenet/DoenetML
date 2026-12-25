@@ -114,6 +114,19 @@ spec! {
         expect { "b.expr" = "3+", "k.value" = 1 }
     }
 
+    case "a relation or a connective over references is held as written" {
+        doenet r#"<mathInput name="i" prefill="1"><label>i</label></mathInput><mathInput name="j" prefill="x"><label>j</label></mathInput>
+                  <math name="n">not ($i = 1)</math><math name="a">$i = 1 and $j &lt; 2</math>
+                  <math name="o">$n or x</math><math name="c">0 &lt; $i &lt;= 5</math><math name="f">$i iff $j</math>
+                  <math name="s" simplify>$i + 1 &lt; $j + $j</math>
+                  <boolean name="b">$c = (0 &lt; 1 &lt;= 5)</boolean>"#;
+        diagnostics[]
+        expect { "n.expr" = "¬(1 = 1)", "a.expr" = "(1 = 1) and (x < 2)", "o.expr" = "(¬(1 = 1)) or x",
+                 "c.expr" = "0 < 1 ≤ 5", "f.expr" = "1 ⟺ x", "s.expr" = "2 < 2 x", "b.value" = 1 }
+        request { "i.expr" = "y" }
+        expect { "n.expr" = "¬(y = 1)", "c.expr" = "0 < y ≤ 5", "b.value" = 0 }
+    }
+
     case "simplify and expand" {
         doenet r#"<numberInput name="n" value="3"><label>n</label></numberInput>
                   <math name="s" simplify>$n x + 2x</math>
@@ -469,11 +482,12 @@ spec! {
 
     // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
     // entry is numeric and a math cell where it is symbolic.
+    // As written (math.content).
     case "a tuple holds its entries" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
                   <math name="sx">(x, 1)</math><math name="sxp">(x+1, 2)</math>"#;
         expect {
-            "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
+            "m.expr" = "(1, 2)", "m3.expr" = "(1 + 1, 2, 3)", "m3.numDimensions" = 3,
             "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
         }
     }

@@ -211,6 +211,19 @@ pub enum Error {
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
+    /// Lists of different lengths a name every branch of a choice
+    /// declares, read whole or by index. Those in `cap` get a live length
+    /// in the next compile, which what stands for them follows (ADR 0143);
+    /// the error itself where one can't have one.
+    #[error(
+        "unsupported: lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
+    )]
+    BranchListsDiffer {
+        /// The name.
+        name: String,
+        /// The lists, none where one can't have a live length.
+        cap: Vec<crate::dast::NodeId>,
+    },
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place
@@ -686,9 +699,7 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error(
-        "type=\"{0}\" names no type of list: write one of \"math\", \"number\", \"text\", \"boolean\" or \"content\", or the tag of an object, such as \"point\". The type is decided from the items"
-    )]
+    #[error("{}", list_type_unknown(.0))]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,
@@ -1035,4 +1046,23 @@ fn names_nothing(name: &str, prop: &str) -> String {
     } else {
         String::new()
     }
+}
+
+/// The message of [`Error::ListTypeUnknown`] for `written`: the types there
+/// are, and the one meant where the tag tells (LISTS-2.8, DIAGNOSTICS-2.3).
+fn list_type_unknown(written: &str) -> String {
+    use crate::components::{ComponentType, types::TypeKind};
+    let content = ComponentType::from_tag(written)
+        .and_then(|ty| ty.typing())
+        .is_some_and(|ty| ty.kind == TypeKind::Content);
+    let meant = if written.eq_ignore_ascii_case("integer") {
+        " Write `type=\"number\"`: integers, numbers and maths are one type."
+    } else if content {
+        " Write `type=\"content\"`: all content is one type."
+    } else {
+        ""
+    };
+    format!(
+        "`type=\"{written}\"` names no type of list: a `<list>`'s `type` is one of \"math\", \"number\", \"text\", \"boolean\" and \"content\", or the tag of an object, such as `point` or `atom`.{meant} It is ignored, and the list's type is decided from what it holds."
+    )
 }

@@ -76,9 +76,66 @@ spec! {
         expect { "q.credit" = 0 }
     }
 
-    // An input outside the answer that its when reads is a response: the
-    // when reads what was submitted, a text input's as a math input's.
-    case "an outside text input is read as submitted" {
+    // ANSWERS-1.2: with an input of its own, an input elsewhere that its
+    // whens read is no response, in an answer of any type; the credit is
+    // recorded at the submission all the same.
+    case "an outside input is no response of an answer with an input" {
+        doenet r#"<mathInput name="o"/><textInput name="u"/><booleanInput name="v"/>
+                  <answer name="a"><mathInput name="mi"/><award><when>$mi = $o</when></award></answer>
+                  <answer name="t" type="text"><textInput name="ti"/><award><when>$ti = $u</when></award></answer>
+                  <answer name="b" type="boolean"><booleanInput name="bi"/><award><when>$bi and $v</when></award></answer>
+                  <answer name="c"><choiceInput name="ci"><choice>x</choice><choice>y</choice></choiceInput><award><when>$ci = x and $o = 2</when></award></answer>
+                  <answer name="d"><considerAsResponses>$o</considerAsResponses><award><when>$o = 2 and $v</when></award></answer>
+                  <math name="s">$a.submittedResponse</math>"#;
+        expect { "a.numResponses" = 1, "t.numResponses" = 1, "b.numResponses" = 1, "c.numResponses" = 1, "d.numResponses" = 1 }
+        request { "o.expr" = "2", "mi.expr" = "2", "u.value" = "hi", "ti.value" = "hi", "v.value" = 1, "bi.value" = 1 }
+        act("ci", "updateSelectedIndices", [1])
+        act("a", "submitAnswer")
+        act("t", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        act("d", "submitAnswer")
+        expect { "a.credit" = 1, "t.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 1, "s.expr" = "2", "a.justSubmitted" = 1 }
+        request { "o.expr" = "3", "u.value" = "ho", "v.value" = 0 }
+        expect { "a.credit" = 1, "t.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        act("t", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 0, "t.credit" = 0, "b.credit" = 0 }
+    }
+
+    // answer.just-submitted, #3737: a response no award reads leaves it
+    // true, but where whether anything is entered changes; one emptied in
+    // its editor (`＿`) is no entry (#3781).
+    case "a response no award reads leaves justSubmitted true" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mj"/><textInput name="ti"/>
+                  <answer name="a"><award><when>$mi != 5</when></award><considerAsResponses>$mi $mj $ti</considerAsResponses></answer>
+                  <answer name="h" handGraded><mathInput name="mh"/></answer>"#;
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "3" }
+        expect { "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 1, "a.justSubmitted" = 1 }
+        request { "mj.expr" = "4" }
+        request { "ti.value" = "hi" }
+        expect { "a.justSubmitted" = 1 }
+        request { "mj.expr" = "＿" }
+        expect { "a.justSubmitted" = 1 }
+        request { "ti.value" = " " }
+        expect { "a.credit" = 1, "a.justSubmitted" = 0 }
+        act("a", "submitAnswer")
+        expect { "a.credit" = 0, "a.justSubmitted" = 1 }
+        request { "mi.expr" = "6" }
+        expect { "a.justSubmitted" = 0 }
+        act("h", "submitAnswer")
+        request { "mh.expr" = "1" }
+        expect { "h.justSubmitted" = 0 }
+    }
+
+    // An input outside an answer that has its own is read by its whens, a
+    // text input's as a math input's, and credits only a submission.
+    case "an outside text input is credited at the submission" {
         doenet r#"<textInput name="ti"/>
                   <answer name="a"><mathInput name="mi"/><award><when>$ti = hello</when></award></answer>"#;
         expect { "a.credit" = 0 }

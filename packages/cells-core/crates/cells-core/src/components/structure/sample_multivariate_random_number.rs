@@ -202,8 +202,8 @@ fn categories(record: &Record) -> Vec<ListPiece> {
 }
 
 /// How many numbers it draws: one per category.
-fn one_each(_: &Record, categories: usize) -> usize {
-    categories
+fn one_each(_: &Record, categories: usize) -> Option<usize> {
+    Some(categories)
 }
 
 /// Its `numInCategories` where read: the categories joined as a list

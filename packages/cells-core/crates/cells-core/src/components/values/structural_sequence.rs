@@ -43,6 +43,13 @@ component! {
         exclude10: by_planner,
         numComponents: by_planner { rendered },
         hide: by_planner { rendered },
+        // How its numbers show, as a static one's (ADR 0058, #2866).
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
         // 1 when a sequence of letters shows them in lower case (ADR 0074).
         lowercase: by_planner,
         // The list of its iterations' values: what a bare reference to it

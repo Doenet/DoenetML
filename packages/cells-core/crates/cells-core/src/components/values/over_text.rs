@@ -35,7 +35,7 @@ fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
                         ctx.reference_prop(p, "value")?,
                     ];
                     // No display setting: the text of what it holds.
-                    args.resize(7, Arg::Const(f64::NAN));
+                    args.resize(7, Arg::Const(NO_VALUE));
                     let kind = SymKind::MathText {
                         latex: false,
                         number: false,
