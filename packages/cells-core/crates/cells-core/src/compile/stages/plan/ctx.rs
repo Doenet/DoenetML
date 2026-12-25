@@ -111,6 +111,9 @@ pub(crate) struct NamesCapped {
     pub entries: Option<usize>,
     /// Whether it is of a choice input that selects several.
     pub several: bool,
+    /// Whether it is named in every branch of a choice (`$cc.x`), its
+    /// length the shown one's.
+    pub in_cases: bool,
 }
 
 impl<'a> PlanCtx<'_, 'a> {
@@ -3901,17 +3904,39 @@ impl<'a> PlanCtx<'_, 'a> {
                 sequence: true,
                 entries: seq.entries,
                 several: seq.several,
+                in_cases: false,
             });
         }
         if self.ref_prop_name(p).is_some() {
             return None;
         }
-        self.reference_type(p).ok().flatten()?.live_len()?;
+        let in_cases = self.names_in_cases(p);
+        if in_cases {
+            self.named_type(p)?.live_len()?;
+        } else {
+            self.reference_type(p).ok().flatten()?.live_len()?;
+        }
         Some(NamesCapped {
             sequence: false,
             entries: None,
             several: false,
+            in_cases,
         })
+    }
+
+    /// Whether `p` names whole what every branch of a choice declares, by
+    /// that name (`$cc.x`).
+    fn names_in_cases(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
+                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+    }
+
+    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    fn named_type(&self, p: RefId) -> Option<ComponentType> {
+        (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
 
     /// The capped list `p` names whole by a path of names alone (a
@@ -3921,6 +3946,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// missing value past its end. None for anything else.
     pub(crate) fn capped_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
         let r = &self.p.ar.refs[p.index()];
+        // One every branch of a choice declares is what stands for them, by
+        // the name (ADR 0143).
+        if self.names_in_cases(p) {
+            let ty = self.named_type(p)?;
+            let mut count = r.clone();
+            count.prop = Some(RefProp::of(
+                ty,
+                PropSel::At(PropAt::Position(ty.live_len()?)),
+            ));
+            let count = self.p.ar.push_ref(count);
+            let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+            return Some((count, items));
+        }
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }

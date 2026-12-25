@@ -699,7 +699,6 @@ fn a_shape_in_the_plane_warns_of_a_third_coordinate_it_drops() {
         ("parabola", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
         ("parabola", "vertex", "", "vertex", "(5, 6)"),
         ("angle", "through", "(1,2)", "vertex", "(5, 6)"),
-        ("ray", "endpoint", "", "endpoint", "(5, 6)"),
         ("curve", "through", "(1,2)", "throughPoints[2]", "(5, 6)"),
     ] {
         for point in ["(5,6,7)", "$F", "$E"] {
@@ -921,4 +920,70 @@ fn a_shape_in_space_shows_its_points_whole() {
         "{:?}",
         doc.diagnostics()
     );
+}
+
+/// A ray given points of three coordinates keeps them (ADR 0137), and two
+/// of different numbers of coordinates give it no value, with a warning.
+#[test]
+fn a_ray_in_space_keeps_its_third_coordinates() {
+    for (attrs, shows) in [
+        (
+            r#"endpoint="(1,2,3)" through="(4,5,7)""#,
+            "(1, 2, 3)|(4, 5, 7)|(3, 3, 4)|3|3",
+        ),
+        (
+            r#"endpoint="$A" direction="$v""#,
+            "(1, 2, 3)|(2, 3, 5)|(1, 1, 2)|3|3",
+        ),
+        (
+            r#"through="(1,2,3)" direction="(1,1,2)""#,
+            "(0, 1, 1)|(1, 2, 3)|(1, 1, 2)|3|1",
+        ),
+        (
+            r#"endpoint="(1,2)" through="(4,5)""#,
+            "(1, 2)|(4, 5)|(3, 3)|2|",
+        ),
+    ] {
+        let third = if shows.ends_with('|') {
+            ""
+        } else {
+            "$s.endpoint[3]"
+        };
+        let doc = load(&format!(
+            r#"<graph name="g" decorative><point name="A">(1,2,3)</point><vector name="v" displacement="(1,1,2)"/><ray name="s" {attrs}/></graph>
+            <p name="p">$s.endpoint|$s.through|$s.direction|$s.numDimensions|{third}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(common::text(&doc, "p"), shows, "{attrs}");
+    }
+    let doc = load(
+        r#"<graph name="g" decorative><ray name="s" endpoint="(1,2)" through="(4,5,7)"/></graph><p name="p">$s.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0006"));
+}
+
+/// A ray given a list input's points has their dimension, and no value
+/// while they disagree (ADR 0137).
+#[test]
+fn a_ray_of_a_list_inputs_points_has_their_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph name="g" decorative><ray name="s" endpoint="$l[1]" through="$l[2]"/></graph>
+        <p name="p">$s.endpoint|$s.through|$s.direction|$s.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = "(1, 2)|(4, 5)|(3, 3)|2";
+    assert_eq!(common::text(&doc, "p"), plane);
+    for (typed, shows) in [
+        ("(1,2,3), (4,5,7)", "(1, 2, 3)|(4, 5, 7)|(3, 3, 4)|3"),
+        ("(1,2,3), (4,5)", "＿|＿|＿|＿"),
+        ("(1,2), (4,5)", plane),
+    ] {
+        common::type_into(&mut doc, "n", typed);
+        assert_eq!(common::text(&doc, "p"), shows, "{typed}");
+    }
 }
