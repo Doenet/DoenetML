@@ -1415,6 +1415,20 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
 }
 
+/// A `<label for>` in a `<setup>` is never drawn, so it names no input
+/// (#4649).
+#[test]
+fn a_label_in_a_setup_names_no_input() {
+    let doc =
+        load(r#"<setup><label for="$t">Your name:</label></setup><textInput name="t"/>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-a0003"], "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &view, &doc, "t"));
+    assert_eq!(t.get("externalLabel"), None);
+    assert_eq!(t.get("externalLabelElementId"), None);
+}
+
 /// A `<label for>` written apart from its input names it (#2927): the
 /// input, or the one an answer makes, sends its text as its accessible
 /// name.
@@ -3319,8 +3333,8 @@ fn a_copy_of_a_label_keeps_its_markup() {
 }
 
 /// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
-/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
-/// exception, CORE-REQUESTS row 141).
+/// as one; an extend of it is a text of the same blank (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141; #3722).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
     let mut doc = load(
@@ -3341,12 +3355,12 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
             .unwrap();
         props(&root.elements[&id]).clone()
     };
-    // The blank is flagged, to be drawn as one; an empty value is not.
+    // The blank is flagged, to be drawn as one; an extend's is its text.
     let p = text_in(&doc, "p");
     assert_eq!(p["value"], "＿");
     assert_eq!(p["blank"], true);
     let q = text_in(&doc, "q");
-    assert_eq!(q["value"], "");
+    assert_eq!(q["value"], "＿");
     assert!(!q.contains_key("blank"));
     // Once a choice is made the flag is sent false, since an update merges props.
     let ci = doc.resolve_path("ci").unwrap();
@@ -6938,4 +6952,156 @@ fn a_math_input_bound_to_a_number_rounds_what_it_shows() {
         doc.rendered_text(doc.resolve_path("p").unwrap()),
         "1.414213562 1.414213562 1.41 1.41"
     );
+}
+
+/// The coordinates of a point shown as a list (`$P.xs`) are maths, as each
+/// is by its name (CORE-REQUESTS 57, 90 and 117), with the point's display
+/// settings; those a `<numberList>` holds are numbers.
+#[test]
+fn a_points_coordinates_shown_whole_are_maths() {
+    let doc = load(
+        r#"<graph><point name="P">(1.23456,2)</point><point name="A">(1,2,3)</point><point extend="$A" name="A2"/>
+<point extend="$P" displayDigits="2" name="P2"/><vector name="v" head="(3,4)" tail="(1,1)"/>
+<line name="l" through="(1,2) (3,4)"/><polygon name="g" vertices="(1,2) (3,4)"/><point name="S">(a,2)</point></graph>
+<mathInput name="n" prefill="2"/><p name="p1">$P.xs</p><p name="p2">$A2.xs</p><p name="p3">$P2.xs</p><p name="p4">$v.xs</p>
+<p name="p5">$v.head.xs</p><p name="p6">$l.points[1].xs</p><p name="p7">$g.vertices[2].xs</p><p name="p8">$g.vertices[$n].xs</p>
+<p name="p9">$S.xs</p><p name="q"><numberList>$P.xs</numberList></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let drawn = |name: &str| {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an error box")
+        };
+        (children.iter())
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => match &root.elements[&e.id] {
+                    FlatDastElement::Element { name, data, .. } => {
+                        let shown = data.props.get("latex").or(data.props.get("text"));
+                        Some(format!("{name} {}", shown.unwrap().as_str().unwrap()))
+                    }
+                    FlatDastElement::Error { .. } => Some("error".into()),
+                },
+                FlatDastContent::Text(_) => None,
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    };
+    for (name, shows) in [
+        ("p1", "math 1.23, math 2"),
+        ("p2", "math 1, math 2, math 3"),
+        ("p3", "math 1.2, math 2"),
+        ("p4", "math 2, math 3"),
+        ("p5", "math 3, math 4"),
+        ("p6", "math 1, math 2"),
+        ("p7", "math 3, math 4"),
+        ("p8", "math 3, math 4"),
+        ("p9", "math a, math 2"),
+        ("q", "number 1.23, number 2"),
+    ] {
+        assert_eq!(drawn(name), shows, "{name}");
+    }
+}
+
+/// Those of a point of a shape that is, or may be, in space are refused
+/// where they are shown whole, a gap to close (ADR 0137), not shown as two.
+#[test]
+fn the_coordinates_of_a_vertex_in_space_are_not_shown_as_two() {
+    for third in ["(3,4,5)", "$m"] {
+        for read in ["$g.vertices[2].xs", "$g.vertices[$n].xs", "$l.points[2].xs"] {
+            let doc = load(&format!(
+                r#"<math name="m">(3,4,5)</math><mathInput name="n" prefill="2"/><graph><polygon name="g" vertices="(1,2) {third}"/><line name="l" through="(1,2) {third}"/></graph><p>{read}</p>"#
+            ))
+            .unwrap();
+            assert!(
+                doc.diagnostics()
+                    .iter()
+                    .any(|d| d.code == "cells-unsupported"),
+                "{third} {read}: {:?}",
+                doc.diagnostics()
+            );
+        }
+    }
+    let doc = load(
+        r#"<graph><polygon name="g" vertices="(1,2,3) (3,4,5)"/></graph><p name="p"><math>($g.vertices[2].xs)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "(3, 4, 5)"
+    );
+}
+
+/// A copied or extended graph sends as many points of an intersection as
+/// there are, as its original does: not a row past the live length.
+#[test]
+fn an_intersection_in_a_copy_sends_only_the_points_there_are() {
+    for (line, points) in [("y=x", 2), ("y=2", 1), ("y=x+9", 0)] {
+        for how in ["extend", "copy"] {
+            let doc = load(&format!(
+                r#"<graph name="g"><line name="l">{line}</line><circle name="r" radius="2"/><intersection name="i">$l $r</intersection></graph><graph name="h" {how}="$g"/>"#
+            ))
+            .unwrap();
+            for graph in ["g", "h"] {
+                let sent = drawn_as(&doc, graph);
+                assert_eq!(
+                    sent.iter().filter(|(tag, _)| tag == "point").count(),
+                    points,
+                    "{graph} ({how}) of {line}: {sent:?}"
+                );
+            }
+        }
+    }
+}
+
+/// An input written in math notation keeps its box in a copy, an extend
+/// and a reference of what holds it; a reference to an input there is its
+/// value, no box, in them too.
+#[test]
+fn an_input_in_math_is_drawn_in_a_copy_too() {
+    fn boxes(root: &FlatDastRoot) -> usize {
+        (shown(root).iter())
+            .filter(|t| ["mathInput", "textInput", "choiceInput"].contains(&t.as_str()))
+            .count()
+    }
+    let choice = "<choiceInput inline><choice>1</choice><choice>2</choice></choiceInput>";
+    for (inside, each) in [
+        ("<m>x^2 + <mathInput/> x</m>", 1),
+        ("<me>x = <textInput/></me>", 1),
+        (
+            "<md><mrow>x &= <mathInput/></mrow><mrow>y &= 2</mrow></md>",
+            1,
+        ),
+        (&format!("<m>y = {choice} x</m>"), 1),
+        ("<mathInput name=\"mi\"/><m>x + $mi</m>", 1),
+    ] {
+        for again in [
+            "<section extend=\"$s\"/>",
+            "<section copy=\"$s\"/>",
+            "$s",
+            "<section name=\"k\" copy=\"$s\"/><section extend=\"$k\"/>",
+        ] {
+            let source = format!("<section name=\"s\"><p>{inside}</p></section>{again}");
+            let doc = load(&source).unwrap();
+            let (_, root) = view(&doc, DisplayFlags::default());
+            let times = 1 + again.matches("$s").count() + again.matches("$k").count();
+            assert_eq!(boxes(&root), each * times, "{source}");
+        }
+    }
+}
+
+/// A button whose label holds math says so, for it to be typeset (#3993).
+#[test]
+fn a_buttons_label_with_math_says_it_has_latex() {
+    for (label, latex) in [("Add <m>x^2</m>", true), ("Add one", false)] {
+        let doc = load(&format!(
+            r#"<number name="n">1</number><updateValue name="u" target="$n" newValue="2"><label>{label}</label></updateValue>"#
+        ))
+        .unwrap();
+        let (v, root) = view(&doc, DisplayFlags::default());
+        let FlatDastElement::Element { data, .. } = element(&root, &v, &doc, "u") else {
+            panic!("an error box");
+        };
+        assert_eq!(data.props["labelHasLatex"], latex, "{label}");
+    }
 }

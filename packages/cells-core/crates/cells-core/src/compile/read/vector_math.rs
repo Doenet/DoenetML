@@ -209,8 +209,13 @@ impl SourceReader<'_> {
                 {
                     pair(ar, Expr::Cell(x), Expr::Cell(y))
                 } else if self.ref_value_kind(ar, t, p) == Some(ValueKind::Point) {
-                    let x = self.plan_with_prop(ar, t, p, "x")?;
-                    let y = self.plan_with_prop(ar, t, p, "y")?;
+                    let [x, y] = match coordinates_named(ar, p) {
+                        Some(xy) => xy,
+                        None => [
+                            self.plan_with_prop(ar, t, p, "x")?,
+                            self.plan_with_prop(ar, t, p, "y")?,
+                        ],
+                    };
                     pair(ar, Expr::Cell(x), Expr::Cell(y))
                 } else {
                     Scalar(id)
@@ -281,6 +286,38 @@ impl SourceReader<'_> {
             Expr::Operator(_) | Expr::Written(_) => return Ok(None),
         }))
     }
+}
+
+/// The two coordinates of the point plan `p` names by a prop of what holds
+/// it: a circle's `center`, a line's `point1` or `points[1]` (#4449). None
+/// for a component, or its own coordinates.
+fn coordinates_named(ar: &mut Arenas, p: RefId) -> Option<[RefId; 2]> {
+    let plan = ar.refs[p.index()].clone();
+    let rp = plan.prop.filter(|rp| !rp.is_own_parts())?;
+    let of = |j: usize| -> Option<RefPlan> {
+        let mut plan = plan.clone();
+        match plan.entries.last() {
+            Some(point) if point.width == 2 => plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(j as i64 + 1),
+                width: 1,
+            }),
+            Some(_) => return None,
+            None => {
+                let at = match rp.sel {
+                    PropSel::Parts { list: false, .. } if rp.is_pair() => {
+                        PropAt::Position(*rp.sel.parts().get(j)? as usize)
+                    }
+                    PropSel::At(PropAt::Item(k)) => PropAt::Coord(k, j),
+                    _ => return None,
+                };
+                plan.prop = Some(RefProp::of(rp.of, PropSel::At(at)));
+            }
+        }
+        plan.display = RefDisplay::Prop(Box::new(plan.display), ["x", "y"][j]);
+        Some(plan)
+    };
+    let [x, y] = [of(0)?, of(1)?];
+    Some([ar.push_ref(x), ar.push_ref(y)])
 }
 
 /// Pushes math text of `id`, every operation in it in parentheses; false

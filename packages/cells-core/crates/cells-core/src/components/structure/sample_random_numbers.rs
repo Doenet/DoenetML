@@ -113,7 +113,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
-    let (n, live) = picks(ctx, "numSamples", n)?;
+    let (n, live) = picks(ctx, "numSamples", n, true)?;
     plan_random_sampler!(ctx, attrs, n, live, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 

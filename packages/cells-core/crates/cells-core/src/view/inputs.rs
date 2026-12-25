@@ -18,10 +18,11 @@ use super::values::{embedded_input, is_display_math};
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
     let label = label(r, c);
+    let has_latex = label_has_latex(&label);
     let mut out = props([
         ("clickAction", click.into()),
         ("label", label.into()),
-        ("labelHasLatex", false.into()),
+        ("labelHasLatex", has_latex.into()),
         ("disabled", r.bool(c, "disabled").into()),
         // The style DoenetViewer fills it with (its `highContrastColor`).
         ("selectedStyle", Value::Object(super::graph::style_of(r, c))),
@@ -135,7 +136,13 @@ pub(crate) fn slider_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // The values written in it (slider.items), in order, and where it is
     // among them, from 0 (where among its steps, for a slider of `from`,
     // `to` and `step`, which has none).
-    let items = super::matching::sequence(r, c, "items");
+    // Of a range, its values are the renderer's own, from its from, to and
+    // step, and no cells of a pruned load.
+    let items = if r.doc.component_type(c).item_child().is_some() {
+        super::matching::sequence(r, c, "items")
+    } else {
+        Vec::new()
+    };
     let doc = r.doc;
     let items: serde_json::Value = if texts {
         items
@@ -701,9 +708,15 @@ fn made_by_answer(doc: &Document, c: CompIdx) -> Option<CompIdx> {
         .filter(|&parent| is_tag(doc, parent, "answer"))
 }
 
+/// Whether `c` is written in a `<setup>`, where it is never drawn.
+fn in_setup(doc: &Document, c: CompIdx) -> bool {
+    std::iter::successors(doc.parent(c), |&p| doc.parent(p)).any(|p| is_tag(doc, p, "setup"))
+}
+
 /// The text of a `<label for>` that names `c`, or the answer that made it
 /// (ADR 0077), written apart from it, and the element it is drawn as;
-/// empty and none when none does.
+/// empty and none when none does. One in a `<setup>` is never drawn and
+/// names none (#4649).
 fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
     let doc = r.doc;
     let mut targets = vec![c];
@@ -715,6 +728,7 @@ fn external_label(r: &mut Reader<'_>, c: CompIdx) -> (String, Option<u32>) {
                 .components
                 .link_target(k)
                 .is_some_and(|t| targets.contains(&t))
+            && !in_setup(doc, k)
         {
             return (label_value(r, k), r.id_of(k));
         }

@@ -1507,6 +1507,36 @@ describe(
             },
         );
 
+        it("the last vertex's label shows its subscripts, not their tags", () => {
+            // docs cobwebPolyline.mdx:67: the core sends the label as HTML,
+            // `(x<sub>9</sub>, x<sub>10</sub>)`, which DoenetViewer draws as
+            // HTML; drawn as SVG text it showed the tags.
+            cy.window().then((win) => {
+                win.postMessage(
+                    {
+                        doenetML: `
+<setup><function name="f" variables="x">1/3 x (3 - x) + x</function></setup>
+<mathInput name="x0" prefill="0.5" />
+<graph name="g" xMin="-2" xMax="5" yMin="-2.2" yMax="4.5">
+  $f
+  <cobwebPolyline name="cobweb" function="$f"
+    initialPoint="$x0" numPoints="20" lockToSolution />
+</graph>`,
+                        usePrototype: true,
+                    },
+                    "*",
+                );
+            });
+
+            cy.get("#g .JXGtext")
+                .filter(':contains("x")')
+                .should("have.length", 1)
+                .and("have.text", "(x9, x10)")
+                .find("sub")
+                .should("have.length", 2);
+            cy.get("#g").should("not.contain.text", "<sub>");
+        });
+
         it("no id repeats in the page with two copies of a doenet: module", () => {
             cy.window().then((win) => {
                 win.postMessage(

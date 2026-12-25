@@ -444,6 +444,44 @@ impl Outlining<'_> {
         Ok(out)
     }
 
+    /// What each value tag in the `<when>`s of `forms` extends, outside a
+    /// repeat's or a choice's body, in document order.
+    fn extended_in_whens(&mut self, t: TemplateId, forms: &[AwardForm]) -> Result<Vec<RefId>> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for form in forms {
+            let Some((w, w_el)) = form.when.filter(|_| !form.copied_when()) else {
+                continue;
+            };
+            let mut stack = vec![(w_el, w)];
+            while let Some((n, scope)) = stack.pop() {
+                if n != w_el
+                    && let Some(a) = d.attr_peek(n, "extend").or_else(|| d.attr_peek(n, "copy"))
+                    && let [m] = d.attr_children(a)
+                    && d.kind(*m) == NodeKind::Macro
+                {
+                    out.push(Reader::new(self.dast, &self.settled).plan_ref(
+                        &mut self.ar,
+                        t,
+                        scope,
+                        *m,
+                    )?);
+                }
+                for &c in d.children(n).iter().rev() {
+                    let own_body = ComponentType::from_tag(d.str(c)).is_some_and(|ty| {
+                        matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+                            || ty.def().machinery == Some(Machinery::Choice)
+                    });
+                    if d.kind(c) == NodeKind::Element && !own_body {
+                        let at = self.settled.elem_at.get(&(t, c)).copied();
+                        stack.push((c, at.unwrap_or(scope)));
+                    }
+                }
+            }
+        }
+        Ok(out)
+    }
+
     /// Record the award each award copy in answer `e` is made from, an
     /// award of the same template, followed through copies of copies
     /// ([`Settled::award_sources`], #3705).
@@ -511,9 +549,13 @@ impl Outlining<'_> {
             !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
         };
         let text_answer = inputs_are_text || self.rd().answer_is_text(t, e, el)?;
+        // An answer whose every award is a condition, which reads inputs
+        // elsewhere, makes none whatever its type: it records what they
+        // name, as any answer with no input does (ANSWERS-2.1).
+        let conditions_alone = self.conditions_alone(t, e, el)?;
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
-        if self.rd().answer_is_boolean(t, e, el) {
+        if !conditions_alone && self.rd().answer_is_boolean(t, e, el) {
             let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
                 self.outlined(t).elems[k.index()]
                     .component_type
@@ -535,7 +577,7 @@ impl Outlining<'_> {
         }
         // A text answer with no input of its own types into one it makes
         // (ADR 0067).
-        if text_answer {
+        if text_answer && !conditions_alone {
             let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
                 self.outlined(t).elems[k.index()]
                     .component_type
@@ -581,14 +623,7 @@ impl Outlining<'_> {
                 // planning boxes in its place (ANSWERS-2.2): no award here.
                 ty if ty.plays(Role::Award) => {
                     let node = self.outlined(t).elems[k.index()].written();
-                    let d = self.dast;
-                    let by_reference = node != NodeId::NONE
-                        && d.attrs(node).any(|a| {
-                            let name = d.attr_name(a);
-                            name.eq_ignore_ascii_case("extend")
-                                || name.eq_ignore_ascii_case("copyWithState")
-                        });
-                    if by_reference {
+                    if self.made_by_reference(node) {
                         boxed_awards = true;
                     } else {
                         awards.push(k);
@@ -1207,6 +1242,20 @@ impl Outlining<'_> {
             self.settled.submitted.insert((t, scope, m), r);
             self.settled.value_reads.insert((t, scope, m));
         }
+        // A tag in a when made from an input or a value (`<math
+        // extend="$m"/>`) reads it as a reference would (ANSWERS-2.1).
+        if !any_response {
+            for p in self.extended_in_whens(t, &forms)? {
+                let input = self.rd().input_named(&self.ar, t, p);
+                let one = match input {
+                    Some((key, _)) => Some(Held::Input(key)),
+                    None => (self.rd().considered_key(&self.ar, t, p)).map(|k| Held::Value(k, p)),
+                };
+                if let Some(one) = one {
+                    self.hold_response(t, e, one, &mut keys, &mut values);
+                }
+            }
+        }
         // An input `<considerAsResponses>` names is a response all the
         // same, after those its whens read; so is one `referencesAreResponses`
         // names that a when reads through an attribute (a `<math
@@ -1257,6 +1306,50 @@ impl Outlining<'_> {
             self.hold_response(t, e, one, &mut keys, &mut values);
         }
         Ok(())
+    }
+
+    /// Whether the award at `node` is made with `extend` or
+    /// `copyWithState`, an error planning boxes in its place (ANSWERS-2.2).
+    fn made_by_reference(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        node != NodeId::NONE
+            && d.attrs(node).any(|a| {
+                let name = d.attr_name(a);
+                name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("copyWithState")
+            })
+    }
+
+    /// Whether answer `e`, written as `el`, holds nothing an input of its
+    /// own would be compared with, and no input: awards, each a condition
+    /// (`<when>`), or one `<when>` that is all its content (#3667).
+    fn conditions_alone(&self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
+        if self.dast.attr(el, "response").is_some() || self.rd().hand_graded(el)? {
+            return Ok(false);
+        }
+        let (mut awards, mut whens) = (0, Vec::new());
+        for k in self.rd().elem_children(t, e) {
+            let row = &self.outlined(t).elems[k.index()];
+            let (node, ty) = (row.written(), row.component_type);
+            if self.rd().is_presentation_child(node) {
+                continue;
+            }
+            if ty.plays(Role::When) {
+                whens.push(node);
+            } else if node != NodeId::NONE
+                && ty.plays(Role::Award)
+                && !self.made_by_reference(node)
+                && (self.rd().award_form(&self.ar, t, k)).is_ok_and(|f| f.when.is_some())
+            {
+                awards += 1;
+            } else if self.rd().inputs_in_cases(t, k) == Some(true) {
+                // Its input is in a case, which only a `<when>` reads.
+            } else {
+                return Ok(false);
+            }
+        }
+        let content = self.rd().answer_content(t, e, el);
+        let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
+        Ok(content.iter().all(no_more) && (awards == 0) == (whens.len() == 1) && whens.len() <= 1)
     }
 
     /// Make a response of answer `e` for `one`, unless it has one already.

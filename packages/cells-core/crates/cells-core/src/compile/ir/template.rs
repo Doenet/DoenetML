@@ -222,6 +222,10 @@ pub(crate) enum EntryOf {
     /// are is known as the document runs; each shows by the display
     /// settings of its own (LISTS-1.5, #4658).
     Piece(RefId),
+    /// A made row, a point a reference gives that may be none (a point of
+    /// a case, while it isn't shown): it has no coordinates then, so it is
+    /// the blank (VALUES-1.3, #4592).
+    MayBeNone,
     /// Not a row but an operand, by its place among them, of a list that
     /// puts its operands in an order of its own (a `<sort>`): the
     /// reference naming it. The row that shows it, which the order says as
@@ -700,12 +704,22 @@ impl Template {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Checked {
     pub(crate) attrs: Vec<PortAttrs>,
-    /// The `numToSelect` of each select of the template, by element: a
-    /// document constant the check evaluated (ADR 0037).
-    pub(crate) picks: Vec<(ElemId, u32)>,
+    /// The `numToSelect` of each select of the template, by element, as the
+    /// check evaluated it (ADR 0037).
+    pub(crate) picks: Vec<(ElemId, PickCount)>,
     /// Which ports a build gives a slot (ADR 0123). Empty when it gives
     /// every port one, as an unpruned load does.
     pub(crate) kept: Kept,
+}
+
+/// How many options a select picks: as many everywhere, or up to `most`,
+/// which its scope and the document's variant decide (ADR 0129).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct PickCount {
+    pub(crate) most: u32,
+    /// Whether it may pick fewer: a build picks as many as the select's
+    /// `numItems` held in the build before.
+    pub(crate) varies: bool,
 }
 
 /// Which of a template's ports a build gives a slot (ADR 0123). A port

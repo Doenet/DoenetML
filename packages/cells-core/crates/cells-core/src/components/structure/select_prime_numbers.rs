@@ -147,7 +147,7 @@ pub(super) fn plan_primes(
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n)?;
+    let (n, live) = picks(ctx, "numToSelect", n, false)?;
     let written = std::mem::take(&mut attrs.excludeCombinations);
     if live.is_some() && !written.is_empty() {
         return Err(Error::Unsupported(

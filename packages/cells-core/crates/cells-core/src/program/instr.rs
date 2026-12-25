@@ -157,8 +157,7 @@ pub enum SymKind {
     /// category `j`. A number or an expression that evaluates to one
     /// compares by value with another, anything else by its text (a
     /// number as JavaScript writes it, an expression as the engine prints
-    /// it); a value or category that is no number by kind (NaN, the
-    /// missing value) equals nothing. `kinds` as for `Join`.
+    /// it, NaN among them); a blank equals nothing. `kinds` as for `Join`.
     Tally {
         /// How many values.
         n: u8,
@@ -708,6 +707,8 @@ pub enum SymKind {
     TextAsNumber {
         /// Whether a text that is a math but no number is NaN.
         nan: bool,
+        /// Whether the text is read as LaTeX (a `<latex>`'s, VALUES-2.7).
+        latex: bool,
     },
     /// The word input 0, a boolean, shows as, `true` or `false`: a text
     /// input bound to a boolean (#3552). Its inverse reads the text written
@@ -791,7 +792,7 @@ pub enum SymKind {
     DelimitedLatex,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
-    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// space (VALUES-2.10): a text's `numCharacters`; 0 for a missing
     /// text. Reads the strings and makes none.
     TextLength,
     /// 1 when the text of input 0 (a string id) holds LaTeX between `\(`
@@ -1887,6 +1888,8 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A matrix input's boxes, not its size (#4549).
+            SymKind::Grid => !0b11,
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).
@@ -2825,7 +2828,14 @@ mod arity {
             OpSpec::Sym(SymKind::MathPlace { n: 2 }),
             OpSpec::Sym(SymKind::NumberPlace { n: 2 }),
             OpSpec::Sym(SymKind::TextOnBlank),
-            OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+            OpSpec::Sym(SymKind::TextAsNumber {
+                nan: true,
+                latex: false,
+            }),
+            OpSpec::Sym(SymKind::TextAsNumber {
+                nan: false,
+                latex: true,
+            }),
             OpSpec::Sym(SymKind::TextAsMath),
             OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
             OpSpec::Sym(SymKind::BooleanWord { local: false }),

@@ -12,7 +12,9 @@ a circumradius from a number, which a vertex drag writes: cells 55 · essential 
 the count written is its first value: an input bound to it rebuilds it: cells 76 · essential 22 · constant 32 · instrs 14 · components 9
 a size given keeps its size when the count changes: cells 68 · essential 16 · constant 32 · instrs 12 · components 8
 two vertices keep their places when the count changes: cells 64 · essential 15 · constant 32 · instrs 10 · components 8
-a count from a number, which an input writes: cells 71 · essential 16 · constant 34 · instrs 12 · components 10
+a count from a number, which an input writes: cells 73 · essential 16 · constant 35 · instrs 13 · components 10
 its vertices by name, and a point list of them: cells 70 · essential 9 · constant 33 · instrs 20 · components 14
 a copy and a clone in a copied graph share its state: cells 105 · essential 20 · constant 50 · instrs 19 · components 20
-a vertex shows its coordinates in text: cells 62 · essential 9 · constant 33 · instrs 12 · components 8
+a vertex shows its coordinates in text: cells 66 · essential 9 · constant 33 · instrs 16 · components 8
+more vertices than a regular polygon holds: cells 439 · essential 9 · constant 224 · instrs 102 · components 103
+more vertices from an input than a regular polygon holds: cells 454 · essential 16 · constant 225 · instrs 109 · components 104

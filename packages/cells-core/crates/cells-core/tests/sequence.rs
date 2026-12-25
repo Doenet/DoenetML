@@ -250,33 +250,60 @@ fn a_text_chosen_by_a_cell_is_text() {
     assert_eq!(text(&doc, "p"), "b");
 }
 
-/// A sequence of a few hundred values loads (#4348: one of 254 stopped
-/// the core), and one past the limit is refused at load, its count
-/// counted from constant math too (`to="1000+0.3"`), never cut short
-/// where it runs.
+/// A sequence written in literals has the values they give, however many,
+/// as one whose count follows a value does (#4348): one of 254 stopped the
+/// core, and one of more than 1000 was refused.
 #[test]
-fn a_long_sequence_loads_and_one_past_the_limit_is_refused() {
-    let doc = load(
-        r#"<sequence name="f" from="1" to="300" hide/><p name="p"><number>$f[300]</number></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "300");
-    let doc = load(r#"<sequence name="g" from="1" to="10+0.5" step="0.5" hide/><p name="p"><number>$g[20]</number></p>"#)
-        .unwrap();
-    assert_eq!(text(&doc, "p"), "10.5");
-    for src in [
-        r#"<sequence from="1" to="100000"/>"#,
-        r#"<sequence name="f" to="1000+0.3" step="0.1" hide/><p><number>$f[9994]</number></p>"#,
+fn a_long_sequence_loads() {
+    for (sequence, shown, expected) in [
+        (r#"from="1" to="300""#, "$s.numItems $s[300]", "300 300"),
+        (
+            r#"from="1" to="10+0.5" step="0.5""#,
+            "$s.numItems $s[20]",
+            "20 10.5",
+        ),
+        (
+            r#"length="1200""#,
+            "$s.numItems $s[1100] <sum>$s</sum> <max>$s</max>",
+            "1200 1100 720600 1200",
+        ),
+        (
+            r#"to="1000+0.3" step="0.1""#,
+            "$s.numItems $s[9994]",
+            "9994 1000.3",
+        ),
+        (
+            r#"to="1200" exclude="2 3""#,
+            "$s.numItems $s[2] $s[1198]",
+            "1198 4 1200",
+        ),
+        (
+            r#"type="letters" length="1200""#,
+            "$s.numItems $s[1200]",
+            "1200 atd",
+        ),
+        (
+            r#"type="math" from="x" step="y" length="1200""#,
+            "$s.numItems $s[1200]",
+            "1200 x + 1199 y",
+        ),
     ] {
-        let doc = load(src).unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .any(|d| d.message.contains("<sequence> of more than 1000 numbers")),
-            "{src}: {:?}",
-            doc.diagnostics()
-        );
+        let doc = load(&format!(
+            r#"<setup><sequence name="s" {sequence}/></setup><p name="p">{shown}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), expected, "{sequence}");
     }
+    // More than a document holds is refused.
+    let doc = load(r#"<sequence to="1000000000"/>"#).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-too-large"),
+        "{:?}",
+        doc.diagnostics()
+    );
 }
 
 /// Every sequence counts its values one way (CHOICES-2.5, #3799): a count

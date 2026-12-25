@@ -108,13 +108,6 @@ expectedFailures:
         reason: "$s.items is empty and $s.items[2] a blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a slider has no items or numItems property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0106 at "$s.items"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.items[2]"'
 ```
 
 ```yaml case
@@ -503,12 +496,6 @@ doenetML: |
     <p name="p2">$l.points[1].x|$l.points[1][2]|$l.points[1].coords|$l.points[1].xs[1]|$l.points[1].x.latex</p>
     <p name="p3">$v.head.x|$v.head[1]|$v.head.coords|$c.center.x|$c.center.coords</p>
 expect: { showsOf: [{ name: p1, shows: "5|5|(5, 6)|5, 6|6|5|5" }, { name: p2, shows: "7|8|(7, 8)|7|7" }, { name: p3, shows: "4|4|(4, 3)|6|(6, 1)" }] }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "a point's xs alone shows as the point, not as the list of its coordinates"
-        fails:
-            - "after the load: p1 shows"
 ```
 
 ```yaml case

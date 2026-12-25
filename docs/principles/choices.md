@@ -1049,12 +1049,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4348"
-        reason: "a sequence of more than 1000 numbers is refused (cells-unsupported), so $f has no entries; past the end of $h is an error"
+        reason: "the last of $f is 1000.3 only within 2e-13, as a sequence's whose count follows a value is; past the end of $h is an error"
         fails:
             - "after the load: shows"
-            - "after the load: $f.numItems is"
-            - "after the load: $f[1] is"
-            - 'after the load: unexpected error cells-unsupported at "<sequence name=\"f\" to=\"1000+0.3\" step=\"0.1\" hide/>"'
             - 'after the load: unexpected error cells-no-entry at "$h[1001]"'
 ```
 
@@ -4997,18 +4994,6 @@ steps:
           <conditionalContent name="cc"><case condition="true"><select name="x"><option><math>1</math></option></select></case><else><math name="x">2</math></else></conditionalContent><p name="p">$cc.x</p>
       expect:
           shows: "1 1"
-expectedFailures:
-    cells:
-        ref: "#3840, #3894, #3015, #4672"
-        reason: "a group of a one-option select or of a math is compared by its tag (e0094), and an index after a name that is a group of a conditional is refused"
-        fails:
-            - 'after step 4 (load): shows'
-            - 'after step 4 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
-            - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1]\"/>"'
-            - 'after step 6 (load): shows'
-            - 'after step 4 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
