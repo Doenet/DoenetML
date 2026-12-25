@@ -376,6 +376,7 @@ impl<'a> Outlining<'a> {
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
+        self.find_copies_of_orders();
         let templates = self.settled.templates.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {

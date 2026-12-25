@@ -197,6 +197,7 @@ pub(in crate::compile) fn plan<'a>(
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
     planning.refuse_past_max_ports();
+    planning.copy_component_rows();
     let Planning {
         tables,
         ar,
