@@ -972,7 +972,8 @@ pub(crate) fn unread_derived(def: &crate::components::PropDef) -> bool {
         && READ_NAMES.with(|r| {
             r.borrow().as_ref().is_some_and(|read| {
                 !read.contains(&def.name)
-                    && !(def.name == "text"
+                    && !(def.name == "shownText" && read.contains(&"text"))
+                    && !(matches!(def.name, "text" | "shownText")
                         && matches!(
                             def.from,
                             crate::components::PropFrom::Computed {
