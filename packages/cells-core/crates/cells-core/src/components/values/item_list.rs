@@ -33,12 +33,13 @@ component! {
     planner: Plan(plan),
 }
 
-/// Its count, of its items as written.
+/// Its count, of its items: what it holds, and what a repeat or a select
+/// in it makes.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let n = ctx.item_count();
     let mut wiring = ElemWiring::of(ctx.component_type());
+    let count = ctx.items_counted(&mut wiring);
     wiring.set_planned(Planned {
-        numItems: Wire::constant(n as f64),
+        numItems: count.into(),
     });
     Ok(wiring)
 }

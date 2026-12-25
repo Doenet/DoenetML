@@ -179,6 +179,9 @@ impl Outlining<'_> {
                         if self.holds_live_collection(t, e, &refs[k])
                             || self.rd().declares_module_attr(&self.ar, t, e)
                             || self.boxes.live_lists.is_some_and(|l| l.contains(&node))
+                            // One made in each case of what the case names,
+                            // its length its own (ADR 0143).
+                            || self.dast.is_case_list_node(node)
                         {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
@@ -609,8 +612,54 @@ impl Outlining<'_> {
                 _ => {}
             }
         }
+        if let Some(a) = self.items_extended(t, e) {
+            self.settled.extend_as_content.insert((t, e));
+            let scope = self.outlined(t).elems[e.index()].name_scope;
+            kids.extend(self.add_children(t, Some(e), scope, d.attr_children(a), false));
+        }
         kids.extend(elems);
         self.outlined_mut(t).elems[e.index()].children = kids;
+    }
+
+    /// The `extend` of list `e` of template `t`, one of components, when it
+    /// names whole a repeat or a select of several: the list's items are
+    /// those, the reference its content (LISTS-1.8, #3840).
+    fn items_extended(&mut self, t: TemplateId, e: ElemId) -> Option<crate::dast::AttrId> {
+        let el = &self.outlined(t).elems[e.index()];
+        let (node, scope) = (el.node, el.name_scope);
+        if self.dast.extend_attr_count(node) != 1 {
+            return None;
+        }
+        let a = self.dast.attr_peek(node, "extend")?;
+        let m = self.rd().single_macro(a)?;
+        let n = self.ar.refs.len();
+        self.ar.whole_select = true;
+        let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+        self.ar.whole_select = false;
+        let named = p
+            .ok()
+            .and_then(|p| self.components_named_whole(t, p))
+            .is_some();
+        self.ar.truncate_refs(n);
+        // Read as its content, so the attribute is not one nothing reads.
+        named.then(|| self.dast.attr(node, "extend")).flatten()
+    }
+
+    /// Each reference written in a list of components that names a repeat
+    /// or a select of several: that shown again there, its items the
+    /// list's, made as one written in any other content is. `from` is how
+    /// many `$ref` children waited before the lists settled.
+    pub(super) fn copy_collections_in_lists(&mut self, from: usize) {
+        for (t, id) in self.work.macros.split_off(from) {
+            if let Some(e) = self.repeat_ref(t, id) {
+                self.replace_ref_child(t, id, e);
+                if !self.outlined(t).elems[e.index()].cloned {
+                    self.rebuild_repeat_or_box(t, e);
+                }
+            } else if !self.choice_ref_made(t, id) {
+                self.work.macros.push((t, id));
+            }
+        }
     }
 
     /// Where `<list>` `e` of template `t` has an item whose type the load
@@ -860,8 +909,15 @@ impl Outlining<'_> {
             // A collect named whole: its items are of the type it gathers
             // (a collect of texts makes a list of texts), not the list of
             // maths its values are read as elsewhere (#3847).
-            if let Some(x) = self.collect_named_whole(t, p) {
+            if let Some(x) = self.values_named_whole(t, p) {
                 items.push(entry(x).unwrap_or(x));
+                continue;
+            }
+            // A repeat, or a select of several, of components with no
+            // value: its items are what each iteration or pick holds, and
+            // the list one of components (LISTS-2.5).
+            if let Some(x) = self.components_named_whole(t, p) {
+                items.push(x);
                 continue;
             }
             // The items a component makes, by their name on it (a
@@ -1219,8 +1275,8 @@ impl Outlining<'_> {
     }
 
     /// The type of what repeat or collect `e` of template `t` makes, when
-    /// it is one value for each: a collect's `componentType`, the type of
-    /// the one component a repeat's iterations hold.
+    /// it is one component for each: a collect's `componentType`, the type
+    /// of the one component a repeat's iterations hold.
     fn made_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
         let el = &self.outlined(t).elems[e.index()];
         if let (true, Some(kind)) = (
@@ -1233,36 +1289,56 @@ impl Outlining<'_> {
             Body::Collect { component_type } => component_type,
             Body::Repeat { template } => {
                 let rd = self.rd();
-                rd.elem_author_type(template, rd.one_elem(template)?)?
+                let x = rd.one_elem(template)?;
+                rd.elem_author_type(template, x)
+                    .unwrap_or(self.outlined(template).elems[x.index()].component_type)
             }
             _ => return None,
         };
-        PropType::Is(ty).value_kind().map(|_| ty)
+        (PropType::Is(ty).value_kind().is_some() || is_one_component(ty)).then_some(ty)
     }
 
-    /// The type a `<collect>` that reference `p` of template `t` names
-    /// whole (by a path of names alone) gathers, when it is a text or a
-    /// boolean: what each of its items is.
-    fn collect_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
-        let plan = &self.ar.refs[p.index()];
-        if plan.prop.is_some()
-            || !plan.entries.is_empty()
-            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
-        {
-            return None;
-        }
-        let Some(&Step::Elem(x)) = plan.steps.last() else {
-            return None;
-        };
-        let rt = self.rd().template_up(t, plan.hops);
-        let Body::Collect { component_type } = self.outlined(rt).elems[x.index()].body else {
-            return None;
-        };
+    /// What a `<collect>`, repeat or select of several that reference `p`
+    /// of template `t` names whole holds, when it is a text or a boolean:
+    /// what each of its items is.
+    fn values_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let item = self.item_named_whole(t, p)?;
         matches!(
-            PropType::Is(component_type).value_kind(),
+            PropType::Is(item).value_kind(),
             Some(ValueKind::Text | ValueKind::Boolean)
         )
-        .then_some(component_type)
+        .then_some(item)
+    }
+
+    /// The type of each item of the collect, repeat or select of several
+    /// that reference `p` of template `t` names whole.
+    fn item_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+        match self.outlined(rt).elems[x.index()].body {
+            Body::Collect { component_type } => Some(component_type),
+            Body::Repeat { .. } | Body::Choice(_) => self.rd().collection_item(rt, x),
+            _ => None,
+        }
+    }
+
+    /// What each iteration of the repeat, or each pick of the select, that
+    /// reference `p` of template `t` names whole holds, when that is one
+    /// component with no value (an atom, a paragraph, a line).
+    fn components_named_whole(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
+        // A collect named whole isn't shown again in a list yet.
+        let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+        if matches!(
+            self.outlined(rt).elems[x.index()].body,
+            Body::Collect { .. }
+        ) {
+            return None;
+        }
+        self.item_named_whole(t, p)
+            .filter(|&item| is_one_component(item))
     }
 
     /// A repeat written in list `e` of template `t` whose iterations each
@@ -1560,6 +1636,17 @@ impl Outlining<'_> {
         }
         out
     }
+}
+
+/// Whether what is of type `ty` is one component with no value (an atom, a
+/// paragraph, a line): no value, and no collection or group.
+fn is_one_component(ty: ComponentType) -> bool {
+    PropType::Is(ty).value_kind().is_none()
+        && ty.structure_kind().is_none()
+        && ty.list_item_type().is_none()
+        && !ty.lists_items()
+        && !ty.plays(Role::Refused)
+        && !crate::components::values::list::is_list(ty)
 }
 
 /// The references each sort or shuffle orders, by where it is.
