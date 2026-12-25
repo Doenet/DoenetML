@@ -86,10 +86,18 @@ impl<'c> Builder<'c> {
     /// component or an entry of a list (`EntryOf::Operand`).
     fn operand(&mut self, comp: CompIdx, k: usize, p: RefId, scope: ScopeId) {
         let of = match self.resolve(p, scope) {
-            Ok((named, None)) => match self.single_component(named, p) {
-                Ok(of) => (of, None),
-                Err(_) => return,
-            },
+            Ok((named, None)) => {
+                if let Resolved::Iter(around, _) = named
+                    && !self.names_an_item(p)
+                {
+                    let at = (comp, k as u32);
+                    self.components.operand_around.insert(at, around);
+                }
+                match self.single_component(named, p) {
+                    Ok(of) => (of, None),
+                    Err(_) => return,
+                }
+            }
             Ok((Resolved::Comp(list), Some(rp))) => match self.entry_named(rp.sel, p) {
                 Some(j) => (list, Some(j)),
                 // A prop shows by its owner's settings (ADR 0107), but a
@@ -106,9 +114,18 @@ impl<'c> Builder<'c> {
         operands[k] = Some(of);
     }
 
+    /// Whether an index written in reference `p` names one item alone
+    /// (`$r[1]`), not the whole its items are read from (`$r`).
+    fn names_an_item(&self, p: RefId) -> bool {
+        let node = self.compiled.plans.refs[p.index()].node;
+        let dast = self.compiled.dast;
+        dast.is_macro(node) && dast.macro_has_index(node)
+    }
+
     /// Row `k` (0-based) of list `comp`, made, is hidden while the
     /// component reference `p` names is, or while that component's own
-    /// row `j` is (`EntryOf::HiddenWith`, #4278).
+    /// row `j` is (`EntryOf::HiddenWith`, #4278), or the choice that picks
+    /// the component.
     fn row_hidden_with(&mut self, comp: CompIdx, k: usize, j: u32, p: RefId, scope: ScopeId) {
         let s = self.components.child_start[comp.index()] as usize;
         let n = self.components.child_count[comp.index()] as usize;
@@ -118,11 +135,37 @@ impl<'c> Builder<'c> {
         else {
             return;
         };
-        let Ok((Resolved::Comp(of), None)) = self.resolve(p, scope) else {
+        let Ok((named, None)) = self.resolve(p, scope) else {
             return;
+        };
+        let mut around = None;
+        let of = match named {
+            Resolved::Comp(of) => {
+                // A choice of one stands for what it picks (LISTS-2.4).
+                match self.shown_child_comps(of)[..] {
+                    [one] if self.comp_choice.contains_key(&of) => {
+                        around = Some(of);
+                        one
+                    }
+                    _ => of,
+                }
+            }
+            // A pick of a select, hidden with the select too unless an
+            // index names the pick alone (`$s[1]`, INHERITANCE-2.4).
+            Resolved::Iter(of, _) => {
+                around = (!self.names_an_item(p)).then_some(of);
+                match self.single_component(named, p) {
+                    Ok(one) => one,
+                    Err(_) => return,
+                }
+            }
+            _ => return,
         };
         if row != of {
             self.components.hidden_with.insert(row, (of, j));
+            if let Some(choice) = around {
+                self.components.hidden_around.insert(row, choice);
+            }
         }
     }
 

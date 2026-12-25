@@ -9301,11 +9301,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><'
-    cells:
-        ref: "#3163"
-        reason: "the error is at the repeat, boxed, but the list shows no missing entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

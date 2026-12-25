@@ -857,6 +857,10 @@ impl<'a> Planning<'a> {
         let (rt, x) = self
             .rd
             .linked_member(&self.ar, self.rd.template_up(t, plan.hops), x);
+        // One in error is the one blank (DIAGNOSTICS-2.5).
+        if self.tables[rt.index()].is_box(x) {
+            return Some(1);
+        }
         let row = self.rd.own_row(rt, x);
         if row.cloned
             || row.extend.is_some()
