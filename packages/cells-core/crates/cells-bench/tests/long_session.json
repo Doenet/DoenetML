@@ -1,8 +1,8 @@
 {
     "symbolic_drags": {
         "drags": 10000,
-        "engine_after_drags": 4100,
-        "engine_after_load": 3
+        "engine_after_drags": 4101,
+        "engine_after_load": 4
     },
     "text_input_keystrokes": {
         "keystrokes": 5000,
