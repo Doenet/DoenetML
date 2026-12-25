@@ -2790,6 +2790,9 @@ impl<'a> Planning<'a> {
                             m
                         }
                         Splice::Value => {
+                            if points && k < n && self.rd.may_have_no_coords(&mut self.ar, t, *q) {
+                                rows.push((k as u32, EntryOf::MayBeNone));
+                            }
                             let plan = &self.ar.refs[q.index()];
                             if let (ListPiece::Element(_), 0, [Step::Elem(x)], None, true) = (
                                 piece,

@@ -157,8 +157,7 @@ pub enum SymKind {
     /// category `j`. A number or an expression that evaluates to one
     /// compares by value with another, anything else by its text (a
     /// number as JavaScript writes it, an expression as the engine prints
-    /// it); a value or category that is no number by kind (NaN, the
-    /// missing value) equals nothing. `kinds` as for `Join`.
+    /// it, NaN among them); a blank equals nothing. `kinds` as for `Join`.
     Tally {
         /// How many values.
         n: u8,

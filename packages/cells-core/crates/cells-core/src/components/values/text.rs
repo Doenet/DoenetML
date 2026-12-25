@@ -213,6 +213,10 @@ pub(crate) fn text_of_children(
                     .content_joined(children, wiring, text_of)?
                     .ok_or_else(mixed)?
                     .into(),
+                // A conditional: the text of the case shown.
+                None if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) => {
+                    shown.into()
+                }
                 // A group of other content: the blank, with
                 // `doenet-w0203`, as any other component with no value.
                 None => valueless_any(ctx, p)
@@ -358,6 +362,10 @@ pub(crate) fn shown_text_of(
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(source) = collect_text(ctx, wiring, p) {
         return source;
+    }
+    // A conditional: the value or the text of the case shown.
+    if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) {
+        return shown;
     }
     if ctx.names_components_in_order(p)
         && let Some(blank) = valueless_any(ctx, p)
@@ -668,7 +676,16 @@ pub(crate) fn shown(
         ValueKind::Point => {
             let id = ctx.operand_expr(&Source::reference(p))?;
             let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            Some(as_displayed(ctx, wiring, p, Some(math)))
+            let text = as_displayed(ctx, wiring, p, Some(math));
+            // One that may be none is the blank then (VALUES-1.3, #4592).
+            if !ctx.may_have_no_coords(p) {
+                return Some(text);
+            }
+            let text = wiring.hidden(text);
+            let [x, y] = [0, 1].map(|k| wiring.hidden(Source::coord(p, k)));
+            let either = wiring.hidden(Source::computed(OpSpec::BlankTo, vec![x, y]));
+            let pick = wiring.hidden(Source::computed_k(OpSpec::BlankWith, either, 1.0));
+            Some(Source::vector(VecOp::Choose { n: 1 }, vec![pick, text]))
         }
         ValueKind::Text | ValueKind::List => None,
     }

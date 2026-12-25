@@ -786,6 +786,32 @@ fn a_branch_s_extend_of_a_longer_list_follows_the_case_shown() {
     assert_eq!(reference::check(&doc), None);
 }
 
+/// Lists of points of different lengths a name has in the branches follow
+/// the case shown, whole, by index and as a list's points; those of a
+/// conditional read whole by an extend are refused.
+#[test]
+fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
+    let doc = |name: &str, p: &str| {
+        load(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list type="point"{name}>(1,2)</list></case><else><list type="point"{name}>(1,2) (3,4)</list></else></conditionalContent><p name="p">{p}</p>"#
+        ))
+        .unwrap()
+    };
+    let mut named = doc(
+        r#" name="x""#,
+        r#"$cc.x|<list name="l" extend="$cc.x"/>|<list type="point">(0,0) $cc.x (9,9)</list>|$l.numItems"#,
+    );
+    assert!(named.diagnostics().is_empty(), "{:?}", named.diagnostics());
+    assert_eq!(
+        text(&named, "p"),
+        "(1, 2), (3, 4)|(1, 2), (3, 4)|(0, 0), (1, 2), (3, 4), (9, 9)|2"
+    );
+    set(&mut named, "b", "value", 1.0);
+    assert_eq!(text(&named, "p"), "(1, 2)|(1, 2)|(0, 0), (1, 2), (9, 9)|1");
+    let whole = doc("", r#"<list extend="$cc"/>"#);
+    assert_eq!(told(&whole), ["cells-unsupported"]);
+}
+
 /// Of collections named in the branches, a property one branch's lacks
 /// is the every-branch error, and an entry of collections whose items
 /// differ is too (ADR 0143, decision 3).
@@ -3299,6 +3325,47 @@ fn an_index_reading_its_own_value_is_a_cycle_beside_the_reference_s_error() {
         let codes = cycles(body);
         let is = |code: &str| codes.iter().filter(|c| **c == code).count();
         assert_eq!((is("doenet-w0188"), is("doenet-e0005")), (1, n), "{body}");
+    }
+}
+
+/// A `<text>` reads a reference to a conditional as the text of the case
+/// shown, alone or among other content, and follows it: the empty text
+/// while no case is (CHOICES-1.3).
+#[test]
+fn a_text_reads_a_conditional_named_as_the_case_shown() {
+    for (cases, off, on) in [
+        (
+            r#"<case condition="$b">yes $n</case><else>no</else>"#,
+            "no|is no.",
+            "yes 3|is yes 3.",
+        ),
+        (r#"<case condition="$b">yes</case>"#, "|is .", "yes|is yes."),
+        (
+            r#"<case condition="$b"><text>yes</text></case><else><text>no</text></else>"#,
+            "no|is no.",
+            "yes|is yes.",
+        ),
+        (
+            r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
+            "4|is 4.",
+            "3|is 3.",
+        ),
+    ] {
+        for (within, name) in [("", "$cc"), ("section", "$s.cc")] {
+            let (open, close) = match within {
+                "" => (String::new(), String::new()),
+                tag => (format!(r#"<{tag} name="s">"#), format!("</{tag}>")),
+            };
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><number name="n">3</number>{open}<conditionalContent name="cc">{cases}</conditionalContent>{close}<p name="p"><text>{name}</text>|<text>is {name}.</text></p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), Vec::<String>::new(), "{cases}");
+            assert_eq!(text(&doc, "p"), off, "{name} {cases}");
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), on, "{name} {cases}");
+            assert_eq!(reference::check(&doc), None);
+        }
     }
 }
 
