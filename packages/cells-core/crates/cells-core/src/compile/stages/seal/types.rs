@@ -101,8 +101,9 @@ impl Seal<'_> {
                     let ty = pass
                         .source_type(t, e, pi, src, false)
                         .map_err(|f| vec![f])?;
-                    // Each once: an entry of a list reads every entry's port,
-                    // and a running sum's many such entries the same ones.
+                    // Each once: an entry of a list by a live index
+                    // reads every entry's port, and a running sum's many
+                    // such entries the same ones.
                     pass.reads.sort_unstable();
                     pass.reads.dedup();
                     for &(rt, rs) in &pass.reads {
@@ -672,7 +673,11 @@ impl<'s, 'a> Types<'s, 'a> {
                 if cells.types.len() == 1 {
                     return Ok(PortType::Num);
                 }
-                cells.types.get(j as usize).copied().unwrap_or_default()
+                match cells.types.get(j as usize).copied().unwrap_or_default() {
+                    // Its number, or the symbol that shows it.
+                    PortType::Math => PortType::Num,
+                    ty => ty,
+                }
             }
             // A list's points are numbers; so is a count of coordinates.
             Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
@@ -1410,6 +1415,28 @@ impl<'s, 'a> Types<'s, 'a> {
                 PropSel::At(at) => {
                     let n = n_public.unwrap_or(0);
                     let w = shape.width();
+                    // One entry of the list, by a literal: its cells are
+                    // all this reads, since `ref_cells` keeps no other. A
+                    // running sum's references are about the square of the
+                    // list's length, each of which would read every entry.
+                    let one = match (at, plan.entries.first()) {
+                        (PropAt::List, Some(entry)) if !entry.in_handle() => {
+                            let width = usize::from(entry.width);
+                            entry
+                                .index
+                                .entry_in(shape.list_len(n) * w / width)
+                                .map(|k| (k - 1) * width..k * width)
+                        }
+                        _ => None,
+                    };
+                    if let Some(one) = one {
+                        for i in one {
+                            if let Some(pi) = shape.list_slot(n, i / w + 1, i % w) {
+                                cells.types[i] = cells.types[i].join(self.port(ct, ce, pi));
+                            }
+                        }
+                        continue;
+                    }
                     let slots: Vec<Option<usize>> = match at {
                         PropAt::Item(k) => (0..w).map(|j| shape.list_slot(n, k, j)).collect(),
                         PropAt::Coord(k, j) => vec![shape.list_slot(n, k, j)],

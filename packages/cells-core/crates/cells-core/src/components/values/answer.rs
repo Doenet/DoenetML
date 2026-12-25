@@ -41,6 +41,12 @@ component! {
         // The credit its submitted responses earn now, which a submission
         // records.
         creditLive: by_planner { private, score },
+        // Whether any response it last submitted was entered (ANSWERS-1.9):
+        // its credit is multiplied by it; always 1 where it needs none
+        // (`matchBlanks`). A change to a response its credit reads only
+        // through this is one no award reads
+        // (`Document::clear_just_submitted`).
+        entered: by_planner { private, score },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
         // `creditByAttempt` (#3760): how many submissions before the last
@@ -204,7 +210,7 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     if view.value(at.numAttemptsLeft) < 1.0 {
         return Vec::new();
     }
-    let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+    let mut requests = vec![view.request(at.submitted, view.submitted_value(at.response))];
     requests.extend(view.copy_sequence(RESPONSE_INDICES, SUBMITTED_INDICES));
     for child in view.children() {
         requests.extend(view.act(child, "submit"));

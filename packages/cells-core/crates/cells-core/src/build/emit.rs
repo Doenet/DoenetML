@@ -759,7 +759,7 @@ impl Emit<'_> {
         let mut capped = Vec::new();
         for inst in &self.x.instances {
             let plan = self.x.compiled.plans.templates[inst.template.index()].plan(inst.elem);
-            for c in &plan.capped {
+            for c in plan.capped() {
                 let slot = self.x.slots().slot(inst.comp, c.count.index());
                 let cell = slot_to_cell[slot.index()];
                 if Some(cell) != dead_cell {

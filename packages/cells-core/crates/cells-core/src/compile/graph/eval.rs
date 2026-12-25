@@ -770,7 +770,7 @@ fn check_capped(
     found: u32,
 ) -> std::result::Result<Option<u32>, Error> {
     let mut more = None;
-    for c in &plan.capped {
+    for c in plan.capped() {
         let port = g.port(t, e, c.count.index());
         let n = match k.range(port) {
             Range::Span(lo, _) => lo,

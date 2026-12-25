@@ -411,6 +411,6 @@ impl Plans {
     pub(crate) fn reads_first_items(&self) -> bool {
         self.templates
             .iter()
-            .any(|t| t.tables.plans.iter().any(|p| !p.capped.is_empty()))
+            .any(|t| t.tables.plans.iter().any(|p| !p.capped().is_empty()))
     }
 }

@@ -140,7 +140,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         return Ok(wiring);
     };
     let dist = Dist::MultivariateHypergeometric;
-    let (mut wiring, inputs, _) = plan_draws(
+    let (mut wiring, inputs) = plan_draws(
         ctx,
         dist,
         k,

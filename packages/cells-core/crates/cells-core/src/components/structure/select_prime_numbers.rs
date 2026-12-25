@@ -140,7 +140,7 @@ pub(super) fn plan_primes(
         on,
         live,
     )
-    .map(|(wiring, ..)| wiring)
+    .map(|(wiring, _)| wiring)
 }
 
 /// Its list: `numToSelect` primes ([`plan_primes`]).

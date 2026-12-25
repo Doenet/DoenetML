@@ -219,6 +219,13 @@ pub(crate) enum EntryOf {
     Operand(RefId),
 }
 
+/// What few elements' plans hold ([`ElemPlan::rare`]).
+#[derive(Debug, Clone, Default)]
+pub(crate) struct RarePlan {
+    settings: Option<SettingsOf>,
+    capped: Vec<Capped>,
+}
+
 /// Whose display settings fill in what an element does not write
 /// ([`ElemPlan::settings`]).
 #[derive(Debug, Clone)]
@@ -251,10 +258,9 @@ pub(crate) struct ElemPlan {
     /// What the element is a copy of, if it is wired as one (not when it
     /// is an alias of an extended prop).
     pub(crate) extend: Option<RefId>,
-    /// What fills in the display settings it does not write, for the few
-    /// elements that show by another's: boxed, since every element pays
-    /// for what is held here.
-    pub(crate) settings: Option<Box<SettingsOf>>,
+    /// What only few elements have, each read by a method: boxed, since
+    /// every element pays for what is held here.
+    rare: Option<Box<RarePlan>>,
     /// What its `Component` and `After` attributes name (ADR 0040, 0042),
     /// each with the attribute's position among its type's declarations,
     /// in the order written: a build resolves each to a component.
@@ -276,13 +282,11 @@ pub(crate) struct ElemPlan {
     pub(crate) reads_as: Option<crate::components::ComponentType>,
     /// An answer with more than one response (`doenet-e0102`).
     pub(crate) several_responses: bool,
-    /// The collections it reads the first items of: where the DoenetML or
-    /// the load finds more, it is compiled again to read them all, an error
-    /// past the most it can (`check_choices`, `Document::settle_load`).
-    pub(crate) capped: Vec<Capped>,
 }
 
-/// A collection an element reads the first items of.
+/// A collection an element reads the first items of: where the DoenetML or
+/// the load finds more, the element is compiled again to read them all, an
+/// error past the most it can (`check_choices`, `Document::settle_load`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Capped {
     /// The element's port that holds the collection's count.
@@ -295,7 +299,7 @@ pub(crate) struct Capped {
 
 // Every element pays for its plan's size at the load's peak: what few
 // elements need is boxed.
-const _: () = assert!(std::mem::size_of::<ElemPlan>() <= 160);
+const _: () = assert!(std::mem::size_of::<ElemPlan>() <= 136);
 
 impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
@@ -313,14 +317,43 @@ impl ElemPlan {
         hold: Hold(Vec::new()),
         from: None,
         extend: None,
-        settings: None,
+        rare: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,
         reads_as: None,
         several_responses: false,
-        capped: Vec::new(),
     };
+
+    /// What fills in the display settings it does not write, where it
+    /// shows by another's.
+    pub(crate) fn settings(&self) -> Option<&SettingsOf> {
+        self.rare.as_ref()?.settings.as_ref()
+    }
+
+    /// [`Self::settings`], to rewrite.
+    pub(crate) fn settings_mut(&mut self) -> Option<&mut SettingsOf> {
+        self.rare.as_mut()?.settings.as_mut()
+    }
+
+    /// Sets [`Self::settings`].
+    pub(crate) fn set_settings(&mut self, settings: Option<SettingsOf>) {
+        if settings.is_some() || self.rare.is_some() {
+            self.rare.get_or_insert_default().settings = settings;
+        }
+    }
+
+    /// The collections it reads the first items of.
+    pub(crate) fn capped(&self) -> &[Capped] {
+        self.rare.as_ref().map_or(&[], |r| &r.capped)
+    }
+
+    /// Sets [`Self::capped`].
+    pub(crate) fn set_capped(&mut self, capped: Vec<Capped>) {
+        if !capped.is_empty() || self.rare.is_some() {
+            self.rare.get_or_insert_default().capped = capped;
+        }
+    }
 
     /// How many of the element's ports are public, for an element of
     /// `component_type`: its table's props and its list's points. None

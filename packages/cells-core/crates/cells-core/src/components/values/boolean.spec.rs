@@ -409,4 +409,13 @@ spec! {
         diagnostics ["cells-unsupported"]
         expect { "a.value" = 1, "c.value" = 1, "e.value" = 1, "f.value" = 0, "g.value" = 1 }
     }
+
+    case "a relation in brackets is compared as the math it writes" {
+        doenet r#"<mathInput name="i" prefill="1"><label>i</label></mathInput><math name="c">0 &lt; $i &lt;= 5</math><math name="d">x >= 2</math><math name="n">x != 2</math>
+                  <boolean name="a">$c = (0 &lt; 1 &lt;= 5)</boolean><boolean name="b">$d = (x >= 2)</boolean>
+                  <boolean name="e">$n = (x != 2)</boolean><boolean name="f">$d = (x > 2)</boolean>"#;
+        expect { "a.value" = 1, "b.value" = 1, "e.value" = 1, "f.value" = 0 }
+        request { "i.expr" = "y" }
+        expect { "a.value" = 0 }
+    }
 }

@@ -18,6 +18,14 @@ component! {
         numItems: by_planner,
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // How the values among its items are shown (LISTS-1.5); no
+        // reference names one of them.
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
         // Attributes read back as the current core shows them (ADR 0124).
         rendered: echo("true"),
     }
