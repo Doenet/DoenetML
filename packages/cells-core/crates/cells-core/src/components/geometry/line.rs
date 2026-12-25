@@ -7,6 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::program::{MISSING, SymKind, VecOp};
+use crate::sym::LineMath;
 
 component! {
     /// `<line>`: its own two points are derived cells; slope,
@@ -529,6 +530,32 @@ pub(super) fn plan_as(
     let yi = wiring.hidden(Source::computed(OpSpec::Sub, vec![at.y1, mx]));
     let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![ax, by]));
     let equation = equation_of(ctx, &mut wiring, &attrs);
+    // Each of a line through a point with a symbol (`(a,b)`) is math, as
+    // the current core's is, where the document names it.
+    let mut or_math = |name: &str, of: LineMath, number: Source| {
+        if !ctx.names_part(name) {
+            return Wire::from(number);
+        }
+        let number = wiring.hidden(number);
+        let points = vec![at.x1, at.y1, at.x2, at.y2];
+        let math = Source::computed(OpSpec::Sym(SymKind::LineMath { of }), points);
+        let math = wiring.hidden(math);
+        Wire::computed(OpSpec::NumberOrMath, vec![number, math])
+    };
+    let slope = Source::computed(OpSpec::Slope, vec![dy, dx]);
+    let slope = or_math("slope", LineMath::Slope, slope);
+    // Shown only, as in the current core: each reads the first
+    // point along two paths (through the slope too), so a request
+    // could not land where it asks (CORE-REQUESTS row 35).
+    let x_intercept = Source::computed(OpSpec::Shown, vec![xi]);
+    let x_intercept = or_math("xIntercept", LineMath::XIntercept, x_intercept);
+    let y_intercept = Source::computed(OpSpec::Shown, vec![yi]);
+    let y_intercept = or_math("yIntercept", LineMath::YIntercept, y_intercept);
+    let a = Source::computed(OpSpec::Sub, vec![at.y1, at.y2]);
+    let a = or_math("coeffvar1", LineMath::A, a);
+    let b = or_math("coeffvar2", LineMath::B, Source::own(dx));
+    let c = Source::computed(OpSpec::Negate, vec![sum]);
+    let c = or_math("coeff0", LineMath::C, c);
     wiring.set_public(
         Props {
             hide: Wire::absent(),
@@ -536,15 +563,12 @@ pub(super) fn plan_as(
             y1,
             x2,
             y2,
-            slope: Wire::computed(OpSpec::Slope, vec![dy, dx]),
-            // Shown only, as in the current core: each reads the first
-            // point along two paths (through the slope too), so a request
-            // could not land where it asks (CORE-REQUESTS row 35).
-            xIntercept: Wire::computed(OpSpec::Shown, vec![xi]),
-            yIntercept: Wire::computed(OpSpec::Shown, vec![yi]),
-            coeffvar1: Wire::computed(OpSpec::Sub, vec![at.y1, at.y2]),
-            coeffvar2: Wire::own(dx),
-            coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
+            slope,
+            xIntercept: x_intercept,
+            yIntercept: y_intercept,
+            coeffvar1: a,
+            coeffvar2: b,
+            coeff0: c,
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),

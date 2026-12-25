@@ -722,20 +722,12 @@ impl<'c> Builder<'c> {
         // The coordinates of a point whose count follows a value: the tuple
         // of those it has (#2989), as the template graph makes it.
         let coords = match prop {
-            Some(prop) => self.live_coords(&target, prop, plan, scope)?,
+            Some(prop) => self.made_coords(&target, prop, plan, scope)?,
             None => None,
         };
         let slots = match coords {
-            Some((parts, live)) => {
-                let spec = OpSpec::Sym(SymKind::LiveList {
-                    n: crate::limits::byte(parts.len()),
-                    width: 1,
-                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
-                    kinds: 0,
-                });
-                let mut inputs = vec![live];
-                inputs.extend(parts);
-                let s = self.op_slot(spec, &inputs, scope);
+            Some((kind, inputs)) => {
+                let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
                 self.derived.insert(s, crate::program::ValueType::Math);
                 self.typed_slots.push((s, crate::program::ValueType::Math));
                 vec![s]

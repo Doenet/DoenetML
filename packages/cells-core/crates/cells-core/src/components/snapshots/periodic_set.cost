@@ -5,4 +5,4 @@ offsets from a list math input, one redundant: cells 55 · essential 14 · const
 the most offsets, and one more: cells 79 · essential 0 · constant 79 · instrs 0 · components 3
 its reading settings read its offsets and its period: cells 30 · essential 0 · constant 30 · instrs 0 · components 7
 a list that shows a set matches it (numPeriodicSetMatchesRequired): cells 98 · essential 35 · constant 25 · instrs 38 · components 17
-matchPartial of a periodic set: cells 131 · essential 36 · constant 41 · instrs 52 · components 22
+matchPartial of a periodic set: cells 134 · essential 36 · constant 44 · instrs 52 · components 22

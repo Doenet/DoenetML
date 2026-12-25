@@ -3301,6 +3301,12 @@ impl<'a> PlanCtx<'_, 'a> {
         ]))
     }
 
+    /// Whether a reference in the source has the part `name`
+    /// (`$g.showBorder`): where none does, nothing sets a value of it.
+    pub(crate) fn names_part(&self, name: &str) -> bool {
+        self.p.rd.dast.mentions_part(name)
+    }
+
     /// The canonical string id of `text`.
     pub(crate) fn intern(&mut self, text: &str) -> StrId {
         self.p.ar.intern_literal(self.p.rd.dast, text)
@@ -6875,7 +6881,12 @@ impl Planning<'_> {
     ) -> Option<Source> {
         let checks =
             |ty: ComponentType| RefProp::named(ty, "suppressAnswerSubmitButtons").is_some();
-        self.ancestor_prop(t, e, checks, name).flatten()
+        let ((t, e), placed) = self.sits(t, e);
+        let source = self.ancestor_prop(t, e, checks, name).flatten()?;
+        if let Source::Flow(Flow::Alias(Arg::Ref(p, _))) = &source {
+            self.keep_placed(*p, placed);
+        }
+        Some(source)
     }
 
     /// Whether element `e` of template `t`, an answer or a container that
@@ -6993,10 +7004,13 @@ impl Planning<'_> {
             let shown = match own {
                 Some(_) => self.rd.attr_flag(node, "showCorrectness"),
                 None if hand_graded => false,
-                None => match self.rd.nearest_attr(t, e, "showCorrectness", true) {
-                    Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
-                        .rd
-                        .attr_flag(giver.case.unwrap_or(giver.row.node), "showCorrectness"),
+                None => match self.nearest_setting(t, e, "showCorrectness") {
+                    Some(node)
+                        if d.attr_peek(node, "showCorrectness")
+                            .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
+                    {
+                        self.rd.attr_flag(node, "showCorrectness")
+                    }
                     _ => true,
                 },
             };

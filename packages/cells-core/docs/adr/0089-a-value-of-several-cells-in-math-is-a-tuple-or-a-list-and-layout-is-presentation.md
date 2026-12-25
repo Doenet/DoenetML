@@ -258,3 +258,13 @@ item, and of none the blank; a set is a set of any count.
 
 Tested by the component spec "a list in brackets is its items written
 there" and by the LISTS-2.9 principle cases.
+
+## Amendment: a vector's coordinates in angle brackets
+
+A `<vector>` with `displayWithAngleBrackets` is `⟨1, 2⟩` wherever math
+reads it (#3428), and the setting may follow an input. Unless a plan has it
+off for good, a reference to its displacement is one value made in the tick
+(`LeafShape::Live`, `Bracketed::Angled`): `SymKind::LiveList` over the
+count, the coordinates and, last, the flag. It is written back entry by
+entry as the tuple is, never to the flag. A vector whose setting nothing
+writes or names holds it as a constant and is read as before.

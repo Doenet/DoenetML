@@ -375,6 +375,12 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let flags = component_type.def().flags;
         let of_scope = flags.style_definition || flags.style_palette;
+        // Few elements write any of them: gathered only where one does.
+        let declared = component_type.def().presentation;
+        let written = |name: &str| {
+            declared.iter().any(|p| p.eq_ignore_ascii_case(name))
+                && d.attr_peek(node, name).is_some()
+        };
         let settings: Vec<(u8, &'static str, Kind)> = if flags.style_palette {
             vec![(crate::style::PALETTE, "palette", Kind::Text)]
         } else if flags.style_definition {
@@ -391,6 +397,7 @@ impl<'a> Planning<'a> {
                 .collect()
         } else {
             (crate::style::OVERRIDES.into_iter().enumerate())
+                .filter(|(_, key)| written(key.name()))
                 .map(|(k, key)| (k as u8, key.name(), key.kind()))
                 .collect()
         };
