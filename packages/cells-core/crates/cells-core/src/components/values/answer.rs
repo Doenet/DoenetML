@@ -47,6 +47,10 @@ component! {
         // through this is one no award reads
         // (`Document::clear_just_submitted`).
         entered: by_planner { private, score },
+        // Whether any response in the iterations of a `<repeat>` in it was
+        // entered at the last submission, which its submit writes: their
+        // number is only the run's. Missing where it has none.
+        enteredBelow: by_planner { private, score, written_by_action, read_by_action },
         weight: attr(1.0),
         numSubmissions: attr(0.0) { written_by_action, rendered },
         // `creditByAttempt` (#3760): how many submissions before the last
@@ -216,8 +220,13 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         requests.extend(view.act(child, "submit"));
     }
     // Its responses in the iterations of a `<repeat>` in it (ANSWERS-1.2).
-    for r in view.responses_below() {
+    let below = view.responses_below();
+    for &r in &below {
         requests.extend(view.act(r, "submit"));
+    }
+    if !view.value(at.enteredBelow).is_nan() {
+        let entered = below.iter().any(|&r| view.holds_entry(r));
+        requests.push(view.request(at.enteredBelow, f64::from(u8::from(entered))));
     }
     // The submission before this one counts as incorrect when it earned
     // less than full credit before its factor (#3760).

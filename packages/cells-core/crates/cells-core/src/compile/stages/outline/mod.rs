@@ -84,6 +84,9 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` children that may name a container, and read
+    /// through a container copy whose clones were not made yet.
+    awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
     /// The names registered for a choice shown again
     /// (`register_shown_names`).
     shown_names: HashSet<(TemplateId, ElemId, NameId)>,
@@ -262,6 +265,7 @@ impl<'a> Outlining<'a> {
             choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            awaiting_container_refs: Vec::new(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
@@ -344,6 +348,7 @@ impl<'a> Outlining<'a> {
         self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("branch props").run(|| {
+            self.make_inner_names(0);
             self.make_branch_props(0);
             self.make_branch_items(0);
         });
@@ -356,10 +361,12 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        self.make_awaiting_container_refs();
         // The options a container copy was just made of (`<group
         // extend="$s"/>`), as those written.
         self.wrap_indexed_refs();
         // And the choices those made.
+        self.make_inner_names(with_props);
         self.make_branch_props(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an

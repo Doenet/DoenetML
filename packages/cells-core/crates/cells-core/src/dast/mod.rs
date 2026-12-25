@@ -883,6 +883,36 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.gather_table_rows();
+    }
+
+    /// The `<row>`s written directly in a `<table>` become the children of
+    /// one `<tabular>`, where the first of them is (`table.rows`, #1335).
+    /// Its node comes after the document's, so no node written moves.
+    fn gather_table_rows(&mut self) {
+        let is = |d: &Dast, n: NodeId, tag: &str| d.kind(n) == NodeKind::Element && d.str(n) == tag;
+        let tables: Vec<NodeId> = NodeId::below(self.len())
+            .filter(|&n| {
+                is(self, n, "table") && self.children(n).iter().any(|&c| is(self, c, "row"))
+            })
+            .collect();
+        if tables.is_empty() {
+            return;
+        }
+        let mut w = DastWriter::resume(std::mem::take(self));
+        let tag = w.intern("tabular");
+        for table in tables {
+            let kids = w.dast.children(table).to_vec();
+            let (rows, mut rest): (Vec<_>, Vec<_>) =
+                kids.iter().partition(|&&c| is(&w.dast, c, "row"));
+            let at = kids.iter().position(|c| *c == rows[0]).unwrap_or(0);
+            let tabular = w.element(tag, Vec::new(), &rows);
+            let doc = w.dast.source_doc(table);
+            w.set_source_doc(tabular, doc);
+            rest.insert(at, tabular);
+            w.set_children(table, &rest);
+        }
+        *self = w.dast;
     }
 
     /// The attributes the parser's external expansion writes for its own

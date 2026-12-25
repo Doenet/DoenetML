@@ -213,8 +213,7 @@ fn unread_attributes(
     boxed: &HashSet<NodeId>,
     renamed: &mut Vec<Diagnostic>,
 ) -> Vec<(NodeId, Error)> {
-    let presentation = |tag: &str, name: &str| {
-        let ty = ComponentType::from_tag(tag);
+    let presentation = |ty: Option<ComponentType>, name: &str| {
         let of_type = ty.map_or(&[][..], |k| k.def().presentation);
         let of_anchor = match ty.and_then(|k| k.anchor_props()) {
             Some(_) => crate::components::ANCHOR_PRESENTATION_ATTRS,
@@ -262,9 +261,10 @@ fn unread_attributes(
             if tag.starts_with('_') {
                 continue;
             }
+            let ty = ComponentType::from_tag(tag);
             // A layout attribute is read as written: a reference in it
             // would do nothing (ADR 0089).
-            let layout = ComponentType::from_tag(tag).and_then(|ty| {
+            let layout = ty.and_then(|ty| {
                 dast.attrs(n).find(|&a| {
                     crate::components::containers::layout::literal_layout(ty, dast.attr_name(a))
                         && dast
@@ -276,7 +276,7 @@ fn unread_attributes(
             // An attribute outlining reads as written, before references
             // are (a select's `type`, a choice input's `inline`): a
             // reference in it is an error at it (ATTRIBUTES-1.2).
-            let early = ComponentType::from_tag(tag).and_then(|ty| {
+            let early = ty.and_then(|ty| {
                 dast.attrs(n).find(|&a| {
                     read_as_written(ty, dast.attr_name(a))
                         && dast
@@ -309,11 +309,10 @@ fn unread_attributes(
             // can't take: an error at it, and the style keeps its own
             // (DIAGNOSTICS-2.8, #3072).
             // A `<styleDefinition>`'s are checked where styles are settled.
-            let defines_style =
-                ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.style_definition);
+            let defines_style = ty.is_some_and(|ty| ty.def().flags.style_definition);
             for a in dast
                 .attrs(n)
-                .filter(|&a| !defines_style && presentation(tag, dast.attr_name(a)))
+                .filter(|&a| !defines_style && presentation(ty, dast.attr_name(a)))
             {
                 if let Some(error) = crate::style::override_error(dast, a) {
                     renamed.push(Diagnostic::error(Some(n), &error));
@@ -346,12 +345,12 @@ fn unread_attributes(
                 !dast.attr_read(a)
                     && !crate::dast::same_attr("isResponse", name)
                     && !name.starts_with('_')
-                    && !presentation(tag, name)
+                    && !presentation(ty, name)
                     && !old_beside_new(dast, n, name)
                     // The digits its credit shows: read where a reference
                     // reads the credit (`credit_digits`).
                     && !(crate::dast::same_attr("displayDigitsForCreditAchieved", name)
-                        && ComponentType::from_tag(tag).is_some_and(|ty| {
+                        && ty.is_some_and(|ty| {
                             ty.prop_index("displayDigitsForCreditAchieved").is_some()
                         }))
             }) {
@@ -365,7 +364,7 @@ fn unread_attributes(
             }
             // Content that is another document's source (a code editor's,
             // ADR 0118) is not this document's to check.
-            if ComponentType::from_tag(tag).is_some_and(|ty| ty.def().flags.source_content) {
+            if ty.is_some_and(|ty| ty.def().flags.source_content) {
                 continue;
             }
         }

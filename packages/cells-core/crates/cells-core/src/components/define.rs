@@ -559,6 +559,7 @@ pub(super) const fn definition(
             shows_rounded_digits: false,
             compares_nothing: false,
             evaluated_numerically: false,
+            center_in_numbers: false,
             reads_no_text: false,
             joins_elements: false,
             shows_source: false,
@@ -931,6 +932,11 @@ impl ComponentDef {
     /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
     pub(super) const fn evaluated_numerically(mut self) -> Self {
         self.flags.evaluated_numerically = true;
+        self
+    }
+    /// Its center is numbers ([`super::Flags::center_in_numbers`]).
+    pub(super) const fn center_in_numbers(mut self) -> Self {
+        self.flags.center_in_numbers = true;
         self
     }
     /// Text in it is read as nothing ([`super::Flags::reads_no_text`]).

@@ -1709,7 +1709,7 @@ pub(crate) mod evaluate {
                 .unwrap_or_else(|| wiring.hidden_wire(Wire::absent()));
             let mut inputs = vec![mode, post];
             inputs.extend(domain);
-            inputs.extend([domains, f.expr, f.variables]);
+            inputs.extend([domains, f.expr, f.variables, f.eval_expr]);
             inputs.extend(&rest);
             wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::SubstituteFunction { k: k as u8 }),

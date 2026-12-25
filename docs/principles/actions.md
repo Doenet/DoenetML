@@ -2187,14 +2187,6 @@ steps:
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z" }] } }
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list of texts reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $m.numItems is"
-            - "after step 2 (click): t shows"
-            - "after step 3 (reload): t shows"
 ```
 
 ```yaml case
@@ -2209,14 +2201,6 @@ steps:
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z" }] } }
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $l.numItems is"
-            - "after step 2 (click): u shows"
-            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
