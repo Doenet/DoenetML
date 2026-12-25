@@ -118,3 +118,26 @@ point of two never shows a blank third anywhere a reader sees it.
 - **Not yet:** a point whose count of coordinates follows a value (an entry
   of a list input) gives a shape two, or, beside a point of three, a blank
   third. The midpoint or center of a shape in space, read whole, is refused.
+
+## Amendment: a shape in space holds its points whole (2026-12-24)
+
+This replaces `zs` in decisions 1 and 3, following the JavaScript core where
+the spec is silent (#4803).
+
+- **`inSpace` replaces `zs`.** The one unnamed port holds a tuple of two:
+  the shape's points, a list of tuples, and its center or midpoint (blank
+  for a line). `$pg.vertices[2]`, `$pg.vertices`, `$pg.center` and
+  `$s.midpoint` show three coordinates in text and in math, and a third
+  coordinate read by an index is that of the entry.
+- **Elsewhere one is still refused**: a `<point>`, a `<list>` or an
+  attribute given a whole point of a shape always in space reads two cells
+  per point, so it is an error at the reference.
+- **A shape's dimension follows its points'.** One whose points are
+  entries of a list over a value (a list input's) is in space while any of
+  them has three coordinates, the others padded with 0. Nothing can tell
+  this at the load, so no diagnostic says so (ADR 0013). Its area,
+  perimeter, slope, equation and intercepts are blank while it is in space.
+- **Not yet:** those other readers of such a shape read its first two
+  coordinates, with nothing said, while its value has three.
+- **No cost in the plane:** `inSpace` is planned only for a shape with a
+  point of three, or one given by an entry of a list over a value.

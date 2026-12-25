@@ -1281,17 +1281,19 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A point's third coordinate in a shape in space (`$pg.vertices[2][3]`,
-    /// `$l.points[$k].z`, ADR 0137): entry `k` of the shape's `zs`, the
-    /// tuple of its points' third coordinates, where the DoenetML writes
-    /// the shape with a point of three.
-    /// A point of such a shape read whole is refused, an error at the
-    /// reference: its points are two cells (ADR 0137).
+    /// `$l.points[$k].z`, ADR 0137): of entry `k` of the points the shape's
+    /// `inSpace` holds, where the DoenetML writes the shape with a point of
+    /// three, or with one whose dimension is a value's.
+    /// A point of such a shape, its points or its center read whole in text
+    /// or math is what `inSpace` holds of it. Anywhere else one of a shape
+    /// always in space is refused, an error at the reference: its points
+    /// are two cells (ADR 0137).
     fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
         let plan = &ar.refs[r.index()];
         let Some(rp) = plan.prop else {
             return;
         };
-        let Some(zs) = rp.of.prop_index("zs") else {
+        let Some(held) = rp.of.prop_index("inSpace") else {
             return;
         };
         let pair = |sel: PropSel| {
@@ -1305,7 +1307,7 @@ impl<'a> SourceReader<'a> {
         let whole = match (rp.sel, &plan.entries[..]) {
             (PropSel::At(PropAt::Item(_) | PropAt::List) | PropSel::TableList, []) => true,
             (PropSel::At(PropAt::List), [e]) => e.width == 2,
-            // Its midpoint or its center too, which has no third here.
+            // Its midpoint or its center too.
             (sel @ PropSel::Parts { list: false, .. }, []) => sel.parts().len() == 2,
             _ => false,
         };
@@ -1327,10 +1329,14 @@ impl<'a> SourceReader<'a> {
         let Some(e) = target else {
             return;
         };
-        if !self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) {
+        let Some(always) = self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) else {
+            return;
+        };
+        let read_as_math = !whole || self.read_in_text_or_math(m);
+        if !read_as_math && !always {
             return;
         }
-        if whole {
+        if !read_as_math {
             ar.error_at(
                 m,
                 &Error::Unsupported(format!(
@@ -1340,35 +1346,99 @@ impl<'a> SourceReader<'a> {
             );
             return;
         }
+        // Entry 1 of what it holds is its points, entry 2 its center.
         let plan = &ar.refs[r.index()];
-        let rest = &plan.entries[..plan.entries.len() - 1];
-        let k = match (rp.sel, rest) {
-            (PropSel::At(PropAt::Item(k)), []) => IndexPlan::constant(k as i64),
-            (PropSel::At(PropAt::List), [e]) if e.width == 2 => e.index.clone(),
+        let rest = &plan.entries[..plan.entries.len() - usize::from(third)];
+        let mut path = match (rp.sel, rest) {
+            (PropSel::At(PropAt::Item(k)), []) => {
+                vec![IndexPlan::constant(1), IndexPlan::constant(k as i64)]
+            }
+            (PropSel::At(PropAt::List) | PropSel::TableList, []) if whole => {
+                vec![IndexPlan::constant(1)]
+            }
+            (PropSel::At(PropAt::List), [e]) if e.width == 2 => {
+                vec![IndexPlan::constant(1), e.index.clone()]
+            }
             (sel @ PropSel::Parts { list: false, .. }, []) => match pair(sel) {
-                Some(k) => IndexPlan::constant(k as i64 + 1),
-                None => return,
+                Some(k) => vec![IndexPlan::constant(1), IndexPlan::constant(k as i64 + 1)],
+                None => vec![IndexPlan::constant(2)],
             },
             _ => return,
         };
+        if third {
+            path.push(IndexPlan::constant(3));
+        }
         let plan = &mut ar.refs[r.index()];
-        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(zs))));
-        plan.entries = vec![EntryIndex {
-            index: k,
-            width: EntryIndex::IN_HANDLE,
-        }];
+        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(held))));
+        plan.entries = path
+            .into_iter()
+            .map(|index| EntryIndex {
+                index,
+                width: EntryIndex::IN_HANDLE,
+            })
+            .collect();
+    }
+
+    /// Whether reference `m` is written in the content of an element that
+    /// shows it or reads it in math, outside a graph, where it would be a
+    /// point drawn.
+    fn read_in_text_or_math(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        let holder = |x: NodeId| {
+            (0..d.len())
+                .map(NodeId::from_index)
+                .find(|&n| d.kind(n) == NodeKind::Element && d.children(n).contains(&x))
+        };
+        let Some(reader) = holder(m) else {
+            // In an attribute, or in the document itself.
+            return !(0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Element
+                    && d.attrs(n).any(|a| d.attr_children(a).contains(&m))
+            });
+        };
+        let reads = crate::components::ComponentType::from_tag(d.str(reader)).is_some_and(|ty| {
+            use crate::components::ChildrenKind;
+            let point = matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            );
+            !point
+                && match ty.def().children.kind {
+                    ChildrenKind::Rendered | ChildrenKind::Math => true,
+                    ChildrenKind::Value => ty.def().default_prop.is_some(),
+                    ChildrenKind::List | ChildrenKind::None => false,
+                }
+        });
+        let mut at = Some(reader);
+        while let Some(n) = at {
+            if d.str(n) == "graph" {
+                return false;
+            }
+            at = holder(n);
+        }
+        reads
     }
 
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
     /// one of its own or a reference to one, or is another's extension that
     /// writes no points of its own.
-    fn written_spatial(&self, ar: &mut Arenas, t: TemplateId, e: ElemId, depth: u8) -> bool {
+    ///
+    /// Some(true) where the DoenetML fixes it, Some(false) where a point
+    /// has as many coordinates as a value's entry
+    /// ([`names_live_entry`](Self::names_live_entry)).
+    fn written_spatial(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> Option<bool> {
         let d = self.dast;
         let el = self.elem(t, e);
         // An element no source writes (a copy's clone) writes no point.
         if el.node == NodeId::NONE {
-            return false;
+            return None;
         }
         let mut keeping = el.component_type.def().attributes.iter().filter(|decl| {
             matches!(
@@ -1377,11 +1447,8 @@ impl<'a> SourceReader<'a> {
             )
         });
         let Some(a) = keeping.find_map(|decl| d.attr_peek(el.node, decl.name)) else {
-            return depth < 32
-                && el.extend.is_some_and(|q| {
-                    self.static_target(ar, t, q)
-                        .is_some_and(|(t, e)| self.written_spatial(ar, t, e, depth + 1))
-                });
+            let (t, e) = self.static_target(ar, t, el.extend.filter(|_| depth < 32)?)?;
+            return self.written_spatial(ar, t, e, depth + 1);
         };
         let tuple = (|| {
             let Ok(mt) = self.math_text(d.attr_children(a)) else {
@@ -1416,13 +1483,23 @@ impl<'a> SourceReader<'a> {
         let midpoint = d
             .attr_peek(el.node, "midpoint")
             .map_or(&[][..], |a| d.attr_children(a));
-        tuple
-            || d.attr_children(a).iter().chain(midpoint).any(|&n| {
-                d.kind(n) == NodeKind::Macro
-                    && self
-                        .plan_ref_naming(ar, t, el.name_scope, n)
-                        .is_ok_and(|q| self.names_three(ar, t, q, 0))
-            })
+        if tuple {
+            return Some(true);
+        }
+        let mut live = None;
+        for &n in d.attr_children(a).iter().chain(midpoint) {
+            if d.kind(n) == NodeKind::Macro
+                && let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n)
+            {
+                if self.names_three(ar, t, q, 0) {
+                    return Some(true);
+                }
+                if self.names_live_entry(ar, t, q) {
+                    live = Some(false);
+                }
+            }
+        }
+        live
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)
@@ -1601,15 +1678,7 @@ impl<'a> SourceReader<'a> {
         // One an earlier compile found an error on a tag names nothing, its
         // error reported already (#4594).
         if ar.naming_nothing.contains(&m) {
-            return Ok(ar.push_ref(RefPlan {
-                then: None,
-                hops: 0,
-                steps: vec![Step::Nothing],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Written,
-                node: m,
-            }));
+            return Ok(ar.push_ref(RefPlan::nothing(m)));
         }
         let key = (t, scope, m);
         let hit = ar
@@ -4473,6 +4542,12 @@ impl<'a> SourceReader<'a> {
                                 {
                                     return Err(several);
                                 }
+                                // Nor a component of a group made from a
+                                // reference in error, that error the only
+                                // one (DIAGNOSTICS-2.4).
+                                if self.group_of_an_error(ar, cur_t, e) {
+                                    return Ok(ar.push_ref(RefPlan::nothing(m)));
+                                }
                                 return Err(if component_type.lists_items() {
                                     Error::CollectionHasNoProp { name, prop }
                                 } else {
@@ -5281,11 +5356,20 @@ impl<'a> SourceReader<'a> {
                             format!("the `<{tag}>` holds {n}")
                         }));
                     }
+                    // A group made from a reference in error holds
+                    // nothing, and an index after it is the blank, that
+                    // error the only one (DIAGNOSTICS-2.4, LISTS-2.4).
+                    _ if self.group_of_an_error(ar, cur_t, e) => {
+                        return Ok(ar.push_ref(RefPlan::nothing(m)));
+                    }
                     // A component with no value and no entries. A group of
-                    // one passes the index to it (NAMES-1.3).
+                    // one passes the index to it (NAMES-1.3), and a
+                    // collect or a repeat has items.
                     _ if {
                         let ty = self.outlined(cur_t).elems[e.index()].component_type;
-                        ty.default_sel().is_none() && !ty.plays(Role::Group)
+                        ty.default_sel().is_none()
+                            && !ty.plays(Role::Group)
+                            && ty.structure_kind().is_none()
                     } =>
                     {
                         return Err(Error::IndexSelectsNothing {
@@ -7062,6 +7146,151 @@ impl<'a> SourceReader<'a> {
             ),
             mark: m,
         })
+    }
+
+    /// The every-branch error of reference `m` to interface name `id` of
+    /// choice `cid` on a group's tag, as sealing gives it where a value
+    /// reads the name: a branch lacks the name (`doenet-e0093`), or its
+    /// components stand for types that join at none (`doenet-e0094`).
+    pub(in crate::compile) fn iface_name_differs(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        m: NodeId,
+    ) -> Option<Error> {
+        // A property each case gives in a type of its own (`$cc.value`,
+        // #4514) is copied case by case.
+        let [one] = id else {
+            return None;
+        };
+        if self.names().text(*one).starts_with('.') {
+            return None;
+        }
+        let def = self.choice(cid);
+        let what = if def.reactive { "case" } else { "option" };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        let name = self.names().path_text(id);
+        let written = format!("${}", self.dast.macro_written(m));
+        let mut types = Vec::with_capacity(def.branches.len());
+        for (k, &b) in def.branches.iter().enumerate() {
+            match self.iface_hit(b, id) {
+                NameHit::One(x) => types.push(self.stand_type_of(b, x, 0)),
+                NameHit::Ambiguous => return None,
+                NameHit::None => {
+                    let branch = match def.conditions.get(k) {
+                        Some(None) if def.reactive => format!("the `<else>` of `{choice}`"),
+                        _ => format!("{what} {} of `{choice}`", k + 1),
+                    };
+                    return Some(Error::NameMissingInBranch {
+                        written,
+                        reason: format!(
+                            "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                        ),
+                        choice,
+                        name,
+                        mark: m,
+                    });
+                }
+            }
+        }
+        let first = *types.first()?;
+        let other = *types.iter().find(|&&ty| ty != first)?;
+        if self.iface_collection(cid, id).is_some()
+            || (!types.iter().any(|ty| ty.plays(Role::Group))
+                && crate::components::types::join(&types).is_some())
+        {
+            return None;
+        }
+        Some(Error::NameTypeChangesWithBranch {
+            written,
+            reason: format!(
+                "`{name}` is a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                first.tag(),
+                other.tag(),
+            ),
+            choice,
+            name,
+            mark: m,
+        })
+    }
+
+    /// The conditional and the group each of its cases names, when
+    /// reference `p` reads interface name of it whole and that is a group
+    /// in every case, of one component too: what a group made from it
+    /// copies, case by case (LISTS-2.4, #4596).
+    pub(in crate::compile) fn iface_group_cases(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        let def = self.choice(*cid);
+        if path.is_empty() || plan.prop.is_some() || !plan.entries.is_empty() || !def.reactive {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = def
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => {
+                    let el = &self.outlined(b).elems[x.index()];
+                    (el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain))
+                        .then_some(x)
+                }
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
+    }
+
+    /// The type and the name of the one value the group interface name
+    /// reference `p` reads holds in every case, the name none where the
+    /// cases give it several.
+    pub(in crate::compile) fn iface_value(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ComponentType, StrId)> {
+        let Some(Step::Iface(cid, path)) = ar.refs[p.index()].steps.last() else {
+            return None;
+        };
+        // With no `<else>` it holds nothing while no case is shown: a
+        // conditional's cases.
+        if !self.choice(*cid).conditions.iter().any(Option::is_none) {
+            return None;
+        }
+        let ty = self.iface_stand_type(*cid, path)?;
+        if !ty.copyable() || ty.symbolic() || ty.plays(Role::Group) {
+            return None;
+        }
+        let mut name = None;
+        for &b in &self.choice(*cid).branches {
+            let x = self.iface_member(b, path)?;
+            let this = self.outlined(b).elems[x.index()].name;
+            if *name.get_or_insert(this) != this {
+                name = Some(StrId::NONE);
+                break;
+            }
+        }
+        Some((ty, name?))
+    }
+
+    /// Whether element `e` of template `t` is a group made from a reference
+    /// an earlier compile found an error: it holds nothing, and what
+    /// reads into it is blank with no error of its own.
+    fn group_of_an_error(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        !ar.naming_nothing.is_empty()
+            && el.component_type.plays(Role::Group)
+            && el.node != NodeId::NONE
+            && d.attrs(el.node).any(|a| {
+                let children = d.attr_children(a);
+                children.iter().any(|x| ar.naming_nothing.contains(x))
+            })
     }
 
     /// How many components element `x` of template `t` holds, when it is a

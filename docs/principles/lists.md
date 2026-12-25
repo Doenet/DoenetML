@@ -574,12 +574,6 @@ expect: { shows: "(1, 2), (2, 4) (1, 2), (2, 4) 1, 2, 3" }
 name: lines in a repeat keep their commas in a paragraph
 doenetML: <p><repeatForSequence to="3" valueName="v"><line>y=$v</line></repeatForSequence></p>
 expect: { shows: "y = 1, y = 2, y = 3" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "a line outside a graph shows its equation as 0 = y - 1, not as written"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -588,12 +582,6 @@ doenetML: |
     <p><repeat for="1 2 3" valueName="v"><line>y=$v</line></repeat></p>
     <p><repeat for="1 2 3" valueName="v"><angle>$v</angle></repeat></p>
 expect: { shows: "y = 1, y = 2, y = 3 1, 2, 3" }
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "a line outside a graph shows its equation rearranged, 0 = y - 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6568,14 +6556,6 @@ expect:
     shows: "34 12 12 1, 22 2 3 | 4 | 2 | 2 | ＿ + 1"
     diagnostics:
         - { level: warning, marks: "$r", quotes: ["$r"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4534"
-        reason: "a function given a repeat is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$r" quoting ["$r"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($r)"'
 ```
 
 ```yaml case
@@ -6654,20 +6634,12 @@ expectedFailures:
             - 'after the load: no warning at "$il" quoting ["$il"]'
     cells:
         ref: "#4581, #4655"
-        reason: "an atom, an ion or a list of functions given to a function is refused (cells-no-default-prop); a function, an interval or a list of intervals is given as a value, with no warning"
+        reason: "a function, an interval or a list of intervals is given as a value, with no warning"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$at" quoting ["$at"]'
-            - 'after the load: no warning at "$a" quoting ["$a"]'
-            - 'after the load: no warning at "$i" quoting ["$i"]'
             - 'after the load: no warning at "$h" quoting ["$h"]'
             - 'after the load: no warning at "$iv" quoting ["$iv"]'
-            - 'after the load: no warning at "$fl" quoting ["$fl"]'
             - 'after the load: no warning at "$il" quoting ["$il"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($at)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($a)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($i)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($fl)"'
 ```
 
 ```yaml case
@@ -8203,14 +8175,6 @@ expect:
     shows: ⟦e0076⟧ c
     diagnostics:
         - { level: error, marks: <list type="boolean"><circle/> true</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a circle in a list of booleans is a warning (doenet-w0203) and false, not e0076"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"boolean\"><circle/> true</list>"'
-            - 'after the load: unexpected warning doenet-w0203 at "<circle/>"'
 ```
 
 ```yaml case
@@ -9337,11 +9301,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<repeat for=\"1 2\" valueName=\"i\"><'
-    cells:
-        ref: "#3163"
-        reason: "the error is at the repeat, boxed, but the list shows no missing entry"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

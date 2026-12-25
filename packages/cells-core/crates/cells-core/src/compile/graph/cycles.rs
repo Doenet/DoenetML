@@ -279,11 +279,14 @@ fn check_counts(
     for (ri, &(rt, re)) in g.repeats.iter().enumerate() {
         let d = depth(ri, &adj, &nests, &mut memo);
         findings.structural_depth = findings.structural_depth.max(d);
-        if !adj[ri].is_empty() {
+        // A repeat a copy made is written nowhere, so there is no place to
+        // warn at: what it copies is warned at itself.
+        let node = tpls[rt.index()].row(re).node;
+        if !adj[ri].is_empty() && node != NodeId::NONE {
             let name = comp_label(c, g, Comp::Elem(rt, re));
             findings.warnings.push(Diagnostic::warning(
                 "cells-repeat-count-reads-iterations",
-                Some(tpls[rt.index()].row(re).node),
+                Some(node),
                 format!("repeat '{name}' has structural depth {d}: its count reads a cell inside another repeat's iterations, so a change there costs {d} build passes instead of one"),
             ));
         }

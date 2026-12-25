@@ -119,6 +119,7 @@ impl ParseOpts {
         let text = &as_read(text);
         me::TextToAst::new(opts)
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }

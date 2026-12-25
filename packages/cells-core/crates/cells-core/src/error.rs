@@ -211,6 +211,23 @@ pub enum Error {
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
+    /// A reference, written as `shown`, is read where one value is and
+    /// names a component with none (a list of groups, a `<circle>`): a
+    /// type mismatch, a warning at it and the blank in its place
+    /// (VALUES-1.4, #3163).
+    #[error(
+        "{shown} is {what}, which has no value {reader} can read, so it is a blank here. To read a property of it, or of a component in it, name that and write {shown}.name"
+    )]
+    NoValueToRead {
+        /// The reference, where the warning is.
+        mark: crate::dast::NodeId,
+        /// It as written.
+        shown: String,
+        /// What it names, with an article ("a `<circle>`").
+        what: String,
+        /// What reads it ("a `<math>`").
+        reader: String,
+    },
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),

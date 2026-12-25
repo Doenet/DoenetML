@@ -64,15 +64,15 @@ spec! {
         expect { "f.expr" = "x^2 + 5" }
     }
 
-    case "a math of a numeric math reads its number" {
+    case "a math of a numeric math reads it as written" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="m">$a + 1</math>
                   <math name="n">2$m</math>
                   <math name="g">$m + y</math>"#;
         // A numeric math has no expression, and shows its text as
-        // written, its leaves' values in it (#3471); a math of it reads its
-        // number.
-        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+        // written, its leaves' values in it (#3471); a math of it holds it
+        // as written (math.content, VALUES-1.1), and computes its number.
+        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "n.written" = "2 (2 + 1)", "g.value" = f64::NAN, "g.expr" = "2 + 1 + y" }
     }
 
     case "a call over numbers is a number; a constant call or one over a symbol stays as written" {

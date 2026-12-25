@@ -252,6 +252,9 @@ pub(in crate::compile) struct Settled {
     /// `<description>` (#4134). Each describes where it is written, as
     /// `<description extend="$d"/>` would.
     pub(in crate::compile) description_refs: crate::fx::HashSet<NodeId>,
+    /// The children a `<number>` leaves out, with a warning: made for
+    /// their names, no content of it.
+    pub(in crate::compile) left_out: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// By (template, first node of the index), the hidden `<number>`

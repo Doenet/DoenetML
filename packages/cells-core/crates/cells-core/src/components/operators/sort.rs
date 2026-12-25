@@ -693,8 +693,8 @@ pub(crate) fn wire_order(
             wiring.set_own_hides(own_hides);
         }
         // Each entry shows by the display settings of the operand it is
-        // (LISTS-1.5, #3857).
-        if matches!(mode, Mode::Number | Mode::Math) {
+        // (LISTS-1.5, #3857), and hides with it.
+        if mode != Mode::Point {
             ctx.operand_rows(ops.iter().map(|o| match o.entry {
                 ListEntry::Ref(p) => Some(p),
                 _ => None,

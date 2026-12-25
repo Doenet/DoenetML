@@ -394,12 +394,18 @@ impl<'c> Stamp<'c> {
                         && self.shape(*c).own == Some(crate::components::EntryKind::Boolean));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
-                // where it holds one, as the build places it.
-                let target = targets
-                    .first()
-                    .copied()
-                    .flatten()
-                    .map(|n| self.expr_target(n).unwrap_or(n));
+                // where it holds one, a lowered math its text as written, as
+                // the build places it.
+                let (target, label) = match targets.first().copied().flatten() {
+                    Some(n) => match self.expr_target(n) {
+                        Some(expr) => (Some(expr), label),
+                        None => match self.lowered_form(n, t, &label) {
+                            Some(form) => (Some(form), Label::new()),
+                            None => (Some(n), label),
+                        },
+                    },
+                    None => (None, label),
+                };
                 // A derived prop's operator says what it holds, made just
                 // now (ADR 0127).
                 let held = match prop.sel.derived() {

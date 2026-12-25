@@ -856,3 +856,69 @@ fn control_vectors_read_vectors_and_have_props_where_named() {
         assert!(!doc.diagnostics().is_empty(), "{bad}");
     }
 }
+
+/// #2989: a shape's dimension follows a list input's points, one of two
+/// padded with a 0 beside one of three; a line's and a segment's slope is
+/// only in the plane.
+#[test]
+fn a_shape_of_a_list_inputs_points_has_their_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="li" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="pl" type="point">$li</list>
+        <graph name="g" decorative><polygon name="s" vertices="$pl[1] $pl[2] $pl[3]"/>
+            <line name="l" through="$pl[1] $pl[2]"/>
+            <lineSegment name="e" endpoints="$pl[1] $pl[2]"/></graph>
+        <p name="p">$s.vertices|$s.vertices[2]|$s.numDimensions</p>
+        <p name="q">$s.center|$l.points|$l.slope|$l.numDimensions</p>
+        <p name="r">$e.endpoints|$e.midpoint|$e.slope|$e.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = [
+        "(1, 2), (4, 5), (7, 0)|(4, 5)|2",
+        "(4, 2.33)|(1, 2), (4, 5)|1|2",
+        "(1, 2), (4, 5)|(2.5, 3.5)|1|2",
+    ];
+    let shown = |doc: &_| ["p", "q", "r"].map(|n| common::text(doc, n));
+    assert_eq!(shown(&doc), plane);
+    common::type_into(&mut doc, "li", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(
+        shown(&doc),
+        [
+            "(1, 2, 0), (4, 5, 6), (7, 0, 0)|(4, 5, 6)|3",
+            "(4, 2.33, 2)|(1, 2, 0), (4, 5, 6)|＿|3",
+            "(1, 2, 0), (4, 5, 6)|(2.5, 3.5, 3)|＿|3",
+        ]
+    );
+    common::type_into(&mut doc, "li", "(1,2), (4,5), (7,0)");
+    assert_eq!(shown(&doc), plane);
+}
+
+/// #4803: a point, the points and the center of a shape written in space
+/// have three coordinates in text and math; elsewhere one is refused.
+#[test]
+fn a_shape_in_space_shows_its_points_whole() {
+    let doc = load(
+        r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/>
+            <line name="l" through="(1,2,3) (4,5,6)"/></graph>
+        <p name="p">$s.vertices|$s.vertices[2]|$s.center|<math>$s.center</math>|$l.slope|$l.equation</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 3), (4, 5, 6), (7, 2, 0)|(4, 5, 6)|(4, 3, 3)|(4, 3, 3)|＿|＿"
+    );
+    let doc = load(
+        r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
+        <p><point extend="$s.vertices[2]"/></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("three dimensions whole")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

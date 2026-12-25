@@ -15,7 +15,11 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             // An extend of an entry of a list hides by it.
-            if let Some(p) = self.c.plans.templates[t.index()].plan(e).settings_from
+            if let Some(p) = (self.c.plans.templates[t.index()]
+                .plan(e)
+                .settings
+                .as_deref())
+            .map(|s| s.from)
                 && !self.c.plans.refs[p.index()].entries.is_empty()
                 && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
             {
@@ -100,6 +104,49 @@ impl<'c> Stamp<'c> {
         for pi in shape.hide_slots(n).chain(shape.own_hide_slots(n)) {
             let s = self.slot(c, pi);
             self.g.view_reads.push(s);
+        }
+    }
+
+    /// The view reads the hides of what gives a list of values its entries
+    /// (`EntryOf`): the component named or written there, what it holds and
+    /// extends, and the repeat or select it is an item of, as the build
+    /// keeps them live (`Components::givers`).
+    pub(super) fn view_reads_givers(&mut self) {
+        let mut givers = Vec::new();
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let plans = self.c.plans;
+            for &(_, x) in &plans.templates[t.index()].plan(e).entry_elems {
+                let (EntryOf::HiddenWith(p) | EntryOf::Piece(p) | EntryOf::Operand(p)) = x else {
+                    continue;
+                };
+                match self.resolve(p, t).0 {
+                    At::Comp(of) => givers.push(of),
+                    At::Iter(of) => {
+                        givers.extend(self.root_children(of));
+                        let around = plans.templates[of.index()].parent;
+                        givers.extend(around.map(|(t, e)| Comp::Elem(t, e)));
+                    }
+                    At::Missing | At::Chosen { .. } => {}
+                }
+            }
+        }
+        let mut seen = HashSet::default();
+        while let Some(c) = givers.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
+            if let Some(pi) = self.component_type(c).prop_index("hide") {
+                let hide = self.slot(c, pi);
+                // A constant one is read from what is written.
+                if !matches!(self.g.defs[hide.index()], Def::Const(_)) {
+                    self.g.view_reads.push(hide);
+                }
+            }
+            givers.extend(self.children(c));
+            if let Comp::Elem(t, e) = c {
+                givers.extend(self.extends.get(&(t, e)).copied());
+            }
         }
     }
 

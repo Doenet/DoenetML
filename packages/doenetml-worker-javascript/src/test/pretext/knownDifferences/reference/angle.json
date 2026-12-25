@@ -7,24 +7,8 @@
         "first": "<image>",
         "cause": "PreFigure converter (oracle reference/angle.mdx:152): xml: <arc> missing"
     },
-    "reference/angle.mdx#61093767a0": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/angle.mdx:287): xml: <arc> missing"
-    },
     "reference/angle.mdx#6c869e4aed": {
         "first": "<image>",
         "cause": "PreFigure numbers differ only in rounding (below 10 significant digits)"
-    },
-    "reference/angle.mdx#a4b6745a9e": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/angle.mdx:266): xml: <arc> missing"
-    },
-    "reference/angle.mdx#a64b88501f": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/angle.mdx:81): xml: <arc> missing"
-    },
-    "reference/angle.mdx#ccfdd50a50": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/angle.mdx:170): xml: <arc> missing"
     }
 }

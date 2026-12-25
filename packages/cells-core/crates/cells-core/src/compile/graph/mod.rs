@@ -197,7 +197,7 @@ pub(crate) struct TemplateOp {
 impl TemplateOp {
     /// Whether a request on its value writes its leaves.
     pub(crate) fn writes_through(&self) -> bool {
-        self.post.writes_through(self.blank || self.lone)
+        self.post.writes_through(self.blank, self.lone)
     }
 }
 
@@ -1419,6 +1419,7 @@ impl<'c> Stamp<'c> {
         }
         self.aggregates();
         self.holds();
+        self.view_reads_givers();
     }
 
     /// The sources of the stand-ins of every choice: a conditional
@@ -1664,6 +1665,10 @@ impl<'c> Stamp<'c> {
                         )
                     {
                         self.blank_source(*id, *post, t, None)
+                    } else if !self.is_symbolic(Comp::Elem(t, e))
+                        && let Some(form) = self.referent_form(*id, t)
+                    {
+                        Def::Alias(form)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }

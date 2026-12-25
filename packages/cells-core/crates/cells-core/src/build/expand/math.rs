@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::compile::ir::expr::{Bracketed, LeafShape, splice_lists};
+use crate::components::values::math::{MAX_FORMS, WrittenForm, written_form};
 
 /// Expand, math: a math's source per instance, numeric (lowered to operators
 /// over slots) or symbolic (an `Instantiate` over its leaves).
@@ -265,9 +266,12 @@ impl<'c> Builder<'c> {
                 }
                 let cells = slots
                     .into_iter()
-                    .map(|s| match self.math_target(s) {
-                        Some(m) => bound(m, true),
-                        None => bound(s, false),
+                    .map(|s| {
+                        let math = self.math_target(s);
+                        match math.or_else(|| self.lowered_form(s, scope)) {
+                            Some(m) => bound(m, true),
+                            None => bound(s, false),
+                        }
                     })
                     .collect();
                 Ok(match shape.tree(cells) {
@@ -453,10 +457,80 @@ impl<'c> Builder<'c> {
             let parsed = self.op_slot(OpSpec::Sym(parse), &[slot], scope);
             return Ok((parsed, true));
         }
-        Ok(match self.math_target(slot) {
+        if let Some(m) = self.math_target(slot) {
+            return Ok((m, true));
+        }
+        Ok(match self.lowered_form(slot, scope) {
             Some(m) => (m, true),
             None => (slot, false),
         })
+    }
+
+    /// A lowered math whose `expr` or `value` is `slot`, as math that
+    /// reads it holds it (math.content): its text as written beside its
+    /// value, `$n^2` as `2^2`. None where it has no text but its number.
+    /// As the template graph finds it.
+    pub(in crate::build) fn lowered_form(
+        &mut self,
+        slot: SlotId,
+        scope: ScopeId,
+    ) -> Option<SlotId> {
+        let (comp, value, written, expr) = self.lowered_ports(slot, MAX_FORMS)?;
+        let [value, written, expr] = [value, written, expr].map(|pi| self.slot(comp, pi));
+        Some(self.op_slot(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
+            &[value, written, expr],
+            scope,
+        ))
+    }
+
+    /// The `written` of `<math>$q</math>`, one reference: that of the
+    /// lowered math it names, if it has one.
+    pub(in crate::build) fn referent_form(
+        &mut self,
+        expr: ExprId,
+        scope: ScopeId,
+    ) -> Option<SlotId> {
+        let &crate::compile::ir::expr::Expr::Cell(p) = self.compiled.plans.arena.get(expr) else {
+            return None;
+        };
+        if self.compiled.plans.leaf_shapes.contains_key(&p) {
+            return None;
+        }
+        let slot = self.one_ref(p, scope).ok()?;
+        self.lowered_form(slot, scope)
+    }
+
+    /// The component `slot` is the expression or value of, with its
+    /// `value`, `written` and `expr` ports, when it has a text as written.
+    fn lowered_ports(
+        &mut self,
+        slot: SlotId,
+        depth: u32,
+    ) -> Option<(CompIdx, usize, usize, usize)> {
+        let comp = self.slot_comp[slot.index()];
+        if comp == CompIdx::NONE || depth == 0 {
+            return None;
+        }
+        let ty = self.components.component_type[comp.index()];
+        let pi = self.slots().port_of(comp, slot);
+        let [value, written, expr] = crate::components::values::math::form_ports(ty)?;
+        let i = self.comp_instance[comp.index()];
+        if ![value, written, expr].contains(&pi) || i.is_none() || self.is_symbolic(comp) {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+        let form = written_form(ty, self.compiled.plans, &plan.props);
+        let has = match form {
+            WrittenForm::Own => true,
+            WrittenForm::None => false,
+            WrittenForm::Of(p) => {
+                let of = self.one_ref(p, inst.scope).ok()?;
+                self.lowered_ports(of, depth - 1).is_some()
+            }
+        };
+        has.then_some((comp, value, written, expr))
     }
 
     /// The value of coordinate `expr`, math with references, read as math:

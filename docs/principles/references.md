@@ -740,13 +740,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <math>, for another reason: `l` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($l)</math>"'
 ```
 
 ```yaml case
@@ -763,13 +756,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <point>, for another reason: a list of no default prop can't give xs"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point xs=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -3867,15 +3853,6 @@ expectedFailures:
         reason: "the numbers are NaN, not blanks"
         fails:
             - "after the load: n shows"
-    cells:
-        ref: "#4513"
-        reason: "a line a conditional or a group stands in as is an error in a number, not a blank with a warning"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: no warning at "$cc"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case

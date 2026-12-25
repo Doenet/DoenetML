@@ -9,6 +9,8 @@
 use super::Planning;
 use crate::compile::*;
 
+mod counted;
+
 /// How many references deep a comparison follows a math that holds one
 /// reference to find whether it is written `unordered` (ADR 0104).
 const UNORDERED_DEPTH: usize = 8;
@@ -768,6 +770,7 @@ impl<'a> Planning<'a> {
             unordered,
             unordered_by_value,
             kinds,
+            counting: false,
         };
         let port = p.or(self, wiring)?;
         if p.pos != toks.len() {
@@ -884,6 +887,7 @@ impl<'a> Planning<'a> {
             unordered: Vec::new(),
             unordered_by_value: Vec::new(),
             kinds,
+            counting: false,
         };
         let port = p.or(self, wiring)?;
         if p.pos != toks.len() {
@@ -927,6 +931,7 @@ impl<'a> Planning<'a> {
                     unordered,
                     unordered_by_value,
                     kinds,
+                    counting: false,
                 };
                 let port = p.or(self, wiring)?;
                 if p.pos != toks.len() {
@@ -1372,6 +1377,9 @@ struct CondParser<'t> {
     /// What each reference reads, where the templates tell
     /// (`Planning::ref_kinds`): a boolean, or a value that is not one.
     kinds: Vec<RefKind>,
+    /// Whether each boolean in an operand counts as 1 or 0 (`counted`): in
+    /// a `<number convertBoolean>`.
+    counting: bool,
 }
 
 /// What a reference in a condition reads, and where it is written.
@@ -1428,6 +1436,20 @@ impl<'t> CondParser<'t> {
             [Token::Cell(p)] => self
                 .kind_of(*p)
                 .filter(|k| k.kind == ValueKind::Boolean)
+                .map(|k| k.node),
+            _ => None,
+        }
+    }
+
+    /// The reference `a` is, where it is one to a number and `b` is the
+    /// word `true` or `false`.
+    fn number_and_word(&self, a: &Operand, b: &Operand) -> Option<NodeId> {
+        let word = matches!(&self.toks[b.span.clone()], [Token::Ident(w)]
+            if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"));
+        match &self.toks[a.span.clone()] {
+            [Token::Cell(p)] if word => self
+                .kind_of(*p)
+                .filter(|k| k.kind == ValueKind::Number)
                 .map(|k| k.node),
             _ => None,
         }
@@ -1652,9 +1674,19 @@ impl<'t> CondParser<'t> {
     fn cmp(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
         if let Some(Token::LParen) = self.peek(0) {
             let close = self.matching(self.pos)?;
-            if self.toks[self.pos + 1..close]
-                .iter()
-                .any(is_condition_token)
+            // Where booleans count, `($n > 1) + 1` is an operand.
+            let alone = !self.counting
+                || match self.toks.get(close + 1) {
+                    Some(Token::Op(c)) => matches!(c, '&' | '|'),
+                    Some(Token::Ident(w)) => ["and", "or", "xor"]
+                        .iter()
+                        .any(|k| w.eq_ignore_ascii_case(k)),
+                    next => next.is_none_or(Token::closes),
+                };
+            if alone
+                && self.toks[self.pos + 1..close]
+                    .iter()
+                    .any(is_condition_token)
             {
                 self.pos += 1;
                 let inner = self.or(cp, wiring)?;
@@ -1665,14 +1697,14 @@ impl<'t> CondParser<'t> {
                 return Ok(inner);
             }
         }
-        let a = self.operand(cp)?;
+        let a = self.operand(cp, wiring)?;
         // `a ∈ b`, `a ⊂ b` and their negations, compared in the engine as
         // sets (ANSWERS-1.6), a blank operand false and its negation true.
         if let Some(Token::Ident(w)) = self.peek(0)
             && let Some((rel, negated)) = set_relation(w)
         {
             self.pos += 1;
-            let b = self.operand(cp)?;
+            let b = self.operand(cp, wiring)?;
             for o in [&a, &b] {
                 if let Some((m, _)) = self.text_in(o) {
                     return Err(self.text_refused(m));
@@ -1726,13 +1758,22 @@ impl<'t> CondParser<'t> {
                 ("isinteger", OpSpec::IsInteger),
             ] {
                 if let Some(span) = self.call_of(&a, name) {
-                    let inner = Operand {
-                        numeric: self.numeric_of(cp, span.clone())?,
-                        span,
+                    let numeric = if self.counts(&span) {
+                        Some(self.counted(cp, wiring, span.clone())?)
+                    } else {
+                        self.numeric_of(cp, span.clone())?
                     };
+                    let inner = Operand { numeric, span };
                     let v = self.number(cp, wiring, &inner);
                     return Ok(wiring.hidden(Source::computed(op, vec![v])));
                 }
+            }
+            // A sum of what counts is a number.
+            if self.counts(&a.span) && !self.is_telling_call(&a.span) {
+                return Err(self.err(format!(
+                    "`{}` is a number, not true or false",
+                    render_tokens(&self.toks[a.span.clone()])
+                )));
             }
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
@@ -1770,7 +1811,7 @@ impl<'t> CondParser<'t> {
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
         self.pos += width;
-        let b = self.operand(cp)?;
+        let b = self.operand(cp, wiring)?;
         let mut held = self.relate(cp, wiring, a, rel, b.clone())?;
         // A chain, `-1 < $a <= 4`, holds when each link does, every middle
         // operand read by the links on both sides of it (CORE-REQUESTS
@@ -1779,7 +1820,7 @@ impl<'t> CondParser<'t> {
         let mut chained = false;
         while let Some((rel, width)) = self.relation() {
             self.pos += width;
-            let b = self.operand(cp)?;
+            let b = self.operand(cp, wiring)?;
             let next = self.relate(cp, wiring, a, rel, b.clone())?;
             if !chained {
                 held = wiring.hidden(Source::computed(OpSpec::Truthy, vec![held]));
@@ -1816,18 +1857,29 @@ impl<'t> CondParser<'t> {
         rel: &'static str,
         b: Operand,
     ) -> Result<Port> {
-        // A boolean compared with a number, `$b = 1`, is a type mix (VALUES-1.4).
-        if let Some(mix) = self.booleans_mixed(cp, &[&a, &b]) {
+        // A boolean compared with a number, `$b = 1`, is a type mix
+        // (VALUES-1.4), unless it counts as one.
+        if !self.counting
+            && let Some(mix) = self.booleans_mixed(cp, &[&a, &b])
+        {
             return Ok(two_valued(wiring, mix));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
+            _ if self.counting => None,
+            // A number compared with `true` or `false` (#3539).
+            (None, None) => self
+                .number_and_word(&a, &b)
+                .or_else(|| self.number_and_word(&b, &a)),
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
             (None, Some(m)) if self.not_boolean(&a).is_some() => Some(m),
             _ => None,
         };
         if let Some(m) = mix {
             let display = self.dast.macro_display(m);
-            let message = boolean_as_number(&display);
+            let message = match self.kinds.iter().find(|k| k.node == m) {
+                Some(k) if k.kind == ValueKind::Number => not_a_boolean(&display, k.kind),
+                _ => boolean_as_number(&display),
+            };
             return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
         }
         // A text compared alone is compared as a text, never as the number
@@ -1868,7 +1920,10 @@ impl<'t> CondParser<'t> {
         // which allows it (`boolean.allowed-error`, #3535).
         // As written (`symbolicEquality`), always: `2 + 3 = 5` is false,
         // and a reference is its math as written (#3471).
+        // What counts booleans is always a number.
         let in_engine = equality
+            && !self.counts(&a.span)
+            && !self.counts(&b.span)
             && (a.numeric.is_none()
                 || b.numeric.is_none()
                 || self.compare.allowed_error > 0.0
@@ -2000,7 +2055,7 @@ impl<'t> CondParser<'t> {
     }
 
     /// Math up to the next comparison or connective outside parentheses.
-    fn operand(&mut self, cp: &mut Planning) -> Result<Operand> {
+    fn operand(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Operand> {
         let start = self.pos;
         let mut depth = 0i32;
         while let Some(t) = self.peek(0) {
@@ -2013,7 +2068,17 @@ impl<'t> CondParser<'t> {
             }
             self.pos += 1;
         }
-        let numeric = self.numeric_of(cp, start..self.pos)?;
+        // A call that tells a boolean, alone, is `cmp`'s to read.
+        let alone = self.is_telling_call(&(start..self.pos))
+            && self.relation().is_none()
+            && !start
+                .checked_sub(1)
+                .is_some_and(|k| matches!(self.toks[k], Token::Eq | Token::Op('<' | '>')));
+        let numeric = if self.counts(&(start..self.pos)) && !alone {
+            Some(self.counted(cp, wiring, start..self.pos)?)
+        } else {
+            self.numeric_of(cp, start..self.pos)?
+        };
         Ok(Operand {
             span: start..self.pos,
             numeric,

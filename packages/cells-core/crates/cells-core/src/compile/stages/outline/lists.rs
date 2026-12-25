@@ -4,6 +4,8 @@
 //! its references name, else math (the type declares how:
 //! [`Settle::ListByEntry`]).
 
+use std::collections::BTreeMap;
+
 use super::Outlining;
 use crate::compile::*;
 use crate::components::values::list::Settled;
@@ -410,22 +412,28 @@ impl Outlining<'_> {
             text.push_str(d.str(c));
         }
         match list::hint(&text) {
-            Some(Hint::Words(w)) => self.ar.warn(
-                node,
-                "doenet-i0062",
-                &format!(
-                    "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
-                ),
-            ),
-            Some(Hint::Tuples(p)) if self.under_graph(t, e) => self.ar.warn(
-                node,
-                "doenet-i0063",
-                &format!(
-                    "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
-                ),
-            ),
-            _ => return,
-        };
+            Some(Hint::Words(w)) => {
+                self.ar.warn_with(
+                    node,
+                    "doenet-i0062",
+                    &format!(
+                        "`{w}` in a list of maths is a product of letters: for words, write `type=\"text\"`"
+                    ),
+                    BTreeMap::from([("piece", w.to_string())]),
+                );
+            }
+            Some(Hint::Tuples(p)) if self.under_graph(t, e) => {
+                self.ar.warn_with(
+                    node,
+                    "doenet-i0063",
+                    &format!(
+                        "a list of maths such as `{p}` draws nothing in a graph: for points, write `type=\"point\"`"
+                    ),
+                    BTreeMap::from([("piece", p.to_string())]),
+                );
+            }
+            _ => {}
+        }
     }
 
     /// The diagnostic that the brackets in `<list>` `e` of template `t`,
@@ -449,10 +457,12 @@ impl Outlining<'_> {
             "The brackets in the list of `<{}>` don't all match, so they are ignored: the commas or spaces inside them separate entries like any others. To keep one inside an entry, balance the brackets, or, in a list written between tags, write its entries as children.",
             d.str(node)
         );
+        let args = BTreeMap::from([("componentType", d.str(node).to_string())]);
         if ty.list_entry() == Some(crate::components::EntryKind::Text) {
-            self.ar.warn(node, "doenet-i0058", &message);
+            self.ar.warn_with(node, "doenet-i0058", &message, args);
         } else {
-            self.ar.warn_as_warning(node, "doenet-i0058", &message);
+            self.ar
+                .warn_as_warning_with(node, "doenet-i0058", &message, args);
         }
     }
 
@@ -745,6 +755,11 @@ impl Outlining<'_> {
                         *empties += 1;
                         continue;
                     }
+                    // An item in error is a blank in the list, of no type
+                    // (DIAGNOSTICS-2.5).
+                    if kid.component_type.plays(Role::Refused) {
+                        continue;
+                    }
                     // An input written as an item is the value it stands
                     // for, which the list reads as an error at the input
                     // (REFERENCES-1.11): not a component kept whole.
@@ -774,7 +789,10 @@ impl Outlining<'_> {
         let children: Vec<Child> = el
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Elem(k) if list_groups.contains(k)))
+            .filter(|c| {
+                !matches!(c, Child::Elem(k)
+                    if list_groups.contains(k) || self.repeats_written_collections(t, *k))
+            })
             .cloned()
             .collect();
         let mut empties = 0;
@@ -870,7 +888,7 @@ impl Outlining<'_> {
         // collection's values (#4176, CORE-REQUESTS row 175).
         let collection = !text_beside
             && written.is_none()
-            && el.children.iter().any(|c| {
+            && children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
             });
@@ -1074,7 +1092,7 @@ impl Outlining<'_> {
     }
 
     /// A repeat written in list `e` of template `t` whose iterations each
-    /// hold a repeat or a collect would make the list's items lists: an
+    /// hold a repeat, a collect or a list would make the list's items lists: an
     /// error at the repeat, boxed (LISTS-2.11), as a reference to one is.
     /// So is one whose iterations each hold a component and text beside it,
     /// in a list of values: several items, of which the text would be left
@@ -1088,17 +1106,13 @@ impl Outlining<'_> {
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
                 continue;
             };
-            let nested = self
-                .outlined(template)
-                .elems
-                .iter()
-                .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
             let held = &self.outlined(template).children;
             let mixed = values
                 && held.iter().any(|c| matches!(c, Child::Elem(_)))
                 && held.iter().any(
                     |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
                 );
+            let nested = self.repeats_collections(t, k);
             if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
                 self.boxes.box_in_place(
@@ -1116,6 +1130,49 @@ impl Outlining<'_> {
                 );
             }
         }
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold a repeat, a collect or a list, written or named.
+    fn repeats_collections(&mut self, t: TemplateId, k: ElemId) -> bool {
+        if self.repeats_written_collections(t, k) {
+            return true;
+        }
+        let Body::Repeat { template } = self.outlined(t).elems[k.index()].body else {
+            return false;
+        };
+        match self.only_child(template) {
+            Some(Child::Macro(id)) => self.child_names_a_collection(template, ROOT_SCOPE, id),
+            _ => false,
+        }
+    }
+
+    /// Whether element `k` of template `t` is a repeat whose iterations
+    /// each hold a repeat, a collect or a list written in it.
+    fn repeats_written_collections(&self, t: TemplateId, k: ElemId) -> bool {
+        let row = &self.outlined(t).elems[k.index()];
+        // A matrix input is a repeat of its rows' boxes, and has an error
+        // of its own (REFERENCES-1.11).
+        let &Body::Repeat { template } = &row.body else {
+            return false;
+        };
+        if row.component_type.is_input() {
+            return false;
+        }
+        let elems = &self.outlined(template).elems;
+        (elems.iter()).any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }))
+            || matches!(self.only_child(template), Some(Child::Elem(x))
+                if self.is_a_collection(&elems[x.index()]))
+    }
+
+    /// The one child of template `t`, spaces aside.
+    fn only_child(&self, t: TemplateId) -> Option<Child> {
+        let mut held = self.outlined(t).children.iter().filter(|c| match c {
+            Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+            _ => true,
+        });
+        let one = held.next()?;
+        held.next().is_none().then(|| one.clone())
     }
 
     /// Whether element `e` of template `t` is a `<list>` with no `type`,
@@ -1136,6 +1193,35 @@ impl Outlining<'_> {
         })?;
         let node = tpl.elems[p.index()].node;
         (node != NodeId::NONE && self.dast.str(node) == "list").then_some(p)
+    }
+
+    /// Whether `$ref` child `id` of template `t`, in `scope`, names whole a
+    /// repeat, a collect or a list.
+    fn child_names_a_collection(&mut self, t: TemplateId, scope: ElemId, id: RefChildId) -> bool {
+        let m = self.outlined(t).ref_children[id.index()].node;
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|&p| {
+                let q = &self.ar.refs[p.index()];
+                q.prop.is_none() && q.entries.is_empty()
+            });
+        let named = p
+            .and_then(|p| self.rd().static_target(&self.ar, t, p))
+            .is_some_and(|(rt, x)| self.is_a_collection(&self.outlined(rt).elems[x.index()]));
+        self.ar.truncate_refs(n);
+        named
+    }
+
+    /// Whether `el` is a repeat, a collect or a list, settled or not.
+    fn is_a_collection(&self, el: &Elem) -> bool {
+        use crate::compile::stages::plan::is_value_list;
+        matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+            || is_value_list(el.component_type, false)
+            || is_value_list(el.component_type, true)
+            || el.component_type.tag() == "list"
+            || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
     }
 
     /// The `<group>` children of list `e` of template `t` that are lists
@@ -1173,24 +1259,7 @@ impl Outlining<'_> {
                         .count()
                         > 1
                 }
-                [Child::Macro(id)] => {
-                    let m = self.outlined(t).ref_children[id.index()].node;
-                    let rd = Reader::new(self.dast, &self.settled);
-                    rd.plan_ref_naming(&mut self.ar, t, scope, m)
-                        .ok()
-                        .filter(|&p| {
-                            let q = &self.ar.refs[p.index()];
-                            q.prop.is_none() && q.entries.is_empty()
-                        })
-                        .and_then(|p| self.rd().static_target(&self.ar, t, p))
-                        .is_some_and(|(rt, x)| {
-                            let el = &self.outlined(rt).elems[x.index()];
-                            matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
-                                || el.component_type.list_entry().is_some()
-                                || el.component_type.tag() == "list"
-                                || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
-                        })
-                }
+                [Child::Macro(id)] => self.child_names_a_collection(t, scope, id),
                 // A copy of a repeat or a collect, rebuilt where it is
                 // written (`$r`, COPIES-1.10).
                 [Child::Elem(k)] => matches!(
