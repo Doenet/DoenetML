@@ -320,6 +320,46 @@ pub(crate) fn tally_key(
     }
 }
 
+/// What makes two texts match
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TextMatch {
+    /// Equal as the current core compares an answer's texts
+    /// ([`answer_text`]); a missing input reads as the empty text.
+    Answer,
+    /// Equal as a condition compares texts: trimmed, each run of spaces one
+    /// space (VALUES-2.10, `boolean.compare-text`).
+    Whole,
+    /// The first occurs in the second, both read as for `Whole`: a
+    /// condition's membership in a text (`boolean.compare-text`).
+    Within,
+}
+
+/// Whether a condition's texts `a` and `b` match, as `matching` says.
+pub(crate) fn condition_match(
+    a: &str,
+    b: &str,
+    case_insensitive: bool,
+    matching: TextMatch,
+) -> bool {
+    if a == b {
+        return true;
+    }
+    let read = |s: &str| {
+        let words: Vec<&str> = s.split_whitespace().collect();
+        let text = words.join(" ");
+        match case_insensitive {
+            true => text.to_lowercase(),
+            false => text,
+        }
+    };
+    let (a, b) = (read(a), read(b));
+    match matching {
+        TextMatch::Within => b.contains(&a),
+        _ => a == b,
+    }
+}
+
 /// `text` as an answer compares it
 /// ([`SymKind::TextEquals`](super::SymKind::TextEquals)), as the current
 /// core's `trim().replace(/\s+/, " ")`: trimmed, and its first run of
@@ -634,8 +674,7 @@ pub type TypedOwner = (ScopeId, TemplateSlot);
 /// when its text does, as the recompute's change test and the symbolic
 /// memos need. A typed text is not in the interned index, so two equal
 /// texts may have different ids: text is compared by its content
-/// ([`SymKind::TextEquals`](super::SymKind::TextEquals), `exact` in a
-/// condition), never by id. A copy of a typed text into another essential
+/// ([`SymKind::TextEquals`](super::SymKind::TextEquals)), never by id. A copy of a typed text into another essential
 /// cell is interned (`Document::settle_typed`): only its owner holds its
 /// id.
 #[derive(Debug, Clone, Default)]

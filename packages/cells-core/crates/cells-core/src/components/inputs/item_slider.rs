@@ -406,7 +406,7 @@ pub(crate) mod text {
                     let same = wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
-                            exact: true,
+                            matching: crate::program::TextMatch::Whole,
                             blanks: true,
                         }),
                         vec![pre, item],

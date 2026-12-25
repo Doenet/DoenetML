@@ -230,13 +230,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "n=\"\""'
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with a box, and the module's default, not the earlier copy's value"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "n=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$c\" n=\"\"/>"'
 ```
 
 ```yaml case
@@ -344,25 +337,6 @@ steps:
       expect:
           shows: "(0, 0) -3 [2] [graph]"
           renders: { "r[1].p2.vertex2": { coords: [5, -3] }, "r[2].p2.vertex2": { coords: [9, -3] } }
-expectedFailures:
-    cells:
-        ref: "#3801"
-        reason: "a module copy in an iteration refuses its declared attribute, as one naming itself (an error e0055), so its vertex isn't the one given and a drag of it writes nothing back"
-        fails:
-            - "after the load: renders r[1].p2.vertex2: coords"
-            - 'after the load: unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 1 (typeMath): renders r[1].p2.vertex2: coords"
-            - "after step 1 (typeMath): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 1 (typeMath): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 2 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 2 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 3 (drag): shows"
-            - "after step 3 (drag): renders r[1].p2.vertex2: coords"
-            - "after step 3 (drag): renders r[2].p2.vertex2: it is not drawn"
-            - 'after step 3 (drag): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
-            - "after step 4 (reload): shows"
-            - "after step 4 (reload): renders r[1].p2.vertex2: coords"
-            - 'after step 4 (reload): unexpected error doenet-e0055 at "<module copy=\"$p\" vertex=\"($v2,$y)\" '
 ```
 
 ## Types
@@ -409,13 +383,6 @@ steps:
 name: a text written empty is the empty text
 doenetML: <setup><module name="m"><moduleAttributes><text name="t">d</text></moduleAttributes><p>[$t]</p></module></setup><module copy="$m" t=""/>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with a box, and the default kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" t=\"\"/>"'
 ```
 
 ```yaml case
@@ -432,12 +399,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "n=\"abc\""'
-    cells:
-        ref: "#4208"
-        reason: "the number is NaN, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "n=\"abc\""'
 ```
 
 ```yaml case
@@ -450,13 +411,6 @@ expect: { shows: "[3, 4, 5] {3, 4, 5} {4}" }
 name: a list written empty is the empty list
 doenetML: <setup><module name="m"><moduleAttributes><list type="number" name="vals">1 2</list></moduleAttributes><p>[$vals]</p></module></setup><module copy="$m" vals=""/>
 expect: { shows: "[]" }
-expectedFailures:
-    cells:
-        ref: "#4206"
-        reason: "an empty list is refused, with an error at the module, and the default is kept"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" vals=\"\"/>"'
 ```
 
 ```yaml case

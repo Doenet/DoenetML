@@ -268,15 +268,6 @@ doenetML: |
     <p>c<selectFromSequence name="t" from="1" to="1" withReplacement numToSelect="2.5"/>d $t.numItems</p>
     <p>e<selectFromSequence name="u" from="1" to="1" withReplacement numToSelect="2.4"/>f $u.numItems</p>
 expect: { shows: "ab 0 c1, 1, 1d 3 e1, 1f 2" }
-expectedFailures:
-    cells:
-        ref: "#3921"
-        reason: "a numToSelect below 0 or not whole is refused: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.5\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numToSelect=\"2.4\""'
 ```
 
 ## Leaving combinations out

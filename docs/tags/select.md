@@ -48,15 +48,6 @@ variants: [1, 2]
 doenetML: |
     <p>|<select numToSelect="0"><option><math>x</math></option></select>|<select numToSelect="-1"><option><math>x</math></option></select>|</p>
 expect: { shows: "|||" }
-expectedFailures:
-    cells:
-        ref: "#3921"
-        reason: "a numToSelect below 0 is refused: cells-bad-attribute-value, an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 1): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
-            - 'after the load (variant 2): unexpected error cells-bad-attribute-value at "numToSelect=\"-1\""'
 ```
 
 ```yaml case
