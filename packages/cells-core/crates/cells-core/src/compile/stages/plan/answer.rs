@@ -2333,6 +2333,17 @@ impl<'a> Planning<'a> {
                 .parsed
                 .record_ref(t, ci)
                 .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        // A place submitted names the choice shown there then, which one
+        // that comes and goes would change (#4447).
+        if ci_node != NodeId::NONE
+            && d.children(ci_node)
+                .iter()
+                .any(|&k| d.choice_cases(k).is_some())
+        {
+            return Err(Error::Unsupported(
+                "a <conditionalContent> among the choices of an <answer>'s <choiceInput>".into(),
+            ));
+        }
         let multiple = self
             .parsed
             .record_ref(t, ci)

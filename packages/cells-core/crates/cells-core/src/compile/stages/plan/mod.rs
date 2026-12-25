@@ -1409,6 +1409,7 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
+                self.extended_on_blank(t, e, p)?;
                 self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
@@ -1457,6 +1458,7 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
+                self.extended_on_blank(t, e, p)?;
                 self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
