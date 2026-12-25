@@ -354,3 +354,30 @@ fn a_function_is_evaluated_in_a_repeat_as_outside_it() {
         assert_eq!(texts, [shows; 3], "{f}");
     }
 }
+
+/// An evaluation of a function a select, a conditional or a group of one
+/// stands for (CHOICES-1.8): that one, by its own variables and domain, as
+/// the choice changes; a blank while no case is shown.
+#[test]
+fn an_evaluation_of_a_function_a_choice_makes() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><select name="s"><option><function name="f" variables="t" domain="(0,2)">t^2</function></option></select>
+<conditionalContent name="c"><case condition="$b"><function name="f" variables="t">t^2</function></case><else><function name="f">x^3</function></else></conditionalContent>
+<conditionalContent name="one" condition="$b"><function name="h">x^2</function></conditionalContent>
+<group name="g"><function>x^2</function></group>
+<p name="ps">$$s(1), $$s(y), $$s.f(1)</p><p name="pc">$$c(3), $$c.f(3), $$c(y)</p>
+<p name="po"><math>$$one(3)</math> $$one.h(3)</p><p name="pg">$$g(3)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("ps").unwrap()),
+        "1, y², 1"
+    );
+    let shown = |doc: &Document, name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shown(&doc, "pg"), "9");
+    assert_eq!(shown(&doc, "pc"), "27, 27, y³");
+    assert_eq!(shown(&doc, "po"), "\u{ff3f} \u{ff3f}");
+    common::set(&mut doc, "b", "value", 1.0);
+    assert_eq!(shown(&doc, "pc"), "9, 9, y²");
+    assert_eq!(shown(&doc, "po"), "9 9");
+}

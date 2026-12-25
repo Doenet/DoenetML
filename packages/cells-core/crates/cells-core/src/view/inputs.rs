@@ -538,7 +538,7 @@ pub(crate) fn input_credit(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     // is colored once it was just submitted (#3877).
     if let Some(at) = checking_container(r, a)
         && !doc
-            .attr_text(at, "colorAnswersSeparately")
+            .attr_through(at, "colorAnswersSeparately")
             .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "" | "true"))
     {
         let for_check_work = r.num(at, "creditAchievedForCheckWork");
@@ -1017,9 +1017,24 @@ fn name_as_label(doc: &Document, c: CompIdx) -> String {
     crate::program::text_ops::name_as_label(&name)
 }
 
+/// What names input `c` for a screen reader: its own short description,
+/// or its answer's, else that of the input it extends (REFERENCES-1.5).
+fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let own = own_short_description(r, c);
+    let doc = r.doc;
+    match doc.components.referent(c) {
+        Some(referent)
+            if own.is_empty() && doc.component_type(referent) == doc.component_type(c) =>
+        {
+            input_short_description(r, referent)
+        }
+        _ => own,
+    }
+}
+
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
-fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
+fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
     // (#2927), else its attribute.

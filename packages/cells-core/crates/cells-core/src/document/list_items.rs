@@ -106,7 +106,7 @@ impl Document {
             return None;
         }
         let boxed = self
-            .attr_text(c, "boxed")
+            .attr_through(c, "boxed")
             .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"));
         let collapsible = self
             .component_type(c)

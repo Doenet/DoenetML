@@ -2583,12 +2583,6 @@ expectedFailures:
         reason: "the vectors are blanks"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4570"
-        reason: "the point and the vector given `x` and `y` are blanks, and the other vector has a warning too"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 
 ---
