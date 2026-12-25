@@ -562,12 +562,6 @@ steps:
       name: mi
       value: "1"
       expect: { shows: "true 1 [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#3506"
-        reason: "the number takes 5, and the boolean stays false"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
