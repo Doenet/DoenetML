@@ -3302,6 +3302,47 @@ fn an_index_reading_its_own_value_is_a_cycle_beside_the_reference_s_error() {
     }
 }
 
+/// A `<text>` reads a reference to a conditional as the text of the case
+/// shown, alone or among other content, and follows it: the empty text
+/// while no case is (CHOICES-1.3).
+#[test]
+fn a_text_reads_a_conditional_named_as_the_case_shown() {
+    for (cases, off, on) in [
+        (
+            r#"<case condition="$b">yes $n</case><else>no</else>"#,
+            "no|is no.",
+            "yes 3|is yes 3.",
+        ),
+        (r#"<case condition="$b">yes</case>"#, "|is .", "yes|is yes."),
+        (
+            r#"<case condition="$b"><text>yes</text></case><else><text>no</text></else>"#,
+            "no|is no.",
+            "yes|is yes.",
+        ),
+        (
+            r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
+            "4|is 4.",
+            "3|is 3.",
+        ),
+    ] {
+        for (within, name) in [("", "$cc"), ("section", "$s.cc")] {
+            let (open, close) = match within {
+                "" => (String::new(), String::new()),
+                tag => (format!(r#"<{tag} name="s">"#), format!("</{tag}>")),
+            };
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><number name="n">3</number>{open}<conditionalContent name="cc">{cases}</conditionalContent>{close}<p name="p"><text>{name}</text>|<text>is {name}.</text></p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), Vec::<String>::new(), "{cases}");
+            assert_eq!(text(&doc, "p"), off, "{name} {cases}");
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), on, "{name} {cases}");
+            assert_eq!(reference::check(&doc), None);
+        }
+    }
+}
+
 /// A list extending or copying a conditional whole has as many items as the
 /// case shown, whatever each case's list holds; a copy keeps those it had.
 #[test]

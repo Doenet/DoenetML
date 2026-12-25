@@ -213,6 +213,10 @@ pub(crate) fn text_of_children(
                     .content_joined(children, wiring, text_of)?
                     .ok_or_else(mixed)?
                     .into(),
+                // A conditional: the text of the case shown.
+                None if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) => {
+                    shown.into()
+                }
                 // A group of other content: the blank, with
                 // `doenet-w0203`, as any other component with no value.
                 None => valueless_any(ctx, p)
@@ -358,6 +362,10 @@ pub(crate) fn shown_text_of(
 pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if let Some(source) = collect_text(ctx, wiring, p) {
         return source;
+    }
+    // A conditional: the value or the text of the case shown.
+    if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) {
+        return shown;
     }
     if ctx.names_components_in_order(p)
         && let Some(blank) = valueless_any(ctx, p)
