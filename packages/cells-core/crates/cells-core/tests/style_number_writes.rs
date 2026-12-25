@@ -77,6 +77,22 @@ fn an_extend_shares_its_sources_style_and_a_copy_has_its_own() {
     assert_eq!(after(copy, "d", &["c", "d"]), [3.0, 2.0]);
 }
 
+/// Its style is no part of where it is: `fixLocation` holds the one and not
+/// the other, and `fixed` both (INHERITANCE-1.1, 1.2).
+#[test]
+fn an_object_held_in_place_changes_style() {
+    for style in ["", "styleNumber=\"3\"", "styleNumber=\"$n\""] {
+        let graph = |held: &str| {
+            format!(
+                "<number name=\"n\">3</number><graph><circle name=\"c\" {style} {held}/></graph>"
+            )
+        };
+        assert_eq!(after(&graph("fixLocation"), "c", &["c"]), [2.0]);
+        let kept = if style.is_empty() { 1.0 } else { 3.0 };
+        assert_eq!(after(&graph("fixed"), "c", &["c"]), [kept]);
+    }
+}
+
 /// An extend takes no style its source gets from where it sits
 /// (INHERITANCE-1.5), so a write there doesn't reach it.
 #[test]

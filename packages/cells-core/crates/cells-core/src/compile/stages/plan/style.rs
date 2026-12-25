@@ -59,6 +59,7 @@ impl<'a> Planning<'a> {
         if !is_absent(planned) {
             return Ok(());
         }
+        let before = plan.props.len();
         let source = if !component_type.style_is_trailing() {
             // A type that declares its own is read through it.
             let own = component_type
@@ -75,7 +76,16 @@ impl<'a> Planning<'a> {
             };
             self.found_source(t, e, component_type, found)
         };
-        self.tables[t.index()].plans[e.index()].props[pi] = source;
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props[pi] = source;
+        // What spares the style number (a `fixLocation`, INHERITANCE-1.2)
+        // spares the ports it is made of.
+        let made = before as u16..plan.props.len() as u16;
+        for by in &mut plan.hold.0 {
+            if by.spares.contains(&(pi as u16)) {
+                by.spares.extend(made.clone());
+            }
+        }
         Ok(())
     }
 
