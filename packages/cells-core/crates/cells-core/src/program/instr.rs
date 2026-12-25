@@ -1846,7 +1846,14 @@ impl SymKind {
     /// This kind told what its inputs hold (`types`, in order), when it
     /// reads text ([`SymKind::reads_text`]) or is a tuple of numbers and
     /// math cells ([`SymKind::reads_kinds`]); else itself.
-    pub fn typed(mut self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
+    pub fn typed(self, types: impl Iterator<Item = crate::program::ValueType>) -> SymKind {
+        self.with_kinds(crate::program::texts::kinds_of(types))
+    }
+
+    /// [`Self::typed`], told `told`: a kinds mask, or for an operator of
+    /// more inputs than one holds, where the engine keeps theirs
+    /// ([`Engine::keep_kinds`](crate::sym::Engine::keep_kinds)).
+    pub(crate) fn with_kinds(mut self, told: u128) -> SymKind {
         if let SymKind::Join { kinds, .. }
         | SymKind::Order { kinds, .. }
         | SymKind::Tally { kinds, .. }
@@ -1862,7 +1869,7 @@ impl SymKind {
         | SymKind::OdeSolution { kinds, .. }
         | SymKind::OdeLatex { kinds, .. } = &mut self
         {
-            *kinds = crate::program::texts::kinds_of(types);
+            *kinds = told;
         }
         self
     }

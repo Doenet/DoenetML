@@ -103,9 +103,6 @@ describe("the cells core's coded diagnostics", () => {
  * the placeholders and where a case reaches it (below the test, so that
  * its line, which the screening record names, stays put). */
 const KNOWN_GAPS: Record<string, string> = {
-    "doenet-e0002": "sends no hasSuggestion (principles/answers.md)",
-    "doenet-e0004":
-        "sends no attribute, componentType, hasSuggestion (principles/diagnostics.md)",
     "doenet-e0055": "sends no name (principles/names.md)",
     "doenet-e0056": "sends no sourceIsList (principles/references.md)",
     "doenet-e0057":
@@ -156,10 +153,10 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no componentType, source, value, valueCheck (principles/references.md)",
     "doenet-i0054": "sends no componentType, source (principles/answers.md)",
     "doenet-i0055": "sends no componentType, source (principles/choices.md)",
-    "doenet-i0064": "sends no hasReference (principles/lists.md)",
+    "doenet-i0064":
+        "sends no hasReference where an empty list is an interval's endpoint, as in `($l, 7)`: the entry says the brackets hold nothing, which is not so there; in brackets alone it sends them (principles/lists.md)",
     "doenet-w0008":
         "sends no first, firstCount, firstNames, remove, second, secondCount (tags/vector.md)",
-    "doenet-w0104": "sends no hasSuggestion (principles/actions.md)",
     "doenet-w0107":
         "sends no children, componentType, rowOfTabular (principles/answers.md)",
     "doenet-w0182":
