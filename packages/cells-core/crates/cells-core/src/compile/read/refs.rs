@@ -2414,6 +2414,17 @@ impl<'a> SourceReader<'a> {
         if ar.naming_nothing.contains(&m) {
             return Ok(ar.push_ref(RefPlan::nothing(m)));
         }
+        // What a copy's referent in another template writes: planned there,
+        // and read through the paths.
+        if let Some(at) = ar.written_at.remove(&m) {
+            let planned = self.plan_ref_naming(ar, at.t, at.scope, m);
+            ar.written_at.insert(m, at.clone());
+            let mut p = planned?;
+            for &path in at.paths.iter().rev() {
+                p = self.rebase_ref_through(ar, path, p);
+            }
+            return Ok(p);
+        }
         let key = (t, scope, m);
         let hit = ar
             .walks
