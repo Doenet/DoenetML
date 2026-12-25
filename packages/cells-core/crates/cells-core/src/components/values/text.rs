@@ -364,13 +364,8 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
         return source;
     }
     // A conditional: the value or the text of the case shown.
-    if ctx.names_a_conditional(p) {
-        if let Some(q) = ctx.stand_in(p) {
-            return text_of(ctx, wiring, q);
-        }
-        if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) {
-            return shown;
-        }
+    if let Some(shown) = ctx.conditional_shown(p, wiring, &text_of) {
+        return shown;
     }
     if ctx.names_components_in_order(p)
         && let Some(blank) = valueless_any(ctx, p)

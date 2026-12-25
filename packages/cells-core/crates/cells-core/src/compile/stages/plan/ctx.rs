@@ -1265,13 +1265,8 @@ impl<'a> PlanCtx<'_, 'a> {
         ))
     }
 
-    /// Whether reference `p` names whole, by a path of names alone, a
-    /// `<conditionalContent>`.
-    pub(crate) fn names_a_conditional(&self, p: RefId) -> bool {
-        self.conditional_named(p).is_some()
-    }
-
-    /// [`Self::names_a_conditional`]: its choice.
+    /// The choice of the `<conditionalContent>` reference `p` names whole,
+    /// by a path of names alone.
     fn conditional_named(&self, p: RefId) -> Option<ChoiceId> {
         let whole = &self.p.ar.refs[p.index()];
         let &Step::Elem(x) = whole.steps.last()? else {
@@ -1301,6 +1296,10 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Option<Source> {
         let cid = self.conditional_named(p)?;
+        // Cases of one component each: the value of the one shown.
+        if let Some(q) = self.stand_in(p) {
+            return Some(show(self, wiring, q));
+        }
         let whole = self.p.ar.refs[p.index()].clone();
         self.choice_shown(&whole, cid, wiring, show, false)
             .ok()

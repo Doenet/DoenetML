@@ -786,15 +786,18 @@ fn a_branch_s_extend_of_a_longer_list_follows_the_case_shown() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// Lists of points, which have no live length to follow, are refused where
-/// read whole.
+/// Lists of points of different lengths follow the case shown too.
 #[test]
-fn lists_of_points_of_different_lengths_in_the_branches_are_refused() {
-    let doc = load(
+fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case_shown() {
+    let mut doc = load(
         r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="point" name="x">(1,2)</list></case><else><list type="point" name="x">(1,2) (3,4)</list></else></conditionalContent><p name="p">$cc.x</p>"#,
     )
     .unwrap();
-    assert_eq!(told(&doc), ["cells-unsupported"]);
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(1, 2)");
+    assert_eq!(reference::check(&doc), None);
 }
 
 /// Of collections named in the branches, a property one branch's lacks
