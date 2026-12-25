@@ -1,6 +1,0 @@
-{
-    "reference/regionBetweenCurves.mdx#f606664498": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/regionBetweenCurves.mdx:47): xml: <parametric-curve> missing; xml: <graph> extra"
-    }
-}

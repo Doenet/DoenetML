@@ -947,12 +947,6 @@ name: a line written as an equation, outside a graph, shows it as written
 doenetML: <line>y = 2x - 4</line>
 expect:
     shows: "y = 2 x - 4"
-expectedFailures:
-    cells:
-        ref: "#3808"
-        reason: "the equation is shown rearranged"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Drawing
