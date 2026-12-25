@@ -812,6 +812,17 @@ impl<'a> Planning<'a> {
                 };
                 self.error_past_fixed_end(t, p);
             }
+            // The one a tag is made from (`<number extend="$l[5]"/>`): the
+            // tag is made without it.
+            let row = self.rd.own_row(t, e);
+            if let Some(p) = row.extend
+                && !row.node.is_none()
+                && self.rd.dast.kind(row.node) == NodeKind::Element
+                && self.error_past_fixed_end(t, p)
+            {
+                let node = self.ar.refs[p.index()].node;
+                *self.ar.ref_mut(p) = RefPlan::nothing(node);
+            }
         }
         let mut r = self
             .plan_elem_body(t, e)
@@ -958,7 +969,7 @@ impl<'a> Planning<'a> {
         let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
         let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.capped = capped;
+        plan.set_capped(capped);
         plan.props = props;
         plan.list = list;
     }
@@ -1298,7 +1309,7 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
                 }));
@@ -1346,7 +1357,7 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
                 }));
