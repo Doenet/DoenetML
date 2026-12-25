@@ -8490,9 +8490,7 @@ impl<'a> SourceReader<'a> {
                     after_iface = true;
                 }
                 Step::Iter(ip) if ip.constant_value().is_some() => {
-                    let Some(x) = at.take() else {
-                        return None;
-                    };
+                    let x = at.take()?;
                     let Body::Repeat { template } = self.outlined(t).elems[x.index()].body else {
                         return None;
                     };
