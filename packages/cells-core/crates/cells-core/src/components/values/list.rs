@@ -321,6 +321,8 @@ pub(super) fn entry_ports(
 pub(crate) struct Settled {
     /// The typed list it is.
     pub ty: ComponentType,
+    /// What the items of a list of components are, where they tell it.
+    pub item: Option<ComponentType>,
     /// A `type` written in another letter case (`Text`), applied: the
     /// type it names, and the `type` as written.
     pub case_warning: Option<(String, String)>,
@@ -335,6 +337,7 @@ pub(crate) struct Settled {
 pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<Settled> {
     let mut out = Settled {
         ty: ComponentType::MathList,
+        item: None,
         case_warning: None,
         unknown_type: None,
     };
@@ -366,6 +369,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                     });
                 }
                 out.ty = ComponentType::ItemList;
+                out.item = items.first().copied();
                 return Ok(out);
             }
             // Any other tag of an object (LISTS-2.8): a list of those
@@ -391,6 +395,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                         });
                     }
                     out.ty = ComponentType::ItemList;
+                    out.item = Some(ty);
                     return Ok(out);
                 }
                 None => out.unknown_type = Some(w.to_string()),
@@ -428,6 +433,7 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     // Items of a type with no typed list (objects, content) make a list
     // of those components (LISTS-2.5).
     out.ty = of_entry(entry).unwrap_or(ComponentType::ItemList);
+    out.item = (out.ty == ComponentType::ItemList).then_some(entry);
     Ok(out)
 }
 

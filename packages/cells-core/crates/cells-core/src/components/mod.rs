@@ -3423,7 +3423,7 @@ mod tests {
         // `conditional_shown`: a text reads a conditional a reference names.
         // `ref_written_items`: an update of a list of points with a sum of a
         // reference, whose count is fixed (#4389).
-        const PLAN_CTX_METHODS: usize = 280;
+        const PLAN_CTX_METHODS: usize = 281;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

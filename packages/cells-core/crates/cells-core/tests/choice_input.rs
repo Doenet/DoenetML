@@ -569,6 +569,58 @@ fn a_repeat_over_written_values_gives_its_choices() {
     }
 }
 
+/// So does one over a list whose length is written, each choice reading its
+/// entry (#3694).
+#[test]
+fn a_repeat_over_a_list_of_written_length_gives_its_choices() {
+    let texts = |list: &str, choice: &str| {
+        let doc = load(&format!(
+            r#"<setup>{list}</setup><choiceInput name="c"><repeat for="$l" valueName="v" indexName="k"><choice credit="$k-1">{choice}</choice></repeat></choiceInput><p name="p">$c.choiceTexts</p>"#
+        ))
+        .unwrap();
+        common::text(&doc, "p")
+    };
+    for (list, choice, want) in [
+        (
+            r#"<list name="l" type="text">cat dog</list>"#,
+            "$v",
+            "cat, dog",
+        ),
+        (
+            r#"<list name="l" type="text">a cat, a dog</list>"#,
+            "$v",
+            "a cat, a dog",
+        ),
+        (
+            r#"<list name="l" type="math">x^2 y</list>"#,
+            "<m>$v+1</m>",
+            "x² + 1, y + 1",
+        ),
+        (
+            r#"<list name="l"><number>3</number> <number>4</number></list>"#,
+            "n$v",
+            "n3, n4",
+        ),
+        (
+            r#"<sequence name="l" from="2" to="6" step="2"/>"#,
+            "$k: $v",
+            "1: 2, 2: 4, 3: 6",
+        ),
+        (
+            r#"<selectFromSequence name="l" from="5" to="5"/>"#,
+            "$v",
+            "5",
+        ),
+        (
+            r#"<select name="l" type="text" numToSelect="2" withReplacement>cat</select>"#,
+            "$v",
+            "cat, cat",
+        ),
+    ] {
+        assert_eq!(texts(list, choice), want, "{list}");
+    }
+}
+
 /// A value stands for its name in an attribute too: the credit is each
 /// choice's own, and what is wrong with a choice is told once, where it is
 /// written.
@@ -593,6 +645,10 @@ fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
 fn a_repeat_that_cannot_be_written_out_is_refused() {
     for repeat in [
         r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<number name="n">2</number><sequence name="l" to="$n"/><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<select name="l"><option><math>x</math><math>y</math></option></select><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<repeat for="1 2" valueName="l"><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput></repeat>"#,
+        r#"<repeat for="1 2"><list name="l">3 4</list></repeat><choiceInput><repeat for="$l" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice><choice>k</choice></repeat></choiceInput>$r[1]"#,
         r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,

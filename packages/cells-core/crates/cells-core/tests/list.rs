@@ -1378,3 +1378,22 @@ fn an_index_into_an_item_past_the_entries_it_is_written_with_is_an_error() {
         );
     }
 }
+
+/// Nothing entered in a `<mathInput list>` is a list of no items, at the
+/// load as after an entry of nothing (mathInput.list, LISTS-2.9): it was
+/// one blank entry until something was entered.
+#[test]
+fn an_untouched_list_input_is_a_list_of_no_items() {
+    for attrs in ["", r#"prefill="""#] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" list {attrs}/><p name="p">$mi|$mi.numItems|$mi[1]|<sum>$mi</sum>|<count>$mi</count>|<list>1 $mi</list></p>"#
+        ))
+        .unwrap();
+        let none = "|0|＿|0|0|1";
+        assert_eq!(common::text(&doc, "p"), none, "{attrs}");
+        common::type_into(&mut doc, "mi", "3, 4");
+        assert_eq!(common::text(&doc, "p"), "3, 4|2|3|7|2|1, 3, 4", "{attrs}");
+        common::type_into(&mut doc, "mi", "");
+        assert_eq!(common::text(&doc, "p"), none, "{attrs}");
+    }
+}

@@ -2807,9 +2807,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// For a count of what the conditional `p` names or reads shows: a
-    /// reference to its `choice`, 0 while it shows nothing. None where it is
-    /// one whatever is shown, or no conditional.
-    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+    /// reference to its `choice`, 0 while it shows nothing, and how many
+    /// each case shows. None where it is one whatever is shown, or no
+    /// conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<(RefId, Vec<usize>)>> {
         self.p.count_shown(self.t, p)
     }
 
@@ -4049,6 +4050,30 @@ impl<'a> PlanCtx<'_, 'a> {
         max: f64,
     ) -> Result<Vec<ListEntry>> {
         self.p.list_entries(self.t, self.e, pieces, max)
+    }
+
+    /// What each list with no entries among an operator's children `pieces`
+    /// is a list of: it adds no operand, but takes part in the one type they
+    /// have (LISTS-1.8, #4396).
+    pub(crate) fn empty_list_kinds(&mut self, pieces: &[ListPiece]) -> Vec<ValueKind> {
+        use crate::components::EntryKind;
+        let mut kinds = Vec::new();
+        for piece in pieces {
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                && self.p.has_no_entries(self.t, p)
+                && let Ok(Some(ty)) = self.reference_type(p)
+            {
+                kinds.extend(match ty.list_entry() {
+                    Some(EntryKind::Point) => Some(ValueKind::Point),
+                    Some(EntryKind::Number) => Some(ValueKind::Number),
+                    Some(EntryKind::Math) => Some(ValueKind::Math),
+                    Some(EntryKind::Text) => Some(ValueKind::Text),
+                    Some(EntryKind::Boolean) => Some(ValueKind::Boolean),
+                    Some(EntryKind::Any) | None => None,
+                });
+            }
+        }
+        kinds
     }
 
     /// The math the point or vector reference `p` names is, where that is
@@ -6999,15 +7024,24 @@ impl<'a> PlanCtx<'_, 'a> {
         Source::sym_expr(id, crate::program::Post::Fraction)
     }
 
-    /// The element's children written back as DoenetML, as the current
-    /// core's `doenetML` dependency gives them (a `<codeEditor>`'s, ADR
-    /// 0118): blank lines at either end left out, the indentation every
+    /// The DoenetML of the element's children, as the current core's
+    /// `doenetML` dependency gives it (a `<codeEditor>`'s, ADR 0118): as
+    /// written, invalid markup and comments included, trimmed as a
+    /// `<displayDoenetML>`'s is; or, where the source isn't at hand,
+    /// written back: blank lines at either end left out, the indentation every
     /// line shares removed, ending in a newline; "" when there are none.
     pub(crate) fn children_source(&self) -> String {
         let dast = self.p.rd.dast;
         let node = self.elem().node;
         if node == NodeId::NONE {
             return String::new();
+        }
+        if dast.content_source(node).is_some() {
+            let mut text = self.p.rd.children_doenetml(node);
+            if !text.is_empty() {
+                text.push('\n');
+            }
+            return text;
         }
         let text = dast.source(dast.children(node));
         let lines: Vec<&str> = text.lines().map(str::trim_end).collect();
@@ -7531,17 +7565,10 @@ impl PlanCtx<'_, '_> {
             };
             row = self.p.rd.referent_row(self.t, o);
         }
-        let own = d.children(row.node);
-        let nodes = if own.is_empty() {
-            self.referents
-                .iter()
-                .map(|b| d.children(b.node))
-                .find(|c| !c.is_empty())
-                .unwrap_or(own)
-        } else {
-            own
-        };
-        self.p.rd.children_doenetml(nodes)
+        let written = std::iter::once(row.node)
+            .chain(self.referents.iter().map(|b| b.node))
+            .find(|&n| !d.children(n).is_empty());
+        self.p.rd.children_doenetml(written.unwrap_or(row.node))
     }
 }
 
