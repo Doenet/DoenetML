@@ -1526,13 +1526,16 @@ impl Reader<'_> {
     /// An attribute's nodes read as a list's entries ([`ListPiece`]):
     /// split at the commas outside any bracket pair when there is one, else
     /// at the spaces (LISTS-1.6), a piece that is one reference alone a reference, one of text alone text, and one
-    /// mixing them math text (`exclude="$a $b-$a 7"` is three).
+    /// mixing them math text (`exclude="$a $b-$a 7"` is three). A function
+    /// macro's arguments (`by_commas`) are split at commas alone:
+    /// `$$f($n + 1)` has one.
     fn parse_attr_entries(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
+        by_commas: bool,
     ) -> Result<Vec<ListPiece>> {
         let d = self.dast;
         let mut pieces = Vec::new();
@@ -1544,7 +1547,7 @@ impl Reader<'_> {
             ')' | ']' | '}' => -1,
             _ => 0,
         };
-        let commas = {
+        let commas = by_commas || {
             let mut depth = 0i32;
             (nodes.iter())
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
@@ -2122,7 +2125,14 @@ impl Reader<'_> {
                 AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
             }
             AttrKind::Entries => {
-                AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
+                let commas = d.kind(node) == NodeKind::Element && d.is_from_function_macro(node);
+                AttrValue::Entries(self.parse_attr_entries(
+                    ar,
+                    t,
+                    scope,
+                    d.attr_children(a),
+                    commas,
+                )?)
             }
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).

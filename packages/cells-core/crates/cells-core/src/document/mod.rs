@@ -177,6 +177,9 @@ pub struct Loaded {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names (answer.for-answer), by node.
+    pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
@@ -354,6 +357,7 @@ impl Loaded {
             literal_attrs: Arc::default(),
             given_settings: compiled.plans.given_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
+            for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
