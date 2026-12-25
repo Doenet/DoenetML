@@ -98,8 +98,9 @@ component! {
         // iterate values, `x_0` the initial point's `x` and `x_k` vertex
         // `2 k - 1`'s `y`: each the missing value past its length.
         sequences: [correctVertices, iterateValues],
-        // As many iterate values as `numIterateValues` says.
-        sequence_live: [iterateValues: numIterateValues],
+        // As many iterate values as `numIterateValues` says, and a flag
+        // for each vertex graded.
+        sequence_live: [correctVertices: numGradedVertices, iterateValues: numIterateValues],
     }
     alternate_names {
         numVertices: numPoints,
@@ -239,6 +240,11 @@ const MEASURES_UNSUPPORTED: &str = "cells-cobweb-measures";
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     // Its cap: a literal `numPoints`'s, else the most it holds.
+    // Whether its count is a cell, not a number written.
+    let live_count = !matches!(
+        &attrs.numPoints,
+        None | Some(Source::Leaf(Leaf::Given(..) | Leaf::Const(_)))
+    );
     let cap = match &attrs.numPoints {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
@@ -383,7 +389,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             std::array::from_fn(|j| Wire::given(GivenId::ParamAt(param::INITIAL, j as u32), 0.0))
         }
     });
-    let mut correct: Vec<Wire> = Vec::with_capacity(cap);
+    // Whether each vertex after the first is correct, 0 past a live count;
+    // and each one's gate, for the flags shown.
+    let mut correct: Vec<Port> = Vec::with_capacity(cap);
+    let mut gates: Vec<Option<Port>> = Vec::with_capacity(cap);
     for (k, &[x, y]) in items.iter().enumerate().skip(1) {
         let [px, py] = items[k - 1];
         // Where vertex `k` belongs: under the one before on the graph, or
@@ -409,14 +418,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         // Whether vertex `k` is shown, and so graded.
         let shown = Source::op(OpSpec::Lt, vec![Arg::Const(k as f64), Arg::Own(live)]);
+        // Past a live count a vertex is the missing value, its place kept
+        // for when the count shows it again: 1 where shown, else missing.
+        let gate = live_count.then(|| {
+            let shown = wiring.hidden(shown.clone());
+            wiring.hidden(Source::computed_k(OpSpec::ChoiceIndex, shown, 1.0))
+        });
+        gates.push(gate);
         if lock {
             // Always where it belongs; a drag is dropped, where the current
             // core's writes the original vertex, which then shows nowhere.
-            points.push([
-                Wire::computed(OpSpec::Shown, vec![ax]),
-                Wire::computed(OpSpec::Shown, vec![ay]),
-            ]);
-            correct.push(shown.into());
+            points.push([ax, ay].map(|a| {
+                let a = match gate {
+                    Some(gate) => wiring.hidden(Source::computed(OpSpec::Mul, vec![a, gate])),
+                    None => a,
+                };
+                Wire::computed(OpSpec::Shown, vec![a])
+            }));
+            correct.push(wiring.hidden(shown));
         } else {
             // Where the student placed it, from where a new vertex starts;
             // attracted when within the threshold of where it belongs.
@@ -426,20 +445,29 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     Arg::Own(start[j]),
                 ))
             });
-            let Ok([vx, vy]) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
-                x,
-                VecOp::Attract,
-                vec![original[0], original[1], ax, ay, threshold],
-                &[],
-            )) else {
-                unreachable!("an attraction is a point")
-            };
-            points.push([vx, vy]);
+            let attraction = vec![original[0], original[1], ax, ay, threshold];
+            points.push(match gate {
+                Some(gate) => {
+                    let placed = wiring.hidden_vector(VecOp::Attract, attraction);
+                    [placed[0], placed[1]].map(|v| Wire::computed(OpSpec::Mul, vec![v, gate]))
+                }
+                None => {
+                    let Ok(point) = <[Wire; 2]>::try_from(ElemWiring::vector_from(
+                        x,
+                        VecOp::Attract,
+                        attraction,
+                        &[],
+                    )) else {
+                        unreachable!("an attraction is a point")
+                    };
+                    point
+                }
+            });
             // Correct when attracted, so where it belongs, and shown.
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
             let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
             let shown = wiring.hidden(shown);
-            correct.push(Wire::from(Source::vector(
+            correct.push(wiring.hidden(Source::vector(
                 VecOp::Reduce {
                     op: Reduction::Product,
                     n: 3,
@@ -451,12 +479,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_list(points);
     let v0 = items[0];
 
-    // Whether vertex `k + 1` is correct, entry `k`; 0 past the graded.
-    correct.push(Wire::constant(0.0));
-    wiring.set_sequence("correctVertices", correct);
-    let correct_ports = wiring.sequence_ports("correctVertices");
+    // Whether vertex `k + 1` is correct, entry `k`; missing past the
+    // graded.
+    let mut flags: Vec<Wire> = correct
+        .iter()
+        .zip(&gates)
+        .map(|(&c, gate)| match *gate {
+            Some(gate) => Wire::computed(OpSpec::Mul, vec![c, gate]),
+            None => Wire::own(c),
+        })
+        .collect();
+    flags.push(Wire::absent());
+    wiring.set_sequence("correctVertices", flags);
     let mut count: Option<Port> = None;
-    for chunk in correct_ports[..cap - 1].chunks(crate::limits::MAX_VEC_IN) {
+    for chunk in correct.chunks(crate::limits::MAX_VEC_IN) {
         let sum = wiring.hidden(Source::vector(
             VecOp::Reduce {
                 op: Reduction::Sum,

@@ -153,7 +153,7 @@ spec! {
         doenet r#"<clampFunction name="c" variable="t" domain="[0,3]" upperValue="2">t^2</clampFunction>
                   <wrapFunctionPeriodic name="w" variables="s" upperValue="2">3s</wrapFunctionPeriodic>
                   <text name="o">$$c(1) $$c(2) $$c(5) $c.variables $c.domain $$w(1) $w.variables</text>"#;
-        expect { "o.value" = "1 2 NaN t [0, 3] 1 s" }
+        expect { "o.value" = "1 2 ＿ t [0, 3] 1 s" }
     }
 
     // A function in it has its own variable and domain: neither is
@@ -166,6 +166,20 @@ spec! {
                   <text name="o">$$c(1) $$c(2) $c.domain $d.variables</text>"#;
         diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute",
                     "cells-unsupported-attribute"]
-        expect { "o.value" = "1 NaN [0, 1] s" }
+        expect { "o.value" = "1 ＿ [0, 1] s" }
+    }
+
+    case "one input, one output and symbolic are taken, and any other is refused" {
+        doenet r#"<clampFunction name="a" upperValue="5" numInputs="1" numOutputs="1" symbolic>2x</clampFunction>
+                  <clampFunction name="b" upperValue="5" numInputs="2" numOutputs="2" symbolic="false">2x</clampFunction>
+                  <number name="n">$$a(2)</number>"#;
+        expect { "n.value" = 4.0 }
+        diagnostics["cells-unsupported", "cells-unsupported", "cells-unsupported"]
+    }
+
+    case "one describes its style as a function does" {
+        doenet r#"<clampFunction name="a" lineStyle="dashed">2x</clampFunction>
+                  <text name="t">$a.styleDescriptionWithNoun</text>"#;
+        expect { "t.value" = "thick dashed blue function" }
     }
 }

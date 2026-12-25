@@ -103,8 +103,7 @@ impl SourceReader<'_> {
                 };
                 // A path written in content another document gave sees
                 // that document's names (NAMES-1.6), as a reference does.
-                let doc =
-                    crate::compile::ir::names::elem_doc(self.dast, &self.outlined(t).elems, scope);
+                let doc = crate::compile::ir::names::elem_doc(self.dast, self.outlined(t), scope);
                 match self.lookup_id(t, scope, id, doc) {
                     Err(()) => return NotUnique,
                     Ok(None) => return NotFound,

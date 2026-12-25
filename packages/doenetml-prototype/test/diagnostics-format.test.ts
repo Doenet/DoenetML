@@ -32,11 +32,12 @@ function formatterFor(locale: string, resources: Record<string, string> = {}) {
     );
 }
 
-/** As the cells worker sends a reference that names nothing. */
+/** As the cells worker sends a reference that names nothing: with no
+ * other spelling to suggest (733fbe08b). */
 const reference: DiagnosticRecord = {
     type: "error",
     code: "doenet-w0104",
-    args: { reference: "$nope" },
+    args: { reference: "$nope", hasSuggestion: "false" },
     message: "unknown reference '$nope'",
     position: {
         start: { line: 1, column: 4, offset: 3 },
@@ -89,6 +90,28 @@ describe("the editor's diagnostics", () => {
         expect(line.message).toBe("unknown reference '$nope'");
     });
 
+    it("shows the worker's English for a code on CORE_MESSAGE_ONLY_CODES", () => {
+        // doenet-w0203 is on @doenet/i18n's list (#4800). A Spanish entry
+        // for it, filled, is used only once the code is off the list.
+        const w0203: DiagnosticRecord = {
+            type: "warning",
+            code: "doenet-w0203",
+            args: { source: "b" },
+            message: "the worker's English",
+        };
+        const format = formatterFor("es", {
+            es: "boolean-number-mix = mezcla { $source }",
+        });
+        expect(lines([w0203], format)[0].message).toBe("the worker's English");
+        const [off] = lines([w0203], format, {
+            ...DIAGNOSTIC_POLICY,
+            messageOnly: new Set(),
+            // The fake entry reads only `source`; the English one more.
+            missing: () => [],
+        });
+        expect(stripBidiIsolates(off.message)).toBe("mezcla b");
+    });
+
     it("keeps the worker's English for a code the catalogs do not know", () => {
         const [line] = lines([uncoded], formatterFor("es", ES));
         expect(line).toEqual({
@@ -104,6 +127,19 @@ describe("the editor's diagnostics", () => {
             formatterFor("es", ES),
         );
         expect(line.message).toBe("unknown reference '$nope'");
+    });
+
+    it("shows the worker's English where the worker didn't send a selector its entry reads", () => {
+        // Without `hasSuggestion`, the entry's selector falls to its
+        // default branch, which may say what the core didn't find.
+        const [line] = lines(
+            [{ ...reference, args: { reference: "$nope" } }],
+            formatterFor("es", ES),
+        );
+        expect(line.message).toBe("unknown reference '$nope'");
+        // With it, the Spanish entry.
+        const [sent] = lines([reference], formatterFor("es", ES));
+        expect(sent.message).not.toBe("unknown reference '$nope'");
     });
 
     it("shows the worker's English without a formatter", () => {

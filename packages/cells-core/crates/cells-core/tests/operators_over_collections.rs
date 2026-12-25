@@ -76,11 +76,31 @@ fn statistics_of_a_collection_are_of_its_items() {
 fn what_reads_a_fixed_count_refuses_a_collection() {
     for body in [
         r#"<binCounts bins="0 1 2">$r</binCounts>"#,
-        r#"<chart type="bar">$r</chart>"#,
-        r#"<chart type="box"><series>$r</series></chart>"#,
+        r#"<binCounts bins="0 1 2">3 $r</binCounts>"#,
     ] {
         let doc = doc_of(REPEAT, body);
         assert_eq!(errors(&doc).len(), 1, "{body}: {:?}", errors(&doc));
+    }
+}
+
+/// A chart's and a series' values are a capped list (ADR 0129).
+#[test]
+fn a_chart_follows_the_count_of_its_values() {
+    for body in [
+        r#"<chart name="c" type="bar">$r</chart>$c.values|$c.numValues|$c.categories"#,
+        r#"<chart name="c" type="bar"><series>$r</series></chart>$c.values|$c.numValues|$c.categories"#,
+    ] {
+        let mut doc = doc_of(REPEAT, body);
+        assert!(errors(&doc).is_empty(), "{body}: {:?}", errors(&doc));
+        assert!(shown(&doc).ends_with("1, 2|2|1, 2"), "{}", shown(&doc));
+        type_into(&mut doc, "n", "4");
+        assert!(
+            shown(&doc).ends_with("1, 2, 3, 4|4|1, 2, 3, 4"),
+            "{}",
+            shown(&doc)
+        );
+        type_into(&mut doc, "n", "0");
+        assert!(shown(&doc).ends_with("|0|"), "{}", shown(&doc));
     }
 }
 
@@ -144,14 +164,13 @@ fn an_untyped_list_types_what_a_collection_in_it_makes() {
     );
 }
 
-/// What reads only the first 32 items of a collection is an error where the
-/// DoenetML fixes more, and no part of them where a reader's count makes
-/// more.
+/// What reads only the first 32 items of a collection whose count is
+/// computed is an error where the DoenetML fixes more.
 #[test]
 fn more_items_than_a_reader_takes_is_an_error() {
     let of = |length: &str, body: &str| {
         load(&format!(
-            r#"<mathInput name="n" prefill="40"/><setup><group name="g"><repeatForSequence name="r" length="{length}" valueName="v"><number>$v</number><text>t$v</text></repeatForSequence></group><repeatForSequence name="s" length="{length}" valueName="v"><number>$v</number></repeatForSequence><collect name="ct" componentType="text" from="$g"/></setup><p name="q">{body}</p>"#
+            r#"<setup><group name="g"><repeatForSequence name="r" length="{length}" valueName="v"><number>$v</number><text>t$v</text></repeatForSequence></group><number name="k">{length}</number><repeatForSequence name="s" length="$k" valueName="v"><number>$v</number></repeatForSequence><collect name="ct" componentType="text" from="$g"/></setup><p name="q">{body}</p>"#
         ))
         .unwrap()
     };
@@ -167,7 +186,89 @@ fn more_items_than_a_reader_takes_is_an_error() {
         assert!(found[0].contains("40 items"), "{body}: {found:?}");
         assert!(errors(&of("32", body)).is_empty(), "{body}");
     }
-    assert_eq!(shown(&of("$n", "<text>$ct</text>")), "\u{ff3f}");
+}
+
+/// A repeat whose count the DoenetML writes gives a list or an operator
+/// each of its items, however many an operator reads (#3847).
+#[test]
+fn a_written_count_is_read_whole() {
+    let of = |n: usize, body: &str| {
+        load(&format!(
+            r#"<setup><repeatForSequence name="r" length="{n}" valueName="v"><number name="i">{n}+1-$v</number></repeatForSequence></setup><p name="q">{body}</p>"#
+        ))
+        .unwrap()
+    };
+    let joined = |values: Vec<usize>| {
+        let texts: Vec<String> = values.iter().map(usize::to_string).collect();
+        texts.join(", ")
+    };
+    for n in [0, 1, 32, 33, 64, 65, 200, 254] {
+        let doc = of(n, "<sort>$r</sort>");
+        assert!(errors(&doc).is_empty(), "{n}: {:?}", errors(&doc));
+        assert_eq!(shown(&doc), joined((1..=n).collect()), "{n}");
+        let doc = of(n, r#"<list type="number">$r</list>"#);
+        assert_eq!(shown(&doc), joined((1..=n).rev().collect()), "{n}");
+        let doc = of(n, "<cumulativeMin>$r</cumulativeMin>");
+        assert_eq!(shown(&doc), joined((1..=n).rev().collect()), "{n}");
+        let doc = of(n, r#"<sort name="s">$r</sort> $s.numItems"#);
+        assert!(shown(&doc).ends_with(&format!(" {n}")), "{n}");
+    }
+    assert_eq!(errors(&of(255, "<sort>$r</sort>")).len(), 1);
+}
+
+/// An entry read past such a repeat, by a list it stands in (NAMES-2.6).
+#[test]
+fn an_entry_past_a_repeat_of_a_written_count_is_no_cycle() {
+    for repeat in [
+        r#"<repeat for="7 8" valueName="v"><math>$v</math></repeat>"#,
+        r#"<repeat for="$k" valueName="v"><math>$v</math></repeat>"#,
+        r#"<repeatForSequence from="7" to="8" valueName="v"><math>$v</math></repeatForSequence>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><list name="k">7 8</list></setup><p name="q"><list name="l">1 {repeat} <math simplify>$l[3]+10</math></list></p>"#
+        ))
+        .unwrap();
+        assert_eq!(shown(&doc), "1, 7, 8, 18", "{repeat}");
+    }
+}
+
+/// A change to an entry of a long sort lands on the operand it shows.
+#[test]
+fn an_entry_past_the_64th_takes_a_change() {
+    let written: Vec<String> = (1..=100).rev().map(|k: u32| k.to_string()).collect();
+    let mut doc = load(&format!(
+        r#"<setup><list name="l" type="number">{}</list><sort name="s">$l</sort></setup><mathInput name="m" bindValueTo="$s[90]"/><p name="q">$l[11] $s[90] $s[100]</p>"#,
+        written.join(" ")
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "90 90 100");
+    common::set(&mut doc, "m", "value", 89.5);
+    assert_eq!(shown(&doc), "89.5 89.5 100");
+}
+
+/// A change that would take a collection past what an element reads of it
+/// is refused where it is made, and the document stays as it was: never a
+/// blank.
+#[test]
+fn a_change_past_what_a_reader_takes_is_refused() {
+    for body in [
+        "<sort>$r</sort>",
+        "<cumulativeSum>$r</cumulativeSum>",
+        r#"<list type="number">$r</list>"#,
+    ] {
+        let mut doc = doc_of(REPEAT, body);
+        let before = shown(&doc);
+        let tick = common::set(&mut doc, "n", "value", 40.0);
+        let failure = tick
+            .rebuild_failure
+            .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
+        assert_eq!(failure.code, "cells-too-large", "{body}");
+        assert!(failure.message.contains("40 items"), "{}", failure.message);
+        assert_eq!(shown(&doc), before, "{body}");
+        let tick = common::set(&mut doc, "n", "value", 32.0);
+        assert!(tick.rebuild_failure.is_none(), "{body}");
+        assert_ne!(shown(&doc), before, "{body}");
+    }
 }
 
 #[test]
@@ -177,4 +278,135 @@ fn a_repeat_of_a_component_and_text_is_an_error_in_a_typed_list() {
     )
     .unwrap();
     assert_eq!(errors(&doc).len(), 1, "{:?}", errors(&doc));
+}
+
+/// The text of a repeat or a sequence whose count is computed is its items'
+/// joined, as a collect's is, a hidden one left out (LISTS-1.5).
+#[test]
+fn the_text_of_a_live_repeat_is_its_items() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><sequence name="a" type="letters" from="a" length="$n"/><repeatForSequence name="r" length="$n" valueName="v"><number>$v^2</number></repeatForSequence><repeatForSequence name="t" length="$n" valueName="v"><text>t$v</text></repeatForSequence><repeatForSequence name="b" length="$n" valueName="v"><boolean>$v = 1</boolean></repeatForSequence><repeatForSequence name="m" length="$n" valueName="v"><math>$v x</math></repeatForSequence><repeatForSequence name="h" length="$n" valueName="v"><text hide="$v = 2">h$v</text></repeatForSequence></setup><p name="q"><text>$s</text>|<text>$a</text>|<text>$r</text>|<text>$t</text>|<text>$b</text>|<text>$m</text>|<text>$h</text>|<text>is $s!</text></p>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(
+        shown(&doc),
+        "1, 2|a, b|1, 4|t1, t2|true, false|1 x, 2 x|h1|is 1, 2!"
+    );
+    type_into(&mut doc, "n", "3");
+    assert_eq!(
+        shown(&doc),
+        "1, 2, 3|a, b, c|1, 4, 9|t1, t2, t3|true, false, false|1 x, 2 x, 3 x|h1, h3|is 1, 2, 3!"
+    );
+    type_into(&mut doc, "n", "0");
+    println!("{}", shown(&doc));
+    let tick = common::set(&mut doc, "n", "value", 40.0);
+    assert_eq!(tick.rebuild_failure.unwrap().code, "cells-too-large");
+    type_into(&mut doc, "n", "2");
+    assert!(
+        shown(&doc).starts_with("1, 2|a, b|1, 4|"),
+        "{}",
+        shown(&doc)
+    );
+}
+
+/// Of a written count, each of them, up to what a join reads.
+#[test]
+fn the_text_of_a_repeat_of_a_written_count_is_every_item() {
+    for n in [0, 1, 32, 33, 63] {
+        for r in [
+            format!(
+                r#"<repeatForSequence name="r" length="{n}" valueName="v"><number>$v</number></repeatForSequence>"#
+            ),
+            format!(r#"<sequence name="r" length="{n}"/>"#),
+        ] {
+            let doc = load(&format!(
+                r#"<setup>{r}</setup><p name="q"><text>$r</text></p>"#
+            ))
+            .unwrap();
+            assert!(errors(&doc).is_empty(), "{r}: {:?}", errors(&doc));
+            let all: Vec<String> = (1..=n).map(|k: u32| k.to_string()).collect();
+            assert_eq!(shown(&doc), all.join(", "), "{r}");
+        }
+    }
+}
+
+/// A list of more entries than one kinds mask tells of shows each as what
+/// it holds, whatever it is beside: a text, a math or a number.
+#[test]
+fn a_long_list_of_texts_or_of_maths_shows_each_entry() {
+    let joined = |f: &dyn Fn(u32) -> String| (1..=200).map(f).collect::<Vec<_>>();
+    let texts = joined(&|k| format!("a{k}"));
+    let maths = joined(&|k| {
+        if k % 3 == 0 {
+            format!("{k}")
+        } else {
+            format!("x{k}")
+        }
+    });
+    for (ty, entries) in [("text", texts), ("math", maths)] {
+        let doc = load(&format!(
+            r#"<list type="{ty}" name="l">{}</list><p name="q"><text>$l</text>|$l[150]</p>"#,
+            entries.join(" ")
+        ))
+        .unwrap();
+        let of = |s: String| s.replace(['_', ' '], "");
+        assert_eq!(
+            of(shown(&doc)),
+            of(format!("{}|{}", entries.join(", "), entries[149])),
+            "{ty}"
+        );
+    }
+}
+
+/// A write to an entry past the 64th goes to what is written there.
+#[test]
+fn a_write_past_the_first_entries_of_a_long_list_is_sent_on() {
+    let entries: Vec<_> = (1..=100)
+        .map(|k| {
+            if k == 90 {
+                "$t".into()
+            } else {
+                format!("a{k}")
+            }
+        })
+        .collect();
+    let mut doc = load(&format!(
+        r#"<text name="t">first</text><list type="text" name="l">{}</list>
+        <updateValue name="u" target="$l[90]" newValue="second" type="text"/>
+        <p name="q">$l[90]|$l[91]|$t</p>"#,
+        entries.join(" ")
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "first|a91|first");
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(shown(&doc), "second|a91|second");
+}
+
+/// The running entries over a `<list>`'s entries, read each by its own
+/// place: an entry that is a number beside one that is an expression keeps
+/// its kind, and a long list's entries are each typed by the one they name,
+/// not by every entry (which took a list of 240 half a minute to load).
+#[test]
+fn a_running_sum_over_a_list_reads_each_entry_at_its_place() {
+    let text = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<list name="l">1 x 3</list><p name="p"><cumulativeSum>$l</cumulativeSum> | <differences>$l</differences> | $l[1] | $l[2] | $l[3]</p>"#
+        ),
+        "1, 1 + x, 1 + x + 3 | x - 1, 3 - x | 1 | x | 3"
+    );
+    let numbers: Vec<String> = (1..=100).map(|k| k.to_string()).collect();
+    let sums: Vec<String> = (1..=100).map(|k| (k * (k + 1) / 2).to_string()).collect();
+    assert_eq!(
+        text(&format!(
+            r#"<list name="l">{}</list><p name="p"><cumulativeSum>$l</cumulativeSum></p>"#,
+            numbers.join(" ")
+        )),
+        sums.join(", ")
+    );
 }

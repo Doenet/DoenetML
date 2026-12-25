@@ -1,8 +1,8 @@
-with selectMultiple, an entry written replaces the choice it held: cells 73 · essential 27 · constant 25 · instrs 19 · components 8
+with selectMultiple, an entry written replaces the choice it held: cells 70 · essential 27 · constant 25 · instrs 15 · components 8
 a text written to its value chooses the choice it names: cells 53 · essential 16 · constant 23 · instrs 14 · components 7
 none chosen at first; a request naming a choice lands: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 a sort and a shuffle among the choices order them: cells 66 · essential 13 · constant 38 · instrs 15 · components 12
-a request naming no choice chooses none: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
+a request naming no choice is refused: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 an infinite request is dropped: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
 an input bound to the index is held to the choices too: cells 45 · essential 12 · constant 23 · instrs 10 · components 8
 selectedIndex chooses at first, when it names a choice: cells 43 · essential 10 · constant 21 · instrs 12 · components 9
@@ -10,15 +10,15 @@ the choices are shown in document order: cells 34 · essential 6 · constant 21 
 shuffled, a choice is chosen where it is shown: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 a bare reference is the text of its choice: cells 32 · essential 5 · constant 19 · instrs 8 · components 8
 one chosen: the lists of what is chosen have one live entry: cells 33 · essential 6 · constant 20 · instrs 7 · components 6
-selectMultiple: each choice holds whether it is chosen: cells 41 · essential 11 · constant 20 · instrs 8 · components 6
-selectMultiple shuffled: the places chosen are as shown: cells 80 · essential 11 · constant 31 · instrs 36 · components 11
+selectMultiple: each choice holds whether it is chosen: cells 38 · essential 11 · constant 20 · instrs 4 · components 6
+selectMultiple shuffled: the places chosen are as shown: cells 59 · essential 11 · constant 31 · instrs 14 · components 11
 the selection action of an input that selects one: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 selectMultiple with a selectedIndex is refused: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 choices written inside an extend are an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 shuffleOrder on an extend is an error: cells 28 · essential 5 · constant 17 · instrs 6 · components 5
 an extend writing a label is no error: cells 30 · essential 5 · constant 19 · instrs 6 · components 6
 a choice is submitted once its answer submits it: cells 50 · essential 10 · constant 21 · instrs 18 · components 6
-a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 81 · essential 19 · constant 28 · instrs 31 · components 6
+a choice of an input selecting several is submitted as chosen at its answer's submission (#3755): cells 78 · essential 19 · constant 28 · instrs 27 · components 6
 choiceTexts entries compare as texts and the whole joins: cells 39 · essential 5 · constant 28 · instrs 6 · components 9
 choiceMaths entries are maths, a blank for a choice with none: cells 48 · essential 6 · constant 35 · instrs 7 · components 13
 a choice input of math choices is the math chosen, written by equality: cells 95 · essential 23 · constant 47 · instrs 25 · components 21

@@ -226,9 +226,9 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            // Math text too: a coordinate written as a symbol, `(2x, 2)`,
-            // holds what is written to it.
-            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Math(_)) => Wire {
+            // A coordinate written as a symbol too, `(2x, 2)`, which holds
+            // what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_)) => Wire {
                 source,
                 given: Some(id),
             },
@@ -288,6 +288,8 @@ pub(crate) struct ElemWiring {
     /// Which ports hold the count of a collection read up to a cap
     /// (`ElemPlan::capped`).
     capped: Vec<Port>,
+    /// Whether only the run knows the list's live length.
+    varies: bool,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -373,7 +375,16 @@ impl ElemWiring {
             given: HashMap::default(),
             draw_on: None,
             capped: Vec::new(),
+            varies: false,
         }
+    }
+
+    /// Wiring for an element of `component_type`, whose table's ports are
+    /// planned elsewhere, going on from the `hidden` ports it has so far.
+    pub(crate) fn continuing(component_type: ComponentType, hidden: Vec<Source>) -> Self {
+        let mut wiring = Self::of(component_type);
+        wiring.props.extend(hidden.into_iter().map(Some));
+        wiring
     }
 
     /// Wiring for an element of `component_type` whose list holds
@@ -562,9 +573,6 @@ impl ElemWiring {
         self.set_hides(hides);
     }
 
-    /// A capped list's live length `live` (ADR 0041 decision 2), which
-    /// its live prop aliases, each row hidden past it or with the list
-    /// (its `hide`).
     /// The element's own `hide`, where its type has one: what a capped
     /// list's rows hide with.
     pub(crate) fn own_hide(&self) -> Option<Port> {
@@ -582,6 +590,20 @@ impl ElemWiring {
         &self.capped
     }
 
+    /// Whether the live length of the list is one only the run knows
+    /// ([`length_varies`](Self::length_varies)).
+    pub(crate) fn varies(&self) -> bool {
+        self.varies
+    }
+
+    /// Says a collection whose count a value gives is among the entries.
+    pub(crate) fn length_varies(&mut self) {
+        self.varies = true;
+    }
+
+    /// A capped list's live length `live` (ADR 0041 decision 2), which
+    /// its live prop aliases, each row hidden past it or with the list
+    /// (its `hide`).
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
@@ -777,6 +799,11 @@ impl ElemWiring {
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }
+    /// The source planned for the public `port`, taken so another can be
+    /// planned over it.
+    pub(crate) fn take_prop(&mut self, port: Port) -> Option<Source> {
+        self.props[port.index()].take()
+    }
     /// The list's points, which fill the public ports after the table's
     /// props (`item`), with their given leaves.
     pub(crate) fn set_list(&mut self, points: Vec<[Wire; 2]>) {
@@ -845,16 +872,13 @@ impl ElemWiring {
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
     /// `<video>`'s `size`) follows the copy's own settings. A coordinate
-    /// written as a symbol (`(2x, 2)`, one of `coords`) is as a number is.
-    pub(in crate::compile) fn is_given(
-        &self,
-        port: Port,
-        id: GivenId,
-        coords: &crate::fx::HashSet<ExprId>,
-    ) -> bool {
+    /// written as a symbol (`(2x, 2)`) is as a number is.
+    pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
-            Some(Source::Flow(Flow::Math(x))) => coords.contains(&x),
-            Some(Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))) => true,
+            Some(
+                Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))
+                | Source::Flow(Flow::Symbol(_)),
+            ) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",

@@ -49,7 +49,7 @@ component! {
         domainMaxClosed: by_planner,
         // 1 when its function's graph is drawn flipped, `x = f(y)` (ADR
         // 0092): a literal, as written.
-        flipFunction: by_planner,
+        flipFunction: by_planner { rendered },
         // The variable it gives its children's functions: `x`, unless
         // `variable` names another (ADR 0092).
         variableForChild: by_planner,
@@ -154,7 +154,7 @@ component! {
     // spline, it is refused (ADR 0087).
     constrain_target { by_element: constrain_target }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,
@@ -164,6 +164,8 @@ component! {
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
+        // As its function's, unless written.
+        nearestPointAsCurve: LiteralFlag,
         // Read back as written (its echo); sampled as the curve's own
         // `samples` say.
         numDiscretizationPoints: Text,
@@ -208,12 +210,50 @@ pub(crate) mod control_vectors_tag {
         /// `<controlVectors>`.
         tags: ["controlVectors"],
         flags: [owned, owner_reads_hide],
+        // Where it is named, its attributes read back, as the current
+        // core's (`named_in_owner`, CORE-REQUESTS row 233).
+        props {
+            direction: by_planner { text },
+            pointNumber: by_planner,
+            numDimensions: computed(OpSpec::Copy, [(2.0)]),
+        }
         attributes {
             direction: ChoiceOrRef(&DIRECTIONS),
             pointNumber: Literal(0.0),
         }
         children: Math { vectors: [Vector] },
         owner: BezierControls,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its curve.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ControlVectors);
+        // `symmetric` unless it says, as its curve reads it.
+        let direction = match a.direction {
+            Some(OrRef::Ref(p)) => {
+                let text = crate::components::values::text::text_of(ctx, &mut wiring, p);
+                let text = wiring.hidden(text);
+                let code = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::DirectionCode),
+                    vec![text],
+                ));
+                Wire::computed(OpSpec::Sym(SymKind::DirectionWord), vec![code])
+            }
+            given => {
+                let word = match given {
+                    Some(OrRef::Literal(word)) => word,
+                    _ => "symmetric",
+                };
+                Wire::from(Source::Leaf(Leaf::GivenText(Some(ctx.intern(word)))))
+            }
+        };
+        wiring.set_planned(Planned {
+            direction,
+            pointNumber: Wire::constant(a.pointNumber.unwrap_or(super::super::NO_VALUE)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -441,10 +481,7 @@ fn given_controls(
             }
         }
         for v in &cv.vectors {
-            let nodes = crate::components::geometry::vector::Attrs::of(&v.record)
-                .children
-                .unwrap_or_default();
-            vs.push(ctx.tuple(&nodes)?);
+            vs.push(vector_element(ctx, &v.record)?);
         }
         let k = cv
             .pointNumber
@@ -485,6 +522,42 @@ fn given_controls(
         }
     }
     Ok(out)
+}
+
+/// A `<vector>` in a `<controlVectors>` as its two coordinates: its
+/// displacement, `xs`, or its content, `x` and `y` over them (CORE-REQUESTS
+/// row 233).
+fn vector_element(ctx: &mut PlanCtx<'_, '_>, record: &Record) -> Result<[Source; 2]> {
+    let v = crate::components::geometry::vector::Attrs::of(record);
+    if v.tail.is_some() || v.head.is_some() {
+        return Err(Error::Unsupported(
+            "a control vector given by its `tail` or `head`".into(),
+        ));
+    }
+    let given: Option<Vec<Source>> = if let Some(d) = v.displacement {
+        let d = d.point()?;
+        Some([d.coord(0), d.coord(1)].into_iter().chain(d.z()).collect())
+    } else if !v.xs.is_empty() {
+        Some(v.xs)
+    } else {
+        match v.children {
+            Some(nodes) if !nodes.is_empty() => Some(ctx.tuple(&nodes)?.into()),
+            _ => None,
+        }
+    };
+    let dims = given.as_ref().map_or(2, Vec::len);
+    if dims != 2 || v.z.is_some() {
+        return Err(Error::Unsupported(
+            "a control vector that is not (a, b)".into(),
+        ));
+    }
+    let mut given = given.into_iter().flatten();
+    // A coordinate not written is 0, as a `<vector>`'s.
+    let mut coord = |over: Option<Source>| {
+        let base = given.next();
+        over.or(base).unwrap_or_else(|| Source::given(0.0))
+    };
+    Ok([coord(v.x), coord(v.y)])
 }
 
 /// The vectors written in math text, `(3,1) (-1,5)`: each parenthesized
@@ -600,16 +673,10 @@ pub(crate) struct CurveWires {
     pub(crate) ends: Option<(Vec<Port>, bool)>,
 }
 
-/// The cells of a `<curve>`'s `extrapolateBackward` and
-/// `extrapolateForward`, when it writes either; none for another type.
-fn extrapolate_flags(
-    attrs: &Attrs,
-    component_type: ComponentType,
-    wiring: &mut ElemWiring,
-) -> Option<[Port; 2]> {
-    if component_type != ComponentType::Curve
-        || (attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none())
-    {
+/// The cells of a curve's `extrapolateBackward` and `extrapolateForward`,
+/// when it writes either.
+fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]> {
+    if attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none() {
         return None;
     }
     let flag = |wiring: &mut ElemWiring, source: &Option<Source>, name| match source {
@@ -819,7 +886,7 @@ pub(crate) fn plan_curve(
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }
-        let flags = extrapolate_flags(&attrs, component_type, &mut wiring);
+        let flags = extrapolate_flags(&attrs, &mut wiring);
         let ends = flags.is_some();
         // Past an end, drawn to the graph's edge (none outside a graph).
         let mut sampled = inputs.clone();
@@ -1072,23 +1139,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
-    let attrs = Attrs::of(ctx.record());
-    // Its flags, the cells its samples read (the last six inputs start
-    // with them), else false.
-    let [backward, forward] = match &ends {
+    plan_flags(
+        ctx,
+        &mut wiring,
+        &ends,
+        [at.extrapolateBackward, at.extrapolateForward, at.periodic],
+    );
+    Ok(wiring)
+}
+
+/// A curve's and an equilibrium curve's `extrapolateBackward`,
+/// `extrapolateForward` and `periodic`, by their ports: the cells its
+/// samples read (the last six of `ends` start with them), else false; and
+/// whether it is periodic, as written.
+pub(crate) fn plan_flags(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    ends: &Option<(Vec<Port>, bool)>,
+    [backward, forward, periodic]: [Port; 3],
+) {
+    let flags = match ends {
         Some((inputs, _)) => {
             let at = inputs.len() - 6;
             [Wire::own(inputs[at]), Wire::own(inputs[at + 1])]
         }
         None => [Wire::constant(0.0), Wire::constant(0.0)],
     };
-    wiring.set_prop(at.extrapolateBackward, backward);
-    wiring.set_prop(at.extrapolateForward, forward);
+    for (port, flag) in [backward, forward].into_iter().zip(flags) {
+        wiring.set_prop(port, flag);
+    }
+    let written = Attrs::of(ctx.record()).periodic;
     wiring.set_prop(
-        at.periodic,
-        Wire::scalar(attrs.periodic, GivenId::Attr(attr::periodic, 0)),
+        periodic,
+        Wire::scalar(written, GivenId::Attr(attr::periodic, 0)),
     );
-    Ok(wiring)
 }
 
 /// What a curve and an equilibrium curve hold beyond the table they

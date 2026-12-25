@@ -313,9 +313,17 @@ impl<'a> Planning<'a> {
                             &mut hidden,
                         )? {
                             Some(source) => source,
-                            None => self.plan_value_children(
-                                site.t, site.e, site.scope, &children, scientific,
-                            )?,
+                            None => match self.plan_counting(
+                                site,
+                                &children,
+                                component_type,
+                                &mut hidden,
+                            )? {
+                                Some(source) => source,
+                                None => self.plan_value_children(
+                                    site.t, site.e, site.scope, &children, scientific,
+                                )?,
+                            },
                         };
                         let source = self.read_at_site(site, source);
                         self.read_as_number(t, component_type, pi, source, &mut hidden, true)
@@ -364,7 +372,7 @@ impl<'a> Planning<'a> {
                     || (matches!(def.from, PropFrom::Attribute | PropFrom::AttributeOr { .. })
                         && writes(Some(def.attr_name())))
                     || (matches!(def.from, PropFrom::Children) && child_site == 0);
-                if !written && is_seeded_leaf(&source, &self.ar.coord_exprs) {
+                if !written && is_seeded_leaf(&source) {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
                         self.referent_port_arg(&sites[1], Port::table(pi)),
                     )))
@@ -474,7 +482,7 @@ impl<'a> Planning<'a> {
         // (`i^2`, -1, with `i` the imaginary unit; `sum(3, 4)`), and of a
         // list in brackets or a function's parentheses, its items there
         // (`($l, 7)`, `max($l)`; LISTS-2.9, #4315).
-        if let Source::Flow(Flow::Math(id)) = source
+        if let Source::Flow(Flow::Math(id) | Flow::Symbol(id)) = source
             && (shows_number || declared_number)
             && (!self.ar.arena.is_numeric(id) || self.reads_list_in_brackets(t, id))
             // Not math no cell holds (a relation, `$n > 1`): no number, as
@@ -625,13 +633,15 @@ impl<'a> Planning<'a> {
             el.component_type.text_kind(),
             Some(crate::components::TextKind::Number(_))
         );
-        let convert_boolean = shows_number
-            && el.node != NodeId::NONE
-            && self.rd.dast.attr(el.node, "convertBoolean").is_some()
-            && self.rd.attr_on(el.node, "convertBoolean");
+        let convert_boolean = shows_number && self.counts_booleans(el.node);
         Ok(match &v.value {
+            // Nor is it a number a test of one (an `<isNumber>`) finds.
             ChildValue::Reference(p)
-                if shows_number
+                if (shows_number
+                    || matches!(
+                        el.component_type.text_kind(),
+                        Some(crate::components::TextKind::Boolean(_))
+                    ))
                     && !convert_boolean
                     && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
             {
@@ -727,6 +737,43 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether the element at `node` is written to count booleans as 1 or 0
+    /// (`convertBoolean`, VALUES-1.4).
+    fn counts_booleans(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && self.rd.dast.attr(node, "convertBoolean").is_some()
+            && self.rd.attr_on(node, "convertBoolean")
+    }
+
+    /// The value of a number whose content, at `site`, writes booleans it
+    /// counts as 1 or 0 (`plan_counted`); `None` for any other content.
+    fn plan_counting(
+        &mut self,
+        site: &AttrSite,
+        v: &ValueChildren,
+        component_type: ComponentType,
+        hidden: &mut Vec<Source>,
+    ) -> Result<Option<Source>> {
+        let node = self.rd.own_row(site.t, site.e).node;
+        if matches!(v.value, ChildValue::Reference(_))
+            || !matches!(
+                component_type.text_kind(),
+                Some(crate::components::TextKind::Number(_))
+            )
+            || !self.counts_booleans(node)
+        {
+            return Ok(None);
+        }
+        match self.plan_counted(site.t, site.scope, &v.nodes, component_type, hidden) {
+            // As math that doesn't parse (VALUES-1.2, DIAGNOSTICS-2.2).
+            Err(error @ Error::BadMath { .. }) => {
+                self.ar.warn(node, error.code(), &error.to_string());
+                Ok(Some(Source::constant(crate::program::MISSING)))
+            }
+            r => r,
+        }
+    }
+
     /// Whether the engine reads the text of expression `id` as math a cell
     /// holds: not a relation, logic or a log with a base.
     fn engine_reads(&self, id: ExprId) -> bool {
@@ -739,6 +786,10 @@ impl<'a> Planning<'a> {
     /// Whether expression `id`, of math text read from template `t`, reads
     /// a list in brackets, where it is its items (LISTS-2.9).
     fn reads_list_in_brackets(&self, t: TemplateId, id: ExprId) -> bool {
+        // Most documents have none: no list of leaves is made for them.
+        if self.ar.list_brackets.is_empty() {
+            return false;
+        }
         let mut leaves = Vec::new();
         self.ar.arena.cell_leaves(id, &mut leaves);
         leaves.into_iter().any(|p| {
@@ -945,10 +996,9 @@ impl<'a> Planning<'a> {
 }
 
 /// Whether `source` is a given value a copy with state seeds from its
-/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol
-/// (one of `coords`), or a seed of its own.
-pub(super) fn is_seeded_leaf(source: &Source, coords: &crate::fx::HashSet<ExprId>) -> bool {
-    matches!(source, Source::Flow(Flow::Math(x)) if coords.contains(x))
+/// referent's (ADR 0056): a given leaf, a coordinate written as a symbol, or a seed of its own.
+pub(super) fn is_seeded_leaf(source: &Source) -> bool {
+    matches!(source, Source::Flow(Flow::Symbol(_)))
         || matches!(
             source,
             Source::Leaf(

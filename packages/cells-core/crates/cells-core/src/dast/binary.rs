@@ -100,7 +100,7 @@ impl Dast {
         dast.check_strings().map_err(bad)?;
         dast.check_tree().map_err(bad)?;
         dast.take_out_dollar_spaces();
-        dast.hide_empty_values(crate::components::attr_takes_one_value);
+        dast.settle_attributes();
         Ok(dast)
     }
 
@@ -232,7 +232,11 @@ impl Dast {
         // is written where it stands, past its element's others
         // (`Dast::hide_empty_values`), which loading hides again.
         let mut a_count = self.a_count.clone();
-        for &(n, _) in self.emptied().iter().chain(self.bookkeeping()) {
+        let rejected = self.rejected().iter().map(|&(n, ..)| n);
+        for n in (self.emptied().iter().chain(self.bookkeeping()))
+            .map(|&(n, _)| n)
+            .chain(rejected)
+        {
             a_count[n.index()] += 1;
         }
         for v in [&self.a_start, &a_count, &self.c_start, &self.c_count] {

@@ -853,18 +853,6 @@ steps:
     - { do: editMath, name: mi, value: "xy", expect: { showsOf: [{ name: mi, shows: "[xy]" }, { name: mi2, shows: "[xy]" }, { name: mc, shows: "[3x + 1]" }, { name: p, shows: "3 x + 1|3 x|3 x + 1|3 x + 1|3 x + 1" }] } }
     - { do: typeMath, name: mi2, value: "qr", expect: { showsOf: [{ name: mi, shows: "[q r]" }, { name: mi2, shows: "[q r]" }, { name: mc, shows: "[q r]" }, { name: p, shows: "q r|q r - 1|q r|q r|q r" }] } }
     - { do: typeMath, name: mc2, value: "xy", expect: { showsOf: [{ name: mi, shows: "[x y]" }, { name: mc, shows: "[x y]" }, { name: p, shows: "x y|x y - 1|x y|x y|x y" }] } }
-expectedFailures:
-    cells:
-        ref: "#3821"
-        reason: "an entry doesn't reach a math nested in the bound one, so the box shows the value"
-        fails:
-            - "after step 2 (typeMath): mi shows"
-            - "after step 2 (typeMath): mi2 shows"
-            - "after step 2 (typeMath): mc shows"
-            - "after step 2 (typeMath): p shows"
-            - "after step 3 (typeMath): mi shows"
-            - "after step 3 (typeMath): mc shows"
-            - "after step 3 (typeMath): p shows"
 ```
 
 ```yaml case

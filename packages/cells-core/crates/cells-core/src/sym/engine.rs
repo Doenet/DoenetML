@@ -11,7 +11,8 @@ use math_expressions as me;
 use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptions};
 
 use super::compare::CompareOpts;
-use super::{Handle, Leaf, Shape, Tree};
+use super::{Connective, Handle, Leaf, Relations, Shape, Tree};
+
 use crate::program::Reduction;
 
 /// The symbolic engine: every math expression a document holds, by handle, and
@@ -29,6 +30,9 @@ pub struct Engine {
     eq: EqOptions,
     /// The ODE systems integrated so far (`<odeSystem>`, ADR 0118).
     odes: super::ode::Cache,
+    /// What the inputs of each operator of more than a kinds mask holds
+    /// hold, each once ([`Engine::keep_kinds`]).
+    wide_kinds: Vec<crate::program::texts::Kinds>,
     /// What reclaims the handles nothing holds (ADR 0142).
     reclaim: Reclaim,
 }
@@ -80,6 +84,7 @@ impl Clone for Engine {
             parser: parser(),
             eq: self.eq.clone(),
             odes: self.odes.clone(),
+            wide_kinds: self.wide_kinds.clone(),
             reclaim: self.reclaim.clone(),
         }
     }
@@ -140,6 +145,29 @@ fn exp_below_floor(e: &Expr) -> bool {
     }
 }
 
+/// Whether `e` holds a unit (`50%`, `180 deg`, `$5`). By hand for the
+/// common shapes, which allocate nothing: every constant the core folds is
+/// walked, and few hold a unit.
+fn has_unit(e: &Expr) -> bool {
+    match e {
+        Expr::OtherOp(name, _) if name.name() == "unit" => true,
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::OtherOp(_, xs) => {
+            xs.iter().any(has_unit)
+        }
+        Expr::Apply(f, xs) => has_unit(f) || xs.iter().any(has_unit),
+        Expr::Div(a, b) | Expr::Pow(a, b) => has_unit(a) || has_unit(b),
+        Expr::Neg(x) => has_unit(x),
+        _ => e.children().into_iter().any(has_unit),
+    }
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -149,7 +177,7 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
     // desugaring leaves a factor, only marks its value). A unit with no
     // value (`circ`) stays.
-    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+    if has_unit(e) {
         let plain = me::desugar_units(e);
         if plain != *e {
             let dollar = HashMap::from([("$".to_string(), number(1.0))]);
@@ -312,10 +340,35 @@ impl Engine {
             parser: parser(),
             eq: EqOptions::default(),
             odes: super::ode::Cache::default(),
+            wide_kinds: Vec::new(),
             reclaim: Reclaim {
                 stress: option_env!("CELLS_RECLAIM_STRESS").is_some(),
                 ..Reclaim::default()
             },
+        }
+    }
+
+    /// Keep what the inputs of an operator hold, `types`, of more of them
+    /// than a kinds mask holds: what [`Engine::kinds`] finds them by.
+    pub(crate) fn keep_kinds(
+        &mut self,
+        types: impl Iterator<Item = crate::program::ValueType>,
+    ) -> u128 {
+        let kinds = crate::program::texts::Kinds::of(types);
+        let at = self.wide_kinds.iter().position(|k| *k == kinds);
+        at.unwrap_or_else(|| {
+            self.wide_kinds.push(kinds);
+            self.wide_kinds.len() - 1
+        }) as u128
+    }
+
+    /// What each of the `n` inputs of an operator told `kinds` holds.
+    pub(crate) fn kinds(&self, kinds: u128, n: usize) -> crate::program::texts::Kinds {
+        use crate::program::texts::{KINDS_IN_MASK, Kinds};
+        if n > KINDS_IN_MASK {
+            self.wide_kinds[kinds as usize].clone()
+        } else {
+            Kinds::Mask(kinds)
         }
     }
 
@@ -623,6 +676,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1907,6 +1961,25 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is within what a text as written may be
+    /// ([`MAX_WRITTEN_DEPTH`](crate::limits::MAX_WRITTEN_DEPTH),
+    /// [`MAX_WRITTEN_NODES`](crate::limits::MAX_WRITTEN_NODES)), read no further.
+    pub(crate) fn is_short(&self, h: Handle) -> bool {
+        fn within(e: &Expr, depth: usize, nodes: &mut usize) -> bool {
+            let Some(left) = nodes.checked_sub(1).filter(|_| depth > 0) else {
+                return false;
+            };
+            *nodes = left;
+            e.children()
+                .into_iter()
+                .all(|x| within(x, depth - 1, nodes))
+        }
+        let mut nodes = crate::limits::MAX_WRITTEN_NODES;
+        self.exprs
+            .get(h.index())
+            .is_some_and(|e| within(e, crate::limits::MAX_WRITTEN_DEPTH, &mut nodes))
+    }
+
     /// Whether `h` is an exact number: an integer or a fraction, not a
     /// decimal (which an entry writes as a decimal) or a float a numerical
     /// evaluation made (ADR 0141).
@@ -2503,6 +2576,31 @@ impl Engine {
         self.push(e)
     }
 
+    /// `f` of the expression `h`, or, when `h` is an interpolated or a
+    /// piecewise function's pieces (`evalExpr`, a list of a tuple per
+    /// piece), the pieces with `f` of the expression of each: an operator
+    /// on a function that has no formula is one on each of its pieces.
+    pub(crate) fn over_pieces(
+        &mut self,
+        h: Handle,
+        f: &mut dyn FnMut(&mut Self, Handle) -> Handle,
+    ) -> Handle {
+        use me::expr::SeqKind;
+        let Some(pieces) = super::piecewise::rows_of_pieces(&self.exprs[h.index()]) else {
+            return f(self, h);
+        };
+        let pieces = pieces
+            .into_iter()
+            .map(|mut piece| {
+                let of = self.push(piece[0].clone());
+                let of = self.over_pieces(of, f);
+                piece[0] = self.exprs[of.index()].clone();
+                Expr::Seq(SeqKind::Tuple, piece)
+            })
+            .collect();
+        self.push(Expr::Seq(SeqKind::List, pieces))
+    }
+
     /// `h` with its values held between `lo` and `hi`, as `max(lo, min(hi,
     /// h))`, spelled with `abs` so it stays a tree (a template, a curve's
     /// tape): `(|h - lo| - |h - hi| + lo + hi) / 2`. Bounds out of order
@@ -3066,6 +3164,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
+            .map(super::workarounds::leaf_sign_apart)
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
@@ -3140,6 +3239,18 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             operands: xs,
         },
         Shape::Equation => Expr::Blank,
+        Shape::Relation(relations) if xs.len() == relations.ops().len() + 1 => Expr::Relation {
+            operands: xs,
+            ops: relations.ops().to_vec(),
+        },
+        Shape::Relation(_) => Expr::Blank,
+        Shape::And => Expr::And(xs),
+        Shape::Or => Expr::Or(xs),
+        Shape::Not => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::Not(Box::new(x)),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Connective(c) => Expr::OtherOp(me::Sym::new(c.name()), xs),
         Shape::Percent => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
@@ -3461,12 +3572,31 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
-        // An equation over cells (ADR 0100); any other relation, and a
-        // constant one, only the engine reads, as written.
-        Expr::Relation { operands, ops }
-            if ops.iter().all(|op| *op == me::expr::RelOp::Eq) && !cell_leaves(e).is_empty() =>
+        // A relation or a connective over cells (ADR 0100); a constant one
+        // only the engine reads, as written.
+        Expr::Relation { .. } | Expr::And(_) | Expr::Or(_) | Expr::Not(_)
+            if cell_leaves(e).is_empty() =>
         {
-            Tree::Shape(Shape::Equation, all(operands)?)
+            return None;
+        }
+        Expr::Relation { operands, ops } => {
+            let head = if ops.iter().all(|op| *op == me::expr::RelOp::Eq) {
+                Shape::Equation
+            } else {
+                Shape::Relation(Relations::new(ops)?)
+            };
+            Tree::Shape(head, all(operands)?)
+        }
+        Expr::And(xs) => Tree::Shape(Shape::And, all(xs)?),
+        Expr::Or(xs) => Tree::Shape(Shape::Or, all(xs)?),
+        Expr::Not(x) => Tree::Shape(Shape::Not, vec![to_tree(x)?]),
+        Expr::OtherOp(name, args)
+            if Connective::named(&name.name()).is_some() && !cell_leaves(e).is_empty() =>
+        {
+            Tree::Shape(
+                Shape::Connective(Connective::named(&name.name())?),
+                all(args)?,
+            )
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
         // A unit, which a math shows as written (math.notation): a

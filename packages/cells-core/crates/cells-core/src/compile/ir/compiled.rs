@@ -3,6 +3,7 @@
 //! build reads them.
 
 use crate::compile::*;
+use crate::program::{OpSpec, SymKind};
 
 /// A document as compiled, kept: its source and the plans made from it,
 /// once. What a load keeps to rebuild from, and what a test builds again.
@@ -65,13 +66,10 @@ pub(crate) struct Plans {
     pub(crate) arena: Arena<RefId>,
     /// The math text of templates that may be symbolic.
     pub(crate) sym_text: HashMap<ExprId, SymText>,
-    /// The expressions written as a point's coordinates: one that is no
-    /// number is the symbolic number that shows it (#3441).
-    pub(crate) coord_exprs: crate::fx::HashSet<ExprId>,
     /// The coordinates written as math with references in it (`2$m`): its
     /// number, or its math where a value it reads is math and gives none
     /// (#4070).
-    pub(crate) coord_maths: crate::fx::HashSet<ExprId>,
+    pub(crate) coord_maths: crate::compile::ir::expr::ExprSet,
     /// The texts [`ValueText::words`](crate::compile::ir::ValueText) names
     /// by place: a list entry's function symbols, them all and each.
     pub(crate) entry_words: [Option<StrId>; 3],
@@ -115,6 +113,17 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+}
+
+impl Plans {
+    /// The operator that parses the text reference `p` names into the math
+    /// it writes: as LaTeX where the reader says so (VALUES-2.7).
+    pub(crate) fn parse_of_text(&self, p: RefId) -> OpSpec {
+        OpSpec::Sym(match self.latex_texts.contains(&p) {
+            true => SymKind::LatexAsMath,
+            false => SymKind::TextAsMath,
+        })
+    }
 }
 
 /// A collect a point list (`vertices="$c"`) read as a point per component
@@ -176,9 +185,7 @@ impl<'a> CompiledRef<'a> {
     pub(crate) fn ref_written(self, p: RefId) -> String {
         let plan = &self.plans.refs[p.index()];
         match plan.display {
-            crate::compile::ir::refs::RefDisplay::Written
-                if self.dast.kind(plan.node) == crate::dast::NodeKind::Macro =>
-            {
+            crate::compile::ir::refs::RefDisplay::Written if self.dast.is_macro(plan.node) => {
                 self.dast.macro_written(plan.node)
             }
             _ => self.ref_display(p),

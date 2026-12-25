@@ -3,9 +3,11 @@
 //! the threshold. The rule is a pure function of the dragged member's
 //! requested vertices and the other members' current ones, ported from the
 //! current core including its quirks. A rigid or similarity shape dragged by
-//! one vertex is not snapped.
+//! one vertex is only turned, onto the direction of an edge near one of its
+//! own, or of an axis ([`snap_turn`]).
 
 use crate::fmath;
+use crate::program::Pivot;
 
 pub(crate) type Pt = [f64; 2];
 
@@ -26,14 +28,16 @@ pub enum Shape {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Params {
     pub threshold: f64,
+    /// How near an edge's direction, in radians, turns a shape onto it.
+    pub angle: f64,
     pub scales: Pt,
 }
 
 impl Params {
-    /// The group's threshold cell (NaN: the default), its
-    /// `relativeToGraphScales` flag and the enclosing graph's bounds (NaN
+    /// The group's threshold cell (NaN: the default), its angle threshold,
+    /// its `relativeToGraphScales` flag and the enclosing graph's bounds (NaN
     /// without a graph), as the current core combines them.
-    pub(crate) fn new(threshold: f64, relative: bool, bounds: [f64; 4]) -> Params {
+    pub(crate) fn new(threshold: f64, angle: f64, relative: bool, bounds: [f64; 4]) -> Params {
         let [xmin, xmax, ymin, ymax] = bounds;
         let have_graph = !xmin.is_nan();
         let threshold = if threshold.is_nan() {
@@ -47,7 +51,11 @@ impl Params {
         } else {
             [1.0, 1.0]
         };
-        Params { threshold, scales }
+        Params {
+            threshold,
+            angle,
+            scales,
+        }
     }
 }
 
@@ -81,8 +89,7 @@ impl Attractors {
 /// unrequested ones at their current values) and receives the result.
 /// `moved` is the one vertex requested, when only one was: that vertex may
 /// distort the shape; otherwise the whole shape shifts. `rigid` marks a
-/// rigid or similarity shape, whose one-vertex drags pass through
-/// unsnapped.
+/// rigid or similarity shape, whose one-vertex drags [`snap_turn`] snaps.
 pub(crate) fn snap(
     shape: Shape,
     rigid: bool,
@@ -126,7 +133,107 @@ crate::index::index_type! {
 pub(crate) struct Member {
     pub shape: Shape,
     pub rigid: bool,
+    /// How one dragged vertex of a rigid member turns it; none for one it
+    /// doesn't turn.
+    pub turn: Option<Turn>,
     pub points: Vec<PointIdx>,
+}
+
+/// What a rigid or similarity shape turns about, and whether the vertex
+/// that turns it also scales it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Turn {
+    pub pivot: Pivot,
+    /// The point `pivot` names, for one of its own (`Pivot::Point`).
+    pub center: Option<Pt>,
+    pub dilate: bool,
+}
+
+/// Where the vertex `k` a drag asks for goes when the shape it turns, whose
+/// vertices are `pts`, comes near the direction of an edge: with the shape
+/// turned about its pivot by the rest of the way. Its edges are the whole
+/// shape's, turned (and scaled) as the drag asks. The edge nearest an
+/// attracting one takes that one's direction, else the edge nearest an axis's
+/// takes it, each when less than the angle threshold off
+/// (`rotateIfClose`, `rotateToAttractAngles`). The current core first tries
+/// to put the shape against a nearby point or edge, which moves its pivot;
+/// here it only turns (ADR 0007).
+#[allow(
+    clippy::indexing_slicing,
+    reason = "`k` is one of `pts`, as `snap_group` makes it, and each edge's ends are"
+)]
+fn snap_turn(
+    shape: Shape,
+    turn: Turn,
+    pts: &[Pt],
+    k: usize,
+    asked: Pt,
+    att: &Attractors,
+    p: &Params,
+) -> Pt {
+    let n = pts.len();
+    let mean = || {
+        let sum = pts
+            .iter()
+            .fold([0.0, 0.0], |s, v| [s[0] + v[0], s[1] + v[1]]);
+        [sum[0] / n as f64, sum[1] / n as f64]
+    };
+    let c = match turn.pivot {
+        Pivot::Vertex(v) => pts.get(usize::from(v)).copied().unwrap_or_else(mean),
+        Pivot::Point => (turn.center)
+            .filter(|c| c[0].is_finite() && c[1].is_finite())
+            .unwrap_or_else(mean),
+        Pivot::Centroid => mean(),
+    };
+    let about = |v: Pt, theta: f64, by: f64| {
+        let (sin, cos) = fmath::sin_cos(theta);
+        let (dx, dy) = (v[0] - c[0], v[1] - c[1]);
+        [
+            c[0] + by * (dx * cos - dy * sin),
+            c[1] + by * (dx * sin + dy * cos),
+        ]
+    };
+    let was = pts[k];
+    let theta =
+        fmath::atan2(asked[1] - c[1], asked[0] - c[0]) - fmath::atan2(was[1] - c[1], was[0] - c[0]);
+    let by = match (turn.dilate, dist2(was, c)) {
+        (true, from) if from > 0.0 => (dist2(asked, c) / from).sqrt(),
+        _ => 1.0,
+    };
+    let turned: Vec<Pt> = pts.iter().map(|&v| about(v, theta, by)).collect();
+    let mut edges: Vec<[Pt; 2]> = turned.windows(2).map(|w| [w[0], w[1]]).collect();
+    if shape == Shape::Closed && n > 1 {
+        edges.push([turned[n - 1], turned[0]]);
+    }
+    let direction = |e: &[Pt; 2]| fmath::atan((e[1][1] - e[0][1]) / (e[1][0] - e[0][0]));
+    // From one direction to another, neither with a sense.
+    let between = |from: f64, to: f64| {
+        use std::f64::consts::{FRAC_PI_2, PI};
+        (to - from + FRAC_PI_2).rem_euclid(PI) - FRAC_PI_2
+    };
+    // The edge nearest an attracting one, on a fifth of the threshold
+    // widened as `attract_segment` screens.
+    let reach = p.threshold * 0.2;
+    let near = (edges.iter())
+        .filter_map(|e| {
+            Some((
+                e,
+                nearest_attracted(*e, true, reach * reach, att, p.scales)?,
+            ))
+        })
+        .min_by(|a, b| a.1.0.total_cmp(&b.1.0))
+        .map(|(e, (_, onto))| between(direction(e), direction(&onto)));
+    let axis = || {
+        (edges.iter())
+            .flat_map(|e| [0.0, std::f64::consts::FRAC_PI_2].map(|a| between(direction(e), a)))
+            .filter(|d| !d.is_nan())
+            .min_by(|a, b| a.abs().total_cmp(&b.abs()))
+    };
+    let close = |d: &f64| d.abs() < p.angle;
+    match near.filter(close).or_else(|| axis().filter(close)) {
+        Some(d) => about(asked, d, 1.0),
+        None => asked,
+    }
 }
 
 /// Snap every dragged member of a group. `current` holds each point's
@@ -210,7 +317,14 @@ pub(crate) fn snap_group(
         } else {
             None
         };
-        snap(mem.shape, mem.rigid, &mut pts, moved, &att, p);
+        match (moved, mem.turn) {
+            (Some(k), Some(turn)) => {
+                let asked = pts[k];
+                pts[k] = current[mem.points[k].index()];
+                pts[k] = snap_turn(mem.shape, turn, &pts, k, asked, &att, p);
+            }
+            _ => snap(mem.shape, mem.rigid, &mut pts, moved, &att, p),
+        }
         let mut writes = Vec::new();
         for (k, &i) in mem.points.iter().enumerate() {
             let changed =
@@ -575,6 +689,20 @@ fn attract_segment(
     att: &Attractors,
     s: Pt,
 ) -> Option<[Pt; 2]> {
+    nearest_attracted(seg, allow_rotation, t2, att, s)
+        .filter(|&(d2, _)| d2 < t2)
+        .map(|(_, c)| c)
+}
+
+/// The closest other edge the segment can lie along among those screened,
+/// where it would lie, and how far off that is, squared.
+fn nearest_attracted(
+    seg: [Pt; 2],
+    allow_rotation: bool,
+    t2: f64,
+    att: &Attractors,
+    s: Pt,
+) -> Option<(f64, [Pt; 2])> {
     let screen = if allow_rotation { t2 * 1000.0 } else { t2 };
     let mut best = None;
     let mut min = f64::INFINITY;
@@ -586,7 +714,7 @@ fn attract_segment(
             best = Some(c);
         }
     }
-    if min < t2 { best } else { None }
+    best.map(|c| (min, c))
 }
 
 /// `findAttractedSegmentPoints`.
@@ -670,6 +798,7 @@ mod tests {
 
     const P: Params = Params {
         threshold: 0.5,
+        angle: 0.09425,
         scales: [1.0, 1.0],
     };
 
@@ -706,6 +835,7 @@ mod tests {
         let member = |points: &[u32]| Member {
             shape: Shape::Point,
             rigid: false,
+            turn: None,
             points: points.iter().map(|&i| PointIdx::new(i)).collect(),
         };
         let current = [[0.0, 0.0], [5.0, 5.0]];
@@ -773,16 +903,19 @@ mod tests {
             Member {
                 shape: Shape::Point,
                 rigid: false,
+                turn: None,
                 points: PointIdx::from_u32s(vec![0]),
             },
             Member {
                 shape: Shape::Closed,
                 rigid: false,
+                turn: None,
                 points: PointIdx::from_u32s(vec![0, 1, 2]),
             },
             Member {
                 shape: Shape::Point,
                 rigid: false,
+                turn: None,
                 points: PointIdx::from_u32s(vec![3]),
             },
         ];
@@ -812,19 +945,24 @@ mod tests {
 
     #[test]
     fn relative_threshold_uses_graph_scales() {
-        let p = Params::new(f64::NAN, true, [-10.0, 10.0, -10.0, 10.0]);
+        let p = Params::new(f64::NAN, 0.1, true, [-10.0, 10.0, -10.0, 10.0]);
         assert_eq!(
             p,
             Params {
                 threshold: 0.02,
+                angle: 0.1,
                 scales: [20.0, 20.0]
             }
         );
-        assert_eq!(Params::new(f64::NAN, false, [f64::NAN; 4]).threshold, 0.5);
         assert_eq!(
-            Params::new(0.3, true, [f64::NAN; 4]),
+            Params::new(f64::NAN, 0.1, false, [f64::NAN; 4]).threshold,
+            0.5
+        );
+        assert_eq!(
+            Params::new(0.3, 0.1, true, [f64::NAN; 4]),
             Params {
                 threshold: 0.3,
+                angle: 0.1,
                 scales: [1.0, 1.0]
             }
         );

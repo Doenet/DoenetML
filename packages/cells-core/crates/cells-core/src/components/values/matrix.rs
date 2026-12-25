@@ -6,6 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::math::level_post;
 use crate::error::{Error, Result};
+use crate::limits::MAX_MATRIX_ENTRIES;
 use crate::program::{Post, Simplify, SymKind};
 
 component! {
@@ -129,19 +130,24 @@ pub(crate) mod line {
     }
 }
 
-/// A size attribute: a whole literal number, None when absent; a size
-/// that follows a value would make the matrix's shape structural (ADR
-/// 0041, decision 2), which is not done.
-fn size(name: &str, source: Option<Source>) -> Result<Option<usize>> {
+/// A size attribute: a literal number, None when absent or no size a
+/// matrix has, an error at it (DIAGNOSTICS-2.8); a size that follows a
+/// value would make the matrix's shape structural (ADR 0041, decision 2),
+/// which is not done.
+fn size(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    source: Option<Source>,
+) -> Result<Option<usize>> {
     match source {
         None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v >= 0.0 && v.fract() == 0.0 => {
-            Ok(Some(v as usize))
-        }
-        Some(Source::Leaf(Leaf::Given(_, _) | Leaf::Const(_))) => Err(Error::BadValue {
-            attr: name.into(),
-            text: "a size is a whole number".into(),
-        }),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Ok(super::whole_count(
+            ctx,
+            name,
+            v,
+            1..=MAX_MATRIX_ENTRIES,
+            "a whole number from 1 to 100000",
+        )),
         Some(_) => Err(Error::Unsupported(format!(
             "<matrix {name}> that follows a value: a structural matrix"
         ))),
@@ -152,8 +158,8 @@ fn size(name: &str, source: Option<Source>) -> Result<Option<usize>> {
 /// in the engine (`Post::Matrix`), filled and cut to its size.
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let num_rows = size("numRows", attrs.numRows)?;
-    let num_columns = size("numColumns", attrs.numColumns)?;
+    let num_rows = size(ctx, "numRows", attrs.numRows)?;
+    let num_columns = size(ctx, "numColumns", attrs.numColumns)?;
     let default = attrs.defaultEntry.unwrap_or_else(|| "0".into());
     let mut rows: Vec<Vec<ExprId>> = Vec::new();
     let mut columns: Vec<Vec<ExprId>> = Vec::new();
@@ -291,6 +297,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         width
     });
+    if n_rows.saturating_mul(n_cols) > MAX_MATRIX_ENTRIES {
+        return Err(Error::TooLarge(format!(
+            "a <matrix> of {n_rows} rows and {n_cols} columns is larger than the core \
+             builds: more than {MAX_MATRIX_ENTRIES} entries"
+        )));
+    }
     let fill = ctx
         .entry_math(&ListEntry::Text(0, default.clone()))
         .ok_or_else(|| Error::BadValue {

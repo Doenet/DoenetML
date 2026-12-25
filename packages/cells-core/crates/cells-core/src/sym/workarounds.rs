@@ -125,6 +125,36 @@ fn atom(s: &[char], i: usize, depth: usize) -> Option<(String, usize)> {
     None
 }
 
+/// The leaf of a symbol that is a cell leaf and a sign (`cellN0+`), and the
+/// sign: the engine reads a word and a trailing sign, which are all of a
+/// text, as one symbol (a letter grade, `A+`).
+pub(crate) fn signed_leaf(name: &str) -> Option<(&str, char)> {
+    let sign = name
+        .chars()
+        .next_back()
+        .filter(|c| matches!(c, '+' | '-'))?;
+    let leaf = &name[..name.len() - 1];
+    is_cell_leaf(leaf).then_some((leaf, sign))
+}
+
+/// `e` as read, but a reference and a trailing sign (`$n+`) a sum with a
+/// blank, as `x+$n+` is, not a symbol of the leaf's name: no reader is
+/// shown `cellN0+`.
+pub(crate) fn leaf_sign_apart(e: Expr) -> Expr {
+    let Expr::Sym(s) = &e else {
+        return e;
+    };
+    let name = s.name();
+    let Some((leaf, sign)) = signed_leaf(&name) else {
+        return e;
+    };
+    let blank = match sign {
+        '-' => Expr::Neg(Box::new(Expr::Blank)),
+        _ => Expr::Blank,
+    };
+    Expr::Add(vec![Expr::sym(leaf), blank])
+}
+
 /// `cellN<i>` or `cellM<i>`: a cell leaf as the core spells it.
 fn is_cell_leaf(word: &str) -> bool {
     word.strip_prefix("cellN")

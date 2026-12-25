@@ -69,7 +69,7 @@
 //! |                          | minima, maxima, or differences        |                                                                      |                   |
 //! | `Sort{n}`                | n inputs → them in order              | none                                                                 | none              |
 //! | `ChosenPlaces{n}`        | n ranks → the places ranked, in rank  | the list with each entry asked put in its place, in place order; an  | all               |
-//! |                          | order                                 | entry naming no place refused                                        |                   |
+//! |                          | order, and how many                   | entry naming no place, or the count, refused                         |                   |
 //! | `Shuffle{n}`             | (draw, n inputs) → them in the order  | none: what the seed chose does not move (ADR 0037)                   | none              |
 //! |                          | the draw permutes them to             |                                                                      |                   |
 //! | `Draws{dist, n, m}`      | (draw, parameters, m excludes) → n    | none: what the seed chose does not move (ADR 0037)                   | none              |
@@ -467,13 +467,14 @@ pub enum VecOp {
     },
     /// `n` ranks, one a place from 1, each 0 for a place not chosen; the
     /// outputs are the places chosen in the order of their ranks (a tie
-    /// by place), then infinity: a `selectMultiple` choice input's
-    /// `selectedIndices` from its choices' `selectedRank`s (#3695). The
+    /// by place), then the missing value, and last how many they are: a
+    /// `selectMultiple` choice input's `selectedIndices` and their count
+    /// from its choices' `selectedRank`s (#3695). The
     /// inverse puts each entry asked in the list in its place (an entry
     /// past the list added to it), a place chosen twice kept once, and
     /// writes every rank so the list runs in place order; an entry asked
     /// that names no place (a fraction, or outside 1 to `n`) refuses the
-    /// whole.
+    /// whole, as does the count asked.
     ChosenPlaces {
         /// How many places.
         n: u8,
@@ -638,7 +639,10 @@ pub enum VecOp {
         /// alone, 2 the second alone, for a program whose constraints hold
         /// each coordinate apart (a grid, a graph's bounds), planned once
         /// per coordinate with the other missing, so neither coordinate
-        /// reads the other (CORE-REQUESTS row 175).
+        /// reads the other (CORE-REQUESTS row 175); 3 both, as asked and
+        /// not constrained: for a program with a target computed from the
+        /// point itself (its place on a function's graph), which at the
+        /// request is still the old point's (CORE-REQUESTS row 228).
         axis: u8,
     },
 }
@@ -2371,7 +2375,7 @@ fn open_step(end: f64, width: f64) -> f64 {
 /// `x` held in the domain `d` (lower, upper, lower closed, upper closed):
 /// past an end it stops there when the end is closed, an [`open_step`]
 /// inside it when open. An endpoint that is no number is no bound.
-fn into_domain(x: f64, d: &[f64]) -> f64 {
+pub(super) fn into_domain(x: f64, d: &[f64]) -> f64 {
     let (lo, hi, lo_closed, hi_closed) = (d[0], d[1], d[2], d[3]);
     if x.is_nan() {
         return x;
@@ -2675,7 +2679,7 @@ impl VecOp {
                 n,
             } => (n as usize).saturating_sub(1),
             VecOp::Scan { n, .. } | VecOp::Sort { n, .. } | VecOp::Shuffle { n } => n as usize,
-            VecOp::ChosenPlaces { n } => n as usize,
+            VecOp::ChosenPlaces { n } => n as usize + 1,
             VecOp::Draws { n, .. } => n as usize,
             VecOp::Moments {
                 dist: Dist::MultivariateHypergeometric,
@@ -3026,8 +3030,9 @@ impl VecOp {
             VecOp::ChosenPlaces { n } => {
                 let places = chosen_places(&inp[..n as usize]);
                 for (k, o) in out.iter_mut().enumerate() {
-                    *o = places.get(k).map_or(f64::INFINITY, |&p| p as f64);
+                    *o = places.get(k).map_or(crate::program::MISSING, |&p| p as f64);
                 }
+                out[n as usize] = places.len() as f64;
             }
             VecOp::Draws {
                 dist,
@@ -3098,7 +3103,12 @@ impl VecOp {
                         .get(k / 2)
                         .map_or(crate::program::MISSING, |p| p[k % 2]);
                 }
-                out[2 * cap] = points.len().min(cap) as f64;
+                out[2 * cap] = points.len() as f64;
+                // A regular polygon's count grown past the room for it:
+                // no answer, rather than some of the points.
+                if points.len() > cap {
+                    out.fill(crate::program::MISSING);
+                }
             }
             VecOp::Parabola { through, vertex } => {
                 let [a, b, c] = parabola(inp, through as usize, vertex);
@@ -3403,7 +3413,13 @@ impl VecOp {
             // The point asked for, constrained: a drag comes to rest
             // where the constraints put it (ADR 0080).
             VecOp::Constrain { n_in, axis } => {
-                let (x, y, _) = super::constrain::apply(want(0), want(1), &inp[2..n_in as usize]);
+                let (x, y) = (want(0), want(1));
+                let (x, y) = if axis == 3 {
+                    (x, y)
+                } else {
+                    let (x, y, _) = super::constrain::apply(x, y, &inp[2..n_in as usize]);
+                    (x, y)
+                };
                 if axis != 2 {
                     out.write(inputs[0], x);
                 }
@@ -3890,6 +3906,13 @@ pub enum Figure {
         /// Whether its last vertex joins its first.
         closed: bool,
     },
+    /// A regular polygon: its center, its first vertex and how many
+    /// vertices it has, a live count (ADR 0091).
+    Regular {
+        /// The most edges whose meetings with a circle, or with another
+        /// regular polygon, there is room for.
+        edges: u8,
+    },
 }
 
 impl Figure {
@@ -3899,6 +3922,7 @@ impl Figure {
             Figure::Line { .. } => 4,
             Figure::Circle => 3,
             Figure::Poly { n, .. } => 2 * n as usize,
+            Figure::Regular { .. } => 5,
         }
     }
 
@@ -3907,14 +3931,28 @@ impl Figure {
         match self {
             Figure::Poly { n, closed: true } if n > 2 => n as usize,
             Figure::Poly { n, .. } => (n as usize).saturating_sub(1),
+            Figure::Regular { edges } => edges as usize,
             _ => 1,
         }
     }
 
     /// The most points two figures meet at, the cap of their capped list:
     /// one where two lines or segments cross, two where a circle meets
-    /// one, a polygon's or polyline's as many as its edges' together.
+    /// one, a polygon's or polyline's as many as its edges' together, but
+    /// a regular polygon's, convex, two with each line or edge.
     pub fn cap(a: Figure, b: Figure) -> usize {
+        match (a, b) {
+            (Figure::Regular { edges: m }, Figure::Regular { edges: n }) => {
+                return 2 * m.min(n) as usize;
+            }
+            (Figure::Regular { .. }, Figure::Line { .. } | Figure::Poly { .. }) => {
+                return 2 * b.edges();
+            }
+            (Figure::Line { .. } | Figure::Poly { .. }, Figure::Regular { .. }) => {
+                return 2 * a.edges();
+            }
+            _ => {}
+        }
         let per_edge = match (a, b) {
             (Figure::Circle, _) | (_, Figure::Circle) => 2,
             _ => 1,
@@ -3940,6 +3978,24 @@ impl Figure {
                     )
                 })
                 .collect(),
+            Figure::Regular { .. } => {
+                let n = cells[4];
+                let at = |k: usize| {
+                    regular_vertex(&[cells[0], cells[1], cells[2], cells[3], n, k as f64])
+                };
+                // Its count is a whole number, at most `MAX_VERTICES`.
+                let n = if n >= 1.0 {
+                    (n as usize).min(crate::limits::MAX_VERTICES)
+                } else {
+                    0
+                };
+                (0..n)
+                    .map(|k| {
+                        let ([x1, y1], [x2, y2]) = (at(k), at((k + 1) % n));
+                        (Figure::Line { segment: true }, [x1, y1, x2, y2])
+                    })
+                    .collect()
+            }
             f => {
                 let mut c = [f64::NAN; 4];
                 c[..f.n_in()].copy_from_slice(&cells[..f.n_in()]);
@@ -3960,10 +4016,21 @@ fn intersect(a: Figure, b: Figure, inp: &[f64]) -> Vec<[f64; 2]> {
             points.extend(meet(fa, &xa, fb, &xb));
         }
     }
-    if matches!(a, Figure::Poly { .. }) || matches!(b, Figure::Poly { .. }) {
+    // A regular polygon's vertices are turned about its center, so a point
+    // two of its edges share is found apart by rounding: one all the same.
+    let regular = |f| matches!(f, Figure::Regular { .. });
+    let near = if regular(a) || regular(b) {
+        let size = |p: &[f64; 2]| p[0].abs().max(p[1].abs());
+        1e-12 * points.iter().map(size).fold(1.0, f64::max)
+    } else {
+        0.0
+    };
+    let poly = |f| regular(f) || matches!(f, Figure::Poly { .. });
+    if poly(a) || poly(b) {
         let mut kept: Vec<[f64; 2]> = Vec::with_capacity(points.len());
         for p in points {
-            if !kept.contains(&p) {
+            let same = |q: &[f64; 2]| (p[0] - q[0]).abs() <= near && (p[1] - q[1]).abs() <= near;
+            if !kept.iter().any(same) {
                 kept.push(p);
             }
         }
@@ -4215,6 +4282,9 @@ fn invert_chosen_places(
     desired: &[Option<f64>],
     out: &mut Produced,
 ) -> bool {
+    if desired[n].is_some() {
+        return false;
+    }
     let mut places = chosen_places(&inp[..n]);
     for (k, d) in desired.iter().enumerate() {
         let Some(d) = *d else { continue };

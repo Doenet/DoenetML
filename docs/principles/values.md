@@ -2536,14 +2536,6 @@ expectedFailures:
             - "after the load: r shows"
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
-    cells:
-        ref: "#4608"
-        reason: "content a value decides is a warning, not an info"
-        fails:
-            - 'after the load: no info at "<point name=\"A\" x=\"3\" y=\"4\">$l[1]</point>"'
-            - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
 ```
 
 ```yaml case
@@ -2562,14 +2554,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
-    cells:
-        ref: "#4608"
-        reason: "content a value decides is a warning, not an info"
-        fails:
-            - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
-            - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
 ```
 
 ```yaml case
@@ -2930,12 +2914,6 @@ expect: { shows: true 2 }
 name: convertBoolean counts a comparison written in the number as 1 or 0
 doenetML: <p><number convertBoolean>2 = 1 + 1</number>|<number convertBoolean>1 + 1 = 1</number>|<number convertBoolean>(2 = 1 + 1) + 3</number></p>
 expect: { shows: "1|0|4" }
-expectedFailures:
-    cells:
-        ref: "#3511"
-        reason: "a comparison written in the number isn't counted: NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -3200,12 +3178,6 @@ expectedFailures:
             - 'after the load: no warning at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b = 1</boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$n = true</boolean>"'
-    cells:
-        ref: "#3539"
-        reason: "a number compared with true is true, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$n"'
 ```
 
 ```yaml case
@@ -3345,9 +3317,8 @@ expect:
 expectedFailures:
     cells:
         ref: "#4317"
-        reason: "an isNumber of a boolean is true, and it and a count give no warning; a max or a mean with one is a blank, not one that holds a blank"
+        reason: "a count of a boolean gives no warning"
         fails:
-            - "after the load: shows"
             - 'after the load: no warning at "$b"'
             - 'after the load: no warning at "$f"'
 ```
@@ -3508,12 +3479,6 @@ expectedFailures:
         reason: "the sum with a blank is NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3511"
-        reason: "logic written in the number isn't counted: NaN"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3610,13 +3575,6 @@ doenetML: <textInput name="ti" prefill="7"/><p name="p"><number convertBoolean>$
 expect: { showsOf: [{ name: p, shows: "1" }] }
 steps:
     - { do: typeText, name: ti, value: "8", expect: { showsOf: [{ name: p, shows: "0" }] } }
-expectedFailures:
-    cells:
-        ref: "#3511"
-        reason: "a comparison written in the number isn't counted"
-        fails:
-            - "after the load: p shows"
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case
@@ -3675,12 +3633,6 @@ expectedFailures:
         reason: "a number computed from a blank is NaN"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#4317"
-        reason: "a sum with a boolean is a blank, not one that holds a blank, and an isInteger of one is true, with no warning"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no warning at "$b"'
 ```
 
 ```yaml case
@@ -3732,12 +3684,6 @@ expectedFailures:
             - 'after the load: no warning at "$n"'
             - 'after the load: unexpected warning doenet-w0203 at "<not>$n</not>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean>$b and $n</boolean>"'
-    cells:
-        ref: "#4542"
-        reason: "a number in an and, an or or a not is true unless it is 0, with no warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$n"'
 ```
 
 ```yaml case
@@ -3779,7 +3725,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<boolean>1 = true</boolean>"'
-            - 'after the load: no warning at "<number>1</number>"'
 ```
 
 ```yaml case
@@ -3810,11 +3755,6 @@ expectedFailures:
             - 'after the load: no warning at "<number name=\"z\">2</number>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><math name=\"w\">3</math></boolean>"'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean><number name=\"z\">2</number> = true</boolean>"'
-    cells:
-        ref: "#3539"
-        reason: "a number compared with true gives no warning"
-        fails:
-            - 'after the load: no warning at "<number name=\"z\">2</number>"'
 ```
 
 ```yaml case
@@ -3896,15 +3836,6 @@ doenetML: |
 expect: { showsOf: [{ name: p, shows: '2|2|0|2|1|1' }, { name: q, shows: '2|2|2|NaN' }] }
 steps:
     - { do: setBoolean, name: bi, value: false, expect: { showsOf: [{ name: p, shows: '1|0|0|1|0|0' }, { name: q, shows: '2|2|1|NaN' }] } }
-expectedFailures:
-    cells:
-        ref: "#3511"
-        reason: "a comparison or logic written in the number is not counted"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (setBoolean): p shows"
-            - "after step 1 (setBoolean): q shows"
 ```
 
 ```yaml case

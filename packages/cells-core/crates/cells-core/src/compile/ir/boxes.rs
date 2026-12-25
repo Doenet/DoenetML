@@ -42,6 +42,10 @@ pub(in crate::compile) struct Boxes<'a> {
     /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
     /// #4594). Outlining hands them to the arenas.
     pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
+    /// The lists an earlier compile found differ in length under a name
+    /// every branch of a choice declares (`Error::BranchListsDiffer`):
+    /// each is a capped list now, its length a cell.
+    pub(in crate::compile) live_lists: Option<&'a HashSet<NodeId>>,
     /// Where a box's error is marked apart from the box, on what it holds
     /// (a conditional in a boxed answer, TYPES-2.3): kept, though under it.
     marked: HashSet<NodeId>,
@@ -58,6 +62,7 @@ impl<'a> Boxes<'a> {
             restart: None,
             stage: Stage::Outline,
             naming_nothing: None,
+            live_lists: None,
             marked: HashSet::default(),
         }
     }
@@ -66,6 +71,13 @@ impl<'a> Boxes<'a> {
     /// nothing ([`Boxes::naming_nothing`]).
     pub(in crate::compile) fn naming_nothing(mut self, refs: &'a HashSet<NodeId>) -> Self {
         self.naming_nothing = Some(refs);
+        self
+    }
+
+    /// The same record, with the lists an earlier compile found need a
+    /// live length ([`Boxes::live_lists`]).
+    pub(in crate::compile) fn live_lists(mut self, lists: &'a HashSet<NodeId>) -> Self {
+        self.live_lists = Some(lists);
         self
     }
 
@@ -80,6 +92,7 @@ impl<'a> Boxes<'a> {
             restart: self.restart,
             stage: self.stage,
             naming_nothing: None,
+            live_lists: None,
             marked: self.marked,
         }
     }

@@ -214,7 +214,7 @@ spec! {
         doenet r#"<function name="f" through="(1,2) (3,4)"/>
                   <evaluate name="a" function="$f" input="3"/>
                   <evaluate name="b" function="$f" input="y"/>"#;
-        expect { "f.symbolic" = 0, "a.value" = 4, "b.value" = f64::NAN }
+        expect { "f.symbolic" = 1, "a.value" = 4, "b.value" = f64::NAN }
     }
 
     // A tuple is one input, so a function of two variables given one, or

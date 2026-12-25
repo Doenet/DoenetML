@@ -44,6 +44,16 @@ macro_rules! over_value {
                     value: computed(OpSpec::Sym(SymKind::Evaluate), [expr]),
                     // How many entries it holds, read as a list's.
                     numComponents: by_planner { rendered },
+                    // Shown or not, a display setting (ADR 0071).
+                    hide: display,
+                    // How its entries are shown (ADR 0071); no reference names
+                    // one of them.
+                    displayDigits: display { unnamed },
+                    displayDecimals: display { unnamed },
+                    displaySmallAsZero: display { unnamed },
+                    padZeros: display { unnamed },
+                    avoidScientificNotation: display { unnamed },
+                    displayBlanks: display { unnamed },
                 }
                 alternate_names {
                     numPoints: numComponents,
@@ -137,7 +147,11 @@ fn plan_over(
     let p = match (extend, children) {
         (Some(p), []) => p,
         // A point alone is one entry, below.
-        (None, [ListPiece::Reference(p)]) if ctx.ref_kind(*p) != Some(ValueKind::Point) => *p,
+        (None, [ListPiece::Reference(p) | ListPiece::Element(p)])
+            if ctx.ref_kind(*p) != Some(ValueKind::Point) =>
+        {
+            *p
+        }
         // A list of its own pieces, written as a whole (ACTIONS-1.4): the
         // list of them, an essential math cell a write changes, any count.
         (None, pieces) if pieces.iter().all(|x| matches!(x, ListPiece::Text(_))) => {
@@ -220,6 +234,20 @@ fn plan_over(
             ));
         }
     };
+    // A select of one is the list it picks (CHOICES-1.8, #4531).
+    let p = ctx.one_pick_whole(p).unwrap_or(p);
+    // A list of texts written whole: the expressions its items write, an
+    // entry its items as texts (REFERENCES-2.2).
+    if let Ok(Some(ty)) = ctx.reference_type(p)
+        && ty.plays(crate::components::Role::WrittenTexts)
+    {
+        let text = wiring.hidden(Source::reference(p));
+        let math = Wire::computed(OpSpec::Sym(SymKind::TextListAsMath), vec![text]);
+        return Ok((
+            capped(wiring, math),
+            Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+        ));
+    }
     let id = ctx
         .entry_math(&ListEntry::Ref(p))
         .expect("a reference is math");
@@ -253,12 +281,9 @@ pub(crate) fn drawn_as(
 ) -> Option<(crate::components::ComponentType, usize)> {
     use crate::components::ComponentType as C;
     match name {
-        "minima"
-        | "maxima"
-        | "extrema"
-        | "xCriticalPoints"
-        | "yCriticalPoints"
-        | "curvatureChangePoints" => Some((C::OverValuePointList, 1)),
+        name if crate::components::types::POINTS_AS_MATH.contains(&name) => {
+            Some((C::OverValuePointList, 1))
+        }
         "globalMinimum" | "globalMaximum" | "globalInfimum" | "globalSupremum" => {
             Some((C::OverValuePointList, 0))
         }
@@ -352,10 +377,9 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
     let zero = ctx.constant(0.0);
-    let blank = ctx.constant(crate::program::MISSING);
     let tail_z = ctx.computed(
-        OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-        vec![spatial, blank, zero],
+        OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }),
+        vec![spatial, zero],
     );
     crate::components::geometry::vector::Planned {
         tailX: Wire::constant(0.0),

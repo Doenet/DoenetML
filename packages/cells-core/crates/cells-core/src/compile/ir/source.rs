@@ -157,6 +157,11 @@ pub(crate) enum Flow {
     VecOut(Port, u8),
     /// Math text: lowered to operators if numeric, else NaN.
     Math(ExprId),
+    /// A point's coordinate written as math that is no number and reads
+    /// nothing (`(2x, 2)`): the symbolic number that shows it, or the
+    /// missing value for one written blank; the author's value, state as
+    /// a number written there is (#3441, #4070).
+    Symbol(ExprId),
     /// A `<math>`'s `expr` prop: NaN when the math is numeric (it lowers),
     /// else as `SymExpr`.
     MathHandle(ExprId, Post),
@@ -221,6 +226,7 @@ impl Flow {
         matches!(
             self,
             Flow::Math(_)
+                | Flow::Symbol(_)
                 | Flow::MathHandle(..)
                 | Flow::MathValue(_)
                 | Flow::SymExpr(..)
@@ -469,6 +475,7 @@ mod tests {
             ),
             (Flow::VecOut(Port::table(0), 1), false),
             (Flow::Math(expr), true),
+            (Flow::Symbol(expr), true),
             (Flow::MathHandle(expr, Post::None), true),
             (Flow::MathValue(expr), true),
             (Flow::SymExpr(expr, Post::None), true),

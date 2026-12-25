@@ -1862,3 +1862,313 @@ fn unnamed_components_booleans_as_numbers_and_empty_equations_are_told() {
         assert_eq!(found, codes, "{src}");
     }
 }
+
+/// A sequence's literal parameter that is no value of its is an error at
+/// it, a blank one a warning, and the sequence is made as if it weren't
+/// written (`sequence.invalid`, DIAGNOSTICS-2.8, #3798).
+#[test]
+fn a_sequences_invalid_parameters_are_told_and_not_read() {
+    const EMPTY: &str = "doenet-e0072";
+    const VALUE: &str = "cells-bad-attribute-value";
+    const NUMBER: &str = "cells-bad-number";
+    for (src, codes, shown) in [
+        (r#"<sequence name="s" length="-0.4"/>"#, vec![], ""),
+        (
+            r#"<sequence name="s" length="-1"/>"#,
+            vec![VALUE],
+            "1, 2, 3, 4, 5, 6, 7, 8, 9, 10",
+        ),
+        (r#"<sequence name="s" to="2+1"/>"#, vec![], "1, 2, 3"),
+        (
+            r#"<sequence name="s" to="y" length="2"/>"#,
+            vec![NUMBER],
+            "1, 2",
+        ),
+        (
+            r#"<sequence name="s" type="letters" from="1" length="3"/>"#,
+            vec![VALUE],
+            "a, b, c",
+        ),
+        (
+            r#"<sequence name="s" type="math" from="x" step="y" length="3"/>"#,
+            vec![],
+            "x, x + y, x + 2 y",
+        ),
+        (
+            r#"<number name="n"/><sequence name="s" from="$n" to=" " length="3"/>"#,
+            vec![EMPTY, EMPTY],
+            "1, 2, 3",
+        ),
+        // Not blank: it holds a value.
+        (
+            r#"<number name="n">4</number><sequence name="s" to="$n"/>"#,
+            vec![],
+            "1, 2, 3, 4",
+        ),
+    ] {
+        let doc = load(&format!(r#"{src}<p name="t">$s</p>"#)).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+        assert_eq!(text(&doc, "t"), shown, "{src}");
+    }
+}
+
+/// An error at a reference or a sort quotes what the author wrote: a
+/// function reference whole, what an index can't select in, and the group
+/// a sort can't compare (DIAGNOSTICS-2.7, #3045).
+#[test]
+fn an_error_quotes_what_the_author_wrote() {
+    const SECTION: &str = r#"<section name="sec"><math>a</math><p name="q">b</p></section>"#;
+    const OPTION: &str = r#"<select name="s"><option name="o"><math>a</math></option></select>"#;
+    const GROUP: &str = r#"<setup><group name="g"><math>3</math><text>4</text></group></setup>"#;
+    for (before, src, code, quotes) in [
+        ("", "<p>$$f(2)</p>", "doenet-w0104", vec!["`$$f(2)`"]),
+        (
+            "<math name=\"m\">2</math>",
+            "<p>$$f($m, 3)</p>",
+            "doenet-w0104",
+            vec!["`$$f($m, 3)`"],
+        ),
+        (
+            "",
+            r#"<evaluate function="$f" input="2"/>"#,
+            "doenet-w0104",
+            vec!["'$f'"],
+        ),
+        (
+            SECTION,
+            "<p>$sec[2]</p>",
+            "doenet-w0180",
+            vec!["`$sec[2]`", "`<section>`"],
+        ),
+        (
+            SECTION,
+            "<p>$sec.q[1]</p>",
+            "doenet-w0180",
+            vec!["`$sec.q[1]`", "`<p>`"],
+        ),
+        (
+            OPTION,
+            "<p>$o[1]</p>",
+            "doenet-w0180",
+            vec!["`$o[1]`", "`<option>`"],
+        ),
+        (
+            GROUP,
+            "<sort>$g</sort>",
+            "doenet-e0077",
+            vec!["`<sort>`", "`<group>` of 2 components", "\"math\""],
+        ),
+        (
+            GROUP,
+            "<sortIndices>$g</sortIndices>",
+            "doenet-e0077",
+            vec!["`<sortIndices>`", "`<group>` of 2 components"],
+        ),
+    ] {
+        let doc = load(&format!("{before}{src}")).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .collect();
+        assert!(!errors.is_empty(), "{src}");
+        assert_eq!(errors[0].code, code, "{src}: {}", errors[0].message);
+        for quote in quotes {
+            assert!(
+                errors[0].message.contains(quote),
+                "{src}: {}",
+                errors[0].message
+            );
+        }
+    }
+}
+
+/// A reference read where one value is that names a component with none is
+/// a warning at it, and what reads it is made with the blank (VALUES-1.4,
+/// REFERENCES-1.3, #3163); a list, an operator over several, an action,
+/// and a conditional with a value in one of its cases refuse it.
+#[test]
+fn a_component_with_no_value_read_as_one_is_a_blank_with_a_warning() {
+    const MIX: &str = "doenet-w0203";
+    const SETUP: &str = r#"<setup><circle name="c"/><p name="q">a</p>
+        <list name="l"><group><math>1</math><math>x</math></group></list>
+        <group name="g"><math>1</math><math>x</math></group>
+        <conditionalContent name="cc"><case condition="$b"><circle/></case><else><math>2</math></else></conditionalContent></setup>
+        <boolean name="b">true</boolean>"#;
+    for (src, codes) in [
+        ("<math>($l)</math>", vec![MIX]),
+        ("<math>2$c + 1</math>", vec![MIX]),
+        ("<number>$l + 1</number>", vec![MIX]),
+        ("<math>$c + $q</math>", vec![MIX, MIX]),
+        (r#"<point xs="$l"/>"#, vec![MIX]),
+        (r#"<point x="$g" y="2"/>"#, vec![MIX]),
+        ("<sum>$l</sum>", vec!["cells-no-default-prop"]),
+        ("<number>$cc</number>", vec!["cells-no-default-prop"]),
+    ] {
+        let doc = load(&format!("{SETUP}{src}")).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// A point written in a number is left out, with a warning at the number,
+/// and its name is still reached; so a copy with one written in it keeps
+/// its source's value (DIAGNOSTICS-2.1, #3163). A reference to a
+/// description in a paragraph is a warning at the reference, and none in a
+/// graph, which takes it (#4128).
+#[test]
+fn a_child_a_tag_leaves_out_is_a_warning() {
+    for (src, codes) in [
+        (
+            r#"<number>2<point>(1,2)</point></number>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<number name="n">2</number><number copy="$n"><point/></number>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<number>2<point name="P"/></number><p>$P</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><description name="d"><p>a</p></description></setup><p>b $d</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><description name="d"><p>a</p></description></setup><graph decorative>$d</graph>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// The error box of a function reference that names nothing is in its
+/// place, not beside a blank (DIAGNOSTICS-1.2, #3163).
+#[test]
+fn a_function_reference_that_names_nothing_is_its_error_box() {
+    let doc = load("<p>$$f(2)</p>").unwrap();
+    let places: Vec<_> = doc.error_boxes().iter().map(|b| b.place).collect();
+    assert_eq!(places, [cells_core::BoxPlace::Instead]);
+}
+
+/// An item in error is a blank in the list it is written in, which has the
+/// type of the rest (DIAGNOSTICS-2.5, #3163), a repeat that would make a
+/// list of lists among them (LISTS-2.11).
+#[test]
+fn an_item_in_error_is_a_blank_in_its_list() {
+    const REPEATS: &str = r#"<repeat for="1 2"><repeat for="3 4" valueName="j"><number>$j</number></repeat></repeat>"#;
+    for (items, shown) in [
+        ("<foo/>", "＿"),
+        ("1 <foo/> 2", "1, ＿, 2"),
+        ("<text>x</text><foo/><text>a</text>", "x, ＿, a"),
+        (REPEATS, "＿"),
+        (&format!("<math>1</math>{REPEATS}"), "1, ＿"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l">{items}</list><text name="t">$l</text>"#
+        ))
+        .unwrap();
+        let errors = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error);
+        assert_eq!(errors.count(), 1, "{items}: {:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "t"), shown, "{items}");
+    }
+}
+
+/// What does nothing where it is written is a warning (DIAGNOSTICS-2.1,
+/// DIAGNOSTICS-2.8): a style no division reads (#4196, #4197), a collect
+/// that can gather nothing (#3887), and a place on a tabular's row or cell
+/// (#4037). None where something reads it, or could be gathered.
+#[test]
+fn what_does_nothing_where_it_is_written_is_a_warning() {
+    for (src, codes) in [
+        (
+            r#"<p><stylePalette palette="okabeIto"/>a</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<p><setup><styleDefinition styleNumber="2"/></setup>a</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><stylePalette palette="okabeIto"/></setup><section><group><styleDefinition styleNumber="2" lineColor="red"/></group></section>"#,
+            vec![],
+        ),
+        (
+            r#"<p name="q"><math>1</math></p><collect from="$q" componentType="point"/>"#,
+            vec!["cells-collect-gathers-nothing"],
+        ),
+        (
+            r#"<p name="q"><math>1</math></p><collect from="$q" componentType="math" maxNumber="0"/>"#,
+            vec!["cells-collect-gathers-nothing"],
+        ),
+        (
+            r#"<math name="m">1</math><p name="q">$m</p><collect from="$q" componentType="point"/>"#,
+            vec![],
+        ),
+        (
+            r#"<tabular><row rowNum="5"><cell colNum="3">A</cell></row></tabular>"#,
+            vec!["cells-attribute-ignored"; 2],
+        ),
+        (
+            r#"<spreadsheet><row rowNum="2"><cell colNum="3">1</cell></row></spreadsheet>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// A `type` in another case is applied with a warning (TYPES-2.5, #4567);
+/// a quoted text compared with a text keeps its quotes, with an info
+/// (#4370); and content the attributes of a point cover is a warning, or an
+/// info where an input decides it (VALUES-2.6, #4608).
+#[test]
+fn what_is_read_otherwise_than_it_looks_is_said() {
+    use DiagnosticKind::{Info, Warning};
+    const INPUT: &str = r#"<mathInput name="i" prefill="1"/><math name="m">$i</math>"#;
+    const TEXT: &str = r#"<setup><text name="u">ab</text><text name="v">"ab"</text></setup>"#;
+    for (src, said) in [
+        (
+            r#"<sequence type="LETTERS" from="a" to="c"/>"#.to_string(),
+            vec![(Warning, "doenet-w0197")],
+        ),
+        (
+            r#"<sort type="Text">b a</sort>"#.to_string(),
+            vec![(Warning, "doenet-w0197")],
+        ),
+        (r#"<sort type="text">b a</sort>"#.to_string(), vec![]),
+        (
+            format!(r#"{TEXT}<boolean>$u = "ab"</boolean>"#),
+            vec![(Info, "cells-quotes-compared")],
+        ),
+        (
+            format!(r#"{TEXT}<boolean>'ab' != $v</boolean>"#),
+            vec![(Info, "cells-quotes-compared")],
+        ),
+        (format!(r#"{TEXT}<boolean>$v = "ab"</boolean>"#), vec![]),
+        (format!(r#"{TEXT}<boolean>$u = ab</boolean>"#), vec![]),
+        (
+            format!(r#"{INPUT}<point x="3" y="4">$m</point>"#),
+            vec![(Info, "doenet-w0202")],
+        ),
+        (
+            format!(r#"{INPUT}<point x="3" y="4">(1,2)</point>"#),
+            vec![(Warning, "doenet-w0202")],
+        ),
+    ] {
+        let doc = load(&src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| (d.kind, d.code))
+            .collect();
+        assert_eq!(found, said, "{src}");
+    }
+}

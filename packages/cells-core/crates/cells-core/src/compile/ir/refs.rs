@@ -313,6 +313,19 @@ impl RefPlan {
 
     /// Whether the plan names nothing (an unknown name or prop, ADR
     /// 0046): an `extend` of it extends nothing (ADR 0073).
+    /// The plan of reference `node` where it names nothing.
+    pub(in crate::compile) fn nothing(node: NodeId) -> Self {
+        RefPlan {
+            then: None,
+            hops: 0,
+            steps: vec![Step::Nothing],
+            prop: None,
+            entries: Vec::new(),
+            display: RefDisplay::Written,
+            node,
+        }
+    }
+
     pub(crate) fn names_nothing(&self) -> bool {
         matches!(self.steps[..], [Step::Nothing])
     }

@@ -1,8 +1,4 @@
 {
-    "reference/attractTo.mdx#3b8fbbc7ed": {
-        "ref": "#3163",
-        "reason": "cells-arity-mismatch: prop 'coords' of <point> expects 2 cell(s) but the reference supplies 1"
-    },
     "reference/attractTo.mdx#d61025ba17": {
         "ref": "#3163",
         "reason": "cells-unsupported: unsupported: constrainTo a <intersection>"

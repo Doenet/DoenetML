@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::compile::ir::expr::{Bracketed, LeafShape, splice_lists};
+use crate::components::values::math::{MAX_FORMS, WrittenForm, written_form};
 
 /// Expand, math: a math's source per instance, numeric (lowered to operators
 /// over slots) or symbolic (an `Instantiate` over its leaves).
@@ -265,9 +266,12 @@ impl<'c> Builder<'c> {
                 }
                 let cells = slots
                     .into_iter()
-                    .map(|s| match self.math_target(s) {
-                        Some(m) => bound(m, true),
-                        None => bound(s, false),
+                    .map(|s| {
+                        let math = self.math_target(s);
+                        match math.or_else(|| self.lowered_form(s, scope)) {
+                            Some(m) => bound(m, true),
+                            None => bound(s, false),
+                        }
                     })
                     .collect();
                 Ok(match shape.tree(cells) {
@@ -446,17 +450,84 @@ impl<'c> Builder<'c> {
     fn leaf_slot(&mut self, plan: RefId, scope: ScopeId) -> Result<(SlotId, bool)> {
         let slot = self.one_ref(plan, scope)?;
         if self.value_type(slot) == ValueType::Text {
-            let parse = match self.compiled.plans.latex_texts.contains(&plan) {
-                true => SymKind::LatexAsMath,
-                false => SymKind::TextAsMath,
-            };
-            let parsed = self.op_slot(OpSpec::Sym(parse), &[slot], scope);
+            let parse = self.compiled.plans.parse_of_text(plan);
+            let parsed = self.op_slot(parse, &[slot], scope);
             return Ok((parsed, true));
         }
-        Ok(match self.math_target(slot) {
+        if let Some(m) = self.math_target(slot) {
+            return Ok((m, true));
+        }
+        Ok(match self.lowered_form(slot, scope) {
             Some(m) => (m, true),
             None => (slot, false),
         })
+    }
+
+    /// A lowered math whose `expr` or `value` is `slot`, as math that
+    /// reads it holds it (math.content): its text as written beside its
+    /// value, `$n^2` as `2^2`. None where it has no text but its number.
+    /// As the template graph finds it.
+    pub(in crate::build) fn lowered_form(
+        &mut self,
+        slot: SlotId,
+        scope: ScopeId,
+    ) -> Option<SlotId> {
+        let (comp, value, written, expr) = self.lowered_ports(slot, MAX_FORMS)?;
+        let [value, written, expr] = [value, written, expr].map(|pi| self.slot(comp, pi));
+        Some(self.op_slot(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: false }),
+            &[value, written, expr],
+            scope,
+        ))
+    }
+
+    /// The `written` of `<math>$q</math>`, one reference: that of the
+    /// lowered math it names, if it has one.
+    pub(in crate::build) fn referent_form(
+        &mut self,
+        expr: ExprId,
+        scope: ScopeId,
+    ) -> Option<SlotId> {
+        let &crate::compile::ir::expr::Expr::Cell(p) = self.compiled.plans.arena.get(expr) else {
+            return None;
+        };
+        if self.compiled.plans.leaf_shapes.contains_key(&p) {
+            return None;
+        }
+        let slot = self.one_ref(p, scope).ok()?;
+        self.lowered_form(slot, scope)
+    }
+
+    /// The component `slot` is the expression or value of, with its
+    /// `value`, `written` and `expr` ports, when it has a text as written.
+    fn lowered_ports(
+        &mut self,
+        slot: SlotId,
+        depth: u32,
+    ) -> Option<(CompIdx, usize, usize, usize)> {
+        let comp = self.slot_comp[slot.index()];
+        if comp == CompIdx::NONE || depth == 0 {
+            return None;
+        }
+        let ty = self.components.component_type[comp.index()];
+        let pi = self.slots().port_of(comp, slot);
+        let [value, written, expr] = crate::components::values::math::form_ports(ty)?;
+        let i = self.comp_instance[comp.index()];
+        if ![value, written, expr].contains(&pi) || i.is_none() || self.is_symbolic(comp) {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);
+        let form = written_form(ty, self.compiled.plans, &plan.props);
+        let has = match form {
+            WrittenForm::Own => true,
+            WrittenForm::None => false,
+            WrittenForm::Of(p) => {
+                let of = self.one_ref(p, inst.scope).ok()?;
+                self.lowered_ports(of, depth - 1).is_some()
+            }
+        };
+        has.then_some((comp, value, written, expr))
     }
 
     /// The value of coordinate `expr`, math with references, read as math:
@@ -467,27 +538,25 @@ impl<'c> Builder<'c> {
         Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[math], scope))
     }
 
-    /// Whether coordinate `expr`, math with references, reads a value that
-    /// is math, or a text, the math it writes.
-    pub(in crate::build) fn is_math_coord(&mut self, expr: ExprId, scope: ScopeId) -> bool {
-        if !self.compiled.plans.coord_maths.contains(&expr) {
-            return false;
-        }
-        let mut plans = Vec::new();
-        self.compiled.plans.arena.cell_leaves(expr, &mut plans);
-        plans.into_iter().any(|p| {
-            self.one_ref(p, scope).is_ok_and(|s| {
-                self.value_type(s) == ValueType::Text || self.math_target(s).is_some()
-            })
-        })
+    /// Whether coordinate `expr`, math with references, instantiated as
+    /// `made`, reads a value that is math, or a text, the math it writes.
+    pub(in crate::build) fn is_math_coord(&self, expr: ExprId, made: ExprId) -> bool {
+        self.compiled.plans.coord_maths.contains(&expr)
+            && self
+                .arena
+                .any_cell(made, &|leaf| self.math_leaves.contains(&leaf))
     }
 
     /// The slot a `$ref` inside math lowered to numbers names: one cell. A
     /// text is the number it writes, read in the tick
     /// (`SymKind::TextAsNumber`; REFERENCES-2.2, ADR 0064 §3), as the template graph
     /// reads it.
-    fn math_ref(&mut self, plan: RefId, scope: ScopeId) -> Result<SlotId> {
+    /// `math` is set where what it names is math, or a text, and a
+    /// coordinate may read it.
+    fn math_ref(&mut self, plan: RefId, scope: ScopeId, math: &mut bool) -> Result<SlotId> {
         let slot = self.one_ref(plan, scope)?;
+        *math = !self.compiled.plans.coord_maths.is_empty()
+            && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
         if self.value_type(slot) == ValueType::Text {
             // A text read as LaTeX (VALUES-2.7, #4336): the number the math
             // it writes evaluates to.
@@ -535,6 +604,10 @@ impl<'c> Builder<'c> {
 
     /// The expression slot a prop stands for, by its type's [`ExprOf`](crate::components::ExprOf).
     pub(in crate::build) fn expr_target(&mut self, slot: SlotId) -> Option<SlotId> {
+        // What a cell chooses among symbolic maths (`$r[$k].m`).
+        if let Some(&expr) = self.chosen_exprs.get(&slot) {
+            return Some(expr);
+        }
         let comp = self.slot_comp[slot.index()];
         if comp == CompIdx::NONE {
             return None;
@@ -592,7 +665,10 @@ impl<'c> Builder<'c> {
             && matches!(
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
-                    SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. }
+                    SymKind::Entry
+                        | SymKind::EntryInside
+                        | SymKind::NumberAsMath { .. }
+                        | SymKind::NumberAsWritten { .. }
                 ))
             )
         {
@@ -679,12 +755,13 @@ impl<'c> Builder<'c> {
             return Ok(done);
         }
         let e = self.compiled.plans.arena.get(id).clone();
+        let mut math = false;
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
             // `e` and infinity where math is numeric (ADR 0083).
             Expr::Sym(s) if let Some(v) = expr::named_constant(&s) => Expr::Num(v),
             Expr::Sym(s) => Expr::Sym(s),
-            Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope)?),
+            Expr::Cell(plan) => Expr::Cell(self.math_ref(plan, scope, &mut math)?),
             Expr::Add(a, b)
             | Expr::Sub(a, b)
             | Expr::Mul(a, b)
@@ -717,6 +794,9 @@ impl<'c> Builder<'c> {
             ),
         };
         let done = self.arena.push(out);
+        if math {
+            self.math_leaves.insert(done);
+        }
         if let Some(key) = class {
             self.instantiated.insert(key, done);
         }

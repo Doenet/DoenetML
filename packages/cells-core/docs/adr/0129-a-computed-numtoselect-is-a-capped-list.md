@@ -72,7 +72,9 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   (`<p>$c</p>`, `$ci.selectedValues`, an answer's
   `submittedResponses.ci`) is a made value list of its own capped type
   (`CappedNumberList`, `CappedMathList`, `CappedTextList`,
-  `CappedBooleanList`): its entries the referent's cells, its live
+  `CappedBooleanList`, and `CappedPointList` for a cobweb's `vertices`,
+  which a `<list>` of points ending with one settles as too): its
+  entries the referent's cells, its live
   length the referent's (`ListShape::live_of`: a capped list's `live`,
   a named sequence's own, a choice input's `numSelectedIndices`, or for
   an answer's recorded places the count of those that hold a value,
@@ -164,6 +166,19 @@ row 178).
 
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
 
+## Amendment: a collect gathers a capped list's live entries (2026-12-24)
+
+A `<collect>` gathers an entry of a list by its row, and a capped list has
+a row for each place, past its live length too: a collect counted all 32
+(#3849). A build now gathers the rows below the live length, records the
+length it used (`Structure::lengths`), and is built again when the length
+differs, as a repeat's count and a case a collect gathers through (#3848)
+are. The template graph keeps every row, and the collect's count reads the
+live length, so a length that reads what is gathered from the list is a
+loop. The length, as whether a case is shown, is a root of the live walk, so
+that it has a cell where nothing shows the list. A length that is a literal is as
+before.
+
 ## Amendment: a sampler draws afresh when its count changes (2026-12-24)
 
 A sampler (`<samplePrimeNumbers>`, `<sampleRandomNumbers>`, and the
@@ -196,3 +211,17 @@ where that count is a constant past the cap (`check_capped`). A count a
 reader's input gives is known only as the document runs, where no
 diagnostic is given (ADR 0013): such an element shows no items, or the
 missing value, never some of them.
+
+2026-12-25 (CORE-REQUESTS row 239): a `<tally>` with no `categories` has as
+many entries as distinct operands, which only the run knows where it has
+several, so its record tells no count (`CountedEntries::count`) and what
+reads it reads its live entries, whole or by its list's name (`$t`,
+`$t.numbers`). It was spliced as one entry per operand, its empty places
+among them. A `<chart>` and a `<series>` are capped lists too, no longer
+refusing a collection whose count a value gives; a chart's `categories` is
+a named sequence, live to the length of its longest series. A list of
+numbers may hold several such collections, wherever they are written: one
+instruction packs their items (`SymKind::PackLists`), which passes no write
+to them. A text read as a number where only the type pass knows it for one
+is the number it writes (`Flow::ValueOf`), not its place in the table of
+texts.

@@ -76,7 +76,7 @@ impl PlannedOp {
             // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
                 post, blank, lone, ..
-            } if post.writes_through(*blank || *lone) => u64::MAX,
+            } if post.writes_through(*blank, *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -203,6 +203,8 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     /// The reference sites built: one per site and instance of where it
     /// stands (a core API `showReference`, ADR 0120).
     pub(in crate::build) sites: Vec<SiteComp>,
@@ -237,6 +239,9 @@ pub(in crate::build) struct Builder<'c> {
     /// and scope that name it (#3444): resolved once, so a drag writes
     /// both coordinates through one value.
     pub(in crate::build) coord_maths: HashMap<(RefId, ScopeId), SlotId>,
+    /// By the choose of what a cell indexes, a value of several symbolic
+    /// maths (`$r[$k].m`), the choose of their expressions.
+    pub(in crate::build) chosen_exprs: HashMap<SlotId, SlotId>,
     /// A component standing for whichever branch a conditional content
     /// takes, an interface name -> the branches' components it stands for.
     pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
@@ -302,6 +307,10 @@ pub(in crate::build) struct Builder<'c> {
     pub(in crate::build) share_math: bool,
     /// Each expression class instantiated, by scope.
     pub(in crate::build) instantiated: HashMap<(ExprId, ScopeId), ExprId>,
+    /// The cell leaves of the build's arena that read a value that is
+    /// math, or a text, where a coordinate may read one
+    /// (`Plans::coord_maths`).
+    pub(in crate::build) math_leaves: crate::compile::ir::expr::ExprSet,
     /// Each node of the build's arena lowered, to its slot.
     pub(in crate::build) lowered: HashMap<ExprId, SlotId>,
     /// The node of the element whose expansion or resolution failed; none
@@ -367,6 +376,10 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The stand-ins, each with the components it chooses among.
+    pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
+    /// The lists of a live length a collect gathers from.
+    pub(in crate::build) lengths: Vec<Length>,
     pub(in crate::build) sites: Vec<SiteComp>,
     pub(in crate::build) missing: Option<SlotId>,
     /// One slot per constant an operator or a hold reads, by the value's
@@ -490,6 +503,8 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            stand_ins,
+            lengths,
             sites,
             missing,
             consts,
@@ -528,6 +543,8 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            stand_ins,
+            lengths,
             sites,
             missing,
             consts,
@@ -783,8 +800,10 @@ impl<'c> Builder<'c> {
                 settings_from: Default::default(),
                 holds_input: Default::default(),
                 hidden_with: Default::default(),
+                hidden_around: Default::default(),
                 pieces: Default::default(),
                 operands: Default::default(),
+                operand_around: Default::default(),
                 entry_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
@@ -808,6 +827,7 @@ impl<'c> Builder<'c> {
             comp_repeat: Vec::with_capacity(guess),
             repeats: Vec::new(),
             gates: Vec::new(),
+            lengths: Vec::new(),
             case_scopes: HashMap::default(),
             sites: Vec::new(),
             deferred_sites: Vec::new(),
@@ -822,6 +842,7 @@ impl<'c> Builder<'c> {
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
             coord_maths: HashMap::default(),
+            chosen_exprs: HashMap::default(),
             stand_ins: HashMap::default(),
             unsized_stand_ins: HashMap::default(),
             shown_stand_ins: HashMap::default(),
@@ -847,6 +868,7 @@ impl<'c> Builder<'c> {
             author_ops: Vec::new(),
             share_math: false,
             instantiated: HashMap::default(),
+            math_leaves: Default::default(),
             lowered: HashMap::default(),
             failed_node: None,
             iterations: 0,
@@ -1926,7 +1948,9 @@ impl<'c> Builder<'c> {
             {
                 let targets =
                     self.port_targets(Resolved::Comp(c), Some(prop), plan, None, scope)?;
-                self.place_point_list(idx, &targets);
+                let live = self.components.component_type[c.index()].live_len();
+                let live = live.map(|pi| self.slot(c, pi));
+                self.place_point_list(idx, &targets, live, scope);
             }
             // A table's points whole (a segment's `endpoints`) shows as a
             // list of them (#3447).
@@ -1941,7 +1965,7 @@ impl<'c> Builder<'c> {
                         None => self.missing_slot(),
                     })
                     .collect();
-                self.place_point_list(idx, &targets);
+                self.place_point_list(idx, &targets, None, scope);
             }
             // One point of a list of points (`$pg.vertices[2]`) shows as
             // that point (#3447).
@@ -2099,7 +2123,9 @@ impl<'c> Builder<'c> {
                 // A prop that stands for an expression (a math's `value`)
                 // shows the expression where it holds one, as math text
                 // reads it (ADR 0038).
-                if let Some(expr) = self.expr_target(targets[0]) {
+                // A math lowered to numbers shows its text as written.
+                let shown = self.expr_target(targets[0]);
+                if let Some(expr) = shown.or_else(|| self.lowered_form(targets[0], scope)) {
                     targets[0] = expr;
                 }
                 // A string id shows as a text, a math cell as a math; a
@@ -2208,6 +2234,10 @@ impl<'c> Builder<'c> {
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
+                // So is a list over a value in an iteration or a pick: its
+                // items are made from its count, which a copy has none of
+                // (#4531).
+                let through_iteration = through_iteration && component_type.def().item.is_none();
                 let read_as_value = !through_iteration && reads_as.is_some();
                 // A bare `$c` of a collect shows copies of what it gathers,
                 // made once the collect is expanded (CORE-REQUESTS row 97).
@@ -2372,8 +2402,19 @@ impl<'c> Builder<'c> {
     /// Make `idx`, a `$ref` child naming a list of points whole, a
     /// `<pointList>` of them: each entry's two cells aliasing two of
     /// `targets`, with rows of its own; its table props the missing value.
-    fn place_point_list(&mut self, idx: CompIdx, targets: &[SlotId]) {
-        let ty = Role::PointValues.ty();
+    /// With a `live` length, a capped one, each row past it hidden (a
+    /// cobweb's `vertices`).
+    fn place_point_list(
+        &mut self,
+        idx: CompIdx,
+        targets: &[SlotId],
+        live: Option<SlotId>,
+        scope: ScopeId,
+    ) {
+        let ty = match live {
+            Some(_) => Role::CappedPointValues.ty(),
+            None => Role::PointValues.ty(),
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n_table = ty.prop_defs().len();
         let n = n_table + shape.list_props(targets.len() / 2);
@@ -2393,9 +2434,17 @@ impl<'c> Builder<'c> {
                 }
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(idx, pi);
-            self.set_source(s, BuiltSource::Const(0.0));
+        if let Some(live) = live {
+            if let Some(pi) = ty.live_len() {
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(live));
+            }
+            for (k, pi) in shape.hide_slots(n).enumerate() {
+                let at = self.const_slot((k + 1) as f64);
+                let past = self.op_slot(OpSpec::Lt, &[live, at], scope);
+                let s = self.slot(idx, pi);
+                self.set_source(s, BuiltSource::Alias(past));
+            }
         }
         self.rows_of(idx, &[]);
     }
@@ -2575,13 +2624,16 @@ impl<'c> Builder<'c> {
 
     /// Descendants of `c` of `component_type`, in document order, not
     /// recursing into a match, nor into a case that is not shown (#3848),
-    /// each case that holds one kept in `gates`.
+    /// each case that holds one kept in `gates`; and of a list whose length
+    /// a value gives only the entries it has, the list kept in `lengths`.
     pub(in crate::build) fn collect_descendants(
         &mut self,
         c: CompIdx,
         component_type: ComponentType,
         out: &mut Vec<CompIdx>,
     ) {
+        let first = out.len();
+        let live = self.live_length_key(c);
         for e in self.child_comps(c) {
             let ty = self.components.component_type[e.index()];
             if ty == component_type || ty.gathered_as_math(component_type) {
@@ -2606,6 +2658,43 @@ impl<'c> Builder<'c> {
                 }
             }
         }
+        // Its rows are its entries, a place for each it might have.
+        if let Some(key) = live
+            && out.len() > first
+        {
+            let gathered = self.counts.get(key.0, key.1);
+            if !self.lengths.iter().any(|l| l.key == key) {
+                self.lengths.push(Length {
+                    list: c,
+                    key,
+                    gathered,
+                });
+            }
+            out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// What names list `c` in every build when a value gives how many
+    /// entries it has: the scope and the element whose length it is, its
+    /// own or that of the list it copies. None for one whose length is a
+    /// literal, as the template graph has it (`live_length`).
+    fn live_length_key(&self, c: CompIdx) -> Option<(ScopeId, NodeId)> {
+        let live = self.components.component_type[c.index()].live_len()?;
+        let mut s = self.slot(c, live);
+        while let BuiltSource::Alias(of) = self.sources[s.index()] {
+            s = of;
+        }
+        let of = self.slot_comp[s.index()];
+        if of == CompIdx::NONE || self.comp_instance[of.index()].is_none() {
+            return None;
+        }
+        let inst = self.instances[self.comp_instance[of.index()].index()];
+        let tpl = &self.compiled.plans.templates[inst.template.index()];
+        let literal = matches!(
+            tpl.plan(inst.elem).props.get(self.slots().port_of(of, s)),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then(|| (inst.scope, tpl.row(inst.elem).node))
     }
 
     /// The scope of what case `c` holds, or what the case it copies does;
@@ -2853,12 +2942,21 @@ impl<'c> Builder<'c> {
         }
         // The owner of the prop it copies, whose display settings fill in
         // its own (ADR 0107).
-        let settings_from = self.compiled.plans.templates[inst.template.index()]
+        let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
-            .settings_from;
-        if let Some(p) = settings_from
-            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
-        {
+            .settings();
+        let from = settings
+            .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
+            .map(|(p, (to, prop))| match to {
+                // The one item of an iteration (`$l[2]` of a list over a
+                // value).
+                Resolved::Iter(c, scope) => match self.iteration_components(c, scope)[..] {
+                    [one] => (p, Resolved::Comp(one), prop),
+                    _ => (p, to, prop),
+                },
+                to => (p, to, prop),
+            });
+        if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the
             // list has made them.
             let row = match &self.compiled.plans.refs[p.index()].entries[..] {
@@ -2896,10 +2994,7 @@ impl<'c> Builder<'c> {
                 self.note_shown_entry(comp, p, inst.scope);
             }
         }
-        let settings_entry = self.compiled.plans.templates[inst.template.index()]
-            .plan(inst.elem)
-            .settings_entry;
-        if let Some(p) = settings_entry {
+        if let Some(p) = settings.and_then(|s| s.entry) {
             self.note_shown_entry(comp, p, inst.scope);
         }
         // A copy of a type with a list was made whole by `place_list_copy`:
@@ -3062,12 +3157,17 @@ impl<'c> Builder<'c> {
                 // it is (a numeric math holds none).
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
-                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                        && let [Arg::Ref(read, _), Arg::Ref(..)] = **args =>
                 {
                     let expr = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
                     let number = self.arg_slot(args[1], comp, inst.scope, component_type, pi)?;
                     if self.value_type(expr) == ValueType::Math {
                         BuiltSource::Alias(self.op_slot(**spec, &[expr], inst.scope))
+                    } else if self.value_type(expr) == ValueType::Text {
+                        // The math the text writes, parsed in the tick.
+                        let parse = self.compiled.plans.parse_of_text(read);
+                        let math = self.op_slot(parse, &[expr], inst.scope);
+                        BuiltSource::Alias(self.op_slot(**spec, &[math], inst.scope))
                     } else {
                         BuiltSource::Alias(number)
                     }
@@ -3110,7 +3210,7 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(v)
                     } else if self.arena.is_numeric(id) {
                         let number = self.lower(id, inst.scope);
-                        if self.is_math_coord(*expr, inst.scope) {
+                        if self.is_math_coord(*expr, id) {
                             // Its number, or its math where a math it reads
                             // gives none (#4070).
                             let math = self.coord_math(*expr, inst.scope)?;
@@ -3122,29 +3222,25 @@ impl<'c> Builder<'c> {
                         // Math with a symbol of its own, `2$m+c`.
                         BuiltSource::Alias(self.coord_math(*expr, inst.scope)?)
                     } else {
-                        // A coordinate that is no number, `a`, is the
-                        // symbolic number of its expression, which shows
-                        // it (#3441); one written blank is the missing
-                        // value, as `SymKind::Coordinate` gives it (ADR
-                        // 0046, #4140). Reading nothing, it is the
-                        // author's value, state when a student can write
-                        // it, as a number written there is (ADR 0018).
-                        let coord = self.compiled.plans.coord_exprs.contains(expr);
-                        match coord.then(|| self.sym_source(*expr, Post::None, inst.scope)) {
-                            Some(Ok(BuiltSource::Const(h)))
-                                if !h.is_nan()
-                                    && self.engine.is_blank(crate::sym::Handle::new(h as u32)) =>
-                            {
-                                BuiltSource::Given(crate::program::MISSING)
-                            }
-                            Some(Ok(BuiltSource::Const(h))) if !h.is_nan() => {
-                                let h = self.engine.simplify(crate::sym::Handle::new(h as u32));
-                                BuiltSource::Given(crate::program::symbolic(h.get()))
-                            }
-                            _ => BuiltSource::Const(f64::NAN),
-                        }
+                        BuiltSource::Const(f64::NAN)
                     }
                 }
+                // Its expression's symbolic number, which shows it (#3441);
+                // one written blank the missing value, as
+                // `SymKind::Coordinate` gives it (ADR 0046, #4140). Reading
+                // nothing, it is the author's value, state when a student
+                // can write it, as a number written there is (ADR 0018).
+                Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
+                    Ok(BuiltSource::Const(h)) if !h.is_nan() => {
+                        let h = crate::sym::Handle::new(h as u32);
+                        BuiltSource::Given(if self.engine.is_blank(h) {
+                            crate::program::MISSING
+                        } else {
+                            crate::program::symbolic(self.engine.simplify(h).get())
+                        })
+                    }
+                    _ => BuiltSource::Const(f64::NAN),
+                },
                 Flow::MathHandle(expr, post) => {
                     // Symbolic when the compile typed the port math (ADR 0032).
                     if self
@@ -3203,6 +3299,17 @@ impl<'c> Builder<'c> {
                         )
                     {
                         self.written_source(*expr, *post, inst.scope)?
+                    } else if !self.is_symbolic(comp)
+                        && let Some(form) = self.referent_form(*expr, inst.scope)
+                    {
+                        // By this math's own `simplify` and `expand`, as a
+                        // formula is (math.simplify).
+                        match *post {
+                            Post::None => BuiltSource::Alias(form),
+                            post => {
+                                self.op_source(OpSpec::Sym(SymKind::Normalize { post }), &[form])
+                            }
+                        }
                     } else {
                         BuiltSource::Const(f64::NAN)
                     }
@@ -3241,6 +3348,15 @@ impl<'c> Builder<'c> {
                     {
                         let expr = self.slot(comp, expr.index());
                         self.op_source(OpSpec::Sym(SymKind::Evaluate), &[expr])
+                    } else if self.compiled.plans.port_type(
+                        inst.template.index(),
+                        slot_off_of(self, inst).offset(numeric.index()),
+                    ) == PortType::Text
+                    {
+                        // A text is the number it writes (LISTS-2.5), not
+                        // its place in the table.
+                        let text = self.slot(comp, numeric.index());
+                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }

@@ -64,15 +64,15 @@ spec! {
         expect { "f.expr" = "x^2 + 5" }
     }
 
-    case "a math of a numeric math reads its number" {
+    case "a math of a numeric math reads it as written" {
         doenet r#"<numberInput name="a" value="2"><label>a</label></numberInput>
                   <math name="m">$a + 1</math>
                   <math name="n">2$m</math>
                   <math name="g">$m + y</math>"#;
         // A numeric math has no expression, and shows its text as
-        // written, its leaves' values in it (#3471); a math of it reads its
-        // number.
-        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "g.value" = f64::NAN, "g.expr" = "3 + y" }
+        // written, its leaves' values in it (#3471); a math of it holds it
+        // as written (math.content, VALUES-1.1), and computes its number.
+        expect { "n.value" = 6, "m.expr" = "", "m.written" = "2 + 1", "n.written" = "2 (2 + 1)", "g.value" = f64::NAN, "g.expr" = "2 + 1 + y" }
     }
 
     case "a call over numbers is a number; a constant call or one over a symbol stays as written" {
@@ -112,6 +112,19 @@ spec! {
         doenet r#"<math name="m">(1 + 2</math><math name="b">3 +</math><boolean name="k">isblank($m)</boolean>"#;
         diagnostics["cells-bad-math", "cells-missing-operand"]
         expect { "b.expr" = "3+", "k.value" = 1 }
+    }
+
+    case "a relation or a connective over references is held as written" {
+        doenet r#"<mathInput name="i" prefill="1"><label>i</label></mathInput><mathInput name="j" prefill="x"><label>j</label></mathInput>
+                  <math name="n">not ($i = 1)</math><math name="a">$i = 1 and $j &lt; 2</math>
+                  <math name="o">$n or x</math><math name="c">0 &lt; $i &lt;= 5</math><math name="f">$i iff $j</math>
+                  <math name="s" simplify>$i + 1 &lt; $j + $j</math>
+                  <boolean name="b">$c = (0 &lt; 1 &lt;= 5)</boolean>"#;
+        diagnostics[]
+        expect { "n.expr" = "¬(1 = 1)", "a.expr" = "(1 = 1) and (x < 2)", "o.expr" = "(¬(1 = 1)) or x",
+                 "c.expr" = "0 < 1 ≤ 5", "f.expr" = "1 ⟺ x", "s.expr" = "2 < 2 x", "b.value" = 1 }
+        request { "i.expr" = "y" }
+        expect { "n.expr" = "¬(y = 1)", "c.expr" = "0 < y ≤ 5", "b.value" = 0 }
     }
 
     case "simplify and expand" {
@@ -469,11 +482,12 @@ spec! {
 
     // ADR 0064 §1, ADR 0076 step 8: one cell per entry, a number where the
     // entry is numeric and a math cell where it is symbolic.
+    // As written (math.content).
     case "a tuple holds its entries" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1+1, 2, 3)</math>
                   <math name="sx">(x, 1)</math><math name="sxp">(x+1, 2)</math>"#;
         expect {
-            "m.expr" = "(1, 2)", "m3.expr" = "(2, 2, 3)", "m3.numDimensions" = 3,
+            "m.expr" = "(1, 2)", "m3.expr" = "(1 + 1, 2, 3)", "m3.numDimensions" = 3,
             "sx.expr" = "(x, 1)", "sxp.expr" = "(x + 1, 2)",
         }
     }

@@ -768,16 +768,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0015 at "<sequence type=\"letters\" from=\"a\" to=\"1\"/>"'
             - 'after the load: no error at "step=\"q\""'
             - 'after the load: unexpected info doenet-i0013 at "<sequence type=\"letters\" step=\"q\"'
-    cells:
-        ref: "#3798"
-        reason: "each shows nothing with no diagnostic, but letters from or to 1, an error at the whole tag in its place"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "length=\"-1\""'
-            - 'after the load: no error at "step=\"x\""'
-            - 'after the load: no error at "from=\"y\""'
-            - 'after the load: no error at "type=\"bogus\""'
-            - 'after the load: no error at "to=\"x\""'
 ```
 
 ```yaml case
@@ -893,19 +883,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-i0014 at "<sequence from=\"2\" to=\"$nan\"/>"'
             - 'after the load: unexpected info doenet-i0016 at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
             - 'after the load: unexpected info doenet-i0016 at "<sequence type=\"math\" from=\"2\" to=\"$nan\" length=\"3\"/>"'
-    cells:
-        ref: "#3798"
-        reason: "a blank written is ignored with no warning; one from an empty number shows nothing, and a math sequence reading it is unsupported (#3799)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "from=\"\""'
-            - 'after the load: no warning at "to=\"\""'
-            - 'after the load: no warning at "step=\"\""'
-            - 'after the load: no warning at "length=\"\""'
-            - 'after the load: no warning at "to=\"$nan\""'
-            - 'after the load: no warning at "from=\"$nan\""'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"$nan\" to=\"3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sequence type=\"math\" from=\"2\" to=\"$nan\" length=\"3\"/>"'
 ```
 
 ## How it is shown

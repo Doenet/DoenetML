@@ -230,6 +230,13 @@ impl<'a> Outlining<'a> {
             }
         }
         settled.description_refs = description_refs(dast);
+        for n in NodeId::below(dast.len()) {
+            for &c in dast.children(n) {
+                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                    settled.left_out.insert(c);
+                }
+            }
+        }
         Outlining {
             dast,
             settled,
@@ -570,8 +577,12 @@ impl<'a> Outlining<'a> {
     /// outlining makes one.
     fn push_template(&mut self, parent: Option<(TemplateId, ElemId)>) -> TemplateId {
         let t = TemplateId::from_index(self.tables.len());
+        let doc = parent.map_or(0, |(pt, pe)| {
+            crate::compile::ir::names::elem_doc(self.dast, self.outlined(pt), pe)
+        });
         self.settled.templates.push(Outlined {
             parent,
+            doc,
             ..Default::default()
         });
         self.tables.push(Tables::default());
@@ -657,40 +668,25 @@ impl<'a> Outlining<'a> {
             // where both are visible, an error only at a reference that
             // names it there, and each is reached from inside itself
             // (NAMES-1.2).
-            let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
+            let doc = elem_doc(dast, tpl, ElemId::from_index(e));
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
             // From outside an ancestor of the same name, the name is behind
             // it: the ancestor keeps it (NAMES-1.2).
-            let mut a = name_scope;
-            loop {
-                if a != ROOT_SCOPE
-                    && crate::compile::ir::names::elem_doc(dast, &tpl.elems, a) != doc
-                {
-                    names
-                        .sealed
-                        .entry((t, a, id))
-                        .and_modify(|o| *o = AMBIGUOUS)
-                        .or_insert(ElemId::from_index(e));
-                    break;
-                }
-                if a == ROOT_SCOPE && doc != 0 {
-                    break;
-                }
+            for (a, edge) in scopes_outward(dast, tpl, name_scope, doc) {
                 names
-                    .by_scope
+                    .table(edge)
                     .entry((t, a, id))
                     .and_modify(|o| {
-                        if !is_ancestor(tpl, *o, name_scope) {
+                        if edge || !is_ancestor(tpl, *o, name_scope) {
                             *o = AMBIGUOUS;
                         }
                     })
                     .or_insert(ElemId::from_index(e));
-                if a == ROOT_SCOPE || a == stop {
+                if a == stop {
                     break;
                 }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
         Ok(ElemId::from_index(e))
@@ -1319,6 +1315,7 @@ impl<'a> Outlining<'a> {
                                 .is_some()
                             || self.named_owned(component_type, n)
                     })
+                    .chain(self.named_in_members(component_type, el))
                     .collect();
                 // The elements a member of one of its groups reads as a
                 // value (a `<line>` in a point's `<constrainTo>`), built
@@ -1338,7 +1335,7 @@ impl<'a> Outlining<'a> {
                                     let ty = self.outlined(t).elems[x.index()].component_type;
                                     ty.named_in_owner()
                                         && ty.only_in_owner()
-                                        && ty.def().owner == Some(component_type)
+                                        && ty.owned_within(component_type)
                                 }
                                 _ => false,
                             })
@@ -1535,12 +1532,15 @@ impl<'a> Outlining<'a> {
                 // A tag in another case is a name, applied with a warning for
                 // one release (NAMES-1.1, #3163).
                 let tag = text.trim();
-                let (found, other_case) = match ComponentType::from_tag(tag) {
+                let (found, other_case) = match ComponentType::from_tag(tag)
+                    .or_else(|| crate::components::values::list::gathered_by_tag(tag))
+                {
                     Some(k) => (Some(k), None),
                     None => match ComponentType::ALL
                         .iter()
                         .filter(|k| !k.def().flags.internal)
                         .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                        .chain(crate::components::values::list::gathered_tags())
                         .find(|(t, _)| t.eq_ignore_ascii_case(tag))
                     {
                         Some((t, k)) => (Some(k), Some(t)),
@@ -1551,6 +1551,13 @@ impl<'a> Outlining<'a> {
                 let component_type = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                // What it gathers would be a list of lists (LISTS-2.11).
+                if crate::components::values::list::is_list(component_type) {
+                    let what = format!(
+                        "a <collect> of lists (componentType=\"{tag}\"), a list of lists: write the type of their entries"
+                    );
+                    return Err(Error::Unsupported(what).at_attr(&written));
+                }
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
                     let mut warning = Diagnostic::warning(
@@ -1717,7 +1724,7 @@ impl<'a> Outlining<'a> {
                     if tag == "_dynamicChildren" || tag == "_repeatSetup" {
                         continue;
                     }
-                    if self.left_out(t, name_scope, tag) {
+                    if self.left_out(t, name_scope, tag) && !self.in_a_member(t, name_scope, n) {
                         // In a `<group>` in its owner, or in a type that
                         // lends it to its items, that reads it
                         // (PLACEMENT-1.2, #4255): never made, and no warning.
@@ -1863,14 +1870,25 @@ impl<'a> Outlining<'a> {
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
     }
 
+    /// Whether `n` is written, with a name, in a child only `parent`
+    /// reads ([`Self::named_in_members`]).
+    fn in_a_member(&self, t: TemplateId, parent: ElemId, n: NodeId) -> bool {
+        parent != ROOT_SCOPE
+            && self.outlined(t).elems.get(parent.index()).is_some_and(|p| {
+                p.node != NodeId::NONE
+                    && self.named_in_members(p.component_type, p.node).contains(&n)
+            })
+    }
+
     /// Whether element `e`, of an owned type, is written directly in an
     /// element of the type that owns it.
     fn in_its_owner(&self, t: TemplateId, e: ElemId) -> bool {
         let elems = &self.outlined(t).elems;
         let el = &elems[e.index()];
         el.name_scope != ROOT_SCOPE
-            && el.component_type.def().owner
-                == elems.get(el.name_scope.index()).map(|p| p.component_type)
+            && elems
+                .get(el.name_scope.index())
+                .is_some_and(|p| el.component_type.owned_within(p.component_type))
     }
 
     /// Whether child `n` of an element of type `owner` is one only its
@@ -1883,6 +1901,26 @@ impl<'a> Outlining<'a> {
                 ty.named_in_owner() && ty.only_in_owner() && ty.def().owner == Some(owner)
             })
             && d.attr_peek(n, "name").is_some()
+    }
+
+    /// The named elements in the children of `el`, of type `owner`, that
+    /// are only `owner`'s, which only those children read (a `<curve>`'s
+    /// `<bezierControls>`'s `<controlVectors name>`): built in `el`, for
+    /// references to them.
+    fn named_in_members(&self, owner: ComponentType, el: NodeId) -> Vec<NodeId> {
+        let d = self.dast;
+        let mut out = Vec::new();
+        for &n in d.children(el) {
+            if d.kind(n) == NodeKind::Element
+                && let Some(ty) = ComponentType::from_tag(d.str(n))
+                && ty.only_in_owner()
+                && ty.def().owner == Some(owner)
+            {
+                let named = d.children(n).iter().copied();
+                out.extend(named.filter(|&k| self.named_owned(ty, k)));
+            }
+        }
+        out
     }
 
     /// Whether a child of tag `tag` of `parent`, of a type only its owner
@@ -2098,7 +2136,7 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
 /// source: one name, no index or prop, every element of that name a
 /// `<description>` (#4134). Nothing is allocated for a source with no
 /// named `<description>`.
-fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
     let literal_name = |n: NodeId| -> Option<&str> {
         let a = dast.attr_peek(n, "name")?;
         match dast.attr_children(a) {

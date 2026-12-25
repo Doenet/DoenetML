@@ -110,17 +110,48 @@ fn a_typed_list_holding_a_repeat_holds_its_values() {
     assert_eq!(text("pn"), "1, 2, 3");
 }
 
-/// A repeat written in a math is the list of its items (#3163 D); one
-/// beside other items of a typed list is as many entries as it makes
-/// (#3847).
+/// Several values written in a math outside brackets are a type mismatch, a
+/// blank with a warning at them (LISTS-1.7): a repeat, whatever its count, a
+/// `<list>` of one, a select of several. A reference to such a list likewise.
 #[test]
-fn a_repeat_in_a_math_and_beside_items_of_a_typed_list() {
+fn a_repeat_or_a_list_of_one_in_a_math_is_the_blank() {
+    let two = r#"<select numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select>"#;
+    for (written, shown) in [
+        (r#"<repeat for="2 3" valueName="v">$v</repeat>"#, "\u{ff3f}"),
+        (r#"<repeat for="2" valueName="v">$v</repeat>"#, "\u{ff3f}"),
+        (
+            r#"3<repeat for="2 3" valueName="v">$v</repeat>"#,
+            "3 \u{ff3f}",
+        ),
+        (
+            r#"<list><repeat for="2 3" valueName="v">$v</repeat></list>"#,
+            "\u{ff3f}",
+        ),
+        ("$l + 1", "\u{ff3f} + 1"),
+        (two, "\u{ff3f}"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l"><repeat for="1 2" valueName="v">$v</repeat></list><math name="m">{written}</math>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-w0203"], "{written}");
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("m").unwrap()),
+            shown,
+            "{written}"
+        );
+    }
+}
+
+/// A repeat beside other items of a typed list is as many entries as it
+/// makes (#3847).
+#[test]
+fn a_repeat_beside_items_of_a_typed_list() {
     let doc = cells_core::testing::test_utils::load_unpruned(
-        r#"<math name="m"><repeat for="2 3" valueName="v">$v</repeat></math>
-        <list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
+        r#"<list name="l" type="number"><repeat for="1 2" valueName="v"><number>$v</number></repeat> 5</list>"#,
     )
     .unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("m").unwrap()), "2, 3");
     assert_eq!(doc.rendered_text(doc.resolve_path("l").unwrap()), "1, 2, 5");
     assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
 }
@@ -254,4 +285,118 @@ fn an_entry_of_a_boolean_sequence_shows_as_a_boolean() {
     )
     .unwrap();
     assert_eq!(text(&doc, "p"), "false|false");
+}
+
+/// An iteration that is one bare reference is an entry of a typed list, of
+/// the kind the reference reads (CORE-REQUESTS row 3); one that is no single
+/// value is refused, not a missing number.
+#[test]
+fn a_typed_list_of_a_repeats_bare_values() {
+    for (list, shown) in [
+        (
+            r#"<list name="l" type="number"><repeat for="1 2 3" valueName="v">$v</repeat></list>"#,
+            "1, 2, 3",
+        ),
+        (
+            r#"<list name="l" type="number">5 <repeat for="1 2" indexName="i">$i</repeat> 6</list>"#,
+            "5, 1, 2, 6",
+        ),
+        (
+            r#"<list name="l" type="text"><repeat for="a b" type="text" valueName="v">$v</repeat></list>"#,
+            "a, b",
+        ),
+        (
+            r#"<repeat name="r" for="1 2" valueName="v">$v</repeat><list name="l" type="number">$r</list>"#,
+            "1, 2",
+        ),
+        (
+            r#"<sort name="l"><repeat for="3 1 2" valueName="v">$v</repeat></sort>"#,
+            "1, 2, 3",
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load_unpruned(list).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("l").unwrap()),
+            shown,
+            "{list}"
+        );
+    }
+    let doc = load(r#"<list type="number"><repeat for="1 2" valueName="v">$v+1</repeat></list>"#)
+        .unwrap();
+    assert_eq!(doc.diagnostics()[0].code, "cells-unsupported");
+}
+
+/// A text among maths is the expression it writes, not the number its
+/// string is held by (REFERENCES-2.2): an entry of a tuple, and a list
+/// input's.
+#[test]
+fn a_text_lists_entries_read_as_maths() {
+    let texts = r#"<list name="m" type="text">x y</list><list name="w"><text>x</text><text>y</text></list>"#;
+    for (reader, shown) in [
+        (r#"<math name="r">($m[1], $m[2])</math>"#, "(x, y)"),
+        (r#"<mathInput name="r" list>$m</mathInput>"#, "x, y"),
+        (r#"<mathInput name="r" list>$w</mathInput>"#, "x, y"),
+        (
+            r#"<mathInput name="r" list>$m[1] $m[2]</mathInput>"#,
+            "x, y",
+        ),
+        (
+            r#"<list name="e" extend="$m"/><mathInput name="r" list>$e</mathInput>"#,
+            "x, y",
+        ),
+    ] {
+        let doc = load(&format!("{texts}{reader}")).unwrap();
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("r").unwrap()),
+            shown,
+            "{reader}"
+        );
+    }
+}
+
+/// A repeat whose iterations each hold a list, written or named, is no
+/// item of a list: an error at the repeat (LISTS-2.11). Elsewhere each
+/// iteration shows its list.
+#[test]
+fn a_repeat_of_lists_written_in_a_list_is_an_error() {
+    let q = r#"<list name="q">7 8</list>"#;
+    for (body, ty) in [
+        ("<list>$i 5</list>", ""),
+        ("<list>$i 5</list>", r#" type="number""#),
+        ("$q", ""),
+    ] {
+        let doc = load(&format!(
+            r#"{q}<list{ty}><repeat for="1 2" indexName="i">{body}</repeat></list>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["cells-list-of-lists"], "{body}{ty}");
+    }
+    let doc = load(r#"<p name="p"><repeat for="1 2" indexName="i"><list>$i 5</list></repeat></p>"#)
+        .unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 5, 2, 5"
+    );
+}
+
+/// A sort made from a repeat is an error at it, not the repeat's items in
+/// order: write the repeat in the sort (COPIES-2.4).
+#[test]
+fn a_sort_is_not_made_from_a_repeat() {
+    let r = r#"<repeat name="r" for="2 1" valueName="v"><math>$v</math></repeat>"#;
+    for made in [
+        r#"<sort extend="$r"/>"#,
+        r#"<sort copy="$r"/>"#,
+        r#"<shuffle extend="$r"/>"#,
+    ] {
+        let doc = load(&format!("{r}{made}")).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(codes, ["doenet-e0065"], "{made}");
+    }
+    let doc = load(&format!(r#"{r}<sort name="s">$r</sort>"#)).unwrap();
+    assert!(doc.diagnostics().is_empty());
+    assert_eq!(doc.rendered_text(doc.resolve_path("s").unwrap()), "1, 2");
 }

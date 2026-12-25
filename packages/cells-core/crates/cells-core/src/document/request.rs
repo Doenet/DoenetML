@@ -132,7 +132,9 @@ impl Document {
         let mut out = self.tick_once(requests, groups, checked);
         // A submission's credit is recorded once its tick has settled what
         // the submitted responses earn (#3009): a tick of its own.
-        let stores = self.credit_stores(&out.changed, out.rebuilt);
+        let mut stores = self.credit_stores(&out.changed, out.rebuilt);
+        // What is entered now is known once it has settled, too.
+        stores.extend(self.entered_clears());
         if !stores.is_empty() {
             let more = self.tick_once(&stores, &[], false);
             if more.rebuilt {
@@ -159,6 +161,8 @@ impl Document {
         checked: bool,
     ) -> TickOutcome {
         let mut tick = TickOutcome::default();
+        // What reads more of a collection than it takes before the writes.
+        let past = self.past_cap();
         // A request on a cell that is not an input's is refused (ADR 0018),
         // as is a reader's on a disabled input's (ADR 0122),
         // and one whose inverse would write a value reaching its cell along
@@ -349,7 +353,7 @@ impl Document {
                     ),
             }
             if !self.structure_settled() {
-                match self.rebuild() {
+                match self.rebuild_for_request(past) {
                     Ok(passes) => {
                         tick.rebuilt = true;
                         tick.rebuild_passes = passes;

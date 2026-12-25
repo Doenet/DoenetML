@@ -196,6 +196,7 @@ impl Outlining<'_> {
             return;
         }
         let d = self.dast;
+        let mut groups = None;
         for k in 0..d.len() {
             let m = NodeId::from_index(k);
             if d.kind(m) != NodeKind::Macro || !d.macro_has_index(m) {
@@ -219,14 +220,56 @@ impl Outlining<'_> {
                     if !self.settled.choices[c].reactive || self.tables[at.0.index()].is_box(at.1) {
                         continue;
                     }
-                    let own =
-                        el.name != StrId::NONE && self.settled.names.id_of(d, el.name) == Some(id);
                     let scope = el.name_scope;
+                    let own = el.name != StrId::NONE
+                        && self.settled.names.id_of(d, el.name) == Some(id)
+                        || groups
+                            .get_or_insert_with(|| self.groups_of_a_choice())
+                            .contains(&(cid, id));
                     let path: Box<[NameId]> = if own { Box::new([]) } else { Box::new([id]) };
+                    self.make_member_clones(cid, &path);
                     if self.rd().iface_indexable(cid, &path) {
                         self.make_branch_item(cid, path, scope, m, i, expr, &rest);
                     }
                 }
+            }
+        }
+    }
+
+    /// The names of the plain groups that hold one choice and nothing else,
+    /// each with that choice: a group of one stands for it (LISTS-2.4).
+    fn groups_of_a_choice(&self) -> crate::fx::HashSet<(ChoiceId, NameId)> {
+        let mut out = crate::fx::HashSet::default();
+        for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+            for (i, el) in self.outlined(t).elems.iter().enumerate() {
+                if el.name == StrId::NONE || !el.component_type.plays(Role::Group) {
+                    continue;
+                }
+                let x = self.rd().stood_for(t, ElemId::from_index(i));
+                if let Body::Choice(cid) = self.outlined(t).elems[x.index()].body
+                    && let Some(id) = self.settled.names.id_of(self.dast, el.name)
+                {
+                    out.insert((cid, id));
+                }
+            }
+        }
+        out
+    }
+
+    /// Make the clones of each copied group interface path `path` names in
+    /// the branches of `cid` (`<group name="x" extend="$r[1]"/>`), which say
+    /// what it stands for.
+    fn make_member_clones(&mut self, cid: ChoiceId, path: &[NameId]) {
+        for k in 0..self.settled.choices[cid.index()].branches.len() {
+            let b = self.settled.choices[cid.index()].branches[k];
+            if let NameHit::One(x) = self.rd().iface_hit(b, path)
+                && self.outlined(b).elems[x.index()]
+                    .component_type
+                    .plays(Role::Group)
+                && self.is_container_copy(b, x)
+            {
+                // A failure boxes the copy; a cycle is told where it is read.
+                let _ = self.expand_container_copy(b, x);
             }
         }
     }
@@ -281,7 +324,7 @@ impl Outlining<'_> {
         let given: Vec<Given> = branches
             .iter()
             .map(|&b| {
-                let NameHit::One(x) = self.rd().iface_hit(b, &path) else {
+                let Some(x) = self.rd().iface_member(b, &path) else {
                     return Given::Unread;
                 };
                 let (given, group) = self.item_given_by(b, x, m, i, expr, &index);

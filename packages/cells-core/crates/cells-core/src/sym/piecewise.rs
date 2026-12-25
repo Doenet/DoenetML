@@ -119,6 +119,27 @@ fn formula(engine: &mut Engine, expr: f64, piece_var: f64, var: Option<Handle>) 
     Some(engine.expr(h).clone())
 }
 
+/// The pieces `e` lists, each its expression, its domain's endpoints and
+/// their closedness, when it is an interpolated or a piecewise function's
+/// `evalExpr`: `None` for any other expression.
+pub(crate) fn rows_of_pieces(e: &Expr) -> Option<Vec<Vec<Expr>>> {
+    let Expr::Seq(SeqKind::List, pieces) = e else {
+        return None;
+    };
+    if pieces.is_empty() {
+        return None;
+    }
+    pieces
+        .iter()
+        .map(|piece| match piece {
+            Expr::Seq(SeqKind::Tuple, parts) if parts.len() == PIECE_CELLS - 1 => {
+                Some(parts.clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
 /// A piecewise function's pieces as [`crate::program::eval_function`]
 /// reads an interpolated function's as one piece (`spline_pieces`): a
 /// list of a tuple per piece, its expression in the variable the math

@@ -18,6 +18,31 @@ crate::index::index_type! {
     pub(crate) struct ExprId;
 }
 
+/// Expressions of one arena, a bit for each up to the last: for a mark many
+/// may bear, which a hash set would keep whole.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ExprSet(Vec<u64>);
+
+impl ExprSet {
+    pub(crate) fn insert(&mut self, id: ExprId) {
+        let word = id.index() / 64;
+        if word >= self.0.len() {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << (id.index() % 64);
+    }
+
+    pub(crate) fn contains(&self, id: &ExprId) -> bool {
+        self.0
+            .get(id.index() / 64)
+            .is_some_and(|w| w >> (id.index() % 64) & 1 == 1)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// A math expression, a node of an [`Arena`]: over reference plans in the
 /// compile, over slots in a build.
 #[derive(Debug, Clone, PartialEq)]
@@ -645,17 +670,30 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
-    /// Distinct cell leaves, in first-appearance order.
     /// Whether expression `id` reads no cell: math text with no reference.
-    pub(crate) fn no_cells(&self, id: ExprId) -> bool
-    where
-        L: PartialEq + Copy,
-    {
-        let mut leaves = Vec::new();
-        self.cell_leaves(id, &mut leaves);
-        leaves.is_empty()
+    pub(crate) fn no_cells(&self, id: ExprId) -> bool {
+        !self.any_cell(id, &|_| true)
     }
 
+    /// Whether a cell leaf of expression `id` is one `which` holds of.
+    pub(crate) fn any_cell(&self, id: ExprId, which: &dyn Fn(ExprId) -> bool) -> bool {
+        match self.get(id) {
+            Expr::Cell(_) => which(id),
+            Expr::Num(_) | Expr::Sym(_) => false,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => self.any_cell(*a, which) || self.any_cell(*b, which),
+            Expr::Neg(a) => self.any_cell(*a, which),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().any(|&a| self.any_cell(a, which)),
+        }
+    }
+
+    /// Distinct cell leaves, in first-appearance order.
     pub(crate) fn cell_leaves(&self, id: ExprId, out: &mut Vec<L>) {
         match self.get(id) {
             Expr::Cell(c) => {

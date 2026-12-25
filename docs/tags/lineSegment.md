@@ -232,14 +232,6 @@ expect:
         - { ref: "$s.endpoints[1]", value: "(1,2,3)" }
         - { ref: "$s.endpoints[2]", value: "(7,8,9)" }
         - { ref: $s.midpoint, value: "(4,5,6)" }
-expectedFailures:
-    cells:
-        ref: "#2989"
-        reason: "an endpoint or the midpoint of a segment in three dimensions, read whole, is an error"
-        fails:
-            - "after the load: $s.endpoints[1] is"
-            - "after the load: $s.endpoints[2] is"
-            - "after the load: $s.midpoint is"
 ```
 
 ## Midpoint, slope and length

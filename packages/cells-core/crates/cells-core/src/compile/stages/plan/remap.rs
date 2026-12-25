@@ -316,6 +316,7 @@ impl<'a> Remap<'a> {
                     }
                 }
                 Flow::Math(id)
+                | Flow::Symbol(id)
                 | Flow::MathHandle(id, _)
                 | Flow::MathEntry(id)
                 | Flow::MathValue(id)
@@ -350,11 +351,15 @@ impl<'a> Remap<'a> {
         for s in &mut plan.props {
             self.source(ar, s);
         }
-        for p in [&mut plan.from, &mut plan.extend, &mut plan.settings_entry]
-            .into_iter()
-            .flatten()
-        {
+        for p in [&mut plan.from, &mut plan.extend].into_iter().flatten() {
             *p = self.reference(ar, *p);
+        }
+        // The clone of whose settings the original shows by.
+        if let Some(s) = plan.settings_mut() {
+            s.from = self.reference(ar, s.from);
+            if let Some(p) = &mut s.entry {
+                *p = self.reference(ar, *p);
+            }
         }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
@@ -432,7 +437,7 @@ impl Planning<'_> {
                 Some(p) => Arg::Ref(p, Sel::Port(k as u16)),
                 None => continue,
             };
-            if super::attrs::is_seeded_leaf(source, &self.ar.coord_exprs) {
+            if super::attrs::is_seeded_leaf(source) {
                 *source = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
             } else if matches!(source, Source::Leaf(Leaf::Scope(ScopeConst::Draw))) {
                 *source = Source::alias(arg);

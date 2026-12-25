@@ -329,7 +329,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                         ctx.capped_items(*p, 0).map(|(count, _)| count)
                     }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
-                        None => known += 1.0,
+                        // A list of points, a shape's among them, counts
+                        // each point (LISTS-1.3).
+                        None => match ctx.static_points(*p) {
+                            Some(n) => known += n as f64,
+                            None => match ctx.points_count(*p) {
+                                Some(q) => counts.push(wiring.hidden(Source::reference(q))),
+                                None => known += 1.0,
+                            },
+                        },
                     },
                     _ => known += 1.0,
                 }

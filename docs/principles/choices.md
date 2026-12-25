@@ -2611,11 +2611,6 @@ expectedFailures:
             - 'after step 6 (typeMath): p shows'
             - 'after step 6 (typeMath): no error at "$cc.x"'
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3811, #4596"
-        reason: "in a case, a group made from an iteration holding a repeat fails the whole document (cells-banned)"
-        fails:
-            - "does not load: Error: not allowed: a copy of a repeat must name one repeat written in the source"
 ```
 
 ```yaml case
@@ -3429,15 +3424,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s.cc[1]"'
             - 'after step 1 (load): unexpected error doenet-e0095 at "<math extend=\"$s.cc[1]\"/>"'
-    cells:
-        ref: "#3894, #4584"
-        reason: "an index after a name in the branches is refused (cells-banned), and one after an iteration's name is cells-not-indexable, errors whose messages don't quote the reference; the math made from $s.cc[1] is refused too"
-        fails:
-            - 'after the load: no error at "$t.cc[1]"'
-            - 'after the load: unexpected error cells-banned at "$t.cc[1]"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$s.cc[1]"'
-            - 'after step 1 (load): unexpected error cells-banned at "<math extend=\"$s.cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -4177,24 +4163,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$s.x"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$x\"/>"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$s.x\"/>"'
-    cells:
-        ref: "#4596, #3894"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0094 at the reference"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
-            - 'after step 1 (setBoolean): no error at "$x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
-            - 'after step 2 (load): no error at "$x"'
-            - 'after step 2 (load): no error at "$s.x"'
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$s.x\"/>"'
 ```
 
 ```yaml case
@@ -4214,14 +4182,6 @@ expectedFailures:
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$x\"/>"'
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0093 at the reference"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4234,17 +4194,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4264,23 +4213,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type): error boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
 ```
 
 ```yaml case
@@ -5183,7 +5115,7 @@ expectedFailures:
             - 'after step 4 (load): shows'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
+            - 'after step 5 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1]\"/>"'
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
             - 'after step 8 (load): shows'
@@ -5706,26 +5638,6 @@ steps:
       expect:
           showsOf:
               - { name: p, shows: "[2] [2]" }
-expectedFailures:
-    cells:
-        ref: "#3811, #3794"
-        reason: "lists of different lengths named alike in the branches, read in the iteration, are refused (cells-unsupported)"
-        fails:
-            - 'after the load: p shows'
-            - "after the load: unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 1 (setBoolean): p shows'
-            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 2 (setBoolean): p shows'
-            - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 3 (setBoolean): p shows'
-            - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after step 4 (reload): p shows'
-            - "after step 4 (reload): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
-            - 'after step 4 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
 ```
 
 ```yaml case
@@ -6063,52 +5975,32 @@ steps:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
+        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: no info at "$$f($cc)"'
             - 'after the load: no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after the load: unexpected error doenet-e0093 at "$cc"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$g($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 1 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 2 (setBoolean): shows'
             - 'after step 2 (setBoolean): no info at "$$f($cc)"'
             - 'after step 2 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 3 (setBoolean): shows'
             - 'after step 3 (setBoolean): no info at "$$f($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$g($cc)"'
             - 'after step 3 (setBoolean): no info at "<evaluate function=\"$g\" input=\"$cc\"/>"'
             - 'after step 3 (setBoolean): no info at "$$f($cc, 7)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 3 (setBoolean): unexpected error doenet-e0093 at "$cc"'
             - 'after step 4 (setBoolean): shows'
             - 'after step 4 (setBoolean): no info at "$$f($cc)"'
             - 'after step 4 (setBoolean): no info at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$g($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$g\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f($cc, 7)"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0093 at "$cc"'
 ```
 
 ```yaml case
@@ -6172,25 +6064,20 @@ steps:
 expectedFailures:
     cells:
         ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
+        reason: "a function given a conditionalContent whose cases show different numbers of values, or one with a conditional in a case, is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after the load: unexpected error doenet-e0094 at "$cc"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc"'
             - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 3 (reload): unexpected error doenet-e0094 at "$cc"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
+            - 'after step 4 (setBoolean): unexpected error doenet-e0094 at "$cc"'
 ```
 
 ```yaml case
@@ -6220,14 +6107,11 @@ expect:
         - { level: warning, marks: "$$h($gr)", code: doenet-w0249 }
 expectedFailures:
     cells:
-        ref: "#4534, #4581"
-        reason: "a function given a conditionalContent, a group or a select is refused, and a conditionalContent with only an else is refused"
+        ref: "#4581"
+        reason: "no warning at a function given a conditionalContent whose literal condition never holds"
         fails:
-            - 'after the load: shows'
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
-            - 'after the load: no warning at "$$h($gr)"'
-            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
 ```
 
 ```yaml case

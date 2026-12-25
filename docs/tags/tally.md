@@ -105,12 +105,6 @@ expect: { shows: "ab cd" }
 name: the counts are numbers, read by an index, a sum and a max
 doenetML: <setup><tally name="t">1 1 2</tally></setup><p>$t[1] <sum>$t</sum> <max>$t</max></p>
 expect: { shows: "2 3 2" }
-expectedFailures:
-    cells:
-        ref: "#4180"
-        reason: "the tally's value has a third entry, a blank, so its sum and max are NaN"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

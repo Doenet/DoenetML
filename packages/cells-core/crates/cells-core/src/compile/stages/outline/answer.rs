@@ -1088,6 +1088,23 @@ impl Outlining<'_> {
                 reads.push(((t, scope, m), p));
             }
         }
+        // With an input of its own (written in it, in a `<repeat>` in it,
+        // or made for it) or a `<considerAsResponses>`, an input elsewhere
+        // that its whens read is no response, but where `forAnswer` or an
+        // award names it one (ANSWERS-1.2, ANSWERS-2.1): the whens read
+        // its value, and the credit is recorded at the submission.
+        let has_own = needs_input
+            || !inputs.is_empty()
+            || !considered.is_empty()
+            || iteration_read
+            || self.rd().elem_children(t, e).into_iter().any(|k| {
+                let Body::Repeat { template: tb } = self.outlined(t).elems[k.index()].body else {
+                    return false;
+                };
+                self.outlined(tb).elems.iter().any(|el| {
+                    el.written() != NodeId::NONE && el.component_type.response().is_some()
+                })
+            });
         // With no response named or read, every value its whens read is
         // one, as the current core makes them its potential responses.
         let any_response = !inputs.is_empty()
@@ -1104,9 +1121,11 @@ impl Outlining<'_> {
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
                 let r = match keys.iter().find(|(k, _)| *k == key) {
                     Some(&(_, r)) => r,
-                    // With `forAnswer` inputs, a reference is a
-                    // response only where it is named so.
-                    None if (selects || !for_answer.is_empty())
+                    // With responses of its own or `forAnswer` inputs, a
+                    // reference is a response only where it is to one of
+                    // its own inputs or is named so.
+                    None if (selects || has_own || !for_answer.is_empty())
+                        && !(key.0 == 0 && inputs.contains(&key.1))
                         && !also.iter().any(|&(k, _)| k == key) =>
                     {
                         continue;

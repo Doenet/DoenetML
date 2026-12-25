@@ -986,23 +986,6 @@ expectedFailures:
         reason: "a place naming no choice, written to selectedIndex, chooses none"
         fails:
             - "after step 4 (typeMath): shows"
-    cells:
-        ref: "#3695"
-        reason: "a list math input bound to selectedIndices is an error, so what it shows is an error box; nothing chosen is an empty text (#3722)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 1 (typeText): shows"
-            - 'after step 1 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 2 (typeText): shows"
-            - 'after step 2 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 3 (typeText): shows"
-            - 'after step 3 (typeText): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 4 (typeMath): shows"
-            - 'after step 4 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 5 (typeMath): shows"
-            - 'after step 5 (typeMath): unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
-            - "after step 6 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

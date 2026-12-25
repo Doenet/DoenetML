@@ -145,6 +145,17 @@ impl Planning<'_> {
                 self.rd.plan_ref(&mut self.ar, t, name_scope, m)
             }
             (None, Some(p)) => Ok(p),
+            // A list of points of one reference, its content.
+            (None, None)
+                if let Some(&m) = self
+                    .rd
+                    .dast
+                    .children(node)
+                    .iter()
+                    .find(|&&n| self.rd.dast.kind(n) == crate::dast::NodeKind::Macro) =>
+            {
+                self.rd.plan_ref(&mut self.ar, t, name_scope, m)
+            }
             (None, None) => Err(Error::Internal(
                 "a shape over a repeat's points reads a reference".into(),
             )),

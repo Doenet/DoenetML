@@ -781,11 +781,9 @@ expectedFailures:
             - "after step 5 (submit): p shows"
     cells:
         ref: "#4338"
-        reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
+        reason: "a choice input's place not chosen yet is recorded, and shown, as no number response"
         fails:
             - "after step 5 (submit): p shows"
-            - "after step 5 (submit): q shows"
-            - "after step 11 (submit): q shows"
 ```
 
 ```yaml case
@@ -1248,16 +1246,6 @@ expectedFailures:
             - 'after the load: no warning at "type=\"letterS\""'
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"Number\">1 1</shuffle>"'
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
-    cells:
-        ref: "#4567"
-        reason: "the type is applied with no warning"
-        fails:
-            - 'after the load: no warning at "type=\"LETTERS\""'
-            - 'after the load: no warning at "type=\"Letters\""'
-            - 'after the load: no warning at "type=\"lEtters\""'
-            - 'after the load: no warning at "type=\"Number\""'
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: no warning at "type=\"letterS\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

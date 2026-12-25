@@ -37,6 +37,21 @@ pub const MAX_TUPLE: usize = 8;
 /// a capped list of ADR 0041 whose cap is three coordinates.
 pub(crate) const MAX_POINT_DIMS: usize = 3;
 
+/// The most inputs a function takes: its domains, four ports for each,
+/// are packed by an operator whose input count is a byte.
+pub(crate) const MAX_FUNCTION_INPUTS: usize = u8::MAX as usize / 4;
+
+/// The most outputs a function is written with (`numOutputs`).
+pub(crate) const MAX_FUNCTION_OUTPUTS: usize = 1000;
+
+/// The most entries a `<matrix>` holds, as its `numRows` and `numColumns`
+/// make it.
+pub(crate) const MAX_MATRIX_ENTRIES: usize = 100_000;
+
+/// The most boxes a `<matrixInput>` reads its value from: an operator's
+/// inputs, less the two its size is.
+pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;
@@ -106,13 +121,21 @@ pub(crate) const MAX_MATH_NESTING: usize = 128;
 /// (`tests/math_depth.rs`).
 pub(crate) const MAX_MATH_DEPTH: usize = 512;
 
+/// The deepest tree, and the most nodes, of the text as written a lowered
+/// math gives math that reads it (`SymKind::NumberAsWritten`): past either
+/// it gives its number, as right a value. Each math that reads another adds
+/// a level (`<math>$m1+1</math>`, a chain or a running sum of hundreds), and
+/// one that reads it twice doubles it, where the numbers cost nothing.
+pub(crate) const MAX_WRITTEN_DEPTH: usize = 64;
+pub(crate) const MAX_WRITTEN_NODES: usize = 2048;
+
 /// The most ports one element is planned with, its props and the hidden
 /// ports its planner adds (a `<conditionalContent>`'s conditions, an
 /// answer's comparisons, a choice input's ports per choice). A port is
 /// two bytes; the bound keeps an element's slots few. An element planned
 /// with more is refused with `cells-too-large`, naming what to split, at
 /// whichever stage planned it (`refuse_past_max_ports`).
-pub(crate) const MAX_PORTS: usize = 1024;
+pub(crate) const MAX_PORTS: usize = 2048;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;

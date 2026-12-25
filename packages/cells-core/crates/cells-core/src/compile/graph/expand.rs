@@ -311,8 +311,9 @@ impl<'c> Stamp<'c> {
                     && prop.sel == PropSel::At(PropAt::List)
                     && self.shape(c).lists_points() =>
             {
+                let live = self.component_type(c).live_len().map(|pi| self.slot(c, pi));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, None);
-                self.place_point_list(m, t, &targets, &label);
+                self.place_point_list(m, t, &targets, live, &label);
             }
             // A table's points whole (a segment's `endpoints`) shows as a
             // list of them (#3447).
@@ -324,7 +325,7 @@ impl<'c> Stamp<'c> {
                     .flatten()
                     .map(|&pi| Some(self.slot(c, pi as usize)))
                     .collect();
-                self.place_point_list(m, t, &targets, &label);
+                self.place_point_list(m, t, &targets, None, &label);
             }
             // One point of a list of points (`$pg.vertices[2]`) shows as
             // that point (#3447).
@@ -393,12 +394,18 @@ impl<'c> Stamp<'c> {
                         && self.shape(*c).own == Some(crate::components::EntryKind::Boolean));
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(1));
                 // A prop that stands for an expression shows the expression
-                // where it holds one, as the build places it.
-                let target = targets
-                    .first()
-                    .copied()
-                    .flatten()
-                    .map(|n| self.expr_target(n).unwrap_or(n));
+                // where it holds one, a lowered math its text as written, as
+                // the build places it.
+                let (target, label) = match targets.first().copied().flatten() {
+                    Some(n) => match self.expr_target(n) {
+                        Some(expr) => (Some(expr), label),
+                        None => match self.lowered_form(n, t, &label) {
+                            Some(form) => (Some(form), Label::new()),
+                            None => (Some(n), label),
+                        },
+                    },
+                    None => (None, label),
+                };
                 // A derived prop's operator says what it holds, made just
                 // now (ADR 0127).
                 let held = match prop.sel.derived() {
@@ -486,6 +493,9 @@ impl<'c> Stamp<'c> {
                     self.fail(Error::SeveralResponses(name));
                     return;
                 }
+                // A list over a value in an iteration or a pick is its value
+                // too, as the build has it (#4531).
+                let through_iteration = through_iteration && rt.def().item.is_none();
                 // A type a bare reference reads as a value is no copy of it.
                 if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
@@ -646,36 +656,28 @@ impl<'c> Stamp<'c> {
         self.set(s, Def::Alias(from));
     }
 
-    /// Whether capped list `list`'s live length is no literal: it holds a
-    /// row for each place, past its end too.
-    fn length_follows_a_value(&self, list: Comp) -> bool {
-        let Some(live) = self.component_type(list).live_len() else {
-            return false;
-        };
+    /// The node of how many entries list `list` has, where a value gives
+    /// it: none for a list of a literal length.
+    fn live_length(&self, list: Comp) -> Option<GraphNode> {
+        let live = self.component_type(list).live_len()?;
         let mut at = self.slot(list, live);
         while let Def::Alias(n) = self.g.defs[at.index()] {
             at = n;
         }
-        match self.comp_of(at) {
-            Some((Comp::Elem(t, e), pi)) => !matches!(
-                self.c.plans.templates[t.index()].plan(e).props.get(pi),
-                Some(Source::Leaf(Leaf::Const(_)))
-            ),
-            _ => !matches!(self.g.defs[at.index()], Def::Const(_)),
-        }
+        let Some((Comp::Elem(t, e), pi)) = self.comp_of(at) else {
+            return None;
+        };
+        let literal = matches!(
+            self.c.plans.templates[t.index()].plan(e).props.get(pi),
+            Some(Source::Leaf(Leaf::Const(_)))
+        );
+        (!literal).then_some(at)
     }
 
     /// What a collect of maths gathers for `row`, an entry of a list of
     /// maths (`collect.list-entries`, #3849): a `<math>` (`ty`) of the
     /// entry's value, hidden as the entry is, as the build makes it.
     fn math_of_row(&mut self, row: Comp, t: TemplateId, ty: ComponentType) -> Comp {
-        if let Some(&(list, _)) = self.row_of.get(&row)
-            && self.length_follows_a_value(list)
-        {
-            self.fail(Error::Unsupported(
-                "a <collect> of maths from a list whose number of entries a value gives: how many it gathers isn't known at load".into(),
-            ));
-        }
         let (expr, value) = ty.math_ports().expect("a math's expression");
         let scalar = self.component_type(row).scalar_prop().expect("a value");
         let held = self.slot(row, scalar);
@@ -756,6 +758,12 @@ impl<'c> Stamp<'c> {
                 "<collect from> cannot be indexed by a cell".into(),
             )),
         }
+        if let Some(tag) = self.unlike_layout(at, component_type) {
+            self.fail(Error::Unsupported(format!(
+                "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
+            )));
+            return;
+        }
         // At most `maxNumber`, where no iteration or case decides which: a
         // stand-in for every iteration keeps all, so every build's are among
         // them.
@@ -771,7 +779,15 @@ impl<'c> Stamp<'c> {
         let copies: Vec<Comp> = found
             .iter()
             .map(|&f| match self.component_type(f) == component_type {
-                true => self.copy_of(f, t),
+                true => {
+                    let copy = self.copy_of(f, t);
+                    // One of a list has rows of its own over its entries.
+                    let rows = self.rows_of(copy, t, &[]);
+                    if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
+                        self.g.made[m as usize].children = rows;
+                    }
+                    copy
+                }
                 false => self.math_of_row(f, t, component_type),
             })
             .collect();
@@ -845,6 +861,8 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        // Each is read once the collect is built (`Built::structure_settled`).
+        self.g.view_reads.extend(&gates);
         self.g
             .gates
             .extend(gates.into_iter().map(|g| (g, made.clone())));
@@ -875,7 +893,8 @@ impl<'c> Stamp<'c> {
 
     /// The descendants of `c` of `component_type`, in document order, not
     /// entering a match; and the cases one of them sits in, by the port that
-    /// says whether each is shown.
+    /// says whether each is shown, and the lists whose length a value gives,
+    /// by that length.
     fn descendants(
         &self,
         c: Comp,
@@ -883,6 +902,7 @@ impl<'c> Stamp<'c> {
         out: &mut Vec<Comp>,
         gates: &mut Vec<GraphNode>,
     ) {
+        let first = out.len();
         for k in self.children(c) {
             let ty = self.component_type(k);
             if ty == component_type || ty.gathered_as_math(component_type) {
@@ -900,6 +920,40 @@ impl<'c> Stamp<'c> {
                 }
             }
         }
+        // A list whose length a value gives has a row for each entry it
+        // might have: a build gathers those it has.
+        if out.len() > first
+            && let Some(live) = self.live_length(c)
+            && !gates.contains(&live)
+        {
+            gates.push(live);
+        }
+    }
+
+    /// The tag of a list among what a collect of `listed` gathers from,
+    /// `at`, that is laid out another way than they are
+    /// ([`laid_out_otherwise`](crate::components::values::list::laid_out_otherwise)):
+    /// it would be left out, with nothing to say so.
+    fn unlike_layout(&self, at: At, listed: ComponentType) -> Option<&'static str> {
+        use crate::components::values::list::{is_settled_list, laid_out_otherwise};
+        if !is_settled_list(listed) {
+            return None;
+        }
+        let mut left = match at {
+            At::Comp(root) => self.children(root),
+            At::Iter(s) => self.root_children(s),
+            _ => return None,
+        };
+        while let Some(k) = left.pop() {
+            let ty = self.component_type(k);
+            if laid_out_otherwise(ty, listed) {
+                return ty.def().tags.first().copied();
+            }
+            if ty != listed && ty.collected_through() {
+                left.extend(self.children(k));
+            }
+        }
+        None
     }
 
     /// The repeats whose iterations enclose template `t`, innermost first.
@@ -1138,9 +1192,13 @@ impl Stamp<'_> {
         m: u32,
         t: TemplateId,
         targets: &[Option<GraphNode>],
+        live: Option<GraphNode>,
         label: &[Coord],
     ) {
-        let ty = Role::PointValues.ty();
+        let ty = match live {
+            Some(_) => Role::CappedPointValues.ty(),
+            None => Role::PointValues.ty(),
+        };
         let shape = crate::components::ListShape::new(ty, None);
         let n = ty.prop_defs().len() + shape.list_props(targets.len() / 2);
         self.place_as(m, ty, n);
@@ -1159,9 +1217,17 @@ impl Stamp<'_> {
                 }
             }
         }
-        for pi in shape.hide_slots(n) {
-            let s = self.slot(Comp::Made(m), pi);
-            self.set(s, Def::Const(Known::of(0.0)));
+        if let Some(live) = live {
+            if let Some(pi) = ty.live_len() {
+                let s = self.slot(Comp::Made(m), pi);
+                self.set(s, Def::Alias(live));
+            }
+            for (k, pi) in shape.hide_slots(n).enumerate() {
+                let at = self.constant((k + 1) as f64);
+                let past = self.op(t, OpSpec::Lt, vec![live, at]);
+                let s = self.slot(Comp::Made(m), pi);
+                self.set(s, Def::Alias(past));
+            }
         }
         let rows = self.rows_of(Comp::Made(m), t, &[]);
         if !rows.is_empty() {

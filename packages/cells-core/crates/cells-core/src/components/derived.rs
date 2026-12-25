@@ -104,6 +104,10 @@ const fn shape_row(
 /// `asMath` and `value`).
 const NUMBER_SHAPE_ARGS: &[&str] = &["asMath", "value"];
 
+/// Those of its `isNumber` and `isNumeric`: it has no text as written, so
+/// its expression again.
+const NUMBER_SHAPE_TEST_ARGS: &[&str] = &["asMath", "value", "asMath"];
+
 /// A math, then its number where it is lowered to one.
 const SHAPE_ARGS: &[&str] = &["expr", "value"];
 
@@ -670,6 +674,8 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
+    ComponentType::MathRow,
+    ComponentType::AxisLabel,
     ComponentType::ClampNumber,
     ComponentType::Abs,
     ComponentType::Sign,
@@ -1018,7 +1024,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumber",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: false }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1026,7 +1032,7 @@ pub(crate) const DERIVED: &[Derived] = &[
         of: MATH_VALUED_OPERATORS,
         name: "isNumeric",
         spec: OpSpec::Sym(SymKind::MathIs { numeric: true }),
-        args: &["expr", "value"],
+        args: &["expr", "value", "expr"],
         echo: None,
         up: None,
     },
@@ -1285,13 +1291,13 @@ pub(crate) const DERIVED: &[Derived] = &[
         NUMBER_SHAPED,
         "isNumber",
         SymKind::MathIs { numeric: false },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     shape_row(
         NUMBER_SHAPED,
         "isNumeric",
         SymKind::MathIs { numeric: true },
-        NUMBER_SHAPE_ARGS,
+        NUMBER_SHAPE_TEST_ARGS,
     ),
     // A matrix's entries as a list, and how many (its own `rows`,
     // `columns` and size are below and its planner's).
@@ -2036,7 +2042,11 @@ pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)>
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
         C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
-        C::Function => (StyleKind::Stroke, "function"),
+        C::Function
+        | C::Derivative
+        | C::PiecewiseFunction
+        | C::ClampFunction
+        | C::WrapFunctionPeriodic => (StyleKind::Stroke, "function"),
         C::SlopeField => (StyleKind::Stroke, "slope field"),
         C::VectorField => (StyleKind::Stroke, "vector field"),
         C::Parabola => (StyleKind::Stroke, "parabola"),
@@ -2066,6 +2076,10 @@ pub(crate) const DESCRIBED: &[ComponentType] = {
         C::Curve,
         C::EquilibriumCurve,
         C::Function,
+        C::Derivative,
+        C::PiecewiseFunction,
+        C::ClampFunction,
+        C::WrapFunctionPeriodic,
         C::SlopeField,
         C::VectorField,
         C::Parabola,

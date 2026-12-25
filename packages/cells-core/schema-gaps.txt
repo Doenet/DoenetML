@@ -27,30 +27,17 @@
 *.doenetML                         #4057  deferred
 
 # Every public property and attribute of the shared tags: a name no tag has,
-*@angleThreshold                   #2866
-*@dz                               #2866
-*@extrapolateBackward              #2866
-*@extrapolateForward               #2866
 *@feedbackCodes                    #2866
-*@hideOffGraphIndicators           #2866
-*@nearestPointAsCurve              #2866
 *@numPeriodicSetMatchesRequired    #2866
-*@periodic                         #2866
 *@referencesAreResponses           #2866
-*@rotationHandleVertices           #2866
-*@showCoordsWhenDragging           #2866
+cobwebPolyline@rotationHandleVertices #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
-*@zOffset                          #2866
-*@zThreshold                       #2866
 *.absoluteMeasurements             #2866
-*.allIterates                      #2866
 *.alwaysVisible                    #2866
-*.anchor                           #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
-*.buffer                           #2866
 *.colorCorrectness                 #2866
 *.conditionSatisfied               #2866
 *.controlPoints                    #2866
@@ -58,8 +45,6 @@
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
 *.currentResponse                  #2866
-*.data                             #2866
-*.dz                               #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
@@ -75,20 +60,15 @@
 *.numValues                        #2866
 *.numVectors                       #2866
 *.outliers                         #2866
-*.pointNumber                      #2866
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.styleDescription                 #2866
-*.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.widths                           #2866
 *.xLabel                           #2866
 *.yLabel                           #2866
 *.z                                #2866
-*.zOffset                          #2866
-*.zThreshold                       #2866
 
 # ...and each one some tags have.
 anyOrder@asList                    #2866
@@ -105,7 +85,6 @@ argMin.x                           #2866  accepted: LISTS-1.3, a number has no c
 argMin.y                           #2866  accepted: LISTS-1.3, a number has no coordinates
 bestFitLine@parallelTo             #2866
 bestFitLine@perpendicularTo        #2866
-bestFitLine@variables              #2866
 case.styleNumber                   #2866
 case.fixed                         #2866  ADR 0017: a case's name names no component
 case.fixLocation                   #2866  ADR 0017: a case's name names no component
@@ -120,9 +99,6 @@ chart.yMin                         #2866  parked: chart geometry, with the PreFi
 clampFunction@extrema              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@maxima               #2866  accepted: the current core declares it and never gives it a value
 clampFunction@minima               #2866  accepted: the current core declares it and never gives it a value
-clampFunction@numInputs            #2866
-clampFunction@numOutputs           #2866
-clampFunction@symbolic             #2866
 clampFunction@through              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@throughSlopes        #2866  accepted: the current core declares it and never gives it a value
 clampFunction.latex                #2866  accepted: the current core declares it and never gives it a value
@@ -147,21 +123,14 @@ cobwebPolyline@verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-constrainTo.relativeToGraphScales  #2866
-constrainToGrid.dx                 #2866
-constrainToGrid.dy                 #2866
-constrainToGrid.xOffset            #2866
-constrainToGrid.yOffset            #2866
 constrainToInterior.relativeToGraphScales #2866
 controlVectors@asList              #2866
 controlVectors@maxNumber           #2866
 controlVectors@unordered           #2866
 controlVectors.avoidScientificNotation #2866
-controlVectors.direction           #2866
 controlVectors.displayDecimals     #2866
 controlVectors.displayDigits       #2866
 controlVectors.displaySmallAsZero  #2866
-controlVectors.numDimensions       #2866
 controlVectors.numItems            #2866
 controlVectors.padZeros            #2866
 controlVectors.unordered           #2866
@@ -182,15 +151,10 @@ indexOf.numItems                   #4191
 ionicCompound@atomicNumber         #2866
 ionicCompound@charge               #2866
 ionicCompound@symbol               #2866
-legend@applyStyleToLabel           #2866
 matrix@format                      #2866
 matrix@unordered                   #2866
 matrix.x                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
 matrix.y                           #2866  accepted: LISTS-1.3, a matrix has no coordinates
-mrow@anchor                        #2866
-mrow@draggable                     #2866
-mrow@positionFromAnchor            #2866
-mrow.draggable                     #2866
 odeSystem@number                   #2866
 odeSystem.equationTag              #2866
 option@selectForVariants           #3900  read by the select of an <option copy>
@@ -212,21 +176,15 @@ pretzel@matchPartial               #2866
 pretzel@showCorrectness            #2866
 pretzel@disableAfterCorrect        #2866
 pretzel@displayDigitsForResponses  #2866
-regionHalfPlane@applyStyleToLabel  #2866
 sampleMultivariateRandomNumber@variantDeterminesSeed #2866
 searchSorted@asList                #2866
 searchSorted.numItems              #4191
 series@x                           #2866
 series.x                           #2866
 slider@type                        #2866
-stickyGroup.label                  #2866
-stickyGroup@applyStyleToLabel      #2866
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value
-wrapFunctionPeriodic@numInputs     #2866
-wrapFunctionPeriodic@numOutputs    #2866
-wrapFunctionPeriodic@symbolic      #2866
 wrapFunctionPeriodic@through       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@throughSlopes #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic.latex         #2866  accepted: the current core declares it and never gives it a value
@@ -236,14 +194,6 @@ wrapNumberPeriodic.assumptions     #2866
 wrapNumberPeriodic@format          #2866
 wrapNumberPeriodic.x               #2866  accepted: LISTS-1.3, a number has no coordinates
 wrapNumberPeriodic.y               #2866  accepted: LISTS-1.3, a number has no coordinates
-xLabel@anchor                      #2866
-xLabel@draggable                   #2866
-xLabel@positionFromAnchor          #2866
-xLabel.draggable                   #2866
-yLabel@anchor                      #2866
-yLabel@draggable                   #2866
-yLabel@positionFromAnchor          #2866
-yLabel.draggable                   #2866
 
 cardSort@disableAfterCorrect       #2866
 cardSort@displayDigitsForResponses #2866

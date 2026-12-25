@@ -600,6 +600,9 @@ pub enum Role {
     /// What a `$ref` child naming a list of points whole shows as
     /// (`$pg.vertices`, #3447): a point list of them.
     PointValues,
+    /// As [`Role::PointValues`], where the list has a live length of its
+    /// own (a cobweb's `vertices`).
+    CappedPointValues,
     /// What an `<indexOf>` whose `target` is a list settles as (#3984):
     /// a number list, one position per target entry.
     IndexPositions,
@@ -692,6 +695,7 @@ impl Role {
         Role::CappedTextValues,
         Role::CappedBooleanValues,
         Role::PointValues,
+        Role::CappedPointValues,
         Role::IndexPositions,
         Role::Case,
         Role::Response,
@@ -870,6 +874,8 @@ pub enum Encloses {
         threshold: usize,
         /// 1 when `threshold` is measured in the graph's scales.
         relative: usize,
+        /// How near a direction a member that turns must come to it.
+        angle: usize,
     },
 }
 
@@ -2050,8 +2056,10 @@ impl PropDef {
 pub(crate) struct CountedEntries {
     /// The pieces it counts: an attribute's, as the record parsed them.
     pub(crate) pieces: fn(&crate::compile::api::Record) -> Vec<crate::compile::api::ListPiece>,
-    /// Its count, from the record and how many entries the pieces make.
-    pub(crate) count: fn(&crate::compile::api::Record, usize) -> usize,
+    /// Its count, from the record and how many entries the pieces make;
+    /// None where only the run knows it (a `<tally>` of what is distinct),
+    /// so a reference to it is one of its live entries (ADR 0129).
+    pub(crate) count: fn(&crate::compile::api::Record, usize) -> Option<usize>,
 }
 
 /// What a reader's drag of a type's props means (ADR 0125, section 2),

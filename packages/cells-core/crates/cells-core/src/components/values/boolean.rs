@@ -97,61 +97,68 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.compares_nothing();
             Wire::given(GivenId::Children(0), v)
         }
-        // A reference to a number, a math or a text is not true or false
-        // (VALUES-1.4): a type mix, suggesting the comparison, and
-        // false (VALUES-1.3).
-        // A group of several is its content, a condition (PLACEMENT-1.1).
-        (None, ChildValue::Reference(p)) if ctx.group_of_several(p) => {
-            Wire::own(ctx.condition(&children.nodes, &mut wiring)?)
-        }
-        // A list is not one value, whatever its count: a type mismatch, and
-        // false (LISTS-1.7, LISTS-2.8, #4458).
-        (None, ChildValue::Reference(p)) if let Some(message) = ctx.list_as_one_value(p) => {
-            ctx.type_mix(Some(p), &message);
-            Source::constant(0.0).into()
-        }
-        (None, ChildValue::Reference(p)) => match ctx.ref_kind(p) {
-            // An object or notation with no value (a `<line>`), or
-            // notation shown as its math (an `<m>`), is not true or false
-            // either.
-            None | Some(ValueKind::Math)
-                if let Ok(Some(ty)) = ctx.reference_type(p)
-                    && valueless(ty.tag()) =>
-            {
-                let message = format!(
-                    "{} is a <{}>, not true or false",
-                    ctx.ref_shown(p),
-                    ty.tag()
-                );
-                ctx.type_mix(Some(p), &message);
-                Source::constant(0.0).into()
-            }
-            Some(
-                kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point),
-            ) => {
-                let message = ctx.not_a_boolean(p, kind);
-                ctx.type_mix(Some(p), &message);
-                Source::constant(0.0).into()
-            }
-            // An answer's response, missing before the first submission,
-            // is false until then: a boolean is never blank (VALUES-1.3,
-            // ANSWERS-1.2).
-            // So is a conditional's with no `<else>` while no case is shown.
-            _ if ctx.reads_response(p) || ctx.shows_nothing_at_times(p) => {
-                ctx.compares_nothing();
-                let read = wiring.hidden(Source::reference(p));
-                Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
-            }
-            _ => {
-                ctx.compares_nothing();
-                Source::reference(p).into()
-            }
-        },
+        (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, &mut wiring)?,
         // A condition: comparisons and connectives.
         (None, _) => Wire::own(ctx.condition(&children.nodes, &mut wiring)?),
     };
     wiring.set_planned(Planned { value });
     Ok(wiring)
+}
+
+/// What a `<boolean>` holding one reference, `p`, its content `nodes`, is:
+/// what a `<not>` negates. A reference to a number, a math or a text is not
+/// true or false (VALUES-1.4): a type mix, suggesting the comparison, and
+/// false (VALUES-1.3).
+pub(crate) fn referenced(
+    ctx: &mut PlanCtx<'_, '_>,
+    p: RefId,
+    nodes: &[crate::dast::NodeId],
+    wiring: &mut ElemWiring,
+) -> Result<Wire> {
+    // A group of several is its content, a condition (PLACEMENT-1.1).
+    if ctx.group_of_several(p) {
+        return Ok(Wire::own(ctx.condition(nodes, wiring)?));
+    }
+    // A list is not one value, whatever its count: a type mismatch, and
+    // false (LISTS-1.7, LISTS-2.8, #4458).
+    if let Some(message) = ctx.list_as_one_value(p) {
+        ctx.type_mix(Some(p), &message);
+        return Ok(Source::constant(0.0).into());
+    }
+    Ok(match ctx.ref_kind(p) {
+        // An object or notation with no value (a `<line>`), or notation
+        // shown as its math (an `<m>`), is not true or false either.
+        None | Some(ValueKind::Math)
+            if let Ok(Some(ty)) = ctx.reference_type(p)
+                && valueless(ty.tag()) =>
+        {
+            let message = format!(
+                "{} is a <{}>, not true or false",
+                ctx.ref_shown(p),
+                ty.tag()
+            );
+            ctx.type_mix(Some(p), &message);
+            Source::constant(0.0).into()
+        }
+        Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point)) => {
+            let message = ctx.not_a_boolean(p, kind);
+            ctx.type_mix(Some(p), &message);
+            Source::constant(0.0).into()
+        }
+        // An answer's response, missing before the first submission, is
+        // false until then: a boolean is never blank (VALUES-1.3,
+        // ANSWERS-1.2).
+        // So is a conditional's with no `<else>` while no case is shown.
+        _ if ctx.reads_response(p) || ctx.shows_nothing_at_times(p) => {
+            ctx.compares_nothing();
+            let read = wiring.hidden(Source::reference(p));
+            Source::computed(crate::program::OpSpec::Truthy, vec![read]).into()
+        }
+        _ => {
+            ctx.compares_nothing();
+            Source::reference(p).into()
+        }
+    })
 }
 
 #[cfg(all(test, feature = "testing"))]
@@ -174,6 +181,34 @@ pub(crate) fn valueless_in_math(ty: ComponentType) -> bool {
     ty.def().default_prop.is_none()
         && valueless(ty.tag())
         && ty.typing().and_then(|t| t.stands_in).is_none()
+}
+
+/// Whether `tag` reads one value where a reference stands in it or in an
+/// attribute of it, so that one naming a component with none is a blank
+/// with a warning (VALUES-1.4, #3163): a value's tag or an object's. A
+/// list, an operator that combines several values and an action have an
+/// error of their own.
+pub(crate) fn reads_one_value(tag: &str) -> bool {
+    use crate::components::types::TypeKind;
+    const VALUES: [&str; 6] = ["math", "number", "integer", "text", "boolean", "evaluate"];
+    VALUES.contains(&tag)
+        || ComponentType::from_tag(tag)
+            .filter(|ty| !ty.is_button())
+            .and_then(|ty| ty.typing())
+            .is_some_and(|ty| ty.kind == TypeKind::Object)
+}
+
+/// Whether a component of type `ty` with no value this core reads has one
+/// by the spec where `tag` reads it: what stands in as another in a math
+/// (an atom, its symbol, #4654), an `<m>` given to a function (LISTS-1.7,
+/// #4581) and a `<cell>` (#4034). Its refusal stays an error: a warning
+/// that it has no value would be false.
+pub(crate) fn has_a_value_unread(tag: &str, ty: ComponentType) -> bool {
+    use crate::components::types::StandsIn;
+    let stands_in = ty.typing().and_then(|t| t.stands_in);
+    ty.tag() == "cell"
+        || tag == "math" && stands_in.is_some()
+        || tag == "evaluate" && matches!(stands_in, Some(StandsIn::Shows { prop: "math", .. }))
 }
 
 /// Whether `tag` names an object or notation with no value of its own (a

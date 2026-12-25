@@ -335,7 +335,8 @@ fn list_entry_hidden(r: &mut Reader<'_>, list: CompIdx, k: usize, depth: usize) 
 }
 
 /// Entry `k`'s (0-based) own hide in capped list `list`: an ordered list
-/// keeps each in a cell (#2982); another has none to tell.
+/// keeps each in a cell (#2982); another's is that of the component that
+/// gives the entry (an item of a repeat written in it).
 fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
     let cells = r.doc.comp_cells(list);
     let slot = r
@@ -344,6 +345,13 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
         .shape(list)
         .own_hide_slots(cells.len())
         .nth(k);
+    let row = component_children(r.doc, list).nth(k);
+    if let Some((of, _)) = row.and_then(|row| match slot {
+        Some(_) => operand_shown(r, row, 0),
+        None => giver(r, row, 0),
+    }) {
+        return hidden_by_hide(r, of);
+    }
     slot.and_then(|slot| cells.get(slot).copied())
         .is_some_and(|cell| {
             let v = r.cell(cell);
@@ -354,6 +362,85 @@ fn own_hide_cell(r: &mut Reader<'_>, list: CompIdx, k: usize) -> bool {
 /// The component children of `c`, in order.
 fn component_children(doc: &Document, c: CompIdx) -> impl Iterator<Item = CompIdx> + '_ {
     doc.component_children(c)
+}
+
+/// The component whose value row `row` of a list that orders its operands
+/// (a `<sort>`) shows now, with whether the repeat or select it is an item
+/// of is hidden. None where no component gives it.
+fn operand_shown(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let list = doc.parent(row)?;
+    let Some(operands) = doc.components.operands.get(&list) else {
+        let source = (depth <= 32).then(|| doc.copied_row(row)).flatten()?;
+        return operand_shown(r, source, depth + 1);
+    };
+    let k = component_children(doc, list).position(|x| x == row)?;
+    let order = r.cell(*doc.prop_cells(list, "componentOrder")?.get(k)?);
+    if order.is_nan() || order < 1.0 {
+        return None;
+    }
+    let at = order as usize - 1;
+    let (of, None) = (*operands.get(at)?)? else {
+        return None;
+    };
+    let around = doc.components.operand_around.get(&(list, at as u32));
+    Some((of, around.is_some_and(|&c| hidden_by_hide(r, c))))
+}
+
+/// The component that gives row `row` of a capped list its value: the one a
+/// piece of the list (a `<repeat>` written in it) holds at the row's place,
+/// with whether one around it, up to the piece, is hidden. A copy of the
+/// list is as the list. None where no component gives it, or where the row
+/// is the list's own child, which says for itself.
+fn giver(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let list = doc.parent(row)?;
+    let Some(pieces) = doc.components.pieces.get(&list) else {
+        let source = (depth <= 32).then(|| doc.copied_row(row)).flatten()?;
+        return giver(r, source, depth + 1);
+    };
+    if pieces.contains(&Some(row)) {
+        return None;
+    }
+    let mut j = component_children(doc, list).position(|k| k == row)? as u32;
+    for piece in pieces {
+        match piece {
+            Some(of) => {
+                if let Some(given) = given_by(r, *of, &mut j) {
+                    return Some(given);
+                }
+            }
+            None if j == 0 => return None,
+            None => j -= 1,
+        }
+    }
+    None
+}
+
+/// The component that is entry `j` (0-based) of `c` read whole into a list,
+/// as `Document::entry_component` finds it, with whether one around it, `c`
+/// the last, is hidden. Counts `j` down by the entries `c` gives, and is
+/// None when it gives no such entry.
+fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, bool)> {
+    let doc = r.doc;
+    let ty = doc.component_type(c);
+    if ty.entry_row().is_some() || ty.plays(crate::components::Role::Group) || ty.lists_items() {
+        let live = ty
+            .live_len()
+            .and_then(|pi| doc.comp_cells(c).get(pi).copied())
+            .map_or(usize::MAX, |cell| r.cell(cell).max(0.0) as usize);
+        for k in component_children(doc, c).take(live) {
+            if let Some((of, around)) = given_by(r, k, j) {
+                return Some((of, around || hidden_by_hide(r, c)));
+            }
+        }
+        return None;
+    }
+    if *j == 0 {
+        return Some((c, false));
+    }
+    *j -= 1;
+    None
 }
 
 /// Whether `c` is hidden by its `hide`: the nearest of it and its
@@ -394,6 +481,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     {
         return hidden_by_hide(r, source);
     }
+    // A capped list's live row is hidden while what gives it is: a
+    // component an iteration writes, or the repeat (LISTS-1.5).
+    if capped_row
+        && own.is_none_or(|(_, v)| v == 0.0 || v.is_nan())
+        && let Some((of, around)) = giver(r, c, 0).or_else(|| operand_shown(r, c, 0))
+        && (around || hidden_by_hide(r, of))
+    {
+        return true;
+    }
     // A row a component written or named in its list gives (`$h`, a list
     // written in it) is hidden while that component is, or while the
     // component's own row at its place is (#4278).
@@ -402,6 +498,11 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && let Some(&(mut of, j)) = doc.components.hidden_with.get(&c)
     {
         if hidden_by_hide(r, of) {
+            return true;
+        }
+        if let Some(&choice) = doc.components.hidden_around.get(&c)
+            && hidden_by_hide(r, choice)
+        {
             return true;
         }
         // Or while the component in a `<group>` of one is.
@@ -428,6 +529,15 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         && let Some(hidden) = list_entry_hidden(r, list, k as usize, 0)
     {
         return hidden;
+    }
+    // A row of a list an entry of another gives (`<list>$l[2]</list>`) is
+    // hidden as that entry is; a property of the entry is a value, shown.
+    if no_own
+        && doc.entry_list(c).is_some()
+        && let Some(&(list, k)) = doc.components.row_of_entry.get(&c)
+        && let Some(true) = list_entry_hidden(r, list, k as usize, 0)
+    {
+        return true;
     }
     // A reference to an entry of a list (`$s[k]`) is hidden while the entry
     // is by its own hide, not by what is around it (LISTS-1.5, LISTS-2.4,

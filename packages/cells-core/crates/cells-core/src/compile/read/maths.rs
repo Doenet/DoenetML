@@ -373,6 +373,18 @@ impl SourceReader<'_> {
                 pieces.push(vec![Token::Cell(nothing)]);
                 continue;
             }
+            // One written there likewise.
+            if one_value
+                && !ar.booleans_in_math
+                && !placeholder_an_entry(around.toks, k)
+                && let Some(picks) = self.written_select_picks(ar, t, m)
+            {
+                let display = self.dast.macro_display(m);
+                let nothing = ar.mix_ref(picks[0], &list_in_math(&display));
+                plans.push(nothing);
+                pieces.push(vec![Token::Cell(nothing)]);
+                continue;
+            }
             // A select that picks several, each option holding one
             // component, named whole or written here: the list of its
             // picks (#3668).
@@ -469,9 +481,8 @@ impl SourceReader<'_> {
             } else if one_value
                 && !ar.booleans_in_math
                 // A reference, or a list written there (`2<sequence/>`,
-                // #4315).
-                && (self.dast.kind(m) == NodeKind::Macro
-                    || (self.dast.kind(m) == NodeKind::Element && self.names_a_list(ar, t, p)))
+                // #4315), a repeat among them (CORE-REQUESTS row 3).
+                && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
@@ -526,13 +537,17 @@ impl SourceReader<'_> {
         for &k in &empty {
             if around.holds_only(k, &empty) {
                 let display = self.dast.macro_display(macros[k]);
-                ar.warn(
+                ar.warn_with(
                     macros[k],
                     "doenet-i0064",
                     &format!(
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
+                    std::collections::BTreeMap::from([
+                        ("hasReference", "yes".to_string()),
+                        ("reference", written(&display).to_string()),
+                    ]),
                 );
             }
         }
@@ -1657,6 +1672,37 @@ impl SourceReader<'_> {
             return None;
         }
         let (p, cid) = self.plan_whole_select(ar, t, scope, m)?;
+        self.picks_of(ar, p, cid)
+    }
+
+    /// The picks of the select that reference `p` of template `t` names, one
+    /// written where `p` is planned ([`Self::select_picks`]).
+    pub(in crate::compile) fn picks_written(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Vec<RefId>> {
+        let plan = &ar.refs[p.index()];
+        let &[Step::Elem(x)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let Body::Choice(cid) = self.elem(self.template_up(t, plan.hops), x).body else {
+            return None;
+        };
+        if self.choice(cid).reactive || self.options_hold_text(cid) {
+            return None;
+        }
+        self.picks_of(ar, p, cid)
+    }
+
+    /// A reference to each pick of select `cid`, which `p` names whole, when
+    /// it picks a literal number of options, more than one, each holding one
+    /// component.
+    fn picks_of(&self, ar: &mut Arenas, p: RefId, cid: ChoiceId) -> Option<Vec<RefId>> {
         let n = self.choice(cid).num_to_select.filter(|&n| n > 1)?;
         if self.option_types(cid).iter().any(Option::is_none) {
             return None;

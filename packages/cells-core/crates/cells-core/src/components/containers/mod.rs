@@ -429,18 +429,22 @@ pub mod sticky_group {
         /// dragged. `threshold` NaN means the default.
         tags: ["stickyGroup"],
         flags: [container],
-        encloses: Sticky(threshold, relativeToGraphScales),
+        encloses: Sticky(threshold, relativeToGraphScales, angleThreshold),
         props {
             threshold: attr(NO_VALUE),
             relativeToGraphScales: attr(0.0),
+            // How near an edge's direction, in radians, a rigid member that
+            // turns snaps onto it.
+            angleThreshold: attr(0.03 * std::f64::consts::PI),
+            // Its label as text (INHERITANCE-1.9), as a legend's.
+            label: display { text, derived },
             // Attributes read back as the current core shows them (ADR 0124).
             labelIsName: echo("false"),
             applyStyleToLabel: echo("false"),
             maskLabel: echo("false"),
-            angleThreshold: echo("0.09425"),
         }
         // A box behind its members' labels, which the renderer draws.
-        presentation { maskLabel }
+        presentation { maskLabel, applyStyleToLabel }
         planner: Props,
     }
 }
@@ -549,7 +553,7 @@ containers! {
         // closed shape, as the current core's `Legend.js` (CORE-REQUESTS
         // row 21): the renderer reads the first two, the view the third.
         // A reference reads each as its echo (`derived.rs`).
-        presentation { position, boxed, displayClosedSwatches, maskLabel }
+        presentation { position, boxed, displayClosedSwatches, maskLabel, applyStyleToLabel }
         // A `<label>` per curve: of what describes it, only its title and
         // short description are read once (REFERENCES-1.7).
         read_once { Title, ShortDescription, Caption }

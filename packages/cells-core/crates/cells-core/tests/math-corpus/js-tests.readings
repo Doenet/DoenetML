@@ -953,7 +953,7 @@ N	cellN0 *1.23456
 N	cellN0 *10^( cellN1 -1)
 N	cellN0 *4
 N	cellN0 *40
-S	cellN0 +
+! a missing operand	cellN0 +
 N	cellN0 + cellN1
 N	cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5
 N	cellN0 + cellN1 +2

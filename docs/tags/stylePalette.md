@@ -354,14 +354,6 @@ expect:
         - { level: warning, marks: <p><stylePalette palette="okabeIto"/>a</p> }
         - { level: warning, marks: '<graph><stylePalette palette="okabeIto"/><point name="P">(1,2)</point></graph>' }
         - { level: warning, marks: <div><stylePalette palette="okabeIto"/>b</div> }
-expectedFailures:
-    cells:
-        ref: "#4196"
-        reason: "no warning for a palette where nothing reads it"
-        fails:
-            - 'after the load: no warning at "<p><stylePalette palette=\"okabeIto\"/>a</p>"'
-            - 'after the load: no warning at "<graph><stylePalette palette=\"okabeIto\"/><point name=\"P\">(1,2)</point></graph>"'
-            - 'after the load: no warning at "<div><stylePalette palette=\"okabeIto\"/>b</div>"'
 ```
 
 ```yaml case
@@ -381,12 +373,6 @@ expect:
         - { level: warning, marks: <stylePalette palette="tolBright"/> }
 expectedFailures:
     js:
-        ref: "#4197"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "<stylePalette palette=\"okabeIto\"/>"'
-            - 'after the load: no warning at "<stylePalette palette=\"tolBright\"/>"'
-    cells:
         ref: "#4197"
         reason: "no warning"
         fails:

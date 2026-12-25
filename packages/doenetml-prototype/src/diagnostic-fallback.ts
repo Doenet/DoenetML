@@ -11,7 +11,9 @@
  *   its entry describes a situation the cells core doesn't have.
  * - An entry with a value the core didn't send gets `message`: Fluent
  *   writes a missing variable as `{$name}` ("`{$reference}` names
- *   nothing"), which a reader should never see.
+ *   nothing"), which a reader should never see, and a selector it reads
+ *   (`{ $hasSuggestion -> … }`) falls to its default branch, which may say
+ *   what the core didn't find (`missingDiagnosticArgs`).
  *
  * Only types from `@doenet/i18n` here (`diagnostics-format.test.ts`): the
  * helpers come from `src/i18n.tsx`, which imports them at run time.
@@ -27,6 +29,10 @@ export type DiagnosticPolicy = {
     strip: (text: string) => string;
     /** Codes whose entry is never true of the cells core's situation. */
     messageOnly: ReadonlySet<string>;
+    /** The variables the code's entry reads, in its text, its selectors
+     * and its terms, that the diagnostic's args don't give
+     * (`missingDiagnosticArgs`). */
+    missing: (diagnostic: FormattableDiagnostic) => string[];
 };
 
 /** A Fluent variable left unfilled, as it is written out. */
@@ -49,7 +55,11 @@ export function withDiagnosticPolicy(
     return (diagnostic) => {
         const message = diagnostic.message ?? "";
         const { code } = diagnostic;
-        if (code == null || policy.messageOnly.has(code)) {
+        if (
+            code == null ||
+            policy.messageOnly.has(code) ||
+            policy.missing(diagnostic).length > 0
+        ) {
             return message;
         }
         const formatted = format(diagnostic);

@@ -92,7 +92,6 @@ fn of_math_choices_it_lists_their_maths() {
 fn what_cannot_take_the_list_is_an_error() {
     for content in [
         "<math>$ci</math>",
-        "<boolean>$ci = cat</boolean>",
         r#"<repeat for="$ci" valueName="v">$v</repeat>"#,
         r#"<sort type="text">$ci</sort>"#,
     ] {

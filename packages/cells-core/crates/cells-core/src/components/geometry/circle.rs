@@ -46,7 +46,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         flipFunction: echo("false"),
         numDiscretizationPoints: echo("1000"),
         periodic: echo("false"),
@@ -88,7 +88,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator, addControls, controlOrder }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -96,7 +96,7 @@ component! {
     attributes {
         center: Point,
         radius: Scalar,
-        through: Points(3),
+        through: PlanarPoints(3),
         draggable: Flag(true),
         // Read back as written (their echoes); a circle is drawn as one
         // whatever they say.
@@ -104,6 +104,10 @@ component! {
         numDiscretizationPoints: Text,
         splineTension: Text,
         splineForm: Text,
+        periodic: Text,
+        extrapolateBackward: Text,
+        extrapolateForward: Text,
+        nearestPointAsCurve: Text,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
@@ -156,22 +160,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             let blank = || Source::constant(crate::program::MISSING);
             Some(GivenPoint::Tuple([blank(), blank()]))
         }
-        // A center of three coordinates loses its third: a circle is drawn
-        // in the plane (#2989, #4072), with a warning at the attribute.
-        Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
-            let _ = ctx.warn_at_attribute(
-                "center",
-                "cells-dropped-coordinate",
-                "the center's third coordinate is dropped: a circle is in the plane",
-                &[],
-            );
-            Some(GivenPoint::Tuple([coords[0].clone(), coords[1].clone()]))
+        // One of three coordinates loses its third.
+        ref given @ Some(PointAttr::OtherDims(ref coords, _)) if coords.len() == 3 => {
+            super::in_plane(ctx, "center", given.clone())?
         }
         // A symbol or another math that is no point (`center="A"`) keeps its
         // math, and isn't drawn (#4070).
         Some(PointAttr::OtherDims(ref coords, Error::BadMath { .. }))
-            if let [x @ Source::Flow(Flow::Math(id))] = &coords[..]
-                && !ctx.expr_is_numeric(*id) =>
+            if let [x @ Source::Flow(Flow::Symbol(_))] = &coords[..] =>
         {
             Some(GivenPoint::Tuple([
                 x.clone(),
@@ -189,8 +185,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 Source::undefined(w),
             ]))
         }
-        Some(p) => Some(p.point()?),
-        None => None,
+        given => super::in_plane(ctx, "center", given)?,
     };
     let radius = attrs.radius;
     let through = attrs.through;

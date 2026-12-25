@@ -360,13 +360,6 @@ expect:
         c: { shortDescription: C }
         n: { shortDescription: A }
         m: { shortDescription: A }
-expectedFailures:
-    cells:
-        ref: "#4223"
-        reason: "an extend or a copy with none of its own is named by nothing"
-        fails:
-            - "after the load: renders n: shortDescription"
-            - "after the load: renders m: shortDescription"
 ```
 
 ```yaml case

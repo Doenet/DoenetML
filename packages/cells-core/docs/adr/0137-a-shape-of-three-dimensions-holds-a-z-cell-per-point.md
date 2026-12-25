@@ -118,3 +118,49 @@ point of two never shows a blank third anywhere a reader sees it.
 - **Not yet:** a point whose count of coordinates follows a value (an entry
   of a list input) gives a shape two, or, beside a point of three, a blank
   third. The midpoint or center of a shape in space, read whole, is refused.
+
+## Amendment: a shape in space holds its points whole (2026-12-24)
+
+This replaces `zs` in decisions 1 and 3, following the JavaScript core where
+the spec is silent (#4803).
+
+- **`inSpace` replaces `zs`.** The one unnamed port holds a tuple of two:
+  the shape's points, a list of tuples, and its center or midpoint (blank
+  for a line). `$pg.vertices[2]`, `$pg.vertices`, `$pg.center` and
+  `$s.midpoint` show three coordinates in text and in math, and a third
+  coordinate read by an index is that of the entry.
+- **Elsewhere one is still refused**: a `<point>`, a `<list>` or an
+  attribute given a whole point of a shape always in space reads two cells
+  per point, so it is an error at the reference.
+- **A shape's dimension follows its points'.** One whose points are
+  entries of a list over a value (a list input's) is in space while any of
+  them has three coordinates, the others padded with 0. Nothing can tell
+  this at the load, so no diagnostic says so (ADR 0013). Its area,
+  perimeter, slope, equation and intercepts are blank while it is in space.
+- **A point, a vector's content or another shape given one of its points or
+  its center** follows it: its third coordinate is the one `inSpace` holds,
+  read one-way, and its count of coordinates the shape's (2026-12-25).
+- **Not yet:** a list given its points reads their first two coordinates,
+  with nothing said, while its value has three. A vector given one as its
+  tail or head has no value then.
+- **No cost in the plane:** `inSpace` is planned only for a shape with a
+  point of three, or one given by an entry of a list over a value.
+
+## Amendment: a ray in space (2026-12-25)
+
+- **A `<ray>` given a point or a direction of three coordinates is in
+  space** (#2989), as in the JavaScript core. Its `inSpace` holds a tuple
+  whose entries after the first, its list of points, which it has none of,
+  are its endpoint, its through point and its direction.
+- **What isn't given is at its default**, with a third coordinate of 0:
+  the endpoint at the origin and the direction `(1, 0, 0)`.
+- **Two of them with different numbers of coordinates give no value**, with
+  a warning (`doenet-w0006`), as for a `<vector>`: nothing is padded, unlike
+  the points of a polygon.
+- **A ray given entries of a list over a value follows them**: two
+  coordinates, three, or no value while they disagree, when all of it is
+  blank. Nothing can tell this at the load, so no diagnostic says so (ADR
+  0013).
+- **Not yet:** a plain `<mathInput>`'s point, named by itself or as the one
+  piece of a list, counts as one of two coordinates, in a ray as in a
+  vector.

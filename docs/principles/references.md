@@ -740,13 +740,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <math>, for another reason: `l` has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<math>($l)</math>"'
 ```
 
 ```yaml case
@@ -763,13 +756,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "$l"'
-    cells:
-        ref: "#3163"
-        reason: "an error at the <point>, for another reason: a list of no default prop can't give xs"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$l"'
-            - 'after the load: unexpected error cells-no-default-prop at "<point xs=\"$l\"/>"'
 ```
 
 ```yaml case
@@ -1004,19 +990,12 @@ expectedFailures:
             - 'after the load: p4 shows'
     cells:
         ref: "#4575"
-        reason: "the input is shown with no error, or the list is a type mix (e0076 at the list)"
+        reason: "a repeat of inputs is one blank among the items, not one each; an input in a case makes the list a type mix (e0076 at the list)"
         fails:
-            - 'after the load: p1 shows'
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><list><slider/></list> <text>a</text></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group><mathInput/></group> 3</list>"'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions
@@ -3867,15 +3846,6 @@ expectedFailures:
         reason: "the numbers are NaN, not blanks"
         fails:
             - "after the load: n shows"
-    cells:
-        ref: "#4513"
-        reason: "a line a conditional or a group stands in as is an error in a number, not a blank with a warning"
-        fails:
-            - 'after the load: n shows'
-            - 'after the load: no warning at "$cc"'
-            - 'after the load: no warning at "$g"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$cc</number>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<number>$g</number>"'
 ```
 
 ```yaml case
@@ -4545,12 +4515,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
             - "after step 2 (reload): q shows"
             - 'after step 2 (reload): unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'
-            - 'after the load: no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
-            - 'after step 1 (setBoolean): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
-            - 'after step 2 (reload): no error at "<math extend=\"$r3[1]\"/>" quoting ["$r3[1]","<math>"]'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<repeat name=\"r3\" for=\"1\" valueName=\"v\">$cc.y</repeat>"'
 ```
 
 ```yaml case
@@ -4838,29 +4802,6 @@ expect:
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
-expectedFailures:
-    cells:
-        ref: "#3881, #4742, #4743"
-        reason: "a sort, a shuffle or a sequence made from lists of different lengths in the branches is refused (cells-unsupported), and a chooser made from what a branch shows is no error; a collect made so is cells-bad-collect, a conditional made so is refused, and a copy of a section holding a select is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after the load: no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 2 (reload): q shows'
-            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
 ```
 
 ```yaml case

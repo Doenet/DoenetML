@@ -28,14 +28,15 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
         .map(Diagnostic::parse);
     let shown = shown_as_source(dast);
     let labeled = labeled_for(dast);
-    let mut described = described_by_answer(dast);
+    let names = Names::default();
+    let mut described = described_by_answer(dast, &names);
     described.extend(never_shown(dast));
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
         .flat_map(|(n, t)| {
             (!described.contains(&n))
-                .then(|| accessibility(dast, n, t, &labeled))
+                .then(|| accessibility(dast, &names, n, t, &labeled))
                 .flatten()
                 .into_iter()
                 .chain(crate::components::containers::layout::absolute_sizes(
@@ -50,15 +51,22 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(math_in_short_descriptions(dast, &shown));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
+    list.extend(rejected_values(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
+    list.extend(points_in_numbers(dast, &shown));
     list.extend(misplaced_tables_and_descriptions(dast, &shown));
+    list.extend(stray_styles(dast, &shown));
+    list.extend(collects_of_nothing(dast, &shown, &names));
+    list.extend(types_in_another_case(dast, &shown));
+    list.extend(quotes_compared(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
+    list.extend(unpaired_legend_labels(dast, &shown, &names));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -219,11 +227,52 @@ fn empty_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
             let mut w = Diagnostic::warning(
                 "doenet-e0072",
                 Some(n),
-                format!("the `{name}` attribute is empty, so it is read as not written"),
+                if d.attr_is_blank(a) {
+                    format!("the `{name}` attribute is empty, so it is read as not written")
+                } else {
+                    format!(
+                        "the `{name}` attribute reads a `<number>` with nothing in it, so it is read as not written"
+                    )
+                },
             );
             w.args.insert("attribute", name.clone().into());
             w.attribute = Some(name);
             w
+        })
+        .collect()
+}
+
+/// An error at each attribute whose written value isn't one of its own,
+/// read as not written, as loading took it out ([`Dast::rejected`],
+/// DIAGNOSTICS-2.8, #3798).
+fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    use crate::dast::Rejected;
+    use crate::error::Error;
+    d.rejected()
+        .iter()
+        .filter(|(n, ..)| !shown.contains(n))
+        .map(|&(n, a, why)| {
+            let attr = d.attr_name(a).to_string();
+            let text = attr_text(d, a).trim().to_string();
+            let error = match why {
+                Rejected::Blank | Rejected::Number => Error::BadNumber { attr, text },
+                Rejected::Negative => Error::BadParameter {
+                    attr,
+                    text,
+                    wanted: "a number 0 or more",
+                },
+                Rejected::Letters => Error::BadParameter {
+                    attr,
+                    text,
+                    wanted: "letters, such as `a` or `AB`",
+                },
+                Rejected::Type => Error::BadKeyword {
+                    attr,
+                    text,
+                    allowed: crate::components::values::sequence_parameters::TYPES.into(),
+                },
+            };
+            Diagnostic::error(Some(n), &error)
         })
         .collect()
 }
@@ -555,6 +604,550 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
     out
 }
 
+/// What a graph draws, for its legend's labels ([`unpaired_legend_labels`]),
+/// found from the DoenetML alone.
+struct Drawn<'d> {
+    d: &'d Dast,
+    names: &'d Names,
+    /// Each object's element, a referenced one's its own, with its kind of
+    /// swatch and its style number: a repeat's or a choice's once, for every
+    /// iteration and every pick.
+    objects: Vec<(NodeId, u8, StyleKey)>,
+    /// Every element walked, with what a reference shown there names.
+    met: crate::fx::HashSet<NodeId>,
+}
+
+/// An object's style number: written as a whole number, or None for the
+/// one around the graph, which is not looked for.
+type StyleKey = Option<u32>;
+
+impl Drawn<'_> {
+    /// The style `n` writes: `around` where it writes none, None where the
+    /// DoenetML doesn't say which it is (a reference, a 0, no number).
+    fn style(&self, n: NodeId, around: StyleKey) -> Option<StyleKey> {
+        let Some(a) = self.d.attr_peek(n, "styleNumber") else {
+            return Some(around);
+        };
+        match self.d.attr_children(a) {
+            &[t] if self.d.kind(t) == NodeKind::Text => (self.d.str(t).trim().parse().ok())
+                .filter(|&v| v > 0)
+                .map(Some),
+            _ => None,
+        }
+    }
+
+    /// Walk `n`, drawn where the style is `around`. None where the DoenetML
+    /// doesn't say what is drawn, or in how many styles.
+    fn walk(&mut self, n: NodeId, around: StyleKey, depth: u32) -> Option<()> {
+        const DRAWS_NOTHING: &[&str] = &[
+            "legend",
+            "setup",
+            "xLabel",
+            "yLabel",
+            "label",
+            "shortDescription",
+            "description",
+            "annotations",
+            // The parser's, in every graph: what an action may add.
+            "_dynamicChildren",
+        ];
+        const CLOSED: &[&str] = &[
+            "circle",
+            "polygon",
+            "triangle",
+            "rectangle",
+            "regularPolygon",
+            "angle",
+        ];
+        let d = self.d;
+        // A chain of references that comes back to itself is reported as one.
+        if depth > 32 {
+            return None;
+        }
+        match d.kind(n) {
+            NodeKind::Text => return Some(()),
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(n) else {
+                    return None;
+                };
+                if d.macro_has_index(n) || d.is_function_macro(n) {
+                    return None;
+                }
+                let of = self.names.only(d, d.strings.get(name))?;
+                return self.walk(of, around, depth + 1);
+            }
+            NodeKind::Element => {}
+            _ => return None,
+        }
+        let tag = d.str(n);
+        if DRAWS_NOTHING.contains(&tag) {
+            return Some(());
+        }
+        if d.copy_kind(n).is_some() {
+            return None;
+        }
+        let style = self.style(n, around)?;
+        self.met.insert(n);
+        let kind = match tag {
+            "point" | "equilibriumPoint" | "endpoint" => 1,
+            t if CLOSED.contains(&t) => 2,
+            _ => 0,
+        };
+        if tag == "list" {
+            // Points written as text, each an object in the list's style.
+            let a = d.attr_peek(n, "type")?;
+            if attr_text(d, a).trim() != "point" {
+                return None;
+            }
+            self.objects.push((n, 1, style));
+        } else if !LOOKED_THROUGH.contains(&tag) {
+            if !ComponentType::from_tag(tag)?.is_graphical() {
+                return None;
+            }
+            self.objects.push((n, kind, style));
+            return Some(());
+        }
+        (d.children(n).iter()).try_for_each(|&c| self.walk(c, style, depth + 1))
+    }
+}
+
+/// A legend's `<label>` with no style left to take, which isn't drawn, a
+/// warning at it (`cells-legend-label-unpaired`, legend.unpaired-labels):
+/// one past the styles of the graph's objects (#4081), and one whose
+/// `forObject` names an object the graph doesn't draw (#4707). Only where
+/// the DoenetML alone says what the graph draws ([`Drawn`]): a label that
+/// may pair once a value changes gets none (ADR 0013).
+fn unpaired_legend_labels(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    let is = |n: NodeId, tag: &str| {
+        d.kind(n) == NodeKind::Element && d.str(n) == tag && !shown.contains(&n)
+    };
+    let legends: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| is(n, "legend") && d.copy_kind(n).is_none())
+        .collect();
+    if legends.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let within = |n: NodeId, of: NodeId| {
+        std::iter::successors(Some(n), |&at| {
+            Some(parent[at.index()]).filter(|&p| p != NodeId::NONE)
+        })
+        .any(|at| at == of)
+    };
+    /// The labels surely in a legend, in order: its own and its groups'.
+    fn labels(d: &Dast, n: NodeId, out: &mut Vec<NodeId>) {
+        for &c in d.children(n) {
+            if d.kind(c) != NodeKind::Element
+                || d.copy_kind(c).is_some()
+                || d.attr_peek(c, "hide").is_some()
+            {
+                continue;
+            }
+            match d.str(c) {
+                "label" => out.push(c),
+                "group" => labels(d, c, out),
+                _ => {}
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for legend in legends {
+        let mut graph = parent[legend.index()];
+        while graph != NodeId::NONE
+            && d.kind(graph) == NodeKind::Element
+            && LOOKED_THROUGH.contains(&d.str(graph))
+        {
+            graph = parent[graph.index()];
+        }
+        if graph == NodeId::NONE || !is(graph, "graph") || d.copy_kind(graph).is_some() {
+            continue;
+        }
+        let mut drawn = Drawn {
+            d,
+            names,
+            objects: Vec::new(),
+            met: Default::default(),
+        };
+        let Some(around) = drawn.style(graph, None) else {
+            continue;
+        };
+        if (d.children(graph).iter())
+            .try_for_each(|&c| drawn.walk(c, around, 0))
+            .is_none()
+        {
+            continue;
+        }
+        // Closed shapes are paired apart only with `displayClosedSwatches`.
+        let closed_apart = d.attr_peek(legend, "displayClosedSwatches").is_some();
+        let key = |&(_, kind, style): &(NodeId, u8, StyleKey)| match kind {
+            2 if !closed_apart => (0, style),
+            _ => (kind, style),
+        };
+        let mut styles: crate::fx::HashSet<(u8, StyleKey)> =
+            drawn.objects.iter().map(key).collect();
+        let mut all = Vec::new();
+        labels(d, legend, &mut all);
+        let mut unpaired = |at: NodeId, message: &str| {
+            found.push(Diagnostic::warning(
+                "cells-legend-label-unpaired",
+                Some(at),
+                message.to_string(),
+            ));
+        };
+        // Those naming their object are paired first, and take its style.
+        let mut others = Vec::new();
+        for label in all {
+            let Some(a) = d.attr_peek(label, "forObject") else {
+                others.push(label);
+                continue;
+            };
+            let &[m] = d.attr_children(a) else { continue };
+            if d.kind(m) != NodeKind::Macro {
+                continue;
+            }
+            let &[name] = d.macro_path(m) else { continue };
+            let Some(target) = names.only(d, d.strings.get(name)) else {
+                continue;
+            };
+            // An index is followed only into what is written as a list.
+            if d.macro_has_index(m)
+                && !matches!(d.str(target), "list" | "repeat" | "repeatForSequence")
+            {
+                continue;
+            }
+            if let Some(object) = drawn.objects.iter().find(|o| o.0 == target) {
+                styles.remove(&key(object));
+            } else if !within(target, graph) && !drawn.met.iter().any(|&n| within(n, target)) {
+                unpaired(
+                    label,
+                    "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
+                );
+            }
+        }
+        for label in others.into_iter().skip(styles.len()) {
+            unpaired(
+                label,
+                "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
+            );
+        }
+    }
+    found
+}
+
+/// A `<boolean>` that compares a text with plain text in quotes (`$t =
+/// "ab"`), which are compared too: an info at it (`cells-quotes-compared`,
+/// boolean.compare-text, #4370). None where the text is written with the
+/// same quotes.
+fn quotes_compared(d: &Dast, shown: &crate::fx::HashSet<NodeId>, names: &Names) -> Vec<Diagnostic> {
+    /// The quote `text` is wholly in, if it is.
+    fn quote(text: &str) -> Option<char> {
+        let text = text.trim();
+        (['"', '\'']).into_iter().find(|&q| {
+            text.strip_prefix(q)
+                .and_then(|t| t.strip_suffix(q))
+                .is_some_and(|inner| !inner.contains(q))
+        })
+    }
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || d.str(n) != "boolean" || shown.contains(&n) {
+            continue;
+        }
+        let mut kids = d
+            .children(n)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
+        let (Some(a), Some(b), None) = (kids.next(), kids.next(), kids.next()) else {
+            continue;
+        };
+        // The plain text beside the comparison, before or after it.
+        let (other, plain) = if d.kind(b) == NodeKind::Text {
+            let text = d.str(b).trim();
+            (
+                a,
+                text.strip_prefix("!=").or_else(|| text.strip_prefix('=')),
+            )
+        } else if d.kind(a) == NodeKind::Text {
+            let text = d.str(a).trim();
+            (
+                b,
+                text.strip_suffix("!=").or_else(|| text.strip_suffix('=')),
+            )
+        } else {
+            continue;
+        };
+        let Some((plain, q)) = plain.and_then(|p| Some((p.trim(), quote(p)?))) else {
+            continue;
+        };
+        let compared = match d.kind(other) {
+            NodeKind::Element => Some(other),
+            NodeKind::Macro if !d.macro_has_index(other) => match d.macro_path(other) {
+                &[name] => names.only(d, d.strings.get(name)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(text) = compared.filter(|&t| matches!(d.str(t), "text" | "textInput")) else {
+            continue;
+        };
+        let written = match d.children(text) {
+            &[c] if d.kind(c) == NodeKind::Text => quote(d.str(c)),
+            _ => None,
+        };
+        if written == Some(q) {
+            continue;
+        }
+        found.push(Diagnostic::info(
+            "cells-quotes-compared",
+            Some(n),
+            format!(
+                "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
+            ),
+        ));
+    }
+    found
+}
+
+/// A `type` written in another case than the type it names, applied for
+/// now, with a warning at it (`doenet-w0197`, TYPES-2.5, #4567). A
+/// `<list>`'s and an `<answer>`'s are told where they are read.
+fn types_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const SEQUENCE_TYPES: &[&str] = &["number", "letters", "math"];
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        let sequence = match tag {
+            "sequence" | "repeatForSequence" | "selectFromSequence" | "animateFromSequence" => true,
+            "sort" | "shuffle" | "repeat" | "updateValue" => false,
+            _ => continue,
+        };
+        let Some(a) = d.attr_peek(n, "type") else {
+            continue;
+        };
+        let &[text] = d.attr_children(a) else {
+            continue;
+        };
+        if d.kind(text) != NodeKind::Text {
+            continue;
+        }
+        let written = d.str(text).trim();
+        let same = |t: &&str| t.eq_ignore_ascii_case(written);
+        let named = if sequence {
+            SEQUENCE_TYPES.iter().copied().find(same)
+        } else if ComponentType::from_tag(written).is_some() {
+            None
+        } else {
+            ComponentType::ALL
+                .iter()
+                .filter(|k| !k.def().flags.internal)
+                .flat_map(|k| k.def().tags.iter().copied())
+                .find(same)
+        };
+        let Some(name) = named.filter(|&name| name != written) else {
+            continue;
+        };
+        found.push(Diagnostic {
+            attribute: Some("type".to_string()),
+            args: crate::diagnostics::texts([
+                ("kind", "value".to_string()),
+                ("attribute", "type".to_string()),
+                ("suggestion", name.to_string()),
+                ("value", written.to_string()),
+                ("componentType", tag.to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0197",
+                Some(n),
+                format!(
+                    "Names are case-sensitive: write `type=\"{name}\"`, not `type=\"{written}\"`, on a `<{tag}>`. It is applied for now, but will be an error in a later release."
+                ),
+            )
+        });
+    }
+    found
+}
+
+/// A `<styleDefinition>` or a `<stylePalette>` where nothing reads it, a
+/// warning (`doenet-w0107`, DIAGNOSTICS-2.1): in anything but the document
+/// or a division (`styleDefinition.scope`, `stylePalette.scope`), at the
+/// tag that holds it (#4196); in a `<setup>` that is in such a tag, at the
+/// definition or the palette (#4197).
+fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let ty = |n: NodeId| {
+        (d.kind(n) == NodeKind::Element && !shown.contains(&n))
+            .then(|| ComponentType::from_tag(d.str(n)))
+            .flatten()
+    };
+    let is_style = |n: NodeId| {
+        ty(n).is_some_and(|t| t.def().flags.style_definition || t.def().flags.style_palette)
+    };
+    if !NodeId::below(d.len()).any(is_style) {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let mut found: Vec<Diagnostic> = Vec::new();
+    for n in NodeId::below(d.len()).filter(|&n| is_style(n)) {
+        // Out through what puts it where it is, and the setups.
+        let mut in_setup = false;
+        let mut at = parent[n.index()];
+        while at != NodeId::NONE && d.kind(at) == NodeKind::Element {
+            let holds = ty(at).is_some_and(|t| t.def().flags.style_holder);
+            if !holds && !LOOKED_THROUGH.contains(&d.str(at)) {
+                break;
+            }
+            in_setup |= holds;
+            at = parent[at.index()];
+        }
+        if at == NodeId::NONE {
+            continue;
+        }
+        // One in a tag the core doesn't know, or in a module, an option or
+        // another tag that stands for its content, isn't told here.
+        let Some(holder) = ty(at) else { continue };
+        if holder.def().flags.style_scope || holder.structure_kind().is_some() {
+            continue;
+        }
+        let mark = if in_setup { n } else { at };
+        if found.iter().any(|f| f.node == Some(mark)) {
+            continue;
+        }
+        let (tag, child) = (d.str(at), format!("`<{}>`", d.str(n)));
+        found.push(Diagnostic {
+            args: crate::diagnostics::texts([
+                ("componentType", tag.to_string()),
+                ("children", child.clone()),
+                ("rowOfTabular", "false".to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0107",
+                Some(mark),
+                format!("Invalid children for `<{tag}>`: Found invalid children: {child}"),
+            )
+        });
+    }
+    found
+}
+
+/// A `<collect>` that can gather nothing by the DoenetML alone, a warning
+/// (`cells-collect-gathers-nothing`, collect.gathers-nothing, #3887): with
+/// `maxNumber` written as 0, at the attribute; from one named component
+/// whose content holds none of the type and nothing that could make one,
+/// at the collect. Told only of tags that make nothing but what is written
+/// in them ([`PLAIN`]), so that none is warned of wrongly.
+fn collects_of_nothing(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    /// Tags that make no component but those written in them.
+    const PLAIN: &[&str] = &[
+        "p", "div", "graph", "math", "number", "text", "boolean", "point",
+    ];
+    /// Whether `n`'s content holds no `tag`, and only tags of `PLAIN` and
+    /// text.
+    fn holds_no(d: &Dast, n: NodeId, tag: &str) -> bool {
+        d.children(n).iter().all(|&c| match d.kind(c) {
+            NodeKind::Text => true,
+            NodeKind::Element => {
+                PLAIN.contains(&d.str(c))
+                    && d.str(c) != tag
+                    && d.copy_kind(c).is_none()
+                    && holds_no(d, c, tag)
+            }
+            _ => false,
+        })
+    }
+    let literal = |n: NodeId, name: &str| match d.attr_children(d.attr_peek(n, name)?) {
+        &[t] if d.kind(t) == NodeKind::Text => Some(d.str(t).trim()),
+        _ => None,
+    };
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
+            continue;
+        }
+        let nothing = |attribute: Option<&str>, message: &str| Diagnostic {
+            attribute: attribute.map(str::to_string),
+            ..Diagnostic::warning(
+                "cells-collect-gathers-nothing",
+                Some(n),
+                message.to_string(),
+            )
+        };
+        if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
+            found.push(nothing(
+                Some("maxNumber"),
+                "this `<collect>` gathers nothing: its `maxNumber` is 0",
+            ));
+            continue;
+        }
+        let Some(tag) = literal(n, "componentType") else {
+            continue;
+        };
+        let Some(tag) = PLAIN.iter().find(|p| p.eq_ignore_ascii_case(tag)) else {
+            continue;
+        };
+        let Some(&[from]) = d.attr_peek(n, "from").map(|a| d.attr_children(a)) else {
+            continue;
+        };
+        if d.kind(from) != NodeKind::Macro || d.macro_has_index(from) {
+            continue;
+        }
+        let &[name] = d.macro_path(from) else {
+            continue;
+        };
+        let Some(source) = names.only(d, d.strings.get(name)) else {
+            continue;
+        };
+        if PLAIN.contains(&d.str(source))
+            && d.copy_kind(source).is_none()
+            && holds_no(d, source, tag)
+        {
+            found.push(nothing(
+                None,
+                &format!(
+                    "this `<collect>` gathers nothing: `${}` holds no `<{tag}>`",
+                    d.strings.get(name)
+                ),
+            ));
+        }
+    }
+    found
+}
+
+/// A `<number>` with a point or a vector written in it, which it leaves
+/// out: a warning at it (`doenet-w0107`), as the current core's.
+fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let left_out = crate::components::values::math::left_out_of_number;
+    NodeId::below(d.len())
+        .filter(|n| !shown.contains(n))
+        .filter_map(|n| {
+            let c = *(d.children(n).iter()).find(|&&c| left_out(d, n, c))?;
+            let (tag, child) = (d.str(n), format!("`<{}>`", d.str(c)));
+            Some(Diagnostic {
+                args: crate::diagnostics::texts([
+                    ("componentType", tag.to_string()),
+                    ("children", child.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(n),
+                    format!("Invalid children for `<{tag}>`: Found invalid children: {child}"),
+                )
+            })
+        })
+        .collect()
+}
+
 /// Content an award holds that it can't (#3667), a warning
 /// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
 /// `<award>`, looked through groups, at the award; and a `<when>` in a
@@ -751,8 +1344,10 @@ fn parents(d: &Dast) -> Vec<NodeId> {
 /// warning (#4128): a `<description>` in a `<p>`, a `<div>` or directly
 /// in the `<document>`, which take none, at that parent (`doenet-w0107`,
 /// DIAGNOSTICS-2.1); a `<label>` in a graph with `for`, which a graph's
-/// label ignores, at the label (`doenet-w0021`). A group, a repeat or a
-/// case is looked through; one in a `<setup>` is referenced, not drawn.
+/// label ignores, at the label (`doenet-w0021`); and a reference to a
+/// `<description>` (`$d`) where one does nothing, at the reference. A
+/// group, a repeat or a case is looked through; one in a `<setup>` is
+/// referenced, not drawn.
 fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
@@ -777,8 +1372,29 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
         }
         Some(p)
     };
+    let refs = crate::compile::stages::outline::description_refs(d);
     let mut found: Vec<Diagnostic> = Vec::new();
     for n in NodeId::below(d.len()) {
+        if refs.contains(&n)
+            && !within(n, "setup")
+            && let Some(o) = owner(n)
+            && let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
+        {
+            found.push(Diagnostic {
+                args: crate::diagnostics::texts([
+                    ("componentType", parent_tag.to_string()),
+                    ("children", "`<description>`".to_string()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(n),
+                    format!(
+                        "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                    ),
+                )
+            });
+        }
         let Some(t) = el(n) else { continue };
         if within(n, "setup") {
             continue;
@@ -967,6 +1583,32 @@ fn misplaced_tables_and_descriptions(
             _ => {}
         }
         match t {
+            // A tabular is built row by row: these place a row or a cell in
+            // a spreadsheet, and move nothing here (#4037).
+            "row" | "cell"
+                if o_tag == Some(if t == "row" { "tabular" } else { "row" })
+                    && (t == "row" || o.and_then(owner).and_then(el) == Some("tabular")) =>
+            {
+                let placing: &[&str] = if t == "row" {
+                    &["rowNum"]
+                } else {
+                    &["rowNum", "colNum"]
+                };
+                for name in placing {
+                    if d.attr_peek(n, name).is_some() {
+                        others.push(Diagnostic {
+                            attribute: Some((*name).to_string()),
+                            ..Diagnostic::warning(
+                                "cells-attribute-ignored",
+                                Some(n),
+                                format!(
+                                    "the `{name}` attribute is ignored: a `<tabular>` is built row by row, each `<{t}>` where it is written"
+                                ),
+                            )
+                        });
+                    }
+                }
+            }
             "column"
                 if o_tag == Some("tabular")
                     && d.children(n).iter().any(|&c| el(c) == Some("cell")) =>
@@ -1364,7 +2006,7 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
 
 /// The names a `<label for="$name">` written apart from its input names:
 /// that input is labeled (#2927), as the current core counts it.
-pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
+fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
     // point, and names no input (DIAGNOSTICS-1.3).
     let mut in_graph = crate::fx::HashSet::default();
@@ -1400,7 +2042,7 @@ pub(crate) fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
 /// The inputs an `<answer>`'s `<shortDescription>` names: each written as
 /// the answer's one input, outside answers within it (#4249), as the view
 /// gives it the answer's.
-fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
+fn described_by_answer(d: &Dast, names: &Names) -> crate::fx::HashSet<NodeId> {
     let mut out = crate::fx::HashSet::default();
     for a in NodeId::below(d.len()) {
         if d.kind(a) != NodeKind::Element
@@ -1409,7 +2051,7 @@ fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
                 .children(a)
                 .iter()
                 .any(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "shortDescription")
-            || !named_by_children(d, a, false)
+            || !named_by_children(d, names, a, false)
         {
             continue;
         }
@@ -1433,13 +2075,77 @@ fn described_by_answer(d: &Dast) -> crate::fx::HashSet<NodeId> {
     out
 }
 
+/// The elements with a name, in the order of their names, for finding the
+/// one a reference names: gathered once for a document, when first asked,
+/// so a lookup scans no elements.
+#[derive(Default)]
+pub(crate) struct Names(std::cell::OnceCell<Vec<NodeId>>);
+
+impl Names {
+    /// The one element named `name`; None where none or several are.
+    pub(crate) fn only(&self, d: &Dast, name: &str) -> Option<NodeId> {
+        let named = self.0.get_or_init(|| {
+            let mut all: Vec<NodeId> = NodeId::below(d.len())
+                .filter(|&n| written_name(d, n).is_some())
+                .collect();
+            all.sort_unstable_by_key(|&n| written_name(d, n));
+            all
+        });
+        let from = named.partition_point(|&n| written_name(d, n) < Some(name));
+        let is = |k: usize| {
+            named
+                .get(k)
+                .copied()
+                .filter(|&n| written_name(d, n) == Some(name))
+        };
+        is(from).filter(|_| is(from + 1).is_none())
+    }
+}
+
+/// The name element `n` writes as one text.
+fn written_name(d: &Dast, n: NodeId) -> Option<&str> {
+    if d.kind(n) != NodeKind::Element {
+        return None;
+    }
+    match d.attr_children(d.attr_peek(n, "name")?) {
+        &[t] if d.kind(t) == NodeKind::Text => Some(d.str(t).trim()),
+        _ => None,
+    }
+}
+
+/// What says whether an `<answer>`'s own input has a name, gathered once
+/// for a document, when an answer first asks ([`answer_input`]).
+pub(crate) struct AnswerNaming {
+    /// The names a `<label for>` written apart from its input names.
+    labeled: crate::fx::HashSet<String>,
+    /// The elements a reader never meets.
+    never_shown: crate::fx::HashSet<NodeId>,
+    names: Names,
+}
+
+impl AnswerNaming {
+    pub(crate) fn of(d: &Dast) -> Self {
+        AnswerNaming {
+            labeled: labeled_for(d),
+            never_shown: never_shown(d),
+            names: Names::default(),
+        }
+    }
+}
+
 /// What `find` reads on element `el`, else on the element its `copy` or
 /// `extend` names, and on from there (COPIES-1.11, REFERENCES-1.9): followed
 /// where the reference is a name one element has, with no index.
-fn written_or_made_from<T>(d: &Dast, el: NodeId, find: impl Fn(NodeId) -> Option<T>) -> Option<T> {
+fn written_or_made_from<T>(
+    d: &Dast,
+    names: &Names,
+    el: NodeId,
+    find: impl Fn(NodeId) -> Option<T>,
+) -> Option<T> {
     let mut at = el;
-    let mut seen = vec![el];
-    loop {
+    // Bounded, for a chain that comes back to itself, and so that long
+    // chains cost no more than their length.
+    for _ in 0..64 {
         if let Some(found) = find(at) {
             return Some(found);
         }
@@ -1455,28 +2161,16 @@ fn written_or_made_from<T>(d: &Dast, el: NodeId, find: impl Fn(NodeId) -> Option
         if d.macro_has_index(m) {
             return None;
         }
-        let name = d.strings.get(*d.macro_path(m).last()?);
-        let mut named = NodeId::below(d.len()).filter(|&n| {
-            d.kind(n) == NodeKind::Element
-                && d.attr_peek(n, "name")
-                    .is_some_and(|a| attr_text(d, a).trim() == name)
-        });
-        let (Some(source), None) = (named.next(), named.next()) else {
-            return None;
-        };
-        if seen.contains(&source) {
-            return None;
-        }
-        seen.push(source);
-        at = source;
+        at = names.only(d, d.strings.get(*d.macro_path(m).last()?))?;
     }
+    None
 }
 
 /// The elements a reader never meets, as the DoenetML alone shows
 /// (DIAGNOSTICS-1.3, #4245): in a `<setup>`, with `hide` written as true or
 /// inside something so hidden, and in a case whose condition is written
 /// `false`.
-pub(crate) fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
+fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
     let literal = |n: NodeId, name: &str| -> Option<String> {
         let a = d.attr_peek(n, name)?;
         d.attr_children(a)
@@ -1508,19 +2202,19 @@ pub(crate) fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
 /// Whether element `el` is named for a reader by a child it writes: a
 /// `<shortDescription>` or a `<label>` (`label`) that is not blank, or
 /// `labelIsName` with a name the author wrote.
-fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
+fn named_by_children(d: &Dast, names: &Names, el: NodeId, label: bool) -> bool {
     // A child of the tag that is not blank: the last one, which is the one
     // the current core reads, with something other than whitespace in it.
     // A copy or an extend with none of its own has its source's.
     let has_child = |tag: &str| {
-        written_or_made_from(d, el, |el| {
+        written_or_made_from(d, names, el, |el| {
             d.children(el)
                 .iter()
                 .rev()
                 .copied()
                 .find(|&n| d.kind(n) == NodeKind::Element && d.str(n) == tag)
         })
-        .is_some_and(|n| !blank(d, n))
+        .is_some_and(|n| !blank(d, names, n))
     };
     // `labelIsName` labels it with a name the author wrote (the
     // normalizer's own start with `_`), unless it is written false.
@@ -1537,15 +2231,15 @@ fn named_by_children(d: &Dast, el: NodeId, label: bool) -> bool {
 
 /// The accessibility finding for the input an `<answer>` at `el` makes
 /// for itself, which no name reaches: reported at the answer
-/// (DIAGNOSTICS-1.3), unless its short description, its label,
-/// `labelIsName` or a `<label for>` written apart (in `labeled`, from
-/// [`labeled_for`]) names the input.
-pub(crate) fn answer_input(
-    d: &Dast,
-    el: NodeId,
-    labeled: &crate::fx::HashSet<String>,
-) -> Option<Diagnostic> {
-    if named_by_children(d, el, true)
+/// (DIAGNOSTICS-1.3), unless a reader never meets it, or its short
+/// description, its label, `labelIsName` or a `<label for>` written apart
+/// names the input.
+pub(crate) fn answer_input(d: &Dast, el: NodeId, naming: &AnswerNaming) -> Option<Diagnostic> {
+    if naming.never_shown.contains(&el) {
+        return None;
+    }
+    let (names, labeled) = (&naming.names, &naming.labeled);
+    if named_by_children(d, names, el, true)
         || d.attr_peek(el, "name")
             .is_some_and(|a| labeled.contains(attr_text(d, a).trim()))
     {
@@ -1562,13 +2256,15 @@ pub(crate) fn answer_input(
 
 fn accessibility(
     d: &Dast,
+    names: &Names,
     el: NodeId,
     component_type: ComponentType,
     labeled: &crate::fx::HashSet<String>,
 ) -> Option<Diagnostic> {
-    let described = named_by_children(d, el, false);
+    component_type.def().needs?;
+    let described = named_by_children(d, names, el, false);
     // `decorative`, unless it is written false.
-    let decorative = written_or_made_from(d, el, |n| d.attr_peek(n, "decorative"))
+    let decorative = written_or_made_from(d, names, el, |n| d.attr_peek(n, "decorative"))
         .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"));
     let (code, message) = match component_type.def().needs {
         Some(Needs::Description) if !described && !decorative => (
@@ -1580,7 +2276,7 @@ fn accessibility(
             "For accessibility, `<{tag}>` must have a short description.",
         ),
         Some(Needs::Label)
-            if !named_by_children(d, el, true)
+            if !named_by_children(d, names, el, true)
                 && d.attr_peek(el, "label").is_none_or(|a| {
                     attr_text(d, a).trim().is_empty()
                         && d.attr_children(a)
@@ -1615,11 +2311,11 @@ fn accessibility(
 /// `<label>`), and every reference one whose value is blank at load
 /// ([`blank_at_load`]). Another reference is not blank, whatever it
 /// names; the current core reads the text it makes when it runs.
-fn blank(d: &Dast, n: NodeId) -> bool {
+fn blank(d: &Dast, names: &Names, n: NodeId) -> bool {
     d.children(n).iter().all(|&c| match d.kind(c) {
         NodeKind::Text => d.str(c).trim().is_empty(),
-        NodeKind::Element => blank(d, c),
-        NodeKind::Macro => blank_at_load(d, c),
+        NodeKind::Element => blank(d, names, c),
+        NodeKind::Macro => blank_at_load(d, names, c),
         NodeKind::Other => true,
     })
 }
@@ -1628,20 +2324,14 @@ fn blank(d: &Dast, n: NodeId) -> bool {
 /// name, no index and no prop, naming the one element of that name, an
 /// input of text or math with no `prefill` (or a blank one)
 /// (DIAGNOSTICS-1.3, #4246).
-fn blank_at_load(d: &Dast, m: NodeId) -> bool {
+fn blank_at_load(d: &Dast, names: &Names, m: NodeId) -> bool {
     let &[name] = d.macro_path(m) else {
         return false;
     };
     if d.macro_has_index(m) {
         return false;
     }
-    let name = d.strings.get(name);
-    let mut found = NodeId::below(d.len()).filter(|&k| {
-        d.kind(k) == NodeKind::Element
-            && d.attr_peek(k, "name")
-                .is_some_and(|a| attr_text(d, a).trim() == name)
-    });
-    let (Some(k), None) = (found.next(), found.next()) else {
+    let Some(k) = names.only(d, d.strings.get(name)) else {
         return false;
     };
     matches!(d.str(k), "textInput" | "mathInput")

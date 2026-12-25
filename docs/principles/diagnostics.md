@@ -2163,13 +2163,6 @@ expect:
           marks: $$f(2)
           quotes: [$$f(2)]
           code: doenet-e0104
-expectedFailures:
-    cells:
-        ref: "#3045"
-        reason: "the message quotes `$f`, not the reference `$$f(2)` as written"
-        fails:
-            - 'after the load: no error at "$$f(2)"'
-            - 'after the load: unexpected error doenet-w0104 at "$$f(2)"'
 ```
 
 ### DIAGNOSTICS-2.4: a diagnostic is placed where the author wrote its cause, once
@@ -2828,18 +2821,15 @@ expectedFailures:
             - "after the load: r8 shows"
     cells:
         ref: "#4575, #4280, #4576"
-        reason: "the input is shown with no error, the comma math's error marks the whole list, and a repeat over a list holding an input, a comma math or an error is refused"
+        reason: "the comma math's error marks the whole list, the error box of l6 and l8 takes the item's place, and a repeat over l3 or l8 is refused"
         fails:
             - "after the load: l3p shows"
-            - "after the load: l5p shows"
             - "after the load: l6p shows"
             - "after the load: l8p shows"
             - "after the load: r3 shows"
-            - "after the load: r5 shows"
             - "after the load: r8 shows"
             - 'after the load: no error at "<math>1, 2</math>"'
             - 'after the load: unexpected error doenet-e0098 at "<list name=\"l3\"><math>1, 2</math> 3</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l5\" valueName=\"v\"><math>$v</math></repeat>"'
             - 'after the load: unexpected error cells-unsupported at "<repeat for=\"$l8\" valueName=\"v\"><math>$v</math></repeat>"'
 ```
 
@@ -2866,11 +2856,6 @@ expectedFailures:
             - "after the load: r shows"
             - "after the load: c shows"
             - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
-    cells:
-        ref: "#4621"
-        reason: "a repeat over the tally reads three items, and its categories are 1"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case
@@ -4184,12 +4169,6 @@ expectedFailures:
             - "after the load: p1 shows"
             - "after the load: p2 shows"
             - "after the load: p3 shows"
-    cells:
-        ref: "#4532"
-        reason: "no error for displayDigits on a list of texts, and the other two errors mark the whole list"
-        fails:
-            - "after the load: p1 shows"
-            - 'after the load: no error at "displayDigits=\"3\""'
 ```
 
 ```yaml case
@@ -4236,9 +4215,9 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-i0048 at "<repeatForSequence from=\"1\" to=\"2\" type=\"text\" valueName=\"v\">'
     cells:
         ref: "#3798"
-        reason: "nothing is reported"
+        reason: "the case leaves out the error box after the repeat, which DIAGNOSTICS-2.8 asks for and the cells core shows"
         fails:
-            - 'after the load: no error at "type=\"text\""'
+            - 'after the load: p shows "1 + x, 2 + x⟦'
 ```
 
 ---

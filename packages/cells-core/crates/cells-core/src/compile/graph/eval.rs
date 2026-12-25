@@ -760,7 +760,7 @@ fn check_capped(
     e: ElemId,
 ) -> std::result::Result<(), Error> {
     use crate::components::operators::sort::MAX_LIVE_ITEMS;
-    for p in &plan.capped {
+    for p in plan.capped() {
         let port = g.port(t, e, p.index());
         let n = match k.range(port) {
             Range::Span(lo, _) => lo,
@@ -768,7 +768,8 @@ fn check_capped(
         };
         if n > MAX_LIVE_ITEMS as f64 {
             return Err(Error::Unsupported(format!(
-                "a <{tag}> of a collection of {n} items: it reads at most {MAX_LIVE_ITEMS}"
+                "a <{tag}> of a collection of {n} items: it reads at most {MAX_LIVE_ITEMS} when their count is computed, and {} when it is written",
+                crate::limits::MAX_WIDE_VEC_IN - 1
             )));
         }
     }

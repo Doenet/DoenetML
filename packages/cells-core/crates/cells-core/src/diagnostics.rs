@@ -291,6 +291,7 @@ impl Error {
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
+            | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
@@ -352,10 +353,35 @@ impl Error {
             | Error::SelectVariantNotPossible(variant) => {
                 BTreeMap::from([("variantName", variant.clone())])
             }
-            Error::UnknownName(name) | Error::AmbiguousName(name) => {
-                BTreeMap::from([("reference", format!("${name}"))])
+            // The cells core suggests no other spelling of a name.
+            Error::UnknownName(name) => BTreeMap::from([
+                ("reference", format!("${name}")),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
+            Error::IndexSelectsNothing { reference, tag } => {
+                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
             }
-            Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
+            Error::SortOfGroup {
+                component,
+                count,
+                first,
+            } => BTreeMap::from([
+                ("component", component.clone()),
+                ("itemKind", "group".to_string()),
+                ("item", "group".to_string()),
+                ("itemCount", count.to_string()),
+                ("firstType", first.clone()),
+            ]),
+            Error::UnsupportedTag(tag) => BTreeMap::from([
+                ("componentType", tag.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::UndeclaredModuleAttribute { attr } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("componentType", "module".to_string()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
             Error::UpdateValueTypeDisagrees {
                 written,
                 target_tag,
@@ -375,11 +401,18 @@ impl Error {
                 attribute,
                 referent,
                 tag,
-            } => BTreeMap::from([
-                ("attribute", attribute.clone()),
-                ("componentType", tag.clone()),
-                ("source", referent.clone()),
-            ]),
+                source_is_list,
+            } => {
+                let mut args = BTreeMap::from([
+                    ("attribute", attribute.clone()),
+                    ("componentType", tag.clone()),
+                    ("source", referent.clone()),
+                ]);
+                if let Some(yes) = source_is_list {
+                    args.insert("sourceIsList", if *yes { "yes" } else { "no" }.to_string());
+                }
+                args
+            }
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -450,9 +483,12 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
+            IndexSelectsNothing { .. } => "doenet-w0180",
+            SortOfGroup { .. } => "doenet-e0077",
             UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             NoSuchAction { .. } => "cells-no-such-action",
@@ -473,7 +509,7 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",
@@ -494,7 +530,7 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) | NoGridYet(_) => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children

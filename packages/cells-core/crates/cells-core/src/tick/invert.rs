@@ -619,7 +619,10 @@ impl RequestEngine<'_> {
             let writes_number = |s: crate::program::SymIdx| {
                 matches!(
                     self.program.syms.get(s.index()).map(|sym| sym.kind),
-                    Some(SymKind::NumberAsMath { writes: true, .. })
+                    Some(
+                        SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
+                    )
                 )
             };
             match op {
@@ -666,12 +669,32 @@ impl RequestEngine<'_> {
             let Some(&value) = self.cells.get(cell.index()) else {
                 return false;
             };
+            // The missing index of none chosen names no choice to ask for
+            // back, but a place written there lands.
+            if let Op::ChoiceIndex(a, _) = op {
+                cell = a;
+                continue;
+            }
             match op.invert(self.cells, value) {
                 Some((c, _)) => cell = c,
                 None => return false,
             }
         }
         true
+    }
+
+    /// How many choices the place in `cell` is one of, where it is a place
+    /// chosen (`VecOp::ChosenPlaces`): a list input's entries written there
+    /// must each name one, or none is written (INTERACTION-1.7).
+    fn places(&self, cell: CellIdx) -> Option<f64> {
+        let p = self.program.producer_of(cell)?;
+        match self.program.instrs.get(p.index())?.op {
+            Op::Vec(_, _, v, _) => match self.program.vecs.get(v.index())? {
+                VecOp::ChosenPlaces { n } => Some(f64::from(*n)),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// The exact number asked of `from`, run back through the scalar
@@ -1054,13 +1077,23 @@ impl RequestEngine<'_> {
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
                     ) =>
                 {
-                    let SymKind::NumberAsMath { symbolic, .. } = self.program.syms[s.index()].kind
+                    let (SymKind::NumberAsMath { symbolic, .. }
+                    | SymKind::NumberAsWritten { symbolic }) = self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
+                    // A lowered math's formula as written, whose template
+                    // solves for the value it reads.
+                    let formula = match self.program.syms[s.index()].kind {
+                        SymKind::NumberAsWritten { .. } => {
+                            Some(self.program.operands_at(start, 2)[1])
+                        }
+                        _ => None,
+                    };
                     let d = desired[0].expect("the first output is asked: checked above");
                     let v = if d.is_nan() {
                         f64::NAN
@@ -1088,6 +1121,15 @@ impl RequestEngine<'_> {
                         // symbolic number (ADR 0139, #3441).
                         produced
                             .write(input, crate::program::symbolic(Handle::from_value(d).get()));
+                        true
+                    } else if let Some(formula) = formula
+                        && !d.is_nan()
+                        && !self.sym.engine.is_blank(Handle::from_value(d))
+                    {
+                        // Math that is no number runs back through the
+                        // formula (`$a+1` set to `y` asks `a` for `y - 1`),
+                        // kept only where a math holds it (ADR 0139).
+                        produced.write(formula, d);
                         true
                     } else {
                         false
@@ -1126,13 +1168,12 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, n as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
                                 let have = self.cells[input.index()];
-                                if crate::program::texts::kind_at(kinds, i)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                if kinds.at(i) == crate::program::texts::KIND_MATH {
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
@@ -1196,6 +1237,7 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, total as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         None => false,
                         Some(want) => {
@@ -1211,9 +1253,7 @@ impl RequestEngine<'_> {
                                     if !same {
                                         produced.write(input, h.to_value());
                                     }
-                                } else if crate::program::texts::kind_at(kinds, k)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                } else if kinds.at(k) == crate::program::texts::KIND_MATH {
                                     let w = items[0];
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
@@ -1248,9 +1288,8 @@ impl RequestEngine<'_> {
                     };
                     let inputs = self.program.operands_at(start, n as usize);
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let is_math = |k| {
-                        crate::program::texts::kind_at(kinds, k) == crate::program::texts::KIND_MATH
-                    };
+                    let kinds = self.sym.engine.kinds(kinds, inputs.len());
+                    let is_math = |k| kinds.at(k) == crate::program::texts::KIND_MATH;
                     let engine = &mut *self.sym.engine;
                     let held: Vec<Handle> = inputs
                         .iter()
@@ -1304,7 +1343,9 @@ impl RequestEngine<'_> {
                 // values, #3892): a desired value of as many entries as are
                 // live writes each that changes, one live entry the whole
                 // value; an expression to a math cell, its value to a
-                // number. Any other value is dropped.
+                // number. Any other value is dropped. Of places chosen with
+                // none chosen, one entry is the first (#3695); an entry
+                // that names no place drops them all.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -1323,6 +1364,8 @@ impl RequestEngine<'_> {
                         0
                     };
                     let d = desired[0].expect("the first output is asked: checked above");
+                    let places = self.places(inputs[1]);
+                    let m = if places.is_some() { m.max(1) } else { m };
                     let engine = &mut *self.sym.engine;
                     let want: Option<Vec<Handle>> = match m {
                         _ if d.is_nan() => None,
@@ -1336,13 +1379,20 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, m as f64 + 1.0).is_none())
                         }
                     };
+                    let want = want.filter(|want| {
+                        places.is_none_or(|n| {
+                            want.iter().all(|&w| {
+                                let v = engine.evaluate(w, None);
+                                v.fract() == 0.0 && v >= 1.0 && v <= n
+                            })
+                        })
+                    });
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {
                                 let have = self.cells[input.index()];
-                                if crate::program::texts::kind_at(kinds, i + 1)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                if kinds.at(i + 1) == crate::program::texts::KIND_MATH {
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
@@ -1517,10 +1567,14 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
-                // A text read as math (a spreadsheet's cell, #3444): the
-                // math asked, as text, to the text it reads.
+                // A text read as math (a spreadsheet's cell, #3444), or a
+                // list of texts as one of maths: the math asked, as text, to
+                // the text it reads.
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::TextAsMath) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextAsMath | SymKind::TextListAsMath
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");

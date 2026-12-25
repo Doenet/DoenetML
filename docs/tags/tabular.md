@@ -755,13 +755,6 @@ expectedFailures:
             - 'after the load: no warning at "rowNum=\"5\""'
             - 'after the load: no warning at "colNum=\"3\""'
             - 'after the load: no warning at "rowNum=\"2\""'
-    cells:
-        ref: "#4037"
-        reason: "no warning at an ignored rowNum or colNum"
-        fails:
-            - 'after the load: no warning at "rowNum=\"5\""'
-            - 'after the load: no warning at "colNum=\"3\""'
-            - 'after the load: no warning at "rowNum=\"2\""'
 ```
 
 ```yaml case
@@ -785,13 +778,6 @@ expect:
         - { level: warning, marks: rowNum="2" }
 expectedFailures:
     js:
-        ref: "#4037"
-        reason: "no warning at an ignored rowNum or colNum"
-        fails:
-            - 'after the load: no warning at "rowNum=\"1\""'
-            - 'after the load: no warning at "colNum=\"3\""'
-            - 'after the load: no warning at "rowNum=\"2\""'
-    cells:
         ref: "#4037"
         reason: "no warning at an ignored rowNum or colNum"
         fails:

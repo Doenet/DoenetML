@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
@@ -272,6 +273,11 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
+        d.args = crate::diagnostics::texts([
+            ("value", "0".to_string()),
+            ("attribute", "styleNumber".to_string()),
+            ("default", "1".to_string()),
+        ]);
         if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
             list.push(d);
         }
@@ -293,7 +299,7 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         else {
             continue;
         };
-        let written = format!("${}", dast.macro_written(node));
+        let written = dast.reference_written(node);
         if !d.message.contains(&written) {
             d.message = format!("{} (at `{written}`)", d.message.trim_end());
         }
@@ -441,15 +447,21 @@ fn plan_and_check<T>(
     // the error, as the current core gives both; any other box reports its
     // error alone (#4346).
     let mut cycle_boxed: HashSet<NodeId> = HashSet::default();
-    // References on a tag that are an error by the branch rule: each names
+    // References read as the blank, their diagnostic given already: one
+    // that names a component with no value, where a value is read; and
+    // those on a tag that are an error by the branch rule: each names
     // nothing in the compiles after, and its tag is made with the blank,
     // the box after it (DIAGNOSTICS-2.7, #4594).
     let mut naming_nothing: HashSet<NodeId> = HashSet::default();
+    // The lists that get a live length: those of different lengths a name
+    // in every branch of a choice stands for (ADR 0143).
+    let mut live_lists: HashSet<NodeId> = HashSet::default();
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart = |boxed: &mut HashSet<NodeId>,
                    cycle_boxed: &mut HashSet<NodeId>,
                    naming_nothing: &mut HashSet<NodeId>,
+                   live_lists: &mut HashSet<NodeId>,
                    errors: &mut Vec<Diagnostic>,
                    failures: Vec<Failure>| {
         let mut unboxed = None;
@@ -473,6 +485,24 @@ fn plan_and_check<T>(
                 && naming_nothing.insert(*mark)
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
+            }
+            // Lists of different lengths: compiled again with live ones.
+            if let Error::BranchListsDiffer { cap, .. } = &f.error {
+                let known = live_lists.len();
+                live_lists.extend(cap);
+                if live_lists.len() > known {
+                    continue;
+                }
+            }
+            // One read where a value is that names a component with none is
+            // a warning at it, and names nothing from now on: what reads
+            // it is made with the blank (VALUES-1.4, #3163).
+            if let Error::NoValueToRead { mark, .. } = &f.error
+                && naming_nothing.insert(*mark)
+            {
+                let code = "doenet-w0203";
+                errors.push(Diagnostic::warning(code, Some(*mark), f.error.to_string()));
                 continue;
             }
             let node = f.node.filter(|n| boxed.insert(*n));
@@ -524,7 +554,14 @@ fn plan_and_check<T>(
     loop {
         let planned = {
             let _s = crate::trace::span("plan");
-            let planned = Compiler::compile(dast, &boxed, &naming_nothing, share, host.clone());
+            let planned = Compiler::compile(
+                dast,
+                &boxed,
+                &naming_nothing,
+                &live_lists,
+                share,
+                host.clone(),
+            );
             if let Ok(p) = &planned {
                 crate::trace::count("templates", p.plans.templates.len());
                 crate::trace::count(
@@ -537,7 +574,14 @@ fn plan_and_check<T>(
         let planned = match planned {
             Ok(p) => p,
             Err(f) => {
-                restart(&mut boxed, &mut cycle_boxed, &mut naming_nothing, errors, f)?;
+                restart(
+                    &mut boxed,
+                    &mut cycle_boxed,
+                    &mut naming_nothing,
+                    &mut live_lists,
+                    errors,
+                    f,
+                )?;
                 continue;
             }
         };
@@ -583,6 +627,7 @@ fn plan_and_check<T>(
                     &mut boxed,
                     &mut cycle_boxed,
                     &mut naming_nothing,
+                    &mut live_lists,
                     errors,
                     vec![f],
                 )?
@@ -603,13 +648,18 @@ impl Compiler {
         dast: &'a Dast,
         boxed: &'a HashSet<NodeId>,
         naming_nothing: &'a HashSet<NodeId>,
+        live_lists: &'a HashSet<NodeId>,
         share: bool,
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
         // What boxing records, handed to each stage that boxes.
-        let (mut settled, tables, mut ar, mut boxes, mut work) =
-            stages::outline::outline(dast, Boxes::new(boxed).naming_nothing(naming_nothing));
+        let (mut settled, tables, mut ar, mut boxes, mut work) = stages::outline::outline(
+            dast,
+            Boxes::new(boxed)
+                .naming_nothing(naming_nothing)
+                .live_lists(live_lists),
+        );
         boxes.restart_if_needed().map_err(one)?;
         // The document's variants, from outlining's elements and the
         // source's literal attributes (ADR 0085).
@@ -690,7 +740,6 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
             coord_maths,
             entry_words,
             extra_strings,
@@ -721,7 +770,6 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
             coord_maths,
             entry_words,
             sym_trees: HashMap::default(),

@@ -12,7 +12,7 @@ use crate::program::SAMPLES;
 use super::elements::{Contract, Props};
 use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
-use super::read::{BLANK, Reader, flag, hidden_by_hide, kept_child, prop_cell};
+use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number};
 
@@ -250,9 +250,16 @@ fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
 
 /// Whether the renderer leaves out the mark at the graph's edge that
 /// points to `c` while it is off the graph: its `hideOffGraphIndicator`,
-/// as written.
+/// as written, else its graph's `hideOffGraphIndicators`.
 fn off_graph_indicator(doc: &Document, c: CompIdx, out: &mut Props) {
-    if flag_or(doc, c, "hideOffGraphIndicator", false) {
+    let hides = if doc.attr_through(c, "hideOffGraphIndicator").is_some() {
+        flag_or(doc, c, "hideOffGraphIndicator", false)
+    } else {
+        std::iter::successors(doc.parent(c), |&p| doc.parent(p))
+            .find(|&p| is_tag(doc, p, "graph"))
+            .is_some_and(|g| flag_or(doc, g, "hideOffGraphIndicators", false))
+    };
+    if hides {
         out.insert("hideOffGraphIndicator".into(), true.into());
     }
 }
@@ -443,6 +450,43 @@ pub(crate) fn vertex_cells(doc: &Document, c: CompIdx) -> Vec<(CellIdx, CellIdx)
         .collect()
 }
 
+/// Which of a shape's `n` vertices a reader may drag, from 0, as the
+/// current core's `vertexIndicesDraggable`: every one, or none where its
+/// vertices can't be dragged; of a rigid or similar shape, whose vertices
+/// turn or scale it, those `rotationHandleVertices` lists (the first where
+/// it isn't written), or every one where it lists none. A shape that turns
+/// about a vertex has no handle there.
+fn draggable_vertices(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<usize> {
+    if !r.bool(c, "verticesDraggable") {
+        return Vec::new();
+    }
+    let doc = r.doc;
+    let coupled = is_tag(doc, c, "regularPolygon")
+        || flag_or(doc, c, "rigid", false)
+        || flag_or(doc, c, "preserveSimilarity", false);
+    if !coupled {
+        return (0..n).collect();
+    }
+    let about_vertex = (doc.attr_through(c, "rotateAround")).is_some_and(|t| t.trim() == "vertex");
+    let pivot = about_vertex.then(|| {
+        (doc.attr_through(c, "rotationVertex"))
+            .and_then(|t| t.trim().parse::<usize>().ok())
+            .map_or(0, |k| k.max(1) - 1)
+    });
+    let listed = (doc.attr_through(c, "rotationHandleVertices")).unwrap_or_else(|| "1".into());
+    let handles: Vec<usize> = listed
+        .split(|ch: char| ch == ',' || ch.is_whitespace())
+        .filter_map(|t| t.parse::<f64>().ok())
+        .filter(|k| k.fract() == 0.0 && (1.0..=n as f64).contains(k))
+        .map(|k| k as usize - 1)
+        .filter(|&k| Some(k) != pivot)
+        .collect();
+    match handles.is_empty() {
+        true => (0..n).filter(|&k| Some(k) != pivot).collect(),
+        false => handles,
+    }
+}
+
 /// A polygon's, a polyline's, a triangle's, a rectangle's and a regular
 /// polygon's props, drawn only in a graph.
 fn polygon_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -453,10 +497,12 @@ fn polygon_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .into_iter()
         .map(|(x, y)| json!([r.cell(x), r.cell(y)]))
         .collect();
+    let handles = draggable_vertices(r, c, vertices.len());
     let mut out = props([
         ("numericalVertices", vertices.into()),
         ("draggable", r.bool(c, "draggable").into()),
         ("verticesDraggable", r.bool(c, "verticesDraggable").into()),
+        ("vertexIndicesDraggable", handles.into()),
     ]);
     if flag_or(r.doc, c, "filled", false) {
         out.insert("filled".into(), true.into());
@@ -472,66 +518,11 @@ fn line_points(r: &mut Reader<'_>, c: CompIdx) -> [[f64; 2]; 2] {
     ]
 }
 
-/// A line's equation, as the current core writes it from the line's two
-/// points: `0 = a x + b y + c`, a term of coefficient 0 left out and one of
-/// 1 or -1 written without it; the variables `variables`' two names, else
-/// `x` and `y`.
-pub(crate) fn line_equation_latex(
-    [x1, y1]: [f64; 2],
-    [x2, y2]: [f64; 2],
-    variables: Option<&str>,
-) -> String {
-    let names: Vec<&str> = variables
-        .unwrap_or("")
-        .split(|ch: char| !ch.is_ascii_alphanumeric())
-        .filter(|s| !s.is_empty())
-        .collect();
-    let (vx, vy) = if names.len() == 2 {
-        (names[0], names[1])
-    } else {
-        ("x", "y")
-    };
-    if ![x1, y1, x2, y2].iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
-        return BLANK.into();
-    }
-    let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
-    let mut rhs = String::new();
-    for (k, v) in terms {
-        if k == 0.0 {
-            continue;
-        }
-        let sign = if k < 0.0 {
-            "-"
-        } else if rhs.is_empty() {
-            ""
-        } else {
-            "+"
-        };
-        let size = k.abs();
-        let coefficient = if !v.is_empty() && size == 1.0 {
-            String::new()
-        } else {
-            math_number(size)
-        };
-        let term = match (v.is_empty(), coefficient.is_empty()) {
-            (false, true) => v.to_string(),
-            (false, false) => format!("{coefficient} {v}"),
-            (true, _) => coefficient,
-        };
-        if rhs.is_empty() {
-            rhs = format!("{sign}{term}");
-        } else {
-            rhs = format!("{rhs} {sign} {term}");
-        }
-    }
-    format!("0 = {}", if rhs.is_empty() { "0" } else { &rhs })
-}
-
 /// A line, a best-fit line or an equilibrium line: in a graph its two
 /// points; in text its equation.
 fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let [p1, p2] = line_points(r, c);
     if r.in_graph {
+        let [p1, p2] = line_points(r, c);
         let mut out = props([("numericalPoints", json!([p1, p2]))]);
         draggable_prop(r, c, &mut out);
         // Its own type, since a best-fit line is named `line`: the
@@ -540,14 +531,17 @@ fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         return out;
     }
-    let variables = r.doc.attr_through(c, "variables");
-    props([
-        (
-            "latex",
-            line_equation_latex(p1, p2, variables.as_deref()).into(),
-        ),
-        ("renderMode", "inline".into()),
-    ])
+    // Its equation, as written where it is (`x + 5y/2 = 3`): a value of its
+    // own (`Flags::value_in_text`).
+    let equation = prop_cell(r.doc, c, "equation");
+    let latex = match equation {
+        Some(cell) if !r.cell(cell).is_nan() => {
+            let display = r.display(c);
+            r.doc.display_latex(cell, &display)
+        }
+        _ => BLANK.into(),
+    };
+    props([("latex", latex.into()), ("renderMode", "inline".into())])
 }
 
 /// `n` consecutive cells from the prop `name` of `c` on (a curve's
@@ -1855,31 +1849,5 @@ pub(crate) fn layer_prop(doc: &Document, c: CompIdx, out: &mut Props) {
         .filter(|l| l.is_finite())
     {
         out.insert("layer".into(), layer.into());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_line_equation_is_written_from_its_two_points() {
-        assert_eq!(
-            line_equation_latex([0.0, 0.0], [1.0, 1.0], None),
-            "0 = -x + y"
-        );
-        assert_eq!(
-            line_equation_latex([0.0, 2.0], [1.0, 2.0], Some("s, t")),
-            "0 = t - 2"
-        );
-        assert_eq!(
-            line_equation_latex([1.0, 1.0], [1.0, 1.0], None),
-            BLANK,
-            "two equal points make no line"
-        );
-        assert_eq!(
-            line_equation_latex([0.0, 0.0], [3.0, 1.5], None),
-            "0 = -1.5 x + 3 y"
-        );
     }
 }
