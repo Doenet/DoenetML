@@ -863,7 +863,7 @@ impl RequestEngine<'_> {
     /// (INTERACTION-2.4).
     fn drop_idle(&mut self, produced: &mut Produced) {
         let kept = std::mem::take(&mut produced.kept);
-        let reach: Vec<HashSet<CellIdx>> = if kept.len() == produced.writes.len() {
+        let reach: Vec<HashSet<(CellIdx, u64)>> = if kept.len() == produced.writes.len() {
             Vec::new()
         } else {
             let of = |&(cell, _): &(CellIdx, f64)| self.values_under(cell);
@@ -886,8 +886,11 @@ impl RequestEngine<'_> {
         self.holding = holding;
     }
 
-    /// The values a request may write that `cell` is computed from.
-    fn values_under(&self, cell: CellIdx) -> HashSet<CellIdx> {
+    /// What `cell` is computed from that a request may write: values, and
+    /// entries of values, each the cell of the value and its place there
+    /// (`u64::MAX` for the value itself). Two entries of one value are
+    /// apart.
+    fn values_under(&self, cell: CellIdx) -> HashSet<(CellIdx, u64)> {
         let mut found = HashSet::default();
         let mut seen = HashSet::default();
         let mut todo = vec![cell];
@@ -895,16 +898,25 @@ impl RequestEngine<'_> {
             if !seen.insert(c) {
                 continue;
             }
-            match self.program.producer_of(c) {
-                Some(p) => {
-                    if let Some(ins) = self.program.instrs.get(p.index()) {
-                        todo.extend(ins.op.inputs(&self.program.operands));
-                    }
+            let Some(p) = self.program.producer_of(c) else {
+                if self.essentials.contains(&c.index()) {
+                    found.insert((c, u64::MAX));
                 }
-                None if self.essentials.contains(&c.index()) => {
-                    found.insert(c);
-                }
-                None => {}
+                continue;
+            };
+            let Some(ins) = self.program.instrs.get(p.index()) else {
+                continue;
+            };
+            let mut inputs = ins.op.inputs(&self.program.operands);
+            let entry = matches!(
+                self.sym_kind(ins.op),
+                Some(SymKind::Entry | SymKind::EntryInside | SymKind::ListItem)
+            );
+            if entry && let (Some(of), Some(k)) = (inputs.next(), inputs.next()) {
+                let k = self.cells.get(k.index()).copied().unwrap_or(f64::NAN);
+                found.insert((of, k.to_bits()));
+            } else {
+                todo.extend(inputs);
             }
         }
         found

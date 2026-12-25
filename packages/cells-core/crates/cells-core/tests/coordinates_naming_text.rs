@@ -36,7 +36,7 @@ fn shows(given: &str, r: &str, want: &str) {
 fn it_is_the_math_the_text_writes() {
     shows(r#"<text name="t">b</text>"#, "$t", "(b, 1)");
     shows(r#"<text name="t">3</text>"#, "$t", "(3, 1)");
-    shows(r#"<text name="t">1/2</text>"#, "$t", "(0.5, 1)");
+    shows(r#"<text name="t">1/2</text>"#, "$t", "(1/2, 1)");
     shows(r#"<text name="t"></text>"#, "$t", "(＿, 1)");
     shows(
         r#"<text name="t" isLatex>\frac{b}{2}</text>"#,
