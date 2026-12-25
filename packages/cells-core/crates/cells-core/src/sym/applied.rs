@@ -52,10 +52,11 @@ pub(crate) fn has(e: &Expr) -> bool {
 }
 
 /// `e` as it shows: a function with a formula applied is its formula at the
-/// input, and one with none makes the whole the blank.
+/// input, and one with none (an ODE system's solution too) makes the whole
+/// the blank.
 pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
     let e = engine.expr(h);
-    if !has(e) {
+    if !has(e) && super::ode::of(e).is_none() {
         return h;
     }
     match formula(&e.clone()) {
@@ -67,6 +68,9 @@ pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
 /// `e` with each marker its function's formula at its input; none when a
 /// function has no formula.
 pub(crate) fn formula(e: &Expr) -> Option<Expr> {
+    if super::ode::of(e).is_some() {
+        return None;
+    }
     if let Some([input, f, numbers]) = parts(e) {
         if !is_symbolic(numbers) {
             return None;
@@ -104,6 +108,8 @@ pub(crate) fn apply(
     let (domain, piece) = f.split_at(DOMAIN_CELLS);
     let h = piece.first().and_then(|&v| handle(v));
     let x = engine.evaluate(input, None);
+    // An ODE system's solution has no formula.
+    let symbolic = symbolic.filter(|_| h.is_none_or(|h| super::ode::of(engine.expr(h)).is_none()));
     if let Some(at) = symbolic {
         let whole = domain[0] == f64::NEG_INFINITY && domain[1] == f64::INFINITY;
         if !x.is_nan() || h.is_none_or(|h| whole && !has(engine.expr(h))) {

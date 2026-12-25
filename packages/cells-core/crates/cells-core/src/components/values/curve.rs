@@ -1007,6 +1007,14 @@ pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> 
     Ok(any)
 }
 
+/// Whether formula `toks` is an ODE system's solution alone
+/// (`extend="$ode.numericalSolution"`, ADR 0118), which is evaluated as an
+/// interpolated function is, numerically.
+fn is_ode_solution(ctx: &PlanCtx<'_, '_>, toks: &[Token]) -> bool {
+    matches!(toks, [Token::Cell(p)]
+        if ctx.ref_prop_name(*p).is_some_and(|prop| prop.starts_with("numericalSolution")))
+}
+
 /// A function's formula `nodes`: an evaluation in it that is not inlined
 /// (ADR 0088) read as it applies its function (`applied`), so one of a
 /// function with no formula, at the formula's variable, has its value
@@ -1021,6 +1029,10 @@ fn formula_math(
         return Ok((ctx.sym_math(nodes, mt)?, false));
     }
     let (mut toks, _) = ctx.math_tokens(nodes)?;
+    // An ODE system's solution has no formula to show either.
+    if is_ode_solution(ctx, &toks) {
+        return Ok((ctx.sym_math(nodes, mt)?, true));
+    }
     let any = read_as_applied(ctx, &mut toks)?;
     let id = if any {
         ctx.sym_tokens_id(&toks)?
@@ -1300,7 +1312,12 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;
-    let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, 1, 1);
+    let symbolic = attrs.symbolic
+        && !(applying.is_some() && {
+            let (toks, _) = ctx.math_tokens(&nodes)?;
+            is_ode_solution(ctx, &toks)
+        });
+    let mut ev = Evaluates::of(&attrs, symbolic, at.expr, 1, 1);
     if let Some(applying) = applying {
         ev.eval_expr = applying.into();
     }

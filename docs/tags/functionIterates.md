@@ -863,11 +863,8 @@ expectedFailures:
         reason: "one variable is read from the reference, and the iterates are blank with no info"
         fails:
             - "after the load: p shows"
-            - "after step 1 (typeMath): p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
-            - "after step 2 (typeMath): p shows"
             - 'after step 2 (typeMath): no info at "function=\"$f\""'
-            - "after step 3 (typeMath): p shows"
 ```
 
 ## Open items
