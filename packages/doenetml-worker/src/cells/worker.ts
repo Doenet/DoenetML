@@ -52,6 +52,7 @@ import type {
     PropChange,
 } from "../../../doenetml-core/src/index";
 import type { CellsDocument } from "../../../doenetml-core/src/cells/document";
+import { VisibilityClock } from "../../../doenetml-core/src/cells/bridge/visibility";
 import { get as idbGet, set as idbSet } from "idb-keyval";
 import {
     type CellsAttempt,
@@ -132,6 +133,10 @@ type RestoreOutcome = "none" | "restored" | StateRefusal;
 
 export class CellsCoreWorker implements DoenetCoreWorker {
     _cells = new CellsSession();
+    /** How long each component is on screen, sent as the current core's
+     * `isVisible` events (`bridge/visibility.ts`); one per document
+     * loaded. */
+    _visibility: VisibilityClock | null = null;
     /** Who the reports are about, from `initialize`. */
     _attempt: CellsAttempt = {};
     /** Where state reports go (`setStateReporter`). */
@@ -471,6 +476,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             // The document shown: the current core records it when the
             // document is first seen; a load is when the viewer draws it.
             const bridge = this._cells.bridge;
+            this._visibility?.stop();
+            this._visibility = this._newVisibilityClock();
             const shown = bridge ? experiencedEvent(bridge) : null;
             if (shown) this._recordEvent(shown);
             return root;
@@ -478,6 +485,18 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     dispatchAction(action: CoreAction): Promise<ActionResponse> {
+        // What a reader has on screen changes no cell (`actions.ts`); the
+        // current core records it as an event (`recordVisibilityChange`),
+        // which the clock measures and sends.
+        if (action.actionName === "recordVisibilityChange") {
+            return this._run(async () => {
+                this._visibility?.recordChange(
+                    action.componentIdx,
+                    action.args ?? {},
+                );
+                return { payload: {} };
+            });
+        }
         const current = this._cells.claim(action);
         return this._run(async () => {
             const reveal =
@@ -650,6 +669,34 @@ export class CellsCoreWorker implements DoenetCoreWorker {
     }
 
     _recordEvent(body: EventBody) {
+        // Every event recorded resumes measuring what is on screen, as the
+        // current core's `requestRecordEvent` does.
+        this._visibility?.activity();
+        this._emitEvent(body);
+    }
+
+    /** A clock measuring the loaded document's components on screen. */
+    _newVisibilityClock(): VisibilityClock {
+        return new VisibilityClock(
+            {
+                core: () => this._cells.bridge?.core,
+                componentOf: (id) => this._cells.bridge?._componentById.get(id),
+                idOf: (comp) => this._cells.bridge?._idByComponent.get(comp),
+                documentId: () => {
+                    const bridge = this._cells.bridge;
+                    return bridge
+                        ? bridge._idByComponent.get(bridge.table.root())
+                        : undefined;
+                },
+            },
+            // Its own events are sent as they are: they resume nothing
+            // (`VisibilityTracker` sends them past `requestRecordEvent`).
+            (event) => this._emitEvent(event),
+        );
+    }
+
+    /** Send an event to the host, if it wants events. */
+    _emitEvent(body: EventBody) {
         if (!this._eventsWanted()) return;
         const payload = eventPayload(
             body,
@@ -803,7 +850,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
         return this._run(() => this._report(false, true));
     }
 
-    handleVisibilityChange(_documentIsVisible: boolean) {}
+    /** The page hidden or shown again: as the current core's
+     * `handleVisibilityChange`, measuring suspends or resumes. */
+    handleVisibilityChange(documentIsVisible: boolean) {
+        this._visibility?.pageVisibility(documentIsVisible);
+    }
 
     // --- The core API's calls (ADR 0120, migration step 6) ----------------
     //
@@ -1049,6 +1100,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * document. */
     async terminate() {
         await this._run(() => {
+            // As the current core's `terminate`: measuring suspended, so
+            // the time on screen collected is sent.
+            this._visibility?.stop();
+            this._visibility = null;
             this._terminated = true;
             // What a tick changed and the debounce or the throttle still
             // holds back.
