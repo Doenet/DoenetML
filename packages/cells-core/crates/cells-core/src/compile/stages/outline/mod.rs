@@ -381,7 +381,7 @@ impl<'a> Outlining<'a> {
         });
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
-        self.find_copies_of_values();
+        let waits = self.find_copies_of_values();
         let templates = self.settled.templates.len();
         self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
@@ -389,6 +389,13 @@ impl<'a> Outlining<'a> {
             let _s = crate::trace::span("container copies");
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
+            // Those of what a copy just made holds.
+            while waits && {
+                self.find_copies_of_values();
+                !self.container_copies.is_empty()
+            } {
+                self.expand_container_copies();
+            }
         }
         // The lists a copied choice's options hold settle now, as the
         // source's did.

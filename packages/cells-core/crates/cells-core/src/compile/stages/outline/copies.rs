@@ -3259,8 +3259,10 @@ impl Outlining<'_> {
     /// Each unlinked copy of a value written with components in it (`<list
     /// copy="$l"/>` of a list holding a `<math>`, a `<number>` of a formula
     /// around one): a container's copy, its children clones of the
-    /// source's, which are its own (COPIES-1.1, #4438).
-    pub(super) fn find_copies_of_values(&mut self) {
+    /// source's, which are its own (COPIES-1.1, #4438). Whether one names
+    /// nothing made yet (`copy="$h.P"` of a `P` in a copied graph `h`), to
+    /// find once the copies found are made.
+    pub(super) fn find_copies_of_values(&mut self) -> bool {
         let d = self.dast;
         let mut found = Vec::new();
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
@@ -3269,6 +3271,9 @@ impl Outlining<'_> {
                     || el.cloned
                     || !el.copy.unlinked()
                     || el.clones_pending
+                    || self
+                        .ref_copies
+                        .contains(&(TemplateId::from_index(ti), ElemId::from_index(ei)))
                     || d.kind(el.node) != NodeKind::Element
                     || el.component_type.container()
                     || !matches!(el.body, Body::Plain)
@@ -3289,15 +3294,21 @@ impl Outlining<'_> {
             }
         }
         if found.is_empty() {
-            return;
+            return false;
         }
         let whole = self.lists_written_whole();
+        let mut waits = false;
         for (t, e, scope, m) in found {
-            let Some((rt, r)) = self.whole_target(t, scope, m).filter(|&at| at != (t, e)) else {
+            let Some((rt, r)) = self.whole_target(t, scope, m) else {
+                waits = true;
                 continue;
             };
+            if (rt, r) == (t, e) {
+                continue;
+            }
             self.copy_value(&whole, (t, e), (rt, r), 0);
         }
+        waits
     }
 
     /// Make `at`, a copy of value `of`, or a bare extend of one that is
