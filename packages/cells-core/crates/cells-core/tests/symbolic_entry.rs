@@ -383,3 +383,51 @@ fn a_math_of_a_number_with_no_value_shows_nan() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "NaN|(NaN, 2)|(＿, 2)");
 }
+
+/// An ODE system's solution, called by its path or by a name for it
+/// (CORE-REQUESTS row 247).
+#[test]
+fn an_ode_solution_at_a_blank_is_the_blank() {
+    let mut doc = load(
+        r#"<odeSystem name="ode" variables="x" initialConditions="1"><rightHandSide>0</rightHandSide></odeSystem><function name="f" extend="$ode.numericalSolutions[1]"/><mathInput name="i"/><p name="p"><m>x($i) = $$ode.numericalSolutions[1]($i)</m>|<math>$$ode.numericalSolutions[1]($i)</math>|<number>$$ode.numericalSolutions[1]($i)</number>|<m>$$f($i)</m></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x(＿) = ＿|＿|＿|＿");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(text(&doc, "p"), "x(2) = 1|1|1|1");
+}
+
+/// A setting that says how a math's content is read holds for what is
+/// written to it, in a number or a tuple's entry too, and an extend that
+/// writes one shares its source's content (REFERENCES-2.3).
+#[test]
+fn a_setting_holds_for_what_is_written_and_an_extend_shares_the_content() {
+    for (content, typed, plain, simple) in [
+        ("3", "y+y", "y + y", "2 y"),
+        ("1+1", "y+y", "y + y", "2 y"),
+        ("(1,2)", "(z+z,5)", "(z + z, 5)", "(2 z, 5)"),
+        ("(1+1,3)", "(z+z,5)", "(z + z, 5)", "(2 z, 5)"),
+        ("(x+x,3)", "(z+z,5)", "(z + z, 5)", "(2 z, 5)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<math name="s" simplify>{content}</math><mathInput name="i">$s</mathInput><p name="p">$s</p>"#
+        ))
+        .unwrap();
+        type_into(&mut doc, "i", typed);
+        assert_eq!(text(&doc, "p"), simple, "{content}, its own setting");
+        for (attr, read) in [("simplify", simple), ("createVectors", plain)] {
+            for through in ["s", "m"] {
+                let mut doc = load(&format!(
+                    r#"<math name="m">{content}</math><math name="s" extend="$m" {attr}/><mathInput name="i">${through}</mathInput><p name="p">$m|$s</p>"#
+                ))
+                .unwrap();
+                type_into(&mut doc, "i", typed);
+                assert_eq!(
+                    text(&doc, "p"),
+                    format!("{plain}|{read}"),
+                    "{content}, {attr}, through {through}"
+                );
+            }
+        }
+    }
+}
