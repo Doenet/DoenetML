@@ -1054,17 +1054,6 @@ expect:
     references:
         - { ref: $t, value: true }
         - { ref: $f, value: false }
-expectedFailures:
-    js:
-        ref: "#3537"
-        reason: "the words stay true and false in a document whose lang is es"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#3537"
-        reason: "the text is English: the words for true and false are not among the words the core takes"
-        fails:
-            - "after the load: p shows"
 ```
 
 ## Changes
@@ -1247,15 +1236,4 @@ steps:
       expect:
           references:
               - { ref: $b, value: true }
-expectedFailures:
-    js:
-        ref: "#3543"
-        reason: "verdadero is refused: the words don't follow lang (#3537)"
-        fails:
-            - "after step 2 (typeText): $b is"
-    cells:
-        ref: "#3537"
-        reason: "verdadero is refused: the words don't follow lang"
-        fails:
-            - "after step 2 (typeText): $b is"
 ```
