@@ -3222,7 +3222,7 @@ mod tests {
         // passed on to (#3581).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
-        const PLAN_CTX_METHODS: usize = 246;
+        const PLAN_CTX_METHODS: usize = 247;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
