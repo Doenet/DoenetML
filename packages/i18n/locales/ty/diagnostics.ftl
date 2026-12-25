@@ -450,6 +450,10 @@ reference-no-referent = ʻAita i ʻitehia te mea tā te faʻahitiraʻa e faʻata
 
 reference-multiple-referents = E rave rahi mea i ʻitehia tā te faʻahitiraʻa e faʻataʻa nei: `{ $reference }`
 
+reference-names-nothing = ʻAita i ʻitehia te mea tā te faʻahitiraʻa e faʻataʻa nei: `{ $reference }`
+
+reference-names-several = E rave rahi mea i ʻitehia tā te faʻahitiraʻa e faʻataʻa nei: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Huru tano ʻore o te ʻatirivite { $attribute } o te `<{ $componentType }>`.

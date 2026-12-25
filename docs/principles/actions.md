@@ -1856,15 +1856,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u\" target=\"$P\" newValue=\"$P+(1,1,1)\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u2\" target=\"$P\" newValue=\"(1,1,1)-$P\"/>"'
             - 'after step 1 (click): no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
-    cells:
-        ref: "#4098, #4120"
-        reason: "a point read in a math newValue is cells-bad-math, an error at load; the newValue 7 is no error at load"
-        fails:
-            - 'after the load: no error at "<updateValue name=\"u3\" target=\"$P\" newValue=\"7\"/>"'
-            - 'after the load: unexpected error cells-bad-math at "<updateValue name=\"ok\" target=\"$P\" newValue=\"2$P+(1,1)\"/>"'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): no error at \"<updateValue name=\\\"u3\\\" target=\\\"$P\\\" newValue=\\\"7\\\"/>\""
-            - "after step 1 (click): unexpected error cells-bad-math at \"<updateValue name=\\\"ok\\\" target=\\\"$P\\\" newValue=\\\"2$P+(1,1)\\\"/>\""
 ```
 
 ```yaml case
@@ -3093,12 +3084,6 @@ expectedFailures:
             - 'after step 3 (click): no error at "<updateValue name=\"u1\" target=\"$vl[1].displacement\" newValue=\"(5,6,7)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"u2\" target=\"$vl[2].displacement\" newValue=\"(5,6)\"/>"'
             - 'after step 3 (click): no error at "<updateValue name=\"u3\" target=\"$pl[1].coords\" newValue=\"(5,6,7)\"/>"'
-    cells:
-        ref: "#4098"
-        reason: "a point read in a math newValue is cells-bad-math"
-        fails:
-            - "after step 3 (click): v shows"
-            - 'unexpected error cells-bad-math at "<updateValue name=\"u6\" target=\"$vl[1].displacement\" newValue=\"$P+(1,1)\"/>"'
 ```
 
 ```yaml case

@@ -516,6 +516,10 @@ reference-no-referent = Viitusele ei löutud kohtad: `{ $reference }`
 
 reference-multiple-referents = Viitusele löutihe äi kohtad: `{ $reference }`
 
+reference-names-nothing = Viitusele ei löutud kohtad: `{ $reference }`
+
+reference-names-several = Viitusele löutihe äi kohtad: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Vär form komponentan `<{ $componentType }>` atributale { $attribute }.

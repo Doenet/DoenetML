@@ -519,6 +519,10 @@ reference-no-referent = ХӀерсилис мурад хӀебаргиб: `{ $re
 
 reference-multiple-referents = ХӀерсилис дахъал мурадуни даргиб: `{ $reference }`
 
+reference-names-nothing = ХӀерсилис мурад хӀебаргиб: `{ $reference }`
+
+reference-names-several = ХӀерсилис дахъал мурадуни даргиб: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементла { $attribute } атрибутла формат бархьси ахӀен.

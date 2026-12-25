@@ -470,6 +470,10 @@ reference-no-referent = Walang natagpuang tinutukoy ng sanggunian: `{ $reference
 
 reference-multiple-referents = Maraming natagpuang tinutukoy ng sanggunian: `{ $reference }`
 
+reference-names-nothing = Walang natagpuang tinutukoy ng sanggunian: `{ $reference }`
+
+reference-names-several = Maraming natagpuang tinutukoy ng sanggunian: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di-wastong format para sa attribute na { $attribute } ng `<{ $componentType }>`.

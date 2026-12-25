@@ -506,6 +506,10 @@ reference-no-referent = Nisun referente trovà par el riferimento: `{ $reference
 
 reference-multiple-referents = Pì referenti trovà par el riferimento: `{ $reference }`
 
+reference-names-nothing = Nisun referente trovà par el riferimento: `{ $reference }`
+
+reference-names-several = Pì referenti trovà par el riferimento: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formato mia valido par l'atributo { $attribute } de `<{ $componentType }>`.

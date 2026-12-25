@@ -521,6 +521,10 @@ reference-no-referent = Yo pa twouvé pyès wéféwan pou wéféwans la: `{ $ref
 
 reference-multiple-referents = Yo twouvé plizyè wéféwan pou wéféwans la: `{ $reference }`
 
+reference-names-nothing = Yo pa twouvé pyès wéféwan pou wéféwans la: `{ $reference }`
+
+reference-names-several = Yo twouvé plizyè wéféwan pou wéféwans la: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fòma pa valab pou atwibi { $attribute } a on `<{ $componentType }>`.

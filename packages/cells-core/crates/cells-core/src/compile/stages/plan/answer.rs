@@ -762,10 +762,11 @@ impl<'a> Planning<'a> {
             }
         }
         if dangling_operator(&toks) {
-            self.ar.warn(
+            self.ar.warn_with(
                 at,
                 crate::compile::ir::expr::MISSING_OPERAND,
                 &missing_operand(&text),
+                [("text", text.trim().to_string())].into(),
             );
         }
     }
@@ -1141,10 +1142,13 @@ impl<'a> Planning<'a> {
         // Whether it takes no more submissions (ADR 0122): none left, or,
         // with `disableAfterCorrect`, a submission earned full credit
         // (INHERITANCE-1.10).
-        let after_correct = match d.attr(el, "disableAfterCorrect") {
-            Some(a) if self.rd.attr_text(a).is_some() => {
-                self.rd.attr_flag(el, "disableAfterCorrect")
-            }
+        // Its own `disableAfterCorrect`, else the nearest container's that
+        // writes one (ANSWERS-1.4, #3221).
+        const AFTER_CORRECT: &str = "disableAfterCorrect";
+        let after_correct = match self.rd.nearest_attr(t, e, AFTER_CORRECT, true) {
+            Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
+                .rd
+                .attr_flag(giver.case.unwrap_or(giver.row.node), AFTER_CORRECT),
             Some(_) => {
                 return Err(Error::Unsupported(
                     "'disableAfterCorrect' written with a reference: only a literal is modelled"
@@ -1152,6 +1156,13 @@ impl<'a> Planning<'a> {
                 ));
             }
             None => false,
+        };
+        // `$a.disableAfterCorrect` is the value that applies, as
+        // `$a.maxNumAttempts` is.
+        let passed_after_correct = if d.attr(el, AFTER_CORRECT).is_none() && after_correct {
+            Source::constant(1.0)
+        } else {
+            Source::absent()
         };
         let closed = if after_correct {
             let none_left =
@@ -1405,7 +1416,7 @@ impl<'a> Planning<'a> {
             currentResponses: listed.0,
             submittedResponses: listed.1,
             matchPartial: Source::absent(),
-            disableAfterCorrect: Source::absent(),
+            disableAfterCorrect: passed_after_correct,
             displayDigitsForResponses: Source::absent(),
             displayDigitsForCreditAchieved: Source::absent(),
             inline: Source::absent(),
@@ -1687,19 +1698,20 @@ impl<'a> Planning<'a> {
             }
         }
         if !unknown.is_empty() {
-            self.ar.warn_at_attr(
+            let codes = unknown
+                .iter()
+                .map(|c| format!("`{c}`"))
+                .collect::<Vec<_>>()
+                .join(", ");
+            self.ar.warn_at_attribute(
                 el,
                 "feedbackCodes",
                 "cells-unknown-feedback-code",
                 &format!(
-                    "No feedback is defined for the code{} {}: define it with a `<feedbackDefinition>`, or use a built-in code.",
+                    "No feedback is defined for the code{} {codes}: define it with a `<feedbackDefinition>`, or use a built-in code.",
                     if unknown.len() == 1 { "" } else { "s" },
-                    unknown
-                        .iter()
-                        .map(|c| format!("`{c}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
                 ),
+                [("codes", codes.clone())].into(),
             );
         }
         texts
@@ -1818,7 +1830,7 @@ impl<'a> Planning<'a> {
             } else {
                 "This `<award>` holds a list, which is compared with the answer's `<mathInput>`, which takes one value and refuses a list entered. Add `list` to the input: `<mathInput list>`."
             };
-            let args = std::collections::BTreeMap::from([("ownContent", own.to_string())]);
+            let args = Vec::from([("ownContent", own.to_string())]);
             self.ar.warn_with(n, "doenet-w0221", message, args);
         }
     }
@@ -1843,7 +1855,7 @@ impl<'a> Planning<'a> {
     /// list, as at one written alone (#3668).
     fn warn_text_list(&mut self, list: NodeId) {
         let message = "This `<list>` is compared with the answer's `<mathInput>`, which gives a `math`, so it can never earn credit. Write it as a `math`, or use an input of its type.";
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("isReference", "false".to_string()),
             ("contentType", "list".to_string()),
             ("input", "mathInput".to_string()),
@@ -1947,7 +1959,7 @@ impl<'a> Planning<'a> {
                 let message = format!(
                     "This `<{tag}>` is compared with the answer's `<{input_tag}>`, which gives a `{input_word}`, so it can never earn credit. Write it as a `{input_word}`, or use an input of its type."
                 );
-                let args = std::collections::BTreeMap::from([
+                let args = Vec::from([
                     ("isReference", "false".to_string()),
                     ("contentType", tag.to_string()),
                     ("input", input_tag.clone()),
@@ -1981,7 +1993,7 @@ impl<'a> Planning<'a> {
             let message = format!(
                 "`{reference}` gives a `{kind_word}`, which is compared with the answer's `<{input_tag}>`, which gives a `{input_word}`, so it can never earn credit. Compare a `{input_word}`, or use an input that gives a `{kind_word}`."
             );
-            let args = std::collections::BTreeMap::from([
+            let args = Vec::from([
                 ("isReference", "true".to_string()),
                 ("reference", reference),
                 ("type", kind_word.to_string()),
@@ -2054,7 +2066,7 @@ impl<'a> Planning<'a> {
                 "{what} is compared with no input: the answer adds none, and the input written with `forAnswer` is reached only through a `<when>`. Compare that input in a `<when>`, or move it inside the `<answer>`."
             )
         };
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("inputAdded", added.to_string()),
             ("ownContent", own_content.to_string()),
             ("input", input.to_string()),
@@ -2204,7 +2216,7 @@ impl<'a> Planning<'a> {
                 "This `<award>`'s content is compared with none of the answer's {n} inputs, so it can never earn credit. Compare the inputs in a `<when>`: `<award><when>…</when></award>`."
             )
         };
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("ownContent", own_content.to_string()),
             ("numInputs", n.to_string()),
         ]);
@@ -2253,11 +2265,11 @@ impl<'a> Planning<'a> {
                     several.len()
                 ),
             };
-            let mut args = std::collections::BTreeMap::new();
-            args.insert("element", element.to_string());
-            args.insert("numInputs", written.len().to_string());
+            let mut args = Vec::new();
+            args.push(("element", element.to_string()));
+            args.push(("numInputs", written.len().to_string()));
             if let [one] = written.as_slice() {
-                args.insert("input", d.str(*one).to_string());
+                args.push(("input", d.str(*one).to_string()));
             }
             self.ar.warn_with(given, "doenet-w0209", &message, args);
         }
@@ -2897,6 +2909,33 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// What a boolean answer or an award of one holds as its content
+    /// `nodes`, compared with the submitted value: a condition, or one
+    /// boolean that may be missing as it is, since a blank equals nothing,
+    /// an unchecked box included (VALUES-1.3, #4455).
+    fn correct_boolean(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        compare: super::condition::Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        if let (Some(m), None) = (written.next(), written.next())
+            && self.rd.dast.kind(m) == crate::dast::NodeKind::Macro
+        {
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            if self.may_be_missing(p)
+                && self.rd.ref_value_kind(&self.ar, t, p)
+                    == Some(crate::compile::read::ValueKind::Boolean)
+            {
+                return Ok(wiring.hidden(Source::reference(p)));
+            }
+        }
+        self.plan_condition_content(t, scope, nodes, compare, wiring)
+    }
+
     /// A boolean answer (ADR 0077): a `<booleanInput>` child's value is
     /// the response, or, with none, the value of the one the answer makes;
     /// the submitted copy is compared with the answer's content (a
@@ -3003,7 +3042,7 @@ impl<'a> Planning<'a> {
                         "an <answer type=\"boolean\"> with nothing to check".into(),
                     ));
                 }
-                None => self.plan_condition_content(t, scope, &content, compare, &mut wiring)?,
+                None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
             Source::computed(OpSpec::Eq, vec![ports.submitted, correct])
         } else {
@@ -3066,13 +3105,9 @@ impl<'a> Planning<'a> {
                         let correct = match form.boolean {
                             Some(b) => award_wiring
                                 .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
-                            None => self.plan_condition_content(
-                                t,
-                                a,
-                                &form.nodes,
-                                compare,
-                                &mut award_wiring,
-                            )?,
+                            None => {
+                                self.correct_boolean(t, a, &form.nodes, compare, &mut award_wiring)?
+                            }
                         };
                         award_wiring.hidden(Source::op(
                             OpSpec::Eq,
@@ -3794,7 +3829,7 @@ impl<'a> Planning<'a> {
                 );
                 warning.attribute = Some("credit".to_string());
                 warning.args =
-                    crate::diagnostics::texts([("value", value), ("componentType", tag)]);
+                    crate::diagnostics::texts(vec![("value", value), ("componentType", tag)]);
                 self.ar.warnings.push(warning);
                 Source::given(0.0)
             }
@@ -4174,13 +4209,10 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    /// Whether element `x` of template `t` is a `<mathInput list>`, or an
+    /// extend of one.
     fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        self.rd.outlined_elem(t, x).is_ok_and(|el| {
-            crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
-                && el.node != NodeId::NONE
-                && self.rd.attr_on(el.node, "list")
-        })
+        self.rd.input_holds_a_list(&self.ar, t, x) == Some(true)
     }
 
     /// Whether reference `p` of template `t` names a `<mathInput list>`

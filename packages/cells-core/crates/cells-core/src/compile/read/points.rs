@@ -273,7 +273,7 @@ impl<'a> SourceReader<'a> {
                     if alone {
                         let error = Error::BadMath {
                             text: src.text(d),
-                            reason: "a number is no point".into(),
+                            reason: crate::error::NO_POINT.into(),
                         }
                         .at_attr(d.attr_name(a));
                         ar.error_at(node, &error);
@@ -336,7 +336,7 @@ impl<'a> SourceReader<'a> {
                         "a point of `{}` has two coordinates beside one of three: its third is 0",
                         d.attr_name(a)
                     ),
-                    Default::default(),
+                    [("attribute", d.attr_name(a).to_string())].into(),
                 );
             }
         }
@@ -349,7 +349,11 @@ impl<'a> SourceReader<'a> {
                     "a point of `{}` has a third coordinate, which is dropped: it is in the plane",
                     d.attr_name(a)
                 ),
-                Default::default(),
+                [
+                    ("reason", "attribute".to_string()),
+                    ("attribute", d.attr_name(a).to_string()),
+                ]
+                .into(),
             );
         }
         Ok(out)
@@ -395,7 +399,9 @@ impl<'a> SourceReader<'a> {
             .elem(self.template_up(t, plan.hops), list)
             .component_type;
         crate::components::values::over_value::point_entry(ty).is_some()
-            && self.entry_of_three(ar, t, p, 0).is_none()
+            && self
+                .entry_of_three(ar, t, p, 0, &mut HashMap::default())
+                .is_none()
     }
 
     /// Whether `e` of template `t` is a repeat's item, and what its `for`
@@ -491,7 +497,7 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         // A list input's value is its items.
-        let listed = self.is_list_input(node);
+        let listed = self.input_holds_a_list(ar, mt, me) == Some(true);
         // Its tuple's written entries, a reference or a tag inside one of
         // them no more than part of it, unless a list is among them.
         let text: String = (d.children(node).iter().copied())
@@ -518,13 +524,47 @@ impl<'a> SourceReader<'a> {
         p: RefId,
         depth: u8,
     ) -> bool {
+        self.names_three_within(ar, t, p, depth, &mut HashMap::default())
+    }
+
+    /// [`Self::names_three`], `known` holding what was found of each point
+    /// or vector on the way: one may name another in several attributes,
+    /// each asked again would double the work at every step, without end
+    /// where they name each other (false until found, a cycle giving none).
+    fn names_three_within(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> bool {
         const DEEPEST: u8 = 32;
-        if let Some(three) = self.entry_of_three(ar, t, p, depth) {
+        if let Some(three) = self.entry_of_three(ar, t, p, depth, known) {
             return three;
         }
         let Some((t, e)) = self.whole_coords(ar, t, p).filter(|_| depth < DEEPEST) else {
             return false;
         };
+        if let Some(&three) = known.get(&(t, e)) {
+            return three;
+        }
+        known.insert((t, e), false);
+        let three = self.elem_has_three(ar, t, e, depth, known);
+        known.insert((t, e), three);
+        three
+    }
+
+    /// Whether point or vector `e` of template `t` is given three
+    /// coordinates, as [`Self::names_three`] asks.
+    fn elem_has_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> bool {
         let el = self.elem(t, e);
         let (d, node) = (self.dast, el.node);
         let mut written = false;
@@ -553,7 +593,7 @@ impl<'a> SourceReader<'a> {
                 written = true;
                 let three = if d.kind(first) == NodeKind::Macro && !more {
                     self.plan_ref_naming(ar, t, el.name_scope, first)
-                        .is_ok_and(|q| self.names_three(ar, t, q, depth + 1))
+                        .is_ok_and(|q| self.names_three_within(ar, t, q, depth + 1, known))
                 } else {
                     self.math_text(&nodes).is_ok_and(|mt| {
                         expr::tuple_entries(mt.tokens()).is_some_and(|e| e.len() == 3)
@@ -568,14 +608,21 @@ impl<'a> SourceReader<'a> {
         !written
             && el
                 .extend
-                .is_some_and(|q| self.names_three(ar, t, q, depth + 1))
+                .is_some_and(|q| self.names_three_within(ar, t, q, depth + 1, known))
     }
 
     /// Whether reference `p`, planned from `t`, names whole an entry of a
     /// list of points written as its own pieces (`$pl[2]`), and that piece,
     /// or every one where the index isn't a literal, has three coordinates.
     /// None for any other reference.
-    fn entry_of_three(&self, ar: &mut Arenas, t: TemplateId, p: RefId, depth: u8) -> Option<bool> {
+    fn entry_of_three(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+        known: &mut HashMap<(TemplateId, ElemId), bool>,
+    ) -> Option<bool> {
         let plan = &ar.refs[p.index()];
         let ([Step::Elem(list), Step::Iter(k)]
         | [Step::Elem(list), Step::Iter(k), Step::Elem(_)]
@@ -622,11 +669,11 @@ impl<'a> SourceReader<'a> {
                     let q = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
                     // One naming a list is as many pieces as it has.
                     if self.whole_coords(ar, t, q).is_none()
-                        && self.entry_of_three(ar, t, q, depth + 1).is_none()
+                        && self.entry_of_three(ar, t, q, depth + 1, known).is_none()
                     {
                         return None;
                     }
-                    depth < 32 && self.names_three(ar, t, q, depth + 1)
+                    depth < 32 && self.names_three_within(ar, t, q, depth + 1, known)
                 }
                 ([Token::LParen, ..], _) => {
                     expr::tuple_entries(piece).is_some_and(|e| e.len() == 3)
@@ -1386,7 +1433,7 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
-        self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
+        self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
     }
 
     /// Whether reference `p` of template `t` names whole one math that is a
@@ -1403,10 +1450,9 @@ impl<'a> SourceReader<'a> {
                     crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
                         && self.static_target(ar, t, p).is_some()
                 }
-                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
-                    let node = self.elem(rt, x).node;
-                    node != NodeId::NONE && self.is_list_input(node)
-                }),
+                None => self
+                    .static_target(ar, t, p)
+                    .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
             }
     }
 
@@ -1481,15 +1527,6 @@ impl<'a> SourceReader<'a> {
                                 && !self.names_live_entry(ar, rt, q, 0))
                     })
             })
-    }
-
-    /// Whether the input at `node` is written `list`: its value its items.
-    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
-        self.dast.attr_peek(node, "list").is_some_and(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        })
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

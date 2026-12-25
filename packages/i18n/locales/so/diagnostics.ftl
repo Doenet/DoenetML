@@ -436,6 +436,10 @@ reference-no-referent = Wax lagu tixraacay lama helin tixraaca: `{ $reference }`
 
 reference-multiple-referents = Waxaa la helay wax ka badan mid lagu tixraacay tixraaca: `{ $reference }`
 
+reference-names-nothing = Wax lagu tixraacay lama helin tixraaca: `{ $reference }`
+
+reference-names-several = Waxaa la helay wax ka badan mid lagu tixraacay tixraaca: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Qaab aan sax ahayn oo sifada { $attribute } ee `<{ $componentType }>`.

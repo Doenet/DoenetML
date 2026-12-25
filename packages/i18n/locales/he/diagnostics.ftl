@@ -488,6 +488,10 @@ reference-no-referent = לא נמצא מפנה עבור ההפניה: `{ $refere
 
 reference-multiple-referents = נמצאו כמה מפנים עבור ההפניה: `{ $reference }`
 
+reference-names-nothing = לא נמצא מפנה עבור ההפניה: `{ $reference }`
+
+reference-names-several = נמצאו כמה מפנים עבור ההפניה: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = תבנית לא תקינה למאפיין { $attribute } של `<{ $componentType }>`.

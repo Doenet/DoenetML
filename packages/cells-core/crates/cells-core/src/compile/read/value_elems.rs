@@ -18,7 +18,8 @@ impl SourceReader<'_> {
     /// none of the groups the owner reads beside it. An input's is what
     /// it is bound to, as a reference child is. A type that joins its
     /// elements (a `<text>`, ADR 0053) reads them as they show in text.
-    /// An evaluation is inlined (ADR 0088) when it names a plain function
+    /// An evaluation is built where the owner shows it
+    /// (`Flags::shows_evaluations`); elsewhere it is inlined (ADR 0088) when it names a plain function
     /// by syntax ([`Self::evaluation_inlines`]), else built as one whose
     /// value is read; a composite (a `<group>`, a repeat, a choice) or a
     /// type with no default prop has no value of its own.
@@ -53,6 +54,12 @@ impl SourceReader<'_> {
         // In a `<math>`, a `<list>` is its value written there: a blank
         // outside brackets, its items in them (LISTS-1.7, LISTS-2.9, #4315).
         if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
+            return true;
+        }
+        if (def.flags.shows_evaluations || owner.plays(crate::components::Role::BooleanValue))
+            && self.dast.kind(n) == NodeKind::Element
+            && self.dast.str(n) == "evaluate"
+        {
             return true;
         }
         self.is_value_element_in(&def.children, n)
@@ -258,7 +265,8 @@ impl SourceReader<'_> {
                 return self.is_group_of_a_collection(one);
             }
         }
-        self.is_value_element_in(&ChildrenDecl::RENDERED, n)
+        d.kind(n) == NodeKind::Element && d.str(n) == "evaluate"
+            || self.is_value_element_in(&ChildrenDecl::RENDERED, n)
     }
 
     /// Whether `n`, the one child of a `<group>` of one, is a collection

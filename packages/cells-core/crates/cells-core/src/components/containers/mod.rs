@@ -147,6 +147,8 @@ pub mod document {
             colorCorrectness: OptFlag,
             sectionWideCheckWork: OptFlag,
             maxNumAttempts: Value,
+            // Read by the answers in it (`nearest_attr`, #3221).
+            disableAfterCorrect: LiteralFlag,
             lang: Text,
             // A document type identifier, which the current core keeps
             // and nothing reads: accepted, with no effect.
@@ -501,7 +503,7 @@ pub(crate) mod display_math {
         /// `<mrow>`. Its `latex` is the LaTeX it draws, and its `text` that
         /// LaTeX's text, a row's number after it (#4266).
         tags: ["md", "me"],
-        flags: [container, gathered_whole],
+        flags: [container, gathered_whole, tags_rows],
         encloses: Notation,
         // Read where a value is, it is its text (#4267); written where
         // math is read (an answer's content), its math (#3666).

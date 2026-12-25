@@ -2344,18 +2344,29 @@ impl<'a> Planning<'a> {
         .and_then(|k| usize::try_from(k).ok())
         .filter(|&k| k > 0);
         let Some(k) = place else {
-            // A component's value shows as the component does, by its type's
-            // own digits where it writes none (a math input's ten).
+            // A component, or its value, shows as the component does, by its
+            // type's own digits where it writes none (a math input's ten):
+            // as its text, else, where the document keeps none, by the
+            // settings it holds.
             if plan.entries.is_empty()
-                && plan.prop.is_some_and(|rp| rp.name() == "value")
+                && plan.prop.is_none_or(|rp| rp.name() == "value")
                 && let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, owner)
                 && ty.prop_index("displayDigits").is_some()
-                && let Some(shown) = super::ctx::shown_text(ty)
             {
-                let mut text = plan;
-                text.prop = Some(shown);
-                text.display = RefDisplay::Prop(Box::new(text.display), "text");
-                return Some(ShownBy::Text(self.ar.push_ref(text)));
+                if let Some(shown) = super::ctx::shown_text(ty) {
+                    let mut text = plan;
+                    text.prop = Some(shown);
+                    text.display = RefDisplay::Prop(Box::new(text.display), "text");
+                    return Some(ShownBy::Text(self.ar.push_ref(text)));
+                }
+                return Some(ShownBy::Settings(crate::document::DISPLAY_SETTINGS.map(
+                    |name| {
+                        let at = ty.prop_index(name)?;
+                        let mut held = plan.clone();
+                        held.prop = Some(RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+                        Some(Setting::Of(self.ar.push_ref(held)))
+                    },
+                )));
             }
             return self.settings_written(t, owner).map(ShownBy::Settings);
         };
@@ -2988,7 +2999,7 @@ impl<'a> Planning<'a> {
     fn piece_point(&mut self, t: TemplateId, toks: &[Token], text: &str) -> Result<[Source; 2]> {
         let bad = || Error::BadMath {
             text: text.to_string(),
-            reason: "a point list's entry is a pair, `(a, b)`".into(),
+            reason: crate::error::NO_PAIR.into(),
         };
         let entries = crate::compile::ir::expr::tuple_entries(toks).ok_or_else(bad)?;
         if entries.len() != 2 {

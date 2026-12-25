@@ -1,0 +1,781 @@
+/**
+ * What a host receives of a submission: each document is run on both cores,
+ * and the `submitted` events, the score reported and a second submission
+ * after the state is loaded again are the same (`componentIdx` and the
+ * component's names aside). A host keeps these responses as they are sent, so
+ * the cells core's must be the JavaScript core's exactly.
+ */
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
+import { initCellsCore } from "../../doenetml-core/src/cells/bridge/loadCellsCore";
+import { stepActions } from "../../doenetml-worker-javascript/src/test/principles/runCase";
+vi.hoisted(() => {
+    (globalThis as any).addEventListener ??= () => {};
+});
+vi.stubGlobal("postMessage", vi.fn());
+vi.stubGlobal("__DOENET_STANDALONE_VERSION__", "0.0.0-test");
+const { CellsCoreWorker } = await import("../src/cells/worker");
+const { CoreWorker } = await import("../src/CoreWorker");
+const r = (p: string) =>
+    fs.readFileSync(path.resolve(import.meta.dirname, "../..", p));
+beforeAll(async () => {
+    await initCellsCore(r("cells-core/pkg-test/cells_wasm_bg.wasm"));
+    vi.stubGlobal(
+        "__doenetWorkerWasmUrl",
+        "data:application/wasm;base64," +
+            r(
+                "doenetml-worker-rust/lib-js-wasm-binding/pkg/lib_doenetml_worker_bg.wasm",
+            ).toString("base64"),
+    );
+});
+const FLAGS = {
+    showCorrectness: true,
+    readOnly: false,
+    solutionDisplayMode: "button",
+    showFeedback: true,
+    showHints: true,
+    allowLoadState: true,
+    allowSaveState: true,
+    saveRendererState: false,
+    allowLocalState: false,
+    allowSaveEvents: true,
+    messageParent: false,
+    autoSubmit: false,
+};
+const act = (t: string, actionName: string, args: any, n = 0) => ({
+    t,
+    n,
+    actionName,
+    args,
+});
+const st = (t: string, step: any, n = 0) => ({ t, n, step });
+const sub = (t: string, n = 0) => act(t, "submitAnswer", {}, n);
+const M3 = `<match><premise>one</premise><response>uno</response></match><match><premise>two</premise><response>dos</response></match><match><premise>three</premise><response>tres</response></match>`;
+const m = (p: number, q: number, t = "matching") =>
+    act(t, "setMatch", { premiseSlot: p, responseSlot: q });
+const DOCS: Record<string, [string, any[]]> = {
+    math: [
+        `<answer>x+1</answer>`,
+        [st("mathInput", { do: "typeMath", value: "2x" }), sub("answer")],
+    ],
+    mathRight: [
+        `<answer>x+1</answer>`,
+        [st("mathInput", { do: "typeMath", value: "1+x" }), sub("answer")],
+    ],
+    mathBlank: [`<answer>x+1</answer>`, [sub("answer")]],
+    text: [
+        `<answer type="text">hello</answer>`,
+        [st("textInput", { do: "typeText", value: "good bye" }), sub("answer")],
+    ],
+    boolean: [
+        `<answer type="boolean">true</answer>`,
+        [st("booleanInput", { do: "setBoolean", value: true }), sub("answer")],
+    ],
+    choice: [
+        `<answer><choice>cat</choice><choice credit="1">dog</choice><choice credit="0.5">fox</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [3],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMany: [
+        `<answer selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>fox</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2, 3],
+            }),
+            sub("answer"),
+        ],
+    ],
+    mathList: [
+        `<answer><mathInput list name="i"/><award><when>$i = <mathList>3 5 7</mathList></when></award></answer>`,
+        [
+            st("mathInput|_mathListInput", {
+                do: "typeMath",
+                value: "5, 3, 8",
+            }),
+            sub("answer"),
+        ],
+    ],
+    twoInputs: [
+        `<answer><mathInput name="a"/><mathInput name="b"/><award credit="0.5"><when>$a=3</when></award><award><when>$a=2 and $b=4</when></award></answer>`,
+        [
+            st("mathInput", { do: "typeMath", value: "3" }),
+            st("mathInput", { do: "typeMath", value: "y^2" }, 1),
+            sub("answer"),
+        ],
+    ],
+    mixed: [
+        `<answer><mathInput name="a"/><textInput name="b"/><booleanInput name="c"/><award><when>$a=3 and $b=q and $c</when></award></answer>`,
+        [
+            st("mathInput", { do: "typeMath", value: "3" }),
+            st("textInput", { do: "typeText", value: "q r" }),
+            st("booleanInput", { do: "setBoolean", value: true }),
+            sub("answer"),
+        ],
+    ],
+    boolChoice: [
+        `<answer><booleanInput name="b"/><choiceInput name="c"><choice>cat</choice><choice>dog</choice><choice>fox</choice></choiceInput><award><when>$b</when></award></answer>`,
+        [
+            st("booleanInput", { do: "setBoolean", value: true }),
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [3],
+            }),
+            sub("answer"),
+        ],
+    ],
+    listLater: [
+        `<answer><mathInput name="a"/><mathInput list name="i"/><award><when>$a=1</when></award></answer>`,
+        [
+            st("mathInput", { do: "typeMath", value: "1" }),
+            st(
+                "mathInput|_mathListInput",
+                { do: "typeMath", value: "5, 3" },
+                1,
+            ),
+            sub("answer"),
+        ],
+    ],
+    numberType: [
+        `<answer type="number">5</answer>`,
+        [st("mathInput", { do: "typeMath", value: "2+3" }), sub("answer")],
+    ],
+    choiceInput: [
+        `<answer><choiceInput name="c"><choice>cat</choice><choice credit="1">dog</choice><choice credit="1">fox</choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [3],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceInputMany: [
+        `<answer><choiceInput name="c" selectMultiple><choice>cat</choice><choice credit="1">dog</choice><choice credit="1">fox</choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2, 3],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMath: [
+        `<answer><choice><math>x^2</math></choice><choice credit="1">$$f(x)</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceNone: [
+        `<answer><choice>cat</choice><choice credit="1">dog</choice></answer>`,
+        [sub("answer")],
+    ],
+    choiceNoneMany: [
+        `<answer selectMultiple><choice>cat</choice><choice credit="1">dog</choice></answer>`,
+        [sub("answer")],
+    ],
+    choiceInputNoneMany: [
+        `<answer><choiceInput selectMultiple><choice>cat</choice><choice credit="1">dog</choice></choiceInput></answer>`,
+        [sub("answer")],
+    ],
+    choiceMathAll: [
+        `<answer><choice><math>x^2</math></choice><choice credit="1"><math>2y</math></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMathNone: [
+        `<answer><choice><math>x^2</math></choice><choice credit="1"><math>2y</math></choice></answer>`,
+        [sub("answer")],
+    ],
+    choiceMathAllMany: [
+        `<answer selectMultiple><choice><math>x^2</math></choice><choice credit="1"><math>2y</math></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2, 1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceInputMathAll: [
+        `<answer><choiceInput name="c"><choice><math>x^2</math></choice><choice credit="1"><math>2y</math></choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceInputMathAllMany: [
+        `<answer><choiceInput name="c" selectMultiple><choice><math>x^2</math></choice><choice credit="1"><math>2y</math></choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2, 1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceNumber: [
+        `<answer><choice><number>1/2</number></choice><choice credit="1"><number>3</number></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMathText: [
+        `<answer><choice>a <m>\\frac{x}{2}</m> b</choice><choice credit="1"><m>x^2</m></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceSpace: [
+        `<answer><choice>  a   b
+ c </choice><choice credit="1"> <math>x</math> </choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    manyBeside: [
+        `<answer><mathInput name="a"/><choiceInput name="c" selectMultiple><choice>cat, dog</choice><choice>dog</choice><choice>fox</choice></choiceInput><award><when>$a=3</when></award></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [3, 1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    noneBeside: [
+        `<answer><mathInput name="a"/><choiceInput name="c" selectMultiple><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="d"><choice>cat</choice><choice>dog</choice></choiceInput><textInput name="t"/><booleanInput name="b"/><award><when>$a=3</when></award></answer>`,
+        [sub("answer")],
+    ],
+    listOne: [
+        `<answer><mathInput list name="i"/><award><when>$i = <mathList>3 5</mathList></when></award></answer>`,
+        [
+            st("mathInput|_mathListInput", { do: "typeMath", value: "7" }),
+            sub("answer"),
+        ],
+    ],
+    listNone: [
+        `<answer><mathInput list name="i"/><award><when>$i = <mathList>3 5</mathList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    listGap: [
+        `<answer><mathInput list name="i"/><award><when>$i = <mathList>3 5</mathList></when></award></answer>`,
+        [
+            st("mathInput|_mathListInput", {
+                do: "typeMath",
+                value: "x, (1,2), y^2",
+            }),
+            sub("answer"),
+        ],
+    ],
+    listContent: [
+        `<answer><mathList>3 5</mathList></answer>`,
+        [
+            st("mathInput|_mathListInput", { do: "typeMath", value: "3, 5" }),
+            sub("answer"),
+        ],
+    ],
+    commaTyped: [
+        `<answer>x</answer>`,
+        [st("mathInput", { do: "typeMath", value: "1, 2" }), sub("answer")],
+    ],
+    forAnswer: [
+        `<mathInput name="m" forAnswer="$a"/><answer name="a">x</answer>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    values: [
+        `<number name="n">3.5</number><math name="m">x+1</math><text name="t">hi there</text><boolean name="b">true</boolean><graph><point name="P">(1,2)</point><line name="l" through="(0,0) (1,1)"/><circle name="c"/><vector name="v" head="(3,4)"/></graph><answer><award><when>true</when></award><considerAsResponses>$n $m $t $b $P $P.x</considerAsResponses></answer>`,
+        [sub("answer")],
+    ],
+    valuesNumber: [
+        `<number name="n">3.5</number><answer><award><when>$n=2</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesMath: [
+        `<math name="m">x+1</math><answer><award><when>$m=2</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesText: [
+        `<text name="t">hi</text><answer><award><when>$t=ho</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesBoolean: [
+        `<boolean name="b">false</boolean><answer><award><when>$b</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesCoord: [
+        `<graph><point name="P">(1,2)</point></graph><answer><award><when>$P.x=1</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesCoords: [
+        `<graph><point name="P">(1,2)</point></graph><answer><award><when>$P.coords=(1,2)</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesVector: [
+        `<graph><vector name="v" head="(3,4)"/></graph><answer><award><when>$v=(3,4)</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesLine: [
+        `<graph><line name="l" through="(0,0) (1,1)"/></graph><answer><award><when>$l=(y=x)</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesFunction: [
+        `<function name="f">x^2</function><answer><award><when>$f=x^2</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesSlider: [
+        `<slider name="s" from="0" to="10" initialValue="4"/><answer><award><when>$s=4</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesNumberList: [
+        `<numberList name="s">1 2 3</numberList><answer><award><when>$s=<numberList>1 2</numberList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesMathList: [
+        `<mathList name="s">x y</mathList><answer><award><when>$s=<mathList>1 2</mathList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesVertices: [
+        `<graph><polygon name="p" vertices="(1,2) (3,4) (5,6)"/></graph><answer><award><when>true</when></award><considerAsResponses>$p.vertices</considerAsResponses></answer>`,
+        [sub("answer")],
+    ],
+    marked: [
+        `<answer><award><when><math isResponse>x+1</math>=x and <number isResponse>7</number>=8 and <text isResponse>q</text>=r</when></award></answer>`,
+        [sub("answer")],
+    ],
+    fraction: [
+        `<answer><matrixInput numRows="1" numColumns="2" name="mi"/><award><when>$mi=<matrix><row>1 2</row></matrix></when></award></answer>`,
+        [sub("answer")],
+    ],
+    extended: [
+        `<answer name="a"><mathInput name="i" list/><award><when>$i=<mathList>1 2</mathList></when></award></answer><answer copy="$a" name="b"/>`,
+        [
+            st(
+                "mathInput|_mathListInput",
+                { do: "typeMath", value: "7, 8" },
+                1,
+            ),
+            sub("answer", 1),
+        ],
+    ],
+    copiedChoice: [
+        `<answer name="a" selectMultiple><choice>cat</choice><choice credit="1">dog</choice></answer><answer copy="$a" name="b"/>`,
+        [
+            act(
+                "choiceInput",
+                "updateSelectedIndices",
+                { selectedIndices: [2, 1] },
+                1,
+            ),
+            sub("answer", 1),
+        ],
+    ],
+    inRepeat: [
+        `<repeat for="1 2" valueName="v"><answer><mathInput name="i"/><award>$v</award></answer></repeat>`,
+        [
+            st("mathInput", { do: "typeMath", value: "x/2" }, 1),
+            sub("answer", 1),
+        ],
+    ],
+    decimals: [
+        `<answer>x</answer>`,
+        [st("mathInput", { do: "typeMath", value: "3.0" }), sub("answer")],
+    ],
+    textBlank: [`<answer type="text">hello</answer>`, [sub("answer")]],
+    booleanFresh: [`<answer type="boolean">true</answer>`, [sub("answer")]],
+    choiceNotation: [
+        `<answer><choice><m>\\frac{x}{2}</m></choice><choice credit="1"><m>x^2</m></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceRef: [
+        `<math name="m">x^2</math><answer><choice>$m</choice><choice credit="1"><math>3</math></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceInputRef: [
+        `<math name="m">x^2</math><answer><choiceInput name="c"><choice>$m</choice><choice credit="1"><math>3</math></choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceInputNumber: [
+        `<answer><choiceInput name="c"><choice><number>1/2</number></choice><choice credit="1"><math>3</math></choice></choiceInput></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceText: [
+        `<answer><choice><text>hi</text></choice><choice credit="1"><em>a</em> b</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceBoolean: [
+        `<answer><choice><boolean>true</boolean></choice><choice credit="1"><boolean>false</boolean></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceShuffled: [
+        `<answer shuffleOrder selectMultiple><choice>cat</choice><choice>dog</choice><choice>fox</choice><choice>ant</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [3, 1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMath2: [
+        `<answer><mathInput name="a"/><choiceInput name="c"><choice><math>x^2</math></choice><choice><math>2y</math></choice></choiceInput><award><when>$a=3 and $c=2y</when></award></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceIfs: [
+        `<answer inline><choice>cat</choice><choice credit="1">dog</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choicesRepeated: [
+        `<answer><choiceInput name="c"><repeat for="cat dog" type="text" valueName="v"><choice>$v</choice></repeat></choiceInput><award><when>$c=dog</when></award></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [2],
+            }),
+            sub("answer"),
+        ],
+    ],
+    forAfter: [
+        `<answer name="a"><mathInput name="i"/><award><when>$i=x and $m=y</when></award></answer><mathInput name="m" forAnswer="$a"/>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    forBefore: [
+        `<mathInput name="m" forAnswer="$a"/><answer name="a"><mathInput name="i"/><award><when>$i=x and $m=y</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    forBoth: [
+        `<mathInput name="m" forAnswer="$a"/><answer name="a"><mathInput name="i"/><award><when>$n=1 and $i=x and $m=y</when></award></answer><mathInput name="n" forAnswer="$a"/>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    readOrder: [
+        `<answer name="a"><mathInput name="i"/><textInput name="t"/><mathInput name="k"/><award><when>$k=1 and $i=x and $t=y</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    choiceEval: [
+        `<function name="f">x^2</function><answer><choice><math>x^2</math></choice><choice credit="1">$$f(x)</choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    choiceMathLive: [
+        `<mathInput name="q" prefill="z"/><answer><choice><math>$q+1</math></choice><choice credit="1"><math>3</math></choice></answer>`,
+        [
+            act("choiceInput", "updateSelectedIndices", {
+                selectedIndices: [1],
+            }),
+            sub("answer"),
+        ],
+    ],
+    slider: [
+        `<slider from="0" to="10"/>`,
+        [st("slider", { do: "slide", to: 4 })],
+    ],
+    choiceAlone: [
+        `<choiceInput><choice>cat</choice><choice>dog</choice></choiceInput>`,
+        [act("choiceInput", "updateSelectedIndices", { selectedIndices: [2] })],
+    ],
+    point: [
+        `<graph><point>(1,2)</point></graph>`,
+        [st("point", { do: "drag", to: [3, 4] })],
+    ],
+    problem: [
+        `<problem><answer>x</answer><answer>y</answer></problem>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    twice: [
+        `<answer maxNumAttempts="3">x</answer>`,
+        [
+            st("mathInput", { do: "typeMath", value: "y" }),
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "x" }),
+            sub("answer"),
+        ],
+    ],
+    matrix: [
+        `<answer><matrixInput numRows="2" numColumns="2" name="mi"/><award><when>$mi = <matrix><row>1 2</row><row>3 4</row></matrix></when></award></answer>`,
+        [
+            st("mathInput|_matrixComponentInput", {
+                do: "typeMath",
+                value: "7",
+            }),
+            sub("answer"),
+        ],
+    ],
+    noInput: [
+        `<mathInput name="z"/><answer><award><when>$z=5</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "5" }), sub("answer")],
+    ],
+    answerPoint: [
+        `<graph><point name="p">(3,4)</point></graph><answer><award><when>$p=(3,4)</when></award></answer>`,
+        [sub("answer")],
+    ],
+    matching: [
+        `<matching shuffleOrder="false"><label>L</label>${M3}</matching>`,
+        [m(1, 3), m(2, 2), m(3, 1), sub("matching")],
+    ],
+    matchingPart: [
+        `<matching shuffleOrder="false"><label>L</label>${M3}</matching>`,
+        [m(2, 3), sub("matching")],
+    ],
+    matchingMany: [
+        `<matching shuffleOrder="false" allowMultipleMatches><label>L</label>${M3}</matching>`,
+        [m(1, 3), m(1, 1), m(3, 2), sub("matching")],
+    ],
+    cardSort: [
+        `<cardSort shuffleOrder="false"><pile><card>a1</card><card>a2</card></pile><pile><card>b1</card></pile><card>c</card></cardSort>`,
+        [
+            act("matching|cardSort", "setMatch", {
+                premiseSlot: 1,
+                pile: "new",
+            }),
+            act("matching|cardSort", "setMatch", {
+                premiseSlot: 3,
+                pile: "new",
+            }),
+            act("matching|cardSort", "setMatch", { premiseSlot: 2, pile: 2 }),
+            sub("matching|cardSort"),
+        ],
+    ],
+    pretzel: [
+        `<pretzel><problem><statement>first</statement><answer>cat</answer></problem><problem><statement>second</statement><answer>dog</answer></problem></pretzel>`,
+        [
+            act("textInput|_pretzelResponse", "updateImmediateValue", {
+                text: "2",
+            }),
+            act("textInput|_pretzelResponse", "updateValue", {}),
+            act(
+                "textInput|_pretzelResponse",
+                "updateImmediateValue",
+                { text: "7" },
+                1,
+            ),
+            act("textInput|_pretzelResponse", "updateValue", {}, 1),
+            sub("pretzel"),
+        ],
+    ],
+};
+/** The documents whose `submitted` events differ from the JavaScript core's,
+ * and why. Each is expected to differ: take it out of the list when it stops.
+ */
+const DIFFERS: Record<string, string> = {
+    ...Object.fromEntries(
+        [
+            "values",
+            "valuesNumber",
+            "valuesMath",
+            "valuesText",
+            "valuesBoolean",
+            "valuesCoord",
+            "valuesCoords",
+            "valuesVector",
+            "valuesLine",
+            "valuesSlider",
+            "valuesNumberList",
+            "valuesMathList",
+            "valuesVertices",
+            "marked",
+            "answerPoint",
+        ].map((name) => [
+            name,
+            "a value an answer records with no input: its type, source or entries",
+        ]),
+    ),
+    extended:
+        "a copied answer's input is `i` from it (ANSWERS-1.2); JavaScript says `b.i`",
+    copiedChoice: "JavaScript gives a copied answer no `answerNumber`",
+    inRepeat:
+        "an input in an answer in a repeat has a path from it (ANSWERS-1.2); JavaScript says none",
+    choiceMath:
+        "a choice beside one that is an error is a text in JavaScript, and a math here",
+};
+describe("what a host receives of a submission", () => {
+    it.each(Object.keys(DOCS))("%s", async (name) => {
+        const [source, steps] = DOCS[name];
+        const out: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            // Everything a host keeps: the events, the score reported,
+            // and the events of a submit after the state is loaded again.
+            const open = async (state?: any) => {
+                const w: any =
+                    kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+                w.setCoreType(kind);
+                await w.setSource({
+                    source,
+                    dast: normalizeDocumentDast(
+                        lezerToDast(source),
+                        kind === "javascript",
+                    ),
+                });
+                const events: any[] = [],
+                    reports: any[] = [];
+                w.setEventSender((e: any) => events.push(e));
+                w.setStateReporter((r: any) => reports.push(r));
+                await w.initialize({
+                    flags: FLAGS,
+                    activityId: "a",
+                    docId: "d",
+                    attemptNumber: 1,
+                    ...(state ? { initialState: state } : {}),
+                });
+                const root = await w.returnDast();
+                events.length = 0;
+                const run = async (steps: any[]) => {
+                    for (const s of steps) {
+                        const e = root.elements.filter(
+                            (e: any) =>
+                                e?.type === "element" &&
+                                s.t.split("|").includes(e.name),
+                        )[s.n];
+                        if (!e)
+                            throw Error(
+                                `no ${s.t} ${s.n}: ${[...new Set(root.elements.map((x: any) => x?.name))]}`,
+                            );
+                        const acts = s.step
+                            ? stepActions(
+                                  kind === "cells" ? "cells" : "js",
+                                  s.step,
+                                  e.data.id,
+                                  s.t.split("|")[0],
+                              )
+                            : [
+                                  {
+                                      componentIdx: e.data.id,
+                                      actionName: s.actionName,
+                                      args: s.args,
+                                  },
+                              ];
+                        for (const a of acts)
+                            await w.dispatchAction({ component: e.name, ...a });
+                    }
+                    await w.flushState?.();
+                    await w.saveImmediately?.();
+                    await new Promise((ok) => setTimeout(ok, 50));
+                    const p = (x: any) =>
+                        typeof x === "string" ? JSON.parse(x) : x;
+                    return events
+                        .filter(
+                            (e) => !["experienced", "viewed"].includes(e.verb),
+                        )
+                        .map((e) => {
+                            const o = p(e.object);
+                            delete o.componentIdx;
+                            delete o.rootName;
+                            delete o.componentName;
+                            return {
+                                verb: e.verb,
+                                object: o,
+                                result: p(e.result),
+                            };
+                        });
+                };
+                return { run, reports };
+            };
+            const one = await open();
+            const events = await one.run(steps);
+            const last = one.reports.at(-1);
+            const two = await open(last?.state);
+            const again = await two.run(
+                steps.filter((s) => s.actionName === "submitAnswer").slice(-1),
+            );
+            out[kind] = {
+                submitted: events.filter((e) => e.verb === "submitted"),
+                other: events.filter((e) => e.verb !== "submitted"),
+                score: last?.score,
+                again,
+            };
+        }
+        // After the state is loaded again, the same responses are submitted
+        // once more: checked against the cells core's own first submission.
+        const first = out.cells.submitted.at(-1);
+        const again = first
+            ? [
+                  {
+                      ...first,
+                      result: {
+                          ...first.result,
+                          numSubmissions: first.result.numSubmissions + 1,
+                          numAttemptsLeft:
+                              first.result.numAttemptsLeft === null
+                                  ? null
+                                  : first.result.numAttemptsLeft - 1,
+                      },
+                  },
+              ]
+            : [];
+        expect(out.cells.again).toEqual(again);
+        // What is sent while a student works (`out.other`) isn't compared
+        // yet.
+        if (name in DIFFERS) {
+            expect(out.cells.submitted).not.toEqual(out.javascript.submitted);
+        } else {
+            expect(out.cells.submitted).toEqual(out.javascript.submitted);
+            expect(out.cells.score).toEqual(out.javascript.score);
+        }
+    });
+});

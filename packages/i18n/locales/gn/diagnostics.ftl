@@ -457,6 +457,10 @@ reference-no-referent = Ndojejuhúi mba'eve ko jehechauka peguarã: `{ $referenc
 
 reference-multiple-referents = Ojejuhu heta ko jehechauka peguarã: `{ $reference }`
 
+reference-names-nothing = Ndojejuhúi mba'eve ko jehechauka peguarã: `{ $reference }`
+
+reference-names-several = Ojejuhu heta ko jehechauka peguarã: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ha'ãnga naiporãi teroja { $attribute } `<{ $componentType }>` peguarã.

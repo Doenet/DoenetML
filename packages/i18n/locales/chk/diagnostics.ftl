@@ -532,6 +532,10 @@ reference-no-referent = Esap wor mettóch mi kúna fán ei reference: `{ $refere
 
 reference-multiple-referents = Chómmóng mettóch ra kúna fán ei reference: `{ $reference }`
 
+reference-names-nothing = Esap wor mettóch mi kúna fán ei reference: `{ $reference }`
+
+reference-names-several = Chómmóng mettóch ra kúna fán ei reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Napanapen ewe attribute { $attribute } án `<{ $componentType }>` mi mwáál.
