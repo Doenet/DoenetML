@@ -2018,17 +2018,6 @@ steps:
     - { do: click, name: addComma, expect: { shows: "3", references: [{ ref: $l.numItems, value: 1 }] } }
     - { do: click, name: addSpace, expect: { shows: "3, 4", references: [{ ref: $l.numItems, value: 2 }] } }
     - { do: reload, expect: { shows: "3, 4", references: [{ ref: $l.numItems, value: 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#4105"
-        reason: "$l, 3 is read as one math for the list's first entries: NaN, 3"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 1 (click): $l.numItems is"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): $l.numItems is"
-            - "after step 3 (reload): shows"
-            - "after step 3 (reload): $l.numItems is"
 ```
 
 ```yaml case
@@ -2097,13 +2086,13 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
     cells:
-        ref: "#4112, #4106"
-        reason: "an arity error at load that doesn't quote $refs, and the list of references can never take a change: a warning at swap, and nothing is written"
+        ref: "#4112"
+        reason: "no error at load: refsMore is a button whose click is refused with an info"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"refsMore\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
+            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
 ```
 
 ```yaml case
@@ -2488,18 +2477,6 @@ steps:
     - { do: click, name: addSpace, expect: { shows: "1, 3, 3, 4, 4" } }
     - { do: click, name: one, expect: { shows: "1" } }
     - { do: reload, expect: { shows: "1", references: [{ ref: $l.numItems, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#4105"
-        reason: "$l, 3 is read as one math for the list's first entries: NaN, 3"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 5 (click): shows"
-            - "after step 6 (click): shows"
-            - "after step 6 (click): $l.numItems is"
-            - "after step 7 (reload): shows"
-            - "after step 7 (reload): $l.numItems is"
-            - "after step 8 (click): shows"
 ```
 
 ```yaml case
