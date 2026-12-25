@@ -2830,6 +2830,20 @@ impl<'a> PlanCtx<'_, 'a> {
             && !rd.names_a_collect(ar, self.t, p)
     }
 
+    /// Whether reference `p`, given to a function, is a list: each of its
+    /// items an input (LISTS-1.7).
+    pub(crate) fn is_a_list_given(&mut self, p: RefId) -> bool {
+        // A name in the cases of a conditional with no else is one blank
+        // while it shows none (CHOICES-1.5).
+        let whole = self.p.rd.whole_cases_list(&self.p.ar.refs[p.index()]);
+        if whole.is_none() && self.may_show_none(p).is_some() {
+            return false;
+        }
+        let (rd, ar) = (&self.p.rd, &self.p.ar);
+        rd.names_a_list_value(ar, self.t, p)
+            || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List)
+    }
+
     /// The items of the list of `<m>`s reference `p` names whole, each a
     /// math (REFERENCES-2.2); None for anything else.
     pub(crate) fn maths_shown_by_items(&mut self, p: RefId) -> Option<Vec<RefId>> {
