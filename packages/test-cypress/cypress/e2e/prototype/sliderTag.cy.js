@@ -61,6 +61,36 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s_input").should("have.value", "2");
     });
 
+    it("a slider of numbers moves between them with the keys (CORE-REQUESTS row 26)", () => {
+        // Its range input runs over the numbers themselves, where the
+        // browser's own arrow keys don't step; DoenetViewer's moves to the
+        // next or previous number.
+        loadPrototype(`
+  <slider name="s">
+    <number>1</number>
+    <number>2</number>
+    <number>5</number>
+  </slider>
+  <p>Value: <number name="sv">$s</number></p>
+  `);
+
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowRight" });
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowUp" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowRight" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "Home" });
+        cy.get("#sv").should("have.text", "1");
+        cy.get("#s_input").trigger("keydown", { key: "End" });
+        cy.get("#sv").should("have.text", "5");
+        cy.get("#s_input").trigger("keydown", { key: "ArrowLeft" });
+        cy.get("#sv").should("have.text", "2");
+        cy.get("#s_input").should("have.value", "2");
+    });
+
     it("no arguments, default to number slider from 0 to 10", () => {
         loadPrototype(`
   <slider name="s" />
