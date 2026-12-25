@@ -2128,7 +2128,7 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
 **Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
-`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`),
+`extend`), #4493 (the JavaScript core uses it for a `NaN`),
 #3210 (it shows `NaN` for a number computed from a blank), #3509 (it gives no warning at a math that
 doesn't parse).
 
@@ -2297,12 +2297,6 @@ expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" }
 steps:
     - { do: typeMath, name: bm, value: "5", expect: { shows: "[5] 5 5 5 [5] false|false|false|false|false|false" } }
     - { do: typeMath, name: mi, value: "", expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a math showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2317,13 +2311,6 @@ steps:
     - { do: reload, expect: { shows: "hi|none|hi|false|false [hi]" } }
     - { do: typeText, name: ti, value: "", expect: { shows: "none|none|none|false|true [none]" } }
     - { do: reload, expect: { shows: "none|none|none|false|true [none]" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a text showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case
