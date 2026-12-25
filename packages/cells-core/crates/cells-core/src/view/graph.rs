@@ -880,6 +880,8 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| match r.shown_value(cell) {
+                // One missing among others is the blank (VALUES-2.3).
+                _ if r.missing_cell(cell) => BLANK.to_string(),
                 v if crate::program::symbolic_handle(v).is_some() => {
                     r.number_shown_latex(v, &crate::sym::Display::default())
                 }

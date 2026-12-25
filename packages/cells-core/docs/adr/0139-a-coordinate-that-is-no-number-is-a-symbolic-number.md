@@ -188,3 +188,14 @@ and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
    numbers cost nothing. Past the bound the operator gives the number,
    the same value.
 5. **Not yet**: an entry of a tuple (`($q, 1)`) is still its number (#3163).
+
+## Amendment (2026-12-25): a math that holds a blank (#4478)
+
+A coordinate computed from an empty input, `(1, $mi + 2)`, is the math
+`＿ + 2`: a math holds a blank as a part (VALUES-2.3). Its symbolic number
+has a bit more set, so what computes with it (`is_blank_number`) gives a
+blank, where a symbol gives the plain NaN: `<number>$P.y</number>` is `＿`.
+A coordinate that is the blank alone stays the missing value. The two
+points of a tail and a displacement (`VecOp::Pair`) are blank coordinate by
+coordinate, and a text or a list written with a symbolic coordinate holds
+its math.
