@@ -405,12 +405,14 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() {
                 continue;
             }
-            // A capped list by an index into a repeat or a collect.
-            if plan
-                .steps
-                .iter()
-                .any(|s| matches!(s, Step::Iter(_) | Step::Item(Collection::Gathered, _)))
-            {
+            // A capped list by an index into a repeat, a collect or the
+            // picks of a select.
+            if plan.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Iter(_) | Step::Item(Collection::Gathered | Collection::Picks, _)
+                )
+            }) {
                 capped |= matches!(self.rd().ref_target_type(&self.ar, t, p),
                     Ok(Some(ty)) if ty.live_len().is_some());
                 continue;
@@ -1194,6 +1196,17 @@ impl Outlining<'_> {
                 } else {
                     x
                 };
+                // A sequence of a live length named whole: its items are
+                // what it makes (its numbers), not the sequence.
+                if matches!(
+                    x.structure_kind(),
+                    Some(crate::components::StructureKind::Repeat { .. })
+                ) {
+                    let at = rd.static_target(&self.ar, t, p);
+                    let made = at.and_then(|(rt, x)| self.made_type(rt, x));
+                    items.extend(made.map(|x| entry(x).unwrap_or(x)));
+                    continue;
+                }
                 items.push(entry(x).unwrap_or(x));
             }
         }

@@ -354,7 +354,7 @@ pub enum Error {
         /// The reference, as written.
         referent: String,
         /// Its type, in an author's words ("a `<number>`").
-        have: String,
+        have: Box<str>,
         /// Whether that is a list, where the prop takes one value.
         list: bool,
         /// Whether the prop takes a text.
@@ -364,7 +364,7 @@ pub enum Error {
         /// The tag of the component whose prop that is.
         tag: &'static str,
         /// The prop's type, in an author's words.
-        want: String,
+        want: Box<str>,
     },
     /// A reference supplies a prop with a different number of cells than the prop
     /// takes.
@@ -1003,14 +1003,16 @@ pub enum Error {
     #[error("`{written}` can't be used: {reason}")]
     NameMissingInBranch {
         /// The reference, as written (`$cc.x[1].value`).
-        written: String,
+        written: Box<str>,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
         /// Which branch lacks it, and why that is an error, as the current
         /// core says it.
-        reason: String,
+        /// A `Box<str>`, as `written` is, to keep every `Error` short
+        /// (`an_error_is_no_longer_than_104_bytes`).
+        reason: Box<str>,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
         /// The values that fill the code's message, where they are known:
@@ -1036,13 +1038,15 @@ pub enum Error {
     #[error("`{written}` can't be used: {reason}")]
     NameTypeChangesWithBranch {
         /// The reference, as written (`$cc.x[1].value`).
-        written: String,
+        written: Box<str>,
         /// The choice, as labelled for authors.
         choice: String,
         /// The interface name.
         name: String,
         /// Which branches give it which types, and why that is an error.
-        reason: String,
+        /// A `Box<str>`, as `written` is, to keep every `Error` short
+        /// (`an_error_is_no_longer_than_104_bytes`).
+        reason: Box<str>,
         /// The reference, as written, the error is marked at.
         mark: crate::dast::NodeId,
         /// The values that fill the code's message, where they are known:
@@ -1294,4 +1298,21 @@ fn list_type_unknown(written: &str) -> String {
     format!(
         "`type=\"{written}\"` names no type of list: a `<list>`'s `type` is one of \"math\", \"number\", \"text\", \"boolean\" and \"content\", or the tag of an object, such as `point` or `atom`.{meant} It is ignored, and the list's type is decided from what it holds."
     )
+}
+
+#[cfg(test)]
+mod tests {
+    /// An `Error` is as long as its longest variant, and a load holds many
+    /// (about ten for each element of the perf gate's `refs` cases), so 8
+    /// bytes more in one variant is 80 more for each element at the load's
+    /// peak. A variant with more to say keeps it in a `Box` (or a
+    /// `Box<str>` for a text that is not changed once made).
+    #[test]
+    fn an_error_is_no_longer_than_104_bytes() {
+        assert!(
+            std::mem::size_of::<super::Error>() <= 104,
+            "Error is {} bytes",
+            std::mem::size_of::<super::Error>()
+        );
+    }
 }

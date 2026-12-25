@@ -1191,6 +1191,9 @@ fn derived_names() -> &'static [&'static str] {
             // And what an input shows as it is typed, which one bound to a
             // number makes math where a reference reads it.
             .chain(std::iter::once("immediateValue"))
+            // And a line's equation, held as written where a reference reads
+            // it, and so may write it (#4102).
+            .chain(std::iter::once("equation"))
             .collect();
         names.order();
         names.dedup();

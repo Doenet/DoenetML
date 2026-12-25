@@ -395,12 +395,22 @@ pub(crate) const COUPLED_SETTINGS: [(&str, &str); 2] = [
     ("displayDecimals", "displayDigits"),
 ];
 
+/// The props of an answer, and of what may hold answers, that a copy made
+/// whole has from where it sits rather than from its referent, unless its
+/// source writes them (INHERITANCE-1.5; `correctness_where_shown`).
+pub(crate) const PLACED_SETTINGS: [&str; 4] = [
+    "showCorrectness",
+    "colorCorrectness",
+    "colorCorrectnessWritten",
+    "submitLabel",
+];
+
 /// The display props of a copy made whole from its referent
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
 /// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
-/// (`fixed`) it writes or the container it sits in does (#4746), and what
-/// is computed from such a setting (its `text`). None
+/// (`fixed`) it writes or the container it sits in does (#4746), one of
+/// [`PLACED_SETTINGS`] its place gives, and what is computed from such a setting (its `text`). None
 /// written as a text or echoed, which the views read as written; none that
 /// reads a port of the element's own past the referent's, which such a
 /// copy does not have, nor a value a change sets.
@@ -425,6 +435,12 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         })
         .map(|(pi, _)| pi)
         .collect();
+    own.extend(PLACED_SETTINGS.iter().filter_map(|name| {
+        ty.prop_index(name).filter(|&pi| match plan.props.get(pi) {
+            Some(Source::Leaf(Leaf::GivenText(text))) => text.is_some(),
+            source => source.is_some_and(of_its_own),
+        })
+    }));
     // Of digits and decimals, the one it does not write is its own too, not
     // given: its source's would round it.
     for (one, other) in COUPLED_SETTINGS {

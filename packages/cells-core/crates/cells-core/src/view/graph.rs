@@ -1295,9 +1295,12 @@ fn graph_display(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     } else {
         r.text(c, "grid").into()
     };
+    // Its width's normal form, `425px`, as the size it is.
+    let width = r.text(c, "width");
+    let pixels: Option<f64> = width.strip_suffix("px").and_then(|w| w.parse().ok());
     out.insert(
         "width".into(),
-        json!({ "size": r.num(c, "width"), "isAbsolute": true }),
+        json!({ "size": pixels, "isAbsolute": true }),
     );
     out.insert("aspectRatio".into(), r.num(c, "aspectRatio").into());
     for name in ["horizontalAlign", "displayMode"] {

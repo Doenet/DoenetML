@@ -54,7 +54,7 @@ caseInsensitiveMatch on a math answer: cells 128 · essential 48 · constant 28 
 a when may compare a text input with text: cells 43 · essential 12 · constant 17 · instrs 13 · components 6
 with no type, an answer's type follows its input: cells 86 · essential 30 · constant 24 · instrs 30 · components 11
 a boolean answer compares a checkbox: cells 149 · essential 64 · constant 38 · instrs 45 · components 22
-a referenced weight reaches every form: cells 108 · essential 33 · constant 34 · instrs 39 · components 11
+a referenced weight reaches every form: cells 109 · essential 33 · constant 35 · instrs 39 · components 11
 a text answer's response is read as a text: cells 45 · essential 11 · constant 19 · instrs 14 · components 6
 a type that names no type is a warning, and the content decides (ANSWERS-1.3): cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 numAwardsCredited given by a reference, read at the submission: cells 68 · essential 20 · constant 20 · instrs 27 · components 9
@@ -118,8 +118,8 @@ its label is its label child's text, math in \( and \): cells 46 · essential 12
 its label is its name with labelIsName: cells 41 · essential 12 · constant 16 · instrs 12 · components 4
 the one input written in it takes its label: cells 43 · essential 12 · constant 17 · instrs 13 · components 6
 matchPartial on a when: cells 74 · essential 24 · constant 21 · instrs 27 · components 11
-a partly satisfied when: cells 48 · essential 12 · constant 21 · instrs 14 · components 9
-a when's conditionSatisfied is its value: cells 48 · essential 12 · constant 21 · instrs 14 · components 8
+a partly satisfied when: cells 49 · essential 12 · constant 21 · instrs 15 · components 9
+a when's conditionSatisfied is its value: cells 49 · essential 12 · constant 21 · instrs 15 · components 8
 nothing entered in the inputs of a repeat earns no credit: cells 167 · essential 72 · constant 30 · instrs 63 · components 34
 matchBlanks on an award is that award's: cells 96 · essential 22 · constant 27 · instrs 45 · components 17
 a boolean response compared with a condition (VALUES-1.3, #2992): cells 80 · essential 27 · constant 30 · instrs 21 · components 18

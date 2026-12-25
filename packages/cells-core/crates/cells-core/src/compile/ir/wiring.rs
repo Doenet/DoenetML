@@ -686,6 +686,29 @@ impl ElemWiring {
         // planned (`limits::MAX_PORTS`): no port past it is read.
         Port::saturating(self.props.len() - 1)
     }
+    /// The weight `source`, an answer's or a container's written one,
+    /// scores by: 1, as with none written, while a reference in it gives
+    /// no finite number, so no score is `NaN` (#4813).
+    pub(crate) fn held_weight(&mut self, source: Source) -> Source {
+        if source.literal().is_some() {
+            return source;
+        }
+        let raw = self.hidden(source);
+        Source::computed_k(OpSpec::FiniteTo, raw, 1.0)
+    }
+    /// The credit of an award or a choice, held from 0 to 1 as the current
+    /// core caps it, from port `at`, which holds `written`: 0 while a
+    /// reference in it gives no finite number. A request projects onto the
+    /// bounds (ADR 0077).
+    pub(crate) fn held_credit(&mut self, written: &Source, at: Port) -> Source {
+        let mut read = at;
+        if written.literal().is_none() {
+            read = self.hidden(Source::computed_k(OpSpec::FiniteTo, at, 0.0));
+        }
+        let lo = self.hidden(Source::constant(0.0));
+        let hi = self.hidden(Source::constant(1.0));
+        Source::vector(VecOp::Clamp, vec![read, lo, hi])
+    }
     /// Two hidden ports holding the `k`-th point of attribute `attr`, a
     /// literal coordinate a given leaf of it.
     pub(crate) fn hidden_point_of(&mut self, p: &GivenPoint, attr: Attr, k: usize) -> [Port; 2] {

@@ -43,7 +43,11 @@ import { stateReport } from "./bridge/stateReport";
 import { boundToNumber, numberTyped, parseTypedLatex } from "./bridge/actions";
 import { NONE } from "./bridge/table";
 import { vertexCells } from "./bridge/items";
-import { resolveRendererAction, withValueChanged } from "./bridge/actions";
+import {
+    ANCHOR_MOVES,
+    resolveRendererAction,
+    withValueChanged,
+} from "./bridge/actions";
 import { cellsWords } from "./bridge/words";
 import { widgetOf, widgetsOf, type WidgetWrite } from "./widgetWrites";
 import type {
@@ -866,6 +870,12 @@ export class CellsDocument implements DoenetDocument {
             ) {
                 return;
             }
+            // A value drawn at its anchor that its `draggable`, `fixed` or
+            // `fixLocation` holds: its drag moves nothing, wherever its
+            // anchor's coordinates are kept (INHERITANCE-1.1 to 1.3).
+            if (ANCHOR_MOVES.has(action.actionName) && !core.movable(c)) {
+                return;
+            }
             let changed: Uint32Array;
             switch (effect.kind) {
                 case "none":
@@ -1461,6 +1471,14 @@ export class CellsDocument implements DoenetDocument {
         if (guard === undefined) return undefined;
         const core = bridge.core;
         if (!core.is_writable_prop(c, guard)) return "notWritable";
+        // A value's drag by its anchor, which its `draggable` may forbid
+        // (INHERITANCE-1.3), as any property's (`_write`).
+        if (
+            guard === "anchorX" &&
+            core.is_drag_refused(c, "anchor", false, true)
+        ) {
+            return "notWritable";
+        }
         const cells = Array.from(core.prop_cells(c, guard) as Uint32Array);
         if (cells.some((k) => core.is_held(k))) {
             // As a write's (`_write`): a location by a fixLocation, any

@@ -14,7 +14,6 @@ use crate::components::define::*;
 use crate::components::values::curve::post_code;
 use crate::components::values::text::text_of_children;
 use crate::error::{Error, Result};
-use crate::program::text_ops::ReplaceOpts;
 use crate::program::{SymKind, substitute_post};
 
 /// The types a `<substitute>` takes, the first its default.
@@ -57,9 +56,9 @@ component! {
         simplify: Text,
         // How a text substitute matches: a math one replaces a symbol as
         // it is, so they change nothing here, as in the current core.
-        matchCase: Bool(false),
-        matchWholeWord: Bool(false),
-        preserveCase: Bool(false),
+        matchCase: Flag(false),
+        matchWholeWord: Flag(false),
+        preserveCase: Flag(false),
     }
     children: Value,
     planner: Plan(plan),
@@ -151,24 +150,20 @@ pub(crate) mod text {
             r#type: Choice(TYPES),
             r#match: Content,
             replacement: Content,
-            matchCase: Bool(false),
-            matchWholeWord: Bool(false),
-            preserveCase: Bool(false),
+            matchCase: Flag(false),
+            matchWholeWord: Flag(false),
+            preserveCase: Flag(false),
         }
         children: Value,
         planner: Plan(plan),
     }
 
     /// Its `value`: `SubstituteText` of its children's text, its match's
-    /// and its replacement's (absent when not written).
+    /// and its replacement's (absent when not written), and how it finds a
+    /// match, each setting a value or what a reference names.
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let mut wiring = ElemWiring::of(ctx.component_type());
-        let opts = ReplaceOpts {
-            match_case: attrs.matchCase,
-            whole_word: attrs.matchWholeWord,
-            preserve_case: attrs.preserveCase,
-        };
         let mut operand = |ctx: &mut PlanCtx<'_, '_>, children: Option<&ValueChildren>| {
             let wire = match children {
                 Some(children) => text_of_children(ctx, &mut wiring, children, None)?,
@@ -179,9 +174,11 @@ pub(crate) mod text {
         let original = operand(ctx, Some(&attrs.children))?;
         let matched = operand(ctx, attrs.r#match.as_ref())?;
         let replacement = operand(ctx, attrs.replacement.as_ref())?;
+        let [case, word, preserve] =
+            [attrs.matchCase, attrs.matchWholeWord, attrs.preserveCase].map(|s| wiring.hidden(s));
         let value = Wire::computed(
-            OpSpec::Sym(SymKind::SubstituteText { opts }),
-            vec![original, matched, replacement],
+            OpSpec::Sym(SymKind::SubstituteText),
+            vec![original, matched, replacement, case, word, preserve],
         );
         wiring.set_planned(Planned { value });
         Ok(wiring)

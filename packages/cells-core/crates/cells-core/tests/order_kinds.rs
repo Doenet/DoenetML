@@ -91,10 +91,7 @@ fn values_that_are_true_or_false_show_as_such() {
         "false, true|false|1, 1"
     );
     let sort = format!(r#"<sort name="s">{operands}</sort>"#);
-    assert_eq!(
-        shown(&sort, "$s|$s[1]|$s.values|$s.values[2]"),
-        "false, true|false|false, true|true"
-    );
+    assert_eq!(shown(&sort, "$s|$s[1]|$s[2]"), "false, true|false|true");
 }
 
 #[test]

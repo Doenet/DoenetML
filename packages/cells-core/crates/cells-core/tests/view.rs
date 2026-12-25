@@ -749,6 +749,15 @@ fn what_sits_in_no_list_takes_no_commas() {
     }
 }
 
+/// A `<label>` of a type drawn on a line of its own is drawn with it, not
+/// sent as an element among its children, which an export would print.
+#[test]
+fn a_sliders_label_is_not_among_its_children() {
+    let doc = load(r#"<p><slider name="s"><label>Slide</label></slider></p>"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&root), ["document", "p", "slider"]);
+}
+
 #[test]
 fn ids_stay_the_same_across_a_rebuild() {
     let mut doc = load(
@@ -6109,6 +6118,7 @@ fn a_property_holding_points_is_drawn_as_points() {
             <number name="n">2</number><math name="two">3,4</math>
             <curve name="c" through="(-2,6) (0,0) (1,1) (-6,3)"/>
             <group name="g">$f.minima</group><graph name="h">$f.maxima $m.vector</graph>
+            <graph><regularPolygon name="r" numSides="$n"/></graph>
             <section name="s">{content}</section>"#
         ))
         .unwrap();
@@ -6136,6 +6146,9 @@ fn a_property_holding_points_is_drawn_as_points() {
         ("<graph>$f.minima[2][1]</graph>", "math"),
         ("<graph>$f.maxima[5]</graph>", ""),
         ("<graph>$c.curvatureChangePoints</graph>", "point point"),
+        ("<graph>$r.vertices</graph>", "point point"),
+        ("<graph>$r.vertices[2]</graph>", "point"),
+        ("<graph><group>$r.vertices</group></graph>", "point point"),
         ("<graph>$m.vector</graph>", "vector"),
         // Two values are no vector.
         ("<graph>$two.vector</graph>", ""),
