@@ -422,14 +422,16 @@ impl Arenas {
 
     /// Notes that reference `new` is `from` read from elsewhere, in a copy
     /// of the math `from` is written in: it is read as `from` is, a list in
-    /// brackets as its items there (LISTS-2.9), a text as LaTeX.
+    /// brackets as its items there (LISTS-2.9), a text by its settings.
     pub(in crate::compile) fn read_as(&mut self, new: RefId, from: RefId) {
         if let Some(&bracket) = self.list_brackets.get(&from) {
             self.list_brackets.insert(new, bracket);
         }
+        if let Some(&read) = self.text_reads.get(&from) {
+            self.text_reads.insert(new, read);
+        }
         for noted in [
             &mut self.list_maths,
-            &mut self.latex_texts,
             &mut self.inlined_refs,
             &mut self.boolean_refs,
             &mut self.group_refs,
