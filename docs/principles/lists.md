@@ -10671,11 +10671,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3645, #4501"
-        reason: "the cumulativeSum's displayDigits is dropped, and a sum of a tally's counts is NaN"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
