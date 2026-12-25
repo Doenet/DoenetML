@@ -52,7 +52,7 @@ pub(crate) mod repeat_for_sequence {
         /// count        = min(max(floor(length or lengthFromTo), 0), maxNumber)
         /// ```
         ///
-        /// A NaN count means zero iterations.
+        /// Of a parameter that is no number, no iterations: a count of 0.
         tags: ["repeatForSequence"],
         flags: [rebuilt_on_copy, passes_disabled],
         structure: Repeat { count: count },
@@ -74,9 +74,8 @@ pub(crate) mod repeat_for_sequence {
             lengthLess1: computed(OpSpec::Sub, [length, (1.0)]) { unnamed },
             lengthFloor: computed(OpSpec::Floor, [length]) { unnamed },
             lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]) { unnamed },
-            count: computed(OpSpec::Min, [lengthNonNeg, maxNumber]),
-            // How many iterations it makes, as the current core names it.
-            numItems: computed(OpSpec::Copy, [count]),
+            lengthUpToMax: computed(OpSpec::Min, [lengthNonNeg, maxNumber]) { unnamed },
+            count: computed(OpSpec::NanTo, [lengthUpToMax, (0.0)]),
             // Hides it and what it holds: a literal or a reference a
             // tick may change, planned as a display setting is (ADR 0071).
             hide: display,
@@ -86,6 +85,10 @@ pub(crate) mod repeat_for_sequence {
             // Where each iteration holds several, the list of their
             // products: what a math reads of it (ADR 0136).
             products: aggregate(Products, Iterations) { unnamed, derived },
+        }
+        alternate_names {
+            // How many iterations it makes, as the current core names it.
+            numItems: count,
         }
         presentation { asList }
         // `type="number"`, or one the attribute does not allow, is numbers,

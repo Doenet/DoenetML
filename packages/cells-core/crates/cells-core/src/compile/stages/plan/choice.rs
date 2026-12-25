@@ -113,10 +113,8 @@ impl<'a> Planning<'a> {
                 })
             }
             // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
-            // ADR 0113).
-            Some(a) if self.is_attr_expression(a) && self.rd.choice(cid).reactive => {
-                Source::constant(0.0)
-            }
+            // ADR 0113), or a select's after it (`hide_condition`).
+            Some(a) if self.is_attr_expression(a) => Source::constant(0.0),
             Some(a) => {
                 self.rd
                     .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?

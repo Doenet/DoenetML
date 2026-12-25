@@ -274,8 +274,9 @@ impl SourceReader<'_> {
         join(&types?)
     }
 
-    /// Whether reference `p`, planned from template `t`, names a repeat or
-    /// a collect itself, whole: no prop, no entry. That is a list, not one
+    /// Whether reference `p`, planned from template `t`, names a repeat, a
+    /// collect or a list whose content decides its entries' type (a
+    /// `<sort>`) itself, whole: no prop, no entry. That is a list, not one
     /// value (ADR 0076 §5), which [`ref_type`](Self::ref_type) leaves
     /// [`Typed::Unknown`].
     pub(in crate::compile) fn ref_names_a_list(
@@ -296,10 +297,20 @@ impl SourceReader<'_> {
             t = pt;
         }
         match plan.steps.last() {
-            Some(Step::Elem(e)) if plan.steps.len() == 1 => matches!(
-                self.outlined(t).elems[e.index()].body,
-                Body::Repeat { .. } | Body::Collect { .. }
-            ),
+            Some(Step::Elem(e)) if plan.steps.len() == 1 => {
+                let el = &self.outlined(t).elems[e.index()];
+                matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+                    // A list whose entries' type its content decides (a
+                    // `<sort>`), not a selection that may draw one.
+                    || el.component_type.lists_entries()
+                        && crate::components::structure::one_draw_count_attr(el.component_type)
+                            .is_none()
+                        && el
+                            .component_type
+                            .default_sel()
+                            .and_then(|sel| el.component_type.sel_type(sel))
+                            == Some(PropType::ByElement)
+            }
             _ => false,
         }
     }
@@ -416,7 +427,12 @@ impl SourceReader<'_> {
                         return Typed::Unknown;
                     };
                     cur = None;
-                    ty = self.branches_type(&self.choice(*cid).branches);
+                    let branches = &self.choice(*cid).branches;
+                    ty = self.branches_type(branches);
+                    // What follows is in the option, the only one.
+                    if let [only] = branches[..] {
+                        t = only;
+                    }
                 }
                 Step::Item(..) => return Typed::Unknown,
                 // The pick as one option's: that option's template.

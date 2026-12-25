@@ -4305,6 +4305,7 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .host
             .live_needs
+            .items
             .get(&self.node())
             .map_or(MAX_LIVE_ITEMS, |&n| {
                 usize::try_from(n)
