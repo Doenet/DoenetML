@@ -1859,7 +1859,7 @@ expectedFailures:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'
             - 'after the load: unexpected warning doenet-w0222 at "<constrainToAngles>$a</constrainToAngles>"'
     cells:
-        ref: "#2962, #4612"
+        ref: "#2962, #4612, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info while no angle is a number: the core gives diagnostics at load only, not as values change; no warning for an angle written as a symbol"
         fails:
             - 'after the load: no info at "<constrainToAngles>$a</constrainToAngles>"'

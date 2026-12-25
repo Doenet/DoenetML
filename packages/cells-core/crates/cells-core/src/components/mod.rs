@@ -1803,6 +1803,11 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
+    pub(crate) fn reads_no_text(self) -> bool {
+        self.def().flags.reads_no_text
+    }
+
     /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
     /// what a reader works, or a container, which passes it to what is
     /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A
@@ -3005,9 +3010,15 @@ mod tests {
         // attributes cover, an info where an input decides it (#4608).
         // `coords_of_items`: a list in `xs` is its items; `around_nothing`: an
         // operator on one value shows the blank an empty list is (#4315).
+        // `is_nothing`: the blank of an item in error is of no type among a
+        // sort's items (LISTS-2.8, #4575).
+        // `repeats_with_text`: iterations a sort would read the first
+        // component of alone are refused.
+        // `names_ordered_value`: a value of a sort of what the load can't
+        // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 224;
+        const PLAN_CTX_METHODS: usize = 227;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
