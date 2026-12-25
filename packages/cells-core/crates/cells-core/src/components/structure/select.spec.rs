@@ -44,7 +44,7 @@ spec! {
     case "more picks than options is refused" {
         doenet r#"<number name="n">3</number>
                   <select numToSelect="$n"><option><number>1</number></option><option><number>2</number></option></select>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-e0035"]
     }
 
     case "options all of weight 0 are refused" {

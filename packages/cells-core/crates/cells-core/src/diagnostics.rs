@@ -459,6 +459,13 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::UnsupportedFor { reason, .. } | Error::BannedFor { reason, .. } => {
+                Vec::from([("reason", reason.to_string())])
+            }
+            Error::TooFewOptions { wanted, options } => Vec::from([
+                ("numToSelect", wanted.to_string()),
+                ("numOptions", options.to_string()),
+            ]),
             Error::IteratesCannot { args, .. } => args.to_vec(),
             Error::IteratesSizes { inputs, outputs } => Vec::from([
                 ("inputs", inputs.to_string()),
@@ -946,9 +953,11 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             NeedLiveLists { otherwise, .. } => otherwise.code(),
-            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
-                "cells-unsupported"
-            }
+            Unsupported(_)
+            | UnsupportedFor { .. }
+            | NoGridYet(_)
+            | BranchListsDiffer { .. }
+            | MoreItems(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -976,7 +985,7 @@ impl Error {
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
-            Banned(_) => "cells-banned",
+            Banned(_) | BannedFor { .. } => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
             // CHOICES-1.5: the name changes its type with the branch shown,
             // or a branch lacks it.
@@ -1000,6 +1009,7 @@ impl Error {
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             CopyWithStateRedraws { .. } => "doenet-e0068",
+            TooFewOptions { .. } => "doenet-e0035",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",
             Unchecked(_) => "cells-unchecked",

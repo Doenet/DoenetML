@@ -6819,3 +6819,13 @@ fn an_inputs_boxes_have_its_least_width() {
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(boxes(&root)[0].as_f64(), Some(50.0));
 }
+
+/// A box shows a part left blank empty, for the reader to fill.
+#[test]
+fn a_box_leaves_a_blank_empty() {
+    let doc = load(r#"<mathInput name="a" prefill="()/x"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(&root.elements[&element_id(&root, &v, &doc, "a")]);
+    assert_eq!(a["rawRendererValue"], r"\frac{}{x}");
+    assert_eq!(a["latex"], r"\frac{}{x}");
+}

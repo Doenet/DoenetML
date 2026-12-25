@@ -89,9 +89,10 @@ impl Outlining<'_> {
         let made = self.choice_made.take();
         let extends = d.extend_attr_count(el) > 0 && made.is_none();
         if d.attr(el, "copySource").is_some() {
-            return Err(Error::Banned(format!(
-                "extend on a <{tag}>: reference its interface names instead"
-            )));
+            return Err(Error::BannedFor {
+                reason: "names",
+                message: format!("extend on a <{tag}>: reference its interface names instead"),
+            });
         }
         // An extend or a copy of a reactive choice is its referent's
         // DoenetML outlined again, once names resolve (#3767); so is one
@@ -257,13 +258,16 @@ impl Outlining<'_> {
             self.warn_no_option(n);
         }
         if branches.is_empty() {
-            return Err(Error::Unsupported(if reactive {
-                format!("<{tag}> with no branches")
+            return Err(if reactive {
+                Error::Unsupported(format!("<{tag}> with no branches"))
             } else {
                 // Its error alone is reported: what reads it is missing
                 // (#3903).
-                format!("<{tag}> with no options: it has nothing to pick")
-            }));
+                Error::UnsupportedFor {
+                    reason: "noOptions",
+                    message: format!("<{tag}> with no options: it has nothing to pick"),
+                }
+            });
         }
         // A case is no element of its own, so what its condition evaluates
         // (`$$f(1) = 2`) is the choice's.
@@ -1189,10 +1193,9 @@ impl Outlining<'_> {
             return;
         }
         let tag = self.outlined(t).elems[e.index()].component_type.tag();
-        let refused = || {
-            Error::Banned(format!(
-                "extend on a <{tag}>: reference its interface names instead"
-            ))
+        let refused = || Error::BannedFor {
+            reason: "names",
+            message: format!("extend on a <{tag}>: reference its interface names instead"),
         };
         let r = (|| -> Result<()> {
             let p = match given {

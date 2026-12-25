@@ -434,10 +434,10 @@ impl<'c> Stamp<'c> {
         let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
         let Some(first) = first.filter(|_| alike) else {
-            self.fail(Error::Unsupported(format!(
+            self.fail(Error::UnsupportedFor { reason: "wholePick", message: format!(
                 "'${}' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
                 self.display()
-            )));
+            ) });
             return At::Missing;
         };
         let members: Vec<Comp> = members.into_iter().flatten().collect();
@@ -465,10 +465,10 @@ impl<'c> Stamp<'c> {
                 None
             }
             At::Chosen { .. } => {
-                self.fail(Error::Unsupported(format!(
+                self.fail(Error::UnsupportedFor { reason: "changingIndex", message: format!(
                     "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
                     self.display()
-                )));
+                ) });
                 None
             }
         }

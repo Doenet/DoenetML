@@ -1436,10 +1436,13 @@ impl<'a> Planning<'a> {
                 if component_type.def().flags.not_extendable
                     && !matches!(self.rd.own_row(t, e).body, Body::Choice(_)) =>
             {
-                Err(Error::Banned(format!(
-                    "extend on a <{}>: reference its interface names instead",
-                    component_type.tag()
-                )))
+                Err(Error::BannedFor {
+                    reason: "names",
+                    message: format!(
+                        "extend on a <{}>: reference its interface names instead",
+                        component_type.tag()
+                    ),
+                })
             }
             // One only its owner reads, built where it is named in its
             // owner (`named_in_owner`): its planner reads its attributes
