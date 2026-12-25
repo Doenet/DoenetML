@@ -1,28 +1,27 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
-Measured 2026-12-25 against [exit-criteria.md](exit-criteria.md), at 10:30 to 11:00 UTC on
-`05ad4781c` unless a line names another commit; events, size, memory and counts again at 15:00 on
-`7ddce8b18`. All runs are local, on cloud containers: CI has
+Measured 2026-12-25 against [exit-criteria.md](exit-criteria.md), at 16:30 to 17:10 UTC on `f1b4322fe`
+(checkpoint C) unless a line names another commit. All runs are local, on cloud containers: CI has
 finished no run of the branch since 12-22. The integrator (stream 14) replaces this file at each
 six-hourly re-check. Streams S and W measured what is marked with their letter. Reds on the tip are
 in [known-tip-reds.md](known-tip-reds.md).
 
 | Criterion                           | Status | In one line                                                                                              |
 | ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
-| 1. The specification holds          | fail   | 5,475 cases; 709 carry a `cells` marker: 576 to do, 133 accepted divergences                             |
-| 2. Nothing silently missing         | gap    | 159 schema gaps; 59 docs examples known to fail                                                          |
+| 1. The specification holds          | fail   | 5,476 cases; 605 carry a `cells` marker: 461 to do, 144 accepted divergences                             |
+| 2. Nothing silently missing         | gap    | 159 schema gaps; 42 docs examples known to fail                                                          |
 | 3. Every consumer on the core API | gap | #2930 open; 10 of 245 parity rows open (S) |
-| 4. Students' work is safe           | fail   | 43 marked cases fail at or after a reload                         |
+| 4. Students' work is safe           | fail   | 33 marked cases fail at a reload |
 | 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
 | 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
-| The wasm's size | fail | 8,996.3 kB raw, under its ceiling; 2,570.6 kB brotli, 0.3% over; `9af0337da` takes about 47 kB off |
+| The wasm's size | pass | 8,835.9 kB raw (96.3% of the ceiling), 2,544.6 kB brotli (99.3%) |
 | Long-session memory | pass | 113 of 138 pages; no core leaves a byte behind |
-| Exact counts of the core's work | fail | `load_allocs` on refs grows for each element; see known-tip-reds.md |
+| Exact counts of the core's work | gap | On `985e5adfe` nothing grew for each element but 21 bytes a point (accepted); stream 6 records them |
 
 ## 1. The specification holds: fail
 
-- **Cases:** no unmarked failure among the 5,475. The JavaScript core has 1,237 markers.
-- **Markers:** 709, from 788 at 05:45 on the same day and 1,404 on 12-23.
+- **Cases:** no unmarked failure among the 5,476. The JavaScript core has 1,232 markers.
+- **Markers:** 605, from 709 at 10:30 and 788 at 05:45 on the same day and 1,404 on 12-23.
 - **Tag coverage:** 142 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
   [removed-in-0.8.md](removed-in-0.8.md). [tags-without-a-page.md](tags-without-a-page.md) lists
   them with what each needs.
@@ -31,7 +30,11 @@ in [known-tip-reds.md](known-tip-reds.md).
 ## 2. Nothing an author can write is silently missing: gap
 
 - **Properties and attributes:** `schema-gaps.txt` has 159 entries.
-- **Docs examples:** 59 known failures. Three more fail and are with their owners.
+- **Docs examples:** 42 known failures, and no other fails (4,966 checks).
+- **Compared with JavaScript** (stream 19, on `7389e0779`, 5,538 documents): 4,091 the same, 130 refused
+  loudly, and 134 different in silence, from 72 examples. The 134 are an upper bound: some are the cells
+  core following the specification, and about a dozen aren't judged. The rest differ by random draws,
+  the harness or diagnostics, sorted by a script.
 
 ## 3. Every consumer on the core API: gap
 
@@ -42,7 +45,7 @@ in [known-tip-reds.md](known-tip-reds.md).
 - **Parity rows** (S): of 245, 216 are fixed on the core side and 121 of those checked gone; 19 are
   closed otherwise; 10 are open, each with an owner.
 - **Parity lock** (on `39389c647`): 62 documents, no difference without a record.
-- **PreTeXt export:** 1,838 examples; 3 are worse than recorded, 14 records were removed.
+- **PreTeXt export:** 1,838 examples, none worse than recorded.
 - **Pruned loads:** the viewer loads pruned, the spec runner doesn't. On `39389c647` 9 documents
   differ, 2 of them really, and `a53fa3e1b` fixed those.
 - **Other consumers:** headless grading, the language server and PreTeXt export have an API test (S). W
@@ -51,10 +54,9 @@ in [known-tip-reds.md](known-tip-reds.md).
 
 ## 4. Students' work is safe: fail
 
-- **What a host receives** (on `7ddce8b18`, 29 documents, compared with the JavaScript core's): every
-  `submitted` event is the same. What is sent while the reader works still differs in 20.
-- **Reloads:** 43 marked cases fail at or after a reload, 2 of them by decision. All but 1 also fail
-  before it. Five of the six cases named here on 12-23 pass now (S).
+- **What a host receives** (29 documents, compared with the JavaScript core's): every `submitted` event
+  is the same. Matching and card sort, 4 documents, sent no `interacted`; `648583959` adds it.
+- **Reloads:** 33 marked cases fail at a reload; all of them also fail before it. Five of the six cases named here on 12-23 pass now (S).
 - **Clean slate:** decided (2026-12-16). Nothing to check.
 
 ## 5. No known crash from author input: fail
