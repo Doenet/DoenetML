@@ -258,6 +258,17 @@ impl Document {
             if kind == "untold" {
                 return Vec::new();
             }
+            // One of a live count: its entries, none past its end.
+            if kind == "live" {
+                let listed = self.recorded_entries(of, true).unwrap_or_default();
+                let (items, texts): (Vec<Value>, Vec<String>) = listed.into_iter().unzip();
+                return vec![SubmittedResponse {
+                    response: Value::Array(items),
+                    text: texts.join(", "),
+                    component_type: name.into(),
+                    source: None,
+                }];
+            }
             component_type = kind.into();
             // The entries of a property, a response each.
             if kind == "each" {
@@ -276,7 +287,7 @@ impl Document {
                     .collect();
             }
             source = (!name.is_empty()).then(|| name.into());
-            let listed = self.recorded_entries(of);
+            let listed = self.recorded_entries(of, false);
             match kind {
                 _ if listed.is_some() => {
                     let (items, texts): (Vec<Value>, Vec<String>) =
@@ -363,8 +374,9 @@ impl Document {
     }
 
     /// The entries response `c` submitted of a list of texts or booleans it
-    /// holds one cell each of; none for any other response.
-    fn recorded_entries(&self, c: CompIdx) -> Option<Vec<(Value, String)>> {
+    /// holds one cell each of; none for any other response. Where it is
+    /// `live`, those after the last that holds a value are past its end.
+    fn recorded_entries(&self, c: CompIdx, live: bool) -> Option<Vec<(Value, String)>> {
         let (_, submitted) = self.list_response(c)?;
         let ty = self.component_type(c);
         let flags = ty.shape().sequence_position("submittedFlags")?;
@@ -373,8 +385,23 @@ impl Document {
             .sequence_slots(cells.len(), flags)
             .map(|pi| cells[pi])
             .collect();
+        let held = |&(k, cell): &(usize, &CellIdx)| {
+            !self.cells[cell.index()].is_nan()
+                || flags
+                    .get(k)
+                    .is_some_and(|c| !self.cells[c.index()].is_nan())
+        };
+        let count = match live {
+            true => submitted
+                .iter()
+                .enumerate()
+                .filter(held)
+                .last()
+                .map_or(0, |(k, _)| k + 1),
+            false => submitted.len(),
+        };
         Some(
-            submitted
+            submitted[..count]
                 .iter()
                 .enumerate()
                 .map(|(k, &cell)| {

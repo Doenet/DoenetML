@@ -4155,7 +4155,7 @@ impl<'a> Planning<'a> {
     /// the same, and the copy's value.
     fn plan_value_response(&mut self, t: TemplateId, r: ElemId, p: RefId) -> Result<()> {
         if let Some(items) = self.rd.entry_response(t, r) {
-            self.plan_entry_response(t, r, items);
+            self.plan_entry_response(t, r, items, None);
             return Ok(());
         }
         // A list of texts or booleans is held entry by entry, where the
@@ -4165,7 +4165,20 @@ impl<'a> Planning<'a> {
                 && n < crate::limits::MAX_VEC_IN
             {
                 let items: Vec<RefId> = (1..=n).map(|k| self.entry_ref(t, p, k)).collect();
-                self.plan_entry_response(t, r, &items);
+                self.plan_entry_response(t, r, &items, None);
+                return Ok(());
+            }
+            // One whose count only the run knows: the first entries of it,
+            // each past its end missing, and none of those recorded.
+            let record = self.parsed.record(t, r)?;
+            let mut ctx = super::ctx::PlanCtx::new(self, t, r, record, Vec::new(), None);
+            let cap = ctx.live_cap().min(crate::limits::MAX_VEC_IN - 1);
+            let live = ctx.capped_items(p, cap).or_else(|| {
+                let (count, items, _) = ctx.collect_value_items(p, cap)?;
+                Some((super::lists::LiveCount::of(count), items))
+            });
+            if let Some((count, items)) = live.filter(|(_, items)| !items.is_empty()) {
+                self.plan_entry_response(t, r, &items, Some((count, cap)));
                 return Ok(());
             }
             let untold = self.ar.intern_literal(self.rd.dast, "untold");
@@ -4296,9 +4309,24 @@ impl<'a> Planning<'a> {
     /// missing text until a submit), one cell each, and its `response` and
     /// `submitted` the entries joined by commas, as the texts of several
     /// choices are.
-    fn plan_entry_response(&mut self, t: TemplateId, r: ElemId, items: &[RefId]) {
+    /// `live` is, of one whose count only the run knows, that count and the
+    /// most entries read here.
+    fn plan_entry_response(
+        &mut self,
+        t: TemplateId,
+        r: ElemId,
+        items: &[RefId],
+        live: Option<(super::lists::LiveCount, usize)>,
+    ) {
         let n = items.len();
         let mut w = ElemWiring::with_list(Role::Response.ty(), n);
+        let of_live_count = live.is_some();
+        if let Some((count, cap)) = live {
+            let count = count.port(&mut w);
+            if n == cap {
+                w.caps(count, n, crate::limits::MAX_VEC_IN - 1);
+            }
+        }
         // A list of booleans keeps its entries as booleans, in its flags;
         // of texts, as texts. The other pair is blank.
         let booleans = items
@@ -4333,12 +4361,31 @@ impl<'a> Planning<'a> {
         }
         let live = w.sequence_ports(own.0);
         let submitted = w.sequence_ports(own.1);
+        let past = of_live_count.then(|| self.ar.intern_literal(self.rd.dast, ""));
         // The entries joined by commas, a boolean's as `true` or `false`.
         let joined = |w: &mut ElemWiring, ports: Vec<Port>| -> Source {
             if booleans {
                 let texts: Vec<Port> = ports
                     .into_iter()
-                    .map(|p| w.hidden(crate::components::values::join(vec![p], true)))
+                    .map(|p| {
+                        let text = w.hidden(crate::components::values::join(vec![p], true));
+                        let Some(empty) = past else {
+                            return text;
+                        };
+                        // Past the end the empty text, which the join leaves
+                        // out.
+                        let zero = w.hidden(Source::constant(0.0));
+                        let two = w.hidden(Source::constant(2.0));
+                        let one = w.hidden(Source::constant(1.0));
+                        let none = w.hidden(Source::computed(OpSpec::Mul, vec![p, zero]));
+                        let held = w.hidden(Source::computed(OpSpec::Add, vec![none, one]));
+                        let pick = w.hidden(Source::computed(OpSpec::NanTo, vec![held, two]));
+                        let empty = w.hidden(Source::constant(empty.to_value()));
+                        w.hidden(Source::vector(
+                            crate::program::VecOp::Choose { n: 2 },
+                            vec![pick, text, empty],
+                        ))
+                    })
                     .collect();
                 Source::computed(
                     OpSpec::Sym(SymKind::JoinWith {
@@ -4361,7 +4408,12 @@ impl<'a> Planning<'a> {
         };
         let response_joined = joined(&mut w, live);
         let submitted_joined = joined(&mut w, submitted);
-        let told = if booleans { "booleanList" } else { "textList" };
+        let told = match (of_live_count, booleans) {
+            (false, false) => "textList",
+            (false, true) => "booleanList",
+            (true, false) => "live textList",
+            (true, true) => "live booleanList",
+        };
         let told = self.ar.intern_literal(self.rd.dast, told);
         let at = response::Props::PORTS;
         w.set_public_sources(response::Props {

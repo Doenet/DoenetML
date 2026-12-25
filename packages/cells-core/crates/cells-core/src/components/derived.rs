@@ -2095,17 +2095,18 @@ pub(crate) fn echo_named(ty: ComponentType, name: &str) -> Option<Echo> {
 impl ComponentType {
     /// The derived prop `name` of this type, as a selection.
     pub fn derived_sel(self, name: &str) -> Option<PropSel> {
-        let (op, d) = DERIVED
-            .iter()
-            .enumerate()
-            .filter(|(_, d)| !d.echo.is_some_and(|echo| echo.drawn))
-            .find(|(_, d)| d.of.contains(&self) && d.name == name)
-            .or_else(|| {
-                DERIVED
-                    .iter()
-                    .enumerate()
-                    .find(|(_, d)| d.of.is_empty() && d.name == name)
-            })?;
+        // The name first: few entries have it, and every name a document
+        // reads that is no prop of its own goes through the whole table.
+        let mut named = DERIVED.iter().enumerate().filter(|(_, d)| d.name == name);
+        let mut of_any = None;
+        let (op, d) = named
+            .find(|&(op, d)| {
+                if d.of.is_empty() {
+                    of_any = of_any.or(Some((op, d)));
+                }
+                d.of.contains(&self) && !d.echo.is_some_and(|echo| echo.drawn)
+            })
+            .or(of_any)?;
         let mut idx = [0u8; MAX_PARTS];
         for (slot, arg) in idx.iter_mut().zip(d.args) {
             *slot = self.prop_index(arg)? as u8;
@@ -2263,6 +2264,28 @@ mod anchored_tests {
 
     /// [`ANCHORED`] is each type a graph draws at its anchor that has no
     /// `draggable` of its own.
+    /// A name is this type's own derived prop, drawn echoes aside, before
+    /// one every type has: in each type, for each name of the table.
+    #[test]
+    fn a_name_is_the_types_own_before_every_types() {
+        for &t in ComponentType::ALL {
+            for name in DERIVED.iter().map(|d| d.name).chain(["noSuchProp"]) {
+                let own = |d: &Derived| d.of.contains(&t) && !d.echo.is_some_and(|echo| echo.drawn);
+                let named = |of: &dyn Fn(&Derived) -> bool| {
+                    DERIVED.iter().position(|d| d.name == name && of(d))
+                };
+                let want = named(&own)
+                    .or_else(|| named(&|d| d.of.is_empty()))
+                    .filter(|&op| DERIVED[op].args.iter().all(|a| t.prop_index(a).is_some()));
+                let got = t.derived_sel(name).map(|sel| match sel {
+                    PropSel::Derived { op, .. } => op as usize,
+                    _ => panic!("{name} of {t:?} is no derived prop"),
+                });
+                assert_eq!(got, want, "{name} of {t:?}");
+            }
+        }
+    }
+
     #[test]
     fn anchored_is_each_anchored_type_with_no_drag_flag() {
         let want: Vec<_> = ComponentType::ALL

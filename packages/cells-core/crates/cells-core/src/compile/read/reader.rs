@@ -52,6 +52,16 @@ pub(in crate::compile) type WalkKey = (TemplateId, ElemId, NodeId);
 /// What a cached walk found: the plan id of its first use, or its error.
 pub(in crate::compile) type Walked = std::result::Result<RefId, Box<Error>>;
 
+/// Where a reference in a referent's content is written: its template,
+/// the scope it is read in, and the paths from the copy's template to it,
+/// outermost first ([`Arenas::written_at`]).
+#[derive(Debug, Clone)]
+pub(in crate::compile) struct WrittenAt {
+    pub(in crate::compile) t: TemplateId,
+    pub(in crate::compile) scope: ElemId,
+    pub(in crate::compile) paths: std::rc::Rc<[RefId]>,
+}
+
 /// What the stages append to, which only grows while the compile runs: the
 /// reference and expression arenas, the math text the symbolic engine reads,
 /// the strings the build needs beyond the DAST's, and the planners'
@@ -68,6 +78,10 @@ pub(in crate::compile) struct Arenas {
     /// ([`GatheredCount`]), for the
     /// check to compare with what it stamps.
     pub(in crate::compile) gathered_counts: Vec<crate::compile::ir::GatheredCount>,
+    /// While a copy is planned, the references its referents in other
+    /// templates write as content: each is planned where it is written,
+    /// then read through the paths that reach it.
+    pub(in crate::compile) written_at: HashMap<NodeId, WrittenAt>,
     /// The expression arena: cell leaves hold plan ids.
     pub(in crate::compile) arena: Arena<RefId>,
     /// What says whether an answer's own input has a name, read once, when

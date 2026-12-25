@@ -298,7 +298,12 @@ impl SourceReader<'_> {
         e: ElemId,
         el: NodeId,
     ) -> Result<ComponentType> {
-        let by_kind = if self.answer_is_text(t, e, el)? {
+        // The one input written in it says what its response is.
+        let mut inputs = (self.elem_children(t, e).into_iter())
+            .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response());
+        let own = inputs.next().filter(|_| inputs.next().is_none());
+        let own_text = matches!(own, Some(ResponseKind::Text(_)));
+        let by_kind = if self.answer_is_text(t, e, el)? || own_text {
             Role::TextValue
         } else if self.answer_is_boolean(t, e, el) {
             Role::BooleanValue

@@ -137,6 +137,38 @@ describe("cells headless core", () => {
         await core.terminate();
     });
 
+    it("takes the renderer actions of a matching, a card sort and a subset of the reals", async () => {
+        const core = await factory.create({
+            doenetML: `<matching name="mt" shuffleOrder="false"><match><premise>a</premise><response>1</response></match><match><premise>b</premise><response>2</response></match></matching>
+<cardSort name="cs" shuffleOrder="false"><card>x</card><card>y</card></cardSort>
+<subsetOfRealsInput name="s"/>`,
+        });
+        const read = async (name: string, props: string[]) =>
+            core.readProperties(await componentIdx(core, name), props);
+        const act = async (name: string, actionName: string, args = {}) =>
+            core.dispatchAction({
+                componentIdx: await componentIdx(core, name),
+                actionName,
+                args,
+            });
+        await act("mt", "setMatch", { premiseSlot: 1, responseSlot: 1 });
+        await act("mt", "setMatch", { premiseSlot: 2, responseSlot: 2 });
+        await act("mt", "submitAnswer");
+        await act("cs", "setMatchWith", { premiseSlot: 1, ontoPremiseSlot: 2 });
+        await act("s", "addPoint", { value: 3 });
+        expect(await read("mt", ["creditAchieved"])).toEqual({
+            creditAchieved: 1,
+        });
+        // The two cards in one pile.
+        expect(await read("cs", ["currentResponses"])).toEqual({
+            currentResponses: [1, 1],
+        });
+        expect(await read("s", ["subsetValue"])).toEqual({
+            subsetValue: "{3}",
+        });
+        await core.terminate();
+    });
+
     it("reads the properties of a list with a type, which are a <list>'s", async () => {
         const core = await factory.create({
             doenetML: `<list type="number" name="l">1 2 3</list><list type="point" name="pl">(1,2) (3,4)</list>`,
