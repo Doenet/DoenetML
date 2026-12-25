@@ -438,14 +438,14 @@ fn a_conditional_an_award_reads_is_one_response() {
 #[test]
 fn what_names_a_response_never_writes_it() {
     let mut doc = load(
-        r#"<answer name="a"><mathInput name="mi"/>x</answer><math name="z" extend="$a.submittedResponse"/><mathInput name="b" bindValueTo="$a.submittedResponse"/><mathInput name="c" bindValueTo="$a.currentResponse"/><mathInput name="d" bindValueTo="$z"/><mathInput name="e" bindValueTo="$a.submittedResponse+1"/><p name="p"><math>$a.submittedResponse</math> <math>$a.currentResponse</math> <math>$b</math> <math>$c</math> <math>$e</math></p>"#,
+        r#"<answer name="a"><mathInput name="mi"/>x</answer><math name="z" extend="$a.submittedResponse"/><mathInput name="b" bindValueTo="$a.submittedResponse"/><mathInput name="c" bindValueTo="$a.currentResponse"/><mathInput name="d" bindValueTo="$z"/><mathInput name="e" bindValueTo="$a.submittedResponse+1"/><mathInput name="f" bindValueTo="$a"/><p name="p"><math>$a.submittedResponse</math> <math>$a.currentResponse</math> <math>$b</math> <math>$c</math> <math>$e</math></p>"#,
     )
     .unwrap();
     let marked: Vec<_> = (doc.diagnostics().iter())
         .filter(|d| d.code == "cells-request-lands-nowhere")
         .map(|d| d.attribute.as_deref())
         .collect();
-    assert_eq!(marked, [Some("bindValueTo"); 3]);
+    assert_eq!(marked, [Some("bindValueTo"); 4]);
     let shown = |doc: &Document| {
         let p = doc.resolve_path("p").unwrap();
         doc.rendered_text(p)
@@ -458,7 +458,7 @@ fn what_names_a_response_never_writes_it() {
     let a = doc.resolve_path("a").unwrap();
     doc.submit(a);
     assert_eq!(shown(&doc), "x x x x x + 1");
-    for name in ["b", "c", "d", "e"] {
+    for name in ["b", "c", "d", "e", "f"] {
         enter(&mut doc, name, "y");
         assert_eq!(shown(&doc), "x x x x x + 1", "{name}");
     }
@@ -534,4 +534,59 @@ fn what_a_tag_in_a_when_extends_is_a_response() {
         );
         assert_eq!(after_submit(&doenetml, &["a"]), shown, "{made}{when}");
     }
+}
+
+/// A value made from an answer is its one response, as `$a` in text is, a
+/// blank before a submission and a boolean false (ANSWERS-1.2, #4016).
+#[test]
+fn a_value_made_from_an_answer_is_its_response() {
+    let mut doc = load(
+        r#"<section name="s"><answer name="x"><mathInput name="mi"/>x</answer></section><answer name="t" type="text">hi</answer><answer name="b" type="boolean">true</answer><p name="p"><math extend="$x"/>;<math extend="$s.x"/>;<text extend="$t"/>;<boolean extend="$b"/></p><answer name="two"><mathInput/><mathInput/><award><when>true</when></award></answer><math extend="$two"/>"#,
+    )
+    .unwrap();
+    assert!((doc.diagnostics().iter()).any(|d| d.code == "doenet-e0102"));
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "＿;＿;＿;false");
+    type_into(&mut doc, "mi", "x");
+    submit(&mut doc, "x");
+    assert_eq!(doc.rendered_text(p), "x;x;＿;false");
+}
+
+/// Content written in an answer beside its awards is the shortcut for an
+/// award of its own, one run of it; what follows the run is compared with
+/// nothing, a warning (answer.content-award, #3666).
+#[test]
+fn content_beside_awards_is_an_award() {
+    let warned = |doc: &Document| {
+        (doc.diagnostics().iter())
+            .filter(|d| d.code == "doenet-w0107")
+            .count()
+    };
+    let earns = |source: &str, typed: &[(&str, &str)], warnings: usize| {
+        let source =
+            format!(r#"<answer name="a">{source}</answer><p name="p">$a.creditAchieved</p>"#);
+        let mut doc = load(&source).unwrap();
+        assert_eq!(warned(&doc), warnings, "{source}");
+        let p = doc.resolve_path("p").unwrap();
+        for (value, credit) in typed {
+            type_into(&mut doc, "m", value);
+            submit(&mut doc, "a");
+            assert_eq!(doc.rendered_text(p), *credit, "{source}: {value}");
+        }
+    };
+    let both = &[("x", "1"), ("y", "0.5"), ("z", "0")];
+    let award = r#"<award credit="0.5">y</award>"#;
+    let input = r#"<mathInput name="m"/>"#;
+    earns(&format!("{input}x{award}"), both, 0);
+    earns(&format!("{input}{award}x"), both, 0);
+    earns(&format!("{input}<label>L</label> x {award} "), both, 0);
+    earns(&format!("{input}<when>$m=x</when>{award}"), both, 0);
+    earns(&format!("{input}x<group>{award}</group>"), both, 0);
+    earns(&format!("{award}x{input}z"), both, 1);
+    earns(
+        &format!("{input}<math>x</math>{award}<math>z</math>"),
+        both,
+        1,
+    );
+    earns(&format!("x{input}z"), &[("x", "1"), ("z", "0")], 1);
 }

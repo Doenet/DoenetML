@@ -92,7 +92,7 @@ impl Dast {
 
     /// The name element `n` writes, as text.
     #[inline(never)]
-    fn written_name(&self, n: NodeId) -> Option<&str> {
+    pub(super) fn written_name(&self, n: NodeId) -> Option<&str> {
         match self.attr_children(self.attr_peek(n, "name")?) {
             &[k] if self.kind(k) == NodeKind::Text => Some(self.str(k).trim()),
             _ => None,
