@@ -449,10 +449,10 @@ impl Plans {
     /// for that (`check_capped`): those it says read more items that no
     /// longer read any. A collection made shorter may have them read it.
     pub(crate) fn overfull(&self) -> Vec<crate::dast::NodeId> {
-        if self.live_needs.is_empty() {
+        if self.live_needs.items.is_empty() {
             return Vec::new();
         }
-        let mut found: Vec<_> = self.live_needs.keys().copied().collect();
+        let mut found: Vec<_> = self.live_needs.items.keys().copied().collect();
         for t in &self.templates {
             for (row, plan) in t.elems.iter().zip(&t.tables.plans) {
                 if !plan.capped().is_empty() {

@@ -259,12 +259,10 @@ pub(crate) fn check_places(ctx: &mut PlanCtx<'_, '_>, names: &[&str]) {
             continue;
         };
         if placement::index(Some(text.clone())).is_none() {
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: name.into(),
-                message: format!(
-                    "{name}=\"{}\" names no place: write a whole number from 1, or letters (A is 1); it is placed as if not written",
-                    text.trim()
-                ),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::Place,
             });
         }
     }
@@ -285,12 +283,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let below = source
             .as_ref()
             .and_then(|s| ctx.source_text(s))
-            .and_then(|t| t.trim().parse::<f64>().ok())
-            .is_some_and(|n| (n + 0.5).floor() < 0.0);
-        if below {
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            .filter(|t| (t.trim().parse::<f64>()).is_ok_and(|n: f64| (n + 0.5).floor() < 0.0));
+        if let Some(text) = below {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: name.into(),
-                message: format!("{name} is below 0: it is read as not written"),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::NotNegative,
             });
         }
     }

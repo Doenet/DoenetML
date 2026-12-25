@@ -21,8 +21,9 @@ import type {
     Position,
 } from "@doenet/cells-core/pkg/cells_wasm.js";
 
-/** A diagnostic's args: each text, or a list of texts. */
-export type CellsDiagnosticArgs = Record<string, string | string[]>;
+/** A diagnostic's args: each a text, a number (a count an entry picks a
+ * plural by), or a list of texts. */
+export type CellsDiagnosticArgs = Record<string, string | number | string[]>;
 
 /** One entry of `diagnostics_json` (`cells-core/src/diagnostics.rs`). */
 export type CellsDiagnostic = {

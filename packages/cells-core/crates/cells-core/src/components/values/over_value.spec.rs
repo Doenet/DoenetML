@@ -52,10 +52,9 @@ spec! {
                   <updateValue name="u2" target="$l" newValue="7 8"/>
                   <updateValue name="u3" target="$m" newValue="$src"/>
                   <updateValue name="u4" target="$l[2]" newValue="9"/>"#;
+        diagnostics["cells-action-never-acts"]
         act("u1", "trigger")
         expect { "l.numbers" = [4, 5, 6], "a.value" = 4 }
-        act("u2", "trigger")
-        expect { "l.numbers" = [4, 5, 6] }
         act("u3", "trigger")
         expect { "m.expr" = "u + 1, v", "m.numItems" = 2 }
         act("u4", "trigger")
@@ -69,10 +68,10 @@ spec! {
                   <updateValue name="u" target="$l" newValue="4 5"/>
                   <number name="a">1</number><list name="fromA" type="number">$a 2</list>
                   <updateValue name="ua" target="$fromA" newValue="7 8 9"/>"#;
+        diagnostics["cells-action-never-acts"]
         expect { "l.expr" = "1, 2, 3", "l.numItems" = 3, "l[2].value" = 2 }
         act("u", "trigger")
         expect { "l.expr" = "4, 5", "l.numItems" = 2, "l[2].value" = 5 }
-        act("ua", "trigger")
         expect { "a.value" = 1, "fromA.numbers" = [1, 2] }
     }
 
@@ -92,10 +91,9 @@ spec! {
         doenet r#"<list name="l" type="number" maxNumber="3">1 2 3 4</list>
                   <updateValue name="two" target="$l" newValue="5 6"/>
                   <updateValue name="four" target="$l" newValue="7 8 9 10"/>"#;
+        diagnostics["cells-action-never-acts"]
         expect { "l.expr" = "1, 2, 3", "l.numItems" = 3 }
         act("two", "trigger")
-        expect { "l.expr" = "5, 6", "l.numItems" = 2 }
-        act("four", "trigger")
         expect { "l.expr" = "5, 6", "l.numItems" = 2 }
     }
 

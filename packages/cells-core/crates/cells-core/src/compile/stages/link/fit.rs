@@ -87,7 +87,10 @@ impl Linking<'_, '_> {
             {
                 return Some(Misfit::Refused(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
-                    have: "a list".into(),
+                    have: match self.rd.ref_type(self.ar, t, *p) {
+                        Typed::Is(have @ PropType::ListOf(_)) => have.described(),
+                        _ => "a list".into(),
+                    },
                     list: true,
                     wants_text: true,
                     prop: def.name,

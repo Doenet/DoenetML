@@ -25,6 +25,34 @@ spec! {
         expect { "ml.numItems" = 3, "ext.numItems" = 3 }
     }
 
+    // #4112: ACTIONS-1.4's counts, a value's and an input's left to the click.
+    case "another count, both fixed by the DoenetML, can never act" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list>
+                  <updateValue name="more" target="$l" newValue="$l, 3"/><updateValue name="none" target="$l" newValue=""/>
+                  <updateValue name="same" target="$l" newValue="$b 7"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts"]
+        act("same", "updateValue")
+        expect { "a.value" = 2, "b.value" = 7 }
+    }
+
+    case "a count a value decides is left to the click" {
+        doenet r#"<number name="a">1</number><number name="b">2</number><list name="l">$a $b</list>
+                  <list name="own" type="number">5 6 7</list><mathInput list name="mi"/>
+                  <updateValue name="u" target="$l" newValue="$own"/><updateValue name="v" target="$l" newValue="$mi 3"/>"#;
+        expect { "a.value" = 1 }
+    }
+
+    case "past a maxNumber written, a fixed count can never act, and a live one is left to the click" {
+        doenet r#"<list name="m" type="number" maxNumber="2">5 6</list>
+                  <updateValue name="three" target="$m" newValue="7 8 9"/>
+                  <updateValue name="more" target="$m" newValue="$m 9"/><updateValue name="one" target="$m" newValue="7"/>"#;
+        diagnostics["cells-action-never-acts"]
+        act("one", "updateValue")
+        expect { "m.numItems" = 1 }
+        act("more", "updateValue")
+        expect { "m.numItems" = 2 }
+    }
+
     case "with no type, a text target takes its new value as text (ACTIONS-1.3)" {
         doenet r#"<text name="t">a</text><updateValue name="uv" target="$t" newValue="hi there"><label>u</label></updateValue>
                   <textInput name="ti" prefill="a"><label>i</label></textInput><updateValue name="uw" target="$ti" newValue="x+1"><label>w</label></updateValue>"#;

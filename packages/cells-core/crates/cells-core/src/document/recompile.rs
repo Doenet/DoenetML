@@ -419,7 +419,9 @@ impl Document {
         let options = self.loaded.options.clone()?;
         let past = self.past_cap();
         let mut needs = old.plans.live_needs.clone();
-        needs.retain(|node, _| !self.loaded.overfull.contains(node));
+        needs
+            .items
+            .retain(|node, _| !self.loaded.overfull.contains(node));
         let mut total = 0;
         for _ in 0..MAX_COMPILES {
             let compiled = Self::compile(old.dast.clone(), &options, needs.clone()).ok()?;
@@ -462,7 +464,7 @@ impl Document {
             Ok(settled) => settled,
             Err(e) => {
                 self.math.constants = constants;
-                return Err(e);
+                return Err(e.error);
             }
         };
         let found: Vec<_> = built
