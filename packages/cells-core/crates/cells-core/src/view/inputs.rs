@@ -10,7 +10,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::read::{
-    Reader, children_of_type, flag, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
 };
 use super::values::{is_display_math, js_number};
 

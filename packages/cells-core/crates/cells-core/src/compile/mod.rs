@@ -205,6 +205,7 @@ pub(crate) fn compile(
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
     let mut dast = dast;
+    dast.write_choice_repeats();
     dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
@@ -247,6 +248,7 @@ pub(crate) fn compile(
     let _s = crate::trace::span("diagnostics");
     list.extend(warnings);
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
+    tell_at_originals(&dast, &mut list);
     quote_references(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
@@ -272,6 +274,24 @@ pub(crate) fn compile(
             styles,
         }),
     })
+}
+
+/// What is wrong with a choice a repeat gives is told at what the author
+/// wrote, once for all the choices written for it.
+fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    if dast.choice_copies().is_none() {
+        return;
+    }
+    let mut told: Vec<Diagnostic> = Vec::with_capacity(list.len());
+    for mut d in std::mem::take(list) {
+        let at = d.node.map(|n| dast.original(n));
+        let copied = at != d.node;
+        d.node = at;
+        if !(copied && told.contains(&d)) {
+            told.push(d);
+        }
+    }
+    *list = told;
 }
 
 /// A graphical object's `styleNumber` given by a reference to a value the
@@ -368,8 +388,9 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // As a load compiles it.
-    let made = dast.case_list_reads().map(|_| {
+    let made = (dast.has_choice_repeats() || dast.case_list_reads().is_some()).then(|| {
         let mut made = dast.clone();
+        made.write_choice_repeats();
         made.append_case_lists();
         made
     });
@@ -389,6 +410,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         list.extend(warnings);
         blanks_written_to_are_infos(dast, &mut list, &written_maths);
     }
+    tell_at_originals(dast, &mut list);
     quote_references(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list

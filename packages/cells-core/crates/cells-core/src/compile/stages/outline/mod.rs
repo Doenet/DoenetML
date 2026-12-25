@@ -106,6 +106,9 @@ struct Outlining<'a> {
     /// The extends of an answer: clones of their referent, made once the
     /// answers' own children are (`add_answer_children`).
     answer_extends: Vec<(TemplateId, ElemId)>,
+    /// Those of them that are clones, in a copy of what holds one: each
+    /// the extend it is of, and the copy.
+    answer_extend_clones: HashMap<(TemplateId, ElemId), ((TemplateId, ElemId), ElemId)>,
     /// Extends that name a response an answer records of a value
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
@@ -271,6 +274,7 @@ impl<'a> Outlining<'a> {
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
+            answer_extend_clones: HashMap::default(),
             response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
@@ -414,6 +418,7 @@ impl<'a> Outlining<'a> {
             }
         }
         for (t, e) in std::mem::take(&mut self.answer_extends) {
+            self.settle_answer_extend_clone(t, e);
             // A failure boxes the extend itself.
             let _ = self.expand_container_copy(t, e);
             if self.outlined(t).elems[e.index()].extend.is_some()

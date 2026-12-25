@@ -519,3 +519,91 @@ fn a_copied_answers_choice_input_takes_the_copys_form() {
         [true, false]
     );
 }
+
+/// The texts of choice input `c`'s choices, with `kids` its children.
+fn choice_texts(kids: &str) -> String {
+    let doc = load(&format!(
+        r#"<setup><list name="l">4 5 6</list></setup><choiceInput name="c">{kids}</choiceInput><p name="p">$c.choiceTexts</p>"#
+    ))
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.code != "cells-unsupported"),
+        "{kids}"
+    );
+    common::text(&doc, "p")
+}
+
+/// A repeat over values written in it gives a choice for each, as if each
+/// were written (choiceInput.order, #3694).
+#[test]
+fn a_repeat_over_written_values_gives_its_choices() {
+    for (kids, want) in [
+        (
+            r#"<choice>z</choice><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat><choice>c</choice>"#,
+            "z, b, a, c",
+        ),
+        (
+            r#"<repeat for="5 7" valueName="v" indexName="k"><choice>$v/$k</choice><choice>n$k</choice></repeat>"#,
+            "5/1, n1, 7/2, n2",
+        ),
+        (
+            r#"<repeatForSequence from="2" to="8" step="3" valueName="v"><choice>n$v</choice></repeatForSequence>"#,
+            "n2, n5, n8",
+        ),
+        (
+            r#"<repeatForSequence from="0" to="1" length="3" valueName="v"><choice>$v</choice></repeatForSequence>"#,
+            "0, 0.5, 1",
+        ),
+        (
+            r#"<sort sortByProp="text"><repeat for="b a" type="text" valueName="v"><choice>$v</choice></repeat></sort>"#,
+            "a, b",
+        ),
+        (
+            r#"<repeat for="1 3" valueName="v"><choice>$l[$v]</choice></repeat>"#,
+            "4, 6",
+        ),
+    ] {
+        assert_eq!(choice_texts(kids), want, "{kids}");
+    }
+}
+
+/// A value stands for its name in an attribute too: the credit is each
+/// choice's own, and what is wrong with a choice is told once, where it is
+/// written.
+#[test]
+fn a_repeated_choice_has_its_own_attributes_and_one_diagnostic() {
+    let mut doc = load(
+        r#"<answer name="a"><choiceInput name="c"><repeat for="0 0.5 1" valueName="v"><choice credit="$v" foo="1">$v</choice></repeat></choiceInput></answer>"#,
+    )
+    .unwrap();
+    let told = doc.diagnostics();
+    let foo = told.iter().filter(|d| d.message.contains("'foo'"));
+    assert_eq!(foo.count(), 1);
+    set(&mut doc, "c", "selectedIndex", 2.0);
+    let a = doc.resolve_path("a").unwrap();
+    doc.act(a, "submitAnswer", &[]);
+    assert_eq!(v(&doc, "a", "creditAchieved"), 0.5);
+}
+
+/// A repeat whose values a reference gives, whose choices are read by
+/// name, or whose value is read into is refused, never read as another.
+#[test]
+fn a_repeat_that_cannot_be_written_out_is_refused() {
+    for repeat in [
+        r#"<number name="n">2</number><choiceInput><repeat for="$n" valueName="v"><choice>$v</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat name="r" for="1 2" valueName="v"><choice>$v</choice></repeat></choiceInput>$r[1]"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice name="k">$v</choice></repeat></choiceInput>$k"#,
+        r#"<choiceInput><repeat for="(1,2)" valueName="v"><choice>$v.x</choice></repeat></choiceInput>"#,
+        r#"<choiceInput><repeat for="1 2" valueName="v"><choice credit="0$v">$v</choice></repeat></choiceInput>"#,
+    ] {
+        let doc = load(repeat).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{repeat}"
+        );
+    }
+}
