@@ -862,11 +862,13 @@ impl Document {
                 let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
                     continue;
                 };
-                let content = self
-                    .component_type(k)
+                let kid = self.component_type(k);
+                // Content of its own lines; an `<m>` stands in a line.
+                let block = kid
                     .typing()
-                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content);
-                if i > 0 && !content {
+                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content)
+                    && kid.tag() != "m";
+                if i > 0 && !block {
                     out.push_str(", ");
                 }
                 self.push_text(k, out);

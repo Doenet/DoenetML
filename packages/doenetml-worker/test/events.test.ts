@@ -960,7 +960,7 @@ describe("what a host receives of a submission", () => {
         // `selected`.
         const working = (kind: "cells" | "javascript") =>
             out[kind].other.filter((e: any) =>
-                ["answered", "selected"].includes(e.verb),
+                ["answered", "selected", "interacted"].includes(e.verb),
             );
         if (name in WORKING_DIFFERS) {
             expect(working("cells")).not.toEqual(working("javascript"));
@@ -998,6 +998,18 @@ const PRESSED: Record<string, [string, [string, number][]]> = {
         [["copy", 1]],
     ],
     "the whole document": [SHOWN_AGAIN + SHOWN, []],
+    "the whole document, with a check work": [
+        `<section sectionWideCheckWork>${SHOWN + SHOWN_AGAIN}</section>`,
+        [],
+    ],
+    "the whole document, with attempts of its own": [
+        SHOWN.replace("><", ` maxNumAttempts="3"><`) + SHOWN_AGAIN,
+        [],
+    ],
+    "the whole document, with fewer attempts": [
+        SHOWN.replace("><", ` maxNumAttempts="1"><`) + SHOWN_AGAIN,
+        [],
+    ],
 };
 describe("the answer a submission names", () => {
     it.each(Object.keys(PRESSED))("%s pressed", async (name) => {
@@ -1035,7 +1047,11 @@ describe("the answer a submission names", () => {
                     args: {},
                 });
             }
-            if (presses.length === 0) await w.submitAllAnswers();
+            if (presses.length === 0) {
+                await w.submitAllAnswers();
+                // Each is just submitted, so this submits none.
+                await w.submitAllAnswers();
+            }
             await new Promise((ok) => setTimeout(ok, 50));
             const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
             sent[kind] = events
@@ -1045,17 +1061,113 @@ describe("the answer a submission names", () => {
                 .map((e) => [
                     e.object.rootName.split(".").at(-1),
                     e.result.numSubmissions,
+                    e.result.numAttemptsLeft,
                 ]);
         }
-        const names = (events: any[]) => events.map(([name]) => name);
-        expect(names(sent.cells)).toEqual(names(sent.javascript));
-        // Submitted together, each says the count after both here; the
-        // JavaScript core's first says 1.
+        expect(sent.cells).toEqual(sent.javascript);
         if (presses.length > 0) {
-            expect(sent.cells).toEqual(sent.javascript);
             expect(sent.cells).toEqual(
-                presses.map(([name], k) => [name, k + 1]),
+                presses.map(([name], k) => [name, k + 1, null]),
             );
         }
     });
+});
+
+/** A submission that shows more of the document numbers its components
+ * anew, and is still told. */
+it("a submission that shows more content sends its event", async () => {
+    const answer = (name: string) =>
+        `<answer name="${name}"><mathInput/><award>1</award></answer>`;
+    const source = `<repeatForSequence length="$y.numSubmissions + $w.numSubmissions + $z.numSubmissions + $u.numSubmissions" valueName="v"><p>$v <math>$v</math></p></repeatForSequence>${["w", "x", "y", "z", "u"].map(answer).join("")}`;
+    const w: any = new CellsCoreWorker();
+    w.setCoreType("cells");
+    await w.setSource({
+        source,
+        dast: normalizeDocumentDast(lezerToDast(source), "referenced"),
+    });
+    const events: any[] = [];
+    w.setEventSender((e: any) => events.push(e));
+    w.setStateReporter(() => {});
+    await w.initialize({
+        flags: FLAGS,
+        activityId: "a",
+        docId: "d",
+        attemptNumber: 1,
+    });
+    const answers = (await w.returnDast()).elements.filter(
+        (e: any) => e?.name === "answer",
+    );
+    const pressed = [..."yywwzzuuuuuuxwyzu"];
+    for (const name of pressed) {
+        await w.dispatchAction({
+            component: "answer",
+            componentIdx: answers["wxyzu".indexOf(name)].data.id,
+            actionName: "submitAnswer",
+            args: {},
+        });
+    }
+    const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+    expect(
+        events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => p(e.object).rootName),
+    ).toEqual(pressed);
+});
+
+/** Submitting the whole document leaves what is just submitted, so a host
+ * that asks twice takes no more of the reader's attempts, until an entry
+ * changes. */
+it("submits the whole document again only after a change", async () => {
+    const source = `<answer name="a" maxNumAttempts="3"><booleanInput name="b"/><award><when>$b</when></award></answer>`;
+    const sent: any = {};
+    for (const kind of ["javascript", "cells"] as const) {
+        const w: any =
+            kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+        w.setCoreType(kind);
+        await w.setSource({
+            source,
+            dast: normalizeDocumentDast(
+                lezerToDast(source),
+                kind === "javascript",
+            ),
+        });
+        const events: any[] = [];
+        w.setEventSender((e: any) => events.push(e));
+        w.setStateReporter(() => {});
+        await w.initialize({
+            flags: FLAGS,
+            activityId: "a",
+            docId: "d",
+            attemptNumber: 1,
+        });
+        const input = (await w.returnDast()).elements.find(
+            (e: any) => e?.name === "booleanInput",
+        );
+        await w.submitAllAnswers();
+        await w.submitAllAnswers();
+        await w.dispatchAction({
+            component: "booleanInput",
+            componentIdx: input.data.id,
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        await w.submitAllAnswers();
+        await w.submitAllAnswers();
+        await new Promise((ok) => setTimeout(ok, 50));
+        const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+        sent[kind] = events
+            .filter((e) => e.verb === "submitted")
+            .filter((e) => p(e.object).componentType === "answer")
+            .map((e) => p(e.result))
+            .map((r) => [
+                r.numSubmissions,
+                r.numAttemptsLeft,
+                r.creditAchieved,
+            ]);
+    }
+    expect(sent.cells).toEqual(sent.javascript);
+    expect(sent.cells).toEqual([
+        [1, 2, 0],
+        [2, 1, 1],
+    ]);
 });

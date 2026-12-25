@@ -451,8 +451,8 @@ pub(crate) struct TemplateGraph {
     /// reference elsewhere hides by, which the view reads wherever the
     /// list is ([`Stamp::view_reads_hides`]).
     pub(crate) view_reads: Vec<GraphNode>,
-    /// The binary operators lowered from the author's math, in the order
-    /// lowered, which define orients.
+    /// The operators lowered from the author's math, in the order lowered,
+    /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
     /// The counted values' nodes (ADR 0028); a node may be listed more
     /// than once.

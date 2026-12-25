@@ -34,6 +34,8 @@ import {
     type EventBody,
     eventPayload,
     actionEvent,
+    matchEvent,
+    matchesOf,
     experiencedEvent,
     inputEvent,
     inputEntry,
@@ -511,6 +513,8 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     : read(entry?.prop);
             };
             const before = entry ? value() : undefined;
+            const matchesBefore =
+                this._cells.bridge && matchesOf(this._cells.bridge, action);
             const { response, result } = this._cells.dispatch(action, current);
             if (entry && current() && this._cells.bridge) {
                 const event = inputEvent(this._cells.bridge, action, before, {
@@ -532,7 +536,11 @@ export class CellsCoreWorker implements DoenetCoreWorker {
             const submitted = this._recordSubmissions(result);
             this._afterTick(submitted);
             if (current()) {
-                const event = actionEvent(action);
+                const event =
+                    actionEvent(action) ??
+                    (this._cells.bridge
+                        ? matchEvent(this._cells.bridge, action, matchesBefore)
+                        : null);
                 if (event) this._recordEvent(event);
             }
             return response;
@@ -623,9 +631,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 result: {
                     ...answer.submitted,
                     creditAchieved: answer.creditAchieved,
-                    numSubmissions: answer.numSubmissions,
+                    numSubmissions:
+                        answer.submitted!.numSubmissions ??
+                        answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
-                    numAttemptsLeft: answer.numAttemptsLeft ?? null,
+                    numAttemptsLeft:
+                        answer.submitted!.numAttemptsLeft ??
+                        answer.numAttemptsLeft ??
+                        null,
                 },
             });
         }
