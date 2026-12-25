@@ -29,7 +29,7 @@ use math_expressions::Expr;
 /// components anew: its element and the scope it was made in, and for one
 /// the compile made (a list's row, ADR 0041; a `$ref` child), its place
 /// under the nearest component that has an element (0 for one that has).
-type Key = (NodeId, ScopeId, u64);
+pub(crate) type Key = (NodeId, ScopeId, u64);
 
 /// How deep one action may call another's (`<callAction>` naming a
 /// `<triggerSet>` naming a `<callAction>`...): a chain that deep is a
@@ -648,6 +648,8 @@ impl Document {
         // opening or closing a division or a hint.
         if self.read_only && !(groups.is_empty() && self.is_navigation(requests)) {
             self.drop_pending_typed();
+            // Nor did what asked submit.
+            self.submitters.get_mut().clear();
             return TickOutcome {
                 dropped: requests.to_vec(),
                 ..TickOutcome::default()
@@ -854,7 +856,7 @@ impl Document {
     }
 
     /// The component with key `key` now, if there is one.
-    fn find_key(&self, key: Key) -> Option<CompIdx> {
+    pub(super) fn find_key(&self, key: Key) -> Option<CompIdx> {
         CompIdx::below(self.n_components()).find(|&c| self.key(c) == key)
     }
 
@@ -1134,6 +1136,9 @@ impl Document {
         }
         let at = fired.borrow().len();
         fired.borrow_mut().push((comp, action.event));
+        if action.name == "submitAnswer" {
+            self.submitters.borrow_mut().push(self.key(comp));
+        }
         let n_math = math.borrow().len();
         let view = ActionView {
             doc: self,

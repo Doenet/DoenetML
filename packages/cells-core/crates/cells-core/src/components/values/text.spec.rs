@@ -155,9 +155,9 @@ spec! {
         expect { "t.value" = "n is 7, 7" }
     }
 
-    case "refused: an element inside that shows in no text" {
+    case "a group that lists its items inside" {
         doenet r#"<text name="t">a <group displayWithCommas>x</group></text>"#;
-        diagnostics["cells-unsupported"]
+        expect { "t.value" = "a x" }
     }
 
     // VALUES-2.5, VALUES-2.4: `valueOnBlank` is the text when it would be `＿`

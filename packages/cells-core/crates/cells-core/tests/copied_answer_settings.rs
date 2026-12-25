@@ -152,3 +152,26 @@ fn an_extended_answer_shows_correctness_as_where_it_sits() {
         "false true false true",
     );
 }
+
+/// Of an answer and its extends, which count their submissions together,
+/// the one pressed is told, once, and none before a press or when the
+/// document takes none.
+#[test]
+fn a_submission_tells_which_of_an_answer_and_its_extends_was_pressed() {
+    let src = format!(
+        r#"{ANSWER}<section name="s"><answer extend="$a" name="c"/></section><answer extend="$a" name="e"/>"#
+    );
+    for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+        assert!(doc.take_submitters().is_empty());
+        for name in ["c", "a", "e", "c"] {
+            let pressed = doc.resolve_path(name).unwrap();
+            doc.submit(pressed);
+            assert_eq!(doc.take_submitters(), [pressed], "{name}");
+            assert!(doc.take_submitters().is_empty());
+        }
+        let pressed = doc.resolve_path("c").unwrap();
+        doc.set_read_only(true);
+        doc.submit(pressed);
+        assert!(doc.take_submitters().is_empty());
+    }
+}

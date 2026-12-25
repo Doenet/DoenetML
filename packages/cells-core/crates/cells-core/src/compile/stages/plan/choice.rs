@@ -35,6 +35,40 @@ impl<'a> Planning<'a> {
         Ok(Some(self.ar.push_ref(plan)))
     }
 
+    /// The `hide` of choice `e`, which `node` writes: a constant, a value,
+    /// or, unwritten, that of what it is made from.
+    fn hide_of_choice(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        node: NodeId,
+        scope: ElemId,
+    ) -> Result<Source> {
+        let d = self.rd.dast;
+        Ok(match d.attr(node, "hide") {
+            Some(a) if self.rd.attr_text(a).is_some() => {
+                Source::constant(if self.rd.attr_flag(node, "hide") {
+                    1.0
+                } else {
+                    0.0
+                })
+            }
+            // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
+            // ADR 0113), or a select's after it (`hide_condition`).
+            Some(a) if self.is_attr_expression(a) => Source::constant(0.0),
+            Some(a) => {
+                self.rd
+                    .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
+            }
+            // Made from another (`$s`, `<select extend="$s"/>`), it is
+            // hidden as that one is (INHERITANCE-2.4, #3897).
+            None => match self.referent_hide(t, e)? {
+                Some(p) => Source::reference(p),
+                None => Source::constant(0.0),
+            },
+        })
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.
@@ -78,10 +112,21 @@ impl<'a> Planning<'a> {
             // The item of a repeat over content is never drawn itself
             // (ADR 0144).
             // Another is hidden as the one it follows is (INHERITANCE-2.4).
-            let hide = match self.referent_hide(t, e)? {
-                _ if by_iteration => Source::constant(1.0),
-                Some(p) => Source::reference(p),
-                None => Source::constant(0.0),
+            // An extend of a conditional may write its own.
+            let hide = if by_iteration {
+                Source::constant(1.0)
+            } else if node == NodeId::NONE {
+                match self.referent_hide(t, e)? {
+                    Some(p) => Source::reference(p),
+                    None => Source::constant(0.0),
+                }
+            } else {
+                match d.attr(node, "hide") {
+                    Some(a) if self.is_attr_expression(a) => {
+                        Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
+                    }
+                    _ => self.hide_of_choice(t, e, node, scope)?,
+                }
             };
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
@@ -104,28 +149,7 @@ impl<'a> Planning<'a> {
             NodeId::NONE => self.rd.own_row(t, e).source,
             node => node,
         };
-        let hide = match d.attr(node, "hide") {
-            Some(a) if self.rd.attr_text(a).is_some() => {
-                Source::constant(if self.rd.attr_flag(node, "hide") {
-                    1.0
-                } else {
-                    0.0
-                })
-            }
-            // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
-            // ADR 0113), or a select's after it (`hide_condition`).
-            Some(a) if self.is_attr_expression(a) => Source::constant(0.0),
-            Some(a) => {
-                self.rd
-                    .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
-            }
-            // Made from another (`$s`, `<select extend="$s"/>`), it is
-            // hidden as that one is (INHERITANCE-2.4, #3897).
-            None => match self.referent_hide(t, e)? {
-                Some(p) => Source::reference(p),
-                None => Source::constant(0.0),
-            },
-        };
+        let hide = self.hide_of_choice(t, e, node, scope)?;
         if !self.rd.choice(cid).reactive {
             // `numToSelect` after `hide`: a document constant the check
             // evaluates (ADR 0037).
