@@ -644,6 +644,7 @@ impl<'a> Planning<'a> {
         let text_eq = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: compare.case_insensitive,
             exact: true,
+            blanks: compare.match_blanks,
         });
         let mut all: Option<Port> = None;
         for (i, &a) in inner.iter().enumerate() {
@@ -910,6 +911,7 @@ impl<'a> Planning<'a> {
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: c.compare.case_insensitive,
                 exact: true,
+                blanks: c.compare.match_blanks,
             }),
             vec![a, b],
         ));
@@ -1836,10 +1838,15 @@ impl<'t> CondParser<'t> {
                     let text = wiring.hidden(Source::reference(*p));
                     let empty = cp.ar.intern_literal(self.dast, "");
                     let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                    let text = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![text, empty],
+                    ));
                     return Ok(wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
                             exact: false,
+                            blanks: true,
                         }),
                         vec![text, empty],
                     )));
