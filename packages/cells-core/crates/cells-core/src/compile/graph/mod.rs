@@ -636,6 +636,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collected: FxMap::default(),
         collects_done: false,
         waiting: Vec::new(),
+        picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
@@ -718,6 +719,9 @@ pub(super) struct Stamp<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
+    /// The choices whose pick a `$ref` child names (`$s` of a select): the
+    /// build hides the copy with the choice, so it reads its `hide`.
+    pub(super) picked: Vec<Comp>,
     /// The list each made row is an entry of, and which (1-based).
     pub(super) row_of: FxMap<Comp, (Comp, usize)>,
     /// What each copy a collect made is a copy of.
@@ -948,7 +952,7 @@ impl<'c> Stamp<'c> {
                     placed.insert(c, (true, sticky));
                     continue;
                 }
-                Renders::Never => continue,
+                Renders::Never if !ty.def().flags.drawn_by_parent => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     if ty.def().flags.value_in_text {
                         as_value.insert(c, true);
@@ -1420,6 +1424,7 @@ impl<'c> Stamp<'c> {
         self.aggregates();
         self.holds();
         self.view_reads_givers();
+        self.view_reads_style_overrides();
     }
 
     /// The sources of the stand-ins of every choice: a conditional

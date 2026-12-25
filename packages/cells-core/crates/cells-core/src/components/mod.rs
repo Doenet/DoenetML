@@ -59,6 +59,28 @@ pub const COMPARE_ATTRS: &[&str] = &[
     "matchBlanks",
 ];
 
+/// When a prop the view reads only where it is given is an output
+/// ([`ComponentType::sent_if_given`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SentIfGiven {
+    /// Unless it is the constant given, its default, or missing.
+    Unless(f64),
+    /// Where a value gives it: a constant is read from what is written.
+    Computed,
+}
+
+impl SentIfGiven {
+    /// Whether the prop is an output where it is the constant `value`
+    /// (none: where it is computed).
+    pub fn is_output(self, value: Option<f64>) -> bool {
+        match (self, value) {
+            (_, None) => true,
+            (SentIfGiven::Unless(default), Some(v)) => !v.is_nan() && v != default,
+            (SentIfGiven::Computed, Some(_)) => false,
+        }
+    }
+}
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -1578,6 +1600,29 @@ impl ComponentType {
                 && self.hold_prop(DISABLED) == Some(pi)
                 && !self.is_quiet(n_props, pi))
             || self.sheet_hold(pi)
+    }
+
+    /// Whether the view reads prop `pi` of a drawn component of the type
+    /// only where it is given another value than its default, and what that
+    /// default is: how a value placed in a graph is held there (`fixed`,
+    /// `fixLocation`, `draggable`) and where it sits against its anchor
+    /// (`positionFromAnchor`, with none: any constant is read as written).
+    /// Every value drawn in text has these too, so one left at its default
+    /// is no output, and the view reads the default (`Reader::kept`).
+    pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
+        // A graphical object drawn in text as its value (a function) is not
+        // rendered there, so its `hide` is no display setting's output.
+        if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        self.anchor_props()?;
+        if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        if self.prop_index("draggable") == Some(pi) {
+            return Some(SentIfGiven::Unless(1.0));
+        }
+        (self.prop_index("positionFromAnchor") == Some(pi)).then_some(SentIfGiven::Computed)
     }
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which

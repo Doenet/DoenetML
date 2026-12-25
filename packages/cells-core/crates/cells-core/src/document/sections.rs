@@ -161,10 +161,14 @@ impl Document {
             return false;
         };
         // A choice input beside other inputs, or written elsewhere with
-        // `forAnswer`, is read as the text of the choice chosen (#4604).
+        // `forAnswer`, is read as the text of the choice chosen (#4604),
+        // and one an award names by its `selectedValue` as that, which is
+        // the same cell only where the load keeps both. A cell the load
+        // doesn't keep is no answer's reading.
         let texts = || {
             matches!(r, ResponseKind::Index(_))
-                && ["responseValue", "responseValues"]
+                && self.is_live(cell)
+                && ["responseValue", "responseValues", "selectedValue"]
                     .iter()
                     .filter_map(|n| ty.prop_index(n))
                     .any(|k| cells[k] == cell)

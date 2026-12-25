@@ -99,7 +99,7 @@ pub(crate) fn shown_text(r: &mut Reader<'_>, k: CompIdx) -> String {
             continue;
         }
         for &cell in doc.comp_cells(c) {
-            r.cell(cell);
+            r.follow(cell);
         }
         if let Some(referent) = doc.components.referent(c) {
             stack.push(referent);
@@ -489,9 +489,7 @@ pub(crate) fn formula_definitions(
 ) -> Value {
     let mut tree = |name: &str| -> Option<Value> {
         let cell = prop_cell(r.doc, c, name)?;
-        if r.cell(cell).is_nan() {
-            return None;
-        }
+        r.kept(cell).filter(|v| !v.is_nan())?;
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
     let vars = tree("variablesExpr").or_else(|| {
@@ -515,8 +513,8 @@ pub(crate) fn formula_definitions(
         }
         _ => json!([vars]),
     };
-    let mut num_inputs = r.num(c, "numInputs");
-    let mut num_outputs = r.num(c, "numOutputs");
+    let mut num_inputs = r.kept_prop(c, "numInputs").unwrap_or(f64::NAN);
+    let mut num_outputs = r.kept_prop(c, "numOutputs").unwrap_or(f64::NAN);
     if let Some((inputs, outputs)) = arity {
         if !num_inputs.is_finite() {
             num_inputs = inputs;
@@ -525,7 +523,8 @@ pub(crate) fn formula_definitions(
             num_outputs = outputs;
         }
     }
-    let (lo, hi) = (r.num(c, "domainMin"), r.num(c, "domainMax"));
+    let mut end_of = |name| r.kept_prop(c, name).unwrap_or(f64::NAN);
+    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
     // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
     // the converter's math reads as ±∞; `null` it can't read.
     let end = |v: f64| -> Value {
@@ -943,7 +942,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 // none, is read as 1, as the current core's default.
                 let (chart_style, reads) = r.doc.style_number(c);
                 for cell in reads {
-                    r.cell(cell);
+                    r.follow(cell);
                 }
                 let chart_style = if chart_style == 0.0 { 1.0 } else { chart_style };
                 let series: Vec<Value> = held_of_type(r.doc, c, "series")
@@ -952,13 +951,13 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .map(|(i, k)| {
                         let (own, reads) = r.doc.written_style_number(k);
                         for cell in reads {
-                            r.cell(cell);
+                            r.follow(cell);
                         }
                         let n = own.unwrap_or(chart_style + i as f64);
                         let mut reads = Vec::new();
                         let json = r.doc.selected_style_numbered(k, n, &mut reads);
                         for cell in reads {
-                            r.cell(cell);
+                            r.follow(cell);
                         }
                         let style: Map<String, Value> = match serde_json::from_str(&json) {
                             Ok(Value::Object(m)) => m,

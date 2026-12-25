@@ -41,7 +41,7 @@ component! {
         // Its points' coordinates: two, as its points' are here (#2989).
         numDimensions: computed(OpSpec::Copy, [(2.0)]),
         // It follows the data: never dragged, as the current core's.
-        draggable: computed(OpSpec::Copy, [(0.0)]) { boolean },
+        draggable: computed(OpSpec::Copy, [(0.0)]) { rendered, boolean },
         // Its equation `y = m x + k`, as the current core's, and its
         // variables.
         equation: by_planner { expr_of: equation },

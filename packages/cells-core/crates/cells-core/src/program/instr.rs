@@ -1852,6 +1852,12 @@ impl SymKind {
         self
     }
 
+    /// Whether output `k`, past the first, is an expression handle too: a
+    /// periodic set's listing.
+    pub(crate) fn makes_math_at(self, k: u8) -> bool {
+        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
+    }
+
     /// Whether the output is an expression handle (a math cell).
     pub fn makes_math(self) -> bool {
         matches!(

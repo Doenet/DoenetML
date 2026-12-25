@@ -513,6 +513,16 @@ impl<'s, 'a> Types<'s, 'a> {
                         | crate::components::AggOp::TextsWith(_),
                     ..
                 }) => PortType::Text,
+                // A periodic set's listing, a math as the set is.
+                Flow::VecOut(head, k)
+                    if matches!(
+                        self.seal.view(t).plan(e).props.get(head.index()),
+                        Some(Source::Flow(Flow::Op(op, _)))
+                            if matches!(**op, OpSpec::Sym(sym) if sym.makes_math_at(*k))
+                    ) =>
+                {
+                    PortType::Math
+                }
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
                 // The expression when it is math, else the number, which may
                 // itself be held as math (a bound math input's).

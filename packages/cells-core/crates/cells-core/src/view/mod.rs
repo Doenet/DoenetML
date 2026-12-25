@@ -17,6 +17,8 @@ mod layout;
 mod matching;
 mod math;
 mod permission;
+#[cfg(feature = "testing")]
+pub use read::unkept;
 mod read;
 mod rest;
 mod tree;

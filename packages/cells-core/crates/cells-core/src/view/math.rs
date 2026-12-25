@@ -281,9 +281,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     // One of a literal LaTeX a change can set (#4375): its
                     // `latex`, where planned.
-                    let given = r.prop_cell(c, "latex").is_some()
-                        && !r.missing(c, "latex")
-                        && !r.num(c, "latex").is_nan()
+                    let given = r.kept_prop(c, "latex").is_some_and(|v| !v.is_nan())
                         && r.doc.children(c).all(|ch| matches!(ch, Child::Text(_)));
                     let latex = if given {
                         r.text(c, "latex")

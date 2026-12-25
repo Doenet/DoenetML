@@ -135,6 +135,12 @@ impl<'c> Stamp<'c> {
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
         let through_iteration = matches!(at, At::Iter(_));
+        // What stands for a choice's pick is hidden with the choice.
+        if let At::Comp(Comp::Made(w)) = at
+            && matches!(self.g.made[w as usize].kind, MadeKind::StandIn { .. })
+        {
+            self.picked.extend(self.g.made[w as usize].owner);
+        }
         // A text or LaTeX after the prop (#4417) is one text, as an entry
         // is one value.
         let entries = !self.c.plans.refs[p.index()].entries.is_empty()

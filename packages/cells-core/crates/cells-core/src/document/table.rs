@@ -268,7 +268,14 @@ impl ComponentTable {
         while let Some((c, in_graph, sticky)) = stack.pop() {
             let ty = self.component_type[c.index()];
             match ty.renders() {
-                Renders::Never => continue,
+                // One the view reads for its parent: placed, its parts not,
+                // as the compile's walk has it (`place_comps`).
+                Renders::Never if ty.def().flags.read_by_view => {
+                    rendered[c.index()] = true;
+                    in_sticky[c.index()] = sticky;
+                    continue;
+                }
+                Renders::Never if !ty.def().flags.drawn_by_parent => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     as_value[c.index()] = ty.def().flags.value_in_text;
                     continue;
@@ -890,6 +897,12 @@ impl Document {
         }
         let shown = |pi: usize| (cells.get(pi)).map_or(f64::NAN, |&cell| self.shown_value(cell));
         match ty.text_kind() {
+            // One whose text the load doesn't keep (an atom's, drawn from its
+            // LaTeX) shows that: its text is none there, not empty.
+            Some(TextKind::Text(pi)) if !self.is_live(cells[pi]) => {
+                let latex = ty.prop_index("latex").and_then(|pi| cells.get(pi));
+                out.push_str(&self.text_value(*latex.unwrap_or(&cells[pi])));
+            }
             Some(TextKind::Text(pi)) => out.push_str(&self.text_value(cells[pi])),
             // A type with display settings shows its number rounded by
             // them (ADR 0058, ADR 0071).
