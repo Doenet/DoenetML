@@ -3897,3 +3897,33 @@ fn a_tag_made_from_an_answer_and_an_award_that_reads_its_extend() {
     .unwrap();
     assert_eq!(text(&doc, "q"), "\u{ff3f}|\u{ff3f}");
 }
+
+/// A tag made from a component of another type, and what names that tag in
+/// turn, is refused at the tag alone: a reference to it pairs the two types'
+/// props.
+#[test]
+fn a_reference_to_a_tag_made_from_another_type_loads() {
+    for (x, y) in [
+        (
+            r#"<label name="x">a</label>"#,
+            r#"<graph name="y" extend="$x"/>"#,
+        ),
+        (
+            r#"<repeatForSequence name="x" length="2" valueName="v">$v</repeatForSequence>"#,
+            r#"<split name="y" extend="$x"/>"#,
+        ),
+        (
+            r#"<selectFromSequence name="x" length="3"/>"#,
+            r#"<answer name="y" copy="$x"/>"#,
+        ),
+    ] {
+        let doc = load(&format!(r#"{x}{y}<p name="q">a $y</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            "{y}"
+        );
+        assert_eq!(text(&doc, "q"), "a \u{ff3f}", "{y}");
+    }
+}

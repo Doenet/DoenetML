@@ -171,6 +171,15 @@ impl Elem {
         }
     }
 
+    /// Whether the element is a list over a value settled again in a copied
+    /// container (`Outlining::settle_clones`), from its source's DoenetML.
+    pub(crate) fn list_whole_again(&self) -> bool {
+        self.node == NodeId::NONE
+            && self.source != NodeId::NONE
+            && self.extend.is_none()
+            && super::record::is_list_whole(self.component_type)
+    }
+
     /// This element as its box: an `_error` element
     /// with its node and name, and no props, children, body or extend.
     pub(crate) fn as_box(&self) -> Elem {
