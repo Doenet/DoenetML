@@ -4325,13 +4325,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
         }
-        let Some(&Step::Elem(x)) = r.steps.last() else {
-            return None;
-        };
-        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
-            return None;
-        }
-        let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, x) = self.p.whole_elem(self.t, p)?;
         let index = IndexPlan::constant(k as i64);
         let step = match self.p.rd.referent_row(rt, x).body {
             Body::Repeat { .. } => Step::Iter(index),
@@ -4523,6 +4517,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// shape's (`$pg.vertices`) among them, as many as the source counts.
     pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
         self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many entries the one list `p` names by an index
+    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.p.names_indexed_list(self.t, p)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, ty.resolve_prop("numItems")?));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// A reference to how many points the list of points `p` names whole

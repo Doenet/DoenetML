@@ -10,7 +10,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
 use crate::limits::MAX_VEC_IN;
-use crate::program::{Post, Reduction};
+use crate::program::{OpSpec, Post, Reduction, VecOp};
 
 component! {
     /// A number over its children read as a list (ADR 0041), or over math the
@@ -115,6 +115,28 @@ pub(crate) enum Spelled {
     CallOfTwo(&'static str),
     /// Nothing: the current core computes it over numbers only.
     Never,
+}
+
+impl crate::components::ComponentType {
+    /// Whether this type reduces its operands to one value, missing where
+    /// one of them is: a `<sum>` or a `<max>`, not a `<count>`.
+    pub(crate) fn reduces(self) -> bool {
+        use crate::components::ComponentType as T;
+        matches!(
+            self,
+            T::Sum
+                | T::Product
+                | T::Mean
+                | T::Median
+                | T::Min
+                | T::Max
+                | T::Mod
+                | T::Gcd
+                | T::Lcm
+                | T::Variance
+                | T::StandardDeviation
+        )
+    }
 }
 
 impl Spelled {
@@ -343,7 +365,24 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                             Some(n) => known += n as f64,
                             None => match ctx.points_count(*p) {
                                 Some(q) => counts.push(wiring.hidden(Source::reference(q))),
-                                None => known += 1.0,
+                                // One list by an index only the run knows
+                                // (`$r[$i]`): as many as it has, or the one
+                                // blank where the index names none.
+                                None => match ctx.indexed_list_count(*p) {
+                                    Some(q) => {
+                                        let n = wiring.hidden(Source::reference(q));
+                                        let one = wiring.hidden(Source::constant(1.0));
+                                        let made = wiring
+                                            .hidden(Source::computed(OpSpec::IsFinite, vec![n]));
+                                        let pick = wiring
+                                            .hidden(Source::computed(OpSpec::Add, vec![one, made]));
+                                        counts.push(wiring.hidden(Source::vector(
+                                            VecOp::Choose { n: 2 },
+                                            vec![pick, one, n],
+                                        )));
+                                    }
+                                    None => known += 1.0,
+                                },
                             },
                         },
                     },
