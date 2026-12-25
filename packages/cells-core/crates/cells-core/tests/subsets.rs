@@ -126,3 +126,15 @@ fn an_extend_of_a_subset_value_has_its_own_settings() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "x > 0|y > 0|(0, ∞)|0 < x < 1");
 }
+
+/// An extend reads its source's `variable`, where it writes none.
+#[test]
+fn an_extend_is_in_the_variable_of_the_input_it_extends() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<subsetOfRealsInput name="S" variable="t" prefill="t > 0"/>
+           <p name="p"><subsetOfReals extend="$S" displayMode="inequalities"/>; <subsetOfReals extend="$S" variable="u" displayMode="inequalities"/></p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "t > 0; u > 0");
+}

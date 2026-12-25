@@ -6290,6 +6290,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // are lists too.
         (rd.names_a_list_value(ar, self.t, p)
             || rd.names_iterations(ar, self.t, p, false)
+            || rd.names_a_list_prop(ar, self.t, p)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }

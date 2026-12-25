@@ -230,7 +230,10 @@ impl Outlining<'_> {
                     self.outlined(rt).elems[x.index()].body,
                     Body::Repeat { .. } | Body::Collect { .. }
                 );
-                if !collection && (ty.list_entry().is_none() || ty.lists_items()) {
+                // A sampler or a selection that draws one is one value.
+                if !collection && (ty.list_entry().is_none() || ty.lists_items())
+                    || self.rd().draws_one(&self.ar, t, p)
+                {
                     continue;
                 }
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);

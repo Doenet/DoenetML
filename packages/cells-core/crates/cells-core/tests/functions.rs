@@ -246,7 +246,7 @@ fn a_function_of_one_on_a_domain_or_with_no_formula() {
                 "{F}<function name=\"g\">$$f(2x)+1</function><derivative name=\"d\">$g</derivative>"
             ),
             "$$g(1.5)|$g.maxima|$g.minima|<math>$g.formula</math>|<math>$d.formula</math>|<number>$$d(1.5)</number>",
-            "5|(1, 6)|(-1, -2)|＿|＿|NaN",
+            "5|(1, 6)|(-1, -2)|＿|＿|＿",
         ),
         (
             format!(
