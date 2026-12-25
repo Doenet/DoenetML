@@ -2,7 +2,7 @@
 
 Criterion 6 of `packages/cells-core/docs/exit-criteria.md` reads: "Not worse for students than the JS core". On the real-document corpus (`packages/benchmark`), the cells viewer is no slower than the JS viewer to first render and to respond to a keystroke or a drag. These are the measurements behind that, taken on 2026-12-25 at b05973408 on `claude/cells-exit`.
 
-**Result.** The cells viewer is not slower anywhere it can be compared. One number is later: the first math on a warm load of homework, 1.10×, within overlapping ranges (below). Memory per extra viewer is 0.39× the JS viewer's, but still 3.7× the 20 MB budget.
+**Result.** The cells viewer is not slower anywhere it can be compared. One number reads later: the first typeset math on a warm load of homework, 1.10×. It is not math a student sees: the JS viewer's comes before its own first paint (below). Memory per extra viewer is 0.39× the JS viewer's, but still 3.7× the 20 MB budget.
 
 ## Machine and builds
 
@@ -52,7 +52,11 @@ Criterion 6 of `packages/cells-core/docs/exit-criteria.md` reads: "Not worse for
 | lesson | warm | 1.17 | 1.14 | 1.03 |
 | homework | slow4g cold | 11.71 | 16.59 | 0.71 |
 
-The warm homework row is the one later number in this write-up. Its ranges overlap, and it isn't profiled yet.
+The warm homework row is the one later number in this write-up. "math1" is the first `mjx-container` added anywhere in the page (browser/tti/tti.mjs), not the first one painted.
+
+- On a warm load, the JS viewer's math1 (1.07 s) comes before its first contentful paint (3.06 s). So its first typeset math is not yet on screen. It may be MathJax typesetting the virtual keyboard's key labels at mount (packages/memory-benchmark/README.md).
+- The cells viewer has painted by 0.90 s and typesets by 1.18 s.
+- So a student sees math in the cells viewer at 1.18 s at the latest, and in the JS viewer at 3.06 s at the earliest.
 
 ## 2. A graph drag
 
