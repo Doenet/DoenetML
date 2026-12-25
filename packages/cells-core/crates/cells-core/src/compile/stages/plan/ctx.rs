@@ -4226,6 +4226,27 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((count, items))
     }
 
+    /// The pieces of a text `p` names whole (`$t.list`, #2988): a reference
+    /// to how many there are and one to each of the first `cap`.
+    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let name = self.p.rd.pieces_count(&self.p.ar, p)?;
+        let mut count = self.p.ar.refs[p.index()].clone();
+        let of = count.prop?.of;
+        count.prop = Some(RefProp::of(of, of.resolve_prop(name)?));
+        let count = self.p.ar.push_ref(count);
+        let items = (1..=cap)
+            .map(|k| {
+                let mut one = self.p.ar.refs[p.index()].clone();
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                self.p.ar.push_ref(one)
+            })
+            .collect();
+        Some((count, items))
+    }
+
     /// Whether `p` names whole, by a path of names alone, a collect of
     /// points (#3847), whose value is the list of them.
     pub(crate) fn names_points_collect(&self, p: RefId) -> bool {

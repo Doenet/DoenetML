@@ -976,8 +976,11 @@ impl<'a> Planning<'a> {
     /// a capped list.
     fn live_collection(&self, t: TemplateId, q: RefId) -> bool {
         // The values a choice input that selects several has chosen likewise
-        // (#3691).
-        if self.live_iterates(t, q) || self.rd.live_sequence(&self.ar, t, q).is_some() {
+        // (#3691), and a text's items, words or characters (#2988).
+        if self.live_iterates(t, q)
+            || self.rd.live_sequence(&self.ar, t, q).is_some()
+            || self.rd.pieces_count(&self.ar, q).is_some()
+        {
             return true;
         }
         let plan = &self.ar.refs[q.index()];
