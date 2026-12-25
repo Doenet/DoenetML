@@ -126,11 +126,13 @@ impl Outlining<'_> {
             self.restep_extended_entries();
         }
         self.hold_clones_of_lists(&mut settled);
+        self.settle_clones(&mut settled);
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
         // repeat-like element no clone stands for (ADR 0041, step 4), its
         // count keyed by a node a clone has none of. The clones are made
-        // before the settling, so the copy is boxed here.
+        // before the settling, so the copy is boxed here. One settled
+        // just above is a list of its own.
         for t in 0..self.settled.templates.len() {
             let t = TemplateId::from_index(t);
             for e in ElemId::below(self.outlined(t).elems.len()) {
@@ -172,6 +174,54 @@ impl Outlining<'_> {
                         "{tag} over a math value inside a copied container"
                     )),
                 );
+            }
+        }
+    }
+
+    /// Settle again each clone a container copy holds of a list in
+    /// `settled` whose content is a reference: read from the DoenetML of
+    /// the list it is a clone of, by what the reference names where the
+    /// clone stands, as a cloned collect is (#3868). Each settled joins
+    /// `settled`, as a clone of it can be next.
+    fn settle_clones(&mut self, settled: &mut HashSet<(TemplateId, ElemId)>) {
+        loop {
+            let mut clones = Vec::new();
+            for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+                for (ei, el) in self.outlined(t).elems.iter().enumerate() {
+                    let e = ElemId::from_index(ei);
+                    let Some(ep) = el.extend.filter(|_| el.cloned) else {
+                        continue;
+                    };
+                    let plan = &self.ar.refs[ep.index()];
+                    if let ([Step::Elem(c)], 0, None) = (&plan.steps[..], plan.hops, plan.prop)
+                        && settled.contains(&(t, *c))
+                        && !settled.contains(&(t, e))
+                    {
+                        clones.push((t, e, *c));
+                    }
+                }
+            }
+            let before = settled.len();
+            for (t, e, c) in clones {
+                let source = self.source_node(t, c);
+                let root = self.work.clones.of.get(&(t, e)).map(|&(_, root)| root);
+                let Some(root) = root.filter(|_| source != NodeId::NONE) else {
+                    continue;
+                };
+                let was = self.outlined(t).elems[e.index()].clone();
+                self.outlined_mut(t).elems[e.index()].source = source;
+                if self.settle_over_value(t, e) {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.cloned = false;
+                    self.work.clones.of.remove(&(t, e));
+                    self.work.clones.rebuilt.insert((t, e), root);
+                    settled.insert((t, e));
+                } else {
+                    self.outlined_mut(t).elems[e.index()] = was;
+                }
+            }
+            if settled.len() == before {
+                break;
             }
         }
     }
@@ -1056,8 +1106,9 @@ impl Outlining<'_> {
         if self.tables[t.index()].is_box(e) {
             return false;
         }
+        let node = self.source_node(t, e);
         let el = &self.outlined(t).elems[e.index()];
-        let (node, name_scope, ty) = (el.node, el.name_scope, el.component_type);
+        let (name_scope, ty) = (el.name_scope, el.component_type);
         let Some(over) = whole_type(ty) else {
             return false;
         };
