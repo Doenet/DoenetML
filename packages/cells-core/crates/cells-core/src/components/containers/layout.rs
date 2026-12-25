@@ -620,7 +620,7 @@ pub(crate) fn absolute_sizes(
     let mut out = Vec::new();
     if absolute(&["widths", "width"], usize::MAX) {
         out.push(Diagnostic {
-            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
             ..Diagnostic::warning(
                 "doenet-w0018",
                 Some(el),
@@ -630,7 +630,7 @@ pub(crate) fn absolute_sizes(
     }
     if absolute(&["margins"], 2) {
         out.push(Diagnostic {
-            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            args: crate::diagnostics::texts(vec![("component", tag.to_string())]),
             ..Diagnostic::warning(
                 "doenet-w0019",
                 Some(el),

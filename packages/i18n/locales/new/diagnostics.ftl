@@ -514,6 +514,10 @@ reference-no-referent = सन्दर्भया निंतिं छुं
 
 reference-multiple-referents = सन्दर्भया निंतिं अप्व लक्ष्य लुत: `{ $reference }`
 
+reference-names-nothing = सन्दर्भया निंतिं छुं नं लक्ष्य लुइ मफुत: `{ $reference }`
+
+reference-names-several = सन्दर्भया निंतिं अप्व लक्ष्य लुत: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` या { $attribute } विशेषताया अवैध ढाँचा।

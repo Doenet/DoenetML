@@ -421,6 +421,10 @@ composite-circular-dependency =
 reference-no-referent = Úati katei lun referensia: `{ $reference }`
 reference-multiple-referents = Saragu katei lun referensia: `{ $reference }`
 
+reference-names-nothing = Úati katei lun referensia: `{ $reference }`
+
+reference-names-several = Saragu katei lun referensia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fórmatu mabuiti lun atributu { $attribute } lun `<{ $componentType }>`.

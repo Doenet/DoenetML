@@ -1435,7 +1435,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(m) if m.node != NodeId::NONE => m.node,
             _ => self.node(),
         };
-        let mut all = crate::diagnostics::texts(args.iter().cloned());
+        let mut all = crate::diagnostics::texts(args.to_vec());
         all.extend(
             lists
                 .into_iter()
@@ -1462,7 +1462,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return;
         }
         let mut d = Diagnostic::info(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         let lists = lists.into_iter();
         (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
         self.p.ar.report(d);
@@ -3233,9 +3233,10 @@ impl<'a> PlanCtx<'_, 'a> {
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
-            self.warn(
+            self.warn_with(
                 crate::compile::ir::expr::MISSING_OPERAND,
                 &crate::compile::ir::expr::missing_operand(&text),
+                &[("text", text.trim().to_string())],
             );
         }
         self.p
@@ -3978,8 +3979,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Why bare reference `p`, an action's target, names no one component:
     /// the wrapper of several it names (a `<group>` of several, a
     /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
-    /// instead (ACTIONS-1.6). None when it names anything else.
-    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+    /// instead, where one of them has a name (ACTIONS-1.6). None when it
+    /// names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<(String, Option<String>)> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -3990,7 +3992,7 @@ impl<'a> PlanCtx<'_, 'a> {
             self.ref_written_tag(p),
             Some("repeat" | "repeatForSequence")
         ) {
-            format!("`{shown}[1]`")
+            Some(format!("{shown}[1]"))
         } else {
             let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
             let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
@@ -3999,14 +4001,9 @@ impl<'a> PlanCtx<'_, 'a> {
                     .then(|| rd.attr_text(d.attr_peek(node, "name")?))
                     .flatten()
             });
-            match name {
-                Some(name) => format!("`{shown}.{}`", name.trim()),
-                None => "the name of one of them".to_string(),
-            }
+            name.map(|name| format!("{shown}.{}", name.trim()))
         };
-        Some(format!(
-            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
-        ))
+        Some((shown, one))
     }
 
     /// The literal text the element reference `p` names by a path of names
@@ -5271,7 +5268,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let source = self.ref_shown(p);
         let message = what.message(&source);
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),
             ("source", source),
             ("itemType", what.item_type),
@@ -5342,7 +5339,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_with(node, code, message, args)
     }
 
@@ -5356,7 +5353,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
@@ -5371,7 +5368,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         self.p.ar.report(d);
     }
 
@@ -5387,7 +5384,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5503,7 +5500,7 @@ impl<'a> PlanCtx<'_, 'a> {
         message: &str,
         args: &[(&'static str, String)],
     ) -> Warned {
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }

@@ -525,6 +525,10 @@ reference-no-referent = Къалурун патал объект жагъана�
 
 reference-multiple-referents = Къалурун патал гзаф объект жагъана: `{ $reference }`
 
+reference-names-nothing = Къалурун патал объект жагъанач: `{ $reference }`
+
+reference-names-several = Къалурун патал гзаф объект жагъана: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` компонентдин { $attribute } атрибутдин формат дуьз туш.

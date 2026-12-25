@@ -2999,7 +2999,7 @@ impl<'a> Planning<'a> {
     fn piece_point(&mut self, t: TemplateId, toks: &[Token], text: &str) -> Result<[Source; 2]> {
         let bad = || Error::BadMath {
             text: text.to_string(),
-            reason: "a point list's entry is a pair, `(a, b)`".into(),
+            reason: crate::error::NO_PAIR.into(),
         };
         let entries = crate::compile::ir::expr::tuple_entries(toks).ok_or_else(bad)?;
         if entries.len() != 2 {

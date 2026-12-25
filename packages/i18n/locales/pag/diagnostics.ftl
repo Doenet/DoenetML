@@ -522,6 +522,10 @@ reference-no-referent = Anggapoy naromog a tutukoyen na reference: `{ $reference
 
 reference-multiple-referents = Dakel so naromog a tutukoyen na reference: `{ $reference }`
 
+reference-names-nothing = Anggapoy naromog a tutukoyen na reference: `{ $reference }`
+
+reference-names-several = Dakel so naromog a tutukoyen na reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Aliwan format na atributon { $attribute } na `<{ $componentType }>`.

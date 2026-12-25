@@ -499,6 +499,10 @@ reference-no-referent = Gnun referent trovà për ël riferiment: `{ $reference 
 
 reference-multiple-referents = Pì referent trovà për ël riferiment: `{ $reference }`
 
+reference-names-nothing = Gnun referent trovà për ël riferiment: `{ $reference }`
+
+reference-names-several = Pì referent trovà për ël riferiment: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formà nen bon për l'atribut { $attribute } ëd `<{ $componentType }>`.

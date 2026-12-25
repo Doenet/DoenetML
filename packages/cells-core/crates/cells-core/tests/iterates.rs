@@ -236,16 +236,22 @@ fn function_iterates_with_no_function_or_sizes_that_differ_is_an_error() {
     let (shown, diags) = iterates_of("", r#"initialValue="1" numIterates="2""#);
     assert_eq!(shown, "[] [＿] 0");
     assert_eq!(diags, [("cells-iterates-cannot".into(), None)]);
-    for (pre, initial) in [
+    for (pre, initial, code) in [
         (
             r#"<function name="f" variables="x y">x+y</function>"#,
             "(1,2)",
+            "doenet-w0056",
         ),
         (
             r#"<function name="f" variables="u v">(v, u+v)</function>"#,
             "1",
+            "cells-iterates-cannot",
         ),
-        (r#"<function name="f">2x</function>"#, "(1,2)"),
+        (
+            r#"<function name="f">2x</function>"#,
+            "(1,2)",
+            "cells-iterates-cannot",
+        ),
     ] {
         let (shown, diags) = iterates_of(
             pre,
@@ -254,7 +260,7 @@ fn function_iterates_with_no_function_or_sizes_that_differ_is_an_error() {
         assert!(shown.starts_with("[＿, ＿]"), "{pre} {initial}: {shown}");
         assert_eq!(
             diags,
-            [("cells-iterates-cannot".into(), Some("function".into()))],
+            [(code.into(), Some("function".into()))],
             "{pre} {initial}"
         );
     }
