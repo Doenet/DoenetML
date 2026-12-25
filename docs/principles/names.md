@@ -2323,12 +2323,6 @@ expect:
         viaInnerPoint: { coords: [2, 3] }
     diagnostics:
         - { level: warning, marks: $viaBoolean }
-expectedFailures:
-    cells:
-        ref: "#3372"
-        reason: "a point read inside a number in a label is an arity error"
-        fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<number>$viaNumber</number>"'
 ```
 
 ```yaml case
@@ -2341,12 +2335,6 @@ expect:
     # `<section>` a `<label>` doesn't take, would satisfy it too, and this check would change.
     diagnostics:
         - { level: error, marks: $a }
-expectedFailures:
-    cells:
-        ref: "#3334"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "$a"'
 ```
 
 
@@ -2371,13 +2359,6 @@ expect:
         - { level: error, marks: "$s[2]", code: doenet-e0005 }
         - { level: error, marks: "$s[1]", code: doenet-e0005 }
         - { level: error, marks: "$t[1]", code: doenet-e0005 }
-expectedFailures:
-    cells:
-        ref: "#4639"
-        reason: "an exclude written as a math with a reference is refused as an attribute value (cells-bad-attribute-value)"
-        fails:
-            - 'after the load: no error at "$t[1]"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "exclude=\"2$t[1]\""'
 ```
 
 ```yaml case

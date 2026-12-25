@@ -3041,27 +3041,30 @@ impl<'a> PlanCtx<'_, 'a> {
     /// it as not written (DIAGNOSTICS-2.8, #3072). Text written empty is
     /// left to the planner.
     pub(crate) fn literal_not_a_number(&mut self, name: &str) -> bool {
+        match self.no_number_written(name) {
+            None => false,
+            Some((attr, text)) => {
+                self.error_not_boxing(&Error::BadNumber { attr, text });
+                true
+            }
+        }
+    }
+
+    /// Attribute `name` as it is written and its text, when that is
+    /// literal and neither a number nor a constant.
+    pub(crate) fn no_number_written(&self, name: &str) -> Option<(String, String)> {
         let node = self.node();
         if node == NodeId::NONE {
-            return false;
+            return None;
         }
         let rd = &self.p.rd;
-        let Some(a) = rd.dast.attr_peek(node, name) else {
-            return false;
-        };
-        let Some(text) = rd.attr_text(a) else {
-            return false;
-        };
+        let a = rd.dast.attr_peek(node, name)?;
+        let text = rd.attr_text(a)?;
         let t = text.trim();
-        if t.is_empty() || super::display::constant_math(t).is_some_and(|v| !v.is_nan()) {
-            return false;
-        }
-        let error = Error::BadNumber {
-            attr: rd.dast.attr_name(a).to_string(),
-            text: t.to_string(),
-        };
-        self.error_not_boxing(&error);
-        true
+        let number = t.is_empty()
+            || super::display::constant_math(t).is_some_and(|v| !v.is_nan())
+            || crate::compile::read::scientific_literal(t).is_some();
+        (!number).then(|| (rd.dast.attr_name(a).to_string(), t.to_string()))
     }
 
     /// The text child `k` of the element holds, white space collapsed as

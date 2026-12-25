@@ -600,26 +600,6 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
             - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"e\"'
             - 'after step 1 (click): unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
-    cells:
-        ref: "#3937"
-        reason: "a numSamples that isn't whole is an error, and the sampler an error box, so the callAction naming it is an error too"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "variance=\"-1\""'
-            - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"0.4\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.5\""'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): no error at \"variance=\\\"-1\\\"\""
-            - "after step 1 (click): no error at \"numTrials=\\\"-1\\\"\""
-            - "after step 1 (click): no error at \"logVariance=\\\"-1\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.4\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"2.5\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"0.4\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.5\\\"\""
 ```
 
 ## Reported moments
@@ -987,14 +967,6 @@ expectedFailures:
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
             - 'after the load: no error at "step=\"x\""'
-    cells:
-        ref: "#3938, #4354"
-        reason: "an error at the tag, an error box with no blanks, NaN draws for an infinite from, and an exclude holding x refused at the tag"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "step=\"x\""'
-            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"1 x\\\"\""
-            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"x\\\"\""
 ```
 
 ```yaml case

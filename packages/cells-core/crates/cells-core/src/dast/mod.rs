@@ -943,8 +943,38 @@ impl Dast {
     pub(crate) fn settle_attributes(&mut self) {
         self.hide_empty_values(crate::components::attr_takes_one_value);
         crate::components::values::sequence_parameters::take_out_invalid(self);
+        self.round_counts();
         self.gather_table_rows();
         self.write_conditions(crate::components::attr_is_flag);
+    }
+
+    /// Writes a count of a selection or a sampler that is a number and not
+    /// a whole one as the nearest whole number, a half up, and one below 0
+    /// as 0 (CHOICES-2.5, sampleRandomNumbers.num-samples), so every stage
+    /// reads the count it draws.
+    fn round_counts(&mut self) {
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element {
+                continue;
+            }
+            let count = match self.str(n) {
+                tag if tag.starts_with("select") => "numToSelect",
+                tag if tag.starts_with("sample") => "numSamples",
+                _ => continue,
+            };
+            let Some(a) = self.attr_peek(n, count) else {
+                continue;
+            };
+            if let &[text] = self.attr_children(a)
+                && self.kind(text) == NodeKind::Text
+                && let Ok(v) = self.str(text).trim().parse::<f64>()
+                && v.is_finite()
+                && (v < 0.0 || v.fract() != 0.0)
+            {
+                let whole = crate::program::js_round(v).max(0.0) + 0.0;
+                self.str_[text.index()] = self.intern_late(&whole.to_string());
+            }
+        }
     }
 
     /// Each boolean attribute `is_flag` names, by its element's tag and its

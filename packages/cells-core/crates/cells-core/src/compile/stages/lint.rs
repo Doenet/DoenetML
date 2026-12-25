@@ -1865,6 +1865,48 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
                     });
                 }
             }
+            // Blocks in a label, which holds a line: a warning at the
+            // label. One that names what the label is of reads itself
+            // (NAMES-1.7, #3334).
+            t if holds_content(t)
+                && let Some(l) = owner(n).filter(|&o| el(o) == Some("label")) =>
+            {
+                let of = up(l).and_then(|o| written_name(d, o));
+                let mut reads_itself = false;
+                let mut inside: Vec<NodeId> = d.children(n).to_vec();
+                while let Some(m) = inside.pop() {
+                    inside.extend(d.children(m));
+                    if d.kind(m) == NodeKind::Macro
+                        && let &[name] = d.macro_path(m)
+                        && of.is_some_and(|of| d.strings.get(name).trim() == of)
+                    {
+                        let error = crate::error::Error::Cycle(format!("${}", d.macro_display(m)));
+                        found.push(Diagnostic::error(Some(m), &error));
+                        reads_itself = true;
+                    }
+                }
+                if !reads_itself && !found.iter().any(|f| f.node == Some(l)) {
+                    // A `<section>` is a division of that type.
+                    let tag = match d.attr_peek(n, "type") {
+                        Some(a) if t == "division" => attr_text(d, a).trim().to_string(),
+                        _ => t.to_string(),
+                    };
+                    found.push(Diagnostic {
+                        args: crate::diagnostics::texts(vec![
+                            ("componentType", "label".to_string()),
+                            ("children", format!("`<{tag}>`")),
+                            ("rowOfTabular", "false".to_string()),
+                        ]),
+                        ..Diagnostic::warning(
+                            "doenet-w0107",
+                            Some(l),
+                            format!(
+                                "Invalid children for `<label>`: Found invalid children: `<{tag}>`"
+                            ),
+                        )
+                    });
+                }
+            }
             "label" if d.attr(n, "for").is_some() && within(n, "graph") => {
                 found.push(Diagnostic::warning(
                     "doenet-w0021",

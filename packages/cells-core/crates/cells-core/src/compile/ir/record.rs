@@ -2175,7 +2175,23 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
-                AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
+                match self.plan_scalar_list(ar, t, scope, a, decl.name == "xs") {
+                    // An exclude holding what is no number is an error at
+                    // it, read as not written (DIAGNOSTICS-2.8); with a
+                    // `step` that is none, the error is the step's.
+                    Err(Error::BadValue { .. })
+                        if decl.name == "exclude" && self.attr_text(a).is_some() =>
+                    {
+                        let step = d.attr_peek(node, "step").and_then(|a| self.attr_text(a));
+                        if step.is_none_or(|s| {
+                            crate::compile::stages::plan::constant_math(s.trim()).is_some()
+                        }) {
+                            self.invalid_value(ar, node, a, InvalidKind::Number);
+                        }
+                        AttrValue::Absent
+                    }
+                    list => AttrValue::Scalars(list?),
+                }
             }
             AttrKind::Entries => {
                 let commas = d.kind(node) == NodeKind::Element && d.is_from_function_macro(node);
