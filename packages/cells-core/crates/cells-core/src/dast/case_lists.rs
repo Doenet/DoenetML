@@ -5,7 +5,7 @@
 //! as a list of its own.
 
 use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, PathPart, StrId};
-use crate::components::ComponentType;
+use crate::components::{ComponentType, PropType};
 
 /// What the tree has for lists of collections named in cases.
 #[derive(Debug, Clone, Default)]
@@ -60,11 +60,15 @@ impl Dast {
             return None;
         }
         let collections: Vec<&str> = nodes()
-            .filter(|&n| {
-                matches!(
-                    self.str(n),
-                    "repeat" | "repeatForSequence" | "select" | "collect"
-                )
+            .filter(|&n| match self.str(n) {
+                "repeat" | "repeatForSequence" | "select" | "collect" => true,
+                // One whose count a value may give.
+                "sequence" => ["length", "from", "to", "step"].iter().any(|name| {
+                    self.attr_peek(n, name).is_some_and(|a| {
+                        (self.attr_children(a).iter()).any(|&k| self.kind(k) != NodeKind::Text)
+                    })
+                }),
+                _ => false,
             })
             .filter_map(|n| self.attr_peek(n, "name"))
             .filter_map(|a| match self.attr_children(a) {
@@ -78,9 +82,14 @@ impl Dast {
         let mut reads = Vec::new();
         let mut paths: Vec<Vec<StrId>> = Vec::new();
         for n in nodes() {
+            // What reads a list: a list, an operator, or a value, which
+            // tells that a list is not one.
             if self.str(n) != "list"
-                && !ComponentType::from_tag(self.str(n))
-                    .is_some_and(crate::components::values::list::holds_sources)
+                && !ComponentType::from_tag(self.str(n)).is_some_and(|ty| {
+                    crate::components::values::list::holds_sources(ty)
+                        || ty.list_entry().is_some()
+                        || PropType::Is(ty).value_kind().is_some()
+                })
             {
                 continue;
             }

@@ -739,6 +739,10 @@ impl Emit<'_> {
                     continue;
                 }
                 let ty = self.x.components.component_type[c.index()];
+                // One boxed after it was planned has none of its ports.
+                if ty.plays(crate::components::Role::Refused) {
+                    continue;
+                }
                 for (op, _) in crate::components::derived::echoes_of(ty) {
                     if let Some(&port) = echoes.get(&(node, op)) {
                         let cell = slot_to_cell[slots.slot(c, port.index()).index()];

@@ -1063,11 +1063,9 @@ impl Outlining<'_> {
             let up = self.outlined(t).elems[e.index()].name_scope;
             if up != ROOT_SCOPE {
                 e = up;
-            } else if let Some(at) = self.outlined(t).parent {
-                left = true;
-                (t, e) = at;
             } else {
-                return None;
+                (t, e) = self.outlined(t).parent?;
+                left = true;
             }
             let below = std::mem::replace(&mut node, written(t, e));
             // A copy that was given what is below, not one holding it as
@@ -1614,11 +1612,17 @@ impl Outlining<'_> {
                         // items follow a table (a regular polygon's).
                         Body::Repeat { template } => {
                             matches!(rt.structure_kind(), Some(StructureKind::Repeat { .. }))
-                                && self
+                                && (self
                                     .outlined(template)
                                     .elems
                                     .iter()
                                     .any(|r| r.node != NodeId::NONE)
+                                    // Or a sequence of a computed length,
+                                    // whose items it makes itself.
+                                    || whole && {
+                                        let node = self.outlined(rt_t).elems[re.index()].node;
+                                        node != NodeId::NONE && d.str(node) == "sequence"
+                                    })
                         }
                         _ if !whole => false,
                         Body::Collect { .. } => {
