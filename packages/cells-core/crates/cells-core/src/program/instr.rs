@@ -121,7 +121,8 @@ pub enum SymKind {
     /// text (a number as JavaScript writes it, an expression as the
     /// engine prints it); else those with a numerical value first, by
     /// value, a NaN number after them, then the expressions with none, by
-    /// their text. Equal inputs keep their order. `kinds` as for `Join`.
+    /// their text. Blanks come after every value. Equal inputs keep
+    /// their order. `kinds` as for `Join`.
     Order {
         /// How many inputs, and outputs.
         n: u8,
@@ -1987,9 +1988,12 @@ impl SymKind {
     }
 
     /// Whether output `k`, past the first, is an expression handle too: a
-    /// periodic set's listing.
+    /// periodic set's listing, a spline's knots and its coefficients.
     pub(crate) fn makes_math_at(self, k: u8) -> bool {
-        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
+        matches!(
+            (self, k),
+            (SymKind::PeriodicSet { .. }, 2) | (SymKind::Interpolate { .. }, 1 | 2)
+        )
     }
 
     /// Whether the output is an expression handle (a math cell).

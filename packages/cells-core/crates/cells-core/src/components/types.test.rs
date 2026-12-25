@@ -892,6 +892,11 @@ fn what_is_found_once_agrees_with_the_definitions() {
                     t.finds_root_prop(n, pi),
                     "{t:?}'s prop {pi} of {n}, as a root"
                 );
+                assert_eq!(
+                    t.sent_if_given(pi),
+                    t.finds_sent_if_given(pi),
+                    "{t:?}'s prop {pi} of {n}, as sent if given"
+                );
             }
         }
         for d in t.prop_defs() {

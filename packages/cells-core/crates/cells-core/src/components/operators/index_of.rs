@@ -232,7 +232,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     // for it where the operands' type is read; the position is found in
     // the list of every item, however many (LISTS-2.5).
     let written = pieces.clone();
-    let (pieces, counts, _) = super::sort::live_operands(ctx, pieces);
+    let (pieces, counts, trailing) = super::sort::live_operands(ctx, pieces);
     // How bare text is read, and so how the operands compare: as text when
     // any is a text, as booleans when `type` says so, as maths, ordered as
     // a sort orders them, when any is one (plain text is maths, TYPES-2.6,
@@ -248,9 +248,15 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
     } else {
         reading(ctx, attrs.r#type.as_deref())
     };
-    if !counts.is_empty() && (as_text || as_boolean || as_math) {
+    // Among texts and maths a position is its operand's only where one such
+    // collection comes last; and a text made of the missing value is a word.
+    if !counts.is_empty()
+        && (as_boolean
+            || (as_text || as_math) && !trailing
+            || as_text && !super::sort::all_texts(&ops))
+    {
         return Err(Error::Unsupported(format!(
-            "<{}> of a collection whose count a value gives: only of numbers",
+            "<{}> of a collection whose count a value gives: only of numbers, or of texts or maths with one such collection, last",
             ty.tag()
         )));
     }
@@ -313,15 +319,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &find: &Find) -> Result<ElemWiring> {
                 Find::Equal => TextFind::Equal,
                 Find::Place => TextFind::Place { right, unsorted },
             };
-            Source::computed(
+            let found = Source::computed(
                 OpSpec::Sym(SymKind::TextFind {
                     n: byte(args.len()),
                     kinds: 0,
                     find,
                 }),
                 args,
-            )
-            .into()
+            );
+            if counts.is_empty() {
+                found.into()
+            } else {
+                // None where the collection holds more than are read.
+                let cap = ctx.live_cap();
+                let n = ops.len() - counts.len() * cap;
+                let live = super::sort::live_count(&mut wiring, cap, n, &counts);
+                let zero = wiring.hidden(Source::constant(0.0));
+                let known = wiring.hidden(Source::computed(OpSpec::Mul, vec![zero, live]));
+                let found = wiring.hidden(found);
+                Source::computed(OpSpec::Add, vec![found, known]).into()
+            }
         }
         (_, target) if !counts.is_empty() => {
             let joined = super::over_math::joined_items(ctx, &mut wiring, &written)?

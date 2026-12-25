@@ -25,6 +25,15 @@ component! {
         // NaN when not written: no maximum. An attribute, not a property
         // (LISTS-2.3).
         maxNumber: by_planner { unnamed },
+        // How its entries show, over what their sources write and under
+        // what is written on an entry (LISTS-1.5, #3851). Attributes, not
+        // properties, as a list's are (LISTS-2.3).
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
     }
     alternate_names {
         // Its count, as a collection's is named (LISTS-2.3, #3003).

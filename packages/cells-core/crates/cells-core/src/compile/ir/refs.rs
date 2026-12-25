@@ -285,6 +285,14 @@ impl ValueText {
 }
 
 impl RefPlan {
+    /// Whether it names, or reads through, an item a collect gathers
+    /// (`$c[2]`), known once the collects have gathered.
+    pub(crate) fn names_gathered(&self) -> bool {
+        self.steps
+            .iter()
+            .any(|s| matches!(s, Step::Item(crate::components::Collection::Gathered, _)))
+    }
+
     /// A plan the compile makes itself, from no macro: `steps` from `hops`
     /// templates up, ending on `prop`, shown as `display` in an error.
     pub(crate) fn made(
