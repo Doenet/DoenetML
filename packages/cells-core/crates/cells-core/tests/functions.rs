@@ -269,6 +269,24 @@ fn a_function_of_one_on_a_domain_or_with_no_formula() {
     }
 }
 
+/// A point constrained to a function goes to its graph's point over it, and
+/// with none there to the nearest, by where a drag asked it to be.
+#[test]
+fn a_point_over_no_point_of_a_graph_goes_to_the_nearest() {
+    let mut doc = load(
+        r#"<function name="f">sqrt(x)</function><graph><point name="P" x="-1" y="3"><constrainTo>$f</constrainTo></point></graph><p name="p">$P</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("P").unwrap();
+    let cells = ["x", "y"].map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+    assert_eq!(common::text(&doc, "p"), "(0.54, 0.735)");
+    for (values, shown) in [([4.0, 7.0], "(4, 2)"), ([-1.0, 3.0], "(0.54, 0.735)")] {
+        doc.request_points(&[cells_core::PointRequest { cells, values }]);
+        assert_eq!(common::text(&doc, "p"), shown);
+        assert_eq!(cells_core::testing::reference::check(&doc), None);
+    }
+}
+
 /// An evaluation written in an attribute (`radius="$$f(1)"`) is a value
 /// there as in content, of a function no formula is put in for too: one
 /// given by points, of pieces, or with a domain.

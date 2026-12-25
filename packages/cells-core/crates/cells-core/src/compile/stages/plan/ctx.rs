@@ -1873,6 +1873,23 @@ impl<'a> PlanCtx<'_, 'a> {
             .plan_intervals(&mut self.p.ar, self.t, scope, nodes)
     }
 
+    /// [`Self::intervals`] of tokens (`math_tokens`).
+    pub(crate) fn intervals_of(&mut self, toks: &[Token]) -> Result<Option<Vec<IntervalAttr>>> {
+        self.p
+            .rd
+            .intervals_of_tokens(&mut self.p.ar, toks, MathSrc(&[]))
+    }
+
+    /// Whether `p` names an `<interval>`, a list of them or an entry of one,
+    /// or a function's `domain`: what gives a function its domain (#4298).
+    pub(crate) fn names_intervals(&self, p: RefId) -> bool {
+        let entry = !self.p.ar.refs[p.index()].entries.is_empty();
+        let ty = self.p.rd.ref_target_type(&self.p.ar, self.t, p);
+        let gives = matches!(ty, Ok(Some(ty)) if ty.def().flags.gives_domain);
+        self.ref_prop_name(p)
+            .map_or(gives, |prop| prop == "domain" || gives && entry)
+    }
+
     /// The math cell of the symbol `name`, a constant: a function's
     /// variable (ADR 0049).
     pub(crate) fn symbol(&mut self, name: &str) -> Source {

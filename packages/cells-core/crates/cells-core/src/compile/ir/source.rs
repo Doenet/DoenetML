@@ -169,6 +169,10 @@ pub(crate) enum Flow {
     /// operators where the expression is numeric, else the handle, as the
     /// type pass types it (ADR 0043). One cell either way.
     MathEntry(ExprId),
+    /// An entry that is a constant written as more than a number
+    /// (`(6/4, 2e)`): a math cell of its own, the math written, which a
+    /// request writes.
+    WrittenEntry(ExprId),
     /// A `<math>`'s `value` prop: the literal if the expression is a
     /// number, the lowered operators if numeric, else an `Evaluate` of its
     /// `expr`.
@@ -232,6 +236,7 @@ impl Flow {
                 | Flow::SymExpr(..)
                 | Flow::MathWritten(..)
                 | Flow::MathEntry(_)
+                | Flow::WrittenEntry(_)
         )
     }
 }
@@ -487,6 +492,7 @@ mod tests {
             (Flow::SymExpr(expr, Post::None), true),
             (Flow::MathWritten(expr, Post::None), true),
             (Flow::MathEntry(expr), true),
+            (Flow::WrittenEntry(expr), true),
         ];
         for (flow, document) in flows {
             assert_eq!(
