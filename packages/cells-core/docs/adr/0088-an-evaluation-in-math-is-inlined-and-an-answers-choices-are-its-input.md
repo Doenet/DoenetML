@@ -163,3 +163,24 @@ a leaf (`tests/inlined_evaluations.rs`), a domain holding where
 inlining would have dropped it. An evaluation inside a condition, or
 in math read with `format`, `splitSymbols` or `functionSymbols`, stays
 refused.
+
+## Amendment (2026-12-25): a function's formula that evaluates another
+
+`<function name="g">$$h(x)+1</function>`, with `h` interpolated, piecewise,
+not symbolic or a derivative of one of those, has no formula to inline, and
+was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
+
+- An evaluation in a function's or a curve's formula that is not inlined is
+  read through the `<evaluate>`'s `applied`: `h` applied to its input
+  (`sym::applied`), a marker in the expression, as an ODE's solution is
+  (ADR 0118), wherever `h` has no formula or a domain with an end.
+- `g`'s `evalExpr` holds it, which its evaluations, samples, extrema and
+  points read: `h`'s value once the input is a number, and with a formula
+  outside its domain the blank (`＿ + 1`), as the current core.
+- `g`'s `expr` is what shows of it (`SymKind::Unapplied`): the formula, or
+  the blank where `h` has none. So nothing shown, compared or
+  differentiated holds a marker.
+- The extrema of one with a formula are searched with its derivative, of one
+  with none by its values alone, as the current core.
+- An evaluation is inlined only where the function's formula holds numbers
+  by its elements' tags. Any other is an `<evaluate>`, no longer refused.

@@ -3145,7 +3145,9 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 233;
+        // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
+        // (ADR 0141).
+        const PLAN_CTX_METHODS: usize = 234;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

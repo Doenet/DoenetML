@@ -200,12 +200,15 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
-    /// An evaluation as a function's formula reads it (`$$h(x)+1`): input
-    /// 0, its expression, where it is symbolic (input 1 is 1) and has one;
-    /// else the function inputs 3.. give (`D`, then one piece) applied to
-    /// the math in input 2: its value where that is a number, else a
-    /// marker of it (`sym::applied`). A math cell.
+    /// An evaluation as a function's formula reads it (`$$h(x)+1`): the
+    /// function inputs 3.. give (`D`, then one piece) applied to the math
+    /// in input 2: its value where that is a number, else a marker of it
+    /// (`sym::applied`). Input 0, its expression, where it is symbolic
+    /// (input 1 is 1) and has one, unless a domain has an end. A math cell.
     Applied,
+    /// Input 0, a formula that applies functions (`sym::applied`), as it
+    /// shows: the blank where one has no formula. A math cell.
+    Unapplied,
     /// A `<curve>`'s Bézier spline's analysis, its inputs
     /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
     /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
@@ -753,8 +756,9 @@ pub enum SymKind {
     /// four numbers per variable as [`SymKind::EvalFunction`] reads `D`
     /// ([`SymKind::Pack`]), or, NaN, inputs 2 to 5 are the one variable's:
     /// where every input is a number and one is outside its variable's,
-    /// the blank symbolically, NaN numerically. A math cell, a tuple of
-    /// outputs a vector.
+    /// the blank symbolically, NaN numerically. Input 9 is the function's
+    /// `evalExpr`, read in place of its expression where it applies another
+    /// function (`sym::applied`). A math cell, a tuple of outputs a vector.
     SubstituteFunction {
         /// How many inputs.
         k: u8,
@@ -1996,6 +2000,7 @@ impl SymKind {
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
                 | SymKind::Applied
+                | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
@@ -2275,11 +2280,11 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Lorem) => 7,
             OpSpec::Sym(SymKind::EmptyText) => 0,
             OpSpec::Sym(SymKind::ExtractMath { .. }) => 2,
-            OpSpec::Sym(SymKind::MathOperator) => 1,
+            OpSpec::Sym(SymKind::MathOperator | SymKind::Unapplied) => 1,
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 9 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
@@ -2712,6 +2717,7 @@ mod arity {
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
             OpSpec::Sym(SymKind::Applied),
+            OpSpec::Sym(SymKind::Unapplied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2983,6 +2989,7 @@ mod arity {
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
                     SymKind::Applied => 152,
+                    SymKind::Unapplied => 153,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
