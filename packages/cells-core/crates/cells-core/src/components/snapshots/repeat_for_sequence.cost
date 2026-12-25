@@ -3,7 +3,7 @@ a property of its items after it names nothing: cells 33 · essential 2 · const
 from 1 by 1 by default: cells 29 · essential 0 · constant 29 · instrs 0 · components 8
 a length counts the iterations from from by step: cells 29 · essential 0 · constant 29 · instrs 0 · components 10
 from, to and length give the step: cells 34 · essential 1 · constant 20 · instrs 13 · components 9
-an extend takes the length it is given: cells 55 · essential 1 · constant 21 · instrs 33 · components 16
+an extend takes the length it is given: cells 58 · essential 1 · constant 21 · instrs 36 · components 16
 no to and no length: a NaN count, no iterations: cells 15 · essential 0 · constant 15 · instrs 0 · components 2
 the index counts from 1, whatever the values: cells 28 · essential 0 · constant 28 · instrs 0 · components 14
 the length is floored, at least zero, and at most maxNumber: cells 20 · essential 5 · constant 12 · instrs 3 · components 5
