@@ -1508,7 +1508,7 @@ impl<'c> Stamp<'c> {
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
                     // number as an expression, so a math leaf reading it
-                    // has the number.
+                    // has the number, or its text as written.
                     if symbolic && Some(port) == expr && !self.is_symbolic(m) {
                         let mt = self.component_type(m);
                         return match mt
@@ -1518,6 +1518,9 @@ impl<'c> Stamp<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, t, &[]) {
+                                    return form;
+                                }
                                 self.op(
                                     t,
                                     OpSpec::Sym(SymKind::NumberAsMath {
