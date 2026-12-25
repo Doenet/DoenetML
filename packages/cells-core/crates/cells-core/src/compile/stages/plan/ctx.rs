@@ -5767,6 +5767,17 @@ impl<'a> PlanCtx<'_, 'a> {
         let mut n = 0;
         let mut made = None;
         for item in self.p.rd.list_items(self.t, self.e) {
+            let cases = match &item {
+                Child::Elem(k) => self.case_items_counted(*k, wiring),
+                _ => None,
+            };
+            if let Some(count) = cases {
+                made = Some(match made {
+                    None => count,
+                    Some(sum) => wiring.hidden(Source::computed(OpSpec::Add, vec![sum, count])),
+                });
+                continue;
+            }
             let counts = match &item {
                 Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
                     Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
@@ -5789,6 +5800,55 @@ impl<'a> PlanCtx<'_, 'a> {
             None => Source::constant(f64::from(n)),
             Some(sum) => Source::computed_k(OpSpec::Add, sum, f64::from(n)),
         }
+    }
+
+    /// How many items conditional `k` among the element's children gives a
+    /// list of components: those of the list the case shown holds, or the
+    /// one blank while none is (LISTS-1.8, #3840). None for a conditional
+    /// whose cases aren't each one list of components.
+    fn case_items_counted(&mut self, k: ElemId, wiring: &mut ElemWiring) -> Option<Port> {
+        let row = self.p.rd.own_row(self.t, k);
+        let Body::Choice(cid) = row.body else {
+            return None;
+        };
+        let ty = row.component_type;
+        let def = self.p.rd.choice(cid);
+        if !def.reactive {
+            return None;
+        }
+        let lists: Vec<(TemplateId, ElemId)> = def
+            .branches
+            .iter()
+            .map(|&b| Some((b, self.p.rd.list_of_components_in(b)?)))
+            .collect::<Option<_>>()?;
+        let choice = PropSel::At(PropAt::Position(ty.choice_prop()?));
+        let choice = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            Some(crate::compile::ir::RefProp::of(ty, choice)),
+            RefDisplay::Spelled("(a child)".into()),
+        ));
+        let mut options = vec![wiring.hidden(Source::constant(1.0))];
+        for (i, &(b, x)) in lists.iter().enumerate() {
+            let ty = self.p.rd.own_row(b, x).component_type;
+            let count = ty.resolve_prop("numItems")?;
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![
+                    Step::Elem(k),
+                    Step::Item(Collection::Picks, IndexPlan::constant(i as i64 + 1)),
+                    Step::InOption(b),
+                    Step::Elem(x),
+                ],
+                Some(crate::compile::ir::RefProp::of(ty, count)),
+                RefDisplay::Spelled("(a child)".into()),
+            ));
+            options.push(wiring.hidden(Source::reference(p)));
+        }
+        let choice = wiring.hidden(Source::reference(choice));
+        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, choice, 1.0));
+        let count = crate::components::values::typed_sequence::choose(wiring, pick, &options);
+        Some(wiring.hidden(count))
     }
 
     /// How many components the element's children are, its element and

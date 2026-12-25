@@ -2844,19 +2844,11 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "$paras[2].text"'
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
     cells:
-        ref: "#3840"
-        reason: "a select named in the branches is refused (cells-unsupported) at a list made from it, which is empty"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index past the end as the document runs has no info"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no info at "$paras[2].text"'
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"atoms\" extend=\"$cc3.z\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"atoms\" extend=\"$cc3.z\"/>"'
 ```
 
 ```yaml case
@@ -2888,28 +2880,6 @@ steps:
           <list name="l" extend="$cc.r"/>
           <p>$l.numItems: $l[2].name</p>
       expect: { shows: "\\text{H}, \\text{He} \\text{H}, \\text{He} 2: Helium" }
-expectedFailures:
-    cells:
-        ref: "#3840, #4378"
-        reason: "a group named in the case is refused (cells-unsupported) at a list made from it"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
 ```
 
 ```yaml case
