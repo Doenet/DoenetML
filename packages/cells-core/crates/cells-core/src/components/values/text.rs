@@ -678,7 +678,8 @@ fn as_displayed(
         latex: false,
         number: math.is_none(),
         rounded: false,
-        plain: false,
+        // A coordinate that is a symbol is shown as one.
+        plain: math.is_none(),
     };
     Source::computed(OpSpec::Sym(text), args)
 }

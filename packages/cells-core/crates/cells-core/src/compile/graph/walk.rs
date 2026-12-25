@@ -164,7 +164,10 @@ impl<'c> Stamp<'c> {
             Step::Iface(cid, id) => match cur {
                 At::Comp(_) => {
                     let def = &self.c.plans.choices[cid.index()];
-                    let u = def.used_at[id].index();
+                    // One only what is boxed names is undefined.
+                    let Some(u) = def.used_at.get(id).map(|u| u.index()) else {
+                        return At::Missing;
+                    };
                     // A select a pick is taken of, in a select of one
                     // option: that option's element, as the build reads it.
                     if self.next_pick

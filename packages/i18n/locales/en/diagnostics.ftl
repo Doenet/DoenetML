@@ -4142,7 +4142,9 @@ answer-inside-math =
 # change; `several`, its target $target holds several components, and
 # $suggestion, when $hasSuggestion is `true`, names one; `ordered`, its target
 # is a `<{ $targetType }>`, which orders other values; `dimension`, the new
-# value has $found coordinates and the target $expected; `noSuchChoice`, $value
+# value has $found coordinates and the target $expected; `maxNumber`,
+# `tooManyEntries` and `tooFewEntries`, the new value has $found entries and
+# the list $target takes $expected; `noSuchChoice`, $value
 # is the text of no choice; `refused`, the target has `$attribute="false"`.
 action-can-never-act =
     { $reason ->
@@ -4160,6 +4162,18 @@ action-can-never-act =
            *[other] { $found } coordinates
         }, and its target has { $expected }, which can't change.
         [noSuchChoice] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is the text of none of its target's choices. Write the text of one of them.
+        [maxNumber] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and the `maxNumber` of `{ $target }` is { $expected }.
+        [tooManyEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. To add entries, write a list of its own in it, such as `<list name="more"/>`, and set that one.
+        [tooFewEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
         [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
        *[fixed] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
     }

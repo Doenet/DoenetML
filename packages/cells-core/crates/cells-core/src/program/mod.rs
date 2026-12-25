@@ -1848,7 +1848,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     match handle(expr) {
                         // One the engine holds; a cell that holds no
                         // expression is the blank, never read as one.
-                        Some(h) if h.index() < engine.len() => h,
+                        Some(h) if h.index() < engine.end() => h,
                         Some(_) => engine.blank(),
                         None if !value.is_nan() => engine.num(value),
                         None => engine.blank(),
@@ -2653,11 +2653,11 @@ fn run_text(
             let symbolic = || symbolic_handle(v(1)).map(Handle::new);
             let shown = match handle(v(0))
                 .or(written)
-                .or_else(symbolic)
                 .filter(|_| !number)
+                .or_else(|| symbolic().filter(|_| !number || plain))
             {
                 Some(h) if latex => engine.display_latex(h, &d),
-                Some(h) if plain => engine.display_plain_text(h, &d),
+                Some(h) if plain && !number => engine.display_plain_text(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
                     if d.show_blanks {
