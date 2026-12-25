@@ -206,7 +206,10 @@ pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
 pub(super) fn bound(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
     if ctx.ref_kind(p) == Some(ValueKind::Text) {
         let text = wiring.hidden(Source::reference(p));
-        let number = crate::program::SymKind::TextAsNumber { nan: false };
+        let number = crate::program::SymKind::TextAsNumber {
+            nan: false,
+            latex: false,
+        };
         Source::computed(OpSpec::Sym(number), vec![text])
     } else {
         ctx.entry_number(wiring, p)

@@ -961,8 +961,11 @@ describe("widget edits (ADR 0120, Decision 4)", () => {
         expect(writable(doc, ni)).toContain("value");
         doc.request([{ component: ni, prop: "value", value: 7 }]);
         expect(doc.readProperties(n, ["value"])).toEqual({ value: 7 });
+        // The input is bound to nothing, so its blank is its value, and
+        // a number reading it is the blank, not NaN (a bound one refuses
+        // a blank, INTERACTION-1.1).
         doc.request([{ component: ni, prop: "value", value: null }]);
-        expect(Number.isNaN(doc.readProperties(n, ["value"]).value)).toBe(true);
+        expect(doc.readProperties(n, ["value"])).toEqual({ value: null });
         doc.dispose();
     });
 

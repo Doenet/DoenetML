@@ -489,6 +489,19 @@ spec! {
         expect { "P.coords" = (2, 4) }
     }
 
+    // #4449: a pair a figure's prop holds is a vector in a point's
+    // arithmetic, and a drag writes the coordinates that may change.
+    case "a circle's center and a line's point in a point's arithmetic" {
+        doenet r#"<graph><circle name="c" center="(3,4)" fixLocation/><line name="l" through="(3,4) (0,0)"/><point name="Q">(5,6)</point>
+                    <point name="M">($c.center+$Q)/2</point><point name="N">$l.points[1]+(1,1)</point><point name="R">2$c.center</point>
+                    <polygon name="g" vertices="(1,2) (3,4) (5,7)"/><point name="S">($g.vertices[2]+$g.vertices[3])/2</point></graph>"#;
+        expect { "M.coords" = (4, 5), "N.coords" = (4, 5), "R.coords" = (6, 8), "S.coords" = (4, 5.5) }
+        request { "M.x" = 5, "M.y" = 6 }
+        expect { "M.coords" = (5, 6), "Q.coords" = (7, 8), "c.center" = (3, 4) }
+        request { "N.x" = 6, "N.y" = 7 }
+        expect { "N.coords" = (6, 7), "l.point1" = (5, 6) }
+    }
+
     case "refused: constrained to a parametric curve" {
         doenet r#"<graph><curve name="c">(t, t^2)</curve><point name="P" x="3" y="5"><constrainTo>$c</constrainTo></point></graph>"#;
         diagnostics["cells-unsupported"]

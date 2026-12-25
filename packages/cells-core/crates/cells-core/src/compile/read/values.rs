@@ -774,7 +774,10 @@ impl<'a> SourceReader<'a> {
                 if self.ref_value_kind(ar, t, p) == Some(ValueKind::Text) =>
             {
                 Source::op(
-                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: true,
+                        latex: false,
+                    }),
                     vec![Arg::Ref(p, Sel::Whole)],
                 )
             }
