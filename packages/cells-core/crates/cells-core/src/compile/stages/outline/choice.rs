@@ -344,6 +344,9 @@ impl Outlining<'_> {
                     text: num.to_string(),
                 });
             }
+            if let Some(num) = num.filter(|&n| n > crate::limits::MAX_PICKS as f64) {
+                return Err(crate::limits::too_many_picks(num));
+            }
             (
                 num.map(|n| n as u32),
                 count_at,
