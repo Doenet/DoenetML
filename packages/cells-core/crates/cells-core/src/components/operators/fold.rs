@@ -369,13 +369,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                     ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
                         // A text's items or words (#2988).
                         if let Some((count, _)) = ctx.piece_items(*p, 0) {
-                            return Some(count);
+                            return Some(count.of);
                         }
                         // Or a point's coordinates.
                         if !ctx.ref_list_parts(*p) {
                             ctx.names_capped(*p)?;
                         }
-                        ctx.capped_items(*p, 0).map(|(count, _)| count)
+                        ctx.capped_items(*p, 0).map(|(count, _)| count.of)
                     }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
                         // A list of points, a shape's among them, counts

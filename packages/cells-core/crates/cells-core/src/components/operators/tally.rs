@@ -24,6 +24,7 @@ use super::sort::{
     Mode, Operand, live_count, live_operands, mode_of, none_past_cap, one_type, operand_ports,
     operands_of, pieces_of, real_number,
 };
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
@@ -332,7 +333,7 @@ fn plan_distinct(
     ctx: &mut PlanCtx<'_, '_>,
     ops: Vec<Operand>,
     mode: Mode,
-    live: &[RefId],
+    live: &[LiveCount],
 ) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let n = ops.len();

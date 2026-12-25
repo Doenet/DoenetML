@@ -64,6 +64,35 @@ pub(crate) enum ListEntry {
     Ref(RefId),
 }
 
+/// How many items a collection an operator, a list or a text reads has,
+/// known only to the run.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct LiveCount {
+    pub of: RefId,
+    /// Whether it is the count of the one list an index names (`$c[$i]`):
+    /// one, a blank item, while the index names none (LISTS-2.5).
+    pub by_index: bool,
+}
+
+impl LiveCount {
+    /// The count reference `of` reads.
+    pub(crate) fn of(of: RefId) -> Self {
+        LiveCount {
+            of,
+            by_index: false,
+        }
+    }
+
+    /// The port of `wiring` that holds it.
+    pub(crate) fn port(self, wiring: &mut ElemWiring) -> crate::compile::ir::Port {
+        let n = wiring.hidden(Source::reference(self.of));
+        if !self.by_index {
+            return n;
+        }
+        wiring.hidden(Source::computed_k(OpSpec::BlankTo, n, 1.0))
+    }
+}
+
 /// What a `<group>` among a value list's children holds, to an author
 /// (ADR 0076 §5, LISTS-2.11).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,9 +158,14 @@ impl<'a> Planning<'a> {
         {
             splice = Splice::Entries(n);
         }
-        // Among a list's or an operator's children the entries are as many
-        // as the one named has: its list has a live length then.
-        if splice == Splice::Value && (ty.list_entry().is_some() || ty.reduces()) && !points {
+        // Among a list's, an operator's or a text's children, and as what a
+        // repeat is over, the entries are as many as the one named has: its
+        // list has a live length then.
+        let reads_all = ty.list_entry().is_some()
+            || ty.reduces()
+            || matches!(ty.structure_kind(), Some(StructureKind::Repeat { .. }))
+            || PropType::Is(ty).value_kind() == Some(ValueKind::Text);
+        if splice == Splice::Value && reads_all && !points {
             let error = self.need_live_lists(t, p, Error::Unsupported(String::new()));
             if matches!(error, Error::NeedLiveLists { .. }) {
                 let node = self.rd.own_row(t, e).node;
@@ -762,20 +796,29 @@ impl<'a> Planning<'a> {
         .then(|| self.rd.ref_target_type(&self.ar, t, p).ok().flatten())?
     }
 
-    /// The lists an index only the run knows names one of, by reference
-    /// `p` of template `t`, for the next compile to give a live length
-    /// ([`Error::NeedLiveLists`]); `otherwise` where it names no such, or
-    /// one can't have one.
-    pub(super) fn need_live_lists(&self, t: TemplateId, p: RefId, otherwise: Error) -> Error {
+    /// The lists reference `p` of template `t` names one of, whole, by an
+    /// index into a repeat or into what a collect gathers. Empty where it
+    /// names no such.
+    pub(super) fn lists_by_index(&self, t: TemplateId, p: RefId) -> Vec<(TemplateId, ElemId)> {
         let plan = &self.ar.refs[p.index()];
-        let lists = match (self.indexed_list(t, p, false), &plan.steps[..]) {
+        match (self.indexed_list(t, p, false), &plan.steps[..]) {
             (Some(at), _) => vec![at],
             (None, [Step::Elem(x), Step::Item(Collection::Gathered, _)]) => self
                 .rd
                 .gathered_lists(self.rd.template_up(t, plan.hops), *x)
                 .map_or_else(Vec::new, <[_]>::to_vec),
-            (None, [.., Step::Iface(..)]) => self.lists_in_cases(p).unwrap_or_default(),
             _ => Vec::new(),
+        }
+    }
+
+    /// The lists an index only the run knows names one of, by reference
+    /// `p` of template `t`, for the next compile to give a live length
+    /// ([`Error::NeedLiveLists`]); `otherwise` where it names no such, or
+    /// one can't have one.
+    pub(super) fn need_live_lists(&self, t: TemplateId, p: RefId, otherwise: Error) -> Error {
+        let lists = match self.ar.refs[p.index()].steps[..] {
+            [.., Step::Iface(..)] => self.lists_in_cases(p).unwrap_or_default(),
+            _ => self.lists_by_index(t, p),
         };
         let cap: Option<Vec<NodeId>> = lists
             .into_iter()
@@ -1628,6 +1671,10 @@ impl<'a> Planning<'a> {
             let live = pieces.iter().any(|piece| match piece {
                 ListPiece::Reference(q) | ListPiece::Element(q) => {
                     self.live_piece(t, *q, visiting, points, true)
+                        // The one an index names, as long as that one is.
+                        || self
+                            .names_indexed_list(t, *q)
+                            .is_some_and(|ty| ty.live_len().is_some())
                 }
                 _ => false,
             });

@@ -4,6 +4,7 @@
 //! ([`capped_number_list`](crate::components::values)) is for numbers (ADR
 //! 0041, decision 2; ADR 0129).
 
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::operators::sort::live_count;
@@ -124,7 +125,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .map(|(k, p)| Wire::point_given(p, |j| GivenId::Children((2 * k + j) as u32)))
         .collect();
     if n_after > 0 {
-        given = after_live(&mut wiring, given, before, own, Source::reference(count[0]));
+        given = after_live(&mut wiring, given, before, own, count[0]);
     }
     let mut list = Vec::with_capacity(points.len());
     for [x, y] in given {
@@ -163,14 +164,14 @@ fn after_live(
     mut given: Vec<[Wire; 2]>,
     before: usize,
     own: usize,
-    count: Source,
+    count: LiveCount,
 ) -> Vec<[Wire; 2]> {
     let after: Vec<[Port; 2]> = given
         .split_off(own)
         .into_iter()
         .map(|p| p.map(|w| wiring.hidden_wire(w)))
         .collect();
-    let count = wiring.hidden(count);
+    let count = count.port(wiring);
     let total = own + after.len();
     let mut held = given.into_iter();
     let mut out: Vec<[Wire; 2]> = held.by_ref().take(before).collect();

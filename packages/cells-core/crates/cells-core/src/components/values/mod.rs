@@ -7,6 +7,7 @@
 //! operators and answer are `symbolic`, planned as math cells.
 
 use super::define::*;
+use crate::compile::api::LiveCount;
 use crate::compile::api::{
     ElemWiring, GivenId, ListEntry, ListPiece, NO_VALUE, PieceFrag, PlanCtx, Port, RefId, Source,
     ValueKind, Wire,
@@ -602,7 +603,7 @@ pub(crate) fn packed_numbers(
     cap: usize,
     entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
     let n = entries.len();
     let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
@@ -614,7 +615,7 @@ pub(crate) fn packed_numbers(
     let mut args = Vec::with_capacity(n + 2 * counts.len());
     for (&at, &count) in at.iter().zip(counts) {
         args.push(wiring.hidden(Source::constant(at as f64)));
-        args.push(wiring.hidden(Source::reference(count)));
+        args.push(count.port(wiring));
     }
     args.extend(entries.into_iter().map(|w| wiring.hidden_wire(w)));
     let head = wiring.hidden(Source::computed(
@@ -642,7 +643,7 @@ pub(crate) fn packed_entries(
     cap: usize,
     mut entries: Vec<Wire>,
     at: &[usize],
-    counts: &[RefId],
+    counts: &[LiveCount],
 ) -> crate::error::Result<Vec<Wire>> {
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
@@ -657,7 +658,7 @@ pub(crate) fn packed_entries(
             entries.append(&mut items);
             continue;
         }
-        let count = wiring.hidden(Source::reference(count));
+        let count = count.port(wiring);
         let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
         let slots = cap + after.len();
         let items = items
@@ -750,7 +751,7 @@ pub(crate) fn texts_of_attribute(
 /// `live_operands_of`).
 pub(crate) struct AttributeNumbers {
     entries: Vec<ListEntry>,
-    counts: Vec<RefId>,
+    counts: Vec<LiveCount>,
     trailing: bool,
     at: Vec<usize>,
 }

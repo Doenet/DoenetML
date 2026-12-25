@@ -325,6 +325,18 @@ impl Dast {
         }
     }
 
+    /// Have what attribute `a` of element `n` holds be `n`'s children, and
+    /// `n` not write it.
+    fn attribute_as_children(&mut self, n: NodeId, a: AttrId) {
+        (self.c_start[n.index()], self.c_count[n.index()]) =
+            (self.attr_c_start[a.index()], self.attr_c_count[a.index()]);
+        let last = (self.a_start[n.index()] + self.a_count[n.index()]) as usize - 1;
+        self.attr_name.swap(a.index(), last);
+        self.attr_c_start.swap(a.index(), last);
+        self.attr_c_count.swap(a.index(), last);
+        self.a_count[n.index()] -= 1;
+    }
+
     /// Take child `kid` out of element `n`.
     fn remove_child(&mut self, n: NodeId, kid: NodeId) {
         let at = self.c_start[n.index()] as usize;
