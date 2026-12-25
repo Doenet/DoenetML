@@ -2956,7 +2956,10 @@ fn nearest_along(engine: &mut Engine, vals: &[f64], flipped: bool) -> f64 {
 /// own domain holds `x`, else NaN. Each piece is evaluated once at every
 /// `x` it takes.
 pub fn eval_function(engine: &mut Engine, f: &[f64], xs: &[f64], out: &mut [f64]) {
-    out.fill(f64::NAN);
+    // Computed from a missing number, missing (VALUES-2.3).
+    for (y, &x) in out.iter_mut().zip(xs) {
+        *y = if is_missing(x) { MISSING } else { f64::NAN };
+    }
     let (domain, pieces) = f.split_at(DOMAIN_CELLS);
     let mut todo: Vec<usize> = (0..xs.len())
         .filter(|&i| in_domain(xs[i], domain, false))
@@ -3066,8 +3069,12 @@ pub fn eval_function_at(
     let blank = engine.blank();
     // No formula (a derivative of an interpolated function): no number,
     // as the current core's numeric counterpart gives.
+    // One of an empty input is the blank (VALUES-2.3).
     let Some(e) = handle(expr) else {
-        return engine.num(f64::NAN);
+        return match symbolic || is_missing(expr) {
+            true => blank,
+            false => engine.num(f64::NAN),
+        };
     };
     let Some(names) = handle(vars).and_then(|v| engine.symbols(v)) else {
         return blank;

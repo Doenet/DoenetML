@@ -2547,7 +2547,9 @@ impl Engine {
         // An ODE system's solution has no formula: at a number, its value.
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             let x = match with {
-                [x] if !self.is_blank(*x) => self.evaluate(*x, None),
+                // A number computed from a blank is one (VALUES-2.3).
+                [x] if self.is_blank(*x) => return self.blank(),
+                [x] => self.evaluate(*x, None),
                 _ => f64::NAN,
             };
             let y = self.ode_value(h, x);
@@ -3290,13 +3292,19 @@ impl Engine {
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             return match var {
-                Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
-                _ => f64::NAN,
+                Some((_, x)) if crate::program::is_missing(x) => crate::program::MISSING,
+                Some((_, x)) => self.ode_value(h, x),
+                None => f64::NAN,
             };
         }
         // A function with no formula applied in it, at its value.
         if let Some(h) = self.resolved(h, var) {
             return self.evaluate(h, var);
+        }
+        // A number cannot hold a blank: one computed from it is missing
+        // (VALUES-2.3, ADR 0046).
+        if var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
+            return crate::program::MISSING;
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
         // whose condition holds at `var`, NaN where none does, as a
@@ -3311,9 +3319,7 @@ impl Engine {
             };
         }
         let e = &self.exprs[h.index()];
-        // A number cannot hold a blank: one computed from it is missing
-        // (VALUES-2.3, ADR 0046).
-        if has_blank(e) || var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
+        if has_blank(e) {
             return crate::program::MISSING;
         }
         match var {
@@ -4162,6 +4168,7 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             }
         }
         Expr::Blank => Tree::Sym(BLANK.into()),
+        Expr::Ldots => Tree::Written("...".into()),
         Expr::Const(me::MathConst::Pi) => Tree::Sym("pi".into()),
         Expr::Const(me::MathConst::E) => Tree::Sym("e".into()),
         Expr::Const(me::MathConst::Inf) => Tree::Num(f64::INFINITY),
