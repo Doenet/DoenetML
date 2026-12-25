@@ -24,6 +24,9 @@ fn in_plane(
             GivenPoint::Tuple([(); 2].map(|()| coords.next().expect("three coordinates")))
         }
         Some(PointAttr::Point(GivenPoint::Ref(p))) if ctx.names_three(p) => GivenPoint::Ref(p),
+        Some(PointAttr::Point(GivenPoint::Ref(p))) if let Some(xy) = ctx.pair_of_a_triple(p) => {
+            GivenPoint::Tuple(xy.map(Source::reference))
+        }
         given => return given.map(PointAttr::point).transpose(),
     };
     let message = format!(

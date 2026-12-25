@@ -332,17 +332,6 @@ doenetML: |
     <p extend="$o[1]"/><p extend="$o[2]"/>
     <p>$o[1].q2 $o[1].r2 $o[2].q2 $o[2].r2 $o[1].r $o[2].r</p>
 expect: { shows: "|«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| |«a»-«b»-«a»-«b»| |«c»-«d»-«c»-«d»| «a» «b» «c» «d» «b» «d»" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <text> extending a <selectFromSequence> (r2 in the second option) is not made yet (e0065), so r2 is an error in one option and a <text> in the other, and every reference to it is e0094"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - 'unexpected error doenet-e0065 at "<text extend=\"$r\" name=\"r2\"/>"'
-            - 'unexpected error doenet-e0094 at "$o[1].r2"'
-            - 'unexpected error doenet-e0094 at "$o[2].r2"'
 ```
 
 ```yaml case

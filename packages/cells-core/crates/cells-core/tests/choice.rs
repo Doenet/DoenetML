@@ -2662,6 +2662,81 @@ fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
     );
 }
 
+/// A value made by `extend` from a selection or a sample of one is what is
+/// picked (CHOICES-1.8), as `<text>$r</text>` of it is: in an option, a
+/// case and a copied container too, and a number of a math that is none is
+/// no number.
+#[test]
+fn a_value_made_from_a_selection_of_one_is_its_pick() {
+    let letter = r#"<selectFromSequence type="letters" name="r" from="a" to="t"/>"#;
+    let doc = load(&format!(
+        r#"<p name="k">{letter}|<text name="n" extend="$r"/>|<text>$r</text></p>
+<p name="e" extend="$k"/><p name="c" copy="$k"/>
+<select name="s"><option><p>{letter}<text name="t" extend="$r"/></p></option></select><p name="o">$s.r|$s.t|$s.t</p>
+<selectRandomNumbers name="q" from="3" to="3"/><sampleRandomNumbers name="u" type="discreteUniform" from="4" to="4"/>
+<p name="p"><number extend="$q"/>|<math extend="$q"/>|<text extend="$q"/>|<number extend="$u"/></p>
+<selectFromSequence type="math" name="m" from="x" step="y" length="1"/>
+<number name="v" extend="$m"/><number name="w">$m</number><p name="x"><math extend="$m"/></p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    for p in ["k", "e", "c", "o"] {
+        let shown = text(&doc, p);
+        let picks: Vec<&str> = shown.split('|').collect();
+        assert!(picks.len() == 3 && picks[0].len() == 1, "{p}: {shown}");
+        assert!(picks.iter().all(|x| *x == picks[0]), "{p}: {shown}");
+    }
+    assert_eq!(text(&doc, "p"), "3|3|3|4");
+    assert_eq!(text(&doc, "x"), "x");
+    assert!(v(&doc, "v", "value").is_nan() && v(&doc, "w", "value").is_nan());
+}
+
+/// A collect from a container a case names (`from="$c.g"`) gathers what it
+/// holds while the case is shown, and nothing while it is not (#3840).
+#[test]
+fn a_collect_from_a_container_in_a_case_follows_the_case() {
+    let mut doc = load(
+        r#"<booleanInput name="bi"/><conditionalContent name="c" condition="$bi"><graph name="g"><point>(1,2)</point><point>(3,4)</point></graph></conditionalContent>
+<p name="p"><collect from="$c.g" componentType="point" name="k"/> $k.numItems</p>"#,
+    )
+    .unwrap();
+    // Only the accessibility notes on the input and the graph.
+    let said = doc.diagnostics();
+    assert!(
+        said.iter().all(|d| d.code.starts_with("doenet-a")),
+        "{said:?}"
+    );
+    assert_eq!(text(&doc, "p").trim(), "0");
+    for _ in 0..2 {
+        set(&mut doc, "bi", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "(1, 2), (3, 4) 2");
+        set(&mut doc, "bi", "value", 0.0);
+        assert_eq!(text(&doc, "p").trim(), "0");
+    }
+}
+
+/// A copy of what a conditional's cases hold, written in a case of another,
+/// is made when that case is first shown, from the case its source shows
+/// then, and holds it (COPIES-1.1, #3840): a container, a value and a group.
+#[test]
+fn a_copy_in_a_case_holds_the_case_shown_when_its_own_is_first_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><booleanInput name="d"/>
+<conditionalContent name="cc"><case condition="$b"><p name="x">1</p></case><else><p name="x">2</p></else></conditionalContent>
+<conditionalContent name="cv"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><conditionalContent condition="$d"><p copy="$cc.x"/>|<math copy="$cv.x"/>|<math copy="$cv"/>|<group copy="$cv"/></conditionalContent></p>"#,
+    )
+    .unwrap();
+    set(&mut doc, "b", "value", 1.0);
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+    set(&mut doc, "d", "value", 0.0);
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1|1|1|1");
+}
+
 /// A list with a `hide` or a display setting is written whole as one
 /// without is (ACTIONS-1.4): a write of another count reaches it.
 #[test]
@@ -2675,4 +2750,62 @@ fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
         type_into(&mut doc, "i", "a, b, c");
         assert_eq!(text(&doc, "p"), "3", "{attrs}");
     }
+}
+
+/// A list of numbers an input writes holds what its items evaluate to: a
+/// sum and a max of it read numbers, and one that is no
+/// number leaves no value.
+#[test]
+fn a_list_of_numbers_written_whole_holds_numbers() {
+    let mut doc = load(
+        r#"<list name="e" type="number">1+1 2+1</list><mathInput list name="i">$e</mathInput>
+<p name="p"><sum>$e</sum>|<sum>$e 1</sum>|<max>$e</max>|<list name="w" type="number">$e 4+4</list>|<sum>$w</sum></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "5|6|3|2, 3, 8|13");
+    type_into(&mut doc, "i", "1/2, 2+2, 3");
+    assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5");
+    type_into(&mut doc, "i", "3, x");
+    assert_eq!(text(&doc, "p"), "NaN|NaN|NaN|3, NaN, 8|NaN");
+}
+
+/// A copy of a list an input writes, of a select's option holding one or
+/// of a list input is a list of its own (COPIES-1.1): it holds what its
+/// source loads with, by its settings, and a write to one doesn't reach
+/// the other, a reload included.
+#[test]
+fn a_copy_of_a_list_written_whole_is_on_its_own() {
+    for (source, copy) in [
+        (r#"<list name="w" type="math">x y</list>"#, "$w"),
+        (r#"<list name="w" type="text">x y</list>"#, "$w"),
+        (
+            r#"<select name="w"><option><list name="q" type="math">x y</list></option><option><list name="q" type="math">x y</list></option></select>"#,
+            "$w.q",
+        ),
+        (
+            r#"<select name="w"><option><list name="q" type="math">x y</list></option></select>"#,
+            "$w",
+        ),
+    ] {
+        for attr in ["copy", "copyWithState"] {
+            let mut doc = load(&format!(
+                r#"{source}<mathInput list name="i">$w</mathInput><p name="p">$w.numItems</p>
+<p name="shown"><list {attr}="{copy}" name="c"/>|$c.numItems</p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "shown"), "x, y|2", "{attr} {source}");
+            type_into(&mut doc, "i", "a, b, c");
+            assert_eq!(text(&doc, "shown"), "x, y|2", "{attr} {source}");
+        }
+    }
+    let mut doc = load(
+        r#"<mathInput list name="m" prefill="x,y"/><p name="shown"><list copy="$m"/></p>
+<list name="w" type="number" displayDigits="2">1.2345 2+1</list><mathInput list name="i">$w</mathInput>
+<list copy="$w" name="c"/><mathInput list name="j">$c</mathInput><p name="p">$w|$c</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "m", "a, b, c");
+    assert_eq!(text(&doc, "shown"), "x, y");
+    type_into(&mut doc, "j", "4.5678, 5, 6");
+    assert_eq!(text(&doc, "p"), "1.2, 3|4.6, 5, 6");
 }

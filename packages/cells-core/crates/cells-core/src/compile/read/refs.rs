@@ -210,7 +210,6 @@ impl<'a> SourceReader<'a> {
     /// list>`, a repeat or a collect, no list over a value.
     pub(in crate::compile) fn holds_several(&self, t: TemplateId, x: ElemId) -> bool {
         let el = &self.outlined(t).elems[x.index()];
-        let d = self.dast;
         match el.body {
             Body::Repeat { .. } | Body::Collect { .. } => {
                 !el.component_type.is_over_value()
@@ -219,12 +218,8 @@ impl<'a> SourceReader<'a> {
             }
             _ => {
                 el.node != NodeId::NONE
-                    && d.kind(el.node) == NodeKind::Element
-                    && d.str(el.node) == "mathInput"
-                    && d.attr_peek(el.node, "list").is_some_and(|a| {
-                        self.attr_text(a)
-                            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-                    })
+                    && self.dast.str(el.node) == "mathInput"
+                    && self.is_list_input(el.node)
             }
         }
     }
@@ -334,7 +329,7 @@ impl<'a> SourceReader<'a> {
     /// The element reference `p` of template `t` names, through elements
     /// and the iterations of repeats (`$r[$i].P`): in the template of the
     /// innermost's body. Its entries are not followed.
-    pub(super) fn target_in_iterations(
+    pub(in crate::compile) fn target_in_iterations(
         &self,
         ar: &Arenas,
         t: TemplateId,
@@ -545,7 +540,13 @@ impl<'a> SourceReader<'a> {
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
     /// a scalar, with no entries (CHOICES-1.5, NAMES-1.3, #4547). An extend
     /// or a copy of one is as its source.
-    fn makes_one_value(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+    pub(in crate::compile) fn makes_one_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: usize,
+    ) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let tag = el.component_type.tag();
         // A multivariate sample is a tuple, which has entries.
@@ -2861,6 +2862,85 @@ impl<'a> SourceReader<'a> {
             .then_some((x, ty))
     }
 
+    /// The own `hide` of the component `p` of template `t` names whole, or
+    /// that gives the one entry of a list it names (`$l[2]`, #4444): what a
+    /// copy of it takes. None where no component gives it, whose copy is
+    /// not hidden, or that isn't known here.
+    pub(in crate::compile) fn own_hide_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        let mut plan = ar.refs[p.index()].clone();
+        if plan.names_nothing() || plan.then.is_some() {
+            return None;
+        }
+        if plan.entries.is_empty() {
+            // A property holds a value, not the component.
+            if plan.prop.is_some() {
+                return None;
+            }
+            plan.prop = self.prop_named(ar, t, p, "hide").ok()?;
+            plan.prop?;
+            return Some(ar.push_ref(plan));
+        }
+        let [entry] = &plan.entries[..] else {
+            return None;
+        };
+        let k = entry.index.constant_value()?;
+        if plan.prop.map(|prop| prop.sel) != Some(PropSel::At(PropAt::List)) {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let row = &self.outlined(rt).elems[e.index()];
+        if row.extend.is_some() && !row.cloned {
+            return self.copied_entry_hide(ar, &plan, (rt, e), k, "hide", plan.node);
+        }
+        // One of a list that orders components as the run decides.
+        if !self.sorts_unhidden(row)
+            && crate::components::ListShape::new(row.component_type, None).own_hides()
+        {
+            if !self.hides_known(ar, rt, e) {
+                return None;
+            }
+            plan.then = Some(ValueText {
+                latex: false,
+                boolean: false,
+                number: false,
+                hide: false,
+                entry_hide: Some(EntryHide::Own),
+                words: None,
+            });
+            return Some(ar.push_ref(plan));
+        }
+        let at = usize::try_from(k).ok()?.checked_sub(1)?;
+        match self
+            .authored_entries(rt, e)
+            .and_then(|entries| entries.into_iter().nth(at))
+        {
+            Some(WrittenEntry::Component(x)) => {
+                let of = self.outlined(rt).elems[x.index()].component_type;
+                *plan.steps.last_mut()? = Step::Elem(x);
+                plan.prop = Some(RefProp::named(of, "hide")?);
+                plan.entries.clear();
+                Some(ar.push_ref(plan))
+            }
+            Some(WrittenEntry::TextOf(_)) => None,
+            // Planned where the list is: this reference's own template.
+            None if plan.hops == 0 => {
+                let target = self.referenced_entry(ar, rt, row, k)?;
+                let of = self.ref_type_of_plan(ar, t, target)?;
+                ar.refs[target.index()].prop = Some(RefProp::named(of, "hide")?);
+                Some(target)
+            }
+            None => None,
+        }
+    }
+
     /// `hide` or `hidden` after entry `k` of list `at` (its template and
     /// element), reached by `plan`, a copy or extend of a list of values
     /// that writes nothing in it: the own `hide` of the component written
@@ -3267,7 +3347,14 @@ impl<'a> SourceReader<'a> {
                             k + 1
                         ),
                         mark: m,
-                        args: Box::default(),
+                        args: Box::new(vec![
+                            ("reference", format!("${display}")),
+                            ("name", name.to_string()),
+                            ("kind", "name".to_string()),
+                            ("branch", "someItem".to_string()),
+                            ("hasName", "other".to_string()),
+                            ("container", "repeat".to_string()),
+                        ]),
                     });
                 };
                 let ty = self.outlined(st).elems[x.index()].component_type;
@@ -5111,6 +5198,13 @@ impl<'a> SourceReader<'a> {
                             let sel = sel.filter(|_| {
                                 !(crate::components::values::list::is_settled_list(component_type)
                                     && crate::components::values::list::names_nothing(name))
+                            });
+                            // The style number written on a collect is for
+                            // its entries, no property of it (LISTS-2.3,
+                            // #3850).
+                            let sel = sel.filter(|_| {
+                                !(component_type.gathers_components()
+                                    && component_type.canonical_prop(name) == "styleNumber")
                             });
                             let Some(sel) = sel else {
                                 let (name, prop) = (
@@ -7146,6 +7240,12 @@ impl<'a> SourceReader<'a> {
         self.settled.copied_lists.get(&(t, e)).copied()
     }
 
+    /// What element `e` of template `t` copies, when outlining settled it
+    /// as a list holding what that loads with (COPIES-1.1).
+    pub(in crate::compile) fn held_copy(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.held_copies.get(&(t, e)).copied()
+    }
+
     /// The reference adder `e` of template `t` has to the count of the
     /// children it adds, when its target is static (ADR 0138).
     pub(in crate::compile) fn added_count_ref(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
@@ -7993,7 +8093,7 @@ impl<'a> SourceReader<'a> {
         cid: ChoiceId,
         path: &[NameId],
         types: &mut Vec<ComponentType>,
-    ) -> std::result::Result<(), Box<(String, String)>> {
+    ) -> std::result::Result<(), Box<LacksName>> {
         let def = self.choice(cid);
         for (k, &b) in def.branches.iter().enumerate() {
             let mut scope = ROOT_SCOPE;
@@ -8023,13 +8123,7 @@ impl<'a> SourceReader<'a> {
 
     /// The label of choice `cid`, and that its branch `k` has no `path`, or
     /// several of it.
-    fn lacks_name(
-        &self,
-        cid: ChoiceId,
-        k: usize,
-        path: &[NameId],
-        several: bool,
-    ) -> (String, String) {
+    fn lacks_name(&self, cid: ChoiceId, k: usize, path: &[NameId], several: bool) -> LacksName {
         let def = self.choice(cid);
         let choice = self.elem_label(def.at.0, def.at.1);
         let branch = if def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none()) {
@@ -8039,15 +8133,22 @@ impl<'a> SourceReader<'a> {
             format!("{what} {} of `{choice}`", k + 1)
         };
         let name = self.names().path_text(path);
-        let reason = if several {
-            format!("{branch} has several components named `{name}`")
+        let else_branch = def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none());
+        let (reason, args) = if several {
+            (
+                format!("{branch} has several components named `{name}`"),
+                Vec::new(),
+            )
         } else {
             let what = if def.reactive { "case" } else { "option" };
-            format!(
-                "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+            (
+                format!(
+                    "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                ),
+                crate::diagnostics::missing_name_args(&name, else_branch, def.reactive, k, &choice),
             )
         };
-        (choice, reason)
+        (choice, reason, args)
     }
 
     /// Whether every branch of choice `cid`, and of a choice in one, has
@@ -8089,14 +8190,17 @@ impl<'a> SourceReader<'a> {
         let name = self.names().path_text(&path);
         let mut types = Vec::new();
         if let Err(lacks) = self.inner_types(cid, &path, &mut types) {
-            let (choice, reason) = *lacks;
+            let (choice, reason, mut args) = *lacks;
+            if !args.is_empty() {
+                args.push(("reference", written.clone()));
+            }
             return Some(Error::NameMissingInBranch {
                 written,
                 choice,
                 name,
                 reason,
                 mark: m,
-                args: Box::default(),
+                args: Box::new(args),
             });
         }
         let (def, type0) = (self.choice(cid), *types.first()?);
@@ -8265,10 +8369,20 @@ impl<'a> SourceReader<'a> {
                 NameHit::One(x) => types.push(self.stand_type_of(b, x, 0)),
                 NameHit::Ambiguous => return None,
                 NameHit::None => {
-                    let branch = match def.conditions.get(k) {
-                        Some(None) if def.reactive => format!("the `<else>` of `{choice}`"),
-                        _ => format!("{what} {} of `{choice}`", k + 1),
+                    let else_branch = matches!(def.conditions.get(k), Some(None)) && def.reactive;
+                    let branch = if else_branch {
+                        format!("the `<else>` of `{choice}`")
+                    } else {
+                        format!("{what} {} of `{choice}`", k + 1)
                     };
+                    let mut args = crate::diagnostics::missing_name_args(
+                        &name,
+                        else_branch,
+                        def.reactive,
+                        k,
+                        &choice,
+                    );
+                    args.push(("reference", written.clone()));
                     return Some(Error::NameMissingInBranch {
                         written,
                         reason: format!(
@@ -8277,7 +8391,7 @@ impl<'a> SourceReader<'a> {
                         choice,
                         name,
                         mark: m,
-                        args: Box::default(),
+                        args: Box::new(args),
                     });
                 }
             }
@@ -11196,3 +11310,7 @@ pub(in crate::compile) fn same_index(
             _ => false,
         })
 }
+
+/// A choice's label, why a branch of it lacks a name, and the values that
+/// fill the code's message, but the reference.
+type LacksName = (String, String, Vec<(&'static str, String)>);

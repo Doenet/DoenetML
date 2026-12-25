@@ -105,6 +105,23 @@ impl<'a> Planning<'a> {
                 component_type: component_type.tag().into(),
             });
         }
+        // A math of any number of entries as a point or a vector: one with
+        // the reference as its content (#2989).
+        let plan = &self.ar.refs[p.index()];
+        if component_type.def().children.kind == ChildrenKind::Math
+            && matches!(
+                component_type.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+            && plan.entries.is_empty()
+            && plan
+                .prop
+                .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
+            && plan.node != NodeId::NONE
+            && !self.rd.own_row(t, e).copy.unlinked()
+        {
+            return self.plan_extend_prop_as_children(t, e, p);
+        }
         // A point can't be made from a text either (TYPES-2.2): a text
         // response (`$a.currentResponses.ti`), a text choice's value.
         if matches!(
@@ -247,7 +264,8 @@ impl<'a> Planning<'a> {
                     Some(ExtendValue::Expr(_))
                 )
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
-                    || !self.names_a_component(p))
+                    || !self.names_a_component(p)
+                    || self.names_collected(p))
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -308,8 +326,7 @@ impl<'a> Planning<'a> {
                     || !self.rd.names_three(&mut self.ar, t, p, 0)
                         && !self.rd.names_live_entry(&mut self.ar, t, p, 0))
             {
-                // Coordinates written in the copy replace its (COPIES-1.5);
-                // one beside the others it copied isn't made yet.
+                // Coordinates written in the copy replace its (COPIES-1.5).
                 let (d, node) = (self.rd.dast, self.rd.own_row(t, e).node);
                 let writes = |name| node != NodeId::NONE && d.attr_peek(node, name).is_some();
                 let content = node != NodeId::NONE
@@ -321,17 +338,25 @@ impl<'a> Planning<'a> {
                     let record = self.parsed.record(t, e)?;
                     return self.plan_record(t, e, component_type, record);
                 }
-                if ["x", "y", "z"].into_iter().any(writes) {
-                    return Err(Error::Unsupported(format!(
-                        "a copy of '${}' with a coordinate of its own, as a <{}>: write them all, as its content",
-                        self.ar.ref_display(d, p),
-                        component_type.tag()
-                    )));
-                }
+                // One beside the others it copied: planned as a point with
+                // that alone, the others held.
+                let given = ["x", "y", "z"].map(writes);
                 let seed = |arg| Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
                 let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
-                let mut props = wire(x, y);
-                if let Some([third, dims]) = vertex
+                let mut props = if given.contains(&true) {
+                    let record = self.parsed.record(t, e)?;
+                    self.plan_record(t, e, component_type, record)?;
+                    let mut props = self.tables[t.index()].plans[e.index()].props.clone();
+                    for (name, value, given) in [("x", x, given[0]), ("y", y, given[1])] {
+                        if let Some(k) = component_type.prop_index(name).filter(|_| !given) {
+                            props[k] = value;
+                        }
+                    }
+                    props
+                } else {
+                    wire(x, y)
+                };
+                if let Some([third, dims]) = vertex.filter(|_| !given[2])
                     && let Some(z) = component_type.prop_index("z")
                     && let Some(n) = component_type.prop_index("numDimensions")
                 {
@@ -521,6 +546,17 @@ impl<'a> Planning<'a> {
         };
         d.part_indices(part).next().is_none()
             && rp.of.resolve_prop(d.strings.get(name).trim()).is_none()
+    }
+
+    /// Whether `p` names an entry of a collect (`$c[2]`): a copy of it
+    /// holds its value, as one of a list's entry does (COPIES-1.5).
+    fn names_collected(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && matches!(
+                plan.steps.last(),
+                Some(Step::Item(crate::components::Collection::Gathered, _))
+            )
     }
 
     /// The props of an element of a type made from an expression
@@ -729,12 +765,20 @@ impl<'a> Planning<'a> {
             .steps
             .iter()
             .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
-        let other_type = plain_path
-            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
-                ty != component_type
-                    && ty.structure_kind().is_none()
-                    && ty.type_decl() != crate::components::TypeDecl::ByElement
-            })
+        // A list extending a whole repeat, whose iterations may hold lists,
+        // is refused there too: a repeat stands for no one component.
+        let list_of_repeat = component_type.entry_row().is_some()
+            && self
+                .rd
+                .static_target(&self.ar, t, extend)
+                .is_some_and(|(rt, x)| matches!(self.rd.own_row(rt, x).body, Body::Repeat { .. }));
+        let other_type = (list_of_repeat
+            || plain_path
+                && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                    ty != component_type
+                        && ty.structure_kind().is_none()
+                        && ty.type_decl() != crate::components::TypeDecl::ByElement
+                }))
             && !of_prop;
         // A referent typed from what is written in it that holds no
         // components (a `<selectFromSequence>`, a `<sort>`): its props are
@@ -790,6 +834,20 @@ impl<'a> Planning<'a> {
                 // prop aliases by position; each is the missing value
                 // (#4579).
                 _ if other_type => Source::constant(f64::NAN),
+                // Nor is what is picked, perhaps a letter, a boolean: refused
+                // there too.
+                _ if by_name.is_some()
+                    && component_type.prop_type(d.name)
+                        == Some(crate::components::PropType::Is(
+                            crate::components::Role::BooleanValue.ty(),
+                        ))
+                    && Some(d.name)
+                        == component_type
+                            .scalar_prop()
+                            .and_then(|v| Some(component_type.prop_defs().get(v)?.name)) =>
+                {
+                    Source::constant(f64::NAN)
+                }
                 _ if let Some(ty) = by_name => match ty.prop_index(d.name) {
                     Some(j) => Source::port_of(extend, j),
                     None => Source::constant(f64::NAN),
@@ -951,7 +1009,9 @@ impl<'a> Planning<'a> {
         let one_value = match ty.def().extend_value {
             Some(ExtendValue::Scalar(_)) => true,
             Some(ExtendValue::Expr(_)) => {
-                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+                let kind = self.rd.ref_value_kind(&self.ar, t, p);
+                kind == Some(ValueKind::Number)
+                    || (kind == Some(ValueKind::Math) && self.names_collected(p))
             }
             _ => false,
         };
