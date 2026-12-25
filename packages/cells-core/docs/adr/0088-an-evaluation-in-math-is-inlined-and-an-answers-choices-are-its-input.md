@@ -184,3 +184,12 @@ was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
   with none by its values alone, as the current core.
 - An evaluation is inlined only where the function's formula holds numbers
   by its elements' tags. Any other is an `<evaluate>`, no longer refused.
+
+## Amendment (2026-12-25): an evaluation inside a condition is read
+
+`<when>$mi = $$f(2)</when>` and `<when>$$f($mi) = 9</when>` were refused.
+A condition now reads an evaluation as math does: one of a plain function
+inlined, any other a leaf. A reference in its argument is the condition's
+own, so `$mi` there is the submitted response, not the input's value now.
+An evaluation is also the content of an `<answer>` or an `<award>`
+(`<answer>$$f(2)</answer>`), always as a leaf.

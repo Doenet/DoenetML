@@ -1043,8 +1043,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and an element's its LaTeX, a space between two side by side, and
     /// an input written there and left empty a blank to write on
     /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
-    /// build knows: an element that has no LaTeX or text (a `<p>`), or a
-    /// row's `number` that is a reference.
+    /// build knows: an element that has no LaTeX or text (a `<p>`), a row's
+    /// `number` or `hide` that is a reference, or rows a repeat gives.
     pub(crate) fn notation_latex(
         &mut self,
         wiring: &mut ElemWiring,
@@ -1069,9 +1069,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 None => None,
             });
         };
+        // The rows a repeat, a group or a conditional gives among them only a
+        // build knows.
+        if children.iter().any(|ch| {
+            matches!(*ch, Child::Elem(k)
+                if self.p.rd.own_row(t, k).component_type.structure_kind().is_some())
+        }) {
+            return Ok(None);
+        }
         let mut parts = Vec::new();
-        for (i, &row) in row_elems.iter().enumerate() {
-            if i > 0 {
+        for &row in &row_elems {
+            // A hidden row is left out, as its display leaves it.
+            match self.written_hide(row) {
+                None => return Ok(None),
+                Some(true) => continue,
+                Some(false) => {}
+            }
+            if !parts.is_empty() {
                 parts.push(self.literal_port(wiring, "\\\\"));
             }
             let numbered = match self.written_flag(row, "number") {

@@ -2753,8 +2753,8 @@ fn a_list_with_a_hide_or_a_setting_takes_a_write_of_another_count() {
 }
 
 /// A list of numbers an input writes holds what its items evaluate to: a
-/// sum and a max of it read numbers, and one that is no
-/// number leaves no value.
+/// sum and a max of it read numbers, and an entry with one that is no
+/// number, or is blank, is refused whole (INTERACTION-1.1, INTERACTION-1.7).
 #[test]
 fn a_list_of_numbers_written_whole_holds_numbers() {
     let mut doc = load(
@@ -2765,8 +2765,27 @@ fn a_list_of_numbers_written_whole_holds_numbers() {
     assert_eq!(text(&doc, "p"), "5|6|3|2, 3, 8|13");
     type_into(&mut doc, "i", "1/2, 2+2, 3");
     assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5");
-    type_into(&mut doc, "i", "3, x");
-    assert_eq!(text(&doc, "p"), "NaN|NaN|NaN|3, NaN, 8|NaN");
+    for refused in ["3, x", "3,,4"] {
+        type_into(&mut doc, "i", refused);
+        assert_eq!(text(&doc, "p"), "7.5|8.5|4|0.5, 4, 3, 8|15.5", "{refused}");
+    }
+}
+
+/// A list named alone between commas in a new value is its items there, as
+/// between spaces (LISTS-1.6, #4105), an empty list none.
+#[test]
+fn a_list_between_commas_in_a_new_value_is_its_items() {
+    for (content, once, twice) in [("", "3", "3, 3"), ("5 6", "5, 6, 3", "5, 6, 3, 3")] {
+        let mut doc = load(&format!(
+            r#"<list name="l" type="number">{content}</list><updateValue name="u" target="$l" newValue="$l, 3"/><p name="p">$l</p>"#
+        ))
+        .unwrap();
+        for shown in [once, twice] {
+            let u = doc.resolve_path("u").unwrap();
+            doc.act(u, "updateValue", &[]);
+            assert_eq!(text(&doc, "p"), shown);
+        }
+    }
 }
 
 /// A copy of a list an input writes, of a select's option holding one or
