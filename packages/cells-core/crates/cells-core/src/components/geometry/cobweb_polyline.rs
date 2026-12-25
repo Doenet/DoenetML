@@ -466,6 +466,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // Correct when attracted, so where it belongs, and shown.
             let ex = wiring.hidden(Source::computed(OpSpec::Eq, vec![x, ax]));
             let ey = wiring.hidden(Source::computed(OpSpec::Eq, vec![y, ay]));
+            if live_count {
+                // One not shown is not correct, wherever it is: its place
+                // is behind a branch not picked, so moving a vertex before
+                // it changes no credit (row 218).
+                let right = wiring.hidden(Source::computed(OpSpec::Mul, vec![ex, ey]));
+                let zero = wiring.hidden_wire(Wire::constant(0.0));
+                let shown = wiring.hidden(shown);
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, shown, 1.0));
+                correct.push(wiring.hidden(Source::vector(
+                    VecOp::Choose { n: 2 },
+                    vec![pick, zero, right],
+                )));
+                continue;
+            }
             let shown = wiring.hidden(shown);
             correct.push(wiring.hidden(Source::vector(
                 VecOp::Reduce {
