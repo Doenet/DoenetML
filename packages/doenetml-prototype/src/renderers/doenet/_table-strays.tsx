@@ -29,6 +29,8 @@ import { elementsArraySelector } from "../../state/redux-slices/dast/slice";
  */
 export const TablePlace = React.createContext<"tbody" | "tr" | null>(null);
 
+const BOXLESS: React.CSSProperties = { display: "contents" };
+
 /** `part` (a `<tr>` or a cell's `<td>`) as it is where its place, `needs`,
  * is the one it is drawn in, else in a table of its own. */
 export function InTable({
@@ -40,10 +42,13 @@ export function InTable({
 }) {
     const place = React.useContext(TablePlace);
     if (place === needs) return <>{part}</>;
-    const row = needs === "tr" ? <tr>{part}</tr> : part;
+    // Boxless (`display: contents`), so the part is laid out as a browser
+    // lays out a bare `<tr>` or `<td>`, as DoenetViewer draws one (in an
+    // anonymous table of its own); only the markup is a table's.
+    const row = needs === "tr" ? <tr style={BOXLESS}>{part}</tr> : part;
     return (
-        <table>
-            <tbody>{row}</tbody>
+        <table style={BOXLESS}>
+            <tbody style={BOXLESS}>{row}</tbody>
         </table>
     );
 }
