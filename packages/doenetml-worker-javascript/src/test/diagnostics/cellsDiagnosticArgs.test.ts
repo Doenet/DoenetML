@@ -146,8 +146,6 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no field, reason, record, reference (principles/answers.md)",
     "doenet-e0102":
         "sends no property, reason, record, reference, suggestion (principles/answers.md)",
-    "doenet-i0048":
-        "sends no attribute, default, value (principles/inheritance.md)",
     "doenet-i0053":
         "sends no componentType, source, value, valueCheck (principles/references.md)",
     "doenet-i0054": "sends no componentType, source (principles/answers.md)",
