@@ -944,6 +944,9 @@ export type MessageKey =
     | "coordinate-third-zero"
     | "legend-label-not-drawn"
     | "cascade-message-not-shown"
+    | "not-supported-yet"
+    | "not-allowed-here"
+    | "larger-than-can-be-built"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1969,6 +1972,9 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "coordinate-third-zero",
     "legend-label-not-drawn",
     "cascade-message-not-shown",
+    "not-supported-yet",
+    "not-allowed-here",
+    "larger-than-can-be-built",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",
