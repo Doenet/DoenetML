@@ -392,7 +392,7 @@ impl Outlining<'_> {
             // Compiled again with each copy on the way round boxed.
             if !on_it.is_empty() {
                 let node = on_it[0];
-                on_it.sort_unstable();
+                on_it.order();
                 on_it.dedup();
                 let boxes = on_it.iter().copied().filter(|&n| n != node).collect();
                 let error = Error::CycleAt {
