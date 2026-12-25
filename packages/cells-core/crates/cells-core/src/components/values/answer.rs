@@ -210,7 +210,7 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     if view.value(at.numAttemptsLeft) < 1.0 {
         return Vec::new();
     }
-    let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+    let mut requests = vec![view.request(at.submitted, view.submitted_value(at.response))];
     requests.extend(view.copy_sequence(RESPONSE_INDICES, SUBMITTED_INDICES));
     for child in view.children() {
         requests.extend(view.act(child, "submit"));

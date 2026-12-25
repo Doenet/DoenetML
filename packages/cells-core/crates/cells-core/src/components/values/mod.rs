@@ -1473,7 +1473,7 @@ pub mod response {
     /// entry.
     fn submit(view: &crate::document::ActionView<'_>, _args: &[f64]) -> Vec<crate::tick::Request> {
         let at = Props::AT;
-        let mut requests = vec![view.request(at.submitted, view.value(at.response))];
+        let mut requests = vec![view.request(at.submitted, view.submitted_value(at.response))];
         requests.extend(view.copy_sequence(0, 1));
         requests.extend(view.copy_sequence(2, 3));
         requests

@@ -4892,21 +4892,20 @@ fn empty_list_if_missing(live: Arg) -> Source {
 }
 
 /// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
-/// not wholly blank, as one emptied in its editor is (#3781), and a `list`
-/// input's with an entry.
+/// not missing, as a wholly blank one is submitted
+/// (`ActionView::submitted_value`), and a `list` input's with an entry.
 fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
-    let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![port]));
-    let entered = Source::computed(OpSpec::Not, vec![blank]);
-    if !list {
-        return entered;
-    }
-    let entered = wiring.hidden(entered);
-    let count = wiring.hidden(Source::computed(
-        OpSpec::Sym(SymKind::ListCount),
-        vec![port],
-    ));
-    let some = wiring.hidden(Source::computed_k(OpSpec::NanTo, count, 0.0));
-    Source::computed(OpSpec::Min, vec![entered, some])
+    let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
+    let entered = if list {
+        let count = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::ListCount),
+            vec![port],
+        ));
+        wiring.hidden(Source::computed(OpSpec::Min, vec![finite, count]))
+    } else {
+        finite
+    };
+    Source::computed_k(OpSpec::NanTo, entered, 0.0)
 }
 
 /// What an answer's form planned of it, beside what every form plans alike

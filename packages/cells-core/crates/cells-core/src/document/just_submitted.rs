@@ -191,15 +191,16 @@ impl Document {
     /// space; a choice's place; any other value there is.
     fn is_entered(&self, cell: CellIdx, choice: bool) -> bool {
         use crate::program::ValueType;
-        let v = self.cells[cell.index()];
+        let v = self.submitted_value(cell);
         if v.is_nan() {
             return false;
         }
         match self.value_types[cell.index()] {
             ValueType::Math => {
-                let h = crate::sym::Handle::from_value(v);
-                let engine = &self.math.engine;
-                !engine.is_wholly_blank(h) && engine.list_count(h) > 0
+                self.math
+                    .engine
+                    .list_count(crate::sym::Handle::from_value(v))
+                    > 0
             }
             ValueType::Text => self.text_of(v).is_some_and(|s| !s.trim().is_empty()),
             ValueType::Number => !choice || v > 0.0,

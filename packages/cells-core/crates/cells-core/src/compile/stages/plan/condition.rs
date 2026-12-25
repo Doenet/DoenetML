@@ -262,9 +262,22 @@ impl<'a> Planning<'a> {
         compare: Compare,
         wiring: &mut ElemWiring,
     ) -> Result<Option<Port>> {
+        let (spelled, refs) = self.spelled(nodes);
+        let clauses = Clauses {
+            t,
+            scope,
+            nodes,
+            refs: &refs,
+            compare,
+        };
+        self.plan_spelled_text(&clauses, &spelled, wiring)
+    }
+
+    /// `nodes` as text, each reference spelled as a placeholder, so the
+    /// sides of a comparison can be split on the text as written; and what
+    /// each placeholder stands for.
+    fn spelled(&self, nodes: &[NodeId]) -> (String, Vec<NodeId>) {
         let d = self.rd.dast;
-        // Each reference spelled as a placeholder, so the sides can be split
-        // on the text as written.
         let mut spelled = String::new();
         let mut refs = Vec::new();
         for &n in nodes {
@@ -278,6 +291,24 @@ impl<'a> Planning<'a> {
                 _ => {}
             }
         }
+        (spelled, refs)
+    }
+
+    /// [`plan_text_condition`](Self::plan_text_condition) of `spelled`,
+    /// all or a part of the text `clauses` is of.
+    fn plan_spelled_text(
+        &mut self,
+        clauses: &Clauses<'_>,
+        spelled: &str,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let &Clauses {
+            t,
+            scope,
+            refs,
+            compare,
+            ..
+        } = clauses;
         // Two lists of texts compared (`<list type="text">$a $b</list> =
         // <list type="text">x y</list>`): entry by entry, each text one
         // entry (answer.text-list).
@@ -287,7 +318,7 @@ impl<'a> Planning<'a> {
                 .and_then(|r| r.strip_suffix('\u{0}'))
                 .and_then(|k| k.parse::<usize>().ok())
         };
-        if let Some((lhs, rhs, negate)) = split_equality(&spelled)
+        if let Some((lhs, rhs, negate)) = split_equality(spelled)
             && let (Some(a), Some(b)) = (lone(&lhs), lone(&rhs))
             && let Some(port) =
                 self.text_list_condition(t, scope, (refs[a], refs[b]), compare, wiring)?
@@ -300,7 +331,7 @@ impl<'a> Planning<'a> {
         }
         // A list beside a text, plain text or another list, compared or
         // in a membership (boolean.lists, boolean.compare-text, #3536).
-        if let Some(port) = self.list_relation(t, scope, &spelled, &refs, compare, wiring)? {
+        if let Some(port) = self.list_relation(t, scope, spelled, refs, compare, wiring)? {
             return Ok(Some(port));
         }
         // A text read only as `isblank($t)` (VALUES-2.5, VALUES-2.4) is the
@@ -317,22 +348,16 @@ impl<'a> Planning<'a> {
                     && after.starts_with(')')
             })
         };
-        if !refs.iter().enumerate().any(|(k, &m)| {
+        if !placeholders(spelled).any(|k| {
+            let m = refs[k];
             (self.rd.node_reads_text(t, scope, m) && !in_isblank(k))
                 || self.chosen_texts(t, scope, m).is_some()
         }) {
             return Ok(None);
         }
-        let clauses = Clauses {
-            t,
-            scope,
-            nodes,
-            refs: &refs,
-            compare,
-        };
-        match Clause::parse(&spelled) {
-            Clause::Leaf(_) => self.text_clause(&clauses, &spelled, wiring).map(Some),
-            tree => self.plan_clause(&clauses, &tree, wiring).map(Some),
+        match Clause::parse(spelled) {
+            Clause::Leaf(_) => self.text_clause(clauses, spelled, wiring).map(Some),
+            tree => self.plan_clause(clauses, &tree, wiring).map(Some),
         }
     }
 
@@ -1759,7 +1784,7 @@ impl<'t> CondParser<'t> {
             ] {
                 if let Some(span) = self.call_of(&a, name) {
                     let numeric = if self.counts(&span) {
-                        Some(self.counted(cp, wiring, span.clone())?)
+                        Some(self.counted(cp, wiring, span.clone(), Vec::new())?)
                     } else {
                         self.numeric_of(cp, span.clone())?
                     };
@@ -2075,7 +2100,7 @@ impl<'t> CondParser<'t> {
                 .checked_sub(1)
                 .is_some_and(|k| matches!(self.toks[k], Token::Eq | Token::Op('<' | '>')));
         let numeric = if self.counts(&(start..self.pos)) && !alone {
-            Some(self.counted(cp, wiring, start..self.pos)?)
+            Some(self.counted(cp, wiring, start..self.pos, Vec::new())?)
         } else {
             self.numeric_of(cp, start..self.pos)?
         };

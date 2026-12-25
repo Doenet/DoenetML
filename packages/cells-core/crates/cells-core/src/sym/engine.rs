@@ -11,7 +11,8 @@ use math_expressions as me;
 use me::{EqOptions, Expr, LatexOpts, Number, TextOpts, TextToAst, TextToAstOptions};
 
 use super::compare::CompareOpts;
-use super::{Handle, Leaf, Shape, Tree};
+use super::{Connective, Handle, Leaf, Relations, Shape, Tree};
+
 use crate::program::Reduction;
 
 /// The symbolic engine: every math expression a document holds, by handle, and
@@ -3209,6 +3210,18 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             operands: xs,
         },
         Shape::Equation => Expr::Blank,
+        Shape::Relation(relations) if xs.len() == relations.ops().len() + 1 => Expr::Relation {
+            operands: xs,
+            ops: relations.ops().to_vec(),
+        },
+        Shape::Relation(_) => Expr::Blank,
+        Shape::And => Expr::And(xs),
+        Shape::Or => Expr::Or(xs),
+        Shape::Not => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::Not(Box::new(x)),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Connective(c) => Expr::OtherOp(me::Sym::new(c.name()), xs),
         Shape::Percent => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![x, Expr::sym("%")]),
             Err(_) => Expr::Blank,
@@ -3530,12 +3543,31 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             all(xs)?,
         ),
         Expr::Union(xs) => Tree::Shape(Shape::Union, all(xs)?),
-        // An equation over cells (ADR 0100); any other relation, and a
-        // constant one, only the engine reads, as written.
-        Expr::Relation { operands, ops }
-            if ops.iter().all(|op| *op == me::expr::RelOp::Eq) && !cell_leaves(e).is_empty() =>
+        // A relation or a connective over cells (ADR 0100); a constant one
+        // only the engine reads, as written.
+        Expr::Relation { .. } | Expr::And(_) | Expr::Or(_) | Expr::Not(_)
+            if cell_leaves(e).is_empty() =>
         {
-            Tree::Shape(Shape::Equation, all(operands)?)
+            return None;
+        }
+        Expr::Relation { operands, ops } => {
+            let head = if ops.iter().all(|op| *op == me::expr::RelOp::Eq) {
+                Shape::Equation
+            } else {
+                Shape::Relation(Relations::new(ops)?)
+            };
+            Tree::Shape(head, all(operands)?)
+        }
+        Expr::And(xs) => Tree::Shape(Shape::And, all(xs)?),
+        Expr::Or(xs) => Tree::Shape(Shape::Or, all(xs)?),
+        Expr::Not(x) => Tree::Shape(Shape::Not, vec![to_tree(x)?]),
+        Expr::OtherOp(name, args)
+            if Connective::named(&name.name()).is_some() && !cell_leaves(e).is_empty() =>
+        {
+            Tree::Shape(
+                Shape::Connective(Connective::named(&name.name())?),
+                all(args)?,
+            )
         }
         Expr::Intersect(xs) => Tree::Shape(Shape::Intersect, all(xs)?),
         // A unit, which a math shows as written (math.notation): a
