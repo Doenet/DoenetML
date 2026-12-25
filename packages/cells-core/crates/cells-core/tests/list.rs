@@ -910,7 +910,7 @@ fn a_shape_in_space_shows_its_points_whole() {
     );
     let doc = load(
         r#"<graph name="g" decorative><polygon name="s" vertices="(1,2,3) (4,5,6) (7,2,0)"/></graph>
-        <p><point extend="$s.vertices[2]"/></p>"#,
+        <circle center="$s.vertices[2]"/>"#,
     )
     .unwrap();
     assert!(

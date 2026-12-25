@@ -319,3 +319,67 @@ fn a_point_over_a_chosen_list_entry_drags_into_it() {
         "(1, 2), (3, 4)"
     );
 }
+
+/// A point or a vector made from a vertex of a shape in space has its third
+/// coordinate, whether three is written or a value's; a vector whose ends
+/// have different counts has no value while they do (#2989, ADR 0137).
+#[test]
+fn a_point_or_a_vector_of_a_vertex_in_space_has_its_third_coordinate() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="(1,2,3)"><label>n</label></mathInput>
+        <math name="m">$n</math>
+        <graph decorative><polygon name="s" vertices="(1,2,3) (4,6,3) (7,8,9)"/>
+        <polygon name="w" vertices="$m (4,6)"/>
+        <point name="P">$s.vertices[2]</point><point name="Q" extend="$s.vertices[2]"/>
+        <point name="C" copy="$s.vertices[2]"/><point name="D" copy="$w.vertices[1]"/>
+        <vector name="u" head="$s.vertices[2]"/>
+        <vector name="v" tail="$s.vertices[1]" head="$s.vertices[2]"/>
+        <vector name="x" tail="(1,1)" head="$w.vertices[1]"/></graph>
+        <p name="p">$P|$P.z|$Q|$C|$C.numDimensions</p><p name="q">$u|$v|$v.tail|$v.magnitude</p>
+        <p name="r">$D|$x|$x.numDimensions</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "(4, 6, 3)|3|(4, 6, 3)|(4, 6, 3)|3");
+    assert_eq!(common::text(&doc, "q"), "(4, 6, 3)|(3, 4, 0)|(1, 2, 3)|5");
+    assert_eq!(common::text(&doc, "r"), "(1, 2, 3)|＿|＿");
+    common::type_into(&mut doc, "n", "(5,6)");
+    assert_eq!(common::text(&doc, "r"), "(1, 2, 3)|(4, 5)|2");
+}
+
+/// So has a shape or a vector of a repeat's iteration, named whole or by
+/// the point in it (#2989).
+#[test]
+fn a_shape_or_a_vector_of_an_iterations_point_has_its_third_coordinate() {
+    let doc = load(
+        r#"<graph decorative><repeat name="r" for="1 2" valueName="i"><point name="P">($i,2,3)</point></repeat>
+        <polygon name="g" vertices="$r[1] $r[2].P (0,0,0)"/>
+        <vector name="u" head="$r[2]"/><vector name="v" tail="$r[1].P" head="(4,4,4)"/></graph>
+        <p name="p">$g.vertices|$u|$v</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 3), (2, 2, 3), (0, 0, 0)|(2, 2, 3)|(3, 2, 1)"
+    );
+}
+
+/// A vector between two vertices writes them, and a copy of a vertex is a
+/// point of its own (COPIES-1.5).
+#[test]
+fn a_vector_between_two_vertices_writes_them() {
+    let mut doc = load(
+        r#"<graph decorative><polygon name="s" vertices="(1,2) (4,6) (7,8)"/>
+        <vector name="v" tail="$s.vertices[1]" head="$s.vertices[2]"/>
+        <point name="C" copy="$s.vertices[2]"/></graph>
+        <mathInput name="b" bindValueTo="$v.head.x"><label>b</label></mathInput>
+        <p name="p">$v|$s.vertices|$C</p>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(8, 4)|(1, 2), (9, 6), (7, 8)|(4, 6)"
+    );
+}

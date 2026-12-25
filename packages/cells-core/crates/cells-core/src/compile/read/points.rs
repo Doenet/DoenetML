@@ -1225,20 +1225,31 @@ impl<'a> SourceReader<'a> {
         if !plan.entries.is_empty() || plan.then.is_some() {
             return false;
         }
+        let of_points = |ty: ComponentType| {
+            matches!(
+                ty.text_kind(),
+                Some(crate::components::TextKind::Coords(..))
+            )
+        };
         if let Some(rp) = plan.prop {
             // A function's `maxima` is one math, a list of points.
-            let extrema = matches!(&*rp.of.sel_name(rp.sel), "minima" | "maxima" | "extrema");
-            return extrema
+            return crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
                 || matches!(
                     self.ref_type(ar, t, p),
-                    Typed::Is(crate::components::PropType::ListOf(_))
+                    Typed::Is(crate::components::PropType::ListOf(ty)) if !of_points(ty)
                 );
         }
-        self.names_a_list(ar, t, p)
-            || self.static_target(ar, t, p).is_some_and(|(rt, x)| {
-                let node = self.elem(rt, x).node;
-                node != NodeId::NONE && self.is_list_input(node)
-            })
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let el = self.elem(rt, x);
+        let ty = el.component_type;
+        if ty.lists_points()
+            || matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(ty) if of_points(ty))
+        {
+            return false;
+        }
+        self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
     }
 
     /// Whether reference `p` of template `t` names whole a list of maths

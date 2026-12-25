@@ -1049,6 +1049,14 @@ impl<'a> Planning<'a> {
                 }))
     }
 
+    /// Whether reference `p` names whole a list of maths, not a sort of
+    /// points.
+    fn names_maths(&self, t: TemplateId, p: RefId) -> bool {
+        self.rd.names_math_list(&self.ar, t, p)
+            && !(self.rd.static_target(&self.ar, t, p))
+                .is_some_and(|(rt, x)| self.rd.orders_only_points(rt, x))
+    }
+
     /// How many entries value list `x` of template `t` has, when its
     /// record tells: one per piece of text, the entries each reference and
     /// element child among its children contributes, less as many as its
@@ -2164,7 +2172,7 @@ impl<'a> Planning<'a> {
                     // An entry past a list's end: a missing point (ADR 0046).
                     Splice::Nothing => out.push(GivenPoint::Ref(p)),
                     Splice::Entries(_)
-                        if self.rd.names_math_list(&self.ar, t, p)
+                        if self.names_maths(t, p)
                             && !self.rd.names_pairs(&mut self.ar, t, p, 0) =>
                     {
                         return Err(crate::compile::read::points_in_a_math());
@@ -2176,7 +2184,7 @@ impl<'a> Planning<'a> {
                     }
                     // A list of maths as many as the source doesn't count:
                     // refused, not read as one point (#2989).
-                    Splice::Value if self.rd.names_math_list(&self.ar, t, p) => {
+                    Splice::Value if self.names_maths(t, p) => {
                         return Err(crate::compile::read::points_in_a_math());
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
