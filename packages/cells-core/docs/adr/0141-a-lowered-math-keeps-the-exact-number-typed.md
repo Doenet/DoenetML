@@ -64,6 +64,15 @@ point at `($a, 0)` is drawn at 2.5).
    so ADR 0139's rule stands: no arithmetic result carries a payload, and
    a symbolic number is still NaN to what computes.
 
+7. **As typed, where it lands on a math** (amended 2026-12-25). A math
+   shows what is entered as it was entered (math.content), so the map keeps
+   two maths beside a number: the one typed (`1+1`, `2/4`) and its
+   simplified number. The state of a `<math>` or of its tuple's entry shows
+   the first, and gives it to a math that reads it. Arithmetic (3), a
+   point's coordinate and a `<number>` read the second. An entry that runs
+   back through a formula lands simplified, as in (2). What is saved is the
+   math typed; its number is made again on load.
+
 ## Consequences
 
 - The six #4371/#4353 cases need (2) through (4). A point's coordinate

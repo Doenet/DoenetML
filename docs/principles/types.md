@@ -348,7 +348,7 @@ expect: { showsOf: [{ name: p1, shows: "⟦⟧" }, { name: p2, shows: "1" }, { n
 expectedFailures:
     cells:
         ref: "#2997"
-        reason: "a slider takes no type, and has no items property"
+        reason: "the slider's part is as expected; an animation's letters are not known to be texts, so a point made from its value is a point, not an error"
         fails:
             - 'after the load: p5 shows "( a, ＿ )", expected "⟦⟧"'
             - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
