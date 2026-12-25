@@ -212,6 +212,14 @@ impl Document {
                     for list in lists {
                         from_each(Some(list), &mut chain);
                     }
+                    // An item of a list joined from others: what the entry
+                    // it comes from shows by (#4658).
+                    if let Some(source) = self
+                        .entry_source(at)
+                        .filter(|source| !chain.contains(source))
+                    {
+                        chain.extend(self.settings_chain(source, reads));
+                    }
                     k = self.components.referent(at);
                 }
                 // An iterate shows as its `<functionIterates>` says.

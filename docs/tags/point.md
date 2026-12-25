@@ -350,13 +350,6 @@ doenetML: |
     <setup><polygon name="pg" vertices="(0,0) (1,0) (0,1)"/></setup>
     <p>$pg.vertices</p>
 expect: { shows: "3, 4 (3, 4) (0, 0), (1, 0), (0, 1)" }
-expectedFailures:
-    cells:
-        ref: "#2989, #4468"
-        reason: "the point is refused as a point of one coordinate, and the vertices shown by reference are 0"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-arity-mismatch at "<point name=\"Q\" xs=\"$nl\"/>"'
 ```
 
 ### point.attribute-order: `x`, `y` and `z` come first, then `coords` or `xs`, then the content

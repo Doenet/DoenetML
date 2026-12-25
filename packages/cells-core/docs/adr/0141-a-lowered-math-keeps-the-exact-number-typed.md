@@ -163,5 +163,31 @@ exact too. The map now also starts from what is written.
 - A drag or any other write of a coordinate drops its exact number, and a
   saved coordinate comes back as it was saved.
 - Not done: a line's `equation` of exact points still has decimal
-  coefficients (`2.5 y`), where the current core has `\frac{5 y}{2}`; and a
-  coordinate `e` is shown as a decimal.
+  coefficients (`2.5 y`), where the current core has `\frac{5 y}{2}`.
+
+## Amendment (2026-12-25): a coordinate read from a math is exact
+
+`<point>$m</point>`, with `m` a math `(2e, 2)`, is at `5.44` and showed it,
+where point.properties has the point's coordinates shown as a math is:
+`(2 e, 2)`.
+
+- `SymKind::Coordinate`, which reads a coordinate's number from its math,
+  puts that math, simplified, in the map beside the number, where it is
+  more than a decimal or an integer (`Engine::exact_of`). Any change of the
+  math makes it again. The map then starts from a step too, so
+  `Program::has_exact` asks for `carry_exact` after each such step, with an
+  empty map as well.
+- A written coordinate with a decimal in it (`1.5e`) keeps its text as `2e`
+  does; one that comes to a decimal (`1.5/2`) has none.
+- A `<number>` that aliases such a coordinate has a cell of its own, as one
+  of a written coordinate does.
+- An entry of a math written as a tuple, `(1/3, 2)`, has its exact number
+  beside it, for what reads the entry. It is simplified there: `$m[1]` of
+  `(6/4, 2)` shows `3/2`, where the current core shows `6/4`.
+- A coordinate written with a named constant, `2e`, is a number given, which
+  a drag writes; it was a constant that took none.
+- A circle's center is a decimal however it is given
+  (`Flags::center_in_numbers`).
+- Not done: what arithmetic makes of one that is no fraction is a decimal
+  (the displacement of a vector to `(2e, 2)` from `(1,1)` is `4.44`, on the
+  current core `2 e - 1`), and so is the head of a `<vector>$m</vector>`.
