@@ -1724,6 +1724,29 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        self.live_points_within(ar, t, p, 0)
+    }
+
+    /// Whether sort or shuffle `e` of template `t`, of points alone, orders
+    /// a list of them of a live length.
+    fn orders_live_points(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let live = |x: ElemId| {
+            let ty = self.outlined(t).elems[x.index()].component_type;
+            ty.lists_points() && ty.live_len().is_some()
+        };
+        (el.children.iter()).any(|c| matches!(*c, Child::Elem(x) if live(x)))
+            || el.node != NodeId::NONE
+                && (self.dast.children(el.node).iter()).any(|&m| {
+                    self.dast.kind(m) == NodeKind::Macro
+                        && (ar.refs.iter().position(|r| r.node == m)).is_some_and(|p| {
+                            self.live_points_within(ar, t, RefId::from_index(p), depth + 1)
+                        })
+                })
+    }
+
+    /// [`Self::names_live_points`], `depth` orders in.
+    fn live_points_within(&self, ar: &Arenas, t: TemplateId, p: RefId, depth: usize) -> bool {
         let plan = &ar.refs[p.index()];
         if !plan.entries.is_empty() {
             return false;
@@ -1744,6 +1767,12 @@ impl<'a> SourceReader<'a> {
             None => true,
             Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
         };
+        if self.settled.point_orders.contains(&(rt, x)) {
+            return whole
+                && plan.then.is_none()
+                && depth < 32
+                && self.orders_live_points(ar, rt, x, depth);
+        }
         whole
             && plan.then.is_none()
             && ty.lists_points()
