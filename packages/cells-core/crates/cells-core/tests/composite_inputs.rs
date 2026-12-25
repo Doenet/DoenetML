@@ -86,3 +86,12 @@ fn a_prefill_latex_follows_the_math_it_names() {
     type_into(&mut doc, "x", "y");
     assert_eq!(text(&doc, "p"), "y|y/2");
 }
+
+/// A property a matrixInput hasn't is one it hasn't: it is no collection.
+#[test]
+fn a_matrix_input_without_the_property_is_no_collection() {
+    let doc = load(r#"<matrixInput name="x"/><p>$x.foo</p>"#).unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"doenet-e0106"), "{codes:?}");
+    assert!(!codes.contains(&"doenet-w0200"), "{codes:?}");
+}

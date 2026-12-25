@@ -416,7 +416,8 @@ impl Outlining<'_> {
             });
             if let Some(owner) = math_owner
                 && text_only
-                && nodes.iter().any(|&n| d.kind(n) != NodeKind::Other)
+                // An empty case is the blank math.
+                && (nodes.is_empty() || nodes.iter().any(|&n| d.kind(n) != NodeKind::Other))
                 && let Some(Settle::FromMathText(settled)) = ComponentType::from_tag(d.str(owner))
                     .and_then(|ty| ty.def().settle)
                     .filter(|s| matches!(s, Settle::FromMathText(_)))

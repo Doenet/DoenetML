@@ -489,10 +489,25 @@ impl<'c> Stamp<'c> {
     fn lowered_ports(&mut self, target: GraphNode, depth: u32) -> Option<[GraphNode; 3]> {
         let (c, pi) = self.comp_of(target)?;
         let ports = form_ports(self.component_type(c))?;
-        let Comp::Elem(t, e) = c else { return None };
         if depth == 0 || !ports.contains(&pi) || self.is_symbolic(c) {
             return None;
         }
+        let (t, e) = match c {
+            Comp::Elem(t, e) => (t, e),
+            // What a conditional shows has one where a case's math does.
+            Comp::Made(w) => {
+                let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                    return None;
+                };
+                let has = members.iter().any(|&m| {
+                    form_ports(self.component_type(m)).is_some_and(|[value, ..]| {
+                        let value = self.slot(m, value);
+                        self.lowered_ports(value, depth - 1).is_some()
+                    })
+                });
+                return has.then(|| ports.map(|pi| self.slot(c, pi)));
+            }
+        };
         let plan = self.c.plans.templates[t.index()].plan(e);
         let has = match written_form(self.component_type(c), self.c.plans, &plan.props) {
             WrittenForm::Own => true,

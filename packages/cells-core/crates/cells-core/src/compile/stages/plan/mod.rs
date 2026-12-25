@@ -904,8 +904,17 @@ impl<'a> Planning<'a> {
             && !(row.copy == CopyKind::Copy && self.counts_its_own(t, e))
             && let Some((w, maps)) = self.clones.origin(t, e)
         {
+            use crate::components::containers::spreadsheet::placement::is_grid;
             let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
             self.plan_unlinked_clone(t, e, w, maps);
+            // And one of a spreadsheet, its grid's places.
+            for x in self.rd.elem_children(t, e) {
+                if is_grid(self.rd.own_row(t, x).component_type)
+                    && !self.tables[t.index()].is_box(e)
+                {
+                    self.plan_iteration_names(t, x);
+                }
+            }
             // A clone of a repeat whose items follow its table (ADR 0091:
             // a `<lorem>`, a structural `<sequence>`) wires its own item
             // from its table, as a linked clone does (`ElemShape::Cloned`);

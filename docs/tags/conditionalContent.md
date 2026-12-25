@@ -251,12 +251,6 @@ doenetML: |
     <booleanInput name="b"/>
     <p><math name="m">2<conditionalContent><case condition="$b">x</case><else>y+1</else></conditionalContent></math></p>
 expect: { shows: "[false] 2 y + 1" }
-expectedFailures:
-    cells:
-        ref: "#4504"
-        reason: "the case shown is read as a value written there: 2(y+1), not the spliced 2y+1"
-        fails:
-            - "after the load: shows"
 ```
 
 ## Extends

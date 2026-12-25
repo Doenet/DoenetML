@@ -799,7 +799,15 @@ pub(crate) fn refuse_warnings(
                     ),
                 );
                 warning.args = crate::diagnostics::texts(args);
-                if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
+                // Marked at the binding where it is one the value can never
+                // take: an index, or an answer's response, which only a
+                // submission writes (answer.current-response).
+                let binding = node.and_then(|n| c.dast.attr_peek(n, "bindValueTo"));
+                if binding.is_some_and(|a| {
+                    on_index
+                        || (c.dast.attr_children(a).iter())
+                            .any(|&m| crate::compile::names_responses(c.dast, m))
+                }) {
                     warning.attribute = Some("bindValueTo".to_string());
                 }
                 warning
