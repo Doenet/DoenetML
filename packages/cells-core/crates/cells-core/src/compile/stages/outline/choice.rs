@@ -275,10 +275,15 @@ impl Outlining<'_> {
             self.add_evaluations_in(t, d.attr_children(condition).to_vec(), e);
         }
         // What a named case tells about its condition, where something
-        // reads it (#3835).
-        for &n in written_in.iter().flatten() {
-            if d.str(n) == "case"
+        // reads it (#3835). An `<else>` has none to tell
+        // (conditionalContent.else-no-condition): the parser writes one as
+        // a case with no condition, so a case with none tells nothing.
+        for (k, n) in written_in.iter().enumerate() {
+            if let Some(n) = *n
+                && branches[k].0.is_some()
                 && let Some(name) = self.rd().attr_name_str(n, "name")
+                // One name of two branches is neither's (NAMES-1.2).
+                && branch_keys.iter().filter(|key| ***key == *d.strings.get(name).trim()).count() == 1
                 && self.condition_told(name)
             {
                 let ty = Role::CaseCondition.ty();

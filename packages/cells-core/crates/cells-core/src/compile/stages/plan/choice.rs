@@ -84,15 +84,12 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let name = d.strings.get(name).trim();
         let def = self.rd.choice(cid);
-        let k = (def.branch_keys.iter())
-            .position(|key| **key == *name)
-            .expect("made for a case of that name");
-        let condition = def.conditions[k];
+        let condition = (def.branch_keys.iter().zip(&def.conditions))
+            .find_map(|(key, condition)| condition.filter(|_| **key == *name))
+            .expect("made for a case of that name, with a condition");
         let mut wiring = ElemWiring::of(component_type);
-        let holds = match condition {
-            Some(a) => Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?),
-            None => Source::constant(1.0),
-        };
+        let nodes = d.attr_children(condition);
+        let holds = Source::own(self.plan_condition(t, e, &mut wiring, nodes)?);
         wiring.set_public_sources(crate::components::structure::case_condition::Props {
             conditionSatisfied: holds,
         });

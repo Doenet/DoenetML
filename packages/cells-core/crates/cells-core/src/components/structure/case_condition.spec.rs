@@ -31,4 +31,16 @@ spec! {
                   <p>$c.conditionSatisfied $c</p>"#;
         diagnostics["doenet-e0104"]
     }
+
+    case "an else has no condition to tell" {
+        doenet r#"<conditionalContent><case condition="false">a</case><else name="e">b</else></conditionalContent>
+                  <p>$e.conditionSatisfied</p>"#;
+        diagnostics["doenet-e0104"]
+    }
+
+    case "a name two branches share is neither's" {
+        doenet r#"<conditionalContent><case name="c" condition="true">a</case><else name="c">b</else></conditionalContent>
+                  <p>$c.conditionSatisfied</p>"#;
+        diagnostics["doenet-e0104"]
+    }
 }
