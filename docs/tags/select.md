@@ -226,17 +226,6 @@ doenetML: |
     <p><boolean>$v.numItems = $n</boolean></p>
 expect:
     shows: "«n» «v» true"
-expectedFailures:
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from another selection is refused (doenet-e0073), so the select is an error box"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error doenet-e0073 at "<select type=\"text\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error doenet-e0073 at "<select type=\"text\"'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error doenet-e0073 at "<select type=\"text\"'
 ```
 
 ```yaml case
@@ -262,16 +251,6 @@ expectedFailures:
             - "after the load (variant 2): shows"
             - 'after the load (variant 2): no error at "$v[6]"'
             - 'after the load (variant 2): unexpected info doenet-w0181 at "$v[6]"'
-    cells:
-        ref: "#3004"
-        reason: "a numToSelect from another selection is refused (doenet-e0073), and $v[6] is a blank with no diagnostic"
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$v[6]"'
-            - 'after the load (variant 1): unexpected error doenet-e0073 at "<select type=\"text\"'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$v[6]"'
-            - 'after the load (variant 2): unexpected error doenet-e0073 at "<select type=\"text\"'
 ```
 
 ```yaml case

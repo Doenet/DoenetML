@@ -110,8 +110,9 @@ use crate::fmath;
 use crate::index::CellIdx;
 use crate::order::InOrder as _;
 use crate::program::Range;
-use crate::program::scalar::{nan_max, nan_min};
+use crate::program::scalar::{is_missing, nan_max, nan_min};
 use crate::tick::invert::PointRequest;
+use std::cmp::Ordering;
 use std::f64::consts::{PI, TAU};
 
 /// The point a rigid shape rotates or dilates about.
@@ -1525,6 +1526,19 @@ fn quantile(xs: &[f64], p: f64) -> f64 {
     }
 }
 
+/// How numbers `a` and `b` compare as items of a list (LISTS-2.5): by value,
+/// NaN, which has none, after every number and equal to another; None for a
+/// blank, which equals nothing and has no place.
+fn rank(a: f64, b: f64) -> Option<Ordering> {
+    if is_missing(a) || is_missing(b) {
+        return None;
+    }
+    Some(match (a.is_nan(), b.is_nan()) {
+        (false, false) => a.partial_cmp(&b)?,
+        (a, b) => a.cmp(&b),
+    })
+}
+
 impl Reduction {
     /// Its value over `inp`, as the current core computes it.
     pub fn eval(self, inp: &[f64]) -> f64 {
@@ -1611,24 +1625,26 @@ impl Reduction {
                 if inp.is_empty() {
                     return 0.0;
                 }
-                // A NaN compares as neither, as the current core's
-                // comparison does.
-                let mut best = 0;
-                for k in 1..inp.len() {
-                    let better = match self {
-                        Reduction::ArgMin => inp[k] < inp[best],
-                        _ => inp[k] > inp[best],
+                let wanted = match self {
+                    Reduction::ArgMin => Ordering::Less,
+                    _ => Ordering::Greater,
+                };
+                let mut best: Option<usize> = None;
+                for (k, &x) in inp.iter().enumerate() {
+                    let better = match best {
+                        None => !is_missing(x),
+                        Some(b) => rank(x, inp[b]) == Some(wanted),
                     };
                     if better {
-                        best = k;
+                        best = Some(k);
                     }
                 }
-                (best + 1) as f64
+                best.map_or(0.0, |k| (k + 1) as f64)
             }
             Reduction::IndexOf => match inp.split_first() {
                 Some((&target, xs)) => xs
                     .iter()
-                    .position(|&x| x == target)
+                    .position(|&x| rank(x, target) == Some(Ordering::Equal))
                     .map_or(0.0, |k| (k + 1) as f64),
                 None => f64::NAN,
             },
@@ -1636,21 +1652,28 @@ impl Reduction {
                 let Some((&target, xs)) = inp.split_first() else {
                     return f64::NAN;
                 };
-                // A target with no value takes no part in the ordering, so
-                // it has no place (LISTS-2.12).
-                if xs.is_empty() || target.is_nan() {
+                // A blank target has no place, nor has NaN among numbers, as
+                // a symbol there has none (LISTS-2.12).
+                if xs.is_empty()
+                    || is_missing(target)
+                    || target.is_nan() && !xs.iter().any(|x| x.is_nan() && !is_missing(*x))
+                {
                     return 0.0;
                 }
-                let before = |x: f64| x < target || (right && x == target);
+                let before = |x: f64| match rank(x, target) {
+                    Some(Ordering::Less) => true,
+                    Some(Ordering::Equal) => right,
+                    _ => false,
+                };
                 if unsorted {
                     return (xs.iter().filter(|&&x| before(x)).count() + 1) as f64;
                 }
                 let ordered = xs
                     .iter()
-                    .filter(|x| !x.is_nan())
+                    .filter(|x| !is_missing(**x))
                     .collect::<Vec<_>>()
                     .windows(2)
-                    .all(|w| w[0] <= w[1]);
+                    .all(|w| rank(*w[0], *w[1]) != Some(Ordering::Greater));
                 if !ordered {
                     return 0.0;
                 }

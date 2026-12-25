@@ -1,7 +1,7 @@
 //! A `<sequence>` whose count follows a value: a structural sequence (ADR
 //! 0041, decision 2), its definition, its planner and its item.
 
-use super::typed_sequence::{SeqKind, TypedParams, letter_run, letters_to_number};
+use super::typed_sequence::{SeqKind, TypedParams, letter_run_of_any, letters_to_number};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentDef, ComponentType, ItemDecl, prop};
@@ -321,7 +321,7 @@ fn letters_of(ctx: &PlanCtx<'_, '_>, attrs: &Attrs) -> Result<super::typed_seque
                 })?,
         ),
     };
-    letter_run(&TypedParams {
+    letter_run_of_any(&TypedParams {
         from: text("from", &attrs.from)?,
         to: text("to", &attrs.to)?,
         step: text("step", &attrs.step)?,

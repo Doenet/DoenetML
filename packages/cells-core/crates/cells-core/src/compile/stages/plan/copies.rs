@@ -576,7 +576,21 @@ impl<'a> Planning<'a> {
                     self.follow_dims
                         .push(super::FollowDims { at: (t, e), p, how });
                 }
-                wire(Source::coord(p, 0), Source::coord(p, 1))
+                let mut props = wire(Source::coord(p, 0), Source::coord(p, 1));
+                // None while what it names has none.
+                if self.rd.may_have_no_coords(&mut self.ar, t, p)
+                    && let Some(n) = component_type.prop_index("numDimensions")
+                    && let (Some(x), Some(y)) = (
+                        component_type.prop_index("x"),
+                        component_type.prop_index("y"),
+                    )
+                {
+                    let [x, y] = [x, y].map(Port::table);
+                    props.push(Source::computed(OpSpec::BlankTo, vec![x, y]));
+                    let either = Port::table(props.len() - 1);
+                    props[n] = Source::computed_k(OpSpec::BlankWith, either, 2.0);
+                }
+                props
             }
             Some(ExtendValue::Expr(_)) => self.extended_expr(t, e, p)?,
             // Its points are the list's, synthesized when built; its own

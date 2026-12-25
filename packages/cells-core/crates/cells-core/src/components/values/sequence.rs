@@ -183,6 +183,18 @@ fn values(attrs: Attrs) -> Result<Values> {
     ))
 }
 
+/// Whether a sequence of kind `kind` written with those `from`, `to`,
+/// `step` and `length` has more values than a static one holds
+/// ([`MAX_SEQUENCE`]), whose count is then read as a structural one's is.
+pub(crate) fn is_long(kind: SeqKind, [from, to, step, length]: [Option<f64>; 4]) -> bool {
+    let most = MAX_SEQUENCE as f64;
+    let count = match kind {
+        SeqKind::Number => sequence_parameters(from, to, step, length).map(|p| p.2),
+        _ => length,
+    };
+    count.is_some_and(|n| n.is_finite() && n > most)
+}
+
 /// How many values its record makes: a reference to it among a list's
 /// children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {

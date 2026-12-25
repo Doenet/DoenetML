@@ -2232,8 +2232,9 @@ fn run_text(
                 .map(|i| {
                     let (x, kind) = (v(i), kinds.at(i));
                     // No value, and a blank, take no part (LISTS-2.5).
+                    // NaN is a value, compared by its text (#4624).
                     if is_missing(x)
-                        || x.is_nan()
+                        || (x.is_nan() && kind != texts::KIND_NUMBER)
                         || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
                     {
                         return None;
@@ -2242,7 +2243,7 @@ fn run_text(
                         _ if as_text => None,
                         KIND_MATH => Some(handle(x).map_or(f64::NAN, |h| engine.evaluate(h, None)))
                             .filter(|y| !y.is_nan()),
-                        _ => Some(x),
+                        _ => Some(x).filter(|y| !y.is_nan()),
                     };
                     Some(match value {
                         Some(y) => texts::FindKey::Value(y),
