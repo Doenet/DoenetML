@@ -118,6 +118,33 @@ describe("a table part's strays", () => {
         ).toEqual([]);
     });
 
+    test("a row or a cell where no tabular holds it is drawn in a table of its own", async () => {
+        // Warning w0107; a `<tr>` or `<td>` in a `<div>` is no table.
+        const { host, errors } = await draw(
+            `<row><cell>A</cell><cell>B</cell></row><cell>C</cell><table><row><cell>D</cell></row></table>`,
+        );
+        expect(tableMarkup(host)).toEqual([[["A", "B"]], [["C"]], [["D"]]]);
+        expect(
+            errors.filter((e) => /cannot be a child|cannot contain/.test(e)),
+        ).toEqual([]);
+    });
+
+    test("a tabular in a cell, and a row in a row, are each a table", async () => {
+        const { host, errors } = await draw(
+            `<tabular><row><cell><tabular><row><cell>in</cell></row></tabular></cell><cell>out</cell></row><row><row><cell>E</cell></row></row></tabular>`,
+        );
+        const outer = host.querySelector("tbody")!;
+        expect(outer.querySelectorAll(":scope > tr")).toHaveLength(2);
+        expect(tableMarkup(host)).toEqual([
+            [["in", "out"], ["E"]],
+            [["in"]],
+            [["E"]],
+        ]);
+        expect(
+            errors.filter((e) => /cannot be a child|cannot contain/.test(e)),
+        ).toEqual([]);
+    });
+
     test("a row of cells alone is drawn as it is", async () => {
         const { host } = await draw(
             `<tabular><row><cell>A</cell><cell>B</cell></row></tabular>`,

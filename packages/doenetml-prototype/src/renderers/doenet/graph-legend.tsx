@@ -5,7 +5,7 @@ import { GraphContext, LAYER_OFFSETS } from "./graph";
 import { useAppSelector } from "../../state/hooks";
 import { darkModeSelector } from "../../state/redux-slices/global";
 import { LINE_COLOR } from "./jsxgraph/look";
-import { dashOf, type SelectedStyle } from "./jsxgraph/style";
+import { boardLayer, dashOf, type SelectedStyle } from "./jsxgraph/style";
 import { useRedrawOnBoxChange } from "./jsxgraph/off-graph";
 import { asText } from "./_view-values";
 
@@ -99,7 +99,7 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
                       fillOpacity: 1,
                       fixed: true,
                       highlight: false,
-                      layer: layer + LAYER_OFFSETS.base,
+                      layer: boardLayer(layer + LAYER_OFFSETS.base),
                       vertices: { visible: false },
                       borders: {
                           strokeColor: darkMode ? "#6b6b6b" : "#949494",
@@ -107,7 +107,7 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
                           strokeOpacity: 1,
                           fixed: true,
                           highlight: false,
-                          layer: layer + LAYER_OFFSETS.base,
+                          layer: boardLayer(layer + LAYER_OFFSETS.base),
                       },
                   },
               ) as JSG.Polygon)
@@ -122,7 +122,7 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
                 label = board.create("text", [0, 0, element.label.value], {
                     fixed: true,
                     highlight: false,
-                    layer: layer + LAYER_OFFSETS.text,
+                    layer: boardLayer(layer + LAYER_OFFSETS.text),
                     strokeColor: textColor,
                     highlightStrokeColor: textColor,
                     // HTML, as DoenetViewer's legend, on one line, so its
@@ -222,7 +222,7 @@ function makeSwatch(
             withLabel: false,
             showInfobox: false,
             name: "",
-            layer: layer + LAYER_OFFSETS.point,
+            layer: boardLayer(layer + LAYER_OFFSETS.point),
         });
     }
     if (kind === "rectangle") {
@@ -237,13 +237,13 @@ function makeSwatch(
                 fillOpacity: element.fillOpacity ?? 0.3,
                 fixed: true,
                 highlight: false,
-                layer: layer + LAYER_OFFSETS.line,
+                layer: boardLayer(layer + LAYER_OFFSETS.line),
                 vertices: { visible: false },
                 borders: {
                     ...stroke,
                     fixed: true,
                     highlight: false,
-                    layer: layer + LAYER_OFFSETS.line,
+                    layer: boardLayer(layer + LAYER_OFFSETS.line),
                 },
             },
         );
@@ -253,7 +253,7 @@ function makeSwatch(
         ...stroke,
         fixed: true,
         highlight: false,
-        layer: layer + LAYER_OFFSETS.line,
+        layer: boardLayer(layer + LAYER_OFFSETS.line),
     });
 }
 

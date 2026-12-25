@@ -32,6 +32,38 @@ enum WrittenEntry {
     TextOf(ElemId),
 }
 
+/// What [`SourceReader::spatial_read`] finds a reference to read.
+struct SpatialRead {
+    /// Whether the DoenetML fixes the shape in space; else its dimension is
+    /// its points'.
+    always: bool,
+    /// Whether it is a third coordinate read by index.
+    third: bool,
+    /// The shape's `inSpace`, and the entry in it, the point the third
+    /// coordinate is of.
+    held: RefProp,
+    path: Vec<IndexPlan>,
+}
+
+impl SpatialRead {
+    /// Whether it is the list of all the shape's points.
+    fn is_the_points(&self) -> bool {
+        matches!(&self.path[..], [list] if list.constant_value() == Some(1))
+    }
+
+    /// Make `plan` read the entry, or its `third` coordinate.
+    fn point_at(&self, plan: &mut RefPlan, third: bool) {
+        plan.prop = Some(self.held);
+        let third = third.then(|| IndexPlan::constant(3));
+        plan.entries = (self.path.iter().cloned().chain(third))
+            .map(|index| EntryIndex {
+                index,
+                width: EntryIndex::IN_HANDLE,
+            })
+            .collect();
+    }
+}
+
 /// Reference plans: name lookup through template scopes and `$a.b[k].c` paths,
 /// run by outlining, parsing and planning (ADR 0031, "Code more than one stage
 /// runs"). Writes only the reference arena.
@@ -1287,13 +1319,42 @@ impl<'a> SourceReader<'a> {
     /// always in space is refused, an error at the reference: its points
     /// are two cells (ADR 0137).
     fn spatial_coord(&self, ar: &mut Arenas, t: TemplateId, r: RefId, m: NodeId) {
+        let Some(read) = self.spatial_read(ar, t, r, 0) else {
+            return;
+        };
+        let read_as_math = read.third || self.read_in_text_or_math(m);
+        if !read_as_math && !read.always {
+            return;
+        }
+        if !read_as_math {
+            ar.error_at(
+                m,
+                &Error::Unsupported(format!(
+                    "'${}' reads a point of a shape in three dimensions whole: read its coordinates by index",
+                    self.dast.macro_written(m)
+                )),
+            );
+            return;
+        }
+        let mut plan = ar.refs[r.index()].clone();
+        read.point_at(&mut plan, read.third);
+        ar.refs[r.index()] = plan;
+    }
+
+    /// Where in what a shape holds its points in space (`inSpace`)
+    /// reference `r` of template `t` reads: a point, all of them, its
+    /// center, or a third coordinate. None for any other reference, and
+    /// for a shape in the plane.
+    fn spatial_read(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        r: RefId,
+        depth: u8,
+    ) -> Option<SpatialRead> {
         let plan = &ar.refs[r.index()];
-        let Some(rp) = plan.prop else {
-            return;
-        };
-        let Some(held) = rp.of.prop_index("inSpace") else {
-            return;
-        };
+        let rp = plan.prop?;
+        let held = rp.of.prop_index("inSpace")?;
         let pair = |sel: PropSel| {
             let parts = sel.parts();
             rp.of
@@ -1314,40 +1375,23 @@ impl<'a> SourceReader<'a> {
             None => false,
         };
         if !whole && !third {
-            return;
+            return None;
         }
         // The shape, through elements alone.
         let mut target = None;
         for step in &plan.steps {
             match step {
                 Step::Elem(e) => target = Some(*e),
-                _ => return,
+                _ => return None,
             }
         }
-        let Some(e) = target else {
-            return;
-        };
-        let Some(always) = self.written_spatial(ar, self.template_up(t, plan.hops), e, 0) else {
-            return;
-        };
-        let read_as_math = !whole || self.read_in_text_or_math(m);
-        if !read_as_math && !always {
-            return;
-        }
-        if !read_as_math {
-            ar.error_at(
-                m,
-                &Error::Unsupported(format!(
-                    "'${}' reads a point of a shape in three dimensions whole: read its coordinates by index",
-                    self.dast.macro_written(m)
-                )),
-            );
-            return;
-        }
+        let e = target?;
+        let up = self.template_up(t, plan.hops);
+        let always = self.written_spatial(ar, up, e, depth)?;
         // Entry 1 of what it holds is its points, and entry 2 its center.
         let plan = &ar.refs[r.index()];
         let rest = &plan.entries[..plan.entries.len() - usize::from(third)];
-        let mut path = match (rp.sel, rest) {
+        let path = match (rp.sel, rest) {
             (PropSel::At(PropAt::Item(k)), []) => {
                 vec![IndexPlan::constant(1), IndexPlan::constant(k as i64)]
             }
@@ -1374,20 +1418,39 @@ impl<'a> SourceReader<'a> {
                     vec![IndexPlan::constant(2 + k.unwrap_or(0) as i64)]
                 }
             },
-            _ => return,
+            _ => return None,
         };
-        if third {
-            path.push(IndexPlan::constant(3));
+        Some(SpatialRead {
+            always,
+            third,
+            held: RefProp::of(rp.of, PropSel::At(PropAt::Position(held))),
+            path,
+        })
+    }
+
+    /// The third coordinate and the count of coordinates of the point of a
+    /// shape reference `p` of template `t` names whole (`$pg.vertices[2]`),
+    /// where the shape has as many dimensions as a value's points
+    /// (ADR 0137). None for any other.
+    pub(in crate::compile) fn live_vertex(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: u8,
+    ) -> Option<[RefId; 2]> {
+        let read = self.spatial_read(ar, t, p, depth)?;
+        // The list of its points is no one point.
+        if read.always || read.third || read.is_the_points() {
+            return None;
         }
-        let plan = &mut ar.refs[r.index()];
-        plan.prop = Some(RefProp::of(rp.of, PropSel::At(PropAt::Position(held))));
-        plan.entries = path
-            .into_iter()
-            .map(|index| EntryIndex {
-                index,
-                width: EntryIndex::IN_HANDLE,
-            })
-            .collect();
+        let of = read.held.of;
+        let mut z = ar.refs[p.index()].clone();
+        read.point_at(&mut z, true);
+        let mut dims = ar.refs[p.index()].clone();
+        dims.entries.clear();
+        dims.prop = Some(RefProp::of(of, of.resolve_prop("numDimensions")?));
+        Some([ar.push_ref(z), ar.push_ref(dims)])
     }
 
     /// Whether reference `m` is written in the content of an element that
@@ -1520,7 +1583,7 @@ impl<'a> SourceReader<'a> {
                 if self.names_three(ar, t, q, 0) {
                     return Some(true);
                 }
-                if self.names_live_entry(ar, t, q) {
+                if self.names_live_entry(ar, t, q, depth) {
                     live = Some(false);
                 }
             }
@@ -6048,7 +6111,8 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 
 /// Whether index `nodes` are an expression the build reads as a number
 /// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
-/// function call or an operator other than `+` and `-`; a bare letter
+/// function call or an operator other than `+` and `-`, or a reference to
+/// an entry, or two values side by side; a bare letter
 /// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
@@ -6062,6 +6126,33 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
+        || nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Macro && d.macro_has_index(n))
+        || multiplies(d, nodes)
+}
+
+/// Whether index `nodes` write two values side by side, a reference one of
+/// them (`2$k`, `$i$j`): their product, as in math.
+fn multiplies(d: &Dast, nodes: &[NodeId]) -> bool {
+    let mut after_value = false;
+    for &n in nodes {
+        if d.kind(n) == NodeKind::Text {
+            let mut text = d.str(n).chars().filter(|c| !c.is_whitespace());
+            let Some(first) = text.next() else { continue };
+            if after_value && !matches!(first, '+' | '-') {
+                return true;
+            }
+            after_value = !matches!(text.next_back().unwrap_or(first), '+' | '-');
+        } else {
+            if after_value {
+                return true;
+            }
+            after_value = true;
+        }
+    }
+    false
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the
