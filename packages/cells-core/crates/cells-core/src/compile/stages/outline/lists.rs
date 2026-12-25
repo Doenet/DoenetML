@@ -399,7 +399,8 @@ impl Outlining<'_> {
             Child::Elem(x) => Some(*x),
             _ => None,
         }) {
-            if live(t, x) {
+            // The repeat over a select's picks, which stands for it (#4531).
+            if live(t, x) || self.settled.pick_repeats.contains_key(&(t, x)) {
                 live_nodes.push(self.outlined(t).elems[x.index()].node);
             }
             // A capped list written in it, its live entries (#4273).
