@@ -2834,6 +2834,13 @@ pub fn eval_function_at(
         };
     }
     if symbolic {
+        let Some(xs) = xs
+            .into_iter()
+            .map(|x| engine.bounded_input(x))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return blank;
+        };
         let h = engine.substitute_all(e, &names, &xs);
         post.apply(engine, h)
     } else {
