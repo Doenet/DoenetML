@@ -672,7 +672,11 @@ impl<'s, 'a> Types<'s, 'a> {
                 if cells.types.len() == 1 {
                     return Ok(PortType::Num);
                 }
-                cells.types.get(j as usize).copied().unwrap_or_default()
+                match cells.types.get(j as usize).copied().unwrap_or_default() {
+                    // Its number, or the symbol that shows it.
+                    PortType::Math => PortType::Num,
+                    ty => ty,
+                }
             }
             // A list's points are numbers; so is a count of coordinates.
             Arg::Ref(_, Sel::Item(..) | Sel::Dims) => PortType::Num,
