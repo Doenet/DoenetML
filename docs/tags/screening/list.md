@@ -41,7 +41,7 @@ LISTS-2.3), and are sorted by what they show. A `maxNumber` may follow a value t
 maintainer decided for a `<collect>` and a list, and while that value isn't a number the list keeps
 every entry, with an info (DIAGNOSTICS-2.8); the rest of `list.max-number` (the first that many
 kept, a list written in it cut to its own before the join) states what both cores do. The cells core
-refuses a `maxNumber` written as a reference to an input that changes (`cells-banned`, #4284).
+follows it too (#4284), with no info while the value isn't a number (ADR 0013).
 
 
 `listcomponentvaluelists.test.ts` writes the typed list tags as lists that hold their values, and

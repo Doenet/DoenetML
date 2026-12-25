@@ -308,6 +308,10 @@ pub enum AttrKind {
         /// The value when the attribute is absent.
         default: f64,
     },
+    /// How many at most (a list's `maxNumber`): a literal number, as
+    /// [`AttrKind::Literal`], infinity when absent; or a value, followed
+    /// as the document runs ([`Limit`]).
+    Limit,
     /// A literal on/off attribute that may also take a value: present and
     /// not `false` or `none` (`simplify`, `simplify="full"`).
     On,
@@ -356,6 +360,22 @@ pub enum AttrKind {
     /// presses the element (`triggerWith="$a $b"`, ADR 0042). The compile
     /// records them on the element's plan and the build resolves them.
     After(Event),
+}
+
+/// What an [`AttrKind::Limit`] attribute gives.
+#[derive(Debug, Clone)]
+pub(crate) enum Limit {
+    /// The number written, infinity when absent.
+    Written(f64),
+    /// A value followed as the document runs: no limit while it is no
+    /// number.
+    Live(crate::compile::ir::Source),
+}
+
+impl From<f64> for Limit {
+    fn from(most: f64) -> Self {
+        Limit::Written(most)
+    }
 }
 
 /// An attribute that is a literal or one reference
@@ -1567,6 +1587,10 @@ pub struct Flags {
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
+    /// A container that holds one text and nothing else draws its `text`
+    /// where that is state, so a change written to it shows (a `<cell>`,
+    /// PROPERTIES-1.2, #4026).
+    pub text_drawn: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands
