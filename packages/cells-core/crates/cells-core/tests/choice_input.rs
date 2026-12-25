@@ -630,10 +630,13 @@ fn a_choices_text_is_all_its_contents() {
             r#"<repeat for="1 2" valueName="v"><number>$v+1</number></repeat>"#,
             "2, 3",
         ),
+        (r#"<repeat for="1 2" valueName="v">q$v </repeat>"#, "q1, q2"),
     ] {
         assert_eq!(common::text(&load_choice(content), "p"), want, "{content}");
     }
-    let doc = load_choice(r#"<repeat for="1 2" valueName="v">q$v </repeat>"#);
+    let doc = load_choice(
+        r#"<repeat for="1 2" valueName="v"><repeat for="1 2" valueName="w">$v$w </repeat></repeat>"#,
+    );
     assert!(
         doc.diagnostics()
             .iter()

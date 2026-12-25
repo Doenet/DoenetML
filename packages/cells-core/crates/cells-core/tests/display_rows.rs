@@ -83,6 +83,49 @@ fn an_input_in_a_repeats_row_is_sent_and_a_row_without_one_is_not() {
     assert_eq!(display(&doc).2, 2);
 }
 
+/// `$d.latex` holds the rows a repeat or a group gives among those written,
+/// each with its number, and none that is hidden (#4266).
+#[test]
+fn the_latex_named_holds_the_rows_of_a_repeat() {
+    for (source, latex) in [
+        (
+            r#"<md name="d"><mrow>a</mrow><repeat for="1 2" valueName="x"><mrow>$x</mrow></repeat><mrow>c</mrow></md>"#,
+            r"\notag a\\\notag 1\\\notag 2\\\notag c",
+        ),
+        (
+            r#"<mdn name="d"><mrow>a</mrow><repeat for="1 2" valueName="x"><mrow>b_$x</mrow><mrow number="false">$x</mrow></repeat><mrow>c</mrow></mdn>"#,
+            r"\tag{1}a\\\tag{2}b_1\\\notag 1\\\tag{3}b_2\\\notag 2\\\tag{4}c",
+        ),
+        (
+            r#"<mdn name="d"><group><mrow>a</mrow><repeat for="1" valueName="x"><mrow>$x</mrow></repeat></group><mrow>c</mrow></mdn>"#,
+            r"\tag{1}a\\\tag{2}1\\\tag{3}c",
+        ),
+        (
+            r#"<md name="d"><repeat for="1 2 3" valueName="x"><mrow hide="$x=2">$x</mrow></repeat></md>"#,
+            r"\notag 1\\\notag 3",
+        ),
+        (
+            r#"<booleanInput name="h" prefill="true"/><mdn name="d"><mrow>a</mrow><mrow hide="$h">b</mrow><mrow>c</mrow></mdn>"#,
+            r"\tag{1}a\\\tag{3}c",
+        ),
+        // As many rows as an input asks for, past a first cap too.
+        (
+            r#"<mathInput name="n" prefill="0"/><md name="d"><repeatForSequence length="$n" valueName="x"><mrow>$x</mrow></repeatForSequence><mrow>c</mrow></md>"#,
+            r"\notag c",
+        ),
+    ] {
+        let source = format!(r#"{source}<text name="t">$d.latex</text>"#);
+        for doc in [load(&source).unwrap(), load_unpruned(&source).unwrap()] {
+            let t = doc.resolve_path("t").unwrap();
+            assert_eq!(doc.rendered_text(t), latex, "{source}");
+            assert_eq!(cells_core::testing::reference::check(&doc), None);
+        }
+    }
+    let doc = load(r#"<mathInput name="n" prefill="70"/><md name="d"><repeatForSequence length="$n" valueName="x"><mrow>$x</mrow></repeatForSequence></md><text name="t">$d.latex</text>"#).unwrap();
+    let text = doc.rendered_text(doc.resolve_path("t").unwrap());
+    assert!(text.ends_with(r"\notag 70"), "{text}");
+}
+
 #[test]
 fn the_latex_of_rows_only_a_build_knows_is_refused_aloud() {
     let refused = |source: &str| {
@@ -93,7 +136,7 @@ fn the_latex_of_rows_only_a_build_knows_is_refused_aloud() {
     };
     let read = r#"<text name="t">$d.latex</text>"#;
     assert!(refused(&format!(
-        r#"<md name="d"><mrow>a</mrow><repeat for="1 2" valueName="x"><mrow>$x</mrow></repeat></md>{read}"#
+        r#"<booleanInput name="b"/><md name="d"><mrow>a</mrow><conditionalContent condition="$b"><mrow>b</mrow></conditionalContent></md>{read}"#
     )));
     // A hidden row is not in it, as in the display.
     let source = format!(r#"<md name="d"><mrow hide>a</mrow><mrow>b</mrow></md>{read}"#);
