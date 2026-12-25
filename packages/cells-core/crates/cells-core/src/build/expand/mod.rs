@@ -3225,7 +3225,10 @@ impl<'c> Builder<'c> {
                     }
                 }
                 Flow::Op(spec, args) => {
-                    let start = OpInputIdx::from_index(self.op_inputs.len());
+                    // Together once each is resolved: one that needs an
+                    // operator of its own (a setting read with its default)
+                    // adds that one's inputs meanwhile.
+                    let mut inputs = Vec::with_capacity(args.len());
                     for &a in args {
                         let slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
                         // A reference read by an operator is a number: text
@@ -3239,9 +3242,9 @@ impl<'c> Builder<'c> {
                                 self.compiled.ref_display(p)
                             )));
                         }
-                        self.op_inputs.push(slot);
+                        inputs.push(slot);
                     }
-                    BuiltSource::Op(Box::new(PlannedOp::Spec(**spec)), start, byte(args.len()))
+                    self.op_source(**spec, &inputs)
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {

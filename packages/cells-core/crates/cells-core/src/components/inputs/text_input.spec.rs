@@ -84,4 +84,29 @@ spec! {
         request { "ti.value" = "FALSE" }
         expect { "b.value" = 0, "ti.value" = "false" }
     }
+
+    // The build lowers these maths to numbers, and an entry is still written
+    // through them (INTERACTION-1.3).
+    case "bound to a math of numbers, it shows it as written and an entry is written through it" {
+        doenet r#"<math name="m">3</math><number name="n">1</number><math name="e">$n+1</math>
+                  <textInput name="t">$m</textInput><textInput name="u">$e</textInput><text name="s">$m</text>"#;
+        expect { "t.value" = "3", "u.value" = "1 + 1" }
+        request { "t.value" = "y+1" }
+        expect { "s.value" = "y + 1", "t.value" = "y + 1" }
+        request { "t.value" = "7" }
+        expect { "s.value" = "7" }
+        request { "u.value" = "5" }
+        expect { "n.value" = 4.0, "u.value" = "4 + 1" }
+        request { "u.value" = "x" }
+        dropped(1)
+        expect { "n.value" = 4.0 }
+    }
+
+    // As the number or math itself shows, with one setting given or none.
+    case "bound to a number or a math, it is rounded as that is" {
+        doenet r#"<math name="a" displayDigits="3">1/3+1.23456</math><math name="b" displayDecimals="1">x+1.23456</math>
+                  <number name="c" displayDigits="5">1.23456</number><number name="d">1.23456</number>
+                  <textInput name="ta">$a</textInput><textInput name="tb">$b</textInput><textInput name="tc">$c</textInput><textInput name="td">$d</textInput>"#;
+        expect { "ta.value" = "1/3 + 1.23", "tb.value" = "x + 1.2", "tc.value" = "1.2346", "td.value" = "1.23" }
+    }
 }

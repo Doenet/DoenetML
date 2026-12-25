@@ -137,15 +137,21 @@ fn plan_over(
     } else {
         u32::MAX
     };
-    let capped = |wiring: &mut ElemWiring, wire: Wire| -> Wire {
-        if max == u32::MAX {
+    let read = |wiring: &mut ElemWiring, wire: Wire, numbers: bool| -> Wire {
+        if max == u32::MAX && !numbers {
             return wire.source.into();
         }
         // A given list in a hidden port keeps its given id, so a write to
         // it is saved and comes back (#4112).
         let base = wiring.hidden_wire(wire);
-        Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
+        Wire::computed(
+            OpSpec::Sym(SymKind::ListAtMost { max, numbers }),
+            vec![base],
+        )
     };
+    let capped = |wiring: &mut ElemWiring, wire: Wire| read(wiring, wire, false);
+    // Its own pieces, of a list of numbers: it takes numbers alone.
+    let numbers = ctx.component_type() == ComponentType::OverValueNumberList;
     // Each point of a shape whose dimension is a value's a piece (ADR 0137).
     let mut pieces = Vec::new();
     let mut spliced = false;
@@ -198,7 +204,11 @@ fn plan_over(
             // blank math would be one blank entry.
             let tree = tree.unwrap_or(crate::sym::Tree::Shape(crate::sym::Shape::List, vec![]));
             return Ok((
-                capped(wiring, Wire::given_math(GivenId::Children(0), Some(tree))),
+                read(
+                    wiring,
+                    Wire::given_math(GivenId::Children(0), Some(tree)),
+                    numbers,
+                ),
                 Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
             ));
         }

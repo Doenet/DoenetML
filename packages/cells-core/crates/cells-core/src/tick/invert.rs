@@ -1019,7 +1019,7 @@ impl RequestEngine<'_> {
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        if !v.picks() {
+                        if !v.picks() && !v.constrains() {
                             *x = crate::program::unsymbolic(*x);
                         }
                     }
@@ -1468,6 +1468,7 @@ impl RequestEngine<'_> {
                     let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
+                            let mut all = true;
                             for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
                                 let have = self.cells[input.index()];
                                 if kinds.at(i) == crate::program::texts::KIND_MATH {
@@ -1484,10 +1485,12 @@ impl RequestEngine<'_> {
                                         produced.write(input, v);
                                     } else {
                                         produced.keep(input, have);
+                                        all &= v.is_finite() || have.is_nan();
                                     }
                                 }
                             }
-                            true
+                            // A number takes no math, and then none is taken.
+                            all
                         }
                         None => false,
                     }
@@ -1542,6 +1545,7 @@ impl RequestEngine<'_> {
                     match want {
                         None => false,
                         Some(want) => {
+                            let mut all = true;
                             let mut at = 0;
                             for (k, (&input, &w)) in inputs.iter().zip(&widths).enumerate() {
                                 let items = &want[at..at + w];
@@ -1571,10 +1575,12 @@ impl RequestEngine<'_> {
                                         produced.write(input, v);
                                     } else {
                                         produced.keep(input, have);
+                                        all &= v.is_finite() || have.is_nan();
                                     }
                                 }
                             }
-                            true
+                            // A number takes no math, and then none is taken.
+                            all
                         }
                     }
                 }
@@ -2149,13 +2155,15 @@ impl RequestEngine<'_> {
                         SymKind::ListAtMost { .. }
                     ) =>
                 {
-                    let SymKind::ListAtMost { max } = self.program.syms[s.index()].kind else {
+                    let SymKind::ListAtMost { max, numbers } = self.program.syms[s.index()].kind
+                    else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let fits = d.is_nan()
-                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize;
+                        || self.sym.engine.list_count(Handle::from_value(d)) <= max as usize
+                            && (!numbers || self.sym.engine.holds_numbers(Handle::from_value(d)));
                     if fits {
                         produced.write(input, d);
                     }
