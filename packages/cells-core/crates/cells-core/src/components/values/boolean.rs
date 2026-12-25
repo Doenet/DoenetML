@@ -76,6 +76,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
+    let value = content(ctx, children, &mut wiring)?;
+    wiring.set_planned(Planned { value });
+    Ok(wiring)
+}
+
+/// The value of content with no element in it: a literal, which can be set,
+/// one reference, or a condition. A `<booleanInput>`'s too (INTERACTION-1.1).
+pub(crate) fn content(
+    ctx: &mut PlanCtx<'_, '_>,
+    children: ValueChildren,
+    wiring: &mut ElemWiring,
+) -> Result<Wire> {
     // Literal content is state: `<boolean>false</boolean>` can be set.
     let literal = match &children.value {
         ChildValue::Blank => Some(0.0),
@@ -88,22 +100,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     format!("`{s}` is a number, not true or false: write `true` or `false`");
                 // Reported, and false: a boolean is never blank (VALUES-1.3).
                 ctx.type_mix(None, &message);
-                let value = Source::constant(0.0).into();
-                wiring.set_planned(Planned { value });
-                return Ok(wiring);
+                return Ok(Source::constant(0.0).into());
             }
             _ => None,
         },
         _ => None,
     };
-    let value = match (literal, children.value) {
+    Ok(match (literal, children.value) {
         (Some(v), _) => {
             ctx.compares_nothing();
             Wire::given(GivenId::Children(0), v)
         }
-        (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, &mut wiring)?,
+        (None, ChildValue::Reference(p)) => referenced(ctx, p, &children.nodes, wiring)?,
         // A condition: comparisons and connectives.
-        (None, _) => match ctx.condition(&children.nodes, &mut wiring) {
+        (None, _) => match ctx.condition(&children.nodes, wiring) {
             // Content that doesn't parse (`x = `) is false, with a warning,
             // as math that doesn't parse is a blank (boolean.content).
             Err(error @ Error::BadMath { .. }) => {
@@ -112,9 +122,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             }
             port => Wire::own(port?),
         },
-    };
-    wiring.set_planned(Planned { value });
-    Ok(wiring)
+    })
 }
 
 /// What a `<boolean>` holding one reference, `p`, its content `nodes`, is:
