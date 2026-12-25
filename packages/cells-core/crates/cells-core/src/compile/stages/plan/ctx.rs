@@ -6093,6 +6093,28 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// What is written in the element, in document order: its element
+    /// children, the references among them, planned, and any text that is
+    /// not blank.
+    pub(crate) fn content_written(&mut self) -> Result<Vec<Written>> {
+        let scope = self.p.rd.child_scope(self.t, self.e);
+        let mut elems = self.children_through(|_| false).into_iter();
+        let mut out = Vec::new();
+        for child in self.elem().children.clone() {
+            match child {
+                Child::Elem(_) => out.extend(elems.next().map(Written::Elem)),
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    out.push(Written::Ref(p));
+                }
+                Child::Text(s) if self.p.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Text(_) => out.push(Written::Text),
+            }
+        }
+        Ok(out)
+    }
+
     /// Whether the element has a child other than blank text: a `<block>`
     /// with none shows nothing.
     pub(crate) fn has_content(&self) -> bool {
@@ -6484,6 +6506,14 @@ impl<'a> PlanCtx<'_, 'a> {
 /// piecewise function (ADR 0049, [`PlanCtx::children_playing`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Inner(ElemId);
+
+/// One thing written in an element ([`PlanCtx::content_written`]).
+pub(crate) enum Written {
+    Elem(Reached),
+    Ref(RefId),
+    /// Text that is not blank.
+    Text,
+}
 
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from

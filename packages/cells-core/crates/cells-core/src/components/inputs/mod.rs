@@ -685,6 +685,24 @@ pub mod choice {
 pub(crate) mod slider {
     use super::*;
 
+    /// A slider's own state, given by attribute `id`, `written`: read once,
+    /// where the slider starts, and never written back (COPIES-1.7,
+    /// #4232); nothing until a move where it isn't written.
+    pub(super) fn starts_at(
+        wiring: &mut crate::compile::api::ElemWiring,
+        id: crate::compile::api::Attr,
+        written: Option<crate::compile::api::Source>,
+    ) -> crate::compile::api::Wire {
+        use crate::compile::api::*;
+        match written {
+            Some(start @ (Source::Flow(_) | Source::Specialize(..))) => {
+                let start = wiring.hidden(start);
+                Wire::seeded(GivenId::Attr(id, 0), Arg::Own(start))
+            }
+            start => Wire::attr(id, start).unwrap_or_else(|| Wire::given_by(id, NO_VALUE)),
+        }
+    }
+
     component! {
         /// `<slider>` in numeric mode. Its whole value chain is computed
         /// props:
@@ -800,6 +818,7 @@ pub(crate) mod slider {
                 .and_then(|t| t.trim().parse::<f64>().ok())
                 .filter(|v| v.is_finite())
         };
+        super::item_slider::warn_text(ctx)?;
         let step = ctx.written_attr_text("step").map(|t| t.trim().to_string());
         let step_ok = !literal(ctx, "step").is_some_and(|v| v <= 0.0);
         if !step_ok {
@@ -868,7 +887,7 @@ pub(crate) mod slider {
         let preliminary = match (attrs.bindValueTo, expression) {
             (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
-            (None, None) => given(attr::initialValue, attrs.initialValue, NO_VALUE),
+            (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
         };
         wiring.set_planned(Planned {
             writtenFrom: given(attr::from, attrs.from, 0.0),

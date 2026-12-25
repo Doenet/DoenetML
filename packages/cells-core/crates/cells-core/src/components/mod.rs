@@ -3326,7 +3326,7 @@ mod tests {
         // `known_text`: a run of letters or maths takes its parameters from
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
-        const PLAN_CTX_METHODS: usize = 266;
+        const PLAN_CTX_METHODS: usize = 267;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

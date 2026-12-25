@@ -1042,13 +1042,16 @@ impl<'a> Outlining<'a> {
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
         // A `<slider type="text">` takes the texts in it as its values, and
-        // one holding `<number>`s the numbers (slider.items).
+        // one holding values, as `<number>`s, them (slider.items).
         let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
-        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
-            d.children(el)
-                .iter()
-                .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
-        });
+        let component_type = component_type.with_items(
+            written_type.as_deref(),
+            d.children(el).iter().any(|&k| match d.kind(k) {
+                crate::dast::NodeKind::Text | crate::dast::NodeKind::Other => false,
+                crate::dast::NodeKind::Element => !matches!(d.str(k), "label" | "shortDescription"),
+                crate::dast::NodeKind::Macro => true,
+            }),
+        );
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::Unsupported(component_type.free_owned_refusal()));
