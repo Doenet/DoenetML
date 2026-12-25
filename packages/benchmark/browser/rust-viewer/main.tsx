@@ -28,6 +28,7 @@ import * as Comlink from "comlink";
 import type { Remote } from "comlink";
 import { doenetGlobalConfig } from "../../../doenetml-prototype/src/global-config";
 import type { CellsSession } from "../../../doenetml-worker/src/cells/session";
+import { shareSpeechWorkerWithParent } from "./shared-speech";
 
 type CellsTimings = NonNullable<ReturnType<CellsSession["timings"]>>;
 
@@ -83,6 +84,15 @@ if (
             },
         };
     };
+}
+// `?sharedSpeech=parent` in a same-origin iframe: MathJax's speech worker
+// is one for the page's iframes (./shared-speech.ts). For the memory
+// benchmark (`--shared-speech`).
+if (
+    new URLSearchParams(location.search).get("sharedSpeech") === "parent" &&
+    window.parent !== window
+) {
+    shareSpeechWorkerWithParent();
 }
 /** The cells worker's timings (`cells-worker.js`); null for another core,
  * whose worker does not time its work. */

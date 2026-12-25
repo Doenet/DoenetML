@@ -162,6 +162,10 @@ pub(in crate::compile) struct Settled {
     /// branch for a path that goes through a choice in some branch
     /// (`$cc.dd.w`, CHOICES-1.5).
     pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
+    /// By (choice, interface path), the name of the list made in each
+    /// branch of the collection the path names there, which a list reading
+    /// it whole reads (`<list extend="$cc.x"/>`, LISTS-1.8, #3840).
+    pub(in crate::compile) case_lists: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.

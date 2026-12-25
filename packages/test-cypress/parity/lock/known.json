@@ -326,18 +326,7 @@
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
-            "known": [
-                {
-                    "diff": "pixels",
-                    "issue": 3960,
-                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
-                },
-                {
-                    "diff": "style:division:background-color",
-                    "issue": 3960,
-                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
-                }
-            ]
+            "known": []
         },
         "lock-9160cd0e78": {
             "origin": "docs/reference/product.mdx:81",
@@ -416,19 +405,6 @@
         "lock-ba7f4cd260": {
             "origin": "docs/reference/column_matrix.mdx:70",
             "known": []
-        },
-        "lock-ca714701f7": {
-            "origin": "docs/reference/tally.mdx:160",
-            "known": [
-                {
-                    "diff": "dom:chart",
-                    "issue": 2922
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         },
         "lock-d06ca38859": {
             "origin": "docs/reference/equilibriumCurve.mdx:23",
