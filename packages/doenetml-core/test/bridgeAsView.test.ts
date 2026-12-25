@@ -3268,10 +3268,10 @@ describe("summary statistics", () => {
 });
 
 describe("images and videos", () => {
-    it("send their layout and their short description, child or attribute", async () => {
+    it("send their layout and their short description, a child (#4221)", async () => {
         const bridge = await load(
             `<image source="a.png" width="120"><shortDescription>A box</shortDescription></image>
-<video youtube="abc" shortDescription="A clip" />`,
+<video youtube="abc"><shortDescription>A clip</shortDescription></video>`,
         );
         const root = bridge.flatDast();
         const [image] = byName(root, "image");
@@ -3812,7 +3812,7 @@ describe("values, chemistry, markup and math operators", () => {
 
     it("draws a chart of a type as its values; of none, nothing", async () => {
         const bridge =
-            await load(`<chart type=" Bar " categories="A B C" shortDescription="Counts">4 9 2</chart>
+            await load(`<chart type=" Bar " categories="A B C"><shortDescription>Counts</shortDescription>4 9 2</chart>
 <chart>4 9</chart>`);
         const root = bridge.flatDast();
         expect(

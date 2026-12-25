@@ -29,7 +29,11 @@ import {
     readProperty,
     type PropertyType,
 } from "./bridge/properties";
-import { answerNumbers, submittedEvents } from "./bridge/events";
+import {
+    answerNumbers,
+    submittedEvents,
+    type EventBody,
+} from "./bridge/events";
 import {
     referenceSites,
     showReference as showSite,
@@ -268,6 +272,15 @@ export class CellsDocument implements DoenetDocument {
      * as last reported. */
     _reportedAnswers = new Map<number, string>();
     _reportedScore: number | undefined;
+    /** The `submitted` events of containers' check work (a section's, the
+     * document's) since last taken: no answer's, so in no `CallResult`. */
+    _checkWorkEvents: EventBody[] = [];
+
+    /** The `submitted` events of containers' check work since last asked,
+     * in turn, each to go before its answers'. */
+    takeCheckWorkEvents(): EventBody[] {
+        return this._checkWorkEvents.splice(0);
+    }
     /** The writable props of each component's type that its cells allow,
      * before holds and `readOnly`, by component: they change only with a
      * rebuild. */
@@ -1694,6 +1707,10 @@ export class CellsDocument implements DoenetDocument {
         const submitted = new Map<number, AnswerChange["submitted"]>();
         if (result) {
             for (const event of submittedEvents(bridge, this._answerNumbers)) {
+                if (!("answerNumber" in event.object)) {
+                    this._checkWorkEvents.push(event);
+                    continue;
+                }
                 const {
                     response,
                     responseText,
