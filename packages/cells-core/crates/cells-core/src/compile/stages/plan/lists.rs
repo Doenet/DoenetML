@@ -3428,7 +3428,38 @@ impl<'a> Planning<'a> {
             .point_from_entries(&mut self.ar, t, &entries, MathSrc(&[]))
     }
 
-    /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
+    /// The template the last step of reference `p` of template `t` is in:
+    /// past an index into a repeat, an iteration's; past the pick of a
+    /// select of one option, that option's. None where no one template is.
+    fn last_step_in(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
+        let plan = &self.ar.refs[p.index()];
+        let mut at = self.rd.template_up(t, plan.hops);
+        let mut last = None;
+        for step in &plan.steps {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.rd.own_row(at, last?).body else {
+                        return None;
+                    };
+                    (at, last) = (template, None);
+                }
+                Step::Item(Collection::Picks, _) => {
+                    let Body::Choice(cid) = self.rd.own_row(at, last?).body else {
+                        return None;
+                    };
+                    let [only] = self.rd.choice(cid).branches[..] else {
+                        return None;
+                    };
+                    (at, last) = (only, None);
+                }
+                Step::InOption(b) => (at, last) = (*b, None),
+                _ => return None,
+            }
+        }
+        Some(at)
+    }
+
     /// Bare reference `p`, planned from template `t`, to a wrapper of one,
     /// as a reference to the component the wrapper stands for (ACTIONS-1.6,
     /// LISTS-2.4); None for any other reference.
@@ -3440,7 +3471,7 @@ impl<'a> Planning<'a> {
         let &Step::Elem(mut x) = plan.steps.last()? else {
             return None;
         };
-        let rt = self.rd.template_up(t, plan.hops);
+        let rt = self.last_step_in(t, p)?;
         let before = plan.steps.len();
         while let Some(k) = self.rd.one_held(rt, x) {
             plan.steps.push(Step::Elem(k));
@@ -3467,14 +3498,17 @@ impl<'a> Planning<'a> {
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return q;
         };
-        let rt = self.rd.template_up(t, plan.hops);
-        let Some(cid) = self.rd.reactive_choice_of_ones(rt, x) else {
+        let Some(cid) = self
+            .last_step_in(t, p)
+            .and_then(|rt| self.rd.reactive_choice_of_ones(rt, x))
+        else {
             return q;
         };
         plan.steps.push(Step::Iface(cid, Box::new([])));
         Some(self.ar.push_ref(plan))
     }
 
+    /// Plan `p`, which names a value list, with entry `k` taken: `$p[k]`.
     pub(super) fn entry_ref(&mut self, t: TemplateId, p: RefId, k: usize) -> RefId {
         // Entry `k` of the list a choice shows, or its branches name.
         let whole = &self.ar.refs[p.index()];
