@@ -144,3 +144,47 @@ fn a_repeat_over_a_matrixs_size_goes_over_both() {
         &[],
     );
 }
+
+/// Each iteration of a repeat marked `isResponse` in a `<when>` is a
+/// response, and the tuple of them is still of one value per iteration
+/// (#3715).
+#[test]
+fn a_repeat_marked_as_responses_is_compared_as_its_values() {
+    for (repeat, holds) in [
+        (
+            r#"<repeatForSequence length="2" valueName="v" isResponse><math>$mi + $v</math></repeatForSequence>"#,
+            "(4, 5)",
+        ),
+        (
+            r#"<repeat for="1 2" valueName="v" isResponse><math>$mi + $v</math></repeat>"#,
+            "(4, 5)",
+        ),
+        (
+            r#"<repeatForSequence length="2" valueName="v" isResponse><math>$mi</math></repeatForSequence>"#,
+            "(3, 3)",
+        ),
+    ] {
+        for (right, credit) in [(holds, "1 2"), ("(4, 6)", "0 2")] {
+            let mut doc = load(&format!(
+                r#"<mathInput name="mi"/><answer name="a"><award><when>({repeat}) = {right}</when></award></answer><p name="p">$a.creditAchieved $a.numSubmittedResponses</p>"#
+            ))
+            .unwrap();
+            common::type_into(&mut doc, "mi", "3");
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(common::text(&doc, "p"), credit, "{repeat} = {right}");
+        }
+    }
+}
+
+/// A setup in a repeat's body is none of what an iteration holds
+/// (LISTS-2.4): in math the repeat is still its values, not their
+/// products.
+#[test]
+fn a_setup_in_a_repeats_body_is_no_factor() {
+    check(
+        r#"<repeatForSequence length="2" valueName="v" name="r"><setup><math name="s">9</math></setup><math>7+$v</math></repeatForSequence>|<math>($r)</math>"#,
+        "7 + 1, 7 + 2|(8, 9)",
+        &[],
+    );
+}
