@@ -493,7 +493,7 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<selectFromSequence from=\"$i\"'
-            - 'after the load: unexpected error cells-choice-domain at "<selectFromSequence from=\"$i\"'
+            - 'after the load: unexpected error doenet-e0073 at "<selectFromSequence from=\"$i\"'
 ```
 
 ```yaml case
@@ -870,12 +870,12 @@ expectedFailures:
             - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
     cells:
         ref: "#4636"
-        reason: "over 70% of the combinations left out is an error at load (cells-choice-domain), though one remains"
+        reason: "over 70% of the combinations left out is an error at load (doenet-e0044, doenet-e0051), though one remains"
         fails:
             - "after the load (variant 1): shows"
             - "after the load (variant 2): shows"
-            - 'unexpected error cells-choice-domain at "<selectFromSequence from=\"1\"'
-            - 'unexpected error cells-choice-domain at "<selectPrimeNumbers numToSelect=\"2\"'
+            - 'unexpected error doenet-e0044 at "<selectFromSequence from=\"1\"'
+            - 'unexpected error doenet-e0051 at "<selectPrimeNumbers numToSelect=\"2\"'
 ```
 
 ```yaml case

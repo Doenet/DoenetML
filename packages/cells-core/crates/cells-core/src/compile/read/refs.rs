@@ -261,6 +261,11 @@ impl<'a> SourceReader<'a> {
         }
         let Some(e) = last else { return p };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        // One that shows whole, with its own display settings, stays the
+        // component (`Expander::chosen_component`).
+        if crate::components::types::chosen_by_index(ty) {
+            return p;
+        }
         let Some(prop) = ty
             .default_sel()
             .map(|sel| RefProp::of(ty, sel))
@@ -731,6 +736,10 @@ impl<'a> SourceReader<'a> {
                     let first = types.next().flatten();
                     cur = None;
                     ty = first.filter(|_| types.all(|x| x == first));
+                    // What follows is in the option, the only one.
+                    if let [only] = branches[..] {
+                        t = only;
+                    }
                 }
                 Step::Item(_, _) => return Ok((None, last)),
                 // The pick as one option's: that option's template.
@@ -6659,15 +6668,11 @@ impl<'a> SourceReader<'a> {
                             .ok_or_else(|| Error::UnknownName(d.strings.get(path[0]).into()))?;
                         let tt = self.template_up(t, hops);
                         // An iteration index name (`indexName`): the hidden
-                        // index outlining makes for it, the only component
-                        // of that role it makes. Read from outlining's
-                        // row, so a reference planned before the repeat (a
-                        // `<math>`'s, when parsing) finds it too.
-                        let el = &self.outlined(tt).elems[e.index()];
-                        let is_index = el.component_type.plays(Role::Index)
-                            && el.node == NodeId::NONE
-                            && el.source == NodeId::NONE
-                            && !el.cloned;
+                        // index outlining makes for it. Read from
+                        // outlining's row, so a reference planned before
+                        // the repeat (a `<math>`'s, when parsing) finds it
+                        // too.
+                        let is_index = self.outlined(tt).elems[e.index()].is_iteration_index();
                         if is_index {
                             terms.push(IndexTerm::Iter(hops));
                         }

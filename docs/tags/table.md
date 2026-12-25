@@ -230,17 +230,6 @@ doenetML: <document lang="es"><table name="t"><tabular><row><cell>1</cell></row>
 expect:
     showsOf:
         - { name: p, shows: "Tabla 1|1" }
-expectedFailures:
-    js:
-        ref: "#4027"
-        reason: "the name stays English: the language a document declares is not loaded where the case runs"
-        fails:
-            - "after the load: p shows"
-    cells:
-        ref: "#4027"
-        reason: "the name stays English: no catalog for the language a document declares is loaded where the case runs"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case

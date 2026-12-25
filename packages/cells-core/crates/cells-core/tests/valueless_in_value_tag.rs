@@ -27,7 +27,7 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
         &[
             r#"<group name="g">x</group><p><text>$g</text></p>"#,
             r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
-            r#"<p name="q"><math>1</math></p><collect name="g" from="$q" componentType="math"/><p><text>$g</text></p>"#,
+            r#"<graph name="q"><line through="(0,0) (1,1)"/></graph><collect name="g" from="$q" componentType="line"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,
             r#"<graph name="g"/><p><text>$g</text></p>"#,
         ],

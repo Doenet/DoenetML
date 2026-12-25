@@ -164,7 +164,10 @@ impl<'c> Stamp<'c> {
             Step::Iface(cid, id) => match cur {
                 At::Comp(_) => {
                     let def = &self.c.plans.choices[cid.index()];
-                    let u = def.used_at[id].index();
+                    // One only what is boxed names is undefined.
+                    let Some(u) = def.used_at.get(id).map(|u| u.index()) else {
+                        return At::Missing;
+                    };
                     // A select a pick is taken of, in a select of one
                     // option: that option's element, as the build reads it.
                     if self.next_pick
@@ -1368,7 +1371,7 @@ impl<'c> Stamp<'c> {
                 let chosen = self.choose_over(index, &index_label, &nodes, &walk_label, false, t);
                 // A symbolic math's own cell holds no number: a math that
                 // reads the choose reads the expression chosen.
-                if let Some(exprs) = self.as_expressions(&nodes, t) {
+                if let Some(exprs) = self.as_expressions(&nodes, t, &walk_label) {
                     let expr = self.choose_over(index, &index_label, &exprs, &walk_label, false, t);
                     self.chosen_exprs.insert(chosen, expr);
                 }
@@ -1378,10 +1381,21 @@ impl<'c> Stamp<'c> {
     }
 
     /// The expression of each of `nodes`, what a cell chooses among, when
-    /// one stands for an expression (a symbolic math's `value`): a number
-    /// is one. None when none does. As the build's `as_expressions`.
-    fn as_expressions(&mut self, nodes: &[GraphNode], t: TemplateId) -> Option<Vec<GraphNode>> {
-        let exprs: Vec<Option<GraphNode>> = nodes.iter().map(|&n| self.expr_target(n)).collect();
+    /// one stands for an expression (a symbolic math's `value`) or has a
+    /// text as written beside its number (`$v/3`): a number is one. None when none does. As the build's `as_expressions`.
+    fn as_expressions(
+        &mut self,
+        nodes: &[GraphNode],
+        t: TemplateId,
+        label: &[Coord],
+    ) -> Option<Vec<GraphNode>> {
+        let exprs: Vec<Option<GraphNode>> = nodes
+            .iter()
+            .map(|&n| {
+                self.expr_target(n)
+                    .or_else(|| self.lowered_form(n, t, label))
+            })
+            .collect();
         if exprs.iter().all(Option::is_none) {
             return None;
         }

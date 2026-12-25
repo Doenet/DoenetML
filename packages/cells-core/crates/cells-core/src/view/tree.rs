@@ -69,7 +69,7 @@ impl View {
         r.follow_settings(c);
         let mut children = Vec::new();
         let element = if tag == "_error" {
-            let node = doc.components.dast_node[c.index()];
+            let node = doc.original_node(doc.components.dast_node[c.index()]);
             let found = self
                 .diagnostics
                 .iter()
@@ -947,10 +947,10 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
     for _ in 0..64 {
         let node = doc.components.dast_node[at.index()];
         if node != none {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
         if let Some(&node) = doc.components.ref_node.get(&at) {
-            return Some(node.index() as u32);
+            return Some(doc.original_node(node).index() as u32);
         }
         at = doc.components.referent(at)?;
     }

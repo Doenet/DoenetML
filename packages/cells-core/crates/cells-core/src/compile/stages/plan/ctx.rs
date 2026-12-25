@@ -801,6 +801,26 @@ impl<'a> PlanCtx<'_, 'a> {
                 return Ok(Some(show(self, wiring, p)));
             }
         }
+        // A list, a repeat of values or a select of one written here: its
+        // items' values, joined as a reference to it shows them.
+        if !matches!(row.body, Body::Plain)
+            || matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+            ));
+            let cap = self.live_cap();
+            if self.reference_entries(p).is_some()
+                || self.names_capped(p).is_some()
+                || self.collect_value_items(p, cap).is_some()
+                || self.entry_kind(&ListEntry::Ref(p)).is_some()
+            {
+                return Ok(Some(show(self, wiring, p)));
+            }
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -3220,7 +3240,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
-        self.chain_nodes_of(self.t, self.elem())
+        self.chain_nodes_of(self.t, self.elem(), false)
+    }
+
+    /// Whether `fixed` is written on the element or on what it extends or
+    /// copies, whose attributes are its own too (COPIES-1.1).
+    pub(crate) fn fixed_written(&self) -> bool {
+        self.chain_nodes_of(self.t, self.elem(), true)
+            .iter()
+            .any(|&n| self.p.rd.dast.attr_peek(n, "fixed").is_some())
     }
 
     /// Whether the element reference `p` names, or the nearest it extends
@@ -3231,7 +3259,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = rd.dast;
         rd.static_target(&self.p.ar, self.t, p)
             .and_then(|(rt, re)| {
-                self.chain_nodes_of(rt, rd.referent_row(rt, re))
+                self.chain_nodes_of(rt, rd.referent_row(rt, re), false)
                     .into_iter()
                     .find_map(|n| d.attr_peek(n, name))
             })
@@ -3239,12 +3267,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|text| text.trim().eq_ignore_ascii_case("false"))
     }
 
-    /// [`Self::extend_chain_nodes`], of element `row` of template `t`.
-    fn chain_nodes_of<'e>(&'e self, mut t: TemplateId, mut row: &'e Elem) -> Vec<NodeId> {
+    /// [`Self::extend_chain_nodes`], of element `row` of template `t`,
+    /// through copies too with `copies`.
+    fn chain_nodes_of<'e>(
+        &'e self,
+        mut t: TemplateId,
+        mut row: &'e Elem,
+        copies: bool,
+    ) -> Vec<NodeId> {
         let rd = &self.p.rd;
         let mut nodes = vec![row.node];
         while nodes.len() < 32
-            && row.copy == crate::dast::CopyKind::Extend
+            && (copies || row.copy == crate::dast::CopyKind::Extend)
             && let Some(p) = row.extend
             && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
         {
@@ -3556,6 +3590,59 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         }
         Some((kids.iter().map(|&k| d.str(k)).collect(), kids.into()))
+    }
+
+    /// How many pieces the content of the element reference `p` names by a
+    /// path of names alone has, a reference or an element child among them:
+    /// None for content of text alone, or `p` naming no element so.
+    pub(crate) fn ref_written_pieces(&self, p: RefId) -> Option<usize> {
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        if node == NodeId::NONE {
+            return None;
+        }
+        let (mut elsewhere, mut own) = (0, 0);
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => {
+                    own += crate::components::values::list::split_pieces(d.str(k)).len();
+                }
+                _ => elsewhere += 1,
+            }
+        }
+        (elsewhere > 0).then_some(elsewhere + own)
+    }
+
+    /// The references written among the content of the element reference `p`
+    /// names, as [`Self::ref_written_pieces`] counts them, or of the one it
+    /// extends, for a message: `$a`, `$P.x`.
+    pub(crate) fn ref_written_refs(&self, p: RefId) -> Vec<String> {
+        let d = self.p.rd.dast;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return Vec::new();
+        };
+        let mut t = self.p.rd.template_up(self.t, r.hops);
+        let mut row = self.p.rd.referent_row(t, last);
+        // An extend's content is its source's, its own where it has some.
+        for _ in 0..64 {
+            let Some(x) = row.extend.filter(|_| d.children(row.node).is_empty()) else {
+                break;
+            };
+            let of = &self.p.ar.refs[x.index()];
+            let Some(&Step::Elem(last)) = of.steps.last() else {
+                break;
+            };
+            t = self.p.rd.template_up(t, of.hops);
+            row = self.p.rd.referent_row(t, last);
+        }
+        if row.node == NodeId::NONE {
+            return Vec::new();
+        }
+        (d.children(row.node).iter())
+            .filter(|&&k| d.kind(k) == NodeKind::Macro)
+            .map(|&k| format!("${}", d.macro_written(k)))
+            .collect()
     }
 
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
@@ -4218,6 +4305,7 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p
             .host
             .live_needs
+            .items
             .get(&self.node())
             .map_or(MAX_LIVE_ITEMS, |&n| {
                 usize::try_from(n)
@@ -4384,8 +4472,7 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans, or the repeat or sequence of
-    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// The `<collect>` of values, or the repeat or sequence of them, `p` names whole by a path of names alone, as a capped list's
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
@@ -4414,7 +4501,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
-            Some(ValueKind::Text | ValueKind::Boolean)
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
         ) {
             return None;
         }
@@ -5291,8 +5378,10 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: Option<&str>,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5406,11 +5495,11 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: &str,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) -> Warned {
+        let args = args.iter().cloned().collect();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
-        self.p
-            .ar
-            .warn_at_attribute(node, attr, code, message, Default::default())
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a

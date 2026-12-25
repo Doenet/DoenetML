@@ -89,7 +89,7 @@ spec! {
     case "an invalid type is reported and dropped" {
         doenet r#"<sort name="s" type="bad">3 1 2</sort>"#;
         expect { "s.values" = [1, 2, 3] }
-        diagnostics["cells-invalid-type"]
+        diagnostics["cells-bad-keyword"]
     }
 
     // A sorted point is read-only: the operand it shows decides its place,
