@@ -47,6 +47,8 @@ fn a_text_holding_an_element_joins_it() {
     let doc = load(r#"<text name="t">a <number>1</number></text>"#).unwrap();
     assert_eq!(text(&doc, "t"), "a 1");
     let doc = load(r#"<text name="t">a <group displayWithCommas>x</group></text>"#).unwrap();
+    assert_eq!(text(&doc, "t"), "a x");
+    let doc = load(r#"<text name="t">a <repeatForSequence length="2" valueName="v"><repeatForSequence length="2" valueName="w">$v$w</repeatForSequence></repeatForSequence></text>"#).unwrap();
     assert!(
         doc.diagnostics()
             .iter()

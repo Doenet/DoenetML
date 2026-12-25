@@ -12,7 +12,7 @@ use super::elements::Props;
 use super::read::{
     BLANK, Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
 };
-use super::values::{embedded_input, is_display_math, js_number};
+use super::values::{embedded_input, is_display_math};
 
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
@@ -299,7 +299,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             ("NaN".to_string(), "NaN".to_string())
         }
         _ if value.is_nan() => (String::new(), String::new()),
-        _ => (js_number(value), js_number(value)),
+        // Bound to a number: rounded as its own display settings ask, as
+        // a math is (mathInput.display).
+        _ => (
+            display.number_text(value),
+            r.number_shown_latex(value, &in_box),
+        ),
     };
     // Why the LaTeX typed did not parse, shown in its preview
     // (CORE-REQUESTS row 37).

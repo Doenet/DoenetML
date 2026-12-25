@@ -244,6 +244,9 @@ impl Outlining<'_> {
     }
 
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        if self.awaiting_extends.contains(&(t, e)) {
+            return self.make_awaiting_extend(t, e);
+        }
         let Some(p) = self.with_clones(|cp| cp.plan_extend(t, e))? else {
             // A group that holds the choice it is made from, beside content
             // of its own: its children are made.
@@ -1296,6 +1299,12 @@ impl Outlining<'_> {
         };
         let mut out = Vec::with_capacity(kids.len());
         for ch in kids {
+            // A reference that waits for a copy is made first, and so
+            // cloned as what it shows.
+            let ch = match ch {
+                Child::Macro(id) => self.awaited_ref_made(ft, id).map_or(ch, Child::Elem),
+                _ => ch,
+            };
             match ch {
                 Child::Elem(c) => {
                     // A copy among the children has its clones first; a
@@ -3161,7 +3170,7 @@ impl Outlining<'_> {
     /// Whether `e` is a container copy (`<graph extend="$g"/>`), which
     /// outlining gives its clones.
     pub(super) fn is_container_copy(&self, t: TemplateId, e: ElemId) -> bool {
-        if self.ref_copies.contains(&(t, e)) {
+        if self.ref_copies.contains(&(t, e)) || self.awaiting_extends.contains(&(t, e)) {
             return true;
         }
         let el = &self.outlined(t).elems[e.index()];

@@ -260,7 +260,7 @@ impl<'a> Planning<'a> {
     }
 
     /// [`Self::plan_hold`]; `again` keeps each flag already planned.
-    fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
+    pub(super) fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
         let n_props = self.tables[t.index()].plans[e.index()].props.len();
         let mut by = Vec::new();
@@ -600,7 +600,7 @@ impl<'a> Planning<'a> {
 
     /// A reference to flag `name` of container `e` of template `t`, read
     /// from `hops` templates inside it.
-    fn container_flag(
+    pub(super) fn container_flag(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -902,7 +902,13 @@ impl<'a> Planning<'a> {
     /// rows alone: literals on it, around it and on its referents. None
     /// where a reference or a value a request may set decides it, or the
     /// referents run deeper than a document plausibly nests them.
-    fn static_flag(&self, t: TemplateId, e: ElemId, k: usize, depth: u32) -> Option<f64> {
+    pub(super) fn static_flag(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        depth: u32,
+    ) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
             self.rd.attr_text(giver.attr).map(|_| {

@@ -630,10 +630,13 @@ fn a_choices_text_is_all_its_contents() {
             r#"<repeat for="1 2" valueName="v"><number>$v+1</number></repeat>"#,
             "2, 3",
         ),
+        (r#"<repeat for="1 2" valueName="v">q$v </repeat>"#, "q1, q2"),
     ] {
         assert_eq!(common::text(&load_choice(content), "p"), want, "{content}");
     }
-    let doc = load_choice(r#"<repeat for="1 2" valueName="v">q$v </repeat>"#);
+    let doc = load_choice(
+        r#"<repeat for="1 2" valueName="v"><repeat for="1 2" valueName="w">$v$w </repeat></repeat>"#,
+    );
     assert!(
         doc.diagnostics()
             .iter()
@@ -712,12 +715,8 @@ fn what_reads_a_cases_choices_holds_those_shown() {
 fn a_cases_choices_the_core_cannot_place_are_refused() {
     let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
     for source in [
-        format!("<choiceInput selectMultiple><choice>one</choice>{case}</choiceInput>"),
-        format!("<choiceInput shuffleOrder><choice>one</choice>{case}</choiceInput>"),
         format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
-        format!("<choiceInput><shuffle><choice>one</choice><choice>1</choice></shuffle>{case}</choiceInput>"),
         format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
-        format!(r#"<answer><choiceInput selectMultiple><choice credit="1">one</choice>{case}</choiceInput></answer>"#),
         format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
         r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
         r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
@@ -753,6 +752,7 @@ fn a_submitted_choice_stays_while_a_cases_choices_come_and_go() {
         assert_eq!(common::text(&doc, "p"), "1|one|two|2|false", "{award}");
         doc.act(a, "submitAnswer", &[]);
         assert_eq!(common::text(&doc, "p"), "0|two|two|2|true", "{award}");
+        assert_eq!(doc.submission(a)[0].text, "two", "{award}");
         set(&mut doc, "b", "value", 1.0);
         assert_eq!(common::text(&doc, "p"), "0|two|one|2|false", "{award}");
     }
@@ -780,4 +780,93 @@ fn a_bound_choice_input_finds_its_choice_among_those_there() {
     assert_eq!(common::text(&doc, "p"), "one|1");
     doc.act(c, "updateSelectedIndices", &[2.0]);
     assert_eq!(common::text(&doc, "p"), "two|2");
+}
+
+/// With `selectMultiple`, the places chosen stay as choices come and go,
+/// each showing the choice there now, while what was submitted stays the
+/// choices it was; a right choice not shown when the answer is submitted
+/// is not asked for (#4447, ANSWERS-1.1).
+#[test]
+fn several_places_chosen_stay_while_a_cases_choices_come_and_go() {
+    for (partial, half) in [("", "0"), (" matchPartial", "0.5")] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><answer name="a"><choiceInput name="c" selectMultiple{partial}><conditionalContent condition="$b"><choice credit="1">x</choice></conditionalContent><choice name="o">one</choice><choice name="t" credit="1">two</choice></choiceInput></answer>
+            <p name="p">$c.selectedIndices|$c.selectedValues|$o.selected $t.selected|$a.submittedResponses|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let [a, c] = ["a", "c"].map(|n| doc.resolve_path(n).unwrap());
+        let recorded = |doc: &cells_core::Document| doc.submission(a)[0].text.clone();
+        doc.act(c, "updateSelectedIndices", &[3.0, 1.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "3, 1|two, x|false true|two, x|1");
+        assert_eq!(recorded(&doc), "two, x");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), "3, 1|＿, one|true false|two, x|1");
+        doc.act(c, "updateSelectedIndices", &[2.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "2|two|false true|two|1");
+        assert_eq!(recorded(&doc), "two");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), "2|one|true false|two|1");
+        // Now that `x` is there, `two` alone is not all that is right.
+        doc.act(c, "updateSelectedIndices", &[3.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|two|false true|two|{half}")
+        );
+    }
+}
+
+/// Shuffled choices keep the order drawn as one of a case comes and goes.
+#[test]
+fn shuffled_choices_keep_their_order_while_a_cases_choices_come_and_go() {
+    let case = r#"<conditionalContent condition="$b"><choice>x</choice></conditionalContent>"#;
+    for (choices, last) in [
+        (
+            format!(
+                "<choiceInput name=\"c\" shuffleOrder><choice>a</choice>{case}<choice>c</choice><choice>d</choice></choiceInput>"
+            ),
+            None,
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\" shuffleOrder preserveLastChoice><choice>a</choice>{case}<choice>c</choice><choice>d</choice></choiceInput>"
+            ),
+            Some("d"),
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\"><shuffle><choice>a</choice><choice>c</choice><choice>d</choice></shuffle>{case}</choiceInput>"
+            ),
+            Some("x"),
+        ),
+        (
+            format!(
+                "<choiceInput name=\"c\">{case}<sort><choice>d</choice><choice>a</choice><choice>c</choice></sort></choiceInput>"
+            ),
+            Some("d"),
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/>{choices}<p name="p">$c.choiceTexts</p><p name="q">$c.selectedValue</p>"#
+        ))
+        .unwrap();
+        let all = common::text(&doc, "p");
+        let mut sorted: Vec<&str> = all.split(", ").collect();
+        assert!(last.is_none_or(|l| sorted.last() == Some(&l)), "{all}");
+        let without: Vec<&str> = sorted.iter().copied().filter(|&t| t != "x").collect();
+        let without = without.join(", ");
+        sorted.sort_unstable();
+        assert_eq!(sorted, ["a", "c", "d", "x"], "{choices}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), without, "{choices}");
+        set(&mut doc, "c", "selectedIndex", 3.0);
+        assert_eq!(
+            Some(common::text(&doc, "q").as_str()),
+            without.split(", ").last()
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), all, "{choices}");
+    }
 }
