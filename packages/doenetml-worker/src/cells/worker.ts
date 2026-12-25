@@ -38,6 +38,7 @@ import {
     inputEvent,
     inputEntry,
     boxValue,
+    entryValue,
 } from "../../../doenetml-core/src/cells/bridge/events";
 import type {
     CallResult,
@@ -500,10 +501,15 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                     return undefined;
                 }
             };
-            const value = () =>
-                entry?.box && this._cells.bridge
-                    ? boxValue(this._cells.bridge, action.componentIdx)
+            const value = () => {
+                const bridge = this._cells.bridge;
+                const math = entry && bridge && entryValue(bridge, action);
+                if (math !== undefined && math !== null && math !== false)
+                    return math;
+                return entry?.box && bridge
+                    ? boxValue(bridge, action.componentIdx)
                     : read(entry?.prop);
+            };
             const before = entry ? value() : undefined;
             const { response, result } = this._cells.dispatch(action, current);
             if (entry && current() && this._cells.bridge) {

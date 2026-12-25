@@ -36,6 +36,7 @@
 //! - [`compare`]: whether an edited document may keep its saved state.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -1190,7 +1191,7 @@ fn derived_names() -> &'static [&'static str] {
             // it, and so may write it (#4102).
             .chain(std::iter::once("equation"))
             .collect();
-        names.sort_unstable();
+        names.order();
         names.dedup();
         names
     })

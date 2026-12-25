@@ -3486,13 +3486,13 @@ impl<'a> SourceReader<'a> {
             for (k, &(st, se)) in set.sources.iter().enumerate() {
                 let Some(x) = self.child_named(st, se, names[1])? else {
                     return Err(Error::NameMissingInBranch {
-                        written: format!("${display}"),
+                        written: format!("${display}").into(),
                         choice: "the items of <repeat for>".into(),
                         name: name.into(),
                         reason: format!(
                             "the items of reference {} of the `<repeat>`'s `for` have no `{name}`, so what it names would change with the item. Give each one, or use a name every item has.",
                             k + 1
-                        ),
+                        ).into(),
                         mark: m,
                         args: Box::new(vec![
                             ("reference", format!("${display}")),
@@ -3516,14 +3516,14 @@ impl<'a> SourceReader<'a> {
                                 "<repeat>",
                                 ("tags", "firstType", f.tag(), "secondType", ty.tag()),
                             )),
-                            written: format!("${display}"),
+                            written: format!("${display}").into(),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
                             reason: format!(
                                 "`{name}` is a `<{}>` in the items of one reference of the `<repeat>`'s `for` and a `<{}>` in another's, so its type would change with the item. Use the same type, or different names.",
                                 f.tag(),
                                 ty.tag(),
-                            ),
+                            ).into(),
                             mark: m,
                         });
                     }
@@ -4225,14 +4225,14 @@ impl<'a> SourceReader<'a> {
                         };
                         if picked {
                             return Err(Error::NameMissingInBranch {
-                                written: format!("${}", d.macro_written(m)),
+                                written: format!("${}", d.macro_written(m)).into(),
                                 choice: self
                                     .elem_label(self.choice(cid).at.0, self.choice(cid).at.1),
                                 name: name.trim().into(),
                                 reason: format!(
                                     "what some {branch} holds has no `{}`, so what it names would change with the pick. Use a property that what every {branch} holds has.",
                                     name.trim()
-                                ),
+                                ).into(),
                                 mark: m,
                                 args: Box::default(),
                             });
@@ -5932,7 +5932,7 @@ impl<'a> SourceReader<'a> {
                         .collect();
                     if let Some(path) = path
                         && let [k, inside @ ..] = &path[..]
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
+                        && let Some(n) = self.written_item_entries(ar, cur_t, e, *k, inside)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -8431,10 +8431,10 @@ impl<'a> SourceReader<'a> {
                 args.push(("reference", written.clone()));
             }
             return Some(Error::NameMissingInBranch {
-                written,
+                written: written.into(),
                 choice,
                 name,
-                reason,
+                reason: reason.into(),
                 mark: m,
                 args: Box::new(args),
             });
@@ -8453,12 +8453,12 @@ impl<'a> SourceReader<'a> {
                 ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
             ));
             return Some(Error::NameTypeChangesWithBranch {
-                written,
+                written: written.into(),
                 reason: format!(
                     "`{name}` is a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                     type0.tag(),
                     ty.tag(),
-                ),
+                ).into(),
                 choice,
                 name,
                 mark: m,
@@ -8564,13 +8564,13 @@ impl<'a> SourceReader<'a> {
             ("tags", "firstType", "group", "secondType", one.tag()),
         ));
         Some(Error::NameTypeChangesWithBranch {
-            written,
+            written: written.into(),
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
                 "`{name}` is a `<group>` of {several} components in one {what} of `{choice}` and stands for one `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                 one.tag(),
-            ),
+            ).into(),
             mark: m,
             args,
         })
@@ -8610,10 +8610,10 @@ impl<'a> SourceReader<'a> {
         let (choice, reason, mut args) = self.lacks_name(cid, k, id, false);
         args.push(("reference", written.clone()));
         Error::NameMissingInBranch {
-            written,
+            written: written.into(),
             choice,
             name: self.names().path_text(id),
-            reason,
+            reason: reason.into(),
             mark: m,
             args: Box::new(args),
         }
@@ -8666,12 +8666,12 @@ impl<'a> SourceReader<'a> {
             ("tags", "firstType", first.tag(), "secondType", other.tag()),
         ));
         Some(Error::NameTypeChangesWithBranch {
-            written,
+            written: written.into(),
             reason: format!(
                 "`{name}` is a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                 first.tag(),
                 other.tag(),
-            ),
+            ).into(),
             choice,
             name,
             mark: m,
@@ -9854,14 +9854,14 @@ impl<'a> SourceReader<'a> {
             ),
         ));
         Some(Error::NameTypeChangesWithBranch {
-            written,
+            written: written.into(),
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
                 "`{name}` is a collection of `<{}>` in one {what} of `{choice}` and of `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
                 i0.tag(),
                 i1.tag(),
-            ),
+            ).into(),
             mark: m,
             args,
         })
@@ -10490,7 +10490,7 @@ impl SourceReader<'_> {
             .collect();
         let inputs = self.answer_responses_of(t, e);
         let named = self.for_answer(t, e);
-        made.sort_by_key(|&r| {
+        made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
                 return (2, NodeId::NONE);
             };
@@ -11173,6 +11173,55 @@ impl SourceReader<'_> {
         } else {
             EntryIndex::INSIDE
         }
+    }
+
+    /// How many entries item `k` (from 1) of value list `e` of template
+    /// `t`, or the entry `inside` names in it, is written with: a piece of
+    /// its text, or a component written in it. Of a sort or a shuffle, whose
+    /// order the run decides, the most any of its items is written with.
+    /// None where one that may be the item isn't written with its entries.
+    fn written_item_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
+        let ordered = self.elem(t, e).component_type.reads_literals_as_math();
+        if !ordered && let Some(n) = self.written_list_piece_dims(t, e, k, inside) {
+            return Some(n);
+        }
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List))
+            || ty.list_width() != 1
+            || self.outlined(t).elems[e.index()].extend.is_some()
+        {
+            return None;
+        }
+        let mut items = Vec::new();
+        let whole = self.entries_within(t, e, 0, &mut items);
+        let of = |item: &WrittenEntry| match *item {
+            // A number has none.
+            WrittenEntry::Component(x)
+                if inside.is_empty()
+                    && crate::components::PropType::Is(self.elem(t, x).component_type)
+                        .value_kind()
+                        == Some(ValueKind::Number) =>
+            {
+                Some(0)
+            }
+            WrittenEntry::Component(x) => self.written_entries_at(ar, t, x, inside),
+            WrittenEntry::TextOf(_) => None,
+        };
+        if !ordered {
+            return of(items.get(k.checked_sub(1)?)?);
+        }
+        if !whole {
+            return None;
+        }
+        let counts = items.iter().map(of).collect::<Option<Vec<usize>>>()?;
+        counts.into_iter().max()
     }
 
     /// How many entries entry `k` (from 1) of list `e` of template `t`, or

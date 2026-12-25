@@ -108,6 +108,7 @@
 
 use crate::fmath;
 use crate::index::CellIdx;
+use crate::order::InOrder as _;
 use crate::program::Range;
 use crate::program::scalar::{nan_max, nan_min};
 use crate::tick::invert::PointRequest;
@@ -826,7 +827,7 @@ fn left_out(from: f64, step: f64, length: f64, exclude: &[f64]) -> Option<Vec<us
             }
         }
     }
-    at.sort_unstable();
+    at.order();
     at.dedup();
     Some(at)
 }
@@ -1485,7 +1486,7 @@ impl Statistic {
             Statistic::Maximum => most(&xs),
             Statistic::Range => most(&xs) - least(&xs),
             Statistic::Quartile1 | Statistic::Median | Statistic::Quartile3 => {
-                xs.sort_by(f64::total_cmp);
+                xs.order_by(f64::total_cmp);
                 match self {
                     Statistic::Quartile1 => quantile(&xs, 0.25),
                     Statistic::Quartile3 => quantile(&xs, 0.75),
@@ -1540,7 +1541,7 @@ impl Reduction {
                     return f64::NAN;
                 }
                 let mut v = inp.to_vec();
-                v.sort_by(f64::total_cmp);
+                v.order_by(f64::total_cmp);
                 let m = v.len() / 2;
                 if v.len() % 2 == 1 {
                     v[m]
@@ -1665,7 +1666,7 @@ impl Reduction {
             Reduction::TopSum { k } => {
                 let (k, inp) = award_count(k, inp);
                 let mut v: Vec<f64> = inp.iter().copied().filter(|x| !x.is_nan()).collect();
-                v.sort_by(|a, b| b.total_cmp(a));
+                v.order_by(|a, b| b.total_cmp(a));
                 let sum: f64 = v.iter().take(usize::from(k)).sum();
                 if sum > 1.0 - CREDIT_ROUNDOFF {
                     1.0
@@ -1875,7 +1876,7 @@ fn sequence_pick(draw: f64, from: f64, step: f64, to: f64, excludes: &[f64]) -> 
         .iter()
         .filter_map(|&x| sequence_index(from, step, count, x))
         .collect();
-    out.sort_unstable();
+    out.order();
     out.dedup();
     let left = count - out.len() as f64;
     if left < 1.0 {
@@ -2076,10 +2077,10 @@ fn sort_values(values: &mut [f64], order: Order) {
     match order {
         Order::Unsorted => {}
         Order::Increasing => {
-            values.sort_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(a.total_cmp(b)))
+            values.order_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(a.total_cmp(b)))
         }
         Order::Decreasing => {
-            values.sort_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(b.total_cmp(a)))
+            values.order_by(|a, b| a.is_nan().cmp(&b.is_nan()).then(b.total_cmp(a)))
         }
     }
 }
@@ -2125,7 +2126,7 @@ fn bin_counts(cuts: &[f64], values: &[f64], right: bool, out: &mut [f64]) {
         return;
     }
     let mut sorted: Vec<f64> = values.iter().copied().filter(|v| !v.is_nan()).collect();
-    sorted.sort_by(f64::total_cmp);
+    sorted.order_by(f64::total_cmp);
     let below = |x: f64| sorted.partition_point(|&v| v < x);
     let at_most = |x: f64| sorted.partition_point(|&v| v <= x);
     let last = out.len().saturating_sub(1);
@@ -2225,7 +2226,7 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
             } else {
                 Vec::new()
             };
-            excluded.sort_unstable();
+            excluded.order();
             excluded.dedup();
             let pick = |draw: f64| {
                 let picks = pick_positions(draw, count as u64, &excluded, n, replace)?;
@@ -2253,7 +2254,7 @@ fn draws(dist: Dist, draw: f64, params: &[f64], excludes: &[f64], combos: &[f64]
                     .collect(),
                 None => Vec::new(),
             };
-            excluded.sort_unstable();
+            excluded.order();
             excluded.dedup();
             let valid = primes.is_some();
             let primes = primes.unwrap_or_default();
@@ -2419,7 +2420,7 @@ fn sequence_moments(from: f64, step: f64, to: f64, excludes: &[f64]) -> (f64, f6
         .iter()
         .filter_map(|&x| sequence_index(from, step, count, x))
         .collect();
-    excluded.sort_unstable();
+    excluded.order();
     excluded.dedup();
     let left = count - excluded.len() as f64;
     if left < 1.0 {
@@ -3028,11 +3029,14 @@ impl VecOp {
             }
             VecOp::WeightedMean { n } => {
                 let (w, c) = inp[..2 * n as usize].split_at(n as usize);
-                let total: f64 = w.iter().sum();
+                // A weight below 0 counts as 0 (#4813): one that took away
+                // from the total could make a mean of any number.
+                let total: f64 = w.iter().map(|w| w.max(0.0)).sum();
                 out[0] = if total == 0.0 {
                     1.0
                 } else {
-                    w.iter().zip(c).map(|(w, c)| w * c).sum::<f64>() / total
+                    let credit = |(w, c): (&f64, &f64)| w.max(0.0) * c;
+                    w.iter().zip(c).map(credit).sum::<f64>() / total
                 };
                 out[1] = total;
             }
@@ -4411,7 +4415,7 @@ fn chosen_places(ranks: &[f64]) -> Vec<usize> {
         .filter(|&(_, &r)| r > 0.0)
         .map(|(j, &r)| (r, j + 1))
         .collect();
-    chosen.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    chosen.order_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     chosen.into_iter().map(|(_, j)| j).collect()
 }
 
@@ -4440,7 +4444,7 @@ fn invert_chosen_places(
             None => places.push(d as usize),
         }
     }
-    places.sort_unstable();
+    places.order();
     places.dedup();
     let mut ranks = vec![0.0; n];
     for (r, &p) in places.iter().enumerate() {
@@ -4517,6 +4521,24 @@ fn invert_parabola(
 // Rigid shape inverse
 // ---------------------------------------------------------------------------
 
+/// The point a shape of `n` points turns about, from its instruction's
+/// inputs.
+pub(crate) fn shape_pivot(n: usize, pivot: Pivot, inp: &[f64]) -> (f64, f64) {
+    match pivot {
+        Pivot::Centroid => centroid(inp, n),
+        Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
+        Pivot::Vertex(_) => centroid(inp, n),
+        Pivot::Point => {
+            let (x, y) = (inp[2 * n], inp[2 * n + 1]);
+            if x.is_finite() && y.is_finite() {
+                (x, y)
+            } else {
+                centroid(inp, n)
+            }
+        }
+    }
+}
+
 fn invert_rigid(
     n: usize,
     opts: RigidOpts,
@@ -4548,33 +4570,21 @@ fn invert_rigid(
         if !(rotate || dilate || translate) {
             return false;
         }
-        let (px, py) = match pivot {
-            Pivot::Centroid => centroid(inp, n),
-            Pivot::Vertex(k) if (k as usize) < n => (inp[2 * k as usize], inp[2 * k as usize + 1]),
-            Pivot::Vertex(_) => centroid(inp, n),
-            Pivot::Point => {
-                let (x, y) = (inp[2 * n], inp[2 * n + 1]);
-                if x.is_finite() && y.is_finite() {
-                    (x, y)
-                } else {
-                    centroid(inp, n)
-                }
-            }
-        };
+        let (px, py) = shape_pivot(n, pivot, inp);
         let target: Vec<f64> = if rotate || dilate {
             let i = specified[0];
             let (ox, oy) = (inp[2 * i] - px, inp[2 * i + 1] - py);
             let (mx, my) = (requested[2 * i] - px, requested[2 * i + 1] - py);
             let om2 = ox * ox + oy * oy;
+            // The vertex a shape scales about scales, and turns, nothing.
+            if om2 == 0.0 && dilate {
+                return false;
+            }
             let (c, s) = if rotate {
                 let theta = fmath::atan2(my, mx) - fmath::atan2(oy, ox);
                 let stretch = if dilate {
                     // No nearer the pivot than `min_shrink` (#4142).
-                    if om2 == 0.0 {
-                        1.0
-                    } else {
-                        (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
-                    }
+                    (mx * mx + my * my).sqrt().max(min_shrink) / om2.sqrt()
                 } else {
                     1.0
                 };
@@ -4584,9 +4594,7 @@ fn invert_rigid(
                 // refuse to shrink below `min_shrink`.
                 let om = om2.sqrt();
                 let dot = mx * ox + my * oy;
-                let factor = if om == 0.0 {
-                    1.0
-                } else if matches!(
+                let factor = if matches!(
                     dot.partial_cmp(&(min_shrink * om)),
                     None | Some(std::cmp::Ordering::Less)
                 ) {
