@@ -2083,7 +2083,7 @@ impl<'c> Stamp<'c> {
                 };
                 if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
-                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry), vec![expr, k]);
                     self.label(s, expr, &label);
                     // Its number, or the symbol that shows it, as the build
                     // reads it.
@@ -2126,7 +2126,10 @@ impl<'c> Stamp<'c> {
                 if let &[Some(node)] = nodes.as_slice()
                     && let Some(expr) = self.math_target(node)
                 {
-                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                    return (
+                        self.op(t, OpSpec::Sym(SymKind::CoordCount), vec![expr]),
+                        None,
+                    );
                 }
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
@@ -2533,6 +2536,7 @@ impl<'c> Stamp<'c> {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
                         | SymKind::EntryInside
+                        | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,

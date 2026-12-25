@@ -2142,17 +2142,6 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "triangle",
         "regionHalfPlane",
     ];
-    const BLOCKS: &[&str] = &[
-        "p",
-        "div",
-        "section",
-        "subsection",
-        "subsubsection",
-        "aside",
-        "example",
-        "problem",
-        "exercise",
-    ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     let watched = |t: &str| {
         SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel" | "slider")
@@ -2263,7 +2252,12 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             "graph" => {
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
-                let refused = |c: NodeId| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k));
+                let refused = |c: NodeId| {
+                    text(c)
+                        || el(c)
+                            .and_then(ComponentType::from_tag)
+                            .is_some_and(crate::components::has_no_place_in_a_graph)
+                };
                 if kids.iter().any(|&c| refused(c)) {
                     warn(
                         n,

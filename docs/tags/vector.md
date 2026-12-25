@@ -532,15 +532,6 @@ steps:
               - { level: info, marks: <vector name="v">$arr</vector>, code: doenet-i0053 }
               - { level: warning, marks: '<vector name="w">[5,6)</vector>' }
               - { level: warning, marks: '<vector name="u">{5,6}</vector>' }
-expectedFailures:
-    cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "the info is the run time's, an accepted divergence: a diagnostic is the compile's alone (ADR 0013; the maintainer's decision). The value is not covered by it: `$arr`, a math holding [5,6], is read as the coordinates (5, 6) and takes the drag (#3327)"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no info at "<vector name=\"v\">$arr</vector>"'
-            - "after step 1 (drag): p shows"
-            - 'after step 1 (drag): no info at "<vector name=\"v\">$arr</vector>"'
 ```
 
 ```yaml case
