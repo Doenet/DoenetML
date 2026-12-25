@@ -1050,7 +1050,7 @@ describe("diagnostics through the worker", () => {
         const root = await worker.returnDast();
         const diagnostics = root.diagnostics!;
 
-        const reference = diagnostics.find((d) => d.code === "doenet-w0104");
+        const reference = diagnostics.find((d) => d.code === "doenet-e0104");
         expect(reference).toMatchObject({
             type: "error",
             args: { reference: "$nope" },
@@ -1084,7 +1084,7 @@ describe("diagnostics through the worker", () => {
         const diagnostics = (await worker.returnDast()).diagnostics!;
         expect(diagnostics.map((d) => d.code)).toEqual([
             "doenet-a0001",
-            "doenet-w0104",
+            "doenet-e0104",
         ]);
     });
 });

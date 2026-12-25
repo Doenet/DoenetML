@@ -87,13 +87,13 @@ spec! {
     // name of its count. Each names nothing, an error.
     case "a list's text names nothing" {
         doenet r#"<list name="l">x y</list><text name="t">$l.text</text>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     case "a list's older count name names nothing" {
         doenet r#"<list name="l">1 2 3</list><number name="n">$l.numComponents</number>"#;
         expect { "n.value" = M }
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-e0106"]
     }
 
     case "a type in another letter case is applied, with a warning" {
@@ -242,7 +242,7 @@ spec! {
                   <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>
                   <number name="b">$r[2].d.h</number>"#;
         expect { "b.value" = crate::program::MISSING }
-        diagnostics ["cells-unknown-prop"]
+        diagnostics ["doenet-e0106"]
     }
 
     // Past the iterations the repeat makes there is no copy to name in.

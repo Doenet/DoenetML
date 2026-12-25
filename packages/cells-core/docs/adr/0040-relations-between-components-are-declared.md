@@ -343,7 +343,7 @@ Each step lands alone with the golden diff unchanged.
      `<callAction>` (`components/inputs/call_action.rs`) lists `trigger`
      (and `callAction`); its planner warns when its target is an element of
      its scope whose type lists no action `actionName`
-     (`cells-no-such-action`), or when `actionName` is `addChildren`,
+     (`doenet-w0102`), or when `actionName` is `addChildren`,
      `deleteChildren` or `resample` (`cells-action-unsupported`: the
      components and their draws stay fixed, ADR 0037).
    - *Fired by the document.* What the ADR left undecided, an action

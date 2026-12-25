@@ -1926,9 +1926,9 @@ impl Outlining<'_> {
                 // a point or a vector of as many, as one with the math as
                 // its content is (#2989).
                 ExtendAs::Prop("entries")
-                    if held != Some(2)
-                        && !self.outlined(t).elems[e.index()].copy.unlinked()
-                        && self.rd().names_live_math(&self.ar, t, p)
+                    if (held != Some(2) && self.rd().names_live_math(&self.ar, t, p)
+                        || held == Some(2)
+                            && self.outlined(t).elems[e.index()].copy.unlinked())
                         && at.is_none_or(|(rt, re)| {
                             // One written as no tuple (`x+1`) is no point.
                             self.rd().written_entries(&self.ar, rt, re) != Some(0)

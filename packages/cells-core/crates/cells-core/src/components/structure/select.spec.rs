@@ -89,7 +89,7 @@ spec! {
                     <option><number name="v">2</number></option>
                   </select>
                   <number>$s.v</number>"#;
-        diagnostics["cells-unknown-prop"]
+        diagnostics["doenet-w0200"]
     }
 
     case "with one pick, a name through it is the pick's" {
@@ -107,7 +107,7 @@ spec! {
     case "with several picks, a bare name stays private" {
         doenet r#"<select numToSelect="2"><option><number name="v">7</number></option><option><number name="v">7</number></option></select>
                   <number name="c">$v</number>"#;
-        diagnostics["doenet-w0104"]
+        diagnostics["doenet-e0104"]
     }
 
     case "pieces written in it are options of math" {

@@ -1078,7 +1078,7 @@ spec! {
                   <mathInput name="mi6" forAnswer="$ans3"/>
                   <answer name="ans3">x+1</answer>"#;
         // An input naming no answer is ignored.
-        diagnostics["doenet-w0104", "doenet-w0207"]
+        diagnostics["doenet-e0104", "doenet-w0207"]
         request { "mi1.expr" = "x", "mi2.expr" = "y" }
         act("ans1", "submitAnswer")
         expect { "ans1.credit" = 1 }

@@ -56,3 +56,4 @@ an m in a math or a list of maths is its math: cells 22 · essential 0 · consta
 a math's vector, x, assumptions, functionSymbols and draggable: cells 47 · essential 0 · constant 47 · instrs 0 · components 12
 an anchored value's anchor: cells 39 · essential 12 · constant 20 · instrs 7 · components 6
 a property of several values alone in a math or a number is a blank: cells 41 · essential 8 · constant 30 · instrs 2 · components 10
+an extend with display settings of its own shares what is written: cells 24 · essential 1 · constant 19 · instrs 4 · components 9

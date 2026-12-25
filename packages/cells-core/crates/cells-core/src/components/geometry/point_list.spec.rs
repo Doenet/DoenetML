@@ -89,7 +89,7 @@ spec! {
                   <updateValue name="ul" target="$nl" newValue="$nlp" triggerWhenObjectsClicked="$pl[1] $pl[5]"/>
                   <number name="nw">0</number><number name="nwp">$nw + 1</number>
                   <updateValue name="uw" target="$nw" newValue="$nwp" triggerWhenObjectsClicked="$pl"/>"#;
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
         act("pl[2]", "pointClicked")
         expect { "nA.value" = 0, "n2.value" = 1, "nl.value" = 0, "nw.value" = 1 }
         act("pl[1]", "pointClicked")
@@ -115,7 +115,7 @@ spec! {
                   <updateValue name="u" target="$n" newValue="$np" triggerWhenObjectsClicked="$pl[2]"/>
                   <callAction name="ca" target="$pl[2]" actionName="pointClicked"><label>a</label></callAction>
                   <callAction name="cb" target="$pl[5]" actionName="pointClicked"><label>b</label></callAction>"#;
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
         act("cb", "trigger")
         expect { "n.value" = 0 }
         act("ca", "trigger")
