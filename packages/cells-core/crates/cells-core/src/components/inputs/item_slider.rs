@@ -347,6 +347,7 @@ pub(crate) mod text {
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
                             exact: true,
+                            blanks: true,
                         }),
                         vec![pre, item],
                     ));

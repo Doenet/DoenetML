@@ -644,6 +644,7 @@ impl<'a> Planning<'a> {
         let text_eq = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: compare.case_insensitive,
             exact: true,
+            blanks: compare.match_blanks,
         });
         let mut all: Option<Port> = None;
         for (i, &a) in inner.iter().enumerate() {
@@ -820,10 +821,11 @@ impl<'a> Planning<'a> {
     ) -> Result<Port> {
         let (t, scope, refs) = (c.t, c.scope, c.refs);
         let d = self.rd.dast;
-        let refuse = |what: &str| {
-            Error::Unsupported(format!(
+        let refuse = |what: &str| Error::UnsupportedFor {
+            reason: "textCompared",
+            message: format!(
                 "{what}: a text value compares only as `$t = text`, `$t != text` or `$t = $u`"
-            ))
+            ),
         };
         let Some((lhs, rhs, negate)) = split_equality(spelled) else {
             let lone = spelled
@@ -909,6 +911,7 @@ impl<'a> Planning<'a> {
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: c.compare.case_insensitive,
                 exact: true,
+                blanks: c.compare.match_blanks,
             }),
             vec![a, b],
         ));
@@ -1515,10 +1518,13 @@ impl<'t> CondParser<'t> {
     /// with `=` or `!=`: a condition compares a text as a text, never as
     /// the number or the expression it writes.
     fn text_refused(&self, m: NodeId) -> Error {
-        Error::Unsupported(format!(
-            "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
-            self.dast.macro_display(m)
-        ))
+        Error::UnsupportedFor {
+            reason: "textCompared",
+            message: format!(
+                "a text value (${}) in a condition: a text value compares only as `$t = text`, `$t != text` or `$t = $u`",
+                self.dast.macro_display(m)
+            ),
+        }
     }
 
     /// The node of the boolean reference operand `a` is alone, if it is one.
@@ -1832,10 +1838,15 @@ impl<'t> CondParser<'t> {
                     let text = wiring.hidden(Source::reference(*p));
                     let empty = cp.ar.intern_literal(self.dast, "");
                     let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+                    let text = wiring.hidden(Source::computed(
+                        OpSpec::Sym(SymKind::TextOnBlank),
+                        vec![text, empty],
+                    ));
                     return Ok(wiring.hidden(Source::computed(
                         OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: false,
                             exact: false,
+                            blanks: true,
                         }),
                         vec![text, empty],
                     )));

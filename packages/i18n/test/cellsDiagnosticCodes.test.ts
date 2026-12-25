@@ -2,15 +2,12 @@
  * The cells core's own diagnostic codes (`cells-…`, beside the registry's
  * `doenet-` ones) and the catalog.
  *
- * A `cells-` code with no entry (`CELLS_DIAGNOSTIC_CODES` lists those that
- * have one) reaches the reader in English only: an entry can't say what the core's English says until
- * the core sends the values its message names (most `cells-` diagnostics
- * send no args, and some fill in a whole English sentence). Until then each
- * code is listed in `AWAITING_ARGS`, so a code the core starts emitting
- * can't slip in unnoticed: this test reads the codes from cells-core's
- * source and fails on one that is on no list, on a listed code the source
- * no longer has, and on a listed code the catalog now answers (it then
- * comes off the list).
+ * A `cells-` code with no entry reaches every reader in English only, so a
+ * new one goes in with its entry (`CELLS_DIAGNOSTIC_CODES`, and the message
+ * in `locales/en/diagnostics.ftl`), whose values the core sends as args.
+ * This test reads the codes from cells-core's source and fails on one that
+ * has none, but for a bug of the core's (`CORE_BUGS`) and what no reader is
+ * shown (`NOT_SHOWN`).
  */
 import fs from "node:fs";
 
@@ -24,13 +21,9 @@ import {
 } from "../src/diagnostics";
 import { cellsCoreSource, cellsCodesRaised } from "../scripts/catalogUtils";
 
-/** Codes the core emits whose message the catalog can't yet say, for want
- * of the args the message names. */
-const AWAITING_ARGS = [
-    "cells-chart-no-type",
-    "cells-internal",
-    "cells-unchecked",
-];
+/** Codes that say the core has a bug, not the document: they get no entry.
+ * No other code goes here: one an author can meet has an entry. */
+const CORE_BUGS = ["cells-internal", "cells-unchecked"];
 
 /** Codes the core emits that never reach a catalog: the bridge reports a
  * parse error with no code of its own uncoded (`PARSE_ERROR_UNCODED`), and
@@ -64,6 +57,7 @@ const TRANSLATED = [
     "doenet-e0032",
     "doenet-e0033",
     "doenet-e0034",
+    "doenet-e0035",
     "doenet-e0036",
     "doenet-e0041",
     "doenet-e0042",
@@ -149,13 +143,13 @@ const TRANSLATED = [
 
 describe("the cells core's diagnostic codes", () => {
     const inSource = cellsCodesRaised();
-    const listed = new Set([...AWAITING_ARGS, ...NOT_SHOWN]);
+    const listed = new Set([...CORE_BUGS, ...NOT_SHOWN]);
 
     it("are read from the source", () => {
         expect(inSource.size).toBeGreaterThan(0);
     });
 
-    it("are each listed: a new one gets an entry or goes on a list", () => {
+    it("each have an entry: a new one goes in with its own", () => {
         const unlisted = [...inSource].filter(
             (code) => !listed.has(code) && !isDiagnosticCode(code),
         );
@@ -167,13 +161,13 @@ describe("the cells core's diagnostic codes", () => {
         expect(gone).toEqual([]);
     });
 
-    it("awaiting args have no entry yet: one the catalog answers comes off the list", () => {
-        const answered = AWAITING_ARGS.filter((code) => isDiagnosticCode(code));
+    it("on a list have no entry", () => {
+        const answered = [...listed].filter((code) => isDiagnosticCode(code));
         expect(answered).toEqual([]);
     });
 
     it("are listed once", () => {
-        expect(listed.size).toBe(AWAITING_ARGS.length + NOT_SHOWN.length);
+        expect(listed.size).toBe(CORE_BUGS.length + NOT_SHOWN.length);
     });
 
     it("with no value to fill in say in English what their entry says", () => {

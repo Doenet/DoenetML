@@ -262,6 +262,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         }
         d
     };
+    // Its box, and its LaTeX, leave a blank empty for the reader to fill
+    // (`()/x`), as an editor holds it.
+    let in_box = crate::sym::Display {
+        show_blanks: false,
+        ..display
+    };
     let editing = prop_cell(r.doc, c, "immediateValue").filter(|&cell| {
         let v = r.cell(cell);
         !v.is_nan() && v.to_bits() != handle.to_bits()
@@ -281,12 +287,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             typed if !typed.is_empty() => (typed.clone(), typed),
             _ => (
                 r.doc.display_plain_text(cell, &display),
-                r.doc.display_latex(cell, &display),
+                r.doc.display_latex(cell, &in_box),
             ),
         },
         (_, Some(cell)) if !handle.is_nan() => (
             r.doc.display_plain_text(cell, &display),
-            r.doc.display_latex(cell, &display),
+            r.doc.display_latex(cell, &in_box),
         ),
         // NaN shows an empty box, unless `hideNaN` is false (#2996).
         _ if value.is_nan() && !super::graph::flag_or(r.doc, c, "hideNaN", true) => {

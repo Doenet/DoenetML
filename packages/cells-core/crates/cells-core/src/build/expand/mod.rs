@@ -229,6 +229,9 @@ pub(in crate::build) struct Builder<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(in crate::build) waiting: Vec<Instance>,
+    /// The inputs of the operator being made, kept for the next
+    /// (`plan_source`).
+    op_scratch: Vec<SlotId>,
     /// The lists with an entry that names an item a collect gathers
     /// (`gathered_row_givers`).
     pub(in crate::build) rows_waiting: Vec<Instance>,
@@ -875,6 +878,7 @@ impl<'c> Builder<'c> {
             collects_done: false,
             waiting: Vec::new(),
             rows_waiting: Vec::new(),
+            op_scratch: Vec::new(),
             collect_copies: Vec::new(),
             choice_insts: Vec::new(),
             comp_choice: HashMap::default(),
@@ -2278,10 +2282,13 @@ impl<'c> Builder<'c> {
                 if component_type.def().flags.not_extendable
                     && (through_iteration || reads_as.is_none())
                 {
-                    return Err(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        component_type.tag()
-                    )));
+                    return Err(Error::BannedFor {
+                        reason: "names",
+                        message: format!(
+                            "copying a whole <{}>: reference its interface names instead",
+                            component_type.tag()
+                        ),
+                    });
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
@@ -2842,6 +2849,14 @@ impl<'c> Builder<'c> {
         }
         self.copy_into(inst.comp, referent);
         self.n_public[inst.comp.index()] = self.slots().n_public(referent) as u32;
+        if let Some(pi) = component_type.prop_index("expr")
+            && pi < self.slots().n_public(referent)
+        {
+            let from = self.slot(referent, pi);
+            let read = self.as_expr(from, inst.comp, pi, inst.scope);
+            let s = self.slot(inst.comp, pi);
+            self.set_source(s, BuiltSource::Alias(read));
+        }
         // A flag written on the copy that holds it always is its own, not
         // its referent's (#4557).
         let n = self.slots().n_public(referent);
@@ -3276,7 +3291,8 @@ impl<'c> Builder<'c> {
                     // Together once each is resolved: one that needs an
                     // operator of its own (a setting read with its default)
                     // adds that one's inputs meanwhile.
-                    let mut inputs = Vec::with_capacity(args.len());
+                    let mut inputs = std::mem::take(&mut self.op_scratch);
+                    inputs.clear();
                     for &a in args {
                         let slot = self.arg_slot(a, comp, inst.scope, component_type, pi)?;
                         // A reference read by an operator is a number: text
@@ -3292,7 +3308,9 @@ impl<'c> Builder<'c> {
                         }
                         inputs.push(slot);
                     }
-                    self.op_source(**spec, &inputs)
+                    let source = self.op_source(**spec, &inputs);
+                    self.op_scratch = inputs;
+                    source
                 }
                 Flow::VecOut(head, k) => BuiltSource::VecOut(self.slot(comp, head.index()), *k),
                 Flow::Math(expr) => {

@@ -969,7 +969,18 @@ impl Outlining<'_> {
             && one_list
             && ty.lists_points()
             && Reader::new(self.dast, &self.settled).names_live_shape(&mut self.ar, t, p);
-        if !extends_over_value && !of_shape && (of_text || !self.names_math_value(t, p)) {
+        // What holds several in one iteration, by its index (`$r[2].i` of a
+        // `<mathInput list>`).
+        let of_items = !of_text
+            && one_list
+            && !ty.lists_points()
+            && self.rd().static_target(&self.ar, t, p).is_none()
+            && self.rd().names_what_holds_several(&self.ar, t, p);
+        if !extends_over_value
+            && !of_shape
+            && !of_items
+            && (of_text || !self.names_math_value(t, p))
+        {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
@@ -1062,11 +1073,7 @@ impl Outlining<'_> {
                     let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, n) else {
                         continue;
                     };
-                    let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
-                    let several = of_maths
-                        && self
-                            .names_whole(p)
-                            .is_some_and(|x| self.rd().holds_several(&self.ar, up, x));
+                    let several = of_maths && self.rd().names_what_holds_several(&self.ar, t, p);
                     if several
                         || self
                             .whole_type_of(t, p)

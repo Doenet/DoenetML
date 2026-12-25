@@ -1,5 +1,6 @@
 //! `<text>`: its definition and its planner.
 
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
@@ -392,9 +393,12 @@ const MAX_JOINED: usize = crate::limits::MAX_VEC_IN - 1;
 /// the live length hidden as its row is. None for anything else.
 fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
     // As many as it has, where the records tell, up to what a join takes.
-    let cap = ctx
-        .names_capped(p)?
-        .entries
+    // The one an index names (`$c[$i]`) is as each of them is.
+    let entries = match ctx.names_capped(p) {
+        Some(named) => named.entries,
+        None => ctx.indexed_list_count(p).map(|_| None)?,
+    };
+    let cap = entries
         .filter(|&n| n <= 64)
         .unwrap_or_else(|| ctx.live_cap().min(MAX_JOINED));
     let (count, items) = ctx.capped_items(p, cap)?;
@@ -413,7 +417,14 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
     let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;
     // A hidden item is left out, as the collect shows it (LISTS-1.5).
-    Some(live_joined(ctx, wiring, p, count, items, &hides))
+    Some(live_joined(
+        ctx,
+        wiring,
+        p,
+        LiveCount::of(count),
+        items,
+        &hides,
+    ))
 }
 
 /// The first `items.len()` items of what `p` names, `count` of them live,
@@ -422,7 +433,7 @@ fn live_joined(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     p: RefId,
-    count: RefId,
+    count: LiveCount,
     items: Vec<RefId>,
     hides: &[RefId],
 ) -> Source {
@@ -433,7 +444,7 @@ fn live_joined(
         // Typed a text, as an empty list's.
         return Source::Leaf(Leaf::GivenText(Some(empty)));
     }
-    let count = wiring.hidden(Source::reference(count));
+    let count = count.port(wiring);
     // As many items as the DoenetML writes are all of them.
     if items.len() == ctx.live_cap().min(MAX_JOINED) {
         wiring.caps(count, items.len(), MAX_JOINED);

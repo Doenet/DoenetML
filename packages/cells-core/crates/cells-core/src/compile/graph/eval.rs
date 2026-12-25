@@ -1181,6 +1181,12 @@ fn check_sequence(
             _ if i < n_params + n_exclude => rest,
             _ => "excludeCombinations",
         };
+        // The end of a sequence that writes its length instead.
+        let writes = |name| !node.is_none() && c.dast.attr_peek(node, name).is_some();
+        let name = match name {
+            "to" if !writes("to") && writes("length") => "length",
+            name => name,
+        };
         if let Err(e) = constant_param(k, c, tag, node, name, n)
             && !refused.iter().any(|r| r.attribute() == e.attribute())
         {
@@ -1502,9 +1508,10 @@ fn check_select(
     let n = def.branches.len();
     if n > 0 && num > 0 {
         if !def.with_replacement && num as usize > n {
-            return Err(Error::Unsupported(format!(
-                "numToSelect={num} is more than the {n} options of a <select> without replacement"
-            )));
+            return Err(Error::TooFewOptions {
+                wanted: num as usize,
+                options: n,
+            });
         }
         let drawable = def.weights.iter().filter(|&&w| w > 0.0).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {

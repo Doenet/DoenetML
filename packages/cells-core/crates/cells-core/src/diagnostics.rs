@@ -433,6 +433,7 @@ impl Error {
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
+            | Error::BadReference { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -459,6 +460,13 @@ impl Error {
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
             Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
+            Error::UnsupportedFor { reason, .. } | Error::BannedFor { reason, .. } => {
+                Vec::from([("reason", reason.to_string())])
+            }
+            Error::TooFewOptions { wanted, options } => Vec::from([
+                ("numToSelect", wanted.to_string()),
+                ("numOptions", options.to_string()),
+            ]),
             Error::IteratesCannot { args, .. } => args.to_vec(),
             Error::IteratesSizes { inputs, outputs } => Vec::from([
                 ("inputs", inputs.to_string()),
@@ -654,6 +662,7 @@ impl Error {
             ]),
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
+            Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
             Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
                 (
                     "reason",
@@ -748,6 +757,11 @@ impl Error {
                     "wanted",
                     if text.is_empty() { "some" } else { "other" }.to_string(),
                 ),
+            ]),
+            Error::BadReference { attr, text } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("wanted", "reference".to_string()),
             ]),
             Error::BadParameter { attr, text, wanted } => {
                 let mut args = Vec::from([
@@ -918,7 +932,9 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadReference { .. } | BadParameter { .. } => {
+                "cells-bad-attribute-value"
+            }
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
@@ -945,9 +961,11 @@ impl Error {
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             NeedLiveLists { otherwise, .. } => otherwise.code(),
-            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
-                "cells-unsupported"
-            }
+            Unsupported(_)
+            | UnsupportedFor { .. }
+            | NoGridYet(_)
+            | BranchListsDiffer { .. }
+            | MoreItems(_) => "cells-unsupported",
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children
@@ -965,9 +983,8 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) | CollectOfLists(..) | SelectOfLists(_) => {
-                "cells-list-of-lists"
-            }
+            ListOfLists | CaseOfSeveral | RepeatOfLists(_) | CollectOfLists(..)
+            | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
@@ -976,7 +993,7 @@ impl Error {
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",
             OtherRelease { .. } => "cells-other-release",
-            Banned(_) => "cells-banned",
+            Banned(_) | BannedFor { .. } => "cells-banned",
             AttributeWrittenAsReference { .. } => "doenet-e0090",
             // CHOICES-1.5: the name changes its type with the branch shown,
             // or a branch lacks it.
@@ -1000,6 +1017,7 @@ impl Error {
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
             CopyWithStateRedraws { .. } => "doenet-e0068",
+            TooFewOptions { .. } => "doenet-e0035",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",
             Unchecked(_) => "cells-unchecked",

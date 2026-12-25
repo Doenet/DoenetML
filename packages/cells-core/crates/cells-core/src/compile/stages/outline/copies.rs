@@ -51,7 +51,21 @@ impl Outlining<'_> {
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
             }
+            self.settle_lists_of_copies();
         }
+    }
+
+    /// Settle the lists in the repeats container copies just made again
+    /// from their DoenetML (`<p><list>1 $v</list></p>` in a repeat of an
+    /// extended group), as those written were before the copies.
+    pub(super) fn settle_lists_of_copies(&mut self) {
+        if self.lists.is_empty() {
+            return;
+        }
+        let waiting = self.work.macros.len();
+        self.settle_lists();
+        self.copy_collections_in_lists(waiting);
+        self.cap_lists_of_positions();
     }
 
     /// Give container copy `e` its children: clones of its referent's,
@@ -1833,12 +1847,7 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            // A copy holds the case it is made from (COPIES-1.1), which this
-            // core does not do for a value: one of a conditional with no
-            // else stays refused.
-            && (self.rd().one_component_cases(cid)
-                || !self.outlined(t).elems[e.index()].copy.unlinked()
-                    && self.one_component_each_case(cid))
+            && (self.rd().one_component_cases(cid) || self.one_component_each_case(cid))
         {
             self.ar
                 .ref_mut(p)
@@ -2105,6 +2114,22 @@ impl Outlining<'_> {
                 });
             }
             match made {
+                // A value copied from a conditional or a group that stands for no one
+                // component is refused here, as an extend is when built:
+                // planned from their records, it would be a blank.
+                ExtendAs::Copy
+                    if (rt.choice_prop().is_some() || rt.plays(Role::Group))
+                        && crate::components::PropType::Is(component_type)
+                            .value_kind()
+                            .is_some()
+                        && self.outlined(t).elems[e.index()].copy.unlinked() =>
+                {
+                    return Err(Error::ExtendTypeMismatch {
+                        referent,
+                        referent_type: rt.tag().into(),
+                        component_type: component_type.tag().into(),
+                    });
+                }
                 ExtendAs::Copy => {}
                 // A math of three entries, or of as many as a value gives, is
                 // a point or a vector of as many, as one with the math as

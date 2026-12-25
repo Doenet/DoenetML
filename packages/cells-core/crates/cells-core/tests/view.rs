@@ -5934,37 +5934,6 @@ fn a_list_reads_a_collect_of_texts_as_its_entries() {
 }
 
 #[test]
-fn an_item_naming_several_values_says_so_not_that_math_fails_to_parse() {
-    // #4273: a conditional, a select or a reference to one showing a list,
-    // as an item of a list, names several values where the list reads one:
-    // said so, where it was "cannot parse math '<conditionalContent>'".
-    for (src, shown) in [
-        (
-            r#"<mathInput name="n" prefill="1"/><list name="ww"><conditionalContent><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent></list>"#,
-            "`<conditionalContent>`",
-        ),
-        (
-            r#"<mathInput name="n" prefill="1"/><conditionalContent name="c"><case condition="$n=1"><list type="math">6 7</list></case></conditionalContent><list name="ww">$c</list>"#,
-            "`$c`",
-        ),
-    ] {
-        let doc = load(src).unwrap();
-        let found: Vec<_> = doc
-            .diagnostics()
-            .iter()
-            .filter(|d| d.code.starts_with("cells-"))
-            .map(|d| (d.code, d.message.clone()))
-            .collect();
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].0, "cells-unsupported");
-        assert!(
-            found[0].1.contains(shown) && found[0].1.contains("names several values"),
-            "{found:?}"
-        );
-    }
-}
-
-#[test]
 fn a_hidden_list_written_or_named_in_a_list_keeps_its_entries_hidden() {
     // #4278: a hidden list's reference, and a hidden list written in a
     // list, keep their entries' places but aren't drawn; an extend with
@@ -6853,4 +6822,14 @@ fn an_inputs_boxes_have_its_least_width() {
     doc.request(&[Request { cell, value: 50.0 }]);
     let (_, root) = view(&doc, DisplayFlags::default());
     assert_eq!(boxes(&root)[0].as_f64(), Some(50.0));
+}
+
+/// A box shows a part left blank empty, for the reader to fill.
+#[test]
+fn a_box_leaves_a_blank_empty() {
+    let doc = load(r#"<mathInput name="a" prefill="()/x"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(&root.elements[&element_id(&root, &v, &doc, "a")]);
+    assert_eq!(a["rawRendererValue"], r"\frac{}{x}");
+    assert_eq!(a["latex"], r"\frac{}{x}");
 }
