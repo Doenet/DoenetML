@@ -2990,6 +2990,8 @@ mod tests {
         // holds, for the error that says so (#3045).
         // `written_items`: a repeat's items where the DoenetML fixes how
         // many, in a list or a sort of any number of them (#3847).
+        // `live_point`: the dimension of a shape follows that of the points
+        // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
         const PLAN_CTX_METHODS: usize = 214;

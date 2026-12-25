@@ -462,10 +462,12 @@ pub enum SymKind {
     /// as written where it is lowered to numbers (`-$n` as `-(-5)`), else
     /// its expression, else its value as a number.
     AsWritten,
-    /// Inputs (expression, value): whether a math is a number as it
+    /// Inputs (expression, value, written): whether a math is a number as it
     /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
-    /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
-    /// none as it stands; its planner says otherwise of a literal.
+    /// number (`isNumeric`; #3646), 1 or 0. One lowered to numbers is a
+    /// number as it stands only where it has no text of its own (`2^2` is
+    /// none, VALUES-2.9); a type with no `written` gives its expression
+    /// again.
     MathIs {
         /// `isNumeric`, not `isNumber`.
         numeric: bool,
@@ -2050,7 +2052,8 @@ impl OpSpec {
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
-            OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
+            OpSpec::Sym(SymKind::MathNumber) => 2,
+            OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {

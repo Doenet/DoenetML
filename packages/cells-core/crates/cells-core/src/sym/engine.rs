@@ -623,6 +623,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1907,6 +1908,25 @@ impl Engine {
         h
     }
 
+    /// Whether `h` is within what a text as written may be
+    /// ([`MAX_WRITTEN_DEPTH`](crate::limits::MAX_WRITTEN_DEPTH),
+    /// [`MAX_WRITTEN_NODES`](crate::limits::MAX_WRITTEN_NODES)), read no further.
+    pub(crate) fn is_short(&self, h: Handle) -> bool {
+        fn within(e: &Expr, depth: usize, nodes: &mut usize) -> bool {
+            let Some(left) = nodes.checked_sub(1).filter(|_| depth > 0) else {
+                return false;
+            };
+            *nodes = left;
+            e.children()
+                .into_iter()
+                .all(|x| within(x, depth - 1, nodes))
+        }
+        let mut nodes = crate::limits::MAX_WRITTEN_NODES;
+        self.exprs
+            .get(h.index())
+            .is_some_and(|e| within(e, crate::limits::MAX_WRITTEN_DEPTH, &mut nodes))
+    }
+
     /// Whether `h` is an exact number: an integer or a fraction, not a
     /// decimal (which an entry writes as a decimal) or a float a numerical
     /// evaluation made (ADR 0141).
@@ -3066,6 +3086,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
+            .map(super::workarounds::leaf_sign_apart)
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
