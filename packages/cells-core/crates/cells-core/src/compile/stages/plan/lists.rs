@@ -1232,6 +1232,10 @@ impl<'a> Planning<'a> {
         // record tells, so a reference to it is one value of its live
         // entries, as a selection's of a computed count is.
         if el.component_type.live_len().is_some() {
+            // One whose `maxNumber` follows a value (list.max-number).
+            if record.limit_is_live(el.component_type) {
+                return None;
+            }
             let pieces = match el.component_type.def().counted_entries {
                 Some(counted) => (counted.pieces)(record),
                 None => record.list_pieces().to_vec(),
@@ -1573,12 +1577,16 @@ impl<'a> Planning<'a> {
                     // A reference to a repeat whose iterations each hold a
                     // collection would make its items lists: an error at
                     // the reference, which shows the blank (LISTS-2.11).
-                    // So would a collect of lists, but in a typed list,
-                    // which joins what each lists.
-                    None if let Some(error) = self.list_of_lists(t, p)
-                        && (!converts || matches!(error, Error::RepeatOfLists(_))) =>
-                    {
-                        let node = self.ar.refs[p.index()].node;
+                    // So would a collect of lists.
+                    None if let Some(error) = self.list_of_lists(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        let node = match (&piece_kind, plan.steps.last()) {
+                            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                                let rt = self.rd.template_up(t, plan.hops);
+                                self.rd.referent_row(rt, x).node
+                            }
+                            _ => plan.node,
+                        };
                         if node != NodeId::NONE {
                             self.ar.error_at(node, &error);
                         }

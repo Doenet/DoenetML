@@ -862,6 +862,17 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether bare `$ref` child `id` names a choice shown again whole
+    /// where it stands, which is made there.
+    pub(super) fn choice_ref_made(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let made = self.choice_ref(t, id, false);
+        if let Some((e, p)) = made {
+            self.replace_ref_child(t, id, e);
+            self.rebuild_choice_extend(t, e, Some(p), &[], &mut HashSet::default(), 0);
+        }
+        made.is_some()
+    }
+
     /// The extend a bare `$ref` child `id` makes when it names a reactive
     /// choice, or a select whose pick no one component stands for (no prop,
     /// no index): an element of

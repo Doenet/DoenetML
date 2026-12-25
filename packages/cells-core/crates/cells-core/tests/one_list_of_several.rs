@@ -93,6 +93,12 @@ fn the_lists_whole_are_a_list_of_lists() {
         ),
         (NUMBERS, "<sum>$c</sum>"),
         (NUMBERS, "<sort>$c</sort>"),
+        (NUMBERS, "<list>$c</list>"),
+        (
+            NUMBERS,
+            "<list><collect componentType=\"numberList\" from=\"$g\"/></list>",
+        ),
+        (NUMBERS, "<list type=\"number\">0 $c</list>"),
         (NUMBERS, "<count>$c</count>"),
         (
             NUMBERS,

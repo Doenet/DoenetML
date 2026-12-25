@@ -340,6 +340,33 @@ impl Plans {
             .collect()
     }
 
+    /// The node a repeat's or a choice's scopes are keyed by: see the
+    /// build's `repeat_node`.
+    pub(crate) fn repeat_node(&self, t: TemplateId, mut e: ElemId) -> NodeId {
+        let tpl = &self.templates[t.index()];
+        loop {
+            let row = tpl.row(e);
+            if row.node != NodeId::NONE {
+                return row.node;
+            }
+            let owner = row.name_scope;
+            if !row.cloned
+                && owner != crate::compile::ir::ROOT_SCOPE
+                && owner != e
+                && tpl
+                    .row(owner)
+                    .component_type
+                    .inner()
+                    .iter()
+                    .any(|i| i.ty == row.component_type)
+            {
+                e = owner;
+                continue;
+            }
+            return crate::compile::ir::owner_node(NodeId::NONE, tpl.sealed.elems[e.index()].key);
+        }
+    }
+
     /// How plan `p` is shown in an error, spelled from `dast`.
     pub(crate) fn ref_display(&self, dast: &Dast, p: RefId) -> String {
         display_of(dast, &self.refs[p.index()])

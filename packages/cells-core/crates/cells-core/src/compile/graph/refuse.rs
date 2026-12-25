@@ -21,8 +21,8 @@ struct Cells<'a> {
     vec_outs: FxMap<GraphNode, Vec<(u8, GraphNode)>>,
     c: CompiledRef<'a>,
     /// The formulas asked about, each leaf numbered by its input, made as
-    /// they are (the compile has no engine).
-    engine: std::cell::RefCell<crate::sym::Engine>,
+    /// they are (the compile has no engine): most documents ask about none.
+    engine: std::cell::OnceCell<std::cell::RefCell<crate::sym::Engine>>,
     formulas: std::cell::RefCell<FxMap<u32, crate::sym::Handle>>,
 }
 
@@ -71,11 +71,15 @@ impl<'a> Cells<'a> {
         if let Some(&h) = self.formulas.borrow().get(&k) {
             return Some(h);
         }
-        let mut engine = self.engine.borrow_mut();
+        let mut engine = self.engine().borrow_mut();
         let tree = template.tree(self.c, &mut engine, &mut |k| k)?;
         let h = engine.import(&tree);
         self.formulas.borrow_mut().insert(k, h);
         Some(h)
+    }
+
+    fn engine(&self) -> &std::cell::RefCell<crate::sym::Engine> {
+        self.engine.get_or_init(Default::default)
     }
 
     fn def(&self, cell: GraphNode) -> &Def {
@@ -199,7 +203,7 @@ impl Graph for Cells<'_> {
         let h = self.formula(node)?;
         let inputs: Vec<GraphNode> = self.inputs(node).collect();
         let reach = self
-            .engine
+            .engine()
             .borrow()
             .template_reach(h, &|k| lands(inputs[k as usize]));
         Some(reach.into_iter().map(|k| inputs[k as usize]).collect())
@@ -207,7 +211,7 @@ impl Graph for Cells<'_> {
 
     fn first_wins(&self, node: GraphNode) -> bool {
         self.formula(node)
-            .is_some_and(|h| self.engine.borrow().template_has_entries(h))
+            .is_some_and(|h| self.engine().borrow().template_has_entries(h))
             || matches!(
                 &self.g.defs[node.index()],
                 Def::Op(op) if matches!(

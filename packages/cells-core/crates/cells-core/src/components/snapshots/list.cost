@@ -34,3 +34,7 @@ a name inside a copy in an iteration the repeat never makes: cells 16 · essenti
 only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 an index that is an entry of a list, and a product: cells 38 · essential 0 · constant 34 · instrs 4 · components 27
 a digits attribute on a list of no numbers is an error: cells 26 · essential 0 · constant 26 · instrs 0 · components 14
+an object tag or content in another letter case: cells 11 · essential 0 · constant 11 · instrs 0 · components 5
+what a list of content or of objects doesn't take: cells 6 · essential 0 · constant 6 · instrs 0 · components 5
+a list of objects read in another has its type: cells 24 · essential 12 · constant 8 · instrs 2 · components 13
+a list of objects read in one of another type: cells 14 · essential 6 · constant 6 · instrs 1 · components 9

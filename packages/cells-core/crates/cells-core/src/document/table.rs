@@ -645,23 +645,6 @@ impl Built {
         part.or_else(|| self.prop_slots(comp, "draggable").map(|_| "draggable"))
     }
 
-    /// Whether `comp`'s drag flag for a request on its prop `prop`
-    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
-    /// refuses the request (ADR 0120, #3369).
-    /// A value drawn at its anchor has its `draggable` as an echo, planned
-    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
-    pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
-        match self
-            .drag_flag(comp, prop, item, alone)
-            .and_then(|flag| self.prop_cells(comp, flag))
-        {
-            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
-            None => self
-                .echo_cell(comp, "draggable")
-                .is_some_and(|c| self.cells[c.index()] == 0.0),
-        }
-    }
-
     /// Whether a consumer may request prop `prop` of `comp`, unless a hold
     /// refuses it ([`is_held`](Self::is_held)): it has cells, its
     /// component's definition marks each one interactive, and none is a
@@ -728,6 +711,25 @@ impl Document {
                 .filter(|cell| !self.cells[cell.index()].is_nan())
         };
         held(expr).or_else(|| held(self.component_type(c).prop_index("written")?))
+    }
+
+    /// The cell of the `text` component `c` draws in place of the one text
+    /// written in it, where a change can be written to it
+    /// ([`Flags::text_drawn`](crate::components::Flags::text_drawn)).
+    pub(crate) fn drawn_text(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if !ty.def().flags.text_drawn {
+            return None;
+        }
+        let mut children = self.children(c);
+        if !matches!(
+            (children.next(), children.next()),
+            (Some(Child::Text(_)), None)
+        ) {
+            return None;
+        }
+        let cell = *self.comp_cells(c).get(ty.prop_index("text")?)?;
+        self.is_essential(cell).then_some(cell)
     }
 
     /// The text a component shows, as the current core's `text` state
@@ -1081,12 +1083,15 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
-            // `<group displayWithCommas>`: its children are a list (LISTS-1.1), as the
-            // bridge draws it.
-            None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+            // `<group displayWithCommas>`, or a list of components: its
+            // children are a list (LISTS-1.1), as the bridge draws it.
+            None if (matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+                || ty.plays(crate::components::Role::ItemList))
                 && self
                     .attr_through(c, "asList")
-                    .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false")) =>
+                    .map_or(ty.plays(crate::components::Role::ItemList), |t| {
+                        !t.trim().eq_ignore_ascii_case("false")
+                    }) =>
             {
                 self.push_group_list_text(c, out)
             }
@@ -1226,8 +1231,14 @@ impl Document {
                 Child::Component(k) => {
                     let kt = self.component_type(k);
                     let text = self.rendered_text(k);
-                    block |=
-                        kt.container() && kt.structure_kind().is_none() && !text.trim().is_empty();
+                    block |= !text.trim().is_empty()
+                        && if kt.structure_kind().is_some()
+                            || kt.plays(crate::components::Role::ItemList)
+                        {
+                            self.holds_block(k)
+                        } else {
+                            kt.container()
+                        };
                     text
                 }
             };
@@ -1278,10 +1289,29 @@ impl Document {
         }
     }
 
+    /// Whether structure `c` (a repeat in a list) shows a block among its
+    /// children, or those of a structure there.
+    fn holds_block(&self, c: CompIdx) -> bool {
+        self.children(c).any(|ch| match ch {
+            Child::Component(k) => {
+                let ty = self.component_type(k);
+                if ty.structure_kind().is_some() {
+                    self.holds_block(k)
+                } else {
+                    ty.container()
+                }
+            }
+            Child::Text(_) => false,
+        })
+    }
+
     fn push_children_text(&self, c: CompIdx, out: &mut String) {
         for ch in self.children(c) {
             match ch {
-                Child::Text(t) => out.push_str(t),
+                Child::Text(t) => {
+                    let drawn = self.drawn_text(c).map(|k| self.cells[k.index()]);
+                    out.push_str(drawn.and_then(|id| self.text_of(id)).unwrap_or(t));
+                }
                 // A step a cascade holds back, or a message it does not
                 // show, is not in the text (ADR 0062).
                 Child::Component(k) if self.revealed(k) != crate::document::Revealed::Shown => {}

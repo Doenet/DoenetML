@@ -4724,11 +4724,6 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3312"
-        reason: "no commas between the groups: `1x1x`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5544,13 +5539,6 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -6419,6 +6407,12 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6467,6 +6461,12 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7249,12 +7249,6 @@ expect:
         - { level: warning, marks: <numberList/>, code: doenet-w0267 }
         - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
         - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4580"
-        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7307,14 +7301,6 @@ expect:
         - { level: error, marks: <list type="triangle">$eq</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="content">$ea</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="atom">$ec</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694"
-        reason: '`type="content"` is e0099, so the empty list of content is one of maths, and a reference to an empty list of atoms is read as a `<group>`'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$ea <p>a</p></list>"'
-            - 'after the load: no error at "<list type=\"content\">$ea</list>"'
 ```
 
 ```yaml case
@@ -7328,13 +7314,6 @@ doenetML: |
     <list>$ec <p>a</p></list>
     <graph><list name="l3" type="polygon"><list/><triangle/></list></graph><p>$l3.numItems</p>
 expect: { shows: "[] [] 0 0 \\text{H} a [graph: triangle] 1" }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694, #4332"
-        reason: '`type="content"` is e0099, a reference to an empty list of atoms is read as a `<group>`, and an empty list written in a list of polygons stays a list of maths'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list>$ea <atom symbol=\"H\"/></list>"'
 ```
 
 ```yaml case
@@ -7357,8 +7336,8 @@ expect:
         - { level: error, marks: for="$e 1", code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#4692, #4698"
-        reason: '`type="content"` is e0099, so the empty lists are of maths, and a sort of paragraphs by sortByProp holding one is refused'
+        ref: "#4698"
+        reason: "a sort holding an empty list of content is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s2\" sortByProp=\"text\">$ec</sort>"'
@@ -8147,14 +8126,6 @@ expect:
         - { level: error, marks: <list type="atom">$H hello</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line"><point/></list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line">a b</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4580, #4693"
-        reason: "a list of atoms shows no commas, and text in a list of atoms or of lines is left out, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"atom\">$H hello</list>"'
-            - 'after the load: no error at "<list type=\"line\">a b</list>"'
 ```
 
 ```yaml case
@@ -8173,14 +8144,6 @@ expect:
     diagnostics:
         - { level: error, marks: <list type="triangle">$l</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="triangle"><list type="polygon"><triangle/></list></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4694"
-        reason: "a reference to a list of an object type is read as a `<group>`, and a typed list written in another is not compared with it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"triangle\"><list type=\"polygon\"><triangle/></list></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ok\" type=\"polygon\">$l <list type=\"triangle\"><triangle/></list></list>"'
 ```
 
 ```yaml case
@@ -8193,13 +8156,6 @@ expect:
     shows: "one S two three four 3 one S ⟦e0076⟧ c"
     diagnostics:
         - { level: error, marks: <list type="content"><p>one</p><math>x</math></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: '`type="content"` is e0099'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<list type=\"content\"><p>one</p><math>x</math></list>'
 ```
 
 ```yaml case
@@ -8217,14 +8173,6 @@ expect:
     diagnostics:
         - { level: warning, marks: type="Atom", code: doenet-w0197 }
         - { level: warning, marks: type="Content", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: "a type in another letter case is applied only for a value type: `Atom` and `Content` are e0099"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "type=\"Atom\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"Atom\""'
 ```
 
 ```yaml case
@@ -10112,7 +10060,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
+an item written in it), #4283
 (both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
 
@@ -10232,12 +10180,6 @@ doenetML: |
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10251,12 +10193,6 @@ doenetML: |
     <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
 expect:
     shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's avoidScientificNotation isn't given to its entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

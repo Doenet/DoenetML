@@ -239,6 +239,13 @@ impl Planning<'_> {
                     .insert(GivenId::Attr(Attr::declared(row.name, u8::MAX), 0), port);
             }
         }
+        // A collect made again in a copied container reads its source's
+        // attributes, as its `hide` does (#3868).
+        let node = if node == NodeId::NONE && component_type.gathers_components() {
+            self.rd.own_row(t, e).source
+        } else {
+            node
+        };
         if node == NodeId::NONE {
             return Ok(());
         }
@@ -402,6 +409,11 @@ impl Planning<'_> {
                     // and the setting not given.
                     if self.rd.several_in_one(&mut self.ar, t, a, &v) {
                         Source::constant(f64::NAN)
+                    } else if matches!(
+                        def.name,
+                        "displayDigits" | "displayDecimals" | "displaySmallAsZero"
+                    ) {
+                        self.rd.number_of_text_ref(&self.ar, t, v)
                     } else {
                         v
                     }
@@ -909,7 +921,7 @@ impl Planning<'_> {
                 Ok(if kind == Some(ValueKind::Boolean) {
                     self.fit_boolean(t, source)
                 } else {
-                    source
+                    self.rd.number_of_text_ref(&self.ar, t, source)
                 })
             }
             _ => {

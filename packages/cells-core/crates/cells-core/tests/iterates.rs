@@ -330,15 +330,55 @@ fn iterates_hold_symbols() {
     assert_eq!(shown_from(held, "3", 2), "3 b, 3 b²");
 }
 
+/// An iterate is what its evaluation shows: a fraction, a root or a
+/// constant stays one, as `$$f(1)` of it does; decimals stay decimals.
+#[test]
+fn iterates_are_exact() {
+    for (f, from, shows) in [
+        ("x/3", "1", "1/3, 1/9"),
+        ("x+1", "1/2", "3/2, 5/2"),
+        ("sqrt(x)", "2", "sqrt(2), sqrt(sqrt(2))"),
+        ("x+pi", "0", "π, 2 π"),
+        ("3.5x(1-x)", "0.4", "0.84, 0.47"),
+    ] {
+        let pre = format!(r#"<function name="f">{f}</function>"#);
+        assert_eq!(shown_from(&pre, from, 2), shows, "{f} from {from}");
+    }
+}
+
 /// `x(1-x)` doubles the digits of an exact number, and the size of an
-/// expression, each time: a large number is its decimal, and too large an
-/// expression a blank, so any number of iterates loads.
+/// expression, each time: a large number, or one too long to write, is its
+/// decimal, so any number of iterates loads.
 #[test]
 fn iterates_that_grow_are_bounded() {
     for m in ["1/3", "0.3"] {
         let pre = format!(r#"<math name="m">{m}</math><function name="f">5/2 x(1-x)</function>"#);
         assert!(shown_from(&pre, "$m", 60).ends_with(", 0.6"), "{m}");
     }
-    let pre = r#"<math name="m">b</math><function name="f">5/2 x(1-x)</function>"#;
-    assert!(shown_from(pre, "$m", 60).contains('＿'));
+    let pre = r#"<function name="f">cos(x)-x/3</function>"#;
+    assert!(shown_from(pre, "1", 50).ends_with(", 0.616"));
+}
+
+/// One that holds a symbol has no decimal: too long, it is blank, said at
+/// load at `numIterates`, for a formula that uses its variable twice, not
+/// for a linear one, or one that uses it once.
+#[test]
+fn iterates_too_long_to_compute_are_said() {
+    let codes = |f: &str, from: &str, n: usize| -> Vec<&'static str> {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"<math name="m">b</math><function name="f">{f}</function>
+               <functionIterates name="i" function="$f" initialValue="{from}" numIterates="{n}"/>
+               <p name="p">$i.iterates[{n}]</p>"#
+        ))
+        .unwrap();
+        doc.diagnostics().iter().map(|d| d.code).collect()
+    };
+    for from in ["b", "$m"] {
+        assert_eq!(codes("x(1-x)", from, 30), ["cells-iterates-too-long"]);
+        assert!(codes("x(1-x)", from, 8).is_empty());
+        assert!(codes("2x+x/3", from, 30).is_empty());
+        assert!(codes("x^2+1", from, 30).is_empty());
+    }
+    assert_eq!(codes("x^2+c x", "1", 30), ["cells-iterates-too-long"]);
+    assert!(codes("x(1-x)", "1/3", 30).is_empty());
 }

@@ -110,6 +110,23 @@ impl ScopeTable {
         s
     }
 
+    /// The table of another compile: each scope keeps its id and is what
+    /// `to` says of it there. One that has no place there keeps its id, and
+    /// no build finds it.
+    pub(crate) fn rekeyed(&self, to: &[Option<(ScopeId, NodeId, u32)>]) -> ScopeTable {
+        let mut table = ScopeTable {
+            entries: self.entries.clone(),
+            index: HashMap::default(),
+        };
+        for (i, at) in to.iter().enumerate().skip(1) {
+            if let Some(at) = *at {
+                table.entries[i] = at;
+                table.index.insert(at, ScopeId::from_index(i));
+            }
+        }
+        table
+    }
+
     /// How many scopes the table holds, the document's included.
     pub fn len(&self) -> usize {
         self.entries.len()
