@@ -36,6 +36,7 @@
 //! - [`compare`]: whether an edited document may keep its saved state.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::sync::{Arc, OnceLock};
 
 use crate::components::{
@@ -1187,7 +1188,7 @@ fn derived_names() -> &'static [&'static str] {
             // number makes math where a reference reads it.
             .chain(std::iter::once("immediateValue"))
             .collect();
-        names.sort_unstable();
+        names.order();
         names.dedup();
         names
     })

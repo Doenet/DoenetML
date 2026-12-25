@@ -22,8 +22,7 @@ impl<'c> Builder<'c> {
     /// after every other prop has its source.
     pub(in crate::build) fn aggregate_sources(&mut self) -> Result<()> {
         let root = self.root;
-        // The steps' gates first: the credits read them.
-        let stepped = self.gate_steps();
+        let stepped = self.stepped();
         // A root boxed for an error of its own holds no credit.
         if self.components.component_type[root.index()]
             .aggregate_prop(AggOp::Credit, Collection::ScoredItems)
@@ -855,17 +854,9 @@ impl AggregateTree for Builder<'_> {
         self.fill_aggregate(s, AggOp::Count, number);
     }
 
-    /// A build knows each step's place.
+    /// A build knows each count.
     fn place(&mut self, _: CompIdx, known: f64, _: bool) -> SlotId {
         self.const_slot(known)
-    }
-
-    fn step_gate(&self, k: CompIdx) -> Option<(CompIdx, SlotId)> {
-        self.step_gates.get(&k).copied()
-    }
-
-    fn set_step_gate(&mut self, k: CompIdx, of: CompIdx, gate: SlotId) {
-        self.step_gates.insert(k, (of, gate));
     }
 
     /// A build counts what it stamped ([`Fill::Counted`]).

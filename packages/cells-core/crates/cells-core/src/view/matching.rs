@@ -6,6 +6,7 @@
 //! told: a slot's child, text and matches are those of the item shown
 //! there.
 
+use crate::order::InOrder as _;
 use serde_json::Value;
 
 use crate::document::{Child, CompIdx, Document};
@@ -206,7 +207,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                     .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
                     .map(|(_, &slot)| slot)
                     .collect();
-                slots.sort_unstable();
+                slots.order();
                 slots
             })
             .collect()
@@ -223,7 +224,7 @@ pub(crate) fn matching_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
                 }
             }
         }
-        piles.sort_by_key(|(p, _)| *p);
+        piles.order_by_key(|(p, _)| *p);
         let piles: Vec<Value> = piles
             .into_iter()
             .map(|(pile, slots)| serde_json::json!({ "pile": pile, "cardSlots": slots }))

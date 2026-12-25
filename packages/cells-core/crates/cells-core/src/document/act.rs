@@ -10,6 +10,7 @@
 //! and so on from those, at most [`MAX_FOLLOW_UPS`] in all.
 
 use crate::fx::{HashMap, HashSet};
+use crate::order::InOrder as _;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -1004,7 +1005,7 @@ impl Document {
                 c = self.parent(k);
             }
         }
-        out.sort_unstable_by_key(|&(c, _)| c);
+        out.order_by_key(|&(c, _)| c);
         out.dedup();
         out
     }
@@ -1091,7 +1092,7 @@ impl Document {
             }
         }
         out.retain(|&c| self.shown(c));
-        out.sort_unstable();
+        out.order();
         out.dedup();
         out.into_iter().map(|c| self.key(c)).collect()
     }

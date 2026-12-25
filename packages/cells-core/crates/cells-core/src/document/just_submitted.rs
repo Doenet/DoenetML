@@ -7,6 +7,7 @@ use std::sync::Arc;
 use super::{CellIdx, Child, CompIdx, Document};
 use crate::components::{ResponseKind, Scored};
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 
 /// One answer's `justSubmitted` cell and the essential cells its credit
 /// depends on: those its credit reads, through any computation, and those
@@ -70,7 +71,7 @@ impl Document {
                     .map(|&cell| (cell, edit)),
             );
         }
-        out.sort_unstable();
+        out.order();
         out
     }
 
@@ -199,7 +200,7 @@ impl Document {
             })
             .collect();
         out.extend(typed);
-        out.sort_unstable();
+        out.order();
         out.dedup();
         let store = match (ty.prop_index("numSubmissions"), ty.prop_index("creditLive")) {
             (Some(n), Some(l)) => Some((cells[n], cells[credit], cells[l])),

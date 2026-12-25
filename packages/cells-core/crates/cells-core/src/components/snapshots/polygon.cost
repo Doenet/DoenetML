@@ -12,6 +12,8 @@ a whole drag moves a point two vertices share by one shift: cells 32 · essentia
 a rigid polygon's center translates it: cells 37 · essential 10 · constant 19 · instrs 2 · components 3
 past 32 vertices the center is not supported, and says so: cells 88 · essential 70 · constant 18 · instrs 0 · components 3
 a rigid polygon drags as one shape: cells 37 · essential 10 · constant 19 · instrs 2 · components 3
+a rigid polygon with vertices on a grid turns only to where they all land on it: cells 51 · essential 10 · constant 21 · instrs 6 · components 5
+with a vertex held in place, one that may not translate stays: cells 51 · essential 14 · constant 21 · instrs 4 · components 5
 a rigid polygon has at most 31 vertices: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 a rigid polygon turns about its centroid when one vertex is dragged: cells 77 · essential 16 · constant 51 · instrs 2 · components 21
 its perimeter and the area it encloses follow its vertices: cells 43 · essential 20 · constant 19 · instrs 2 · components 4
