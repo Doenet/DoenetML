@@ -416,8 +416,20 @@ spec! {
         expect { "P.coords" = (1, -1) }
         // A y off the graph changes nothing: the function decides it.
         request { "P.y" = 7 }
-        dropped(1)
         expect { "P.coords" = (1, -1) }
+    }
+
+    // point.constraints: the nearest point of the graph, where the function
+    // has no value over the point; and where it is asked to be, near no
+    // point of it.
+    case "over no point of a function's graph, a point goes to the nearest" {
+        doenet r#"<graph><function name="k" domain="[1,3]">x^2-2</function><function name="g">$$k(x)+1</function><function name="n">sqrt(-1-x^2)</function>
+          <point name="Q" x="5" y="8"><constrainTo>$g</constrainTo></point><point name="R" x="5" y="4"><constrainTo>$n</constrainTo></point></graph>"#;
+        expect { "Q.coords" = (3, 8), "R.coords" = (5, 4) }
+        request { "Q.coords" = (2, 8) }
+        expect { "Q.coords" = (2, 3) }
+        request { "Q.coords" = (6, 8) }
+        expect { "Q.coords" = (3, 8) }
     }
 
     case "a curve that is a function's graph is ridden as the function's" {

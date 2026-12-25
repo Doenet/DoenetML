@@ -195,6 +195,16 @@ pub enum SymKind {
         /// Whether its parameter is the second coordinate.
         flipped: bool,
     },
+    /// Where a point asked at (input 0, input 1) is put on the graph of the
+    /// function inputs 6.. give (`D`, then pieces), its x and y: over the
+    /// one asked, held in the domain, where the function has a value there,
+    /// else the graph's point nearest it, read as [`Self::NearestAlong`]
+    /// reads inputs 2 to 5, else where it was asked to be. A request writes
+    /// the point asked.
+    OnFunction {
+        /// Whether its parameter is the second coordinate.
+        flipped: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -777,6 +787,17 @@ pub enum SymKind {
     Domains {
         /// How many variables.
         n: u8,
+    },
+    /// The domain of a function of `vars` variables its `n` inputs give,
+    /// each a math that is an interval or a list of them (an `<interval>`
+    /// referenced, another function's `domain`): four numbers per variable,
+    /// as [`Self::Domains`] reads them, of the first `vars` intervals; the
+    /// whole line in each where they are fewer or one is no interval.
+    IntervalEnds {
+        /// How many maths.
+        n: u8,
+        /// How many variables.
+        vars: u8,
     },
     /// Entry `k` of each entry of the list input 0 holds (a function's
     /// minima's, maxima's or extrema's locations, `k` 1, or values, `k`
@@ -1701,8 +1722,9 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
+            SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
-            SymKind::ParseLength => 2,
+            SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
@@ -1764,6 +1786,8 @@ impl SymKind {
     pub fn writes(self) -> u64 {
         match self {
             SymKind::Evaluate | SymKind::Coordinate => 1,
+            // The point asked, whichever coordinate is.
+            SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
                 part: crate::sym::SubsetPart::Value,
                 ..
@@ -2235,6 +2259,7 @@ impl OpSpec {
                 SymKind::EvalFunction
                 | SymKind::Applied
                 | SymKind::NearestAlong { .. }
+                | SymKind::OnFunction { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
                 | SymKind::BezierEnds { .. },
@@ -2297,7 +2322,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
-            OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
@@ -2370,7 +2395,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
-            OpSpec::Sym(SymKind::NearestAlong { .. }) => {
+            OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                 n > 6 + DOMAIN_CELLS && (n - 6 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::SampleFunction) => {
@@ -2564,6 +2589,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
+            OpSpec::Sym(SymKind::OnFunction { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -2721,6 +2747,7 @@ mod arity {
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
+            OpSpec::Sym(SymKind::IntervalEnds { n: 1, vars: 1 }),
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
@@ -3003,6 +3030,8 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::Applied => 152,
                     SymKind::Unapplied => 154,
+                    SymKind::OnFunction { .. } => 156,
+                    SymKind::IntervalEnds { .. } => 157,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -3023,7 +3052,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 184;
+    const N_TAGS: usize = 186;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3088,7 +3117,9 @@ mod arity {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
+                    6 + DOMAIN_CELLS + PIECE_CELLS
+                }
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },
