@@ -451,6 +451,9 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         label: &[Coord],
     ) -> Option<GraphNode> {
+        if let Some(&chosen) = self.chosen_exprs.get(&target) {
+            return Some(chosen);
+        }
         let inputs = self.lowered_ports(target, MAX_FORMS)?;
         let form = self.op(
             t,
@@ -491,7 +494,7 @@ impl<'c> Stamp<'c> {
             WrittenForm::None => false,
             WrittenForm::Of(p) => {
                 let (of, _) = self.one_ref(p, t);
-                self.lowered_ports(of, depth - 1).is_some()
+                self.chosen_exprs.contains_key(&of) || self.lowered_ports(of, depth - 1).is_some()
             }
         };
         has.then(|| ports.map(|pi| self.slot(c, pi)))

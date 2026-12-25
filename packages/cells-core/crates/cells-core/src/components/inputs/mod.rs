@@ -453,7 +453,17 @@ pub mod choice {
         let mut wiring = ElemWiring::of(ComponentType::Choice);
         let text = match ctx.children_joined(&mut wiring)? {
             Some(source) => Wire::from(source),
-            None => Wire::absent(),
+            // Holding a block, a group or a list: as it shows in text.
+            None => match ctx.rendered_text(&mut wiring)? {
+                Some(source) => Wire::from(source),
+                None => {
+                    ctx.warn(
+                        "cells-unsupported",
+                        "this <choice>'s text is not known, so its choice input's value is blank when it is chosen: its content holds what only the document's build shows (an input, a repeat of several components, or a hide that is a reference)",
+                    );
+                    Wire::absent()
+                }
+            },
         };
         // A choice of an input that selects several holds its own flag.
         let multiple = ctx
@@ -557,11 +567,12 @@ pub mod choice {
             ("feedbackCodes", &attrs.feedbackCodes),
         ] {
             if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn(
+                ctx.warn_with(
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
                     ),
+                    &crate::diagnostics::given_by_reference(name, "choice"),
                 );
             }
         }

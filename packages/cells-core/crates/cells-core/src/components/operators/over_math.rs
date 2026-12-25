@@ -599,7 +599,7 @@ pub(crate) fn simplify_of(
         ctx.error_not_boxing(&Error::BadKeyword {
             attr: "simplify".into(),
             text: text.trim().into(),
-            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
+            allowed: "none, full, numbers, numbersPreserveOrder, normalizeOrder".into(),
         });
         Simplify::None
     })

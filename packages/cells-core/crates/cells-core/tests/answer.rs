@@ -2209,3 +2209,65 @@ fn an_answer_made_from_another_type_is_an_error() {
         }
     }
 }
+
+/// A `forAnswer` input is reached only through a `<when>`, so it gives an
+/// answer no type: the answer adds an input of its content's (ANSWERS-1.3).
+#[test]
+fn a_for_answer_input_does_not_type_the_answer() {
+    for (input, answer, adds) in [
+        ("mathInput", r#"<award>$t</award>"#, "textInput"),
+        (
+            "mathInput",
+            r#"<award><text>cat</text></award>"#,
+            "textInput",
+        ),
+        ("mathInput", r#"$t"#, "textInput"),
+        (
+            "mathInput",
+            r#"<award><boolean>true</boolean></award>"#,
+            "booleanInput",
+        ),
+        ("mathInput", r#"<boolean>true</boolean>"#, "booleanInput"),
+        ("textInput", r#"<award>$m</award>"#, "mathInput"),
+        ("textInput", r#"<award><math>x</math></award>"#, "mathInput"),
+        ("textInput", r#"x"#, "mathInput"),
+    ] {
+        let source = format!(
+            r#"<text name="t">cat</text><math name="m">x</math><{input} forAnswer="$a"/><answer name="a">{answer}</answer>"#
+        );
+        let doc = load(&source).unwrap();
+        let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert!(codes.contains(&"doenet-w0207"), "{source}: {codes:?}");
+        assert!(
+            !codes.iter().any(|c| c.starts_with("cells-")),
+            "{source}: {codes:?}"
+        );
+        let own = doc.resolve_path("a[1]").unwrap();
+        assert_eq!(doc.component_type(own).tag(), adds, "{source}");
+    }
+}
+
+/// A container copied or shown again holds the answers it holds, one made
+/// from another among them: a copy's extend shares the copy's answer, and
+/// a copy in it is an answer of its own.
+#[test]
+fn a_container_holding_an_extend_of_its_answer_is_copied() {
+    // What submitting `h.b` earns: `g.a`, `g.b`, `h.a`, `h.b`.
+    for (tag, inner, outer, want) in [
+        ("group", "extend", "extend", [1.0, 1.0, 1.0, 1.0]),
+        ("group", "extend", "copy", [0.0, 0.0, 1.0, 1.0]),
+        ("group", "copy", "copy", [0.0, 0.0, 0.0, 1.0]),
+        ("group", "copy", "extend", [0.0, 1.0, 0.0, 1.0]),
+        ("section", "extend", "copy", [0.0, 0.0, 1.0, 1.0]),
+    ] {
+        let source = format!(
+            r#"<{tag} name="g"><answer name="a">2</answer><answer name="b" {inner}="$a"/></{tag}><{tag} name="h" {outer}="$g"/>"#
+        );
+        let mut doc = load(&source).unwrap();
+        common::type_into(&mut doc, "h.b[1]", "2");
+        let b = doc.resolve_path("h.b").unwrap();
+        doc.act(b, "submitAnswer", &[]);
+        let earned = ["g.a", "g.b", "h.a", "h.b"].map(|n| common::v(&doc, n, "creditAchieved"));
+        assert_eq!(earned, want, "{source}");
+    }
+}

@@ -348,7 +348,7 @@ fn a_sequence_some_draw_empties_is_refused() {
     refused(
         r#"<selectFromSequence name="a" from="1" to="5"/>
 <selectFromSequence name="b" from="1" to="$a - 3"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "its sequence can be empty",
     );
     let src = r#"<selectFromSequence name="a" from="1" to="5"/>
@@ -380,7 +380,7 @@ fn a_sequence_some_iteration_empties_is_refused() {
         r#"<repeatForSequence name="r" length="20" indexName="i">
   <selectFromSequence name="s" from="1" to="10 - $i"/>
 </repeatForSequence>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "can be empty",
     );
     let src = r#"<repeatForSequence name="r" length="9" indexName="i">
@@ -502,12 +502,12 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
 <selectFromSequence name="b" from="1" to="3"/>
 <selectFromSequence name="c" from="1" to="3"/>
 <selectFromSequence from="1" to="3" exclude="$a $b $c"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
     refused(
         r#"<selectFromSequence from="1" to="3" exclude="1 2 3"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
     // A list is written with spaces or with commas (LISTS-1.6), so this one
@@ -515,7 +515,7 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
     accepted(r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#);
     refused(
         r#"<selectFromSequence from="1" to="2" exclude="1, 2"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "exclude can leave nothing",
     );
 }
@@ -545,7 +545,7 @@ fn a_step_that_may_be_zero_is_refused() {
     refused(
         r#"<selectFromSequence name="s" from="-1" to="1"/>
 <selectFromSequence from="1" to="10" step="$s"/>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "step can be 0",
     );
 }
@@ -574,7 +574,7 @@ fn a_selects_num_to_select_is_a_document_constant() {
         r#"<repeatForSequence length="3" indexName="i">
   <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
 </repeatForSequence>"#,
-        "cells-choice-domain",
+        "doenet-e0073",
         "must be the same in every scope",
     );
     // More than its options, through a reference: the drawability check

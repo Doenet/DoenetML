@@ -395,6 +395,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 &format!(
                     "`tail` is read from an input: while it gives this `<vector>` a number of coordinates other than {n}, the vector has no value."
                 ),
+                &[],
             );
             Some((p, n))
         }

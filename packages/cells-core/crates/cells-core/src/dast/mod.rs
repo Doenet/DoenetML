@@ -13,6 +13,7 @@
 mod attrs;
 mod binary;
 mod case_lists;
+pub(crate) mod choice_repeats;
 mod json;
 mod parse_errors;
 
@@ -262,6 +263,9 @@ struct Rare {
     /// The lists made around conditionals among a list's items, each with
     /// what it holds ([`Dast::with_shown_items`]).
     shown_lists: Vec<(NodeId, NodeId)>,
+    /// The choices written for repeats that give a choice input choices
+    /// ([`Dast::write_choice_repeats`]).
+    choice_copies: Option<Box<choice_repeats::ChoiceCopies>>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -343,7 +347,7 @@ impl Dast {
 
     /// Whether `n` is a node of a site, not of the document.
     pub fn is_site_node(&self, n: NodeId) -> bool {
-        self.document.is_some_and(|part| n.index() >= part.nodes)
+        self.document.is_some_and(|part| n.index() >= part.nodes) && self.original(n) == n
     }
 
     /// Append `sites`, each its reference and the path to where it stands

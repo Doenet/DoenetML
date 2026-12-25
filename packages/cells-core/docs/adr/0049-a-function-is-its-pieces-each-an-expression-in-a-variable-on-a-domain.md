@@ -36,7 +36,7 @@ wave's work, so this one must not invent an interval type.
   (`compile/read/maths.rs`, `plan_interval`): one interval, `[a, b)`,
   each endpoint math text or a reference, `infinity` spelled as a word or
   `∞`. Anything else (several intervals, a reference to an interval) is
-  the warning `cells-bad-domain` and the whole line, as the current core
+  the warning `doenet-w0039` and the whole line, as the current core
   warns and uses the real line. No interval value is made.
 - **The variable is a math cell** holding its symbol, so a function in
   `q` evaluates, samples and differentiates in `q`, and a `$f` reference
