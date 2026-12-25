@@ -2052,11 +2052,11 @@ impl<'c> Stamp<'c> {
         }
     }
 
-    /// Whether component `c` is an element that writes a `hide`.
-    pub(super) fn writes_hide(&self, c: Comp) -> bool {
+    /// Whether component `c` is an element that writes attribute `name`.
+    pub(super) fn writes(&self, c: Comp, name: &str) -> bool {
         let Comp::Elem(t, e) = c else { return false };
         let node = self.c.plans.templates[t.index()].row(e).node;
-        !node.is_none() && self.c.dast.attr_peek(node, "hide").is_some()
+        !node.is_none() && self.c.dast.attr_peek(node, name).is_some()
     }
 
     /// The layout of component `c`'s list: its type's, with the entries

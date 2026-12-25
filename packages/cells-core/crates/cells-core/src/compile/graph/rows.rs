@@ -159,6 +159,14 @@ impl<'c> Stamp<'c> {
                     self.g.view_reads.push(hide);
                 }
             }
+            // How many items an input's list gives (`Document::input_items`).
+            let ty = self.component_type(c);
+            if ty.tag() == "mathInput"
+                && self.writes(c, "list")
+                && let Some(pi) = ty.prop_index("numItems")
+            {
+                self.g.view_reads.push(self.slot(c, pi));
+            }
             givers.extend(self.children(c));
             if let Comp::Elem(t, e) = c {
                 givers.extend(self.extends.get(&(t, e)).copied());
