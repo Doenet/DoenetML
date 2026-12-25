@@ -36,7 +36,7 @@ pub use scalar::{
 };
 pub(crate) use scalar::{ln, log10, modulo};
 pub(crate) use scalar::{round_to_decimals, snap_to_integer};
-pub use texts::{TextFind, Texts, Typed};
+pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::shape_pivot;
 pub use vector::{
@@ -1390,9 +1390,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 Some(_) => 0.0,
             }
         }
-        SymKind::SetRelation { rel, lists } => {
+        SymKind::SetRelation { rel, lists, opts } => {
             out[0] = match (handle(v(0)), handle(v(1))) {
-                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists) => 1.0,
+                (Some(a), Some(b)) if engine.set_relation(a, b, rel, lists, opts) => 1.0,
                 _ => 0.0,
             }
         }
@@ -2190,13 +2190,12 @@ fn run_text(
         }
         SymKind::TextEquals {
             case_insensitive,
-            exact,
+            matching,
             blanks,
         } => {
             let t = texts.as_deref();
-            if exact {
-                // As written, and no text equals a missing or NaN one, as
-                // no id did.
+            if matching != TextMatch::Answer {
+                // No text matches a missing or NaN one, as no id did.
                 let [a, b] = [0, 1].map(|i| {
                     let x = v(i);
                     (!x.is_nan()).then(|| t.and_then(|t| t.get(x)).unwrap_or(""))
@@ -2204,8 +2203,7 @@ fn run_text(
                 out[0] = match (a, b) {
                     (Some(a), Some(b))
                         if (blanks || !a.contains(BLANK))
-                            && (a == b
-                                || (case_insensitive && a.to_lowercase() == b.to_lowercase())) =>
+                            && texts::condition_match(a, b, case_insensitive, matching) =>
                     {
                         1.0
                     }

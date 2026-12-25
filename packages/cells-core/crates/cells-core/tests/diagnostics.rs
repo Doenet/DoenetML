@@ -101,11 +101,11 @@ fn an_unchosen_option_is_still_diagnosed() {
     let src = r#"<point name="p"/>
       <select name="s">
         <option><number name="a">1</number></option>
-        <option><number name="a">$p</number></option>
+        <option><number name="a">$p+1</number></option>
       </select>"#;
     let list = diagnose_src(src);
     assert_eq!(errors(&list).len(), 1, "{list:?}");
-    assert_eq!(errors(&list)[0].code, "cells-arity-mismatch");
+    assert_eq!(errors(&list)[0].code, "cells-bad-math");
     // Every seed reports it, whichever option it draws: the load's check
     // builds every option (ADR 0014), so its list is `diagnose`'s.
     for seed in 0..8 {
@@ -118,7 +118,7 @@ fn an_unchosen_option_is_still_diagnosed() {
 fn a_repeat_body_at_count_zero_is_still_diagnosed() {
     // The cycle check's abstract build stamps the body once at load, so the
     // load boxes it too; `diagnose` reports the same.
-    let src = r#"<point name="p"/><repeatForSequence name="r" length="0"><number name="x">$p</number></repeatForSequence>"#;
+    let src = r#"<point name="p"/><repeatForSequence name="r" length="0"><number name="x">$p+1</number></repeatForSequence>"#;
     let doc = load(src).unwrap();
     let list = diagnose_src(src);
     assert_eq!(errors(&list).len(), 1, "{list:?}");

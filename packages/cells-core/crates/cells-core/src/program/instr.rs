@@ -3,7 +3,7 @@
 //! the build plans it; [`SymKind`] the symbolic instructions.
 
 use crate::index::CellIdx;
-use crate::program::{Op, OpSpec, VecOp};
+use crate::program::{Op, OpSpec, TextMatch, VecOp};
 use crate::sym::{Bracketed, Handle};
 
 /// Samples a function curve owns: `Sample` writes this many y-values over
@@ -315,6 +315,8 @@ pub enum SymKind {
         /// Which inputs name a list (bit 0 input 0, bit 1 input 1): the
         /// set of its entries, one of one entry included (boolean.lists).
         lists: u8,
+        /// How elements compare (`caseInsensitiveMatch` and the rest, #3535).
+        opts: crate::sym::CompareOpts,
     },
     /// The position (from 1) an index operator finds among `n` inputs
     /// compared as text (ADR 0053, ADR 0108): a value's text as
@@ -545,20 +547,16 @@ pub enum SymKind {
         numeric: bool,
     },
     // A text answer (ADR 0067).
-    /// 1 when the texts of inputs 0 and 1 (string ids) are equal as the
-    /// current core compares an answer's texts, else 0: each trimmed and
-    /// its first run of white space made one space, then, when
-    /// `case_insensitive`, lower-cased; when `exact`, as written. A
-    /// missing or NaN input reads as the empty text. Reads the strings and
-    /// makes none. Two ids are never compared as numbers: a typed text is
-    /// not interned, so equal texts may have different ids
-    /// (`program::Typed`).
+    /// 1 when the texts of inputs 0 and 1 (string ids) match, as `matching`
+    /// says, else 0. Reads the strings and makes none. Two ids are never
+    /// compared as numbers: a typed text is not interned, so equal texts may
+    /// have different ids (`program::Typed`).
     TextEquals {
         /// Compare without regard to case.
         case_insensitive: bool,
-        /// Compare the texts as written (a condition's `=`).
-        exact: bool,
-        /// When `exact`, whether a text holding a blank (`＿`) may equal
+        /// What makes the two match.
+        matching: TextMatch,
+        /// In a condition, whether a text holding a blank (`＿`) may equal
         /// another: it equals nothing, itself included, unless a condition
         /// matches blanks (VALUES-2.4, #4486).
         blanks: bool,
@@ -2716,6 +2714,7 @@ mod arity {
             OpSpec::Sym(SymKind::SetRelation {
                 rel: crate::sym::SetRel::ElementOf,
                 lists: 0,
+                opts: crate::sym::CompareOpts::default(),
             }),
             OpSpec::Sym(SymKind::IsBlank),
             OpSpec::Sym(SymKind::TextFind {
@@ -2778,7 +2777,7 @@ mod arity {
             OpSpec::Sym(SymKind::ListCount),
             OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
-                exact: false,
+                matching: crate::program::TextMatch::Answer,
                 blanks: true,
             }),
             OpSpec::Sym(SymKind::TextListEquals {

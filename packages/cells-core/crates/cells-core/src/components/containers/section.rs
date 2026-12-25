@@ -119,6 +119,8 @@ component! {
     // the colors its heading bar shows its progress in (the steps of a
     // cascade inside take them, ADR 0062).
     presentation {
+        // Its heading's depth (section.depth).
+        level,
         boxed,
         completedColor,
         inProgressColor,
@@ -141,8 +143,6 @@ component! {
         includeParentNumber: LiteralFlag,
         asList: LiteralFlag,
         renameTo: Text,
-        // Its heading's depth, as written (section.depth); the view reads it.
-        level: Text,
         // Which words its title shows (ADR 0058); the renderer reads them
         // for its heading too.
         includeAutoName: LiteralFlag,

@@ -3367,8 +3367,16 @@ impl Engine {
     }
 
     /// Whether `a` stands in relation `rel` to `b` (ANSWERS-1.6), each
-    /// side whose bit of `lists` is set a list's entries, as a set.
-    pub fn set_relation(&self, a: Handle, b: Handle, rel: super::SetRel, lists: u8) -> bool {
+    /// side whose bit of `lists` is set a list's entries, as a set; elements
+    /// compare as `opts` says.
+    pub fn set_relation(
+        &self,
+        a: Handle,
+        b: Handle,
+        rel: super::SetRel,
+        lists: u8,
+        opts: CompareOpts,
+    ) -> bool {
         use me::expr::SeqKind;
         let as_set = |e: &Expr, list: bool| match e {
             _ if !list => e.clone(),
@@ -3388,6 +3396,7 @@ impl Engine {
             &as_set(&self.exprs[a.index()], lists & 1 != 0),
             &as_set(&self.exprs[b.index()], lists & 2 != 0),
             rel,
+            opts,
             &self.eq,
         )
     }
