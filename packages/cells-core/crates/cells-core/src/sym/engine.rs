@@ -188,11 +188,75 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
             return evaluate_to_constant(&me::substitute(&plain, &dollar));
         }
     }
+    if let Some(snapped) = snapped(e, &HashMap::new()) {
+        return evaluate_to_constant(&snapped);
+    }
     if exp_below_floor(e) {
         me::evaluate_fast_f64(e, &HashMap::new())
     } else {
         me::evaluate_to_constant(e)
     }
+}
+
+/// Whether `e` applies `floor` or `ceil`.
+fn rounds(e: &Expr) -> bool {
+    match e {
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Apply(f, xs) => is_floor_or_ceil(f) || xs.iter().any(rounds),
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) => xs.iter().any(rounds),
+        Expr::Div(a, b) | Expr::Pow(a, b) => rounds(a) || rounds(b),
+        Expr::Neg(x) => rounds(x),
+        _ => e.children().into_iter().any(rounds),
+    }
+}
+
+fn is_floor_or_ceil(f: &Expr) -> bool {
+    matches!(f, Expr::Sym(s) if *s == me::Sym::new("floor") || *s == me::Sym::new("ceil"))
+}
+
+/// `e` with each `floor` and `ceil` of a value within roundoff of a whole
+/// number as that number (`floor(0.29*100)` is 29), as
+/// [`crate::program::snap_to_integer`] takes one (math.functions, #4736),
+/// the symbols of `at` at their values. None where there is no such one.
+fn snapped(e: &Expr, at: &HashMap<String, f64>) -> Option<Expr> {
+    fn snap(e: &mut Expr, at: &HashMap<String, f64>) -> bool {
+        // Every one is walked, the inner ones first.
+        let all = |xs: &mut Vec<Expr>| xs.iter_mut().fold(false, |any, x| snap(x, at) | any);
+        match e {
+            Expr::Apply(f, xs) => {
+                let any = all(xs);
+                if let [x] = xs.as_slice()
+                    && is_floor_or_ceil(f)
+                {
+                    let v = real(me::evaluate_fast_f64(x, at));
+                    let whole = crate::program::snap_to_integer(v, |_| f64::NAN);
+                    if !whole.is_nan() && whole != v {
+                        *e = number(whole);
+                        return true;
+                    }
+                }
+                any
+            }
+            Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::And(xs) | Expr::Or(xs) => {
+                all(xs)
+            }
+            Expr::Relation { operands, .. } => all(operands),
+            Expr::Div(a, b) | Expr::Pow(a, b) | Expr::Index(a, b) => snap(a, at) | snap(b, at),
+            Expr::Neg(x) | Expr::Not(x) => snap(x, at),
+            _ => false,
+        }
+    }
+    if !rounds(e) {
+        return None;
+    }
+    let mut out = e.clone();
+    snap(&mut out, at).then_some(out)
 }
 
 /// What [`Engine::instantiate`] puts for [`crate::program::WHOLE`], until
@@ -2213,7 +2277,8 @@ impl Engine {
 
     /// `h` simplified.
     pub fn simplify(&mut self, h: Handle) -> Handle {
-        let e = me::simplify(&self.exprs[h.index()]);
+        let e = &self.exprs[h.index()];
+        let e = me::simplify(snapped(e, &HashMap::new()).as_ref().unwrap_or(e));
         self.push(e)
     }
 
@@ -2236,7 +2301,8 @@ impl Engine {
             }
         }
         let e = &self.exprs[h.index()];
-        let e = if expand { me::expand(e) } else { e.clone() };
+        let e = snapped(e, &HashMap::new()).unwrap_or_else(|| e.clone());
+        let e = if expand { me::expand(&e) } else { e };
         let e = me::simplify_with(&e, &set);
         self.push(e)
     }
@@ -2365,7 +2431,10 @@ impl Engine {
             if has_blank(e) {
                 f64::NAN
             } else {
-                real(me::evaluate_fast_f64(e, &b))
+                real(me::evaluate_fast_f64(
+                    snapped(e, &b).as_ref().unwrap_or(e),
+                    &b,
+                ))
             }
         };
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
@@ -3058,6 +3127,8 @@ impl Engine {
             Some((name, x)) => {
                 let mut b = HashMap::with_capacity(1);
                 b.insert(name.to_string(), x);
+                let snapped = snapped(e, &b);
+                let e = snapped.as_ref().unwrap_or(e);
                 let mut v = [real(me::evaluate_fast_f64(e, &b))];
                 self.real_where_nan(h, name, &[x], &mut v);
                 or_f64(v[0], &self.exprs[h.index()], var)

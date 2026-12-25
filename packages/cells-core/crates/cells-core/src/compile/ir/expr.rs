@@ -494,7 +494,7 @@ impl Func {
         let x = args[0];
         match self {
             Func::Round => crate::program::round_to_decimals(x, 0.0),
-            Func::Floor => args[0].floor(),
+            Func::Floor => crate::program::snap_to_integer(x, f64::floor),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
@@ -511,7 +511,7 @@ impl Func {
                     x
                 }
             }
-            Func::Ceil => x.ceil(),
+            Func::Ceil => crate::program::snap_to_integer(x, f64::ceil),
             Func::Exp => crate::fmath::exp(x),
             Func::Ln => crate::program::ln(x),
             Func::Log10 => crate::program::log10(x),

@@ -871,7 +871,7 @@ impl<'c> Builder<'c> {
                     .collect::<Vec<_>>();
                 match f {
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
-                    Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
+                    Func::Floor => self.math_op(OpSpec::SnapFloor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
                     Func::Mod => self.math_op(OpSpec::Mod, &xs, scope),
                     Func::Atan2 => self.math_op(OpSpec::Atan2, &xs, scope),

@@ -181,7 +181,7 @@ fn choice_index(a: f64, n: f64) -> f64 {
 /// relative 1e-15 of an integer is that integer, as the current core's
 /// `<floor>` and `<ceil>` take it, so roundoff does not drop a whole unit.
 #[inline]
-fn snap_to_integer(a: f64, f: fn(f64) -> f64) -> f64 {
+pub(crate) fn snap_to_integer(a: f64, f: fn(f64) -> f64) -> f64 {
     let rounded = js_round(a);
     if ((rounded - a) / a).abs() < 1e-15 {
         rounded
@@ -670,11 +670,11 @@ scalar_ops! {
         drops,
         range: a.monotone(fmath::cbrt),
     }
-    /// `a` rounded up.
+    /// `a` rounded up as [`Op::SnapCeil`], in math text.
     Ceil(a) {
-        eval: a.ceil(),
+        eval: snap_to_integer(a, f64::ceil),
         drops,
-        range: a.monotone(f64::ceil),
+        range: a.monotone(|x| snap_to_integer(x, f64::ceil)),
     }
     /// `e` to the power `a`.
     Exp(a) {

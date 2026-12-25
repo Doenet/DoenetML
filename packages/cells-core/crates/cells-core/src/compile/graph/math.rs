@@ -198,7 +198,7 @@ impl<'c> Stamp<'c> {
                     args.iter().map(|&a| self.lower_shared(a, t)).collect();
                 match f {
                     Func::Round => self.math_op(OpSpec::RoundMath, xs, t),
-                    Func::Floor => self.math_op(OpSpec::Floor, xs, t),
+                    Func::Floor => self.math_op(OpSpec::SnapFloor, xs, t),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), xs, t),
                     Func::Mod => self.math_op(OpSpec::Mod, xs, t),
                     Func::Atan2 => self.math_op(OpSpec::Atan2, xs, t),
