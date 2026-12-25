@@ -788,7 +788,6 @@ const DIFFERS: Record<string, string> = {
         "a line where a math is read is its equation (REFERENCES-2.2); JavaScript records an empty text, and no credit",
     valuesFunctionConsidered:
         "a function is recorded as its formula; JavaScript records an empty text",
-    valuesNotMath: "a line's `slope` is a number, and a math in JavaScript",
     valuesTwice:
         "one value named in two whens is one response (ANSWERS-2.1); JavaScript records it twice",
     consideredInput:
@@ -798,7 +797,6 @@ const DIFFERS: Record<string, string> = {
         "a named `isResponse` math made from one reference is recorded as what it refers to",
     valuesTextList:
         "a list of texts a when names by reference isn't recorded here",
-    valuesNaN: "an infinite number is recorded as `NaN` here",
 };
 describe("what a host receives of a submission", () => {
     it.each(Object.keys(DOCS))("%s", async (name) => {

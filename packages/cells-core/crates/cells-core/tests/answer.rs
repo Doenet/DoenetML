@@ -2271,3 +2271,16 @@ fn a_container_holding_an_extend_of_its_answer_is_copied() {
         assert_eq!(earned, want, "{source}");
     }
 }
+
+// A value that is infinite is submitted as it is, and keeps through a
+// reload.
+#[test]
+fn an_infinite_value_is_submitted() {
+    let src = r#"<number name="k">1/0</number><answer name="a"><award><when>$k > 5</when></award></answer>
+        <p name="p">$a.submittedResponse $a.creditAchieved</p>"#;
+    let mut doc = load(src).unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "∞ 1");
+}

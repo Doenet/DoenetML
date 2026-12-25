@@ -1946,7 +1946,7 @@ pub mod response {
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
-            submitted: by_planner { written_by_action, expr_of: submitted },
+            submitted: by_planner { written_by_action, infinite, expr_of: submitted },
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },

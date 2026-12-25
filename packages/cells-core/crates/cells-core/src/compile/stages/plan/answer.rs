@@ -978,14 +978,13 @@ impl<'a> Planning<'a> {
     /// has no such prop reports the attribute itself.
     fn passed_max_attempts(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
         const NAME: &str = "maxNumAttempts";
-        let d = self.rd.dast;
-        let (mut t, mut e, mut hops) = (t, e, 0u32);
+        let ((mut t, mut e), placed) = self.sits(t, e);
+        let mut hops = 0u32;
         loop {
             let (at, ae, row) = self.rd.enclosing_row(t, e)?;
             hops += u32::from(at != t);
             (t, e) = (at, ae);
-            let node = row.attr_node(d, NAME);
-            if node == NodeId::NONE || d.attr_peek(node, NAME).is_none() {
+            if self.setting_node(t, e, NAME).is_none() {
                 continue;
             }
             let Some(prop) = RefProp::named(row.component_type, NAME) else {
@@ -1006,8 +1005,79 @@ impl<'a> Planning<'a> {
                 ),
                 node: NodeId::NONE,
             };
-            return Some(Source::reference(self.ar.push_ref(plan)));
+            let p = self.ar.push_ref(plan);
+            self.keep_placed(p, placed);
+            return Some(Source::reference(p));
         }
+    }
+
+    /// Where element `e` of template `t` sits, for what its containers set:
+    /// itself, or the clone planned from it ([`Placing`]), and whether it is
+    /// that.
+    pub(super) fn sits(&self, t: TemplateId, e: ElemId) -> ((TemplateId, ElemId), bool) {
+        match &self.placing {
+            Some(placing) if placing.original == (t, e) => (placing.clone, true),
+            _ => ((t, e), false),
+        }
+    }
+
+    /// Reference `p` names a container of the clone, where `placed`.
+    pub(super) fn keep_placed(&mut self, p: RefId, placed: bool) {
+        if let Some(placing) = self.placing.as_mut().filter(|_| placed) {
+            placing.refs.push(p);
+        }
+    }
+
+    /// The node of the nearest tag that writes attribute `name`, from
+    /// answer `e` of template `t` itself up through its containers
+    /// (INHERITANCE-1.5): what a copied container's source writes is the
+    /// container's (INHERITANCE-1.7).
+    pub(super) fn nearest_setting(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+        let own = self.setting_node(t, e, name);
+        let ((mut t, mut e), _) = self.sits(t, e);
+        own.or_else(|| {
+            loop {
+                if let Some(node) = self.setting_node(t, e, name) {
+                    return Some(node);
+                }
+                let (at, ae, _) = self.rd.enclosing_row(t, e)?;
+                if at != t
+                    && let Some(case) = self.rd.case_writing(t, name)
+                {
+                    return Some(case);
+                }
+                (t, e) = (at, ae);
+            }
+        })
+    }
+
+    /// The node that writes attribute `name` of element `e` of template
+    /// `t`: its own, else its source's, through what it extends or copies.
+    fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+        let d = self.rd.dast;
+        let writes = |row: &Elem| {
+            let node = row.attr_node(d, name);
+            (node != NodeId::NONE && d.attr(node, name).is_some()).then_some(node)
+        };
+        let row = self.rd.own_row(t, e);
+        if let Some(node) = writes(row) {
+            return Some(node);
+        }
+        let (mut t, mut from) = (t, row.extend);
+        for _ in 0..32 {
+            let p = from?;
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.referent_row(rt, re);
+            if let Some(node) = writes(row) {
+                return Some(node);
+            }
+            (t, from) = (rt, row.extend);
+        }
+        None
     }
 
     fn answer_props(
@@ -1145,10 +1215,13 @@ impl<'a> Planning<'a> {
         // Its own `disableAfterCorrect`, else the nearest container's that
         // writes one (ANSWERS-1.4, #3221).
         const AFTER_CORRECT: &str = "disableAfterCorrect";
-        let after_correct = match self.rd.nearest_attr(t, e, AFTER_CORRECT, true) {
-            Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
-                .rd
-                .attr_flag(giver.case.unwrap_or(giver.row.node), AFTER_CORRECT),
+        let after_correct = match self.nearest_setting(t, e, AFTER_CORRECT) {
+            Some(node)
+                if d.attr_peek(node, AFTER_CORRECT)
+                    .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
+            {
+                self.rd.attr_flag(node, AFTER_CORRECT)
+            }
             Some(_) => {
                 return Err(Error::Unsupported(
                     "'disableAfterCorrect' written with a reference: only a literal is modelled"
@@ -3967,9 +4040,9 @@ impl<'a> Planning<'a> {
             (_, Some(row), _) if matches!(row.component_type.tag(), "matrix" | "interval") => {
                 row.component_type.tag().to_string()
             }
-            // A coordinate is a math in that core, and a point's
+            // A coordinate and a slope are maths in that core, and a point's
             // `coords` their own type.
-            (PropType::Is(_), _, Some(prop)) if is_coordinate(&prop.name()) => "math".to_string(),
+            (PropType::Is(_), _, Some(prop)) if is_math_there(&prop.name()) => "math".to_string(),
             (_, _, Some(prop)) if prop.name() == "coords" => "coords".to_string(),
             (PropType::Is(ty), ..) => ty.tag().to_string(),
             // A property's entries are a response each in that core.
@@ -5277,9 +5350,10 @@ fn text_value_prop(ty: ComponentType) -> Result<usize> {
     }
 }
 
-/// Whether prop `name` is a coordinate: `x`, `y`, `z`, `x1`.
-fn is_coordinate(name: &str) -> bool {
-    matches!(name, "x" | "y" | "z")
+/// Whether prop `name` is a coordinate, `x`, `y`, `z` or `x1`, or a slope:
+/// a math in the JavaScript core.
+fn is_math_there(name: &str) -> bool {
+    matches!(name, "x" | "y" | "z" | "slope")
         || name
             .strip_prefix('x')
             .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
