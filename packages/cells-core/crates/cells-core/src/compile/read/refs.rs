@@ -392,8 +392,9 @@ impl<'a> SourceReader<'a> {
                 return false;
             }
             let node = row.node;
-            if node != NodeId::NONE && self.attr_on(node, "selectMultiple") {
-                return true;
+            // The nearest written says.
+            if self.dast.attr_peek(node, "selectMultiple").is_some() {
+                return self.attr_on(node, "selectMultiple");
             }
             match row.extend.and_then(|q| self.static_target(ar, t, q)) {
                 Some(at) => (t, e) = at,
@@ -10427,7 +10428,7 @@ impl SourceReader<'_> {
                 && if row.node == NodeId::NONE {
                     self.answer_selects_several(ar, t, x)
                 } else {
-                    self.attr_on(row.node, "selectMultiple")
+                    self.chooses_several(ar, t, k)
                 }
         })
     }
@@ -10750,10 +10751,8 @@ impl SourceReader<'_> {
             return None;
         }
         let row = &self.outlined(t).elems[c.index()];
-        (crate::components::is_choice_input(row.component_type)
-            && row.node != NodeId::NONE
-            && self.attr_on(row.node, "selectMultiple"))
-        .then_some(())?;
+        (crate::components::is_choice_input(row.component_type) && self.chooses_several(ar, t, c))
+            .then_some(())?;
         let vsel = row.component_type.resolve_prop("selectedValues")?;
         Some((row.component_type, plan.steps.clone(), vsel))
     }

@@ -867,3 +867,80 @@ fn shuffled_choices_keep_their_order_while_a_cases_choices_come_and_go() {
         assert_eq!(common::text(&doc, "p"), all, "{choices}");
     }
 }
+
+/// A copy of a choice input holds its source's choices, its own to choose
+/// among, and then those written in it (COPIES-1.10, #4426).
+#[test]
+fn a_copy_holds_its_sources_choices_and_then_its_own() {
+    for setting in ["", " selectMultiple"] {
+        for how in ["copy", "copyWithState"] {
+            for (added, texts) in [("", "cat, bee"), ("<choice>dog</choice>", "cat, bee, dog")] {
+                let mut doc = load(&format!(
+                    r#"<text name="t">bee</text><choiceInput name="a"{setting}><choice name="x">cat</choice><choice preSelect>$t</choice></choiceInput><choiceInput name="b" {how}="$a">{added}</choiceInput><p name="p">$a.selectedValues|$b.choiceTexts|$b.selectedIndices|$b.selectedValues|$b.x.selected</p>"#
+                ))
+                .unwrap();
+                let at = format!("{setting} {how} {added}");
+                assert_eq!(
+                    common::text(&doc, "p"),
+                    format!("bee|{texts}|2|bee|false"),
+                    "{at}"
+                );
+                let b = doc.resolve_path("b").unwrap();
+                doc.act(b, "updateSelectedIndices", &[1.0]);
+                assert_eq!(
+                    common::text(&doc, "p"),
+                    format!("bee|{texts}|1|cat|true"),
+                    "{at}"
+                );
+                if !added.is_empty() {
+                    doc.act(b, "updateSelectedIndices", &[3.0]);
+                    assert_eq!(
+                        common::text(&doc, "p"),
+                        format!("bee|{texts}|3|dog|false"),
+                        "{at}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// An answer reads the settings a copy in it takes from its source: how
+/// many it selects, its order and each choice's credit (#4426).
+#[test]
+fn an_answer_grades_a_copied_choice_input_as_its_source_says() {
+    for setting in [
+        "",
+        " shuffleOrder",
+        " selectMultiple",
+        " selectMultiple shuffleOrder",
+        " selectMultiple matchPartial",
+    ] {
+        for choices in [
+            r#"<choice>cat</choice><choice credit="1">bee</choice><choice>cow</choice>"#,
+            r#"<sort><choice>cow</choice><choice credit="1">bee</choice><choice>cat</choice></sort>"#,
+        ] {
+            for added in ["", r#"<choice credit="1">dog</choice>"#] {
+                let mut doc = load(&format!(
+                    r#"<choiceInput name="a"{setting}>{choices}</choiceInput><answer name="q"><choiceInput name="b" copy="$a">{added}</choiceInput></answer><p name="t">$b.choiceTexts</p><p name="p">$b.selectedValues|$q.submittedResponses|$q.creditAchieved</p>"#
+                ))
+                .unwrap();
+                let at = format!("{setting} {choices} {added}");
+                let place = common::text(&doc, "t")
+                    .split(", ")
+                    .position(|t| t == "bee")
+                    .unwrap_or_else(|| panic!("{at}"));
+                let [b, q] = ["b", "q"].map(|n| doc.resolve_path(n).unwrap());
+                doc.act(b, "updateSelectedIndices", &[place as f64 + 1.0]);
+                doc.act(q, "submitAnswer", &[]);
+                let credit = match (setting.contains("Multiple"), added.is_empty()) {
+                    (true, false) if setting.contains("Partial") => "0.5",
+                    (true, false) => "0",
+                    _ => "1",
+                };
+                assert_eq!(common::text(&doc, "p"), format!("bee|bee|{credit}"), "{at}");
+                assert_eq!(doc.submission(q)[0].text, "bee", "{at}");
+            }
+        }
+    }
+}

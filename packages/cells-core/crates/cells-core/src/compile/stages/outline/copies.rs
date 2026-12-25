@@ -3015,8 +3015,22 @@ impl Outlining<'_> {
         let el = &self.outlined(t).elems[e.index()];
         el.node != NodeId::NONE
             && !el.cloned
-            && (el.component_type.container() || self.answer_copy_with_content(el.node))
+            && (el.component_type.container()
+                || self.answer_copy_with_content(el.node)
+                || self.choice_input_copy(el.node))
             && self.dast.attr_peek(el.node, "extend").is_some()
+    }
+
+    /// Whether `node` is a choice input's copy (`copy`, `copyWithState`):
+    /// an input of its own, holding its referent's choices, cloned, and
+    /// then any written in it (COPIES-1.10, #4426). An extend shows its
+    /// referent's own.
+    fn choice_input_copy(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        node != NodeId::NONE
+            && d.kind(node) == NodeKind::Element
+            && ComponentType::from_tag(d.str(node)).is_some_and(crate::components::is_choice_input)
+            && d.copy_kind(node).is_some_and(|k| k.unlinked())
     }
 
     /// Whether `node` is an `<answer>` copy (`copy`, `copyWithState`)
