@@ -77,9 +77,12 @@ spec! {
     case "a constraint's attributes read back" {
         doenet r#"<graph><point>(1,2)<constrainToGrid name="g" dx="2" zOffset="0.5"/></point>
                   <point>(1,2)<constrainToGraph name="b" buffer="0.1"/></point>
-                  <point>(1,2)<constrainTo name="t" relativeToGraphScales><line/></constrainTo></point></graph>"#;
+                  <point>(1,2)<constrainTo name="t" relativeToGraphScales><line/></constrainTo></point>
+                  <point>(1,2)<constrainToInterior name="i" relativeToGraphScales><circle/></constrainToInterior></point>
+                  <point name="P">(1,2)<constrainToInterior name="j"><circle/></constrainToInterior></point></graph>"#;
         expect { "g.dx" = 2, "g.dy" = 1, "g.dz" = 1, "g.xOffset" = 0, "g.zOffset" = 0.5,
-                 "b.buffer" = 0.1, "t.relativeToGraphScales" = 1 }
+                 "b.buffer" = 0.1, "t.relativeToGraphScales" = 1,
+                 "i.relativeToGraphScales" = 1, "j.relativeToGraphScales" = 0 }
     }
 
     // #4241: the point written whole, as an input bound to it writes it,

@@ -192,13 +192,6 @@ expect:
     diagnostics:
         - { level: warning, marks: <numberList name="l"><selectFromSequence numToSelect="3" length="1000"/></numberList> }
         - { level: warning, marks: <numberList name="c" copy="$l"/> }
-expectedFailures:
-    cells:
-        ref: "#4274"
-        reason: "the copy shows the source's draws instead of drawing again"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case

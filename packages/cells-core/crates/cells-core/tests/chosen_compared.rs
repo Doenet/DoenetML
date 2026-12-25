@@ -206,3 +206,52 @@ fn a_label_beside_the_choices_changes_no_comparison() {
         assert_eq!(found, holds, "{inputs} {condition}");
     }
 }
+
+/// A list of texts in one part of an `and` or `or`, and in a `<when>`,
+/// where a text entered is a response, compares as it does alone
+/// (boolean.lists, #3536, #4685).
+#[test]
+fn a_list_of_texts_compares_in_a_when_and_beside_other_conditions() {
+    let list = r#"<list type="text">red orange</list>"#;
+    for (settings, condition, holds, credit) in [
+        ("", format!("$c elementof {list}"), "true", "1"),
+        ("", format!("$d elementof {list}"), "false", "0"),
+        ("", format!("$d notelementof {list}"), "true", "1"),
+        (
+            "",
+            format!("$c elementof {list} and $d elementof {list}"),
+            "false",
+            "0",
+        ),
+        ("", format!("$c elementof {list} and $n = 3"), "true", "1"),
+        ("", format!("$d = red or {list} = {list}"), "true", "1"),
+        (
+            "matchPartial",
+            format!("$c elementof {list} and $d elementof {list}"),
+            "false",
+            "0.5",
+        ),
+        (
+            "caseInsensitiveMatch",
+            format!("$e elementof {list}"),
+            "true",
+            "1",
+        ),
+        ("", format!("$e elementof {list}"), "false", "0"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<textInput name="c" prefill="red"/><textInput name="d" prefill="blue"/><textInput name="e" prefill="ORANGE"/><mathInput name="n" prefill="3"/>
+<p name="b"><boolean {settings}>{condition}</boolean></p><answer name="a" {settings}><award><when>{condition}</when></award></answer><p name="p">$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        for d in doc.diagnostics() {
+            assert!(!d.code.starts_with("cells"), "{condition}: {}", d.message);
+        }
+        let [a, b, p] = ["a", "b", "p"].map(|n| doc.resolve_path(n).unwrap());
+        if settings != "matchPartial" {
+            assert_eq!(doc.rendered_text(b), holds, "{condition}");
+        }
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(doc.rendered_text(p), credit, "{settings} {condition}");
+    }
+}

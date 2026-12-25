@@ -69,6 +69,34 @@ impl<'a> Planning<'a> {
         })
     }
 
+    /// Whether the condition of the case element `x` is named for holds, read
+    /// where the conditional stands, as its own is.
+    pub(super) fn plan_case_condition(&mut self, t: TemplateId, x: ElemId) -> Result<()> {
+        let Elem {
+            name_scope: e,
+            name,
+            component_type,
+            ..
+        } = *self.rd.own_row(t, x);
+        let Body::Choice(cid) = self.rd.own_row(t, e).body else {
+            unreachable!("made in the conditional's names")
+        };
+        let d = self.rd.dast;
+        let name = d.strings.get(name).trim();
+        let def = self.rd.choice(cid);
+        let condition = (def.branch_keys.iter().zip(&def.conditions))
+            .find_map(|(key, condition)| condition.filter(|_| **key == *name))
+            .expect("made for a case of that name, with a condition");
+        let mut wiring = ElemWiring::of(component_type);
+        let nodes = d.attr_children(condition);
+        let holds = Source::own(self.plan_condition(t, e, &mut wiring, nodes)?);
+        wiring.set_public_sources(crate::components::structure::case_condition::Props {
+            conditionSatisfied: holds,
+        });
+        self.tables[t.index()].plans[x.index()].props = wiring.finish().0;
+        Ok(())
+    }
+
     /// A choice's props: a select's `hide`; for a reactive choice also a
     /// hidden port per case condition (an else is a constant 1) and
     /// `choice`, the first of them that holds.

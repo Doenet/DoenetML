@@ -1670,7 +1670,15 @@ impl<'a> Planning<'a> {
         }
         let n = match self.rd.written_iterations(rt, x) {
             Some(n) => usize::try_from(n).ok(),
-            None => self.entries_of_for(rt, x, visiting, points),
+            // Asked through itself (`<list name="l">$r[2]</list>` in the
+            // `for` of `r`), it tells nothing: a cycle, reported as one.
+            None if self.counting.borrow().contains(&(rt, x)) => None,
+            None => {
+                self.counting.borrow_mut().push((rt, x));
+                let n = self.entries_of_for(rt, x, visiting, points);
+                self.counting.borrow_mut().pop();
+                n
+            }
         };
         n.filter(|&n| n < crate::limits::MAX_WIDE_VEC_IN)
     }
