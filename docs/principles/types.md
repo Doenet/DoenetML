@@ -368,9 +368,8 @@ expectedFailures:
             - "after the load: p4 shows"
     cells:
         ref: "#3444"
-        reason: "a point extending an entry of no categories is (＿, ＿), with no info"
+        reason: "a point extending an entry of no categories has no info"
         fails:
-            - "after the load: p4 shows"
             - 'after the load: no info at "<point extend=\"$empty.categories[1]\"/>"'
 ```
 

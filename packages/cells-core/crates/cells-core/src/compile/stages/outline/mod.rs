@@ -418,6 +418,8 @@ impl<'a> Outlining<'a> {
             // A failure is boxed in place: only a cycle is returned, which
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
+            // The spreadsheets it copied, for the next copy to name.
+            self.add_sheet_grids();
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();

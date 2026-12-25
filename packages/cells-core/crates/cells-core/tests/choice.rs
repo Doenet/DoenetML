@@ -864,6 +864,30 @@ fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
     assert_eq!(told(&whole), ["cells-unsupported"]);
 }
 
+/// A count of a conditional named whole is of what the case shown holds, a
+/// list its items (CHOICES-1.8): one where a case holds a list and another
+/// a value, none in an empty case; refused where a value gives a list's
+/// length.
+#[test]
+fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><booleanInput name="c"><label>c</label></booleanInput><conditionalContent name="v"><case condition="$b"><math>1</math></case><else><list type="math">3 4</list></else></conditionalContent><conditionalContent name="e"><case condition="$b"><list>1 2</list></case><case condition="$c"></case><else><math>5</math></else></conditionalContent><p name="p"><count>$v</count> <count>$e</count> <count>$e 4 5</count></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "2 1 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1 2 4");
+    set(&mut doc, "b", "value", 0.0);
+    set(&mut doc, "c", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2 0 2");
+    let live = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><mathInput name="n" prefill="2"><label>n</label></mathInput><conditionalContent name="cc"><case condition="$b"><list><sequence length="$n"/></list></case><else><math>5</math></else></conditionalContent><count>$cc</count>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&live), ["cells-unsupported"]);
+}
+
 /// Of collections named in the branches, a property one branch's lacks
 /// is the every-branch error, and an entry of collections whose items
 /// differ is too (ADR 0143, decision 3).

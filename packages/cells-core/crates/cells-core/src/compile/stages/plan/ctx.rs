@@ -2808,9 +2808,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// For a count of what the conditional `p` names or reads shows: a
-    /// reference to its `choice`, 0 while it shows nothing. None where it is
-    /// one whatever is shown, or no conditional.
-    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+    /// reference to its `choice`, 0 while it shows nothing, and how many
+    /// each case shows. None where it is one whatever is shown, or no
+    /// conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<(RefId, Vec<usize>)>> {
         self.p.count_shown(self.t, p)
     }
 
