@@ -161,6 +161,9 @@ fn a_reader_sees_what_only_another_component_reads_as_its_unpruned_load() {
         // A drawn copy takes the style its source, not drawn, is given.
         r#"<mathInput name="w" prefill="3"/><setup><circle name="c" fixed lineWidth="$w"/></setup><graph><circle extend="$c"/></graph>"#,
         r#"<mathInput name="w" prefill="3"/><graph><lineSegment fixed endpoints="(1,2) (3,4)" lineWidth="$w"/></graph>"#,
+        // A chart's description is held apart from its children, and a
+        // copy's is its source's.
+        r#"<textInput name="t" prefill="cat"/><setup><chart name="c" type="bar"><shortDescription>A $t here</shortDescription><number>1</number></chart></setup><chart extend="$c"/>"#,
         // A set's list, read by its name, is a math.
         r#"<periodicSet name="p" offsets="pi/4 3pi/4" period="pi" minIndex="0" maxIndex="1"/><p>$p.asList</p>"#,
     ];

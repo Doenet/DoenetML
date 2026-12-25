@@ -977,6 +977,20 @@ impl<'c> Stamp<'c> {
             }
         }
         let order = std::mem::take(&mut self.order);
+        // One its parent holds apart from its children (a chart's
+        // `<shortDescription>`) is read there too, as `placement` has it.
+        for &c in &order {
+            let Comp::Elem(t, e) = c else { continue };
+            let tpl = &self.c.plans.templates[t.index()];
+            for k in &tpl.row(e).children {
+                if let Child::Elem(x) = *k
+                    && tpl.row(x).component_type.def().flags.read_by_view
+                    && !self.children(c).contains(&Comp::Elem(t, x))
+                {
+                    placed.insert(Comp::Elem(t, x), (true, false));
+                }
+            }
+        }
         let mut parent: FxMap<Comp, u32> = FxMap::default();
         if self.parents {
             let at: FxMap<Comp, u32> = order

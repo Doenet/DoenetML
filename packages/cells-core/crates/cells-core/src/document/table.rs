@@ -298,6 +298,18 @@ impl ComponentTable {
                 }
             }
         }
+        // One its parent holds apart from its children (a chart's
+        // `<shortDescription>`) is read there too, or by a copy of the
+        // parent.
+        for c in CompIdx::below(n) {
+            let parent = self.parent[c.index()];
+            if self.component_type[c.index()].def().flags.read_by_view
+                && parent != CompIdx::NONE
+                && !self.held(parent).any(|x| x == c)
+            {
+                rendered[c.index()] = true;
+            }
+        }
         (rendered, in_sticky, as_value)
     }
 
