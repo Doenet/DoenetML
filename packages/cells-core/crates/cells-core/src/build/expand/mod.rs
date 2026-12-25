@@ -2938,11 +2938,19 @@ impl<'c> Builder<'c> {
         // its own (ADR 0107).
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
-            .settings
-            .as_deref();
-        if let Some(p) = settings.map(|s| s.from)
-            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
-        {
+            .settings();
+        let from = settings
+            .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
+            .map(|(p, (to, prop))| match to {
+                // The one item of an iteration (`$l[2]` of a list over a
+                // value).
+                Resolved::Iter(c, scope) => match self.iteration_components(c, scope)[..] {
+                    [one] => (p, Resolved::Comp(one), prop),
+                    _ => (p, to, prop),
+                },
+                to => (p, to, prop),
+            });
+        if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the
             // list has made them.
             let row = match &self.compiled.plans.refs[p.index()].entries[..] {

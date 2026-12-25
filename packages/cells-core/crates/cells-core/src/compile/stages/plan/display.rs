@@ -5,6 +5,7 @@
 use super::Planning;
 use super::copies::AttrSite;
 use crate::compile::*;
+use crate::components::values::over_value::is_over_value;
 use crate::fmath;
 
 /// Planning, display settings: each setting the element writes itself onto
@@ -231,16 +232,31 @@ impl Planning<'_> {
         }
         // An entry its one reference child names shows by the entry's
         // owner's settings where it writes none (ADR 0107).
+        // A list over a value that is another such list again (`<list
+        // extend="$l"/>`), read through the value: by that list's settings
+        // where it writes none (INHERITANCE-1.8).
+        if is_over_value(component_type)
+            && let Some(from) = self.list_again(t, scope, node)?
+        {
+            let plan = &mut self.tables[t.index()].plans[e.index()];
+            plan.set_settings(Some(SettingsOf { from, entry: None }));
+        }
         let has_settings = component_type
             .prop_defs()
             .iter()
             .any(|def| def.from == PropFrom::Display && def.name != "hide");
+        // A list's settings are for its entries, which find what they show
+        // by themselves (LISTS-1.5): only what is written on it is its own.
+        let for_entries = component_type
+            .prop_index("displayDigits")
+            .is_some_and(|pi| component_type.prop_defs()[pi].unnamed);
         if has_settings
-            && self.tables[t.index()].plans[e.index()].settings.is_none()
+            && !for_entries
+            && self.tables[t.index()].plans[e.index()].settings().is_none()
             && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
-            plan.settings = Some(Box::new(SettingsOf { from: owner, entry }));
+            plan.set_settings(Some(SettingsOf { from: owner, entry }));
         }
         for (pi, def) in component_type.prop_defs().iter().enumerate() {
             // An object's label is planned on its own (`plan_label`); an
@@ -256,6 +272,9 @@ impl Planning<'_> {
                 continue;
             }
             let Some(a) = d.attr(node, def.name) else {
+                if for_entries && def.unnamed {
+                    continue;
+                }
                 // Not written: the setting of a sole child that is one
                 // reference, unless the element writes the setting this
                 // one is coupled with (ADR 0071).
@@ -467,19 +486,62 @@ impl Planning<'_> {
             }
             let owns = self.ar.refs[p.index()].prop.is_none()
                 && ty.is_some_and(|ty| {
-                    ty.list().is_some() && ty.prop_index("displayDigits").is_none()
+                    ty.list().is_some()
+                        && ty
+                            .prop_index("displayDigits")
+                            .is_none_or(|pi| ty.prop_defs()[pi].unnamed)
                 });
             if !owns {
                 return Ok(None);
             }
         } else if self.ar.refs[p.index()].entries.is_empty() {
-            return Ok(None);
+            // An item of a list over a value or of a sequence whose count
+            // is a cell (`$l[2]`): as the item shows where it stands, by
+            // its list's settings too (LISTS-1.5).
+            let plan = &self.ar.refs[p.index()];
+            if !matches!(plan.steps.last(), Some(Step::Iter(_))) {
+                return Ok(None);
+            }
+            let mut item = plan.clone();
+            item.prop = None;
+            return Ok(Some((self.ar.push_ref(item), None)));
         }
         let entry = (!self.ar.refs[p.index()].entries.is_empty()).then_some(p);
         let mut owner = self.ar.refs[p.index()].clone();
         owner.entries.clear();
         owner.prop = None;
         Ok(Some((self.ar.push_ref(owner), entry)))
+    }
+
+    /// The list over a value that the one of element `node` names whole,
+    /// by its `extend` or its one child, when it names one.
+    fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
+        let d = self.rd.dast;
+        let m = match d.attr_peek(node, "extend") {
+            Some(a) => self.rd.single_macro(a),
+            None => {
+                let mut macros = d
+                    .children(node)
+                    .iter()
+                    .copied()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro);
+                macros.next().filter(|_| macros.next().is_none())
+            }
+        };
+        let Some(m) = m else {
+            return Ok(None);
+        };
+        let n = self.ar.refs.len();
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_none() && plan.entries.is_empty() {
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            if ty.is_some_and(is_over_value) {
+                return Ok(Some(p));
+            }
+        }
+        self.ar.truncate_refs(n);
+        Ok(None)
     }
 
     /// Whether reference `p` of template `t` names whole the item of a

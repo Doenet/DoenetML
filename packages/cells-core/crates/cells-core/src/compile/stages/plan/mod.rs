@@ -931,7 +931,7 @@ impl<'a> Planning<'a> {
         let capped = wiring.capped().to_vec();
         let (props, list) = wiring.finish();
         let plan = &mut self.tables[t.index()].plans[e.index()];
-        plan.capped = capped;
+        plan.set_capped(capped);
         plan.props = props;
         plan.list = list;
     }
@@ -1217,7 +1217,7 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
                 }));

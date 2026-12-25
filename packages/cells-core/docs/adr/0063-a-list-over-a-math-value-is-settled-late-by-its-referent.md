@@ -101,10 +101,10 @@ done.
 - Three internal types (`components/values/over_value.rs`), tags
   `mathList`, `numberList` and `pointList`; two symbolic instructions
   (`ListItem`, `ListCount`) and a post (`Post::Reduce`).
-- A list with any attribute beside `name` and `extend` (`maxNumber`,
-  `displayDigits`, `mergeMathLists`) stays static, as before: its
-  attributes are the static list's, which the structural one does not
-  read. A display setting on a list over a math value is not done.
+- A list with an attribute the structural one does not read
+  (`mergeMathLists`) stays static, as before. It reads `name`, `extend`,
+  `type`, `maxNumber`, `styleNumber`, `hide`, `asList` and the display
+  settings, which its items show by (LISTS-1.5).
 - A bare reference reads the value as a `<math>`: a number list over
   `1/3` shows `1/3`, where the current core's list shows `0.333`; a
   point list's shows its points as a math does.

@@ -790,7 +790,7 @@ impl<'a> Planning<'a> {
         of.node = NodeId::NONE;
         let of = self.ar.push_ref(of);
         let item = &mut self.tables[sub.index()].plans[0];
-        item.settings = Some(Box::new(SettingsOf {
+        item.set_settings(Some(SettingsOf {
             from: of,
             entry: Some(q),
         }));
@@ -1222,8 +1222,8 @@ impl<'a> Planning<'a> {
         .into_vec();
         if let Some(props) = props {
             self.tables[sub.index()].plans[0].props = props;
-            self.tables[sub.index()].plans[0].settings =
-                settings_from.map(|from| Box::new(SettingsOf { from, entry: None }));
+            self.tables[sub.index()].plans[0]
+                .set_settings(settings_from.map(|from| SettingsOf { from, entry: None }));
         }
         Some(())
     }

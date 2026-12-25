@@ -351,12 +351,15 @@ impl<'a> Remap<'a> {
         for s in &mut plan.props {
             self.source(ar, s);
         }
-        let entry = plan.settings.as_mut().and_then(|s| s.entry.as_mut());
-        for p in [plan.from.as_mut(), plan.extend.as_mut(), entry]
-            .into_iter()
-            .flatten()
-        {
+        for p in [&mut plan.from, &mut plan.extend].into_iter().flatten() {
             *p = self.reference(ar, *p);
+        }
+        // The clone of whose settings the original shows by.
+        if let Some(s) = plan.settings_mut() {
+            s.from = self.reference(ar, s.from);
+            if let Some(p) = &mut s.entry {
+                *p = self.reference(ar, *p);
+            }
         }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);

@@ -178,6 +178,7 @@ impl Outlining<'_> {
                     // A list of components holds its `$ref` items too.
                     if s.ty.plays(Role::ItemList) {
                         self.add_item_refs(t, e);
+                        self.copy_items(t, e, &refs[k]);
                     }
                     // An item whose type the load can't read: a list of
                     // maths, with a warning suggesting `type` (LISTS-1.8).
@@ -1294,6 +1295,30 @@ impl Outlining<'_> {
             || is_value_list(el.component_type, true)
             || el.component_type.tag() == "list"
             || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
+    }
+
+    /// A list of components written to extend or copy another (`<list
+    /// extend="$l"/>` of one of lines): a container's copy, known as one
+    /// only now that both have settled, so its clones are made with the
+    /// others' (COPIES-1.1).
+    fn copy_items(&mut self, t: TemplateId, e: ElemId, refs: &[RefId]) {
+        if self.is_container_copy(t, e)
+            && refs.iter().any(|&p| {
+                self.ar.refs[p.index()].entries.is_empty()
+                    && self
+                        .rd()
+                        .static_target(&self.ar, t, p)
+                        .is_some_and(|(rt, r)| {
+                            (rt, r) != (t, e)
+                                && self.outlined(rt).elems[r.index()]
+                                    .component_type
+                                    .plays(Role::ItemList)
+                        })
+            })
+        {
+            self.container_copies.push((t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
     }
 
     /// The `<group>` children of list `e` of template `t` that are lists

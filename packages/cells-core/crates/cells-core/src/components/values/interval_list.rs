@@ -17,6 +17,14 @@ component! {
     default_prop: intervals,
     props {
         numComponents: list_len { rendered },
+        // How its entries are shown (ADR 0071); no reference names
+        // one of them.
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
     }
     list {
         names: [intervals, values],

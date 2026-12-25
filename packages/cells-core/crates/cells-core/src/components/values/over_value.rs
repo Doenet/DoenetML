@@ -44,6 +44,16 @@ macro_rules! over_value {
                     value: computed(OpSpec::Sym(SymKind::Evaluate), [expr]),
                     // How many entries it holds, read as a list's.
                     numComponents: by_planner { rendered },
+                    // Shown or not, a display setting (ADR 0071).
+                    hide: display,
+                    // How its entries are shown (ADR 0071); no reference names
+                    // one of them.
+                    displayDigits: display { unnamed },
+                    displayDecimals: display { unnamed },
+                    displaySmallAsZero: display { unnamed },
+                    padZeros: display { unnamed },
+                    avoidScientificNotation: display { unnamed },
+                    displayBlanks: display { unnamed },
                 }
                 alternate_names {
                     numPoints: numComponents,

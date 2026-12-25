@@ -760,7 +760,7 @@ fn check_capped(
     e: ElemId,
 ) -> std::result::Result<(), Error> {
     use crate::components::operators::sort::MAX_LIVE_ITEMS;
-    for p in &plan.capped {
+    for p in plan.capped() {
         let port = g.port(t, e, p.index());
         let n = match k.range(port) {
             Range::Span(lo, _) => lo,

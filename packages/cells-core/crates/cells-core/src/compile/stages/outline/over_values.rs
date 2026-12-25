@@ -29,7 +29,8 @@ impl Outlining<'_> {
     /// Whether element `e` of template `t`, of a type with an
     /// [`over_value`](ComponentType::over_value) type, reads as one
     /// reference alone: an `extend` and no children, or no `extend` and one
-    /// reference among its children, and no attribute but `name` beside.
+    /// reference among its children, and no attribute beside that a list
+    /// over a value does not read.
     /// Such an element is settled once names resolve.
     pub(super) fn may_be_over_value(&self, el: NodeId, component_type: ComponentType) -> bool {
         if whole_type(component_type).is_none() {
@@ -41,8 +42,10 @@ impl Outlining<'_> {
             match d.attr_name(a) {
                 // A `<list>`'s `type` says what it settled as; a list over
                 // a value reads `maxNumber` too (ACTIONS-1.4), and passes
-                // its `styleNumber` to its items (CORE-REQUESTS row 192).
-                "name" | "type" | "maxNumber" | "styleNumber" => {}
+                // its `styleNumber` to its items (CORE-REQUESTS row 192), as
+                // its display settings (LISTS-1.5).
+                "name" | "type" | "maxNumber" | "styleNumber" | "hide" | "asList" => {}
+                n if crate::document::DISPLAY_SETTINGS.contains(&n) => {}
                 n if crate::dast::is_extend_attr(n) => extend = true,
                 _ => return false,
             }

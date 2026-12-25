@@ -6,6 +6,7 @@
 //! the core composes (`rendered_text`) rounds by them.
 
 use super::*;
+use crate::components::values::over_value::is_over_value;
 use crate::components::{Machinery, Role};
 use crate::sym::Display;
 
@@ -156,6 +157,11 @@ impl Document {
                     chain.push(of);
                 }
                 from_each(Some(list), &mut chain);
+                // A list or a sequence that is an item of a list: what is
+                // written on it, nearer the value, then on that list.
+                for around in self.lists_around(list) {
+                    from_each(Some(around), &mut chain);
+                }
                 for &row in &rows {
                     from_each(self.components.referent(row), &mut chain);
                 }
@@ -173,7 +179,29 @@ impl Document {
                 }
             }
             None => {
-                from_each(Some(c), &mut chain);
+                // What stands in a list as itself (an item of the repeat or
+                // sequence that is all a `<list>` holds, of a list over a
+                // value): what is written on it, then on the list, then what
+                // its value brings, as that shows where it stands
+                // (LISTS-1.5). A copy of a list has the copied list's items,
+                // with what is written on them.
+                let mut k = Some(c);
+                while let Some(mut at) = k {
+                    chain.push(at);
+                    let lists = self.lists_around(at);
+                    if let Some(of) = self.components.referent(at)
+                        && let Some(&list) = lists.first()
+                        && self.components.referent(list).is_some()
+                        && self.lists_around(of).first() == self.components.referent(list).as_ref()
+                    {
+                        chain.push(of);
+                        at = of;
+                    }
+                    for list in lists {
+                        from_each(Some(list), &mut chain);
+                    }
+                    k = self.components.referent(at);
+                }
                 // An iterate shows as its `<functionIterates>` says.
                 let of = chain.iter().find_map(|&at| {
                     self.parent(at).filter(|&p| {
@@ -204,7 +232,7 @@ impl Document {
         });
         if let Some((of, j)) = entry
             && let Some(source) = self.component_children(of).nth(j)
-            && self.entry_list(source) == Some(of)
+            && (self.entry_list(source) == Some(of) || is_over_value(self.component_type(of)))
             && !chain.contains(&source)
         {
             chain.extend(self.settings_chain(source, reads));
@@ -221,6 +249,28 @@ impl Document {
             chain.extend(self.settings_chain(owner, reads));
         }
         chain
+    }
+
+    /// The lists `c` stands in as itself, nearest first, no entry of
+    /// theirs that is a row: through the repeats and collects that hold
+    /// it, each `<list>` of components, list over a value and sequence
+    /// whose count is a cell.
+    fn lists_around(&self, c: CompIdx) -> Vec<CompIdx> {
+        let mut lists = Vec::new();
+        let mut at = c;
+        while let Some(p) = self.parent(at) {
+            let ty = self.component_type(p);
+            if ty.plays(Role::ItemList)
+                || is_over_value(ty)
+                || (ty.lists_items() && self.has_display_settings(p))
+            {
+                lists.push(p);
+            } else if !ty.lists_items() {
+                break;
+            }
+            at = p;
+        }
+        lists
     }
 
     /// The components that are children of `c`.

@@ -31,6 +31,14 @@ component! {
         numVectors: list_len { rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
+        // How its entries are shown (ADR 0071); no reference names
+        // one of them.
+        displayDigits: display { unnamed },
+        displayDecimals: display { unnamed },
+        displaySmallAsZero: display { unnamed },
+        padZeros: display { unnamed },
+        avoidScientificNotation: display { unnamed },
+        displayBlanks: display { unnamed },
     }
     list {
         names: [vectors],
