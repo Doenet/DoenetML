@@ -3233,6 +3233,10 @@ mod tests {
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
         // passed on to (#3581).
+        // `piece_items`: a text's items in a list or an operator (#2988).
+        // `shown_by` and `operands_kind`: the display settings a number in a
+        // list shows by in a text, and whether a sort's are numbers
+        // (LISTS-1.5).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
         // `function_chosen`: an evaluation of a function a choice picks is by
@@ -3240,7 +3244,7 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 250;
+        const PLAN_CTX_METHODS: usize = 253;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

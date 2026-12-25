@@ -358,7 +358,7 @@ fn plan_limited(
             // (#3691), nor is a list named in every case (ADR 0143).
             if entries_written
                 .iter()
-                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence || c.in_cases)))
+                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.ref_pieces(*p).is_some() || ctx.names_capped(*p).is_some_and(|c| c.sequence || c.in_cases)))
             {
                 return Err(crate::error::Error::Unsupported(
                     "a list whose length changes before other items of a <list>: write it last"
@@ -1024,34 +1024,29 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     join(ports, booleans)
 }
 
-/// [`joined`], or with nothing between the entries when not `commas`, as a
-/// list written `displayWithCommas="false"` shows them (LISTS-1.1, #4311):
-/// each entry's text (a boolean's `true` or `false`), then their texts
-/// one after the other.
+/// The text of `entries`, each as a reader sees it (text.values): joined
+/// with commas, or with nothing between them when not `commas`, as a list
+/// written `displayWithCommas="false"` shows them (LISTS-1.1, #4311).
 pub(crate) fn joined_as(
+    ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     entries: Vec<ListEntry>,
-    booleans: bool,
     commas: bool,
 ) -> Source {
-    if commas {
-        return joined(wiring, entries, booleans);
+    let mut ports = Vec::with_capacity(entries.len());
+    for e in entries {
+        let ListEntry::Ref(p) = e else { continue };
+        let text = match ctx.entry_kind(&e) {
+            Some(kind) => text::shown(ctx, wiring, p, kind),
+            None => None,
+        };
+        ports.push(wiring.hidden(text.unwrap_or_else(|| Source::reference(p))));
     }
-    let ports: Vec<_> = entries
-        .into_iter()
-        .filter_map(|e| match e {
-            ListEntry::Ref(p) => {
-                let p = wiring.hidden(Source::reference(p));
-                Some(match booleans {
-                    true => wiring.hidden(join(vec![p], true)),
-                    false => p,
-                })
-            }
-            _ => None,
-        })
-        .collect();
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
+    }
+    if commas {
+        return join(ports, false);
     }
     let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
         n: crate::limits::byte(ports.len()),

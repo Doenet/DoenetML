@@ -602,6 +602,17 @@ impl SourceReader<'_> {
         let Some(mut read) = read else {
             return Typed::Unknown;
         };
+        // A piece of a text (`$t.list[2]`, #2988) is a text, as the pieces
+        // joined are.
+        let pieces = (plan.prop).is_some_and(|rp| {
+            rp.sel_on(ty).is_some_and(|sel| {
+                sel.derived()
+                    .is_some_and(|(op, _)| crate::components::derived::pieces_split(op).is_some())
+            })
+        });
+        if pieces && read.entry().is_none() && plan.entries.len() == 1 {
+            return Typed::Is(PropType::Is(Role::TextValue.ty()));
+        }
         for _ in &plan.entries {
             match read.entry() {
                 Some(entry) => read = entry,
