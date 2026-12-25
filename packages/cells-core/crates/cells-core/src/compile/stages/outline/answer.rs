@@ -898,6 +898,14 @@ impl Outlining<'_> {
                     list_responses.push((x, n));
                     continue;
                 }
+                if let Some(&k) = from.iter().find(|&&k| d.kind(k) == NodeKind::Macro)
+                    && let Some(x) = self.rd().value_elem(t, n)
+                {
+                    let name = self.outlined(t).elems[x.index()].name;
+                    if one_reference && name != StrId::NONE {
+                        self.settled.marked_names.insert(k, name);
+                    }
+                }
                 names.extend(
                     from.into_iter()
                         .filter(|&k| d.kind(k) == NodeKind::Macro)
@@ -1048,6 +1056,9 @@ impl Outlining<'_> {
             }
             let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
+                if let Some(&name) = self.settled.marked_names.get(&n) {
+                    self.settled.marked_inputs.insert((t, e, key), name);
+                }
                 also.push((key, considered.contains(&scope)));
                 continue;
             }
@@ -1158,7 +1169,11 @@ impl Outlining<'_> {
                 Some(key) => key,
                 // A list is one response holding it (ANSWERS-2.1). The when
                 // reads it as it is, and the credit is the submission's.
-                None if !any_response => match self.rd().considered_key(&self.ar, t, p) {
+                None if !any_response => match self
+                    .rd()
+                    .considered_key(&self.ar, t, p)
+                    .or_else(|| self.rd().entries_key(&self.ar, t, p))
+                {
                     Some(key) => {
                         if !values.iter().any(|(k, _)| *k == key) {
                             let r = self.add_value_response(t, e, p);

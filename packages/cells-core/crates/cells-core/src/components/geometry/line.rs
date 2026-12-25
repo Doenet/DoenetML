@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::program::{MISSING, SymKind, VecOp};
+use crate::program::{MISSING, Post, SymKind, VecOp};
 use crate::sym::LineMath;
 
 component! {
@@ -293,32 +293,60 @@ pub(super) fn plan_as(
             Err(Error::BadMath { .. }) => None,
             value => value?,
         };
-        // The equation as written: the math value a reference names, else
-        // the text.
-        let written = match &value {
-            Some([eq, ..]) => eq.clone(),
-            None => match ctx.lenient_math(&equation) {
-                Err(Error::BadMath { .. }) => Source::constant(MISSING),
-                math => Source::sym_expr(math?, crate::program::Post::None),
+        // One written with no reference in it, where the document reads a
+        // line's `equation`: held as math, so a write replaces it as the
+        // current core's does (#4102).
+        let given = if attrs.equation.is_some() {
+            GivenId::Attr(attr::equation, 0)
+        } else {
+            GivenId::Children(0)
+        };
+        let coeffs = match value {
+            Some(_) => None,
+            None => match ctx.linear_equation(&equation, &vx, &vy) {
+                Err(Error::BadMath { .. }) => None,
+                coeffs => coeffs?,
             },
         };
+        let written = match &value {
+            Some(_) => None,
+            None => match ctx.lenient_math(&equation) {
+                Err(Error::BadMath { .. }) => None,
+                math => Some(math?),
+            },
+        };
+        let value: Option<[Wire; 3]> = match (value, written) {
+            (Some([eq, x, y]), _) => Some([eq.into(), x.into(), y.into()]),
+            (None, Some(id))
+                if coeffs.is_some()
+                    && crate::compile::reads_name("equation")
+                    && ctx.expr_reads_nothing(id) =>
+            {
+                Some([
+                    Wire::given_as(given, Source::Flow(Flow::MathHandle(id, Post::None))),
+                    ctx.symbol(&vx).into(),
+                    ctx.symbol(&vy).into(),
+                ])
+            }
+            _ => None,
+        };
+        let mut held = None;
         let read = match value {
             // An equation that is a math value (`$mathInput`): its
             // coefficients read in the tick (ADR 0083).
-            Some(sources) => {
-                let args = sources.map(|s| wiring.hidden(s)).to_vec();
+            Some(wires) => {
+                let [eq, x, y] = wires;
+                held = Some(eq);
+                let [x, y] = [x, y].map(|w| wiring.hidden_wire(w));
                 let head = wiring.hidden(Source::computed(
-                    OpSpec::Sym(crate::program::SymKind::LineCoeffs),
-                    args,
+                    OpSpec::Sym(SymKind::LineCoeffs),
+                    vec![at.equation, x, y],
                 ));
                 let b = wiring.hidden(Source::Flow(Flow::VecOut(head, 1)));
                 let c = wiring.hidden(Source::Flow(Flow::VecOut(head, 2)));
                 Some([Source::own(head), Source::own(b), Source::own(c)])
             }
-            None => match ctx.linear_equation(&equation, &vx, &vy) {
-                Err(Error::BadMath { .. }) => None,
-                coeffs => coeffs?,
-            },
+            None => coeffs,
         };
         let [a, b, c] = match read {
             Some(coeffs) => coeffs,
@@ -344,30 +372,49 @@ pub(super) fn plan_as(
             OpSpec::Div,
             vec![at.coeffvar1, at.coeffvar2],
         ));
-        // From its coefficients, which keep the scale it was written in.
-        let (vx, vy) = variables(attrs.variables.as_deref());
-        let vx = wiring.hidden(ctx.symbol(&vx));
-        let vy = wiring.hidden(ctx.symbol(&vy));
-        // As written while its coefficients are those it was written with
-        // (a reference's follow it), as the current core's is.
-        let [a0, b0, c0] = [a.clone(), b.clone(), c.clone()].map(|s| wiring.hidden(s));
-        let written = wiring.hidden(written);
-        let equation = Wire::computed(
-            OpSpec::Sym(SymKind::LineEquation { coeffs: true }),
-            vec![
-                at.coeffvar1,
-                at.coeffvar2,
-                at.coeff0,
-                vx,
-                vy,
-                written,
-                a0,
-                b0,
-                c0,
-            ],
-        );
+        let equation = match held {
+            // The equation it reads, which a write goes to.
+            Some(held) => held,
+            // From its coefficients, which keep the scale it was written
+            // in; as written while they are those it was written with (a
+            // reference's follow it), as the current core's is.
+            None => {
+                let [vx, vy] = [&vx, &vy].map(|name| ctx.symbol(name));
+                let [vx, vy] = [vx, vy].map(|s| wiring.hidden(s));
+                let [a0, b0, c0] = [a.clone(), b.clone(), c.clone()].map(|s| wiring.hidden(s));
+                let written = wiring.hidden(match written {
+                    Some(id) => Source::sym_expr(id, Post::None),
+                    None => Source::constant(MISSING),
+                });
+                Wire::computed(
+                    OpSpec::Sym(SymKind::LineEquation { coeffs: true }),
+                    vec![
+                        at.coeffvar1,
+                        at.coeffvar2,
+                        at.coeff0,
+                        vx,
+                        vy,
+                        written,
+                        a0,
+                        b0,
+                        c0,
+                    ],
+                )
+            }
+        };
         let xi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar1]));
         let yi = wiring.hidden(Source::computed(OpSpec::Div, vec![at.coeff0, at.coeffvar2]));
+        // Shown only, as the current core's: each reads the equation along
+        // two paths, so a request could not land where it asks.
+        let [slope, x_intercept, y_intercept] = [
+            (OpSpec::NegSlope, q),
+            (OpSpec::Negate, xi),
+            (OpSpec::Negate, yi),
+        ]
+        .map(|(op, of)| {
+            let value = wiring.hidden(Source::computed(op, vec![of]));
+            Wire::computed(OpSpec::Shown, vec![value])
+        });
         wiring.set_public(
             Props {
                 hide: Wire::absent(),
@@ -375,9 +422,9 @@ pub(super) fn plan_as(
                 y1,
                 x2,
                 y2,
-                slope: Wire::computed(OpSpec::NegSlope, vec![q]),
-                xIntercept: Wire::computed(OpSpec::Negate, vec![xi]),
-                yIntercept: Wire::computed(OpSpec::Negate, vec![yi]),
+                slope,
+                xIntercept: x_intercept,
+                yIntercept: y_intercept,
                 coeffvar1: a.into(),
                 coeffvar2: b.into(),
                 coeff0: c.into(),

@@ -109,3 +109,46 @@ fn an_answer_in_a_copied_section_takes_what_the_section_writes() {
         "3 4",
     );
 }
+
+// An extend is the same answer, shown where it sits: what its source
+// doesn't write is that place's (INHERITANCE-1.5).
+#[test]
+fn an_extended_answer_shows_correctness_as_where_it_sits() {
+    let props = |n: &str| {
+        ["showCorrectness", "colorCorrectness", "submitLabel"]
+            .map(|p| format!("${n}.{p}"))
+            .join(" ")
+    };
+    let (a, b, c) = (props("a"), props("b"), props("c"));
+    shows(
+        &format!(
+            r#"{ANSWER}<section showCorrectness="false"><answer extend="$a" name="b"/></section>
+               <section colorCorrectness="false"><answer extend="$a" name="c"/></section>
+               <p name="shown">{a} | {b} | {c}</p>"#
+        ),
+        "true true Check Work | false false Submit Response | true false Check Work",
+    );
+    shows(
+        &format!(
+            r#"<section showCorrectness="false">{ANSWER}</section><answer extend="$a" name="b"/><p name="shown">{a} | {b}</p>"#
+        ),
+        "false false Submit Response | true true Check Work",
+    );
+    // What its source writes comes first, and a hand-graded answer shows
+    // none anywhere.
+    shows(
+        r#"<answer name="a" showCorrectness><mathInput/><award>1</award></answer><answer name="h" handGraded><mathInput/></answer>
+           <section showCorrectness="false"><answer extend="$a" name="b"/></section><answer extend="$h" name="k"/>
+           <p name="shown">$b.showCorrectness $k.showCorrectness</p>"#,
+        "true false",
+    );
+    // So for a section shown again.
+    shows(
+        &format!(
+            r#"<section showCorrectness="false"><section name="s">{ANSWER}</section></section><section extend="$s" name="u"/>
+               <section showCorrectness="false"><section extend="$s" name="v"/><section extend="$s" name="w" showCorrectness/></section>
+               <p name="shown">$s.a.showCorrectness $u.a.showCorrectness $v.a.showCorrectness $w.a.showCorrectness</p>"#
+        ),
+        "false true false true",
+    );
+}
