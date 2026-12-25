@@ -305,6 +305,73 @@ impl<'a> SourceReader<'a> {
             .map_or(&[], Vec::as_slice)
     }
 
+    /// The value answer `e` of template `t` records as its one response,
+    /// with no input of its own or read by its awards: its reference and
+    /// its `response`. A bare `$a` is that response (ANSWERS-1.2).
+    pub(in crate::compile) fn one_value_response(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(RefId, ElemId)> {
+        let &[one] = self.value_responses_of(t, e) else {
+            return None;
+        };
+        (self.answer_responses_of(t, e).is_empty() && !self.has_other_responses(t, e))
+            .then_some(one)
+    }
+
+    /// The input elsewhere that answer `e` of template `t` records as its
+    /// one response, with its `response`: what it responds with.
+    pub(in crate::compile) fn one_outside_input(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<(crate::components::ResponseKind, ElemId)> {
+        let &[((hops, x), r)] = self.answer_responses_of(t, e) else {
+            return None;
+        };
+        if !self.value_responses_of(t, e).is_empty() || self.has_other_responses(t, e) {
+            return None;
+        }
+        let at = self.template_up(t, hops);
+        let kind = self.outlined(at).elems[x.index()]
+            .component_type
+            .response()?;
+        Some((kind, r))
+    }
+
+    /// Whether answer `e` has an input of its own, or a response per
+    /// iteration of a `<repeat>`.
+    fn has_other_responses(&self, t: TemplateId, e: ElemId) -> bool {
+        self.iteration_responses_of(t, e).next().is_some()
+            || !self.considered_repeats_of(t, e).is_empty()
+            || self.elem_children(t, e).into_iter().any(|k| {
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.response().is_some() || ty.plays(Role::ImplicitChoiceInput)
+            })
+    }
+
+    /// The type of the one response of answer `e` of template `t`, where
+    /// no input of its own decides it: that of the value it records, or
+    /// what the input elsewhere it reads responds with.
+    pub(in crate::compile) fn one_response_type(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        use crate::components::ResponseKind;
+        if let Some((_, r)) = self.one_value_response(t, e) {
+            return super::types::recorded_type(self.value_response_kind(ar, t, r)?);
+        }
+        match self.one_outside_input(t, e)?.0 {
+            ResponseKind::Math(_) => Some(Role::MathValue.ty()),
+            ResponseKind::Boolean(_) => Some(Role::BooleanValue.ty()),
+            ResponseKind::Text(_) => Some(Role::TextValue.ty()),
+            _ => None,
+        }
+    }
+
     /// The references to the entries response `r` of template `t` records,
     /// for a list of texts marked isResponse (#3668).
     pub(in crate::compile) fn entry_response(

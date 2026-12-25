@@ -1070,7 +1070,8 @@ impl SourceReader<'_> {
     /// reads it (#3680): at a `<conditionalContent>` each of whose cases
     /// holds one element, all of one type, the element its chosen case
     /// holds, through its interface (ADR 0076 §5), so the response is of
-    /// that type; else `p` itself.
+    /// that type; else `p` itself. With no else, its value, missing while
+    /// no case is shown: read by its default prop, never the case whole.
     pub(in crate::compile) fn through_cases_of_ones(
         &self,
         ar: &mut Arenas,
@@ -1085,11 +1086,20 @@ impl SourceReader<'_> {
             return p;
         };
         let rt = self.template_up(t, plan.hops);
-        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+        let Some((cid, no_else)) = self.cases_of_ones(rt, x) else {
             return p;
         };
         let mut plan = plan.clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
+        if no_else {
+            let b = self.choice(cid).branches[0];
+            let one = self.one_elem(b);
+            let ty = one.map(|one| self.outlined(b).elems[one.index()].component_type);
+            let Some((ty, sel)) = ty.and_then(|ty| Some((ty, ty.default_sel()?))) else {
+                return p;
+            };
+            plan.prop = Some(RefProp::of(ty, sel));
+        }
         ar.push_ref(plan)
     }
 
