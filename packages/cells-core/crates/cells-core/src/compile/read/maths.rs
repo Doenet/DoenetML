@@ -2017,7 +2017,7 @@ impl SourceReader<'_> {
                 return None;
             };
             let (hops, e) = self
-                .lookup_in_doc(rt, el.name_scope, *name, 0)
+                .lookup_in_doc(rt, el.name_scope, *name, 0, *m)
                 .ok()
                 .flatten()?;
             Some((self.template_up(rt, hops), e))

@@ -49,6 +49,7 @@ pub use error_boxes::{BoxPlace, ErrorBox, RebuildBox};
 pub use list_items::LeadChild;
 pub use load::{LoadOptions, LoadTimings};
 pub(crate) use table::ChildEntry;
+pub(crate) use table::ChosenSettings;
 pub use table::{Child, ComponentTable};
 
 pub use crate::index::{CellIdx, CompIdx};
@@ -92,6 +93,9 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// What submitted since a host last asked
+    /// ([`Self::take_submitters`]), in turn.
+    submitters: std::cell::RefCell<Vec<act::Key>>,
     /// How long each component has been on the reader's screen
     /// (CORE-REQUESTS row 136), which no cell follows.
     visibility: visibility::Visibility,
@@ -432,6 +436,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,
         }

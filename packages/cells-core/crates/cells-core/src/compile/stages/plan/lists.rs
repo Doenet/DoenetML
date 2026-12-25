@@ -1298,18 +1298,20 @@ impl<'a> Planning<'a> {
         // A slider's `items`, one per number written in it (slider.items).
         if let Some(rp) = plan.prop
             && rp.of == ty
-            && let Some(tag) = ty.items_by_children()
+            && let Some(is_item) = ty.item_child()
             && plan.entries.is_empty()
             && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
         {
             // An extend has its referent's, along the chain of them.
             let (mut rt, mut x) = (rt, x);
             for _ in 0..64 {
-                let numbers = self
-                    .rd
-                    .elem_children(rt, x)
-                    .iter()
-                    .filter(|&&k| self.rd.own_row(rt, k).component_type.tag() == tag)
+                let numbers = (self.rd.own_row(rt, x).children.iter())
+                    .filter(|c| match c {
+                        Child::Elem(k) => is_item(self.rd.own_row(rt, *k).component_type),
+                        // A reference, one of its values each (#4271).
+                        Child::Macro(_) => true,
+                        Child::Text(_) => false,
+                    })
                     .count();
                 let next = self
                     .rd

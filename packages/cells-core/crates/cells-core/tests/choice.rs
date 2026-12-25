@@ -2990,6 +2990,25 @@ fn a_property_past_the_end_of_one_case_is_blank_there() {
     assert_eq!(text(&doc, "p"), "3|＿");
 }
 
+/// The condition of a conditional shown again names what it names where the
+/// conditional is written (REFERENCES-1.9), and follows it.
+#[test]
+fn an_extend_of_a_conditional_shows_its_case() {
+    let mut doc = load(
+        r#"<section name="s"><mathInput name="x" prefill="5"><label>x</label></mathInput><conditionalContent name="c"><case condition="$x=5">y</case><else>n</else></conditionalContent></section>
+        <number name="x">6</number>
+        <p name="p">$s.c<conditionalContent extend="$s.c"/></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty());
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(shown(&doc), "yy");
+    type_into(&mut doc, "s.x", "6");
+    assert_eq!(shown(&doc), "nn");
+    type_into(&mut doc, "s.x", "5");
+    assert_eq!(shown(&doc), "yy");
+}
+
 /// A list made from a name the cases declare holds the components of the
 /// case shown: its count, its items and what each index reads follow (#3840).
 #[test]
@@ -3091,4 +3110,22 @@ fn a_value_copied_from_a_conditional_with_no_else_holds_its_case() {
         .unwrap();
         assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"));
     }
+}
+
+/// A name every case gives a list of components without a value, given to a
+/// function, is a blank with a warning at the reference, as such a list
+/// itself is (LISTS-1.7, #4581).
+#[test]
+fn a_list_of_components_named_in_cases_is_no_argument_of_a_function() {
+    let mut doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function></setup><booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent name="cc"><case condition="$b"><list name="z"><circle/><circle/></list></case><else><list name="z"><circle/></list></else></conditionalContent>
+<p name="p">$$f($cc.z)|<evaluate function="$f" input="$cc.z"/>|$$f($cc.z, 3)</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"; 3]);
+    assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
 }

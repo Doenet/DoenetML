@@ -87,6 +87,10 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// Each extend or copy of a choice or a repeat (`<conditionalContent
+    /// extend="$s2.c"/>`) that waits for the container copies it reads
+    /// through.
+    awaiting_extends: Vec<(TemplateId, ElemId)>,
     /// The bare `$ref` children that may name a container, and read
     /// through a container copy whose clones were not made yet.
     awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
@@ -96,6 +100,9 @@ struct Outlining<'a> {
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
+    /// Each clone outlined again from what was itself outlined again, with
+    /// its original ([`Self::outlined_again`]).
+    clones_outlined: Vec<(TemplateId, ElemId, (TemplateId, ElemId))>,
     /// The bodies of the repeats whose `for` names nothing: no iteration
     /// is made, so an extend of the item extends nothing, unchecked
     /// (DIAGNOSTICS-2.4).
@@ -274,9 +281,11 @@ impl<'a> Outlining<'a> {
             choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            awaiting_extends: Vec::new(),
             awaiting_container_refs: Vec::new(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
+            clones_outlined: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -367,6 +376,7 @@ impl<'a> Outlining<'a> {
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
+        let templates = self.settled.templates.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -377,7 +387,7 @@ impl<'a> Outlining<'a> {
         // source's did.
         self.settle_lists();
         // A bare `$g.s` read through a container copy, now made.
-        self.rebuild_awaiting_choice_refs();
+        self.rebuild_awaiting_choice_refs(templates);
         self.make_awaiting_container_refs();
         // The options a container copy was just made of (`<group
         // extend="$s"/>`), as those written.
@@ -447,6 +457,7 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        self.settle_clones_outlined();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.count_gathered();
@@ -1043,13 +1054,18 @@ impl<'a> Outlining<'a> {
         let component_type =
             component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
         // A `<slider type="text">` takes the texts in it as its values, and
-        // one holding `<number>`s the numbers (slider.items).
+        // one holding values, as `<number>`s, them (slider.items).
         let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));
-        let component_type = component_type.with_items(written_type.as_deref(), |tag| {
-            d.children(el)
-                .iter()
-                .any(|&k| d.kind(k) == crate::dast::NodeKind::Element && d.str(k) == tag)
-        });
+        let component_type = component_type.with_items(
+            written_type.as_deref(),
+            d.children(el).iter().any(|&k| match d.kind(k) {
+                crate::dast::NodeKind::Text | crate::dast::NodeKind::Other => false,
+                crate::dast::NodeKind::Element => {
+                    !matches!(d.str(k), "label" | "shortDescription" | "markers")
+                }
+                crate::dast::NodeKind::Macro => true,
+            }),
+        );
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
             return Err(Error::UnsupportedFor {

@@ -169,6 +169,12 @@ pub(in crate::build) struct Builder<'c> {
     /// gives: the list, what is added to the index, and the cell's slot
     /// (`ComponentTable::entry_by_cell`).
     pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
+    /// Each component showing whichever of several an index names: what is
+    /// added to the index, its slots (with `true`, subtracted), and what it
+    /// names (`ComponentTable::settings_by_cell`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -355,6 +361,12 @@ pub(in crate::build) struct Expanded<'c> {
     /// gives: the list, what is added to the index, and the cell's slot
     /// (`ComponentTable::entry_by_cell`).
     pub(in crate::build) entry_slots: Vec<(CompIdx, CompIdx, i64, SlotId)>,
+    /// Each component showing whichever of several an index names: what is
+    /// added to the index, its slots (with `true`, subtracted), and what it
+    /// names (`ComponentTable::settings_by_cell`).
+    #[allow(clippy::type_complexity)]
+    pub(in crate::build) settings_slots:
+        Vec<(CompIdx, i64, Vec<(SlotId, bool)>, Vec<Option<CompIdx>>)>,
     /// The slots of given numbers written as exact ones, `1/2`, each with
     /// the text its math is read from (ADR 0141).
     pub(in crate::build) exact_texts: Vec<(SlotId, StrId)>,
@@ -523,6 +535,7 @@ impl<'c> Builder<'c> {
             sym_templates,
             typed_slots,
             entry_slots,
+            settings_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -563,6 +576,7 @@ impl<'c> Builder<'c> {
             sym_templates,
             typed_slots,
             entry_slots,
+            settings_slots,
             exact_texts,
             decimal_slots,
             components,
@@ -816,6 +830,7 @@ impl<'c> Builder<'c> {
             sym_templates: Vec::new(),
             typed_slots: Vec::new(),
             entry_slots: Vec::new(),
+            settings_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
             components: ComponentTable {
@@ -842,6 +857,7 @@ impl<'c> Builder<'c> {
                 entry_of: Default::default(),
                 row_of_entry: Default::default(),
                 entry_by_cell: Default::default(),
+                settings_by_cell: Default::default(),
                 shown_as_value: Default::default(),
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
@@ -1896,6 +1912,65 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Note that component `c`, showing whichever of `items` the index of
+    /// reference `p` names, or its `prop`, shows by that one's display
+    /// settings (`ComponentTable::settings_by_cell`); a count by none.
+    fn note_chosen_settings(
+        &mut self,
+        c: CompIdx,
+        p: RefId,
+        items: &[Resolved],
+        prop: Option<RefProp>,
+        scope: ScopeId,
+    ) {
+        if prop.is_some_and(|rp| rp.of.prop_is_integer(&rp.name())) {
+            return;
+        }
+        let of: Vec<Option<CompIdx>> = items
+            .iter()
+            .map(|item| match item {
+                Resolved::Comp(c) => Some(*c),
+                Resolved::Iter(c, scope) => match self.iteration_components(*c, *scope)[..] {
+                    [one] => Some(one),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect();
+        let Some((base, cells)) = self.index_cells(p, scope) else {
+            return;
+        };
+        self.settings_slots.push((c, base, cells, of));
+    }
+
+    /// The one index of reference `p`'s path that cells give (`$r[$i+1]`):
+    /// what is added to them, and the slot of each (with `true`,
+    /// subtracted). None where there are several such indices.
+    fn index_cells(&mut self, p: RefId, scope: ScopeId) -> Option<(i64, Vec<(SlotId, bool)>)> {
+        use crate::compile::ir::Step;
+        let mut dynamic = self.compiled.plans.refs[p.index()]
+            .steps
+            .iter()
+            .filter_map(|step| match step {
+                Step::Iter(index) | Step::Item(_, index) => Some(index),
+                _ => None,
+            })
+            .filter(|index| index.is_dynamic());
+        let index = dynamic.next()?.clone();
+        if dynamic.next().is_some() {
+            return None;
+        }
+        let (mut base, mut cells) = (0, Vec::new());
+        for term in &index.terms {
+            match term {
+                IndexTerm::Const(k) => base += k,
+                IndexTerm::Cell(q, neg) => cells.push((self.resolve_one(*q, scope).ok()?, *neg)),
+                IndexTerm::Iter(_) => return None,
+            }
+        }
+        Some((base, cells))
+    }
+
     /// The place (0-based) of the entry reference `plan`, ending on a
     /// list's port `sel`, names by a literal index alone.
     pub(in crate::build) fn entry_named(&self, sel: PropSel, plan: RefId) -> Option<u32> {
@@ -1930,6 +2005,9 @@ impl<'c> Builder<'c> {
             .last()
             .is_some_and(|x| x.width == 2)
             && self.compiled.plans.refs[plan.index()].then.is_none();
+        if let Resolved::Chosen { items, .. } = &target {
+            self.note_chosen_settings(idx, plan, items, prop, scope);
+        }
         // What an index from a value names whole (`$r[$i]`), or a list of it
         // (`$r[$i].numbers`): a stand-in for whichever item it is.
         let target = match target {
@@ -3062,6 +3140,10 @@ impl<'c> Builder<'c> {
                 },
                 to => (p, to, prop),
             });
+        // Whichever of the items an index names (`$r[$i]`).
+        if let Some((p, Resolved::Chosen { items, .. }, prop)) = &from {
+            self.note_chosen_settings(comp, *p, items, *prop, inst.scope);
+        }
         if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the
             // list has made them.

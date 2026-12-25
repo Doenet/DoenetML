@@ -1068,14 +1068,12 @@ pub enum SymKind {
         /// What to do to the result.
         post: Post,
     },
-    /// Inputs (text, match, replacement), string ids: the text with every
-    /// match replaced ([`crate::program::text_ops::replace`]): a
-    /// `<substitute type="text">`. The text itself when match or
-    /// replacement is missing. Makes its string.
-    SubstituteText {
-        /// How it finds a match.
-        opts: crate::program::text_ops::ReplaceOpts,
-    },
+    /// Inputs (text, match, replacement, match case, whole word, preserve
+    /// case), string ids and flags: the text with every match replaced
+    /// ([`crate::program::text_ops::replace`]): a `<substitute
+    /// type="text">`. The text itself when match or replacement is
+    /// missing; a flag that is no value is off. Makes its string.
+    SubstituteText,
     /// Input 0 a math: a set's distinct entries as a list, in order, as
     /// a `<convertSetToList>`; anything else as it is.
     SetToList,
@@ -1961,7 +1959,7 @@ impl SymKind {
                 | SymKind::EmptyText
                 | SymKind::EmptyIfMissing { text: true }
                 // math-operators group
-                | SymKind::SubstituteText { .. }
+                | SymKind::SubstituteText
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
@@ -2052,7 +2050,7 @@ impl SymKind {
                 | SymKind::EmptyText
                 | SymKind::Chem { .. }
                 // math-operators group
-                | SymKind::SubstituteText { .. }
+                | SymKind::SubstituteText
                 | SymKind::SplitCount { .. }
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
@@ -2444,7 +2442,8 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Chem { f }) => f.arity(),
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations) => 5,
-            OpSpec::Sym(SymKind::Substitute { .. } | SymKind::SubstituteText { .. }) => 3,
+            OpSpec::Sym(SymKind::Substitute { .. }) => 3,
+            OpSpec::Sym(SymKind::SubstituteText) => 6,
             OpSpec::Sym(
                 SymKind::SetToList
                 | SymKind::ListAmong { .. }
@@ -2883,9 +2882,7 @@ mod arity {
             // math-operators group
             OpSpec::Sym(SymKind::SolveEquations),
             OpSpec::Sym(SymKind::Substitute { post: Post::None }),
-            OpSpec::Sym(SymKind::SubstituteText {
-                opts: crate::program::text_ops::ReplaceOpts::default(),
-            }),
+            OpSpec::Sym(SymKind::SubstituteText),
             OpSpec::Sym(SymKind::SetToList),
             OpSpec::Sym(SymKind::ListAmong {
                 bracket: Bracketed::Entry,
@@ -3085,7 +3082,7 @@ mod arity {
                     // math-operators group
                     SymKind::SolveEquations => 77,
                     SymKind::Substitute { .. } => 78,
-                    SymKind::SubstituteText { .. } => 79,
+                    SymKind::SubstituteText => 79,
                     SymKind::SetToList => 80,
                     SymKind::Eigen => 81,
                     SymKind::MatchPattern { .. } => 82,

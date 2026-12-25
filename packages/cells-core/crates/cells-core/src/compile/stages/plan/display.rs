@@ -334,6 +334,12 @@ impl Planning<'_> {
                     // An extend's is its source's (INHERITANCE-1.8).
                     self.tables[t.index()].plans[e.index()].props[pi] = source;
                 } else if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.owner_setting(t, e, def.name)?
+                {
+                    // A value's is its owner's (PROPERTIES-1.1).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
@@ -727,6 +733,115 @@ impl Planning<'_> {
         self.setting_of(t, q, name, false, false)
     }
 
+    /// Setting `name` of the component whose settings fill in element
+    /// `e`'s ([`SettingsOf`]), or of the entry of a list it shows: what
+    /// that holds, or what a type that holds none (a point) writes. The
+    /// view finds it by itself; what reads the element's
+    /// `text` or setting in the tick reads this.
+    fn owner_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some((from, entry)) = self.tables[t.index()].plans[e.index()]
+            .settings()
+            .map(|s| (s.from, s.entry))
+        else {
+            return Ok(None);
+        };
+        let Some(at) = crate::document::DISPLAY_SETTINGS
+            .iter()
+            .position(|&n| n == name)
+        else {
+            return Ok(None);
+        };
+        // One nothing in the source writes is given only by a type with
+        // defaults of its own.
+        let said = self.settings_said[at];
+        if !said && !self.digits_said {
+            return Ok(None);
+        }
+        if let Some(p) = entry {
+            use super::lists::{Setting, ShownBy};
+            return match self.shown_by(t, p) {
+                Some(ShownBy::Settings(by)) => Ok(by[at].map(|by| match by {
+                    Setting::Written(v) => Source::constant(v),
+                    Setting::Of(q) => Source::reference(q),
+                })),
+                Some(ShownBy::Itself(item)) => {
+                    let item = self.ar.refs[item.index()].clone();
+                    let item = self.ar.push_ref(item);
+                    self.setting_of(t, item, name, true)
+                }
+                _ => Ok(None),
+            };
+        }
+        let mut owner = self.ar.refs[from.index()].clone();
+        if owner
+            .prop
+            .is_some_and(|rp| rp.of.prop_is_integer(&rp.name()))
+            || !owner.entries.is_empty()
+            || owner.then.is_some()
+            || owner.names_nothing()
+        {
+            return Ok(None);
+        }
+        owner.prop = None;
+        // The one component of a repeat's iteration (`$r[$i]`).
+        if matches!(owner.steps.last(), Some(Step::Iter(_))) {
+            let mut whole = owner.clone();
+            whole.steps.pop();
+            if !matches!(whole.steps.last(), Some(Step::Elem(_))) {
+                return Ok(None);
+            }
+            let whole = self.ar.push_ref(whole);
+            let Some((_, refs)) = self.first_repeat_objects(t, whole, 1) else {
+                return Ok(None);
+            };
+            let Some(Step::Elem(x)) = self.ar.refs[refs[0].index()].steps.last().cloned() else {
+                return Ok(None);
+            };
+            owner.steps.push(Step::Elem(x));
+        }
+        let owner = self.ar.push_ref(owner);
+        let Some(ty) = self.rd.ref_target_type(&self.ar, t, owner)? else {
+            return Ok(None);
+        };
+        if !said && !crate::components::has_own_display_defaults(ty) {
+            return Ok(None);
+        }
+        if let Some(pi) = ty.prop_index(name) {
+            if ty.prop_defs()[pi].unnamed {
+                return Ok(None);
+            }
+            return self.setting_of(t, owner, name, true);
+        }
+        let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
+            return Ok(None);
+        };
+        let node = self.rd.referent_row(rt, x).node;
+        let written = (node != NodeId::NONE)
+            .then(|| self.rd.dast.attr_peek(node, name))
+            .flatten();
+        let Some(a) = written else {
+            return Ok(None);
+        };
+        Ok(match self.rd.attr_text(a) {
+            Some(text) => Some(literal_setting(name, &text))
+                .filter(|v| !v.is_nan())
+                .map(Source::constant),
+            // One a value gives, which its echo holds (#4419).
+            None => {
+                let q = self.rd.plan_with_prop(&mut self.ar, t, owner, name)?;
+                Some(Source::reference(q))
+            }
+        })
+    }
+
     /// A `hide` written as an expression (`hide="not $b"`), a condition
     /// (ATTRIBUTES-1.3, ADR 0113), of a type whose planner reads only a
     /// literal or a reference and left it off: a button, a sequence, a
@@ -834,6 +949,81 @@ impl Planning<'_> {
             }
         };
         self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// A `<group>` made from an iteration, or from a component in one
+    /// (`<group extend="$r[2]"/>`), shows nothing while the repeat is too
+    /// short to have it (REPEATS-1.3, #3811): hidden then, where it writes
+    /// no `hide` of its own.
+    pub(super) fn hide_while_withheld(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (node, ty) = (row.node, row.component_type);
+        if !ty.plays(crate::components::Role::Group)
+            || row.cloned
+            || row.copy.unlinked()
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.attr_peek(node, "hide").is_some()
+        {
+            return;
+        }
+        let made = self.rd.iteration_copied(t, e);
+        let (Some(p), Some(pi)) = (made.or(row.extend), ty.prop_index("hide")) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        let Some((i, k)) = plan
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, s)| match s {
+                Step::Iter(ix) => Some((i, ix.constant_value()?)),
+                _ => None,
+            })
+        else {
+            return;
+        };
+        let (hops, steps) = (plan.hops, plan.steps[..i].to_vec());
+        let q = self.ar.push_ref(RefPlan::made(
+            hops,
+            steps,
+            None,
+            RefDisplay::Spelled("(the repeat's count)".into()),
+        ));
+        let Ok((_, Some((st, x)))) = self.rd.ref_target(&self.ar, t, q) else {
+            return;
+        };
+        if self.rd.written_iterations(st, x).is_some_and(|n| k <= n) {
+            return;
+        }
+        let of = self.rd.referent_row(st, x).component_type;
+        let Some(count) = of.resolve_prop("numItems") else {
+            return;
+        };
+        self.ar.ref_mut(q).prop = Some(RefProp::of(of, count));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        // While it has the iteration, its `hide` is what it was: none given,
+        // or that of the group there it extends.
+        let own = match props.get(pi) {
+            Some(own) if is_absent(own) => own.clone(),
+            Some(own @ Source::Flow(Flow::Alias(_))) => own.clone(),
+            _ => return,
+        };
+        let mut hidden = |source| {
+            props.push(source);
+            Port::table(props.len() - 1)
+        };
+        let k = hidden(Source::constant(k as f64));
+        let count = hidden(Source::reference(q));
+        let held = hidden(Source::computed(OpSpec::Le, vec![k, count]));
+        let place = hidden(Source::computed_k(OpSpec::Add, held, 1.0));
+        let (withheld, own) = (hidden(Source::constant(1.0)), hidden(own));
+        props[pi] = Source::computed(
+            OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
+            vec![place, withheld, own],
+        );
     }
 
     /// The `hide` that what `q` names writes, through what it extends; None

@@ -33,9 +33,9 @@ pub(crate) use condition::constant_condition;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
-pub(crate) use ctx::Reached;
 pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
+pub(crate) use ctx::{Reached, Written};
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
@@ -94,6 +94,9 @@ struct Planning<'a> {
     /// input, a `<round>`). Where none does, no property's owner is
     /// looked for to show by.
     digits_said: bool,
+    /// Which display settings (`DISPLAY_SETTINGS`) an element of the source
+    /// writes.
+    settings_said: [bool; 6],
     /// Whether a reference names an `anchor`, which is then planned outside
     /// a graph too.
     anchor_named: bool,
@@ -230,9 +233,8 @@ impl<'a> Planning<'a> {
         let hide_named = rd.dast.mentions_part("hide");
         let hidden_named = rd.dast.mentions_part("hidden");
         let hide_written = rd.dast.writes_attr("hide");
-        let digits_said = crate::document::DISPLAY_SETTINGS
-            .iter()
-            .any(|name| rd.dast.writes_attr(name))
+        let settings_said = crate::document::DISPLAY_SETTINGS.map(|name| rd.dast.writes_attr(name));
+        let digits_said = settings_said.contains(&true)
             || rd.settled_types().any(|ty| {
                 crate::components::has_own_display_defaults(ty)
                     || ty.def().flags.shows_rounded_digits
@@ -246,6 +248,7 @@ impl<'a> Planning<'a> {
             hidden_named,
             hide_written,
             digits_said,
+            settings_said,
             anchor_named,
             rd: Rows::new(rd),
             parsed,
@@ -330,32 +333,8 @@ impl<'a> Planning<'a> {
             if dead {
                 continue;
             }
-            // A copy's `$ref` child, and one cloned from another
-            // template, is planned where its original sits, naming the
-            // clones of what it names in the copied part (ADR 0056) and
-            // reading the rest through the copy's path.
-            let origin = self
-                .clones
-                .ref_child_origin(t, id)
-                .map(|((ft, from), maps)| {
-                    let owner = self.rd.ref_children(ft)[from.index()].owner;
-                    let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
-                    (ft, owner, remap::Remap::new(*self.rd, maps, false))
-                });
-            let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
-            let scope = match owner {
-                Some(e) => self.rd.child_scope(pt, e),
-                None => ROOT_SCOPE,
-            };
-            let planned = self
-                .rd
-                .plan_ref(&mut self.ar, pt, scope, m)
-                .map(|p| self.rd.read_chosen_value(&mut self.ar, pt, p));
-            let written_here = origin.is_none();
-            let planned = match origin {
-                Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
-                None => planned,
-            };
+            let written_here = self.clones.ref_child_origin(t, id).is_none();
+            let planned = self.plan_ref_child(t, id);
             // A literal index past an end the DoenetML fixes names nothing
             // in any state: an error where it is written (DIAGNOSTICS-2.7),
             // as among a list's children.
@@ -403,6 +382,33 @@ impl<'a> Planning<'a> {
             };
             self.tables[t.index()].ref_child_plans[id.index()] = plan;
         }
+    }
+
+    /// `$ref` child `id` of template `t`, planned. A copy's, and one cloned
+    /// from another template, is planned where its original sits, naming the
+    /// clones of what it names in the copied part (ADR 0056) and reading the
+    /// rest through the copy's path.
+    fn plan_ref_child(&mut self, t: TemplateId, id: RefChildId) -> Result<RefId> {
+        let RefChild { node, owner, .. } = self.rd.ref_children(t)[id.index()];
+        let origin = self
+            .clones
+            .ref_child_origin(t, id)
+            .map(|((ft, from), maps)| {
+                let owner = self.rd.ref_children(ft)[from.index()].owner;
+                let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+                (ft, owner, remap::Remap::new(*self.rd, maps, false))
+            });
+        let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
+        let scope = match owner {
+            Some(e) => self.rd.child_scope(pt, e),
+            None => ROOT_SCOPE,
+        };
+        let p = self.rd.plan_ref(&mut self.ar, pt, scope, node)?;
+        let p = self.rd.read_chosen_value(&mut self.ar, pt, p);
+        Ok(match origin {
+            Some((.., mut remap)) => remap.reference(&mut self.ar, p),
+            None => p,
+        })
     }
 
     /// An extend of a repeat is the repeat rebuilt from its DoenetML
@@ -1148,6 +1154,7 @@ impl<'a> Planning<'a> {
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
+        self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);

@@ -907,12 +907,32 @@ impl ComponentType {
     }
 
     /// The prop an author's `name` reads, in any spelling the type takes;
-    /// none for a name that is the core's alone ([`ListProp::unnamed`]).
+    /// none for a name that is the core's alone ([`ListProp::unnamed`]), nor
+    /// for a list's own entries.
     pub fn named_prop(self, name: &str) -> Option<PropSel> {
         if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
             return None;
         }
-        self.resolve_prop(self.canonical_prop(name))
+        let name = self.canonical_prop(name);
+        self.resolve_prop(name)
+            .filter(|&sel| !self.is_its_own_entries(name, sel))
+    }
+
+    /// Whether `sel`, read by `name`, is the entries of a list, or one of
+    /// them: the list itself, which `$l` and `$l[2]` read, no property it
+    /// has (LISTS-2.3). A line's `points` are a property of the line, and a
+    /// chart's `values` one of the chart ([`ListProp::named`]).
+    fn is_its_own_entries(self, name: &str, sel: PropSel) -> bool {
+        matches!(
+            sel,
+            PropSel::At(PropAt::List | PropAt::Item(_) | PropAt::Coord(..))
+        ) && self.list().is_some_and(|l| {
+            !l.named.contains(&name)
+                && self
+                    .def()
+                    .default_prop
+                    .is_some_and(|own| l.names.contains(&own))
+        })
     }
 
     /// A prop name with the current core's spellings mapped to ours.
@@ -1837,6 +1857,10 @@ impl ComponentType {
             || self.finds_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
+            // The entries of a list response, which its submit reads.
+            || (self.def().submit.and_then(|s| s.lists))
+                .and_then(|(live, _)| self.shape().sequence_position(live))
+                .is_some_and(|i| self.sequence_slots(n_props, i).any(|at| at == pi))
             || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
     }
 
@@ -1992,6 +2016,12 @@ impl ComponentType {
     /// Containers whose children are rendered; `extend` copies them deeply.
     pub fn container(self) -> bool {
         self.def().flags.container
+    }
+
+    /// Drawn as a block (a `<p>`, an `<me>`), which turns off the commas of
+    /// a list that holds it (LISTS-1.1), as the view draws it.
+    pub fn is_block(self) -> bool {
+        crate::view::kinds::is(self, crate::view::kinds::BLOCK)
     }
 
     /// A container never drawn (a `<setup>`), or the response an answer
@@ -3359,7 +3389,12 @@ mod tests {
         // `read_text_as_written`: a text among maths is read by their
         // `splitSymbols` and `functionSymbols` (#4049).
         // `panel_count`: a side by side's panels, text's among them (#4359).
-        const PLAN_CTX_METHODS: usize = 268;
+        // `content_written`: a slider's values may be references and maths
+        // (#4271).
+        // `among_live_choices`: a choice whose place others move (#4447).
+        // `choice_input_record`: a choice in a copy of an input reads the
+        // settings that input takes from its source (#4426).
+        const PLAN_CTX_METHODS: usize = 271;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

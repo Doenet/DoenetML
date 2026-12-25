@@ -82,6 +82,28 @@ spec! {
         }
     }
 
+    case "its settings follow what a reference names" {
+        doenet r#"<booleanInput name="b"/><booleanInput name="w"/>
+                  <substitute name="s" type="text" match="z" replacement="q" preserveCase="$b">Zoe z</substitute>
+                  <substitute name="mc" type="text" match="z" replacement="q" matchCase="$b">Zoe z</substitute>
+                  <substitute name="ww" type="text" match="z" replacement="q" matchWholeWord="$w">z zz</substitute>
+                  <text name="read">$s.preserveCase $mc.matchCase $ww.matchWholeWord</text>
+                  <substitute name="m" match="x" replacement="q" preserveCase="$b">x+1</substitute>"#;
+        expect {
+            "s.value" = "qoe q", "mc.value" = "qoe q", "ww.value" = "q qq",
+            "read.value" = "false false false", "m.expr" = "q + 1"
+        }
+        request { "b.value" = 1 }
+        expect {
+            "s.value" = "Qoe q", "mc.value" = "Zoe q", "ww.value" = "q qq",
+            "read.value" = "true true false"
+        }
+        request { "w.value" = 1 }
+        expect { "ww.value" = "q zz", "s.value" = "Qoe q" }
+        request { "b.value" = 0 }
+        expect { "s.value" = "qoe q", "mc.value" = "qoe q" }
+    }
+
     case "a text that follows a value" {
         doenet r#"<textInput name="ti" prefill="hello there"/>
                   <textInput name="m" prefill="e"/>

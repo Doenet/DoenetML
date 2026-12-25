@@ -1753,6 +1753,58 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Choice input `e` and those it is made from, itself first, while each
+    /// is a choice input: where its choices are written and its settings.
+    fn choice_input_chain(&self, t: TemplateId, e: ElemId) -> Vec<(TemplateId, ElemId)> {
+        let mut out = vec![(t, e)];
+        while let Some(&(t, e)) = out.last()
+            && let Some(p) = self.rd.referent_row(t, e).extend
+            && self.ar.refs[p.index()].prop.is_none()
+            && let Some((t, e)) = self.rd.static_target(&self.ar, t, p)
+            && crate::components::is_choice_input(self.rd.referent_row(t, e).component_type)
+            && !out.contains(&(t, e))
+        {
+            out.push((t, e));
+        }
+        out
+    }
+
+    /// The record of choice input `e` as [`Self::inherit`] makes it, for
+    /// what is written literally in it: a copy has its referent's settings
+    /// and choices beside its own (#4426).
+    pub(super) fn choice_input_record(&self, t: TemplateId, e: ElemId) -> Option<record::Record> {
+        let mut out: Option<record::Record> = None;
+        let mut unlinked = false;
+        for (t, e) in self.choice_input_chain(t, e) {
+            let record = self.parsed.record_ref(t, e);
+            out = match (out, record) {
+                (None, record) => record.cloned(),
+                (Some(own), None) => Some(own),
+                (Some(own), Some(theirs)) if unlinked => Some(own.adding_to(theirs)),
+                (Some(own), Some(theirs)) => Some(own.merged_over(theirs)),
+            };
+            unlinked = self.rd.referent_row(t, e).copy.unlinked();
+        }
+        out
+    }
+
+    /// The nodes whose children are choice input `e`'s choices, in order:
+    /// its own, after those of what it is a copy of (#4426).
+    pub(super) fn choice_input_nodes(&self, t: TemplateId, e: ElemId) -> Vec<NodeId> {
+        let mut out = Vec::new();
+        for (t, e) in self.choice_input_chain(t, e) {
+            let row = self.rd.referent_row(t, e);
+            if row.written() != NodeId::NONE {
+                out.push(row.written());
+            }
+            if row.extend.is_some() && !row.copy.unlinked() {
+                break;
+            }
+        }
+        out.reverse();
+        out
+    }
+
     /// What extend `p` of element `e` (its referent `first`) takes from
     /// the chain of referents it stands on: its `record` merged over each
     /// link's own record in turn, nearest first, so a link's attribute is
@@ -1820,6 +1872,8 @@ impl<'a> Planning<'a> {
             // (#4206).
             record = if module_given {
                 record.replacing_over(&theirs)
+            } else if copy.unlinked() && crate::components::is_choice_input(ty) {
+                record.adding_to(&theirs)
             } else {
                 record.merged_over(&theirs)
             };

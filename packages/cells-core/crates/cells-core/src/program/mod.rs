@@ -1602,7 +1602,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Lorem
         | SymKind::EmptyText
         | SymKind::Chem { .. }
-        | SymKind::SubstituteText { .. }
+        | SymKind::SubstituteText
         | SymKind::SplitCount { .. }
         | SymKind::SplitPiece
         | SymKind::GroupedText
@@ -1982,11 +1982,35 @@ fn run_text(
             let words = matches!(
                 kind,
                 SymKind::JoinWith {
-                    sep: texts::Sep::Words | texts::Sep::Commas | texts::Sep::Entries,
+                    sep: texts::Sep::Words
+                        | texts::Sep::Commas
+                        | texts::Sep::Entries
+                        | texts::Sep::Rows,
                     ..
                 }
             );
             let mut joined = String::new();
+            // The items of a repeat or a listing group, texts all, as the
+            // document writes them.
+            if let SymKind::JoinWith {
+                sep: by @ (texts::Sep::Items | texts::Sep::Run | texts::Sep::Listed),
+                ..
+            } = kind
+            {
+                let held = texts.as_deref();
+                let parts: Vec<&str> = (0..n as usize)
+                    .map(|i| held.and_then(|t| t.get(v(i))).unwrap_or(""))
+                    .collect();
+                match by {
+                    texts::Sep::Listed => texts::join_listed(&parts, &mut joined),
+                    _ => texts::join_items(parts.iter().copied(), sep, &mut joined),
+                }
+                out[0] = match texts.as_deref_mut() {
+                    Some(t) => t.intern(&joined),
+                    None => f64::NAN,
+                };
+                return;
+            }
             let kinds = engine.kinds(kinds, inputs.len());
             for i in 0..n as usize {
                 let x = v(i);
@@ -2598,7 +2622,12 @@ fn run_text(
             out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
         }
         // math-operators group
-        SymKind::SubstituteText { opts } => {
+        SymKind::SubstituteText => {
+            let opts = text_ops::ReplaceOpts {
+                match_case: v(3) == 1.0,
+                whole_word: v(4) == 1.0,
+                preserve_case: v(5) == 1.0,
+            };
             let missing = |k: usize| is_missing(v(k)) || v(k).is_nan();
             out[0] = if missing(0) || missing(1) || missing(2) {
                 v(0)
