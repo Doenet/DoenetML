@@ -2097,6 +2097,13 @@ pub struct ExprOf {
 }
 
 impl PropDef {
+    /// Whether it holds a setting the view draws by, so that one written
+    /// with a reference is drawn as this holds it: an echo (ADR 0124), or
+    /// a check-work button's label, which its planner reads.
+    pub(crate) fn is_setting(&self) -> bool {
+        self.echo.is_some() || self.name == "submitLabel"
+    }
+
     /// Whether it is computed from one of the props at `positions`.
     pub(crate) fn computed_from(&self, positions: &[usize]) -> bool {
         matches!(self.from, PropFrom::Computed { args, .. } if args.iter().any(

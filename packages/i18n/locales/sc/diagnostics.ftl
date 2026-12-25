@@ -477,6 +477,10 @@ reference-no-referent = No s'est agatadu perunu referente pro su riferimentu: `{
 
 reference-multiple-referents = Si sunt agatados prus referentes pro su riferimentu: `{ $reference }`
 
+reference-names-nothing = No s'est agatadu perunu referente pro su riferimentu: `{ $reference }`
+
+reference-names-several = Si sunt agatados prus referentes pro su riferimentu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formadu non vàlidu pro s'atributu { $attribute } de `<{ $componentType }>`.

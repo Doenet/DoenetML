@@ -473,6 +473,10 @@ reference-no-referent = Ata kima me monana ve sambu na kisonga: `{ $reference }`
 
 reference-multiple-referents = Bima mingi me monana sambu na kisonga: `{ $reference }`
 
+reference-names-nothing = Ata kima me monana ve sambu na kisonga: `{ $reference }`
+
+reference-names-several = Bima mingi me monana sambu na kisonga: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mutindu ya mbi ya kidimbu { $attribute } ya `<{ $componentType }>`.

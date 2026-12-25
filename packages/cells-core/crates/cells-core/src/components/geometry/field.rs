@@ -100,7 +100,27 @@ component! {
 
 /// The diagnostic code of a field given a function with the wrong number
 /// of outputs.
-const WRONG_OUTPUTS: &str = "cells-field-outputs";
+const WRONG_OUTPUTS: &str = "doenet-w0122";
+
+/// The values of [`WRONG_OUTPUTS`]' entry for a function of `found` outputs:
+/// the other field where that function suits it.
+fn wrong_outputs_args(
+    field: Field,
+    ty: ComponentType,
+    found: usize,
+) -> [(&'static str, String); 4] {
+    let alternative = if found == 3 - field.outputs {
+        field.other
+    } else {
+        "none"
+    };
+    [
+        ("component", ty.tag().to_string()),
+        ("expected", field.outputs.to_string()),
+        ("found", found.to_string()),
+        ("alternative", alternative.to_string()),
+    ]
+}
 
 /// The props of a field's function: whether it has one, its expression,
 /// its variables, its inputs and outputs, its first input's domain, and
@@ -303,7 +323,7 @@ fn plan_function(
             } else {
                 format!("{m} outputs")
             };
-            ctx.warn(
+            ctx.warn_with(
                 WRONG_OUTPUTS,
                 &format!(
                     "`<{}>` needs a function with {needs}, but the one given has {has}. \
@@ -311,6 +331,7 @@ fn plan_function(
                     ty.tag(),
                     field.other
                 ),
+                &wrong_outputs_args(field, ty, m),
             );
         }
         return Ok(no_function());
@@ -367,7 +388,7 @@ fn plan_function(
 /// A vector field given a function of one output (an interpolated or a
 /// piecewise one): the warning a formula of one output gets.
 fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
-    ctx.warn(
+    ctx.warn_with(
         WRONG_OUTPUTS,
         &format!(
             "`<{}>` needs a function with two outputs, but the one given has 1 output. \
@@ -375,6 +396,7 @@ fn warn_one_output(ctx: &mut PlanCtx<'_, '_>, field: Field, ty: ComponentType) {
             ty.tag(),
             field.other
         ),
+        &wrong_outputs_args(field, ty, 1),
     );
 }
 

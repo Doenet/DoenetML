@@ -489,6 +489,10 @@ reference-no-referent = Ia reference-ni gimin maiba man·jaha: `{ $reference }`
 
 reference-multiple-referents = Ia reference-ni gimin bang·gipa jinis man·aha: `{ $reference }`
 
+reference-names-nothing = Ia reference-ni gimin maiba man·jaha: `{ $reference }`
+
+reference-names-several = Ia reference-ni gimin bang·gipa jinis man·aha: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-ni { $attribute } attribute-ni gimin ong·gijagipa format.

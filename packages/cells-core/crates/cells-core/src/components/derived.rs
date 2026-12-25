@@ -1876,6 +1876,88 @@ pub(crate) fn echo_of(op: u8) -> Option<Echo> {
     DERIVED[op as usize].echo
 }
 
+/// The echoes no view reads: what an input starts from, what a sampler
+/// draws from.
+const GIVEN_VALUES: &[&str] = &["prefill", "prefillLatex", "from", "to", "step", "type"];
+
+/// The settings of `ty` a prop of it holds (`PropDef::is_setting`, ADR
+/// 0124), by the prop's name, which the view draws by. An echo that is a
+/// value the type starts from or draws from ([`GIVEN_VALUES`]) is none,
+/// nor is how a value is read, which takes no reference (doenet-e0090).
+fn settings_of(ty: ComponentType) -> impl Iterator<Item = &'static str> {
+    (ty.prop_defs().iter())
+        .filter(|d| d.is_setting())
+        .map(|d| d.name)
+        .chain(echoes_of(ty).map(|(_, d)| d.name))
+        .filter(|name| {
+            !GIVEN_VALUES.contains(name)
+                && !crate::compile::ir::record::READING_SETTINGS.contains(name)
+        })
+}
+
+/// The settings ([`settings_of`]) of `dast` whose value the view reads
+/// from the prop that holds it, as what is written doesn't say it: each an
+/// element writes with a reference, by element, and, where the document
+/// writes to a prop (an `<updateValue>`, an input bound to one), each it
+/// names, under [`NodeId::NONE`](crate::dast::NodeId::NONE), as a write may
+/// change it on any element.
+pub(crate) fn given_settings(dast: &crate::dast::Dast) -> Vec<(crate::dast::NodeId, &'static str)> {
+    use crate::dast::{NodeId, NodeKind, same_attr};
+    let is_macro = |c: &NodeId| dast.kind(*c) == NodeKind::Macro;
+    let mut given = Vec::new();
+    let mut writes = false;
+    let mut types: Vec<ComponentType> = Vec::new();
+    for n in NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element) {
+        let Some(ty) = ComponentType::from_tag(dast.str(n)) else {
+            continue;
+        };
+        if !types.contains(&ty) {
+            types.push(ty);
+        }
+        writes |= ty.is_input() && dast.children(n).iter().any(is_macro);
+        for a in (dast.attrs(n)).filter(|&a| dast.attr_children(a).iter().any(is_macro)) {
+            let written = dast.attr_name(a);
+            writes |= ["target", "bindValueTo"]
+                .iter()
+                .any(|w| same_attr(w, written));
+            let held = settings_of(ty).find(|name| same_attr(name, written));
+            given.extend(held.map(|name| (n, name)));
+        }
+    }
+    if writes {
+        let mut named: Vec<&'static str> = Vec::new();
+        for n in NodeId::below(dast.len()).filter(is_macro) {
+            for &part in dast.macro_path(n) {
+                let part = dast.strings.get(part);
+                let held =
+                    (types.iter()).find_map(|&ty| settings_of(ty).find(|&name| name == part));
+                named.extend(held.filter(|name| !named.contains(name)));
+            }
+        }
+        given.extend(named.into_iter().map(|name| (NodeId::NONE, name)));
+    }
+    given
+}
+
+/// Whether the renderer reads setting `name` of `ty` as written, with no
+/// prop holding what a reference in it names: its `presentation` less its
+/// echoes, a style's settings (ADR 0089, `crate::style`), and a layout's,
+/// which `literal_layout` refuses.
+pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
+    use crate::dast::same_attr;
+    let def = ty.def();
+    (def.presentation.iter()).any(|p| same_attr(p, name))
+        && !def.flags.style_definition
+        // A palette's, which has its own warning (#4203).
+        && !same_attr("palette", name)
+        // Every type's, planned as its `hidden` (ADR 0133).
+        && !same_attr("hide", name)
+        && !crate::style::is_override(name)
+        && !crate::components::containers::layout::lays_out(ty)
+        && !(ty.prop_defs().iter()).any(|d| d.is_setting() && same_attr(d.name, name))
+        && !echoes_of(ty).any(|(_, d)| same_attr(d.name, name))
+}
+
 /// The rows that are echoes of `ty`, with their places.
 /// Planned for every element, so looked up once per type.
 pub(crate) fn echoes_of(ty: ComponentType) -> impl Iterator<Item = (u8, &'static Derived)> {

@@ -100,7 +100,7 @@ impl<'a> Planning<'a> {
                 node,
                 "doenet-i0048",
                 message,
-                std::collections::BTreeMap::from([
+                Vec::from([
                     ("value", "0".to_string()),
                     ("attribute", "styleNumber".to_string()),
                     ("default", "1".to_string()),

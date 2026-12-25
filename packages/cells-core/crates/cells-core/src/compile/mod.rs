@@ -337,7 +337,7 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
-        d.args = crate::diagnostics::texts([
+        d.args = crate::diagnostics::texts(vec![
             ("value", "0".to_string()),
             ("attribute", "styleNumber".to_string()),
             ("default", "1".to_string()),
@@ -890,6 +890,7 @@ impl Compiler {
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
+            given_settings: crate::components::derived::given_settings(dast).into(),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1367,33 +1368,10 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
             }
         }
     }
-    // A position against an anchor, or whether a drag moves what is
-    // drawn there, written as a reference (`positionFromAnchor="$pos"`,
-    // `draggable="$d"`) is drawn as its echo holds it, which the view
-    // reads: written so, it is read. So are a legend's `boxed` and
-    // `displayClosedSwatches`.
-    let referenced = |name: &str| {
-        (0..dast.len())
-            .map(crate::dast::NodeId::from_index)
-            .any(|n| {
-                dast.kind(n) == crate::dast::NodeKind::Element
-                    && dast.attr_peek(n, name).is_some_and(|a| {
-                        dast.attr_children(a)
-                            .iter()
-                            .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
-                    })
-            })
-    };
-    for setting in [
-        "positionFromAnchor",
-        "draggable",
-        "boxed",
-        "displayClosedSwatches",
-    ] {
-        if let Some(&name) = all.iter().find(|&&a| a == setting)
-            && !read.contains(&name)
-            && referenced(name)
-        {
+    // A setting written with a reference (`boxed="$b"`, `draggable="$d"`)
+    // is drawn as its echo holds it, which the view reads.
+    for (_, name) in crate::components::derived::given_settings(dast) {
+        if !read.contains(&name) {
             read.push(name);
         }
     }

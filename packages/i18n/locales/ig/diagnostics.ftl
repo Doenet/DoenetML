@@ -439,6 +439,10 @@ reference-no-referent = Achọtaghị ihe a na-ezo aka na ya maka ntụaka: `{ $
 
 reference-multiple-referents = Achọtara ọtụtụ ihe a na-ezo aka na ha maka ntụaka: `{ $reference }`
 
+reference-names-nothing = Achọtaghị ihe a na-ezo aka na ya maka ntụaka: `{ $reference }`
+
+reference-names-several = Achọtara ọtụtụ ihe a na-ezo aka na ha maka ntụaka: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ụdị ezighi ezi maka àgwà { $attribute } nke `<{ $componentType }>`.

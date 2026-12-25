@@ -480,6 +480,10 @@ reference-no-referent = A mrẹ orere ovwan-o kẹ ẹkẹ-rherhe: `{ $reference
 
 reference-multiple-referents = A mrẹ orere buebun kẹ ẹkẹ-rherhe: `{ $reference }`
 
+reference-names-nothing = A mrẹ orere ovwan-o kẹ ẹkẹ-rherhe: `{ $reference }`
+
+reference-names-several = A mrẹ orere buebun kẹ ẹkẹ-rherhe: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fọmatti ro fioma kẹ atiribiuti { $attribute } rẹ `<{ $componentType }>`.

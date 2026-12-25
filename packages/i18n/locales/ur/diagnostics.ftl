@@ -466,6 +466,10 @@ reference-no-referent = حوالے کے لیے کوئی مرجع نہیں ملا
 
 reference-multiple-referents = حوالے کے لیے ایک سے زیادہ مرجع ملے: `{ $reference }`
 
+reference-names-nothing = حوالے کے لیے کوئی مرجع نہیں ملا: `{ $reference }`
+
+reference-names-several = حوالے کے لیے ایک سے زیادہ مرجع ملے: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` کی { $attribute } صفت کی ساخت نامعتبر ہے۔

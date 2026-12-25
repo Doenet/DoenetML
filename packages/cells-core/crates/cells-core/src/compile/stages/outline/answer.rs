@@ -321,7 +321,7 @@ impl Outlining<'_> {
                     ),
                 );
                 warning.attribute = Some("forAnswer".to_string());
-                warning.args = crate::diagnostics::texts([("componentType", tag)]);
+                warning.args = crate::diagnostics::texts(vec![("componentType", tag)]);
                 self.ar.warnings.push(warning);
                 continue;
             }
