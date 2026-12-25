@@ -846,6 +846,7 @@ impl<'c> Builder<'c> {
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
                 scope_style_cells: Default::default(),
+                placed_styles: Vec::new(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),

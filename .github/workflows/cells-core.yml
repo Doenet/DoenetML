@@ -36,9 +36,19 @@ jobs:
     test:
         name: Cargo test (cells core)
         runs-on: ubuntu-latest
-        # A cold cache builds every test binary; a run takes well under this.
-        timeout-minutes: 30
+        # On a cold cache the native tests alone, builds included, took 26
+        # minutes (#4810, 2026-12-25); the wasm32 and docs steps follow them.
+        timeout-minutes: 45
 
+        # The tests' code lightly optimized: they compute far more than they
+        # compile, and debug assertions and overflow checks stay on. Without
+        # debug information, which fills the disk and the cache; a panic
+        # still says its file and line. Here rather than in Cargo.toml, as it
+        # doubles the build a local edit waits for.
+        env:
+            CARGO_PROFILE_TEST_OPT_LEVEL: 1
+            CARGO_PROFILE_TEST_DEBUG: 0
+            CARGO_PROFILE_TEST_STRIP: debuginfo
         steps:
             - uses: actions/checkout@v6
             - name: Use Node.js 24.x

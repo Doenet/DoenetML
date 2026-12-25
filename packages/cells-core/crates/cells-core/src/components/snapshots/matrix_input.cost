@@ -12,3 +12,11 @@ bound to a tuple, typing writes its entry and a resize is dropped: cells 28 · e
 bound, it remembers its largest grid: cells 38 · essential 10 · constant 15 · instrs 13 · components 7
 as an answer's input, its matrix is the response: cells 50 · essential 11 · constant 22 · instrs 16 · components 11
 its matrix is its value: cells 24 · essential 6 · constant 10 · instrs 8 · components 8
+an extend has its source's boxes and size: cells 25 · essential 6 · constant 10 · instrs 9 · components 9
+a copy has boxes and a size of its own: cells 36 · essential 12 · constant 10 · instrs 14 · components 9
+in a container extended or copied: cells 39 · essential 12 · constant 9 · instrs 18 · components 21
+an extend and a copy of one whose prefill is followed: cells 90 · essential 27 · constant 19 · instrs 44 · components 14
+a bound one in a container extended or copied: cells 64 · essential 13 · constant 23 · instrs 28 · components 20
+an extend with settings of its own: cells 29 · essential 6 · constant 11 · instrs 12 · components 10
+an extend with a size of its own is refused: cells 22 · essential 6 · constant 9 · instrs 7 · components 6
+a copyWithState is refused: cells 20 · essential 5 · constant 9 · instrs 6 · components 7

@@ -22,7 +22,7 @@ component! {
     /// With `bindValueTo` it is a bound matrix input ([`bound`]). An
     /// answer's input (its `expr`).
     tags: ["matrixInput"],
-    flags: [copyable, worked],
+    flags: [copyable, worked, derived_items],
     reads_as: Math,
     structure: Repeat { count: numRows },
     item: MatrixInputRow(row),
@@ -52,6 +52,9 @@ component! {
         // `focusChanged`, never saved (`Document::save_state`).
         focused: by_planner { written_by_action, boolean },
         showSizeControls: echo("true"),
+        // The least width of each box, in pixels
+        // (`super::min_component_width`).
+        minComponentWidth: by_planner { rendered, unnamed },
         format: echo_choice(&["text", "latex"]),
         splitSymbols: echo("true"),
         parseScientificNotation: echo("false"),
@@ -79,10 +82,11 @@ component! {
         // The value as a matrix, as the current core's `matrix`.
         matrix: value,
     }
-    presentation { showSizeControls, minComponentWidth }
+    presentation { showSizeControls }
     attributes {
         numRows: Value,
         numColumns: Value,
+        minComponentWidth: Value,
         prefill: Content,
         defaultEntry: Content,
         format: Text,
@@ -116,7 +120,7 @@ pub(crate) mod bound {
         /// and `defaultEntry` are read and ignored, as in the current
         /// core.
         tags: ["matrixInput"],
-        flags: [copyable, internal, worked],
+        flags: [copyable, internal, worked, derived_items],
         reads_as: Math,
         structure: Repeat { count: numRows },
         item: BoundMatrixInputRow(super::bound_row),
@@ -142,6 +146,8 @@ pub(crate) mod bound {
             // `focusChanged`, never saved (`Document::save_state`).
             focused: by_planner { written_by_action, boolean },
             showSizeControls: echo("true"),
+            // As the matrix input's (`super::min_component_width`).
+            minComponentWidth: by_planner { rendered, unnamed },
             format: echo_choice(&["text", "latex"]),
             splitSymbols: echo("true"),
             parseScientificNotation: echo("false"),
@@ -156,9 +162,10 @@ pub(crate) mod bound {
             // The value as a matrix, as the current core's `matrix`.
             matrix: value,
         }
-        presentation { showSizeControls, minComponentWidth }
+        presentation { showSizeControls }
         attributes {
             bindValueTo: Ref,
+            minComponentWidth: Value,
             numRows: Written,
             numColumns: Written,
             prefill: Written,
@@ -200,7 +207,10 @@ pub(crate) mod bound {
                 vec![at.bound, memory],
             )
         };
+        let min_width =
+            super::super::min_component_width(&mut wiring, attrs.minComponentWidth.clone());
         wiring.set_planned(Planned {
+            minComponentWidth: min_width,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
             focused: Wire::param(param::FOCUSED, 0.0),
             value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
@@ -370,7 +380,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let num_rows = size(rows, attr::numRows, prefill_size.0, false);
     let num_columns = size(columns, attr::numColumns, prefill_size.1, true);
+    let min_width = super::min_component_width(&mut wiring, attrs.minComponentWidth);
     wiring.set_planned(Planned {
+        minComponentWidth: min_width,
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.expr]),
@@ -432,11 +444,14 @@ fn row(ctx: &mut ItemCtx<'_>) -> row::Planned {
 
 /// A box of an unbound grid: an essential expression that starts as the
 /// prefill's entry at its row and column, else the default entry; of a
-/// prefill followed, that entry until one is entered.
+/// prefill followed, that entry until one is entered. An extend's box is
+/// its source's there, which typing writes.
 fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
     let at = row::Props::PORTS;
     let own = cell::Props::PORTS;
-    let expr = if ctx.maker_reads("prefill") {
+    let expr: Wire = if let Some(source) = ctx.source_item("expr") {
+        source.into()
+    } else if ctx.maker_reads("prefill") {
         let (line, default, col) = (
             ctx.owner(at.prefill),
             ctx.owner(at.defaultEntry),
@@ -444,13 +459,13 @@ fn cell(ctx: &mut ItemCtx<'_>) -> cell::Planned {
         );
         let entry = ctx.computed(OpSpec::Sym(SymKind::Entry), vec![line, col]);
         let entry = ctx.computed(OpSpec::NanTo, vec![entry, default]);
-        ctx.following(cell::param::ENTERED, entry)
+        ctx.following(cell::param::ENTERED, entry).into()
     } else {
-        ctx.seed_entry(at.prefill, at.defaultEntry)
+        ctx.seed_entry(at.prefill, at.defaultEntry).into()
     };
     cell::Planned {
         value: Wire::computed(OpSpec::Sym(SymKind::Evaluate), vec![own.expr]),
-        expr: expr.into(),
+        expr,
     }
 }
 
