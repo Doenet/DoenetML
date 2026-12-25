@@ -585,7 +585,8 @@ spec! {
         diagnostics["cells-no-entry"]
     }
 
-    // REFERENCES-2.2's math to point: a math holding another count gives no
+    // A math of two or three entries is a point of as many (#2989); of another
+    // count, or an `extend` of one of three, it gives no
     // coordinates, with an info; three read as an iterate's are its three.
     case "a point's coordinates from a math are its entries, which a drag writes" {
         doenet r#"<math name="m">(1,2)</math><math name="m3">(1,2,3)</math><math name="mx">x+1</math>
@@ -595,10 +596,10 @@ spec! {
                     <polygon name="pg" vertices="$m (3,4) (5,6)"/>
                     <point name="R" coords="$m3"/><point name="S" extend="$mx"/>
                   </graph>"#;
-        diagnostics["doenet-i0053", "doenet-i0053"]
+        diagnostics["doenet-i0053"]
         expect {
             "P.coords" = (1, 2), "Q.coords" = (1, 2), "E.coords" = (1, 2), "V.x" = 1,
-            "pg.x1" = 1, "pg.y1" = 2, "R.x" = crate::program::MISSING,
+            "pg.x1" = 1, "pg.y1" = 2, "R.x" = 1, "R.z" = 3,
             "S.y" = crate::program::MISSING,
         }
         request { "P.coords" = (5, 6) }
