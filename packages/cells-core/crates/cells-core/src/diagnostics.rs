@@ -121,11 +121,20 @@ const COUNTS: [&str; 16] = [
     "secondCount",
 ];
 
-/// `args`, each a text, but a count a number ([`COUNTS`]).
+/// The one value that is a list where [`texts`] takes it as a text: the
+/// numbers of the cases or options a message is about, a comma between.
+const ORDINALS: &str = "ordinals";
+
+/// `args`, each a text, but a count a number ([`COUNTS`]) and
+/// [`ORDINALS`] a list.
 pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
     args.into_iter()
         .map(|(k, v)| match v.parse() {
             Ok(n) if COUNTS.contains(&k) => (k, Arg::Count(n)),
+            _ if k == ORDINALS => (
+                k,
+                Arg::List(v.split_terminator(',').map(str::to_string).collect()),
+            ),
             _ => (k, Arg::Text(v)),
         })
         .collect()
@@ -799,7 +808,7 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            IndexIntoBranches { .. } => "doenet-e0095",
+            IndexIntoBranches { code, .. } => code,
             PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",

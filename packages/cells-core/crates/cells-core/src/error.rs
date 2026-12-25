@@ -986,6 +986,9 @@ pub enum Error {
     /// error at the reference, decided at load whatever is shown.
     #[error("`{written}` can't be used: {reason}")]
     IndexIntoBranches {
+        /// Its code: `doenet-e0095`, or `doenet-w0191` for a property or an
+        /// index after what several components may stand in.
+        code: &'static str,
         /// The reference, as written (`$cc[2]`).
         written: String,
         /// Which cases hold what, and what to do.

@@ -728,6 +728,18 @@ impl AggregateTree for Builder<'_> {
         self.components.component_type[c.index()]
     }
 
+    fn written_tag(&self, c: CompIdx) -> Option<&str> {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return None;
+        }
+        let inst = self.instances[i.index()];
+        let node = self.compiled.plans.templates[inst.template.index()]
+            .row(inst.elem)
+            .node;
+        (!node.is_none()).then(|| self.compiled.dast.str(node))
+    }
+
     fn all_components(&self) -> Vec<CompIdx> {
         CompIdx::below(self.components.len()).collect()
     }

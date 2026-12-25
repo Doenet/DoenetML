@@ -1224,7 +1224,14 @@ fn charge_tokens(toks: &[Token]) -> Option<usize> {
             .is_none_or(|t| t.closes() || *t == Token::Comma)
             .then_some(2),
         [Token::Op('^'), Token::LParen, rest @ ..] => {
-            let end = rest.iter().position(|t| *t == Token::RParen)?;
+            // Only as far as a charge could reach: a chain of `^(` would
+            // read the rest of the text from each.
+            let end = rest
+                .iter()
+                .position(|t| !sign(t) && !matches!(t, Token::Num(_)))?;
+            if rest[end] != Token::RParen {
+                return None;
+            }
             let charge = match &rest[..end] {
                 [Token::Num(_), s] => sign(s),
                 signs => !signs.is_empty() && signs.iter().all(sign),
