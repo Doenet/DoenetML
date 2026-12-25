@@ -1175,6 +1175,31 @@ fn a_shape_over_points_a_value_counts_has_a_vertex_for_each() {
     assert_eq!(common::text(&doc, "q"), "(1, 0), (7, 0), (0, 0), (0, 0)");
 }
 
+/// A shape over one math that is a list of points, a function's `extrema` or
+/// a list input, has a vertex for each it holds, of its dimension (#2989).
+#[test]
+fn a_shape_over_a_math_that_lists_points_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f" domain="(-8,8)">sin(x)</function><function name="h">x</function>
+        <mathInput name="n" list prefill="(1,2), (4,5)"><label>n</label></mathInput>
+        <graph decorative><polyline name="s" vertices="$f.maxima"/><polygon name="g" vertices="$f.extrema"/>
+        <polyline name="none" vertices="$h.maxima"/><polyline name="l" vertices="$n"/></graph>
+        <mathInput name="b" bindValueTo="$l.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.numVertices|$s.vertices[2]|$g.numVertices|$none.numVertices</p>
+        <p name="q">$l.numVertices|$l.vertices[1]|$l.vertices[2]|$n</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(common::text(&doc, "p"), "3|(1.57, 1)|6|0");
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(common::text(&doc, "q"), "2|(1, 2)|(9, 5)|(1, 2), (9, 5)");
+    common::type_into(&mut doc, "n", "(1,2,3), (4,5), (6,7)");
+    assert_eq!(
+        common::text(&doc, "q"),
+        "3|(1, 2, 3)|(4, 5)|(1, 2, 3), (4, 5), (6, 7)"
+    );
+}
+
 /// A list of maths written as pairs is a point from each where points are
 /// read; one that isn't, or whose count a value gives, is refused, never
 /// one point or a third coordinate dropped (#2989).
@@ -1198,7 +1223,7 @@ fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
         common::text(&doc, "p"),
         "(1, 2), (9, 4), (5, 5)|(1, 2), (9, 4), (5, 5)|(9, 4)|3|(1, 2), (9, 4)"
     );
-    for given in ["$t", "$n", "$f.maxima"] {
+    for given in ["$t", "$n (0,0)", "$f.maxima (0,0)"] {
         let doc = load(&format!(
             r#"<list name="t">(1,2) (3,4,5)</list><function name="f">sin(x)</function>
             <mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>

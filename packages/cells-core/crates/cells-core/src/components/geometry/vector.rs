@@ -255,6 +255,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         content = lone_cell(ctx, nodes);
         let coords = match content {
             Some(p) if let Some(three) = spatial(ctx, p)? => three,
+            Some(p) if ctx.names_live_math(p) => vec![Source::coord(p, 0), Source::coord(p, 1)],
             _ => ctx.coords(nodes)?,
         };
         (
@@ -399,6 +400,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    // Content that is one reference to a math whose tuple is known only as
+    // the document runs, while it is wholly blank: the vector is the blank,
+    // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).
+    let blank =
+        if has_displacement || has_xs || coordinate_given[..last_given.max(2)].iter().all(|&g| g) {
+            None
+        } else {
+            lone_blank(ctx, &mut wiring, attrs.children.as_deref(), last_given)?
+        };
     // A tail or a head that has as many coordinates as a value gives, such as
     // a vertex of a shape in space (#2989, ADR 0137).
     let ends = match (&displacement, &tail, &head) {
@@ -406,9 +416,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => whole,
     };
     let mut lives: [Option<[Source; 2]>; 3] = [None, None, None];
-    if !displaced && live.is_none() && gate_by.is_none() && !coordinate_given.contains(&true) {
+    if live.is_none() && gate_by.is_none() && blank.is_none() && !coordinate_given.contains(&true) {
+        let ends = [ends[0].or(content), ends[1], ends[2]];
         for (live, p) in lives.iter_mut().zip(ends) {
-            if let Some(p) = p.filter(|&p| ctx.own_prop_named(p).is_none()) {
+            // One that is its displacement alone follows a point it is (its
+            // `follow_dims`), but a math only here.
+            if let Some(p) = p.filter(|&p| {
+                ctx.own_prop_named(p).is_none() && (!displaced || ctx.names_live_math(p))
+            }) {
                 *live = ctx.live_point(p)?;
             }
         }
@@ -448,15 +463,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(t), Some(h)) if t != h => Some((Named::Attr("tail"), t, "head", h)),
         _ => None,
     };
-    // Content that is one reference to a math whose tuple is known only as
-    // the document runs, while it is wholly blank: the vector is the blank,
-    // unless `x`, `y` and `z` give every coordinate (VALUES-1.2, #3444).
-    let blank =
-        if has_displacement || has_xs || coordinate_given[..last_given.max(2)].iter().all(|&g| g) {
-            None
-        } else {
-            lone_blank(ctx, &mut wiring, attrs.children.as_deref(), last_given)?
-        };
     // Each piece's coordinate times 1 while the input's count is `n`,
     // else blank.
     let (tail, displacement, head) = match gate_by {
