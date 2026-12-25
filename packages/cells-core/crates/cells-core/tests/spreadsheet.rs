@@ -315,3 +315,50 @@ fn the_cells_read_as_points() {
     assert_eq!(shows("p"), "(1, 2) (3, 4) (1, 2) (3, 4) (3, 4)");
     assert_eq!(shows("q"), "＿");
 }
+
+/// A spreadsheet in a copy of what holds it has places of its own
+/// (COPIES-1.1): what was typed in it went to the original's. One in an
+/// extend shares them.
+#[test]
+fn a_spreadsheet_in_a_copied_group_or_module_is_its_own() {
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+    for tag in ["group", "module"] {
+        for (link, typed, both) in [
+            ("copy", "1||7|8", "9||7|8"),
+            ("extend", "7|8|7|8", "9|8|9|8"),
+        ] {
+            let mut doc = load(&format!(
+                r#"<{tag} name="h"><spreadsheet name="v"><row><cell name="c">1</cell></row></spreadsheet></{tag}>
+                   <{tag} {link}="$h" name="w"/>
+                   <p name="q">$h.c.text|$h.v.cellA2.text|$w.c.text|$w.v.cellA2.text</p>"#
+            ))
+            .unwrap();
+            assert_eq!(shown(&doc), "1||1|", "{tag} {link}");
+            assert_eq!(type_at(&mut doc, "w.v", 0, 0, "7"), 0);
+            assert_eq!(type_at(&mut doc, "w.v", 1, 0, "8"), 0);
+            assert_eq!(shown(&doc), typed, "{tag} {link}");
+            assert_eq!(type_at(&mut doc, "h.v", 0, 0, "9"), 0);
+            assert_eq!(shown(&doc), both, "{tag} {link}");
+            let state = doc.save_state();
+            doc.restore_state(&state).unwrap();
+            assert_eq!(shown(&doc), both, "{tag} {link}, reloaded");
+        }
+    }
+}
+
+/// What a copied group holds reads the copy's own spreadsheet: a formula,
+/// a reference to a place, and an extend of the spreadsheet beside it.
+#[test]
+fn what_reads_a_spreadsheet_in_a_copy_reads_the_copys() {
+    let mut doc = load(
+        r#"<group name="h"><spreadsheet name="v" minNumRows="3"><row><cell name="c">1</cell><cell>=A1+4</cell></row></spreadsheet>
+             <spreadsheet name="u" extend="$v"/><text name="z">$v.cellA1.text</text></group>
+           <group copy="$h" name="w"/><group copy="$w" name="x"/>
+           <p name="q">$h.z,$h.v.evaluatedCellB1.text|$w.z,$w.v.evaluatedCellB1.text|$x.z,$x.v.evaluatedCellB1.text</p>"#,
+    )
+    .unwrap();
+    let shown = |doc: &Document| doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(shown(&doc), "1,5|1,5|1,5");
+    assert_eq!(type_at(&mut doc, "w.u", 0, 0, "7"), 0);
+    assert_eq!(shown(&doc), "1,5|7,11|1,5");
+}

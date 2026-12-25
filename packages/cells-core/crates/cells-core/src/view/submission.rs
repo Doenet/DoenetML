@@ -154,6 +154,23 @@ impl Document {
         found
     }
 
+    /// The path of a value `answer` records under `name`, as its source
+    /// names it: in a clone (`<section name="k" copy="$s"/>`), the clone's
+    /// own where it has one, `k.n`.
+    fn value_path(&self, answer: CompIdx, name: &str) -> String {
+        if self.components.dast_node[answer.index()] == NodeId::NONE {
+            let (head, rest) = name.split_at(name.find(['.', '[']).unwrap_or(name.len()));
+            let own = std::iter::successors(self.parent(answer), |&c| self.parent(c))
+                .filter_map(|c| self.name(c))
+                .find_map(|n| self.reaches(&format!("{n}.{head}"), None))
+                .and_then(|value| self.input_path(answer, value));
+            if let Some(own) = own {
+                return own + rest;
+            }
+        }
+        name.to_string()
+    }
+
     /// Whether `c` is somewhere inside `outer`.
     fn is_within(&self, c: CompIdx, outer: CompIdx) -> bool {
         std::iter::successors(self.parent(c), |&p| self.parent(p)).any(|p| p == outer)
@@ -286,7 +303,7 @@ impl Document {
                     })
                     .collect();
             }
-            source = (!name.is_empty()).then(|| name.into());
+            source = (!name.is_empty()).then(|| self.value_path(answer, name));
             let listed = self.recorded_entries(of, false);
             match kind {
                 _ if listed.is_some() => {

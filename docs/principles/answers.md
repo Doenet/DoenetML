@@ -75,17 +75,6 @@ steps:
     - { do: setBoolean, name: pos, value: true, expect: { shows: "[true] [answer] 0" } }
     - { do: submit, name: a, expect: { shows: "[true] [answer] 1" } }
     - { do: setBoolean, name: pos, value: false, expect: { shows: "[false] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3707"
-        reason: "a <conditionalContent> inside the award's <math> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math><conditionalContent condition=\"$pos\">'
-            - "after step 2 (submit): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (submit): shows"
-            - "after step 5 (setBoolean): shows"
 ```
 
 ```yaml case
@@ -152,19 +141,6 @@ steps:
     - { do: submit, name: a, expect: { shows: "[negative] [answer] 0" } }
     - { do: typeMath, name: x, value: "x<0", expect: {} }
     - { do: submit, name: a, expect: { shows: "[negative] [answer] 1" } }
-expectedFailures:
-    cells:
-        ref: "#3707"
-        reason: "a <conditionalContent> inside the award's <math> is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math><conditionalContent condition=\"$c ='
-            - "after step 2 (submit): shows"
-            - "after step 3 (choose): shows"
-            - "after step 4 (submit): shows"
-            - "after step 5 (choose): shows"
-            - "after step 6 (submit): shows"
-            - "after step 8 (submit): shows"
 ```
 
 ### ANSWERS-1.2: an answer's responses are its inputs, reached by name
