@@ -2293,9 +2293,25 @@ fn run_text(
             // maths as a sort orders them (LISTS-2.5): by value, those
             // with none after them by text (#4535).
             let as_text = (0..n).any(|i| kinds.at(i) == KIND_TEXT);
-            let words: Vec<Option<texts::FindKey>> = (0..n)
-                .map(|i| {
-                    let (x, kind) = (v(i), kinds.at(i));
+            // A math holding a list (a list input's) is its items, each a
+            // place of its own; the target is one value.
+            let first = usize::from(matches!(find, TextFind::Equal | TextFind::Place { .. }));
+            let mut among: Vec<(f64, u128)> = Vec::with_capacity(n);
+            for i in 0..n {
+                let (x, kind) = (v(i), kinds.at(i));
+                match handle(x).filter(|_| i >= first && kind == KIND_MATH) {
+                    Some(h) if engine.is_list(x) => {
+                        for k in 1..=engine.list_count(h) {
+                            let item = engine.list_item(h, k as f64);
+                            among.push((item.map_or(MISSING, Handle::to_value), kind));
+                        }
+                    }
+                    _ => among.push((x, kind)),
+                }
+            }
+            let words: Vec<Option<texts::FindKey>> = among
+                .into_iter()
+                .map(|(x, kind)| {
                     // No value, and a blank, take no part (LISTS-2.5).
                     // NaN is a value, compared by its text (#4624).
                     if is_missing(x)

@@ -24,14 +24,8 @@
         ]
     },
     "reference/repeat.mdx#fa4317cee1": {
-        "ref": "#3794, #3949 (decided 2026-12-21; ADR 0013)",
-        "reason": "$inputs[$n], an index from an input into a repeat read whole in a <p>, is refused: an error box; the info at the indices the count may not reach is decided at compile and kept",
-        "fails": [
-            "after the load: shows",
-            "unexpected info doenet-i0054",
-            "after the load: unexpected error cells-unsupported at \"$inputs[$n]\"",
-            "after step 1 (typeMath): shows",
-            "after step 1 (typeMath): unexpected error cells-unsupported at \"$inputs[$n]\""
-        ]
+        "ref": "#3949 (decided 2026-12-21; ADR 0013)",
+        "reason": "the info at the indices the count may not reach is decided at compile and kept (#3949)",
+        "fails": ["unexpected info doenet-i0054"]
     }
 }

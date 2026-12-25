@@ -1299,11 +1299,14 @@ fn rarely_seen_messages_send_their_values() {
         ),
         (
             r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select><math extend="$s" />"#,
-            "cells-banned",
+            "doenet-e0064",
             &[
                 ("componentType", "math"),
-                ("reason", "needsIndex"),
-                ("reference", "$s"),
+                ("indexSelectsOne", "true"),
+                ("itemsFit", "true"),
+                ("reason", "anyNumber"),
+                ("source", "$s"),
+                ("sourceType", "select"),
             ],
         ),
         (
