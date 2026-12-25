@@ -906,6 +906,8 @@ impl<'a> Planning<'a> {
                     let p = cp
                         .rd
                         .plan_value_ref(&mut cp.ar, t, scope, refs[k], "a condition")?;
+                    // A conditional of a text in each case: the one shown.
+                    let p = cp.rd.through_cases_of_ones(&mut cp.ar, t, p);
                     Ok(wiring.hidden(Source::reference(p)))
                 }
                 Some(_) => Err(refuse("a text value compared with a number")),

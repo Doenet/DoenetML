@@ -159,7 +159,7 @@ pub use compile::{Compiled, diagnose, lint};
 pub use diagnostics::{Arg as DiagnosticArg, Diagnostic, Kind as DiagnosticKind};
 pub use document::{
     ActionView, BoxPlace, Built, CellIdx, Child, CompIdx, ComponentTable, Document, ErrorBox,
-    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, RootPath, TEXT_BIT,
+    LeadChild, LoadOptions, LoadTimings, NONE, RebuildBox, Revealed, RootPath, Submitted, TEXT_BIT,
 };
 pub use error::{Error, Result};
 pub use program::ValueType;

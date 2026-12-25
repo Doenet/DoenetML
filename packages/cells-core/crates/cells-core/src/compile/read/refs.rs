@@ -1212,9 +1212,13 @@ impl<'a> SourceReader<'a> {
                     _ => break,
                 }
             }
+            let body = last.and_then(|x| match self.outlined(at).elems[x.index()].body {
+                Body::Repeat { template } => Some(template),
+                Body::Choice(cid) => self.choice(cid).branches.first().copied(),
+                _ => None,
+            });
             if iterations.is_empty()
-                && let Some(x) = last
-                && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                && let Some(template) = body
                 && let Some(&source) = settled.bodies_from_iterations.get(&template)
                 && ar.refs[source.index()].hops >= entered
             {
@@ -1525,7 +1529,8 @@ impl<'a> SourceReader<'a> {
     /// Reference `r`, written `m`, when it reads whole the responses of an
     /// answer whose response types what is written doesn't decide (bare,
     /// as its value, or `currentResponses` or `submittedResponses`): an
-    /// error at it (`doenet-e0091`, TYPES-2.3). One naming the answer in
+    /// error at it (`doenet-e0091`, TYPES-2.3); and one of an answer some of
+    /// whose responses a repeat makes, which none reads yet. One naming it in
     /// `forAnswer`, or made into an `<answer>`, reads no response.
     fn check_responses_decided(
         &self,
@@ -1534,18 +1539,22 @@ impl<'a> SourceReader<'a> {
         r: RefId,
         m: NodeId,
     ) -> Result<()> {
-        if self.settled.undecided_responses.is_empty() {
+        let (undecided, repeats) = (
+            &self.settled.undecided_responses,
+            &self.settled.considered_repeats,
+        );
+        if undecided.is_empty() && repeats.is_empty() {
             return Ok(());
         }
         let plan = &ar.refs[r.index()];
         let Some(&Step::Elem(x)) = plan.steps.last() else {
             return Ok(());
         };
-        if !self
-            .settled
-            .undecided_responses
-            .contains_key(&(self.template_up(t, plan.hops), x))
-        {
+        let answer = (self.template_up(t, plan.hops), x);
+        let undecided = undecided.contains_key(&answer);
+        // A repeat makes some, one per iteration (#3715).
+        let each = (repeats.get(&answer)).is_some_and(|v| v.iter().any(|r| !r.2.is_empty()));
+        if !undecided && !each {
             return Ok(());
         }
         let reads_them = match &plan.prop {
@@ -1561,6 +1570,12 @@ impl<'a> SourceReader<'a> {
                             || d.str(n) == "answer")
                 })
         });
+        if reads_them && !names_it && !undecided {
+            return Err(Error::Unsupported(format!(
+                "'${}', the responses of an <answer> that a <repeat> makes some of",
+                d.macro_written(m)
+            )));
+        }
         if reads_them && !names_it {
             return Err(Error::ResponseTypesUndecided {
                 written: format!("${}", d.macro_written(m)),
@@ -7501,6 +7516,35 @@ impl<'a> SourceReader<'a> {
         types.all(|ty| ty == Some(first)).then_some(cid)
     }
 
+    /// The one element each branch of choice element `e` of template `t`
+    /// holds, with its branch, where all are of one type and the choice
+    /// shows one: a select that picks one, a conditional with an else. Its
+    /// value is then that of the branch shown (LISTS-2.4, #3715).
+    pub(in crate::compile) fn ones_of_choice(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if def.reactive {
+            self.reactive_choice_of_ones(t, e)?;
+            if !(0..def.branches.len()).any(|k| is_else(def, k)) {
+                return None;
+            }
+        } else if def.num_to_select != Some(1) {
+            return None;
+        }
+        let ones: Vec<(TemplateId, ElemId)> = (def.branches.iter())
+            .map(|&b| Some((b, self.one_elem(b)?)))
+            .collect::<Option<_>>()?;
+        let ty = |&(b, x): &(TemplateId, ElemId)| self.outlined(b).elems[x.index()].component_type;
+        let first = ty(ones.first()?);
+        ones.iter().all(|one| ty(one) == first).then_some(ones)
+    }
+
     /// The types, named for an author, of the elements the cases of a
     /// reactive choice element `e` of template `t` (a `<conditionalContent>`)
     /// hold, when each holds one element and they are of two or more
@@ -10710,6 +10754,28 @@ impl SourceReader<'_> {
                 .value_responses
                 .get(&(t, e))
                 .map_or(&[], Vec::as_slice);
+            // Of types, or in places, only the run knows (TYPES-2.3).
+            if self.settled.undecided_responses.contains_key(&(t, e)) {
+                return Err(Error::ResponseTypesUndecided {
+                    written: format!("${display}"),
+                    mark: display.1,
+                });
+            }
+            // Those a repeat in its whens, or one it considers, makes, one
+            // per iteration (#3715): none of them its own either.
+            if self
+                .considered_repeats_of(t, e)
+                .iter()
+                .any(|(_, _, refs)| !refs.is_empty())
+            {
+                return Err(if plural {
+                    Error::Unsupported(format!(
+                        "'${display}', all the responses of an <answer> that a <repeat> makes some of"
+                    ))
+                } else {
+                    Error::SeveralResponses(display.to_string())
+                });
+            }
             // A response per iteration of a repeat in it, as many as the
             // run counts: no field reads them whole yet, and the answer's
             // own response is none of them.
