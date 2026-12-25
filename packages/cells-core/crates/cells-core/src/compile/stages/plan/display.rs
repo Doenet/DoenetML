@@ -831,6 +831,87 @@ impl Planning<'_> {
         self.tables[t.index()].plans[e.index()].props[pi] = source;
     }
 
+    /// A `<group>` made from an iteration, or from a component in one
+    /// (`<group extend="$r[2]"/>`), shows nothing while the repeat is too
+    /// short to have it (REPEATS-1.3, #3811): hidden then, where it writes
+    /// no `hide` of its own.
+    pub(super) fn hide_while_withheld(&mut self, t: TemplateId, e: ElemId) {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (node, ty) = (row.node, row.component_type);
+        if !ty.plays(crate::components::Role::Group)
+            || row.cloned
+            || row.copy.unlinked()
+            || node == NodeId::NONE
+            || d.kind(node) != NodeKind::Element
+            || d.attr_peek(node, "hide").is_some()
+        {
+            return;
+        }
+        let made = self.rd.iteration_copied(t, e);
+        let (Some(p), Some(pi)) = (made.or(row.extend), ty.prop_index("hide")) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        let Some((i, k)) = plan
+            .steps
+            .iter()
+            .enumerate()
+            .rev()
+            .find_map(|(i, s)| match s {
+                Step::Iter(ix) => Some((i, ix.constant_value()?)),
+                _ => None,
+            })
+        else {
+            return;
+        };
+        let (hops, steps) = (plan.hops, plan.steps[..i].to_vec());
+        let q = self.ar.push_ref(RefPlan::made(
+            hops,
+            steps,
+            None,
+            RefDisplay::Spelled("(the repeat's count)".into()),
+        ));
+        let Ok((_, Some((st, x)))) = self.rd.ref_target(&self.ar, t, q) else {
+            return;
+        };
+        if self.rd.written_iterations(st, x).is_some_and(|n| k <= n) {
+            return;
+        }
+        let of = self.rd.referent_row(st, x).component_type;
+        let Some(count) = of.resolve_prop("numItems") else {
+            return;
+        };
+        self.ar.ref_mut(q).prop = Some(RefProp::of(of, count));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        // One that extends a group there is hidden as that is too; where
+        // the document names a `hide`, a change reaches it through this one,
+        // which stays its referent's.
+        let own = match props.get(pi) {
+            Some(own) if is_absent(own) => None,
+            Some(own @ Source::Flow(Flow::Alias(_))) if !self.hide_named => Some(own.clone()),
+            _ => return,
+        };
+        let mut hidden = |source| {
+            props.push(source);
+            Port::table(props.len() - 1)
+        };
+        let k = hidden(Source::constant(k as f64));
+        let count = hidden(Source::reference(q));
+        let held = hidden(Source::computed(OpSpec::Le, vec![k, count]));
+        let withheld = Source::computed(OpSpec::Not, vec![held]);
+        let shown_as = match own {
+            None => withheld,
+            Some(own) => {
+                let withheld = hidden(withheld);
+                let own = hidden(own);
+                let own = hidden(Source::computed(OpSpec::Truthy, vec![own]));
+                Source::computed(OpSpec::Max, vec![withheld, own])
+            }
+        };
+        props[pi] = shown_as;
+    }
+
     /// The `hide` that what `q` names writes, through what it extends; None
     /// where that isn't known until the document is built.
     fn written_hide(&self, t: TemplateId, q: RefId) -> Option<WrittenHide> {
