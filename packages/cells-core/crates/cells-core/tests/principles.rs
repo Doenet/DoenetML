@@ -2237,6 +2237,104 @@ fn a_blank_the_document_can_come_to_is_an_info() {
     }
 }
 
+/// Brackets that don't balance are ignored in every list written as text,
+/// which is said once, whatever they leave unreadable (LISTS-1.6, #4691).
+#[test]
+fn unbalanced_brackets_are_said_once() {
+    for (src, code, kind) in [
+        ("<sum>1 2)</sum>", "doenet-i0058", "Warning"),
+        ("<and>true (false</and>", "doenet-i0058", "Warning"),
+        ("<count>1 (2</count>", "doenet-i0058", "Warning"),
+        ("<list>1 (2</list>", "doenet-i0058", "Warning"),
+        ("<sort>3 (1</sort>", "doenet-i0058", "Warning"),
+        ("<shuffle>3 (1</shuffle>", "doenet-i0058", "Warning"),
+        (r#"<sort type="text">b) a</sort>"#, "doenet-i0058", "Info"),
+        (
+            r#"<graph decorative><curve through="(0,0) (1,1)"><bezierControls>(1,1) (2,2</bezierControls></curve></graph>"#,
+            "doenet-i0058",
+            "Warning",
+        ),
+        (
+            r#"<function minima="(1, 2) (3, 4"/>"#,
+            "cells-bad-attribute-value",
+            "Error",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| (d.code, format!("{:?}", d.kind)))
+            .collect();
+        assert_eq!(found, [(code, kind.to_string())], "{src}");
+    }
+    for src in ["<sum>1 (2)</sum>", "<list>(1, 2] [3, 4)</list>"] {
+        assert!(load(src).unwrap().diagnostics().is_empty(), "{src}");
+    }
+}
+
+/// An item of a tally that equals no category is an info where every item is
+/// written there, as text or as a tag's (#4180), a number with no value
+/// among them.
+#[test]
+fn a_tally_s_item_outside_its_categories_is_an_info() {
+    for (items, outside) in [
+        ("<number>1</number><number>x</number>", true),
+        ("<number>1</number><number>3</number>", true),
+        ("<number>1</number><number>4/2</number>", false),
+        ("1 2 1", false),
+        ("1 5", true),
+        ("<math>x</math><number>1</number>", true),
+    ] {
+        let doc = load(&format!(r#"<tally categories="1 2">{items}</tally>"#)).unwrap();
+        let found = doc.diagnostics().iter().any(|d| d.code == "doenet-i0050");
+        assert_eq!(found, outside, "{items}: {:?}", doc.diagnostics());
+    }
+    let doc = load(r#"<tally categories="NaN 1"><number>x</number><number>1</number></tally>"#);
+    assert!(doc.unwrap().diagnostics().is_empty());
+    // As a text, a number is its value's, not what is written.
+    let doc = load(r#"<tally type="text" categories="0.5"><number>1/2</number></tally>"#).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// A `callAction`'s target that is a property is quoted as written (#4573).
+#[test]
+fn a_target_that_is_a_property_is_quoted() {
+    let doc = load(
+        r#"<point name="p">(1,2)</point><callAction target="$p.xs[1]" actionName="movePoint"><label>X</label></callAction>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.message.contains(r#"target="$p.xs[1]""#)),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// A literal index past an end the DoenetML fixes is an error in what an
+/// action acts on or waits for too (DIAGNOSTICS-2.7, #4696).
+#[test]
+fn an_action_on_an_entry_past_a_fixed_end_is_an_error() {
+    for (reference, bad) in [("$pl[5]", true), ("$pl[2]", false)] {
+        for action in [
+            format!(
+                r#"<updateValue target="$n" newValue="1" triggerWhenObjectsClicked="{reference}"/>"#
+            ),
+            format!(
+                r#"<callAction target="{reference}" actionName="pointClicked"><label>C</label></callAction>"#
+            ),
+        ] {
+            let doc = load(&format!(
+                r#"<graph decorative><list name="pl" type="point">(1,2) (3,4)</list></graph><number name="n">0</number>{action}"#
+            ))
+            .unwrap();
+            let found = doc
+                .diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-bad-index");
+            assert_eq!(found, bad, "{action}: {:?}", doc.diagnostics());
+        }
+    }
+}
+
 /// A short description that shows math by a reference is read as one that
 /// holds it (#4247), a number or a text not.
 #[test]

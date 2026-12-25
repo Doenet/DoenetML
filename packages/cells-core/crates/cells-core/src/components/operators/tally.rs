@@ -148,13 +148,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     }
     // Plain text is maths, as a sort reads it (TYPES-2.6, #4180).
     let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, true);
-    // Every item written as text: what the compile can compare with the
-    // categories (`doenet-i0050`).
-    let literal: Option<Vec<String>> = entries
+    // Every item written as text, or as a `<number>`, `<math>` or `<text>`
+    // of text alone: what the compile can compare with the
+    // categories (`doenet-i0050`), and whether its text is as written (a
+    // number's is its value's).
+    let literal: Option<Vec<(bool, String)>> = entries
         .iter()
         .map(|e| match e {
-            ListEntry::Text(_, text) => Some(text.trim().to_string()),
-            _ => None,
+            ListEntry::Text(_, text) => Some((true, text.trim().to_string())),
+            ListEntry::Ref(p) => ctx.child_written_text(*p),
+            ListEntry::Math(_) => None,
         })
         .collect();
     let mut ops = operands_of(ctx, entries, pieces)?;
@@ -259,17 +262,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // DoenetML decides it, every item and category written as numbers or
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
-        let key = |text: &str| match mode {
+        let key = |as_written: bool, text: &str| match mode {
             Mode::Number => real_number(text).map(Written::Number),
             Mode::Math => math_key(text),
-            Mode::Text => Some(Written::Text(text.to_string())),
+            Mode::Text if as_written => Some(Written::Text(text.to_string())),
             _ => None,
         };
-        let items: Option<Vec<Written>> = items.iter().map(|t| key(t)).collect();
-        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
-        if let (Some(items), Some(cats)) = (items, cats)
-            && items.iter().any(|x| !cats.contains(&x))
+        // Whether each equals no category: a number with no value does,
+        // unless a category is `NaN` (#4180, #4342); None where it can't be told.
+        let outside = |cats: &[&Written], as_written: bool, text: &str| match key(as_written, text)
         {
+            Some(x) => Some(!cats.contains(&&x)),
+            None => (mode == Mode::Number).then(|| {
+                !cats
+                    .iter()
+                    .any(|c| matches!(c, Written::Text(t) if t == "NaN"))
+            }),
+        };
+        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
+        let outside: Option<Vec<bool>> =
+            cats.and_then(|cats| items.iter().map(|(w, t)| outside(&cats, *w, t)).collect());
+        if outside.is_some_and(|o| o.contains(&true)) {
             ctx.info_at_attribute(
                 None,
                 OUTSIDE,
