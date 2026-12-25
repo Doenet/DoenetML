@@ -493,13 +493,11 @@ impl Planning<'_> {
     /// one for one. One in another template is read through the path that
     /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
-        // A copy written in the source (`plan_with_extend`), of what is in
-        // another template, is of what its path names.
+        // A copy written in the source is of what its path names.
         let (mut ft, mut from) = match self.clones.of.get(&(t, to)) {
             Some(&(of, _)) => of,
             None => match (self.rd.own_row(t, to).extend)
                 .and_then(|p| self.rd.static_target(&self.ar, t, p))
-                .filter(|&(ft, _)| ft != t)
             {
                 Some(of) => of,
                 None => return,

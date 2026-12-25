@@ -249,7 +249,7 @@ spec! {
     }
 
     // After an index, a name inside an iteration's copy is that copy's own
-    // (#4437, #4438).
+    // component (COPIES-1.1, #4437, #4438).
     case "a name inside a copy in an iteration an index names" {
         doenet r#"<list name="l" type="math"><number name="h">5</number> 2</list>
                   <repeatForSequence name="r" length="2"><list name="d" copy="$l"/></repeatForSequence>

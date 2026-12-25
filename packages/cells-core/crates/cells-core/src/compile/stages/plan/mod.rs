@@ -932,6 +932,17 @@ impl<'a> Planning<'a> {
             }
             return;
         }
+        // So is a list written to copy one with components written in it,
+        // whose clones it holds (#4438).
+        if let Some((w, maps)) = self.list_copied(t, e) {
+            self.plan_unlinked_clone(t, e, w, maps);
+            if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. })
+                && !self.tables[t.index()].is_box(e)
+            {
+                self.plan_iteration_names(t, e);
+            }
+            return;
+        }
         // A reference in an attribute past an end the DoenetML fixes
         // (`bindValueTo="$l[5]"` of a list of three): an error where it is
         // written, as among a list's children (DIAGNOSTICS-2.7, #3075).
@@ -988,6 +999,47 @@ impl<'a> Planning<'a> {
         if let Err(error) = r {
             self.box_in_place(t, e, error);
         }
+    }
+
+    /// The list element `e` of template `t` is written to copy, writing
+    /// nothing of its own, where it holds clones of the components written
+    /// in it: that list as written, and the copies on the way to `e`.
+    fn list_copied(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<((TemplateId, ElemId), Vec<CopyMap>)> {
+        let row = self.rd.own_row(t, e);
+        let ty = row.component_type;
+        let list = ty.lists_entries() || super::outline::is_whole(ty);
+        if row.cloned || !row.copy.unlinked() || !list || self.rd.held_copy(t, e).is_some() {
+            return None;
+        }
+        let map = self.clones.maps.get(&(t, e)).filter(|m| m.unlinked)?;
+        if !self.writes_nothing_of_its_own(t, e) {
+            return None;
+        }
+        #[allow(clippy::iter_over_hash_type, reason = "one element maps to the copy")]
+        let from = (map.elems.iter()).find_map(|(&x, &y)| (y == e).then_some((map.from, x)))?;
+        // An extend of the list it is a copy of gives it what it writes.
+        let mut at = self.rd.static_target(&self.ar, t, row.extend?)?;
+        while at != from {
+            if !self.writes_nothing_of_its_own(at.0, at.1) {
+                return None;
+            }
+            let p = self.rd.own_row(at.0, at.1).extend?;
+            at = self.rd.static_target(&self.ar, at.0, p)?;
+        }
+        let (w, mut maps) = match self.clones.origin(from.0, from.1) {
+            Some((w, maps)) => (w, maps.into_iter().cloned().collect()),
+            None => match self.list_copied(from.0, from.1) {
+                Some(of) => of,
+                None => (from, Vec::new()),
+            },
+        };
+        maps.push(map.clone());
+        let same = self.rd.own_row(w.0, w.1).planned_as == row.planned_as;
+        same.then_some((w, maps))
     }
 
     /// Whether element `e`, written in the source, writes no attribute
@@ -1596,6 +1648,10 @@ impl<'a> Planning<'a> {
             {
                 self.plan_with_extend(t, e, extend, plan)
             }
+            ElemShape::ByType(Some(_)) if let Some(r) = self.copied_clone(t, e) => {
+                self.plan_copy_of_clone(t, e, r);
+                Ok(())
+            }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
                 self.extended_on_blank(t, e, p)?;
@@ -1763,6 +1819,7 @@ impl<'a> Planning<'a> {
                 Ok(())
             }
             Machinery::Choice => self.plan_choice(t, e),
+            Machinery::CaseCondition => self.plan_case_condition(t, e),
             Machinery::RepeatFor => {
                 self.plan_iteration_names(t, e);
                 self.plan_repeat_for(t, e)
@@ -2071,6 +2128,11 @@ impl<'a> Planning<'a> {
                 }
                 self.tables[t.index()].plans[e.index()].extend = Some(p);
                 return Ok(ElemShape::ByType(Some(p)));
+            }
+            // A copy's clone of a list written whole: a list of its own,
+            // of what that loads with (#4438).
+            if self.rd.held_copy(t, e).is_some() {
+                return Ok(ElemShape::ByType(None));
             }
             // A repeat rebuilt in a copied container (COPIES-1.10) is
             // planned as the copy of the repeat it is rebuilt from.

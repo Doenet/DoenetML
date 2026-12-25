@@ -430,6 +430,7 @@ component_types! {
     SelectPrimeNumbers => structure::select_prime_numbers::DEFINITION,
     SamplePrimeNumbers => structure::sample_prime_numbers::DEFINITION,
     AddedChildren => structure::added_children::DEFINITION,
+    CaseCondition => structure::case_condition::DEFINITION,
     ClampFunction => values::function_operators::TAGS["clampFunction"],
     WrapFunctionPeriodic => values::function_operators::TAGS["wrapFunctionPeriodic"],
     BestFitLine => geometry::best_fit_line::DEFINITION,
@@ -3437,7 +3438,7 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 281;
+        const PLAN_CTX_METHODS: usize = 282;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

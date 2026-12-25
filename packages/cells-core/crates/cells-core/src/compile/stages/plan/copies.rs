@@ -1392,11 +1392,12 @@ impl<'a> Planning<'a> {
     /// What copy `e` copies, where that is a clone in this template
     /// (`<number copy="$h.n"/>`, `h` a copied paragraph) and `e` writes
     /// nothing of its own: the clone.
-    fn copied_clone(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+    pub(super) fn copied_clone(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
         let own = self.rd.own_row(t, e);
-        if own.copy != CopyKind::Copy
+        if !own.copy.unlinked()
             || own.cloned
             || own.component_type.container()
+            || own.component_type.def().flags.tags_rows
             || !self.writes_nothing_of_its_own(t, e)
         {
             return None;
@@ -1413,7 +1414,7 @@ impl<'a> Planning<'a> {
     /// Plan copy `e` of clone `r` ([`Self::copied_clone`]) as what that was
     /// cloned from is, through the copies on the way, so the copy holds a
     /// value of its own (COPIES-1.1, #4438).
-    fn plan_copy_of_clone(&mut self, t: TemplateId, e: ElemId, r: ElemId) {
+    pub(super) fn plan_copy_of_clone(&mut self, t: TemplateId, e: ElemId, r: ElemId) {
         let Some((w, maps)) = self.clones.origin(t, r) else {
             return;
         };
@@ -1486,7 +1487,6 @@ impl<'a> Planning<'a> {
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
             || self.extend_referent(t, p).is_some() && !self.made_from_a_case(t, p)
-            || self.copied_clone(t, e).is_some()
         {
             return None;
         }
@@ -1578,10 +1578,6 @@ impl<'a> Planning<'a> {
         let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())
             && self.rd.own_row(t, e).component_type.lists_entries();
         let extend = extend.filter(|_| !empty_list);
-        if let Some(r) = self.copied_clone(t, e).filter(|_| !own_number) {
-            self.plan_copy_of_clone(t, e, r);
-            return Ok(());
-        }
         if extend.is_some() && own_attrs.is_empty() && !has_children && bare && !own_number {
             self.plan_bare_copy(t, e);
             return Ok(());
