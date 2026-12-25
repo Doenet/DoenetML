@@ -2730,13 +2730,6 @@ steps:
       name: mi
       value: (5,6)
       expect: { shows: "2 6 (2^{2},6) [(2^{2},6)]" }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "it reports an info that the binding meets a power"
-        fails:
-            - 'after the load: unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
-            - 'after step 1 (typeMath): unexpected info cells-request-meets-no-inverse at "<mathInput name=\"mi\">$m</mathInput>"'
 ```
 
 ```yaml case
@@ -3752,6 +3745,14 @@ steps:
       name: i2
       value: "8"
       expect: { shows: "3 ( 9, 12 ) [( 9, 12 )] 2 8 [8]" }
+expectedFailures:
+    cells:
+        ref: "#4805"
+        reason: "the case expects no diagnostic where its rule has a warning at the binding, which is given"
+        fails:
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 1 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
+            - 'after step 2 (typeMath): unexpected warning cells-request-lands-nowhere at "<mathInput name=\"i\" bindValueTo=\"$t\"/>"'
 ```
 
 ```yaml case

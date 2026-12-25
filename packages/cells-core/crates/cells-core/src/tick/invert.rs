@@ -1632,12 +1632,15 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::TextAsMath | SymKind::TextListAsMath
+                        SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath
                     ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let text = self.sym.engine.text(Handle::from_value(d));
+                    let text = match self.program.syms[s.index()].kind {
+                        SymKind::LatexAsMath => self.sym.engine.latex(Handle::from_value(d)),
+                        _ => self.sym.engine.text(Handle::from_value(d)),
+                    };
                     match self.sym.texts.as_mut() {
                         Some(texts) => {
                             let id = texts.intern(&text);

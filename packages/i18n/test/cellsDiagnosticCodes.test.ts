@@ -99,7 +99,6 @@ const AWAITING_ARGS = [
     "cells-ref-no-text",
     "cells-repeat-count-reads-iterations",
     "cells-request-lands-nowhere",
-    "cells-request-meets-no-inverse",
     "cells-request-reaches-its-source-twice",
     "cells-setting-default",
     "cells-slider-empty-range",

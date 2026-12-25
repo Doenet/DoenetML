@@ -896,6 +896,8 @@ impl<'a> SourceReader<'a> {
         if let Expr::Cell(p) = *ar.arena.get(id)
             && self.coord_may_be_math(ar, t, p)
         {
+            // Of a conditional, the case shown (CHOICES-1.8).
+            let p = self.shown_by_choice(ar, t, p).unwrap_or(p);
             if self.reads_latex(ar, t, p, false) {
                 ar.latex_texts.insert(p);
             }

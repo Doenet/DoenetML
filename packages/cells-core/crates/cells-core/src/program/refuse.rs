@@ -30,9 +30,6 @@ pub(crate) enum Finding<C> {
     /// The inverse would write `source`, which reaches the cell along more
     /// than one path: the request is refused.
     Twice { source: C },
-    /// The inverse reaches an operator that drops every request (`Pow`, a
-    /// comparison) on its way down from the cell.
-    Drops,
     /// The inverse writes no cell, and no flag holds the cell: what
     /// computes it has no way back (a `<sort>`'s values), `drops` when an
     /// operator on the way drops every request. An action's target that
@@ -332,7 +329,9 @@ pub(crate) fn analyze<G: Graph>(graph: &G, asked: &[G::Cell]) -> Vec<(G::Cell, F
             match (twice[a], drops) {
                 (Some(e), _) => Some((cell, Finding::Twice { source: e })),
                 (None, true) if unwritten => Some((cell, Finding::Unwritable { drops: true })),
-                (None, true) => Some((cell, Finding::Drops)),
+                // What does run backward is written, and the rest stays
+                // (a tuple's entries, INTERACTION-1.3): nothing to say.
+                (None, true) => None,
                 (None, false) if held => Some((cell, Finding::Nowhere)),
                 (None, false) if unwritten => Some((cell, Finding::Unwritable { drops: false })),
                 (None, false) => None,

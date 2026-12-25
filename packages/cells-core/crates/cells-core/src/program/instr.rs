@@ -1710,8 +1710,9 @@ impl SymKind {
                 ..
             } => 0b10,
             // A text read as math writes the text of the math asked: a
-            // spreadsheet's cell read as math (#3444, SAVING-2.1).
-            SymKind::TextAsMath | SymKind::TextListAsMath => 1,
+            // spreadsheet's cell read as math (#3444, SAVING-2.1); one read
+            // as LaTeX, its LaTeX.
+            SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).

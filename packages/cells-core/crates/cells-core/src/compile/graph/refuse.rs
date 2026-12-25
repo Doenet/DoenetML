@@ -770,13 +770,6 @@ pub(crate) fn refuse_warnings(
             }
             // Nothing written and nothing dropped: no inverse to report.
             Finding::Unwritable { drops: false } => continue,
-            Finding::Drops => Diagnostic::info(
-                "cells-request-meets-no-inverse",
-                node,
-                format!(
-                    "a request on '{prop}' is dropped: it reaches an operator with no inverse (a power or a comparison)"
-                ),
-            ),
         });
     }
     Ok(warnings)
