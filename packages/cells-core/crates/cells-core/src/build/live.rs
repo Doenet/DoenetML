@@ -148,18 +148,16 @@ impl SlotCells {
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
-            // The echoes of what is drawn that are given
-            // (`Stamp::view_reads_echoes`).
+            // The echoes of what is drawn whose attribute the document
+            // writes with a reference (`Stamp::view_reads_echoes`).
             if !echoes.is_empty() && (rendered[c.index()] || as_value[c.index()]) {
                 let node = x.components.dast_node[c.index()];
-                stack.extend(ty.echoes_sent_if_given().filter_map(|(op, when)| {
-                    let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
-                    when.is_output(match &x.sources[slot.index()] {
-                        BuiltSource::Const(v) => Some(*v),
-                        _ => None,
-                    })
-                    .then(|| self.cell_of(slot))
-                }));
+                stack.extend(
+                    crate::components::derived::echoes_of(ty)
+                        .filter(|(_, row)| x.compiled.plans.gives_setting(row.name))
+                        .filter_map(|(op, _)| echoes.get(&(node, op)))
+                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
+                );
             }
             if !echoes.is_empty() {
                 let node = x.components.dast_node[c.index()];
@@ -177,15 +175,16 @@ impl SlotCells {
             // What the view reads only where it is given (`define`'s walk).
             let given = |pi: usize| {
                 (rendered[c.index()] || as_value[c.index()])
-                    && ty.sent_if_given(pi).is_some_and(|when| {
-                        let slot = self.cell_of(x.slots().slot(c, pi));
-                        let def = self.def(slot).index();
-                        def < x.sources.len()
-                            && when.is_output(match &x.sources[def] {
-                                BuiltSource::Const(v) => Some(*v),
-                                _ => None,
-                            })
-                    })
+                    && (ty.echoes_setting(pi, &x.compiled.plans.given_settings)
+                        || ty.sent_if_given(pi).is_some_and(|when| {
+                            let slot = self.cell_of(x.slots().slot(c, pi));
+                            let def = self.def(slot).index();
+                            def < x.sources.len()
+                                && when.is_output(match &x.sources[def] {
+                                    BuiltSource::Const(v) => Some(*v),
+                                    _ => None,
+                                })
+                        }))
             };
             for pi in 0..np {
                 if sticky

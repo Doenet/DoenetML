@@ -73,6 +73,22 @@ fn cannot_act(
     }
 }
 
+/// The error of a new value written with `found` coordinates, for a target
+/// written with `expected`.
+fn wrong_dimension(found: usize, expected: usize) -> crate::error::Error {
+    let s = if found == 1 { "" } else { "s" };
+    cannot_act(
+        "dimension",
+        &format!(
+            "its newValue has {found} coordinate{s}, and its target, written with {expected}, can't change its dimension."
+        ),
+        vec![
+            ("found", found.to_string()),
+            ("expected", expected.to_string()),
+        ],
+    )
+}
+
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -336,16 +352,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(dims) = ctx.ref_written_dims(*p)
         && new_dims != dims
     {
-        return Err(cannot_act(
-            "dimension",
-            &format!(
-                "its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
-            ),
-            vec![
-                ("found", new_dims.to_string()),
-                ("expected", dims.to_string()),
-            ],
-        ));
+        return Err(wrong_dimension(new_dims, dims));
     }
     // So for one computed from points and tuples (`$P + (1, 1, 1)`), and
     // for a number (`7`), which is one coordinate; and a point is no value a
@@ -354,24 +361,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(v) = attrs.newValue.as_ref()
         && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
     {
-        let reason = match kind {
+        match kind {
             Some(ValueKind::Number) if reads_coordinates(ctx, &v.nodes)? => {
-                Some("its newValue is a point, which its number target can't hold".to_string())
+                return Err(cannot_act(
+                    "newValuePoint",
+                    "its newValue is a point, which its number target can't hold. Write a newValue of the target's type.",
+                    vec![],
+                ));
             }
-            Some(ValueKind::Point) => ctx.ref_written_dims(*p).and_then(|dims| {
-                let of = sum_dims(ctx, &v.nodes)?;
-                let bad = of.into_iter().find(|&n| n != dims)?;
-                Some(format!(
-                    "its newValue is written with {bad} coordinate{}, and its target, written with {dims}, can't change its dimension",
-                    if bad == 1 { "" } else { "s" }
-                ))
-            }),
-            _ => None,
-        };
-        if let Some(reason) = reason {
-            return Err(crate::error::Error::ActionCannotAct(format!(
-                "this <updateValue> can never act: {reason}."
-            )));
+            Some(ValueKind::Point) => {
+                if let Some(dims) = ctx.ref_written_dims(*p)
+                    && let Some(of) = sum_dims(ctx, &v.nodes)
+                    && let Some(bad) = of.into_iter().find(|&n| n != dims)
+                {
+                    return Err(wrong_dimension(bad, dims));
+                }
+            }
+            _ => {}
         }
     }
     // A written `type` that disagrees with the target's is an error at

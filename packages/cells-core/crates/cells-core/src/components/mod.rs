@@ -65,16 +65,10 @@ pub const COMPARE_ATTRS: &[&str] = &[
 pub enum SentIfGiven {
     /// Unless it is the constant given, its default, or missing.
     Unless(f64),
-    /// Where a value gives it: a constant is read from what is written.
-    Computed,
 }
 
 /// What [`ComponentType::sent_if_given`] answers of any prop it is some of.
-const SENT_IF_GIVEN: [SentIfGiven; 3] = [
-    SentIfGiven::Unless(0.0),
-    SentIfGiven::Unless(1.0),
-    SentIfGiven::Computed,
-];
+const SENT_IF_GIVEN: [SentIfGiven; 2] = [SentIfGiven::Unless(0.0), SentIfGiven::Unless(1.0)];
 
 impl SentIfGiven {
     /// Whether the prop is an output where it is the constant `value`
@@ -83,7 +77,6 @@ impl SentIfGiven {
         match (self, value) {
             (_, None) => true,
             (SentIfGiven::Unless(default), Some(v)) => !v.is_nan() && v != default,
-            (SentIfGiven::Computed, Some(_)) => false,
         }
     }
 }
@@ -1643,17 +1636,15 @@ impl ComponentType {
     /// Whether the view reads prop `pi` of a drawn component of the type
     /// only where it is given another value than its default, and what that
     /// default is: how a value placed in a graph is held there (`fixed`,
-    /// `fixLocation`, `draggable`) and where it sits against its anchor
-    /// (`positionFromAnchor`, with none: any constant is read as written).
-    /// Every value drawn in text has these too, so one left at its default
-    /// is no output, and the view reads the default (`Reader::kept`).
+    /// `fixLocation`, `draggable`). Every value drawn in text has these
+    /// too, so one left at its default is no output, and the view reads the
+    /// default (`Reader::kept`).
     ///
     /// Every load asks it of every prop of every drawn element, and the
     /// answer is the type's alone, so each type's is found once.
     pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
-        /// The props of a type sent unless 0, unless 1, and where computed,
-        /// by bit.
-        static TABLE: std::sync::OnceLock<[[u128; 3]; ComponentType::ALL.len()]> =
+        /// The props of a type sent unless 0, and unless 1, by bit.
+        static TABLE: std::sync::OnceLock<[[u128; 2]; ComponentType::ALL.len()]> =
             std::sync::OnceLock::new();
         if pi >= 128 {
             return self.finds_sent_if_given(pi);
@@ -1661,18 +1652,18 @@ impl ComponentType {
         let table = TABLE.get_or_init(|| {
             std::array::from_fn(|t| {
                 let ty = ComponentType::ALL[t];
-                let mut sent = [0; 3];
+                let mut sent = [0; 2];
                 for pi in 0..ty.prop_defs().len().min(128) {
                     if let Some(when) = ty.finds_sent_if_given(pi) {
                         let k = SENT_IF_GIVEN.iter().position(|&w| w == when);
-                        sent[k.expect("one of the three")] |= 1 << pi;
+                        sent[k.expect("one of the two")] |= 1 << pi;
                     }
                 }
                 sent
             })
         });
         let sent = &table[self as usize];
-        (0..3)
+        (0..2)
             .find(|&k| sent[k] >> pi & 1 == 1)
             .map(|k| SENT_IF_GIVEN[k])
     }
@@ -1688,25 +1679,22 @@ impl ComponentType {
         if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
             return Some(SentIfGiven::Unless(0.0));
         }
-        if self.prop_index("draggable") == Some(pi) {
-            return Some(SentIfGiven::Unless(1.0));
-        }
-        (self.prop_index("positionFromAnchor") == Some(pi)).then_some(SentIfGiven::Computed)
+        (self.prop_index("draggable") == Some(pi)).then_some(SentIfGiven::Unless(1.0))
     }
 
-    /// As [`sent_if_given`](Self::sent_if_given), the settings a type with
-    /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
-    /// `<number>`, ADR 0124): the echo rows the view reads.
-    pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
-        derived::echoes_of(self).filter_map(move |(op, row)| match row.name {
-            "draggable" if self.anchor_props().is_some() => Some((op, SentIfGiven::Unless(1.0))),
-            "positionFromAnchor" if self.anchor_props().is_some() => {
-                Some((op, SentIfGiven::Computed))
-            }
-            // A legend's (ADR 0124).
-            "boxed" | "displayClosedSwatches" => Some((op, SentIfGiven::Unless(0.0))),
-            _ => None,
-        })
+    /// Whether prop `pi` holds (`PropDef::is_setting`) a setting among
+    /// `given`, those the document writes with a reference: the view reads
+    /// it of every drawn component.
+    pub(crate) fn echoes_setting(
+        self,
+        pi: usize,
+        given: &[(crate::dast::NodeId, &'static str)],
+    ) -> bool {
+        !given.is_empty()
+            && self
+                .prop_defs()
+                .get(pi)
+                .is_some_and(|d| d.is_setting() && given.iter().any(|&(_, name)| name == d.name))
     }
 
     /// The echo rows that are number display settings (`displayDigits` on
@@ -2543,6 +2531,26 @@ impl ComponentType {
     pub fn sticky_layout(self) -> Option<(crate::tick::snap::Shape, StickyPoints)> {
         self.def().sticky
     }
+}
+
+/// Whether attribute `attr` of a `<tag>` is read as written when the
+/// document loads, before any reference is, so that a reference in it is
+/// an error at it (ATTRIBUTES-1.2): what decides how the element is made
+/// (a `<select>`'s `type`, a `<choiceInput>`'s `inline`), as the current
+/// core's attributes of a primitive.
+pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
+    let read: &[&str] = match tag {
+        "select" | "list" => &["type"],
+        "choiceInput" | "answer" => &["inline"],
+        "repeat" | "repeatForSequence" => &["type", "valueName", "indexName"],
+        "graph" => &["decorative", "identicalAxisScales", "renderer"],
+        "chart" | "image" => &["decorative"],
+        "sampleRandomNumbers" | "sampleMultivariateRandomNumber" | "samplePrimeNumbers" => {
+            &["variantDeterminesSeed"]
+        }
+        _ => &[],
+    };
+    read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:

@@ -6568,6 +6568,27 @@ impl Planning<'_> {
                 .flatten()
                 .and_then(|a| self.rd.attr_text(a))
         };
+        // Written with a reference to a text, that text, followed.
+        if let Some(m) = (node != NodeId::NONE)
+            .then(|| d.attr(node, "submitLabel"))
+            .flatten()
+            .filter(|&a| self.rd.attr_text(a).is_none())
+            .map(|a| self.rd.single_macro(a))
+        {
+            let scope = self.rd.own_row(t, e).name_scope;
+            let named = m.and_then(|m| self.rd.plan_ref(&mut self.ar, t, scope, m).ok());
+            if let Some(p) = named
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+            {
+                return Source::reference(p);
+            }
+            self.ar.error_at(
+                node,
+                &Error::AttributeWrittenAsReference {
+                    attr: "submitLabel".into(),
+                },
+            );
+        }
         let text = if let Some(text) = written("submitLabel") {
             text
         } else if let Some(text) = written("submitLabelNoCorrectness") {
