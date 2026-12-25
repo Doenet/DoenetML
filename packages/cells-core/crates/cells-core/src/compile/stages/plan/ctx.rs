@@ -4051,6 +4051,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.list_entries(self.t, self.e, pieces, max)
     }
 
+    /// What each list with no entries among an operator's children `pieces`
+    /// is a list of: it adds no operand, but takes part in the one type they
+    /// have (LISTS-1.8, #4396).
+    pub(crate) fn empty_list_kinds(&mut self, pieces: &[ListPiece]) -> Vec<ValueKind> {
+        use crate::components::EntryKind;
+        let mut kinds = Vec::new();
+        for piece in pieces {
+            if let ListPiece::Reference(p) | ListPiece::Element(p) = *piece
+                && self.p.has_no_entries(self.t, p)
+                && let Ok(Some(ty)) = self.reference_type(p)
+            {
+                kinds.extend(match ty.list_entry() {
+                    Some(EntryKind::Point) => Some(ValueKind::Point),
+                    Some(EntryKind::Number) => Some(ValueKind::Number),
+                    Some(EntryKind::Math) => Some(ValueKind::Math),
+                    Some(EntryKind::Text) => Some(ValueKind::Text),
+                    Some(EntryKind::Boolean) => Some(ValueKind::Boolean),
+                    Some(EntryKind::Any) | None => None,
+                });
+            }
+        }
+        kinds
+    }
+
     /// The math the point or vector reference `p` names is, where that is
     /// all it is (`Planning::point_math`).
     pub(crate) fn point_math(&mut self, p: RefId) -> Option<RefId> {

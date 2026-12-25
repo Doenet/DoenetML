@@ -5211,13 +5211,6 @@ expect:
         - { level: error, marks: <tally><list type="text"/><number>3</number></tally>, code: doenet-e0076 }
         - { level: error, marks: for="$tl 3", code: doenet-e0081 }
         - { level: error, marks: <shuffle><atom symbol="C"/><list/></shuffle>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4396"
-        reason: "an empty list of texts beside a number in a tally is no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<tally><list type=\"text\"/><number>3</number></tally>"'
 ```
 
 ```yaml case
@@ -7013,21 +7006,6 @@ steps:
           shows: "c a b d true false (1, 2) (3, 4) e f"
           diagnostics:
               - { level: warning, marks: <textList>e <list name="t3"/></textList>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4536"
-        reason: "an empty list written in a list stays a list of maths, an error at each list of texts, booleans or points"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after the load: unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
 ```
 
 ```yaml case
@@ -7083,15 +7061,6 @@ expect:
         - { level: error, marks: <list>$m1 <text>q</text></list>, code: doenet-e0076 }
         - { level: error, marks: <list>$u1 <text>q</text></list>, code: doenet-e0076 }
         - { level: warning, marks: <list name="m1"/>, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4332"
-        reason: "an empty list written in a list of objects or content stays a list of maths, and a sort or a shuffle of a text and an empty list gives no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<sort>$a <list/></sort>"'
-            - 'after the load: no error at "<shuffle>$a <list/></shuffle>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list>$l1 <atom symbol=\"H\"/></list>"'
 ```
 
 ```yaml case
