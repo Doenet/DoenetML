@@ -6377,8 +6377,8 @@ impl<'a> SourceReader<'a> {
         // A value's response is the answer's own, whatever path, through
         // an iteration or an index, the reference takes to the value
         // (#3679).
-        let value_read = self.settled.value_reads.contains(&(t, scope, m));
-        let (hops, steps) = match self.submitted((t, scope, m)) {
+        let value_read = !ar.live_when && self.settled.value_reads.contains(&(t, scope, m));
+        let (hops, steps) = match self.submitted((t, scope, m)).filter(|_| !ar.live_when) {
             // In an iteration: that iteration's copy, the path's last
             // element the response (ANSWERS-1.2).
             Some(r) if !value_read && steps.iter().any(|s| matches!(s, Step::Iter(_))) => {
@@ -6397,7 +6397,8 @@ impl<'a> SourceReader<'a> {
             (prop, entries)
         };
         // A `$ti` in a text answer's `<when>`: the answer's submitted text.
-        let (hops, steps, prop) = match self.settled.text_reads.get(&(t, scope, m)) {
+        let text_read = self.settled.text_reads.get(&(t, scope, m));
+        let (hops, steps, prop) = match text_read.filter(|_| !ar.live_when) {
             Some(&a) => {
                 let ty = self.outlined(t).elems[a.index()].component_type;
                 let sel = ty

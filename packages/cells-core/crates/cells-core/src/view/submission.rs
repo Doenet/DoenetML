@@ -74,6 +74,14 @@ impl Document {
             .map(|(_, text)| text)
     }
 
+    /// The text of the choice that choice input `input` shows at `place`,
+    /// from 1, as it is shown (`x²`, where a submission records `x^2`);
+    /// none for no such place.
+    pub fn choice_shown_text(&self, input: CompIdx, place: f64) -> Option<String> {
+        self.choice_response(input, place, false)
+            .map(|(_, text)| text)
+    }
+
     /// The shortest path that names `input` from beside `answer`: `i`, or
     /// `b.i` where `i` alone names another (a copied answer's original's),
     /// or `r[2].i`; none where no path reaches it (one in a repeat with no
@@ -211,6 +219,10 @@ impl Document {
         let mut source = None;
         if let Some(told) = told {
             let (kind, name) = told.split_once(' ').unwrap_or((told, ""));
+            // A list of texts whose count only the run knows, held by none.
+            if kind == "untold" {
+                return Vec::new();
+            }
             component_type = kind.into();
             // The entries of a property, a response each.
             if kind == "each" {

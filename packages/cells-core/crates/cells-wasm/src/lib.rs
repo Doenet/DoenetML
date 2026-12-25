@@ -767,6 +767,21 @@ impl Core {
         self.doc.choice_recorded_text(CompIdx::new(input), place)
     }
 
+    /// The text of the choice that choice input `input` shows at `place`,
+    /// from 1, as it is shown; none for no such place.
+    pub fn choice_shown_text(&self, input: u32, place: f64) -> Option<String> {
+        if (input as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.choice_shown_text(CompIdx::new(input), place)
+    }
+
+    /// Whether math input `input` takes a list (`<mathInput list>`, or the
+    /// input an answer whose content is a list makes).
+    pub fn takes_list(&self, input: u32) -> bool {
+        (input as usize) < self.doc.n_components() && self.doc.takes_list(CompIdx::new(input))
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {
