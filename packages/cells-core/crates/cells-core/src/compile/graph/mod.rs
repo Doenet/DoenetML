@@ -1003,8 +1003,8 @@ impl<'c> Stamp<'c> {
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
-        let mut stack = vec![(root, false, false)];
-        while let Some((c, in_graph, sticky)) = stack.pop() {
+        let mut stack = vec![(root, false, false, false)];
+        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not.
@@ -1022,17 +1022,19 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
-            if !in_graph && ty.def().flags.value_in_text {
+            if (!in_graph || notation) && ty.def().flags.value_in_text {
                 as_value.insert(c, true);
             }
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
+            // Math notation holds what a graph draws, by its value.
+            let notation = notation || ty.is_notation();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || notation;
             let sticky = sticky || ty.is_sticky_group();
             for k in self.children(c) {
-                stack.push((k, in_graph, sticky));
+                stack.push((k, in_graph, notation, sticky));
             }
             // A collect's copy of a container holds copies of what its
             // original does, which the build makes: they are drawn, reading
@@ -1041,7 +1043,7 @@ impl<'c> Stamp<'c> {
                 && let Some(&of) = self.copy_origin.get(&c)
             {
                 for k in self.children(of) {
-                    stack.push((k, in_graph, sticky));
+                    stack.push((k, in_graph, notation, sticky));
                 }
             }
         }

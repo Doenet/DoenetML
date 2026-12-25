@@ -8,7 +8,7 @@
 use super::remap::Remap;
 use super::{PlanCtx, Planner, Planning};
 use crate::compile::*;
-use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
+use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
@@ -976,6 +976,81 @@ impl<'a> Planning<'a> {
         if component_type.has_list_ports() {
             plan.list = ListLen::AsReferent;
         }
+        if !other_type && by_name.is_none() {
+            self.number_where_shown(t, e, extend);
+        }
+    }
+
+    /// A bare copy of an equation is numbered where it is shown, as a
+    /// section is (PROPERTIES-2.2, #4811): it has its own place among the
+    /// document's equations, so its `equationTag` says that number, not its
+    /// source's. A copy of an `<mrow>` is numbered by the `number` its
+    /// source writes, else by the display it sits in.
+    fn number_where_shown(&mut self, t: TemplateId, e: ElemId, extend: RefId) {
+        let ty = self.rd.own_row(t, e).component_type;
+        if ty
+            .aggregate_prop(AggOp::Count, Collection::Equations)
+            .is_none()
+        {
+            return;
+        }
+        let (Some(tag), Some(number)) = (
+            ty.prop_index("equationTag"),
+            ty.prop_index("equationNumber"),
+        ) else {
+            return;
+        };
+        let mut on = true;
+        if let Some(flag) = ty.prop_index("numbered") {
+            on = match self.number_written(t, extend) {
+                Some(on) => on,
+                None => (self.enclosing_type(t, e)).is_some_and(|ty| ty.def().flags.numbers_rows),
+            };
+            self.tables[t.index()].plans[e.index()].props[flag] =
+                Source::constant(f64::from(u8::from(on)));
+        }
+        let text = if on {
+            Source::computed(
+                crate::components::containers::equation::TAG,
+                vec![Port::table(number)],
+            )
+        } else {
+            let empty = self.ar.intern_literal(self.rd.dast, "");
+            Source::Leaf(Leaf::GivenText(Some(empty)))
+        };
+        self.tables[t.index()].plans[e.index()].props[tag] = text;
+    }
+
+    /// The literal `number` written on the `<mrow>` reference `p` names, or
+    /// on the nearest it extends that writes one.
+    pub(super) fn number_written(&mut self, t: TemplateId, p: RefId) -> Option<bool> {
+        let mut p = p;
+        // No more than a chain of references a cycle would not end.
+        for _ in 0..16 {
+            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.own_row(rt, x);
+            if row.node != NodeId::NONE && self.rd.dast.attr_peek(row.node, "number").is_some() {
+                return Some(self.rd.attr_flag(row.node, "number"));
+            }
+            let mut plan = self.ar.refs[row.extend?.index()].clone();
+            plan.hops += self.ar.refs[p.index()].hops;
+            p = self.ar.push_ref(plan);
+        }
+        None
+    }
+
+    /// The type of the nearest element around element `e` of template `t`
+    /// that is no structure.
+    pub(super) fn enclosing_type(&self, t: TemplateId, e: ElemId) -> Option<ComponentType> {
+        let (mut t, mut e) = (t, e);
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            let ty = row.component_type;
+            if ty.structure_kind().is_none() {
+                return Some(ty);
+            }
+            (t, e) = (at, ae);
+        }
+        None
     }
 
     /// What stands for a whole select's pick, or for the component of the
@@ -1182,7 +1257,10 @@ impl<'a> Planning<'a> {
             .component_type
             .def()
             .counted
-            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures));
+            .is_some_and(|c| matches!(c.counter, crate::components::Counter::Figures))
+            // So are the rows of a copied display, which its LaTeX tags with
+            // their numbers.
+            || self.rd.own_row(t, e).component_type.def().flags.tags_rows && extend.is_some_and(|p| self.extend_referent(t, p).is_some());
         // A list made from a reference that names nothing holds nothing, so
         // it is a list of no entries, with a count of 0 (DIAGNOSTICS-2.7).
         let empty_list = extend.is_some_and(|p| self.ar.refs[p.index()].names_nothing())

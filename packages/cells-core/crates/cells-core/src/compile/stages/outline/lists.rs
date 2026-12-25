@@ -661,6 +661,8 @@ impl Outlining<'_> {
             match d.kind(n) {
                 // Planned from inside the list, as its children are.
                 NodeKind::Macro => kids.extend(self.add_children(t, Some(e), e, &[n], false)),
+                // No item: it stands before the list (`Outlining::lifted`).
+                NodeKind::Element if d.str(n) == "setup" => {}
                 NodeKind::Element if !crate::components::values::list::leaves_out(d.str(n)) => {
                     kids.extend(elems.next());
                 }

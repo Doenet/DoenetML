@@ -1583,6 +1583,12 @@ pub struct Flags {
     /// settings, so it shares what a write sets with its referent, whatever
     /// that was written as (REFERENCES-1.1).
     pub shown_extend_is_bare: bool,
+    /// A display whose LaTeX tags its rows with their numbers (an `<md>`):
+    /// an extend's rows are numbered where it is shown, so even a bare one
+    /// is planned (#4811).
+    pub tags_rows: bool,
+    /// Its rows are numbered where they do not say (an `<mdn>`).
+    pub numbers_rows: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.

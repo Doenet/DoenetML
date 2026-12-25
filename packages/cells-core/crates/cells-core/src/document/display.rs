@@ -440,7 +440,7 @@ impl Document {
         let ty = self.component_type(c);
         if ty.tag() != "mathInput"
             || self
-                .attr_text(c, "list")
+                .input_attr(c, "list")
                 .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
         {
             return None;
@@ -497,7 +497,10 @@ impl Document {
     /// Whether `c`, or what it is made from before any `hide` is written,
     /// refers to a vertex a shape draws itself (`$p.vertices[2]` of a
     /// `<regularPolygon>`, ADR 0091): the vertex is hidden as a point of its
-    /// own only where it stands, in the shape, so a reference shows it.
+    /// own only where it stands, in the shape, so a reference shows it. So
+    /// is a row of a capped list of points (`$i[2]` of an `<intersection>`)
+    /// that no component gives: its hide is its list's, or says it is past
+    /// the live length, where it is no point and shows the blank.
     pub(crate) fn shows_a_vertex(&self, c: CompIdx) -> bool {
         let mut at = c;
         for _ in 0..self.n_components() {
@@ -509,8 +512,13 @@ impl Document {
             };
             if self.parent(of).is_some_and(|p| {
                 let ty = self.component_type(p);
+                let shape = self.components.shape(p);
                 ty.def().items_named.is_some()
                     && ty.renders() == crate::components::Renders::InGraph
+                    || ty.live_len().is_some()
+                        && shape.lists_points()
+                        && !shape.own_hides()
+                        && !self.components.hidden_with.contains_key(&of)
             }) {
                 return true;
             }

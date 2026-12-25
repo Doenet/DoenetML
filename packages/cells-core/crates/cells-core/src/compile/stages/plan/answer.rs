@@ -4197,13 +4197,10 @@ impl<'a> Planning<'a> {
         }
     }
 
-    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    /// Whether element `x` of template `t` is a `<mathInput list>`, or an
+    /// extend of one.
     fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        self.rd.outlined_elem(t, x).is_ok_and(|el| {
-            crate::components::inputs::math_input::list_attr_makes_a_list(el.component_type)
-                && el.node != NodeId::NONE
-                && self.rd.attr_on(el.node, "list")
-        })
+        self.rd.input_holds_a_list(&self.ar, t, x) == Some(true)
     }
 
     /// Whether reference `p` of template `t` names a `<mathInput list>`
