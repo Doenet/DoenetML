@@ -2299,7 +2299,7 @@ impl<'a> PlanCtx<'_, 'a> {
             && self
                 .p
                 .rd
-                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
+                .holds_several(&self.p.ar, self.p.rd.template_up(self.t, r.hops), x)
     }
 
     /// Reference `p` to a select of one whose pick is one list written

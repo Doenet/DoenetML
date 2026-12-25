@@ -396,42 +396,96 @@ impl Document {
                     .compiled_as_whole(&old, &options, &needs)
                     .ok_or_else(|| refused.clone())?,
             };
-            let carry = Carry::new(&old, &compiled, &self.session);
-            let session = carry.session(&self.session)?;
-            let counts = (*session.counts).clone();
-            // The source's constants are known by the compile's numbers.
-            // Every other handle stays, and a failed build only adds some.
-            let constants = std::mem::take(&mut self.math.constants);
-            let settled = settle(&compiled, &session, &mut self.math, counts, false);
-            let (built, mut session, passes) = match settled {
-                Ok(settled) => settled,
-                Err(e) => {
-                    self.math.constants = constants;
-                    return Err(e.error);
+            match self.settle_in(&old, &options, compiled, past)? {
+                Settled::Taken(passes) => return Ok(total + passes),
+                Settled::More(passes, more) => {
+                    total += passes;
+                    found = more;
                 }
-            };
-            total += passes;
-            found = built
-                .past_cap()
-                .filter(|(node, ..)| !past.contains(node))
-                .map(|(node, _, n)| (node, n.min(f64::from(u32::MAX)) as u32))
-                .collect();
-            if !found.is_empty() {
-                self.math.constants = constants;
-                continue;
             }
-            self.withhold(&built, &mut session, Some(&carry));
-            self.forget_dropped(&built, &mut session);
-            let mut loaded = Loaded::of(compiled.clone());
-            loaded.literal_attrs = self.loaded.literal_attrs.clone();
-            loaded.options = Some(options);
-            self.loaded = loaded;
-            self.built = built;
-            self.session = session;
-            self.math.engine.mark_permanent();
-            return Ok(total);
         }
         Err(refused.clone())
+    }
+
+    /// Where an element is an error for a collection the load found too long
+    /// for it, and the collection now may be shorter: the document compiled
+    /// again with the element reading it, and how many passes that took.
+    /// None, the document as it was, where none would be whole again.
+    pub(super) fn recompile_for_shorter(&mut self) -> Option<u32> {
+        if self.loaded.overfull.is_empty() {
+            return None;
+        }
+        let old = self.loaded.compiled.clone()?;
+        let options = self.loaded.options.clone()?;
+        let past = self.past_cap();
+        let mut needs = old.plans.live_needs.clone();
+        needs
+            .items
+            .retain(|node, _| !self.loaded.overfull.contains(node));
+        let mut total = 0;
+        for _ in 0..MAX_COMPILES {
+            let compiled = Self::compile(old.dast.clone(), &options, needs.clone()).ok()?;
+            // Still too long for each: an error again.
+            if errors(&compiled) >= errors(&old) {
+                return None;
+            }
+            match self.settle_in(&old, &options, compiled, &past).ok()? {
+                Settled::Taken(passes) => return Some(total + passes),
+                Settled::More(passes, found) => {
+                    total += passes;
+                    if !crate::compile::add_needs(&mut needs, found) {
+                        return None;
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// The document built from `compiled`, another compile of its source
+    /// than `old`, with all its session holds; left as it was where a
+    /// collection holds more than an element not in `past` reads, or on an
+    /// error.
+    fn settle_in(
+        &mut self,
+        old: &Compiled,
+        options: &Arc<super::LoadOptions>,
+        compiled: Arc<Compiled>,
+        past: &HashSet<NodeId>,
+    ) -> crate::Result<Settled> {
+        let carry = Carry::new(old, &compiled, &self.session);
+        let session = carry.session(&self.session)?;
+        let counts = (*session.counts).clone();
+        // The source's constants are known by the compile's numbers.
+        // Every other handle stays, and a failed build only adds some.
+        let constants = std::mem::take(&mut self.math.constants);
+        let settled = settle(&compiled, &session, &mut self.math, counts, false);
+        let (built, mut session, passes) = match settled {
+            Ok(settled) => settled,
+            Err(e) => {
+                self.math.constants = constants;
+                return Err(e.error);
+            }
+        };
+        let found: Vec<_> = built
+            .past_cap()
+            .filter(|(node, ..)| !past.contains(node))
+            .map(|(node, _, n)| (node, n.min(f64::from(u32::MAX)) as u32))
+            .collect();
+        if !found.is_empty() {
+            self.math.constants = constants;
+            return Ok(Settled::More(passes, found));
+        }
+        self.withhold(&built, &mut session, Some(&carry));
+        self.forget_dropped(&built, &mut session);
+        let mut loaded = Loaded::of(compiled.clone());
+        loaded.literal_attrs = self.loaded.literal_attrs.clone();
+        loaded.options = Some(options.clone());
+        self.loaded = loaded;
+        self.built = built;
+        self.session = session;
+        self.math.engine.mark_permanent();
+        Ok(Settled::Taken(passes))
     }
 
     /// The document compiled to read what `needs` says, where that makes no
@@ -442,14 +496,24 @@ impl Document {
         options: &super::LoadOptions,
         needs: &crate::compile::LiveNeeds,
     ) -> Option<Arc<Compiled>> {
-        let errors = |c: &Compiled| {
-            (c.diagnostics.iter())
-                .filter(|d| d.kind == crate::DiagnosticKind::Error)
-                .count()
-        };
         let compiled = Self::compile(old.dast.clone(), options, needs.clone()).ok()?;
         (errors(&compiled) == errors(old)).then_some(compiled)
     }
+}
+
+/// What a build of another compile came to, after so many passes.
+enum Settled {
+    /// It is the document's now.
+    Taken(u32),
+    /// Not taken: elements would have to read more items, each so many.
+    More(u32, Vec<(NodeId, u32)>),
+}
+
+/// How many errors a compile of the document has.
+fn errors(c: &Compiled) -> usize {
+    (c.diagnostics.iter())
+        .filter(|d| d.kind == crate::DiagnosticKind::Error)
+        .count()
 }
 
 /// `n` items and room for more.

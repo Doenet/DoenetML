@@ -208,7 +208,7 @@ impl<'a> SourceReader<'a> {
     /// Whether element `x` of template `t` holds several maths, of a count a
     /// value gives, that a reference to it reads as one list: a `<mathInput
     /// list>`, a repeat or a collect, no list over a value.
-    pub(in crate::compile) fn holds_several(&self, t: TemplateId, x: ElemId) -> bool {
+    pub(in crate::compile) fn holds_several(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> bool {
         let el = &self.outlined(t).elems[x.index()];
         match el.body {
             Body::Repeat { .. } | Body::Collect { .. } => {
@@ -216,11 +216,7 @@ impl<'a> SourceReader<'a> {
                     && !el.component_type.plays(Role::WrittenTexts)
                     && !el.component_type.plays(Role::WrittenBooleans)
             }
-            _ => {
-                el.node != NodeId::NONE
-                    && self.dast.str(el.node) == "mathInput"
-                    && self.is_list_input(el.node)
-            }
+            _ => self.input_holds_a_list(ar, t, x) == Some(true),
         }
     }
 

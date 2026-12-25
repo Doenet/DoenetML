@@ -180,6 +180,9 @@ pub struct Loaded {
     /// How it was loaded, kept where an element reads the first items of a
     /// collection: a state restored may have it compiled again to read more.
     pub(crate) options: Option<Arc<LoadOptions>>,
+    /// The elements that are errors for a collection too long for them
+    /// (`Plans::overfull`), which a shorter one may bring back.
+    pub(crate) overfull: Arc<[NodeId]>,
     /// The elements' stable keys, by which saved state names cells.
     pub(crate) keys: Arc<crate::compile::keys::Keys>,
     /// The document's structural depth: zero without repeats.
@@ -339,6 +342,7 @@ impl Loaded {
     /// What a load settles from `compiled`, which a document with a
     /// repeat keeps to rebuild from.
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
+        let overfull = compiled.plans.overfull();
         Loaded {
             literal_attrs: Arc::default(),
             list_answers: compiled.plans.list_answers.clone(),
@@ -367,8 +371,10 @@ impl Loaded {
             // what reads it was compiled for (#3847).
             compiled: (compiled.plans.has_repeats()
                 || !compiled.plans.variants.free_draws.is_empty()
-                || compiled.plans.reads_first_items())
+                || compiled.plans.reads_first_items()
+                || !overfull.is_empty())
             .then_some(compiled),
+            overfull: overfull.into(),
         }
     }
 }
@@ -670,15 +676,28 @@ impl Document {
                 .then(|| self.parent(c))
                 .flatten()
         })
+        .find_map(|c| self.input_attr(c, name))
+    }
+
+    /// Attribute `name` of input `input` as written, else as the nearest
+    /// input it extends writes it: an extend is the same input, and reads
+    /// what is typed into it as its source does (REFERENCES-1.9, #4680).
+    pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
+        let ty = self.component_type(input);
+        std::iter::successors(Some(input), |&c| {
+            self.components
+                .referent(c)
+                .filter(|&r| self.component_type(r) == ty)
+        })
         .find_map(|c| self.attr_text(c, name))
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
-    /// list>`, or the input an answer whose content is a list made
+    /// list>` or an extend of one, or the input an answer whose content is a list made
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
         if self
-            .attr_text(input, "list")
+            .input_attr(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         {
             return true;
