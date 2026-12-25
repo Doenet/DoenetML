@@ -88,16 +88,22 @@ impl Planning<'_> {
         } else if let Some(flag) = literal("labelIsName")
             && !flag.trim().eq_ignore_ascii_case("false")
         {
-            let el = self.rd.own_row(t, e);
-            let name = if el.name == crate::dast::StrId::NONE {
-                String::new()
-            } else {
-                d.strings.get(el.name).to_string()
-            };
-            let id = self
-                .ar
-                .intern_literal(d, &crate::program::text_ops::name_as_label(&name));
+            let id = self.name_label(t, e);
             Source::Leaf(Leaf::GivenText(Some(id)))
+        } else if let Some(a) = (node != NodeId::NONE)
+            .then(|| d.attr(node, "labelIsName"))
+            .flatten()
+            .filter(|&a| self.rd.attr_text(a).is_none())
+        {
+            // Written with a reference: its name while that is true.
+            let is_name = self.echo_reference(t, e, a, "labelIsName", Some(ValueKind::Boolean))?;
+            let is_name = self.hide(t, e, is_name);
+            let pick = self.hide(t, e, Source::computed_k(OpSpec::Add, is_name, 1.0));
+            let none = self.choice_text("");
+            let no = self.hide(t, e, none);
+            let name = Source::Leaf(Leaf::GivenText(Some(self.name_label(t, e))));
+            let yes = self.hide(t, e, name);
+            Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
         } else if let Some(p) = self.label_referent(t, e) {
             // An extend's or a copy's: its referent's label, unless it
             // writes `labelIsName` (INHERITANCE-1.9), as the view draws
@@ -135,6 +141,20 @@ impl Planning<'_> {
 }
 
 impl Planning<'_> {
+    /// The name of element `e` made a label (`labelIsName`), empty for one
+    /// with none.
+    fn name_label(&mut self, t: TemplateId, e: ElemId) -> crate::dast::StrId {
+        let d = self.rd.dast;
+        let el = self.rd.own_row(t, e);
+        let name = if el.name == crate::dast::StrId::NONE {
+            String::new()
+        } else {
+            d.strings.get(el.name).to_string()
+        };
+        self.ar
+            .intern_literal(d, &crate::program::text_ops::name_as_label(&name))
+    }
+
     /// The label of the answer input `e` is the one input written in, as
     /// the answer writes it: its last `<label>` child, read as a reference
     /// to it, or its `label` attribute. None for an element that is no

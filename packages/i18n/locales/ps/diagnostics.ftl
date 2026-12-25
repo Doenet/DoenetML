@@ -465,6 +465,10 @@ reference-no-referent = د حوالې لپاره هېڅ مرجع ونه موند
 
 reference-multiple-referents = د حوالې لپاره له یوې څخه زیاتې مرجع ګانې وموندل شوې: `{ $reference }`
 
+reference-names-nothing = د حوالې لپاره هېڅ مرجع ونه موندل شوه: `{ $reference }`
+
+reference-names-several = د حوالې لپاره له یوې څخه زیاتې مرجع ګانې وموندل شوې: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = د `<{ $componentType }>` د { $attribute } ځانګړنې بڼه ناسمه ده۔

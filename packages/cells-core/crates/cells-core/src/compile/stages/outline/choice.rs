@@ -530,7 +530,7 @@ impl Outlining<'_> {
             n,
             "doenet-w0107",
             &format!("Invalid children for `<select>`: Found invalid children: {child}"),
-            std::collections::BTreeMap::from([
+            Vec::from([
                 ("componentType", "select".to_string()),
                 ("children", child.clone()),
                 ("rowOfTabular", "false".to_string()),

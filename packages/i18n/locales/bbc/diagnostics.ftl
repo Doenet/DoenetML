@@ -495,6 +495,10 @@ reference-no-referent = Ndang jumpang na ditudu referensi: `{ $reference }`
 
 reference-multiple-referents = Torop na ditudu referensi: `{ $reference }`
 
+reference-names-nothing = Ndang jumpang na ditudu referensi: `{ $reference }`
+
+reference-names-several = Torop na ditudu referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format ni atribut { $attribute } ni `<{ $componentType }>` sala.

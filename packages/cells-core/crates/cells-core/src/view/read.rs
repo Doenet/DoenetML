@@ -99,6 +99,37 @@ impl<'d> Reader<'d> {
         }
     }
 
+    /// Record the settings written with a reference that describing `c` may
+    /// read ([`Document::attr_through`]): its own, those of what it is in
+    /// (a cascade's `boxAll`), and those of its parts and theirs (a
+    /// table's column's).
+    pub(crate) fn follow_settings(&mut self, c: CompIdx) {
+        if self.doc.loaded.given_settings.is_empty() {
+            return;
+        }
+        let mut read = vec![c];
+        let mut up = self.doc.parent(c);
+        while let Some(p) = up {
+            read.push(p);
+            up = self.doc.parent(p);
+        }
+        let parts = |of: CompIdx| {
+            self.doc.children(of).filter_map(|k| match k {
+                Child::Component(k) => Some(k),
+                _ => None,
+            })
+        };
+        for k in parts(c) {
+            read.push(k);
+            read.extend(parts(k));
+        }
+        for k in read {
+            for cell in self.doc.setting_reads(k) {
+                self.follow(cell);
+            }
+        }
+    }
+
     /// The value of `cell`, recorded, where the load keeps it; none where
     /// it doesn't, and the caller says what stands for it: the default, or
     /// what is written.
@@ -205,20 +236,6 @@ pub(crate) fn prop_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellId
         .iter()
         .position(|p| p.name == name && p.echo.is_none())?;
     doc.comp_cells(c).get(i).copied()
-}
-
-/// The cell of the echo `name` of `c` (ADR 0124): its type table's, or
-/// one planned in a port of no table where the document reads it.
-pub(crate) fn echo_cell(doc: &Document, c: CompIdx, name: &str) -> Option<CellIdx> {
-    let ty = doc.component_type(c);
-    match ty
-        .prop_defs()
-        .iter()
-        .position(|p| p.name == name && p.echo.is_some())
-    {
-        Some(i) => doc.comp_cells(c).get(i).copied(),
-        None => doc.echo_cell(c, name),
-    }
 }
 
 /// The cells of `c` after its type table's props (a polygon's vertices, a

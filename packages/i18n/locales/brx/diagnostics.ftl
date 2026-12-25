@@ -473,6 +473,10 @@ reference-no-referent = सोमोन्दोनि जेबो थांख
 
 reference-multiple-referents = सोमोन्दोनि गोबां थांखि मोनखांबाय: `{ $reference }`
 
+reference-names-nothing = सोमोन्दोनि जेबो थांखि मोनाखै: `{ $reference }`
+
+reference-names-several = सोमोन्दोनि गोबां थांखि मोनखांबाय: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`नि { $attribute } आखुथायनि गोरोन्थि रोखोम।

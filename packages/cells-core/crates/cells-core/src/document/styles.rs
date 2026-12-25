@@ -28,10 +28,10 @@ pub(super) struct Restyled {
 /// Styles, as a reader resolves them.
 impl Document {
     /// Whether `comp`'s drag flag for a request on its prop `prop`
-    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
+    /// (`drag_flag`) is false now, so the core API
     /// refuses the request (ADR 0120, #3369).
     /// A value drawn at its anchor has its `draggable` as an echo, planned
-    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
+    /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
         match self
             .drag_flag(comp, prop, item, alone)
@@ -46,10 +46,6 @@ impl Document {
     /// written, its source's for a copy; none for one that writes none, and
     /// for a type with no anchor.
     pub(crate) fn anchored_draggable(&self, comp: CompIdx) -> Option<bool> {
-        if let Some(cell) = self.echo_cell(comp, "draggable") {
-            let v = self.cells[cell.index()];
-            return (!v.is_nan()).then_some(v != 0.0);
-        }
         self.component_type(comp).anchor_props()?;
         let written = self.attr_through(comp, "draggable")?;
         Some(!written.trim().eq_ignore_ascii_case("false"))

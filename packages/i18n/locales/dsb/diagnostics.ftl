@@ -537,6 +537,10 @@ reference-no-referent = Za referencu `{ $reference }` njejo se žeden referent n
 
 reference-multiple-referents = Za referencu `{ $reference }` jo se wjacore referenty namakało
 
+reference-names-nothing = Za referencu `{ $reference }` njejo se žeden referent namakał
+
+reference-names-several = Za referencu `{ $reference }` jo se wjacore referenty namakało
+
 ## Children that do not match
 
 children-invalid-attribute-format = Njepłaśiwy format atributa { $attribute } wót `<{ $componentType }>`.
