@@ -486,3 +486,16 @@ fn an_extend_of_a_section_with_an_extended_pick() {
         <section name="g"><group extend="$o[2]"/></section><section extend="$g"/>"#;
     assert!(has(&load(src).unwrap(), "cells-unsupported"));
 }
+
+/// An index with nothing in it, after a name a case declares, and a name in
+/// an option whose element is in error, read nothing.
+#[test]
+fn an_empty_index_and_a_name_in_an_option_in_error() {
+    let doc = shows(
+        r#"<conditionalContent name="o" condition="true"><list name="l">1 2</list></conditionalContent><p name="q">$o.l[]</p>"#,
+        "",
+    );
+    assert!(has(&doc, "doenet-w0163"));
+    let src = r#"<select name="o"><option><math><answer/><math name="v">x</math></math></option></select><p>$o.v</p>"#;
+    assert!(has(&load(src).unwrap(), "cells-unsupported"));
+}

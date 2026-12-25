@@ -490,7 +490,9 @@ describe("score reports", () => {
             .map((e) => ({
                 object: JSON.parse(e.object),
                 result: JSON.parse(e.result),
-            }));
+            }))
+            // The document's check work sends its own event first.
+            .filter((e) => e.object.componentType !== "document");
         const numbers = submitted.map((e) => [
             e.object.rootName,
             e.object.answerNumber,

@@ -144,6 +144,8 @@ struct Outlining<'a> {
     /// the container copy that made it, so a copy of that copy makes its
     /// clone's clone visible up to the copy's clone, not further.
     clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
+    /// The adder whose children each `_addedChildren` holds (ADR 0138).
+    adder_nodes: HashMap<(TemplateId, ElemId), NodeId>,
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
@@ -297,6 +299,7 @@ impl<'a> Outlining<'a> {
             lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
+            adder_nodes: HashMap::default(),
             ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
             math_choices: HashMap::default(),
@@ -378,6 +381,7 @@ impl<'a> Outlining<'a> {
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
         let templates = self.settled.templates.len();
+        self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");

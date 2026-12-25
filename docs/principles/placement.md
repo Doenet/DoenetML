@@ -484,13 +484,6 @@ steps:
     - { do: typeMath, name: mi, value: "2", expect: {} }
     - { do: submit, name: d, expect: {} }
     - { do: submit, name: e, expect: { showsOf: [{ name: p, shows: "0 0" }, { name: q, shows: "2 2" }, { name: m, shows: "2 2" }] } }
-expectedFailures:
-    cells:
-        ref: "#4338"
-        reason: "an entry an award reads beside an input isn't counted as a response"
-        fails:
-            - "after step 3 (submit): q shows"
-            - "after step 6 (submit): q shows"
 ```
 
 ```yaml case

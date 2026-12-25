@@ -87,9 +87,13 @@ fn an_order_of_components_has_no_value() {
         said[0].contains("has no value a <text> can show"),
         "{said:?}"
     );
-    // Not supported yet, said and not shown wrong.
-    let (_, said) = of(&format!(r#"{FOUR}|<list>$s</list>"#));
-    assert!(said[0].contains("as an item of a <list>"), "{said:?}");
+    // A list of one holds what it shows, in its order.
+    let shown = parts(&format!(
+        r#"{FOUR}|<list>$s</list>|<list extend="$s"/>|<list name="l">$s<p>F</p></list>|$l[5]"#
+    ));
+    assert_eq!([&shown[1], &shown[2]], [&shown[0], &shown[0]]);
+    assert_eq!(shown[3], format!("{}F", shown[0]));
+    assert_eq!(shown[4], "F");
 }
 
 /// A copy's inputs are its original's: typing in one shows in the other.

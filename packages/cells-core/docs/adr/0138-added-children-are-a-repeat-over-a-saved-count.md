@@ -59,7 +59,11 @@ Each runs as an action does, so `triggerWith`, `triggerWhen` and a
   which adder each addition was (a choice per iteration) would keep the
   click order; no case tells the two apart, and it can replace this one
   without changing what is saved for a single adder.
-- An extend of the target is refused (`cells-uncopyable-type`), as any
-  repeat inside a copied container that has no DoenetML to rebuild from.
+- In an extend or a copy of the target, or of what holds it (amended
+  2026-12-25), the `_addedChildren` is cloned with a body outlined again
+  from the adder's children (`Outlining::clone_added_body`). An extend's
+  has its original's count, and each iteration extends the original's; a
+  copy's has a count of its own, which a button copied with it writes. A
+  copy or an extend of the button alone acts on its source's target.
 - `addChildren` with a `value` (#2690) and a target named through
   another template are not done; they keep the warning.
