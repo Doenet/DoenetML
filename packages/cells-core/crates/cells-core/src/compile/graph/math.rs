@@ -89,7 +89,10 @@ impl<'c> Stamp<'c> {
             } else {
                 self.op(
                     t,
-                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: true,
+                        latex: false,
+                    }),
                     vec![target],
                 )
             };

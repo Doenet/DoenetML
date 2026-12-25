@@ -308,7 +308,7 @@ impl<'a, 'c> Constants<'a, 'c> {
                 self.range(c)
             }
             Count::Picks(cid) => match self.num_to_select(cid) {
-                Some(n) => Range::point(n as f64),
+                Some(r) => r,
                 None => return Verdict::Unstable,
             },
         };
@@ -412,10 +412,10 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
-    /// The `numToSelect` of select `cid`: the value of its port when that
-    /// is the same in every scope; None otherwise. Not checked here (a
-    /// select's own check is `check_choices`).
-    pub(crate) fn num_to_select(&mut self, cid: ChoiceId) -> Option<u32> {
+    /// What the `numToSelect` of select `cid` can be; None where its port
+    /// is no constant. Not checked here (a select's own check is
+    /// `check_choices`).
+    pub(crate) fn num_to_select(&mut self, cid: ChoiceId) -> Option<Range> {
         let def = &self.c.plans.choices[cid.index()];
         let (t, e) = def.at;
         let pi = num_to_select_port(self.c.plans.templates[t.index()].row(e).component_type);
@@ -426,8 +426,7 @@ impl<'a, 'c> Constants<'a, 'c> {
         if self.nonconst[n.index()] {
             return None;
         }
-        let v = self.range(n).as_point()?;
-        (v >= 0.0 && v.fract() == 0.0 && v <= u32::MAX as f64).then_some(v as u32)
+        Some(self.range(n))
     }
 
     // ---- ranges ------------------------------------------------------------
@@ -746,7 +745,7 @@ pub(crate) fn check_choices(
     g: &TemplateGraph,
     k: &mut Constants<'_, '_>,
     c: CompiledRef<'_>,
-) -> std::result::Result<Vec<(ChoiceId, u32)>, Failure> {
+) -> std::result::Result<Vec<(ChoiceId, PickCount)>, Failure> {
     let mut picks = Vec::new();
     let mut more = Vec::new();
     for comp in &g.comps {
@@ -784,7 +783,64 @@ pub(crate) fn check_choices(
     }
     picks.order_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
+    check_draw_indexes(g, k, c, &picks)?;
     Ok(picks)
+}
+
+/// A literal index past the most picks a select makes, or the most values
+/// a selection draws, where a value gives how many: it can never give
+/// anything (DIAGNOSTICS-2.7), as one past a literal count can't.
+fn check_draw_indexes(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    c: CompiledRef<'_>,
+    picks: &[(ChoiceId, PickCount)],
+) -> std::result::Result<(), Failure> {
+    use crate::error::Holds;
+    let mut past: Vec<(RefId, i64, NodeId, Holds)> = Vec::new();
+    for &(cid, at, p) in &g.pick_indexes {
+        let def = &c.plans.choices[cid.index()];
+        if let Some(&(_, count)) = picks.iter().find(|p| p.0 == cid)
+            && def.num_to_select.is_none()
+            && at > i64::from(count.most)
+        {
+            let node = c.plans.templates[def.at.0.index()].row(def.at.1).node;
+            past.push((p, at, node, Holds::Picks(count.most as usize)));
+        }
+    }
+    for &(list, live, at, p) in &g.list_indexes {
+        let Comp::Elem(t, e) = list else { continue };
+        let node = c.plans.templates[t.index()].row(e).node;
+        let drawn = !node.is_none()
+            && ["numToSelect", "numSamples"]
+                .iter()
+                .any(|a| c.dast.attr_peek(node, a).is_some());
+        if drawn
+            && k.is_constant(live)
+            && let Range::Span(_, most) = k.range(live)
+            && at as f64 > most
+        {
+            past.push((p, at, node, Holds::Items(most.max(0.0) as usize)));
+        }
+    }
+    for (p, at, of, has) in past {
+        let node = c.plans.refs[p.index()].node;
+        if node.is_none() || of.is_none() {
+            continue;
+        }
+        let written = c.dast.macro_written(node);
+        let end = written.find(&format!("[{at}]")).unwrap_or(written.len());
+        return Err(Failure {
+            error: Error::NoEntry {
+                display: written[..end].to_string(),
+                entry: at,
+                referent: format!("the `<{}>`", c.dast.str(of)),
+                has,
+            },
+            node: Some(node),
+        });
+    }
+    Ok(())
 }
 
 /// An element that reads the first items of a collection (ADR 0129):
@@ -1464,8 +1520,9 @@ fn check_primes(
 }
 
 /// A `<select>`, element `e` of template `t`, choice `cid`: its
-/// `numToSelect` the same whole number in every scope, and drawable from
-/// its options (ADR 0014). Returns the number.
+/// `numToSelect` a constant, and whatever it can be drawable from its
+/// options (ADR 0014). Returns the most it can be, and whether it varies
+/// by the scope or the variant.
 fn check_select(
     g: &TemplateGraph,
     k: &mut Constants<'_, '_>,
@@ -1473,26 +1530,39 @@ fn check_select(
     t: TemplateId,
     e: ElemId,
     cid: ChoiceId,
-) -> std::result::Result<u32, Error> {
+) -> std::result::Result<PickCount, Error> {
     let node = c.plans.templates[t.index()].row(e).node;
     let pi = num_to_select_port(c.plans.templates[t.index()].row(e).component_type);
     if (g.n_ports[t.index()][e.index()] as usize) <= pi {
-        return Ok(0);
+        return Ok(PickCount::default());
     }
     let port = g.port(t, e, pi);
     constant_param(k, c, "select", node, "numToSelect", port)?;
     let r = k.range(port);
-    let Some(v) = r.as_point() else {
-        return Err(Error::ChoiceDomain {
-            tag: "select".into(),
-            reason: format!(
-                "its numToSelect (\"{}\") must be the same in every scope, and is {}",
-                attr_text(c, node, "numToSelect"),
-                show(r)
-            ),
-            when: known("numToSelect", r),
-            left: None,
-        });
+    let domain = |reason: String, left| Error::ChoiceDomain {
+        tag: "select".into(),
+        reason,
+        when: known("numToSelect", r),
+        left,
+    };
+    let varies = r.as_point().is_none();
+    let v = match r {
+        // One that is not whole at some draw picks as many as the next
+        // whole number, as the current core's does.
+        // One with no bound (an iteration of a repeat an input lengthens)
+        // draws with replacement whatever it is.
+        Range::Span(lo, hi) if lo >= 0.0 && varies => hi.ceil().min(f64::from(u32::MAX)),
+        Range::Span(lo, _) if !varies => lo,
+        _ => {
+            return Err(domain(
+                format!(
+                    "its numToSelect (\"{}\") must be a number of options, and is {}",
+                    attr_text(c, node, "numToSelect"),
+                    show(r)
+                ),
+                None,
+            ));
+        }
     };
     if v < 0.0 || v.fract() != 0.0 || v > u32::MAX as f64 {
         return Err(Error::BadValue {
@@ -1507,6 +1577,16 @@ fn check_select(
     // for every iteration a student adds (ADR 0014).
     let n = def.branches.len();
     if n > 0 && num > 0 {
+        if varies && !def.with_replacement && num as usize > n {
+            return Err(domain(
+                format!(
+                    "it has {n} options, and its numToSelect (\"{}\") is {}",
+                    attr_text(c, node, "numToSelect"),
+                    show(r)
+                ),
+                Some((n as f64, v)),
+            ));
+        }
         if !def.with_replacement && num as usize > n {
             return Err(Error::TooFewOptions {
                 wanted: num as usize,
@@ -1520,5 +1600,5 @@ fn check_select(
             ));
         }
     }
-    Ok(num)
+    Ok(PickCount { most: num, varies })
 }

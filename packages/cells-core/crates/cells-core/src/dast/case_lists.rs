@@ -17,6 +17,9 @@ pub(crate) struct CaseLists {
     /// The references a `copy` is of, which holds the case shown when it is
     /// made (COPIES-1.1).
     pub(crate) copied: Vec<NodeId>,
+    /// The references read as a list's items or its value: an operand of a
+    /// list, of an operator or of a value, or what a list extends.
+    pub(crate) operands: Vec<NodeId>,
 }
 
 /// The tags that read their children as items (LISTS-2.5), where what a
@@ -310,6 +313,19 @@ impl Dast {
             .filter_map(|n| self.attr_peek(n, "copy"))
             .flat_map(|a| self.attr_children(a).to_vec())
             .collect();
+        let operands = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .flat_map(|n| {
+                let tag = self.str(n);
+                let reads = READS_ITEMS.contains(&tag) || VALUES.contains(&tag);
+                let children = reads.then(|| self.children(n));
+                let extended = (LISTS.contains(&tag).then(|| self.attr_peek(n, "extend")))
+                    .flatten()
+                    .map(|a| self.attr_children(a));
+                children.into_iter().chain(extended).flatten().copied()
+            })
+            .filter(|&n| self.kind(n) == NodeKind::Macro)
+            .collect();
         self.mark_document();
         let mut b = DastWriter::resume(std::mem::take(self));
         let (list, extend) = (b.intern("list"), b.intern("extend"));
@@ -326,6 +342,7 @@ impl Dast {
             reads,
             lists,
             copied,
+            operands,
         }));
     }
 

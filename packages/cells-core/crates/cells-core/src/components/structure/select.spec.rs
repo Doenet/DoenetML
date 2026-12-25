@@ -57,8 +57,9 @@ spec! {
         diagnostics["doenet-e0070"]
     }
 
-    case "a numToSelect that differs between iterations is refused" {
-        doenet r#"<repeatForSequence length="3" indexName="i">
+    // One that differs and that its options cover picks as many (ADR 0129).
+    case "a numToSelect that some iteration can't draw is refused" {
+        doenet r#"<repeatForSequence length="4" indexName="i">
                     <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
                   </repeatForSequence>"#;
         diagnostics["doenet-e0073"]

@@ -2144,9 +2144,6 @@ ATTRIBUTES-2.2.
 
 **Related.** INTERACTION-1.1, INTERACTION-1.3, INTERACTION-2.1, ATTRIBUTES-2.2.
 
-**Status.** Known violations: #4548 (the cells core: a drag that writes two entries of a list's entry
-keeps one).
-
 **Cases.**
 
 ```yaml case
@@ -3313,20 +3310,6 @@ steps:
     - { do: drag, name: M2, to: [5, 6], expect: { renders: { M2: { coords: [5, 6] }, Q2: { coords: [7, 8] }, P: { coords: [3, 4] } } } }
     - { do: drag, name: M3, to: [5, 6], expect: { renders: { M3: { coords: [5, 6] }, Q3: { coords: [7, 8] }, c: { center: [3, 4] } } } }
     - { do: drag, name: M4, to: [5, 6], expect: { renders: { M4: { coords: [5, 6] }, Q4: { coords: [7, 8] }, l: { points: [[3, 4], [0, 0]] } } } }
-expectedFailures:
-    cells:
-        ref: "#4449"
-        reason: "a circle's center or a line's point read in a point's expression is refused, and the point is an error"
-        fails:
-            - "after the load: renders M3: it is"
-            - "after the load: renders M4: it is"
-            - 'after the load: unexpected error doenet-e0106 at "<point name=\"M3\"'
-            - 'after the load: unexpected error doenet-e0106 at "<point name=\"M4\"'
-            - 'after step 1 (drag): unexpected error doenet-e0106 at "<point name=\"M3\"'
-            - 'after step 1 (drag): unexpected error doenet-e0106 at "<point name=\"M4\"'
-            - 'after step 2 (drag): unexpected error doenet-e0106 at "<point name=\"M3\"'
-            - 'after step 2 (drag): unexpected error doenet-e0106 at "<point name=\"M4\"'
-            - "after step 3 (drag): Error"
 ```
 
 ```yaml case

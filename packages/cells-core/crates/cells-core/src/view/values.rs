@@ -256,8 +256,13 @@ impl Reader<'_> {
         // otherwise (an empty cell's math) is blank.
         // A symbolic number (a coordinate that is no number, #3441) is its
         // math, not a blank.
+        // One lowered to a number (its `expr` no math cell) is `NaN` where
+        // what it computes has no value, a blank only where that is missing
+        // (VALUES-2.3).
         let blank_nan = value.is_nan() && crate::program::symbolic_handle(value).is_none();
-        if missing || (blank_nan && expr.is_some() && !self.numeric_input_value(c)) {
+        let holds_math =
+            expr.is_some_and(|e| self.doc.value_types.get(e.index()) == Some(&ValueType::Math));
+        if missing || (blank_nan && holds_math && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -498,8 +503,9 @@ impl Reader<'_> {
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
             .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
-        let pieces: Vec<String> = doc
-            .children(c)
+        let children = super::tree::components_in_order(self, c, doc.children(c).collect());
+        let pieces: Vec<String> = children
+            .into_iter()
             .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),

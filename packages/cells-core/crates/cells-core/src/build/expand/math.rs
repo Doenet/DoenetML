@@ -636,7 +636,10 @@ impl<'c> Builder<'c> {
                 return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[math], scope));
             }
             return Ok(self.op_slot(
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: true,
+                    latex: false,
+                }),
                 &[slot],
                 scope,
             ));

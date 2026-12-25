@@ -447,6 +447,7 @@ impl Outlining<'_> {
             self.settle_lists();
             return Ok(());
         }
+        self.wait_for_cells(rt, r)?;
         Reader::new(self.dast, &self.settled).referent_type(
             &self.ar,
             self.boxes.visible(&self.tables),
@@ -478,6 +479,40 @@ impl Outlining<'_> {
             if el.node == NodeId::NONE {
                 el.cloned = false;
             }
+        }
+        Ok(())
+    }
+
+    /// Make the clones of each cell in component `r` of template `t`, or in
+    /// the whole template for its root scope, which is about to be copied: one of a spreadsheet's cell by its address
+    /// waits for the grids, and so does the copy, which has made nothing
+    /// yet.
+    fn wait_for_cells(&mut self, t: TemplateId, r: ElemId) -> Result<()> {
+        if self.grids_made {
+            return Ok(());
+        }
+        let below = |b: &Self, x: ElemId| -> Vec<ElemId> {
+            let elem = |c: &Child| match c {
+                Child::Elem(k) => Some(*k),
+                _ => None,
+            };
+            let held = b.outlined(t);
+            let children = match x {
+                ROOT_SCOPE => &held.children,
+                x => &held.elems[x.index()].children,
+            };
+            children.iter().filter_map(elem).collect()
+        };
+        let mut todo = below(self, r);
+        while let Some(x) = todo.pop() {
+            let el = &self.outlined(t).elems[x.index()];
+            if el.clones_pending && el.component_type.tag() == "cell" {
+                self.expand_container_copy(t, x)?;
+                if self.grid_copies.contains(&(t, x)) {
+                    return Err(Error::NoGridYet(self.rd().elem_label(t, x)));
+                }
+            }
+            todo.extend(below(self, x));
         }
         Ok(())
     }
@@ -1684,6 +1719,16 @@ impl Outlining<'_> {
         {
             return true;
         }
+        // A list by an index into a repeat or a collect, named after it or
+        // written with more items (`$r[$i].l`), or a shape's points so: its
+        // items, then those written.
+        if tag == "list"
+            && d.attr_name(a).eq_ignore_ascii_case("extend")
+            && d.attr_peek(node, "type").is_none()
+            && self.rd().names_list_by_index(&self.ar, t, p, blank)
+        {
+            return true;
+        }
         if !is_list {
             return false;
         }
@@ -1704,8 +1749,11 @@ impl Outlining<'_> {
                 Step::Item(crate::components::Collection::Picks, _),
             ] = plan.steps[..]
         {
+            // So is it where a list is made for a name in cases, whose length
+            // is its own.
             let rt = self.rd().template_up(t, plan.hops);
-            return self.outlined(rt).elems[x.index()].extend.is_some();
+            return self.outlined(rt).elems[x.index()].extend.is_some()
+                || d.is_case_list_node(node);
         }
         blank
             && plan.prop.is_none()
@@ -2299,6 +2347,11 @@ impl Outlining<'_> {
                     r.hops = 0;
                 }
                 ExtendAs::Prop(dp) => {
+                    // Its LaTeX, read there as a number (`read_as_number`):
+                    // missing while it writes none (#4516). A copy starts
+                    // from the number itself, a seed being held as it is.
+                    let linked = !self.outlined(t).elems[e.index()].copy.unlinked();
+                    let dp = if of_latex && linked { "value" } else { dp };
                     let named = self.rd().prop_named(&self.ar, t, p, dp)?;
                     let r = self.ar.ref_mut(p);
                     r.prop = named;
@@ -3261,7 +3314,12 @@ impl Outlining<'_> {
                 Err(Error::AwaitsClones { template, elem }) => {
                     // What the attempt planned is planned again.
                     self.ar.truncate_refs(n);
-                    self.expand_container_copy(TemplateId::new(template), ElemId::new(elem))?;
+                    let (t, e) = (TemplateId::new(template), ElemId::new(elem));
+                    self.expand_container_copy(t, e)?;
+                    // It waits for the grids, and so does what reads it.
+                    if !self.grids_made && self.grid_copies.contains(&(t, e)) {
+                        return Err(Error::NoGridYet(self.rd().elem_label(t, e)));
+                    }
                 }
                 r => return r,
             }

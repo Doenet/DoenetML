@@ -476,3 +476,62 @@ fn an_update_of_a_response_is_an_error() {
     .unwrap();
     assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-action-never-acts"));
 }
+
+/// A tag in a when made from a value or an input reads it as a reference
+/// does: it is a response, and a blank one earns nothing (ANSWERS-2.1,
+/// ANSWERS-1.9).
+#[test]
+fn what_a_tag_in_a_when_extends_is_a_response() {
+    for (made, when, shown) in [
+        (
+            r#"<math name="n">x</math>"#,
+            r#"<math extend="$n"/> = x"#,
+            "1 x 1",
+        ),
+        (
+            r#"<number name="n">3</number>"#,
+            r#"<number copy="$n"/> = 3"#,
+            "1 3 1",
+        ),
+        (
+            r#"<text name="n">q</text>"#,
+            r#"<text extend="$n"/> = q"#,
+            "1 q 1",
+        ),
+        (
+            r#"<number name="n">3</number>"#,
+            r#"<sum><number extend="$n"/> 1</sum> = 4"#,
+            "1 3 1",
+        ),
+        (
+            r#"<number name="n">3</number>"#,
+            r#"<number extend="$n"/> = $n"#,
+            "1 3 1",
+        ),
+        (
+            r#"<mathInput name="n" prefill="x"/>"#,
+            r#"<math extend="$n"/> = x"#,
+            "1 x 1",
+        ),
+        (
+            r#"<mathInput name="n"/>"#,
+            r#"<math extend="$n"/> != 1"#,
+            "1 ＿ 0",
+        ),
+        (
+            r#"<textInput name="n" prefill="q"/>"#,
+            r#"<text extend="$n"/> = q"#,
+            "1 q 1",
+        ),
+        (
+            r#"<booleanInput name="n" prefill="true"/>"#,
+            r#"<boolean extend="$n"/>"#,
+            "1 true 1",
+        ),
+    ] {
+        let doenetml = format!(
+            r#"{made}<answer name="a"><award><when>{when}</when></award></answer><p name="p">$a.numSubmittedResponses $a $a.creditAchieved</p>"#
+        );
+        assert_eq!(after_submit(&doenetml, &["a"]), shown, "{made}{when}");
+    }
+}
