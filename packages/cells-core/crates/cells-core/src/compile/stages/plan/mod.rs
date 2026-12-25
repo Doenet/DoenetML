@@ -1319,7 +1319,7 @@ impl<'a> Planning<'a> {
             }
             ElemShape::ByType(Some(_)) if let Some(p) = self.copied_value(t, e) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                self.tables[t.index()].plans[e.index()].set_settings(Some(SettingsOf {
                     from: p,
                     entry: None,
                 }));
