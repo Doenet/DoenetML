@@ -94,9 +94,9 @@ use expand::*;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BuildError {
     /// The structure at these counts is over the size budget
-    /// ([`Error::TooLarge`]).
+    /// ([`Error::TooLarge`]), found at the element given.
     #[error("{0}")]
-    TooLarge(String),
+    TooLarge(String, Option<NodeId>),
     /// Something the compile's check passed failed: an element, or the
     /// schedule, which found a cycle.
     #[error(
@@ -108,7 +108,7 @@ pub enum BuildError {
 impl From<BuildError> for Error {
     fn from(e: BuildError) -> Error {
         match e {
-            BuildError::TooLarge(s) => Error::TooLarge(s),
+            BuildError::TooLarge(s, _) => Error::TooLarge(s),
             BuildError::Unchecked(s) => Error::Unchecked(s),
         }
     }
@@ -138,7 +138,7 @@ pub fn build(
         Ok(u)
     })();
     built.map_err(|f: Failure| match f.error {
-        Error::TooLarge(s) => BuildError::TooLarge(s),
+        Error::TooLarge(s) => BuildError::TooLarge(s, f.node),
         e => BuildError::Unchecked(e.to_string()),
     })
 }
