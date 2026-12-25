@@ -846,13 +846,6 @@ doenetML: |
 expect: { shows: "«a» 2a+d" }
 steps:
     - { do: load, variant: 5, expect: { shows: "«b» 2c+e" } }
-expectedFailures:
-    cells:
-        ref: "#3902"
-        reason: "the option is picked once, so the select makes two picks and the sum has a blank"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after step 1 (load) (variant 1): shows"
 ```
 
 ```yaml case

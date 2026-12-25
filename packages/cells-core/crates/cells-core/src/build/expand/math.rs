@@ -357,7 +357,7 @@ impl<'c> Builder<'c> {
         inputs.extend(entries);
         inputs.extend(flag);
         let spec = OpSpec::Sym(SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width,
             bracket,
             kinds: 0,

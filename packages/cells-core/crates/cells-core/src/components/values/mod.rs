@@ -825,7 +825,7 @@ pub(crate) fn numbers_of_attribute(
         return Ok(Wire::absent());
     };
     let (wires, live) = numbers.wire(ctx, wiring)?;
-    let n = crate::limits::byte(wires.len());
+    let n = crate::limits::two_bytes(wires.len());
     let mut args = vec![live];
     args.extend(wires.into_iter().map(|w| wiring.hidden_wire(w)));
     Ok(Wire::computed(
@@ -1412,6 +1412,9 @@ pub(crate) mod evaluate {
         let pieces = pieces
             .into_iter()
             .flat_map(|piece| match piece {
+                // One every condition of which is written false gives no
+                // input, ever (CHOICES-1.8).
+                ListPiece::Reference(p) if ctx.never_shows(p) => Vec::new(),
                 ListPiece::Reference(p) => {
                     // A list of `<m>`s is their maths (REFERENCES-2.2).
                     if let Some(items) = ctx.maths_shown_by_items(p) {
@@ -2098,13 +2101,26 @@ pub(crate) mod clamp_number {
     }
 
     /// The error of a `<clampNumber>` whose bounds, as the DoenetML shows
-    /// them, are the wrong way round (clampNumber.impossible): each
-    /// written as a number, or not written, its default (0 and 1). Bounds
-    /// read from elsewhere, or an extend's, are its props' to decide.
+    /// them, are the wrong way round (clampNumber.impossible). Bounds read
+    /// from elsewhere, or an extend's, are its props' to decide.
     pub(super) fn impossible(
         d: &crate::dast::Dast,
         node: crate::dast::NodeId,
     ) -> Option<crate::error::Error> {
+        let (lower, upper) = written_bounds(d, node)?;
+        (lower > upper).then(|| crate::error::Error::ClampEmptyRange {
+            lower: crate::program::texts::js_number_text(lower),
+            upper: crate::program::texts::js_number_text(upper),
+        })
+    }
+
+    /// The `lowerValue` and `upperValue` element `node` shows, each written
+    /// as a number, or not written, its default (0 and 1); none where one
+    /// is read from elsewhere, or is an extend's or a copy's.
+    pub(crate) fn written_bounds(
+        d: &crate::dast::Dast,
+        node: crate::dast::NodeId,
+    ) -> Option<(f64, f64)> {
         if ["extend", "copy"]
             .iter()
             .any(|a| d.attr_peek(node, a).is_some())
@@ -2124,11 +2140,7 @@ pub(crate) mod clamp_number {
                 text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
             }
         };
-        let (lower, upper) = (bound("lowerValue", 0.0)?, bound("upperValue", 1.0)?);
-        (lower > upper).then(|| crate::error::Error::ClampEmptyRange {
-            lower: crate::program::texts::js_number_text(lower),
-            upper: crate::program::texts::js_number_text(upper),
-        })
+        Some((bound("lowerValue", 0.0)?, bound("upperValue", 1.0)?))
     }
 }
 

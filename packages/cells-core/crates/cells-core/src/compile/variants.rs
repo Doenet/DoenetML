@@ -1324,7 +1324,14 @@ impl<'a> Analysis<'a> {
                     Child::Text(s) => d.strings.get(*s).trim().is_empty(),
                     Child::Macro(_) => false,
                 };
-                let simple = kids.iter().all(one);
+                // Items written as text or references are planned as values,
+                // not children: how many they are isn't counted (#4183).
+                let written = d.children(n).iter().any(|&k| match d.kind(k) {
+                    NodeKind::Element => false,
+                    NodeKind::Text => !d.str(k).trim().is_empty(),
+                    _ => true,
+                });
+                let simple = !written && kids.iter().all(one);
                 let n_comps = kids.iter().filter(|c| matches!(c, Child::Elem(_))).count() as u32;
                 let under = self.gather(t, &kids);
                 self.shuffle((t, e), under, simple.then_some((n_comps, n_comps)))
