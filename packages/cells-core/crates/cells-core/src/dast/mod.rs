@@ -14,6 +14,7 @@ mod answer_runs;
 mod answer_values;
 mod attrs;
 mod binary;
+mod case_conditions;
 mod case_lists;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;

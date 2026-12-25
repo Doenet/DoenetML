@@ -4556,16 +4556,6 @@ expectedFailures:
         fails:
             - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
-    cells:
-        ref: "#2990"
-        reason: "the answers are refused, not made without the attribute"
-        fails:
-            - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"a\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"b\">'
-            - 'unexpected error cells-unsupported at "<answer splitSymbols=\"$split\" name=\"c\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case
@@ -4619,14 +4609,6 @@ expectedFailures:
             - 'no error at "splitSymbols=\"$split\"'
             - "after step 6 (submit): shows"
             - "after step 12 (submit): shows"
-    cells:
-        ref: "#3749"
-        reason: "an award's splitSymbols is refused, and parseScientificNotation isn't read on an answer (#2986) or an award"
-        fails:
-            - "after the load: shows"
-            - 'no error at "splitSymbols=\"$split\"'
-            - 'unexpected error cells-unsupported at "<answer name=\"d\"><award splitSymbols=\"$split\">'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ```yaml case

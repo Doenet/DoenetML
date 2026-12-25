@@ -311,8 +311,25 @@ spec! {
         expect { "cc.hide" = 0 }
     }
 
-    // The current core names a case (`$pos.conditionSatisfied`); here its
-    // name only keys its saved state, and says so.
+    // A case's name names its `conditionSatisfied` (#3835), whether its
+    // condition is true, shown or not: a boolean written beside it.
+    case "a case's conditionSatisfied is its condition, shown or not" {
+        doenet r#"<numberInput name="n" value="1"/>
+                  <conditionalContent name="cc">
+                    <case name="c1" condition="$n > 0">a</case>
+                    <case name="c2" condition="$n > 1">b</case>
+                  </conditionalContent>
+                  <section name="s"><p><conditionalContent><case name="c3" condition="$c2.conditionSatisfied">c</case></conditionalContent></p></section>
+                  <text name="x">$c1.conditionSatisfied $cc.c2.conditionSatisfied $s.c3.conditionSatisfied</text>
+                  <boolean name="b">$c1.conditionSatisfied and not $c2.conditionSatisfied</boolean>"#;
+        diagnostics []
+        expect { "x.value" = "true false false", "b.value" = 1 }
+        request { "n.value" = 2 }
+        expect { "x.value" = "true true true", "b.value" = 0, "cc.choice" = 1 }
+    }
+
+    // Any other property of it, or it alone, names nothing; its name only
+    // keys its saved state.
     // The reference to it is the diagnostic, where it is written; the
     // names themselves raise nothing (REFERENCES-1.9).
     case "a case's name names no component" {

@@ -11,7 +11,7 @@ use crate::components::define::*;
 use crate::components::prop::answer;
 use crate::components::{AggOp, Aggregate, Collection, ListItemRole};
 use crate::document::ActionView;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::program::{OpSpec, VecOp};
 use crate::tick::Request;
 
@@ -219,30 +219,89 @@ pub(crate) fn plan(
 
 /// Whether a container aggregates the scores under it: its
 /// `aggregateScores` as written, else `by_default`, or its section-wide
-/// check work. Both decide how it is wired, so each must be a literal
-/// where it decides: a `sectionWideCheckWork` given by a reference on a
-/// container that would not aggregate otherwise is refused.
+/// check work, which is at port `section_wide` where `wide`, its literal,
+/// is none (#3010).
 pub(crate) fn aggregates(
-    tag: &str,
-    aggregate_scores: Option<Option<bool>>,
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    aggregate_scores: Option<Source>,
     by_default: bool,
-    section_wide: Option<bool>,
-) -> Result<bool> {
+    wide: Option<bool>,
+    section_wide: Port,
+) -> Aggregating {
     let own = match aggregate_scores {
-        None => by_default,
-        Some(Some(on)) => on,
-        Some(None) => {
-            return Err(Error::Unsupported(format!(
-                "'aggregateScores' on a <{tag}> must be a literal: it decides how the section is wired"
-            )));
-        }
+        None => Ok(by_default),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Ok(v != 0.0),
+        Some(live) => Err(live),
     };
-    match section_wide {
-        Some(on) => Ok(own || on),
-        None if own => Ok(true),
-        None => Err(Error::Unsupported(format!(
-            "'sectionWideCheckWork' on a <{tag}> that does not aggregate scores must be a literal: it decides how the container is wired"
-        ))),
+    match (own, wide) {
+        (Ok(true), _) | (_, Some(true)) => Aggregating::Fixed(true),
+        (Ok(false), Some(false)) => {
+            warn_unused_weight(ctx);
+            Aggregating::Fixed(false)
+        }
+        (own, wide) => {
+            let own = own.err();
+            if let (Some(own), Some(_)) = (&own, wide) {
+                ctx.weight_unused_while_zero(own);
+            }
+            let own = own.map(|own| wiring.hidden(own));
+            let on = match (own, wide) {
+                (Some(own), Some(_)) => own,
+                (Some(own), None) => {
+                    wiring.hidden(Source::computed(OpSpec::Max, vec![own, section_wide]))
+                }
+                (None, _) => section_wide,
+            };
+            // Off while it gives nothing, so no credit is `NaN`.
+            Aggregating::While(Source::computed_k(OpSpec::NanTo, on, 0.0))
+        }
+    }
+}
+
+/// Whether a container aggregates scores, and the flag that says so.
+pub(crate) enum Aggregating {
+    /// Decided by the DoenetML.
+    Fixed(bool),
+    /// While a value is on.
+    While(Source),
+}
+
+impl Aggregating {
+    /// The container's `aggregateScores` and `weightWritten`, its flag at
+    /// port `flag`: the weight it carries, 1 when it writes none, and none
+    /// while it does not aggregate (ANSWERS-1.5).
+    pub(crate) fn wires(
+        self,
+        wiring: &mut ElemWiring,
+        flag: Port,
+        weight: Option<Source>,
+    ) -> (Wire, Wire) {
+        let weight = weight.map(|w| wiring.held_weight(w));
+        match (self, weight) {
+            (Aggregating::Fixed(false), _) => (Wire::constant(0.0), Wire::constant(0.0)),
+            (Aggregating::Fixed(true), weight) => (
+                Wire::constant(1.0),
+                weight.map_or(Wire::constant(1.0), Wire::from),
+            ),
+            (Aggregating::While(on), None) => (on.into(), Wire::own(flag)),
+            (Aggregating::While(on), Some(weight)) => {
+                let weight = wiring.hidden(weight);
+                let carried = Source::computed(OpSpec::Mul, vec![flag, weight]);
+                (on.into(), carried.into())
+            }
+        }
+    }
+}
+
+/// What `doenet-w0254` says.
+pub(crate) const UNUSED_WEIGHT: &str = "This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.";
+
+/// A `weight` the container writes while it does not aggregate scores is
+/// ignored: a warning at it (`doenet-w0254`), as the current core's.
+fn warn_unused_weight(ctx: &mut PlanCtx<'_, '_>) {
+    if ctx.written_attr_nodes("weight").is_some() {
+        ctx.warn("doenet-w0254", UNUSED_WEIGHT);
     }
 }
 
@@ -250,17 +309,6 @@ pub(crate) fn aggregates(
 /// `numSubmissions` are at `left` and `count`: with an attempt left, each
 /// answer under it (nested containers' too) that was not just submitted
 /// submits, and the submission is counted, in one tick (ADR 0042).
-/// A `weight` the container writes while it does not aggregate scores is
-/// ignored: a warning at it (`doenet-w0254`), as the current core's.
-pub(crate) fn warn_unused_weight(ctx: &mut PlanCtx<'_, '_>, aggregate: bool) {
-    if !aggregate && ctx.written_attr_nodes("weight").is_some() {
-        ctx.warn(
-            "doenet-w0254",
-            "This `weight` is ignored: the answers inside count individually, because scores are not aggregated here. To count them together as one part with this weight, add `aggregateScores`, or use a `<problem>`, which aggregates by default.",
-        );
-    }
-}
-
 pub(crate) fn submit_all(view: &ActionView<'_>, left: usize, count: usize) -> Vec<Request> {
     if view.value(left) < 1.0 {
         return Vec::new();
@@ -318,16 +366,16 @@ macro_rules! sectioning_scoring {
             ),
             ($at.showCorrectness, $at.colorCorrectnessWritten),
         );
-        let tag = $ctx.component_type().tag();
-        let aggregate = cw::aggregates(tag, $attrs.aggregateScores, false, w.literal)?;
-        cw::warn_unused_weight($ctx, aggregate);
-        // One that does not aggregate carries no weight.
-        let weight_written = if aggregate {
-            let written = $attrs.weight.clone();
-            written.map_or(Wire::constant(1.0), |w| $wiring.held_weight(w).into())
-        } else {
-            Wire::constant(0.0)
-        };
+        let aggregating = cw::aggregates(
+            $ctx,
+            $wiring,
+            $attrs.aggregateScores.clone(),
+            false,
+            w.literal,
+            $at.sectionWideCheckWork,
+        );
+        let (aggregate, weight_written) =
+            aggregating.wires($wiring, $at.aggregateScores, $attrs.weight.clone());
         (w, correctness, aggregate, weight_written)
     }};
 }
@@ -382,7 +430,7 @@ macro_rules! scored_container {
                 }
                 attributes {
                     weight: Value,
-                    aggregateScores: LiteralFlag,
+                    aggregateScores: OptFlag,
                     // The digits its credit shows where a reference reads it.
                     displayDigitsForCreditAchieved: Text,
                     sectionWideCheckWork: OptFlag,
@@ -422,18 +470,21 @@ macro_rules! scored_container {
                     (attrs.showCorrectness, attrs.colorCorrectness),
                     (at.showCorrectness, at.colorCorrectnessWritten),
                 );
-                let aggregate = aggregates(ctx.component_type().tag(), attrs.aggregateScores, false, w.literal)?;
-                warn_unused_weight(ctx, aggregate);
+                let aggregating = aggregates(
+                    ctx,
+                    &mut wiring,
+                    attrs.aggregateScores,
+                    false,
+                    w.literal,
+                    at.sectionWideCheckWork,
+                );
+                let (aggregate, weight_written) =
+                    aggregating.wires(&mut wiring, at.aggregateScores, attrs.weight);
                 $(let text = super::$text(ctx, &mut wiring)?;)?
                 wiring.set_planned(Planned {
                     $(text: { let _ = stringify!($text); text },)?
-                    // One that does not aggregate carries no weight.
-                    weightWritten: if aggregate {
-                        attrs.weight.map_or(Wire::constant(1.0), Wire::from)
-                    } else {
-                        Wire::constant(0.0)
-                    },
-                    aggregateScores: Wire::constant(f64::from(aggregate)),
+                    weightWritten: weight_written,
+                    aggregateScores: aggregate,
                     showCorrectness: correctness.show.into(),
                     colorCorrectness: correctness.color.into(),
                     colorCorrectnessWritten: correctness.color_written.into(),

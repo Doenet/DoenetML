@@ -921,6 +921,38 @@ spec! {
         diagnostics["doenet-w0204"]
     }
 
+    // The parser writes its award, what shows its credit, and the submission
+    // each time a segment is recorded.
+    case "a videoWatched answer has the fraction of the video watched for credit" {
+        doenet r#"<video name="v" youtube="tJ4ypc5L6uU"><shortDescription>v</shortDescription></video>
+                  <answer name="a" type=" videoWatched " video="$v" videoCreditLabel="Seen"/>"#;
+        diagnostics []
+        act("v", "recordVideoReady", [100])
+        expect { "a.creditAchieved" = 0, "a.numSubmissions" = 0 }
+        act("v", "recordVideoWatched", [0, 30, 100])
+        expect { "a.creditAchieved" = 0.3, "a.numSubmissions" = 1 }
+        act("v", "recordVideoWatched", [30, 100, 100])
+        expect { "a.creditAchieved" = 1, "a.numSubmissions" = 2 }
+    }
+
+    case "content of another type than the input gets one warning" {
+        doenet r#"<setup><boolean name="b">true</boolean></setup><answer><booleanInput/><number>$b</number></answer>
+                  <answer><booleanInput/><award><number>$b</number></award></answer>"#;
+        diagnostics["doenet-w0203", "doenet-w0203"]
+    }
+
+    // How math is read is decided at load (TYPES-2.5, #2990, #3749).
+    case "a reading setting by a reference is an error, and the answer is made without it" {
+        doenet r#"<booleanInput name="f"/>
+                  <answer name="a" splitSymbols="$f"><mathInput name="m"/>xyz</answer>
+                  <answer><award splitSymbols="$f">x</award></answer>
+                  <answer><award functionSymbols="$f">x</award></answer>"#;
+        diagnostics["doenet-e0090", "doenet-e0090", "doenet-e0090"]
+        request { "m.expr" = "x y z" }
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 1 }
+    }
+
     case "a type that names no type is a warning, and the content decides (ANSWERS-1.3)" {
         doenet r#"<answer name="a" type="video">true</answer>"#;
         diagnostics["doenet-w0078"]
@@ -1319,11 +1351,6 @@ spec! {
         request { "whole[1].expr" = "x y z" }
         act("whole", "submitAnswer")
         expect { "whole.creditAchieved" = 0 }
-    }
-
-    case "refused: splitSymbols written with a reference" {
-        doenet r#"<booleanInput name="b"/><answer name="a" splitSymbols="$b">xyz</answer>"#;
-        diagnostics["cells-unsupported"]
     }
 
     // ADR 0098: where an answer has no response else, every value its whens

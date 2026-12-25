@@ -24,6 +24,7 @@ a bare name every branch declares names the active branch's (CHOICES-1.5): cells
 a bare name beside the choice and in it is ambiguous (NAMES-1.2): cells 17 · essential 1 · constant 12 · instrs 4 · components 9
 an extend of it loads: cells 14 · essential 1 · constant 9 · instrs 4 · components 8
 hide hides what it shows: cells 16 · essential 3 · constant 13 · instrs 0 · components 5
+a case's conditionSatisfied is its condition, shown or not: cells 41 · essential 2 · constant 20 · instrs 19 · components 16
 a case's name names no component: cells 16 · essential 1 · constant 11 · instrs 4 · components 8
 a path inside an interface name follows the branch: cells 59 · essential 19 · constant 27 · instrs 13 · components 20
 a boolean drives its choice: cells 15 · essential 1 · constant 10 · instrs 4 · components 7

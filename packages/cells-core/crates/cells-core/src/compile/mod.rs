@@ -332,10 +332,44 @@ fn tell_at_owners(dast: &Dast, list: &mut [Diagnostic]) {
     }
 }
 
+/// Content of an answer or an award told to be of another type than is
+/// compared is told so once: not again at what it holds, where that is of
+/// another type than it (`<answer><booleanInput/><number>$b</number>`,
+/// ANSWERS-1.3, #3665).
+fn tell_content_once(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    let misfits: Vec<NodeId> = (list.iter())
+        .filter(|d| matches!(d.code, "doenet-w0203" | "doenet-w0205"))
+        .filter_map(|d| d.node)
+        .collect();
+    let holds_another = |n: NodeId| {
+        dast.kind(n) == crate::dast::NodeKind::Element
+            && dast.children(n).iter().any(|c| misfits.contains(c))
+    };
+    let outer: Vec<NodeId> = (misfits.iter().copied())
+        .filter(|&n| holds_another(n))
+        .collect();
+    if outer.is_empty() {
+        return;
+    }
+    for n in NodeId::below(dast.len()) {
+        if dast.kind(n) != crate::dast::NodeKind::Element
+            || !matches!(dast.str(n), "answer" | "award")
+        {
+            continue;
+        }
+        for c in dast.children(n).iter().filter(|c| outer.contains(c)) {
+            list.retain(|d| {
+                d.code != "doenet-w0203" || !d.node.is_some_and(|x| dast.children(*c).contains(&x))
+            });
+        }
+    }
+}
+
 /// What is wrong with a choice a repeat gives is told at what the author
 /// wrote, once for all the choices written for it; with a condition an
 /// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    tell_content_once(dast, list);
     tell_at_owners(dast, list);
     for d in list.iter_mut() {
         let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
@@ -345,13 +379,19 @@ fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
         return;
     }
     let mut told: Vec<Diagnostic> = Vec::with_capacity(list.len());
+    let mut of_copies: Vec<bool> = Vec::new();
     for mut d in std::mem::take(list) {
         let at = d.node.map(|n| dast.original(n));
         let copied = at != d.node;
         d.node = at;
-        if !(copied && told.contains(&d)) {
-            told.push(d);
+        if let Some(k) = told.iter().position(|t| *t == d) {
+            // Told of a copy first: the same once, whichever comes first.
+            if copied || std::mem::take(&mut of_copies[k]) {
+                continue;
+            }
         }
+        told.push(d);
+        of_copies.push(copied);
     }
     *list = told;
 }
@@ -376,6 +416,14 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             .copied()
             .unwrap_or_default();
         if attrs.has(PortAttrs::WRITABLE) {
+            continue;
+        }
+        if z.weight {
+            let message = crate::components::containers::check_work::UNUSED_WEIGHT;
+            let d = Diagnostic::warning("doenet-w0254", Some(z.node), message.into());
+            if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
+                list.push(d);
+            }
             continue;
         }
         let mut d = Diagnostic::warning(
@@ -510,6 +558,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
+        || dast.reads_case_conditions()
         || dast.case_list_reads().is_some())
     .then(|| {
         let mut made = dast.clone();

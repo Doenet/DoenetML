@@ -49,15 +49,14 @@ impl Dast {
                 _ => None,
             })
             .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("videoWatched"));
-        if video {
-            return None;
-        }
         let (mut run, mut after) = (Vec::new(), Vec::new());
         // Spaces since the run's last piece, which end it or are in it.
         let mut spaces = Vec::new();
         // Spaces after an award or an input begin the run, as the current
         // core reads them: content past the next one is after it.
-        let (mut held, mut begun, mut ended) = (false, false, false);
+        // One of a video is given its award (`answerSugar`), so none of its
+        // content is one.
+        let (mut held, mut begun, mut ended) = (false, video, video);
         let mut beside_awards = false;
         for &k in self.children(n) {
             match self.part_of_answer(k)? {
