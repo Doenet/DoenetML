@@ -58,3 +58,5 @@ a point of a text reads the tuple it writes: cells 21 · essential 3 · constant
 a point's coordinates from a text are the math it writes: cells 71 · essential 11 · constant 28 · instrs 32 · components 11
 a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7
 coordinates that are entries of lists of numbers and maths: cells 23 · essential 4 · constant 15 · instrs 4 · components 10
+a list in place of coordinates is a blank, with a warning; in xs, its items: cells 82 · essential 22 · constant 33 · instrs 20 · components 32
+refused: a list in xs whose count follows a value: cells 30 · essential 7 · constant 13 · instrs 8 · components 7
