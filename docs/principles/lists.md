@@ -7128,20 +7128,18 @@ steps:
 expectedFailures:
     cells:
         ref: "#4332, #4536"
-        reason: "an empty list written in a list stays a list of maths, an error at each list of texts or booleans; in a list of points an arity error"
+        reason: "an empty list written in a list stays a list of maths, an error at each list of texts, booleans or points"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
             - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after the load: unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after the load: unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
             - "after step 1 (reload): shows"
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after step 1 (reload): unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
 ```
 
 ```yaml case

@@ -315,4 +315,15 @@ spec! {
                   <list>$ea <p>a</p></list><list>$ee <p>a</p></list>"#;
         diagnostics["doenet-e0076", "doenet-e0076", "doenet-e0076", "doenet-e0076"]
     }
+
+    // A repeat over a list of texts, each read in a number: the text an
+    // iteration names is made, and writes no `isLatex`; the load panicked.
+    case "a text of a list read as a number in a repeat over it" {
+        doenet r#"<list name="r" type="text">1 ab</list>
+                  <repeat name="s" for="$r" valueName="q"><number name="k">$q+1</number></repeat>
+                  <repeatForSequence name="t" length="2" valueName="v"><text>$v</text></repeatForSequence>
+                  <repeat name="u" for="$t" valueName="q"><number name="k">2$q</number></repeat>
+                  <number name="a">$s[1].k</number><number name="b">$u[2].k</number>"#;
+        expect { "a.value" = 2, "b.value" = 4 }
+    }
 }

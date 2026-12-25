@@ -38,3 +38,4 @@ an object tag or content in another letter case: cells 11 · essential 0 · cons
 what a list of content or of objects doesn't take: cells 6 · essential 0 · constant 6 · instrs 0 · components 5
 a list of objects read in another has its type: cells 24 · essential 12 · constant 8 · instrs 2 · components 13
 a list of objects read in one of another type: cells 14 · essential 6 · constant 6 · instrs 1 · components 9
+a text of a list read as a number in a repeat over it: cells 39 · essential 0 · constant 35 · instrs 4 · components 23
