@@ -2184,9 +2184,13 @@ impl Outlining<'_> {
                 self.work.macros.push((t, id));
                 continue;
             }
-            // A bare `$c` of a choice among an input's choices adds none:
-            // no child of it (its record warns, choiceInput.choice-reference).
-            if self.adds_no_choice(t, id) {
+            // A bare `$c` of a choice is whether it was submitted, never a
+            // copy of it (REFERENCES-1.3); among an input's choices it adds
+            // none, no child of it (choiceInput.choice-reference).
+            if self.names_a_choice(t, id) {
+                if !self.adds_no_choice(t, id) {
+                    self.work.macros.push((t, id));
+                }
                 continue;
             }
             match self.container_ref(t, id) {
@@ -2245,26 +2249,29 @@ impl Outlining<'_> {
         whole
     }
 
-    /// Drop `$ref` child `id` from its owner's children when it is a bare
-    /// reference to a choice among a choice input's; whether it was.
-    fn adds_no_choice(&mut self, t: TemplateId, id: RefChildId) -> bool {
+    /// Whether `$ref` child `id` is a bare reference to a choice.
+    fn names_a_choice(&mut self, t: TemplateId, id: RefChildId) -> bool {
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
-        let Some(o) = owner else {
-            return false;
-        };
-        let ty = self.outlined(t).elems[o.index()].component_type;
-        if crate::compile::ir::record::choice_of(&ty.def().children).is_none() {
-            return false;
-        }
-        let scope = self.rd().child_scope(t, o);
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
         let named = Reader::new(self.dast, &self.settled).names_a_choice(&mut self.ar, t, scope, m);
         self.ar.truncate_refs(n);
-        if named {
-            let children = &mut self.outlined_mut(t).elems[o.index()].children;
-            children.retain(|c| !matches!(c, Child::Macro(k) if *k == id));
-        }
         named
+    }
+
+    /// Drop `$ref` child `id`, a bare reference to a choice, from its
+    /// owner's children where those are a choice input's; whether they are.
+    fn adds_no_choice(&mut self, t: TemplateId, id: RefChildId) -> bool {
+        let Some(o) = self.outlined(t).ref_children[id.index()].owner else {
+            return false;
+        };
+        let el = &mut self.outlined_mut(t).elems[o.index()];
+        let holds = crate::compile::ir::record::choice_of(&el.component_type.def().children);
+        if holds.is_some() {
+            let dropped = |c: &Child| matches!(c, Child::Macro(k) if *k == id);
+            el.children.retain(|c| !dropped(c));
+        }
+        holds.is_some()
     }
 
     /// Whether `$ref` child `id` names a spreadsheet's whole range, row,
