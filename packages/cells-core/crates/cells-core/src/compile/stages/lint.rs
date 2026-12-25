@@ -30,6 +30,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     let names = Names::default();
     let mut described = described_by_answer(dast, &names);
     described.extend(never_shown(dast));
+    described.extend(named_by_equation(dast));
     let mut list: Vec<Diagnostic> = NodeId::below(dast.len())
         .filter(|&n| dast.kind(n) == NodeKind::Element && !shown.contains(&n))
         .filter_map(|n| ComponentType::from_tag(dast.str(n)).map(|t| (n, t)))
@@ -2640,6 +2641,49 @@ fn never_shown(d: &Dast) -> crate::fx::HashSet<NodeId> {
         }
     }
     out
+}
+
+/// The inputs an equation names: each written in an `<m>`, an `<me>`, an
+/// `<men>` or a row of an `<md>`, and drawn in it there, a blank of what it
+/// says (DIAGNOSTICS-1.3, #4410). One with a shape that can't be drawn in
+/// it (a choice input that isn't inline, an expanded text input), or math
+/// on a graph, a picture of its expression, names none.
+fn named_by_equation(d: &Dast) -> crate::fx::HashSet<NodeId> {
+    let element = |n: NodeId| n != NodeId::NONE && d.kind(n) == NodeKind::Element;
+    let flag = |n: NodeId, name: &str| {
+        d.attr_peek(n, name)
+            .is_some_and(|a| !attr_text(d, a).trim().eq_ignore_ascii_case("false"))
+    };
+    let drawn_in_it = |n: NodeId| match d.str(n) {
+        "mathInput" => true,
+        "textInput" => !flag(n, "expanded"),
+        "choiceInput" => flag(n, "inline"),
+        _ => false,
+    };
+    let inputs: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| element(n) && drawn_in_it(n) && d.attr_peek(n, "extend").is_none())
+        .collect();
+    if inputs.is_empty() {
+        return Default::default();
+    }
+    let parent = parents(d);
+    inputs
+        .into_iter()
+        .filter(|&n| {
+            let math = parent[n.index()];
+            if !element(math) || !matches!(d.str(math), "m" | "me" | "men" | "mrow") {
+                return false;
+            }
+            let mut at = math;
+            while at != NodeId::NONE {
+                if element(at) && d.str(at) == "graph" {
+                    return false;
+                }
+                at = parent[at.index()];
+            }
+            true
+        })
+        .collect()
 }
 
 /// Whether element `el` is named for a reader by a child it writes: a

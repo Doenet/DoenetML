@@ -8,7 +8,7 @@ mod common;
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load_with_seed;
-use cells_core::{CellIdx, CompIdx, Document, Request};
+use cells_core::{CellIdx, Child, CompIdx, Document, Request};
 use common::v;
 
 /// The one input answer `a` reads: the choice input it made.
@@ -121,4 +121,71 @@ fn a_choice_input_beside_another_input_is_a_response_of_its_own() {
     let mut reloaded = load_with_seed(src, 0).unwrap();
     reloaded.restore_state(&fresh.save_state()).unwrap();
     assert_eq!(text(&reloaded, "s"), "＿ | ＿");
+}
+
+/// The answers shown in the element named `all`, in order.
+fn answers(doc: &Document) -> Vec<CompIdx> {
+    let mut out = Vec::new();
+    let mut stack = vec![doc.resolve_path("all").unwrap()];
+    while let Some(c) = stack.pop() {
+        if doc.component_type(c).tag() == "answer" {
+            out.push(c);
+            continue;
+        }
+        let at = stack.len();
+        stack.extend(doc.children(c).filter_map(|k| match k {
+            Child::Component(k) => Some(k),
+            Child::Text(_) => None,
+        }));
+        stack[at..].reverse();
+    }
+    out
+}
+
+/// An extend, or a bare reference, of a container whose conditional,
+/// repeat or select holds an answer of `<choice>`s shows that answer
+/// again: one input each, chosen, submitted and credited together, and
+/// kept through a save (ADR 0088, REFERENCES-1.9).
+#[test]
+fn an_extend_of_what_holds_a_choice_answer_shares_its_choice() {
+    let a = r#"<answer><choice>cat</choice><choice credit="1">dog</choice></answer>"#;
+    let holds = [
+        format!(r#"<conditionalContent condition="$b">{a}</conditionalContent>"#),
+        format!(
+            r#"<conditionalContent><case condition="not $b">no</case><else>{a}</else></conditionalContent>"#
+        ),
+        format!(r#"<repeatForSequence from="1" to="1"><p>{a}</p></repeatForSequence>"#),
+        format!("<select><option>{a}</option></select>"),
+    ];
+    for held in &holds {
+        for again in [r#"<section extend="$g"/>"#, "$g"] {
+            let src = format!(
+                r#"<booleanInput name="b" prefill="true"/><p name="all"><section name="g">{held}</section>{again}</p>"#
+            );
+            // Chosen and submitted at either, it is so at both.
+            for at in 0..2 {
+                let mut doc = load_with_seed(&src, 0).unwrap();
+                let shown = answers(&doc);
+                assert_eq!(shown.len(), 2, "{src}");
+                let input = |doc: &Document, c: CompIdx| {
+                    let inputs = doc.answer_inputs(c);
+                    assert_eq!(inputs.len(), 1, "{src}");
+                    cell_of(doc, inputs[0], "selectedIndex")
+                };
+                let cell = input(&doc, shown[at]);
+                doc.request(&[Request { cell, value: 2.0 }]);
+                doc.submit(shown[at]);
+                let mut reloaded = load_with_seed(&src, 0).unwrap();
+                reloaded.restore_state(&doc.save_state()).unwrap();
+                for doc in [&doc, &reloaded] {
+                    for c in answers(doc) {
+                        assert_eq!(doc.cells[input(doc, c).index()], 2.0, "{src}");
+                        let credit = cell_of(doc, c, "creditAchieved");
+                        assert_eq!(doc.cells[credit.index()], 1.0, "{src}");
+                    }
+                }
+                assert_eq!(reference::check(&doc), None);
+            }
+        }
+    }
 }
