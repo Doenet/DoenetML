@@ -813,8 +813,8 @@ steps:
     - { do: typeMath, name: im2, value: y, expect: { showsOf: [{ name: hm2, shows: "y" }], renders: { m2: { text: y } } } }
 expectedFailures:
     cells:
-        ref: "#4267, #4452, #4237"
-        reason: "an m has no value where a math reads it, an entry back through a math to a text changes nothing, and a text with fixLocation is drawn as movable"
+        ref: "#4267"
+        reason: "an m has no value where a math reads it"
         fails:
             - "after step 2 (typeMath): hm shows"
             - "after step 2 (typeMath): renders m: text"
@@ -5976,12 +5976,10 @@ doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
 expectedFailures:
     cells:
-        ref: "#2984, #4358"
-        reason: "a point's label isn't a property, and a copy of an entry of a property is refused"
+        ref: "#2984"
+        reason: "a point's label isn't a property of an entry of a list"
         fails:
             - "after the load: p shows"
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case

@@ -1245,12 +1245,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: x + 1 x + 1 }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "a math newValue isn't written as its text: the text becomes empty"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1657,9 +1651,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3592"
-        reason: "newValue isn't read as a text: each text target is emptied"
+        reason: "the runner compares the reload with the document before the edit the click typed is entered (SAVING-2.4); the steps pass"
         fails:
-            - "after step 1 (click): $ti is"
+            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -3017,12 +3011,6 @@ steps:
       expect:
           showsOf:
               - { name: v, shows: "(1, 1), (2, 2)" }
-expectedFailures:
-    cells:
-        ref: "#4389"
-        reason: "a list of points from a list of maths is split wrongly"
-        fails:
-            - "after the load: s shows"
 ```
 
 ```yaml case

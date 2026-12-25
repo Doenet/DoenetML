@@ -694,19 +694,17 @@ impl Document {
     }
 
     /// Whether what is typed into math input `input` has its multi-letter
-    /// symbols split: unless a literal `splitSymbols="false"` is on the
-    /// input, or on the answer that made it (ADR 0098).
+    /// symbols split: as a literal `splitSymbols` on the input says, else
+    /// one on the answer it is in, made by it or written there (ADR 0098,
+    /// #3740).
     pub fn splits_symbols(&self, input: CompIdx) -> bool {
-        let no_split = |c: CompIdx| {
-            self.box_attr(c, "splitSymbols")
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        };
-        let made = self.components.dast_node[input.index()] == crate::dast::NodeId::NONE;
-        !(no_split(input)
-            || (made
-                && self
-                    .parent(input)
-                    .is_some_and(|a| self.component_type(a).tag() == "answer" && no_split(a))))
+        self.box_attr(input, "splitSymbols")
+            .or_else(|| {
+                self.parent(input)
+                    .filter(|&a| self.component_type(a).takes_submissions())
+                    .and_then(|a| self.attr_text(a, "splitSymbols"))
+            })
+            .is_none_or(|v| !v.trim().eq_ignore_ascii_case("false"))
     }
 
     /// Parse math text a document saved, as it was saved: no value it held

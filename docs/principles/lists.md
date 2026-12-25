@@ -7128,20 +7128,18 @@ steps:
 expectedFailures:
     cells:
         ref: "#4332, #4536"
-        reason: "an empty list written in a list stays a list of maths, an error at each list of texts or booleans; in a list of points an arity error"
+        reason: "an empty list written in a list stays a list of maths, an error at each list of texts, booleans or points"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
             - 'after the load: unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after the load: unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after the load: unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
             - "after step 1 (reload): shows"
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"first\">$k2 <text>c</text></'
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list name=\"k\"><text>a</text> <list><list '
             - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$b2 <boolean>false</boolean></list>": '
-            - 'after step 1 (reload): unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) <list><list name=\'
-            - 'after step 1 (reload): unexpected error doenet-w0104 at "$q2": unknown reference ''$q2'''
+            - 'after step 1 (reload): unexpected error doenet-e0076 at "<list>$q2 <point>(3,4)</point></list>": '
 ```
 
 ```yaml case
@@ -7301,14 +7299,6 @@ expect:
         - { level: error, marks: <list type="triangle">$eq</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="content">$ea</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="atom">$ec</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694"
-        reason: '`type="content"` is e0099, so the empty list of content is one of maths, and a reference to an empty list of atoms is read as a `<group>`'
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$ea <p>a</p></list>"'
-            - 'after the load: no error at "<list type=\"content\">$ea</list>"'
 ```
 
 ```yaml case
@@ -7322,13 +7312,6 @@ doenetML: |
     <list>$ec <p>a</p></list>
     <graph><list name="l3" type="polygon"><list/><triangle/></list></graph><p>$l3.numItems</p>
 expect: { shows: "[] [] 0 0 \\text{H} a [graph: triangle] 1" }
-expectedFailures:
-    cells:
-        ref: "#4692, #4694, #4332"
-        reason: '`type="content"` is e0099, a reference to an empty list of atoms is read as a `<group>`, and an empty list written in a list of polygons stays a list of maths'
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0076 at "<list>$ea <atom symbol=\"H\"/></list>"'
 ```
 
 ```yaml case
@@ -7351,8 +7334,8 @@ expect:
         - { level: error, marks: for="$e 1", code: doenet-e0081 }
 expectedFailures:
     cells:
-        ref: "#4692, #4698"
-        reason: '`type="content"` is e0099, so the empty lists are of maths, and a sort of paragraphs by sortByProp holding one is refused'
+        ref: "#4698"
+        reason: "a sort holding an empty list of content is refused"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s2\" sortByProp=\"text\">$ec</sort>"'
@@ -8141,14 +8124,6 @@ expect:
         - { level: error, marks: <list type="atom">$H hello</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line"><point/></list>, code: doenet-e0076 }
         - { level: error, marks: <list type="line">a b</list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4580, #4693"
-        reason: "a list of atoms shows no commas, and text in a list of atoms or of lines is left out, with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"atom\">$H hello</list>"'
-            - 'after the load: no error at "<list type=\"line\">a b</list>"'
 ```
 
 ```yaml case
@@ -8167,14 +8142,6 @@ expect:
     diagnostics:
         - { level: error, marks: <list type="triangle">$l</list>, code: doenet-e0076 }
         - { level: error, marks: <list type="triangle"><list type="polygon"><triangle/></list></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4694"
-        reason: "a reference to a list of an object type is read as a `<group>`, and a typed list written in another is not compared with it"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list type=\"triangle\"><list type=\"polygon\"><triangle/></list></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list name=\"ok\" type=\"polygon\">$l <list type=\"triangle\"><triangle/></list></list>"'
 ```
 
 ```yaml case
@@ -8187,13 +8154,6 @@ expect:
     shows: "one S two three four 3 one S ⟦e0076⟧ c"
     diagnostics:
         - { level: error, marks: <list type="content"><p>one</p><math>x</math></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: '`type="content"` is e0099'
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<list type=\"content\"><p>one</p><math>x</math></list>'
 ```
 
 ```yaml case
@@ -8211,14 +8171,6 @@ expect:
     diagnostics:
         - { level: warning, marks: type="Atom", code: doenet-w0197 }
         - { level: warning, marks: type="Content", code: doenet-w0197 }
-expectedFailures:
-    cells:
-        ref: "#4692"
-        reason: "a type in another letter case is applied only for a value type: `Atom` and `Content` are e0099"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "type=\"Atom\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"Atom\""'
 ```
 
 ```yaml case

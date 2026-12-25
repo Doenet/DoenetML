@@ -114,3 +114,13 @@ its pieces.
 formula, its pieces combined into cases (`SymKind::PiecewiseCases`), which
 math reads and LaTeX writes as a `cases` environment; it is copyable and
 reads `variables`. The refusal of math reading one is gone.
+
+## Amendment (2026-12-25): a point over no point of a function's graph
+
+A point constrained to a function goes to the graph's point over it, as
+before. Where the function has no value there (`sqrt(x)` at -1), it had no
+position; it goes to the nearest point of the graph (point.constraints), and
+stays where it was asked to be when there is none near. The current core
+does so too, but looks for the nearest only over x from 0 to 1.
+`SymKind::OnFunction` gives both coordinates, and a drag writes both to the
+point asked, so the nearest is to where the point was last dragged.

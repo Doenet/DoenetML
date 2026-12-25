@@ -1981,6 +1981,15 @@ impl ComponentType {
         self.hold_prop(DISABLED).is_some() && self.disabled_prop() == self.hold_prop(DISABLED)
     }
 
+    /// The type's `disabled` where it stops what a reader does: an
+    /// input's, a button's, an answer's. A container's only passes on to
+    /// what is inside: a reader opens and closes a disabled section, hint
+    /// or solution (INHERITANCE-1.4).
+    pub(crate) fn stopped_by(self) -> Option<usize> {
+        self.disabled_prop()
+            .filter(|&pi| !self.disabled_is_flag() || self.is_read_by_action_prop(pi))
+    }
+
     /// Whether a renderer draws the type's `disabled` flag (ADR 0122):
     /// what a reader works, but not a type that declares a `disabled` of
     /// its own. A container's is what it passes on, which nothing draws.
@@ -3200,11 +3209,18 @@ mod tests {
         // text alone, for its info (#4180).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
+        // `number_of_text`: an angle's measure that names a text is the
+        // number it writes beside its math (REFERENCES-2.2).
         // `names_booleans` and `ref_written`, for a math input bound to a
         // boolean, which it doesn't edit (#4317).
         // `with_private_prop`: a curve reads a function's spline, which no
         // reference names.
-        const PLAN_CTX_METHODS: usize = 240;
+        // `answer_setting`: what an input takes from its answer (#3740).
+        // `names_intervals`: a function's domain given as a reference to an
+        // interval (#4298).
+        // `sole_text_child`: the one text written in a text, which a change is
+        // passed on to (#3581).
+        const PLAN_CTX_METHODS: usize = 245;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

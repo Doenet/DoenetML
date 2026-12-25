@@ -97,6 +97,22 @@ pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> A
     args.into_iter().map(|(k, v)| (k, Arg::Text(v))).collect()
 }
 
+/// Something past what this core computes or draws, or not supported yet:
+/// the one code of every such limit, whose entry [`limit_args`] fill.
+pub(crate) const LIMIT: &str = "cells-limit-reached";
+
+/// The values of [`LIMIT`]'s entry: the element's tag and, where the limit is a
+/// number, that number.
+pub(crate) fn limit_args(tag: &str, limit: Option<usize>) -> Vec<(&'static str, String)> {
+    let has = if limit.is_some() { "true" } else { "other" };
+    let mut args = vec![
+        ("componentType", tag.to_string()),
+        ("hasLimit", has.to_string()),
+    ];
+    args.extend(limit.map(|n| ("limit", n.to_string())));
+    args
+}
+
 /// A finding about the source, of a [`Kind`] (an error, a warning, a note or
 /// an accessibility issue), at the node it is about.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -320,6 +336,10 @@ impl Error {
             Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
                 args.iter().cloned().collect()
             }
+            Error::NameMissingInBranch { args, .. }
+            | Error::NameTypeChangesWithBranch { args, .. }
+            | Error::IndexIntoBranches { args, .. }
+            | Error::NotInInterface { args, .. } => args.iter().cloned().collect(),
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
@@ -598,4 +618,32 @@ impl Error {
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }
     }
+}
+
+/// The values of `doenet-e0094`'s entry for reference `written` to name
+/// `name`, whose type changes with the `branch` (`case`, `option` or
+/// `item`) shown of `choice` (its name, or `<tag>` when it has none):
+/// `kind` and its two types, as `(kind, first key, first, second key,
+/// second)`.
+pub(crate) fn type_change_args(
+    written: &str,
+    name: &str,
+    branch: &str,
+    choice: &str,
+    (kind, k1, t1, k2, t2): (&str, &'static str, &str, &'static str, &str),
+) -> Vec<(&'static str, String)> {
+    let (has_name, container) = match choice.strip_prefix('<').and_then(|c| c.strip_suffix('>')) {
+        Some(tag) => ("other", tag.to_string()),
+        None => ("true", choice.to_string()),
+    };
+    vec![
+        ("reference", written.to_string()),
+        ("name", name.to_string()),
+        ("kind", kind.to_string()),
+        ("branch", branch.to_string()),
+        ("hasName", has_name.to_string()),
+        ("container", container),
+        (k1, t1.to_string()),
+        (k2, t2.to_string()),
+    ]
 }

@@ -198,7 +198,7 @@ spec! {
                   <math name="a1" extend="$a[1][1]"/><math name="a2" extend="$a[1][2]"/>
                   <math name="b2" extend="$b[1][2]"/><math name="c1" extend="$c[1][1]"/>"#;
         expect { "a1.expr" = "5", "a2.expr" = "x + x", "b2.expr" = "2 x",
-                 "c1.expr" = "x^2 + x", "d.expr" = "x^2 + x" }
+                 "c1.expr" = "x^2 + x", "d.expr" = "[[x^2 + x]]" }
     }
 
     case "a simplify it does not take is an error at it, and the matrix is made without it" {
