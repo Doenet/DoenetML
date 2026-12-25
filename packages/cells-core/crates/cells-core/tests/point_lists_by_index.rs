@@ -248,3 +248,15 @@ fn it_keeps_the_settings_of_the_one_named() {
         "[1.23, 2] false false|[1, 2] false|1.23, 2|[3, 4]"
     );
 }
+
+/// So does it take the rest it writes, and one by a literal index does.
+#[test]
+fn it_is_unordered_and_styled_as_the_one_named() {
+    let src = r#"<setup><mathInput name="i" prefill="1"/><repeat name="r" for="1 2"><list name="l" type="math" unordered styleNumber="2">1 2</list></repeat><list name="m" type="math">2 1</list></setup>
+        <p name="p"><list extend="$r[$i].l" name="e"/>|$e.unordered $e.styleNumber|<list extend="$r[1].l" name="f"/>|$f.unordered $f.styleNumber|<boolean>$e = $m</boolean> <boolean>$(r[$i].l) = $m</boolean></p>"#;
+    let doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1, 2|true 2|1, 2|true 2|true true"
+    );
+}
