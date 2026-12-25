@@ -898,10 +898,10 @@ impl Outlining<'_> {
         self.holds_own_text(t, self.only_element(t, x)?, depth + 1)
     }
 
-    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    /// Whether element `x` of template `t` is a `<mathInput list>`, or an
+    /// extend of one.
     fn names_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        let node = self.outlined(t).elems[x.index()].node;
-        node != NodeId::NONE && self.dast.str(node) == "mathInput" && self.rd().is_list_input(node)
+        self.rd().input_holds_a_list(&self.ar, t, x) == Some(true)
     }
 
     /// Make `e` a list of type `over` holding what `p` names loads with.
@@ -1066,7 +1066,7 @@ impl Outlining<'_> {
                     let several = of_maths
                         && self
                             .names_whole(p)
-                            .is_some_and(|x| self.rd().holds_several(up, x));
+                            .is_some_and(|x| self.rd().holds_several(&self.ar, up, x));
                     if several
                         || self
                             .whole_type_of(t, p)
