@@ -2333,17 +2333,14 @@ impl<'a> Planning<'a> {
                 .parsed
                 .record_ref(t, ci)
                 .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
-        // A place submitted names the choice shown there then, which one
-        // that comes and goes would change (#4447).
-        if ci_node != NodeId::NONE
+        // Of choices that come and go (#4447), the response is the choice,
+        // by its place among them all, not its place as shown: one
+        // submitted stays the one it was, and earns what it earned, while
+        // others come and go (ANSWERS-1.1). `submittedChoice` reads it so.
+        let come_and_go = ci_node != NodeId::NONE
             && d.children(ci_node)
                 .iter()
-                .any(|&k| d.choice_cases(k).is_some())
-        {
-            return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of an <answer>'s <choiceInput>".into(),
-            ));
-        }
+                .any(|&k| d.choice_cases(k).is_some());
         let multiple = self
             .parsed
             .record_ref(t, ci)
@@ -2448,7 +2445,7 @@ impl<'a> Planning<'a> {
             plan.list = list;
             return Ok(());
         }
-        let submitted = if shuffled {
+        let submitted = if shuffled && !come_and_go {
             let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
             let mut order = vec![Arg::Own(ports.submitted)];
             order.extend((0..choices.len()).map(|k| Arg::Elem(ci, Port::table(first + k))));
@@ -2479,7 +2476,14 @@ impl<'a> Planning<'a> {
             el,
             &mut wiring,
             Formed {
-                response: Source::alias(Arg::Elem(ci, choice_input::Props::PORTS.selectedIndex)),
+                response: Source::alias(Arg::Elem(
+                    ci,
+                    if come_and_go {
+                        choice_input::Props::PORTS.selectedChoice
+                    } else {
+                        choice_input::Props::PORTS.selectedIndex
+                    },
+                )),
                 correct: Source::absent(),
                 submitted: Source::given(0.0),
                 credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
