@@ -354,6 +354,7 @@ mod latex {
         /// values inside it.
         tags: ["latex"],
         flags: [container],
+        default_prop: math,
         props {
             // Its LaTeX, read back (`$l.value`, `$l.text`, `$l.latex`):
             // its children's, a text as written and a value's LaTeX, as
