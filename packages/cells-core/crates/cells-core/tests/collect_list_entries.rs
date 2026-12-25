@@ -231,3 +231,56 @@ fn a_collect_of_lists_is_an_error() {
         assert_eq!(found.count(), errors, "{ty}: {:?}", doc.diagnostics());
     }
 }
+
+/// A collect by a typed list's tag gathers each `<list>` of that type whole
+/// (`collect.component-type`, #4804): one item each, by index, an entry of
+/// one, and at most `maxNumber` of them.
+#[test]
+fn a_collect_by_a_typed_list_s_tag_gathers_each_list_whole() {
+    let doc = clean(
+        r#"<section name="s"><list name="l">4 x</list><list type="number">6 7</list><list extend="$l"/><list type="number">8 9 10</list><list type="text">a b</list><sort>3 1</sort></section>
+        <p name="p"><collect name="c" componentType="mathList" from="$s"/>|$c.numItems|$c[1]|$c[2][2]|$c</p>
+        <p name="q"><collect name="d" componentType="numberList" from="$s"/>|$d.numItems|$d[2]|<number>$d[2][3]+1</number>|$d[2].numItems</p>
+        <p name="r"><collect componentType="textList" from="$s"/>|<collect componentType="numberList" from="$s" maxNumber="1"/></p>"#,
+    );
+    assert_eq!(shown(&doc, "p"), "4, x, 4, x|2|4, x|x|4, x, 4, x");
+    assert_eq!(shown(&doc, "q"), "6, 7, 8, 9, 10|2|8, 9, 10|11|3");
+    assert_eq!(shown(&doc, "r"), "a, b|6, 7");
+}
+
+/// The lists gathered whole follow what they read, and the count the
+/// iterations that hold one.
+#[test]
+fn lists_gathered_whole_follow_their_values() {
+    let mut doc = clean(
+        r#"<mathInput name="m" prefill="3"/><mathInput name="n" prefill="2"/><section name="s"><list>$m 5</list><repeatForSequence length="$n" valueName="i"><list>$i $m</list></repeatForSequence></section>
+        <p name="p"><collect name="c" componentType="mathList" from="$s"/>|$c.numItems|$c[2][2]</p>"#,
+    );
+    assert_eq!(shown(&doc, "p"), "3, 5, 1, 3, 2, 3|3|3");
+    common::type_into(&mut doc, "m", "y");
+    assert_eq!(shown(&doc, "p"), "y, 5, 1, y, 2, y|3|y");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(shown(&doc, "p"), "y, 5, 1, y|2|y");
+}
+
+/// One among them whose length a value gives is an error, never left out.
+#[test]
+fn a_list_of_a_live_length_gathered_whole_is_an_error() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="2"/><section name="s"><list type="number"><sequence length="$n"/></list><list type="number">3 4</list></section>
+        <p name="p"><collect componentType="numberList" from="$s"/></p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert!(codes.contains(&"cells-unsupported"), "{codes:?}");
+}
+
+/// The tag in another case is applied, with a warning (NAMES-1.1).
+#[test]
+fn a_typed_list_s_tag_in_another_case_is_applied() {
+    let doc = clean(
+        r#"<section name="s"><list>4 x</list></section><p name="p"><collect componentType="MathList" from="$s"/></p>"#,
+    );
+    assert_eq!(shown(&doc, "p"), "4, x");
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0197"));
+}

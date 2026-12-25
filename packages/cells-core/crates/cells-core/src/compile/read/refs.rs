@@ -4838,6 +4838,23 @@ impl<'a> SourceReader<'a> {
                 };
                 // `$p[2]`: a coordinate of a point (a `<math>` may be one).
                 let ek = self.outlined_elem(cur_t, e)?.component_type;
+                // `$c[2][1]`: an entry of a list a collect gathers whole
+                // (`componentType="numberList"`), read as one of the list's.
+                if prop.is_none()
+                    && entries.is_empty()
+                    && i + 1 == parts.len()
+                    && matches!(steps.last(), Some(Step::Item(Collection::Gathered, _)))
+                    && let Body::Collect { component_type: ck } =
+                        self.outlined(cur_t).elems[e.index()].body
+                    && crate::components::values::list::is_settled_list(ck)
+                    && ck.list_width() == 1
+                    && let Some(dsel @ PropSel::At(PropAt::List)) = ck.default_sel()
+                {
+                    let index = self.plan_entry_index(ar, t, scope, expr, display)?;
+                    entries.push(EntryIndex { index, width: 1 });
+                    prop = Some(RefProp::of(ck, dsel));
+                    continue;
+                }
                 // A set has no entries, and a matrix's value takes two
                 // indices, a row then an entry (NAMES-1.3, #4547).
                 if ek.holds_a_set() && prop.is_none() && entries.is_empty() {
