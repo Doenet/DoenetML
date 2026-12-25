@@ -2547,6 +2547,11 @@ impl<'a> SourceReader<'a> {
                 .or_else(|| self.walk_entry_hide(ar, t, scope, m).map(Ok))
                 .or_else(|| self.walk_entry_words(ar, t, scope, m).map(Ok))
                 .unwrap_or(Err(e)),
+            Ok(r) if self.entry_reads_itself(ar, t, r, m) => Err(Error::CycleAt {
+                label: format!("${}", self.dast.macro_written(m)),
+                marks: vec![m],
+                boxes: Vec::new(),
+            }),
             other => other,
         }
     }
@@ -3309,6 +3314,47 @@ impl<'a> SourceReader<'a> {
         None
     }
 
+    /// Whether `m`, planned as `r`, reads a property of the point it is
+    /// written in as an entry of its list (`$pl[1].y` in the first point of
+    /// `pl`): an index reads the entry it names, which is made from `m`
+    /// (NAMES-1.7, #4431). A property of the point by its name reads only
+    /// what that property is made from, and a label is no part of it.
+    fn entry_reads_itself(&self, ar: &Arenas, t: TemplateId, r: RefId, m: NodeId) -> bool {
+        let d = self.dast;
+        let plan = &ar.refs[r.index()];
+        let [Step::Elem(list), Step::Item(Collection::ListPoints, k)] = &plan.steps[..] else {
+            return false;
+        };
+        if plan.hops > 0 || plan.prop.is_none() {
+            return false;
+        }
+        let mut items = Vec::new();
+        self.entries_within(t, *list, 0, &mut items);
+        let at = k.constant_value().and_then(|k| usize::try_from(k - 1).ok());
+        let Some(&WrittenEntry::Component(x)) = at.and_then(|at| items.get(at)) else {
+            return false;
+        };
+        let el = self.elem(t, x);
+        if el.node == NodeId::NONE {
+            return false;
+        }
+        let mut inside = d.children(el.node).to_vec();
+        for name in ["x", "y", "z", "xs", "coords"] {
+            if let Some(a) = d.attr_peek(el.node, name) {
+                inside.extend(d.attr_children(a));
+            }
+        }
+        while let Some(n) = inside.pop() {
+            if n == m {
+                return true;
+            }
+            if d.kind(n) == NodeKind::Element && !d.str(n).eq_ignore_ascii_case("label") {
+                inside.extend(d.children(n));
+            }
+        }
+        false
+    }
+
     /// A path too deep that ends on a coordinate's name after an entry
     /// that is a math (`$b[1].x` of a list of maths): the entry of that
     /// value it names, as `$m.x` of a math is (NAMES-1.3, #4378); an error
@@ -3325,9 +3371,15 @@ impl<'a> SourceReader<'a> {
         let names = d.macro_path(m);
         let (&name, before) = names.split_last()?;
         let k = named_entry(d.strings.get(name).trim())?;
-        if before.is_empty() || d.part_indices(d.macro_parts(m).last()?).next().is_some() {
+        // The parts before it, an index somewhere among them.
+        let parts: Vec<_> = d.macro_parts(m).collect();
+        let (&last, rest) = parts.split_last()?;
+        let indexed = |part| d.part_indices(part).next().is_some();
+        if before.is_empty() || indexed(last) || !rest.iter().any(|&part| indexed(part)) {
             return None;
         }
+        // A plan dropped reads nothing: it would be a use of what it names.
+        let planned = ar.refs.len();
         let r = self
             .walk_ref_upto(ar, t, scope, m, Some(before.len()))
             .ok()?;
@@ -3337,6 +3389,7 @@ impl<'a> SourceReader<'a> {
         let own = (plan.prop.as_ref()).is_some_and(|p| Some(p.sel) == p.of.default_sel());
         if !own || plan.entries.is_empty() || self.ref_value_kind(ar, t, r) != Some(ValueKind::Math)
         {
+            ar.truncate_refs(planned);
             return None;
         }
         // What is written there, where the path is by names and literal
