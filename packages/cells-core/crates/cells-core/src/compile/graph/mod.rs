@@ -685,7 +685,6 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
-        step_gates: FxMap::default(),
         consts: crate::fx::HashMap::default(),
         missing: None,
         x: Arena::default(),
@@ -790,9 +789,6 @@ pub(super) struct Stamp<'c> {
     /// Each flag a collect holds an entry it gathered by, with the
     /// entry's ports it spares ([`Plans::collect_flags`]).
     pub(super) entry_flags: Vec<(Comp, GraphNode, Vec<u16>)>,
-    /// Each step of a type with a step gate (ADR 0062): the component
-    /// whose step it is, and its gate, as a build has them.
-    pub(super) step_gates: FxMap<Comp, (Comp, GraphNode)>,
     /// One node per constant an operator or a hold reads, by its bits:
     /// hashed in full, since a whole number's bits end in zeros, which a
     /// multiplying hash keeps.

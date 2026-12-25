@@ -385,9 +385,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let rename_to = match &attrs.renameTo {
         Some(_) if !section_tag.as_list => {
             ctx.error_not_boxing(
-                &Error::Unsupported(format!(
-                    "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
-                ))
+                &Error::UnsupportedFor {
+                    reason: "renameTo",
+                    message: format!(
+                        "'renameTo' on a <{tag}>: only a <problems> or an <exercises> takes it"
+                    ),
+                }
                 .at_attr("renameTo"),
             );
             None
