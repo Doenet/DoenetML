@@ -2090,6 +2090,28 @@ steps:
 ```
 
 ```yaml case
+name: a step a cascade holds back counts in the document's score
+doenetML: |
+    <document name="d">
+        <cascade>
+            <p><answer name="a"><mathInput name="ma"/><award><when>$ma = x</when></award></answer></p>
+            <p><answer name="b"><mathInput name="mb"/><award><when>$mb = y</when></award></answer></p>
+            <p><answer name="c"><mathInput name="mc"/><award><when>$mc = z</when></award></answer></p>
+        </cascade>
+    </document>
+expect:
+    references:
+        - { ref: $d.creditAchieved, value: 0 }
+steps:
+    - { do: typeMath, name: ma, value: x }
+    - do: submit
+      name: a
+      expect:
+          references:
+              - { ref: $d.creditAchieved, value: 0.3333333333333333 }
+```
+
+```yaml case
 principle: DIAGNOSTICS-2.4
 name: a cascade's steps don't aggregate, so a weight on one needs aggregateScores
 doenetML: |
