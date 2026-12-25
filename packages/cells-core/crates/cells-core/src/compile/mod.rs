@@ -851,7 +851,7 @@ impl Compiler {
             for (outlined, tables) in settled.templates.iter().zip(&tables) {
                 for (e, el) in outlined.elems.iter().enumerate() {
                     if tables.is_box(ElemId::from_index(e)) {
-                        planned.style_overrides.retain(|(n, _), _| *n != el.node);
+                        planned.style_overrides.retain(|n, _| *n != el.node);
                     }
                 }
             }
