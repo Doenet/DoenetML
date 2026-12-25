@@ -229,9 +229,4 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "numDecimals=\"2\""'
-    cells:
-        ref: "#4231"
-        reason: "no warning"
-        fails:
-            - 'after the load: no warning at "numDecimals=\"2\""'
 ```

@@ -1068,8 +1068,9 @@ pub(crate) fn is_too_deep(reason: &str) -> bool {
 /// (`8/`, `2+`, `/2`, `2+ = 3`, `x^`): likely a typo, which the author is
 /// warned of (#3509, DIAGNOSTICS-2.2). An empty pair of brackets (`2+()`,
 /// `(,]`) is a blank written on purpose and is not one; nor is a sign
-/// (`-x`, `2*-3`) or a factorial (`5!`). Text the tokenizer does not read
-/// is the engine's, and is not looked at.
+/// (`-x`, `2*-3`), a factorial (`5!`), an ion's charge (`Na^+`,
+/// `Ca^(2+)`) or a leading superscript (`^14C`). Text the tokenizer does
+/// not read is the engine's, and is not looked at.
 pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
     if toks.iter().any(|t| matches!(t, Token::Opaque(_))) {
         return false;
@@ -1086,6 +1087,12 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
     while i < toks.len() {
         if !is_op(&toks[i]) {
             i += 1;
+            continue;
+        }
+        if i > 0
+            && let Some(n) = charge_tokens(&toks[i..])
+        {
+            i += n;
             continue;
         }
         let start = i;
@@ -1110,6 +1117,12 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         if nothing_after {
             return true;
         }
+        // A leading superscript (`^14C`, `2 + ^14C`) starts a term.
+        let run = match run {
+            [Token::Op('^')] if nothing_before => continue,
+            [rest @ .., Token::Op('+' | '-'), Token::Op('^')] => &run[..rest.len() + 1],
+            _ => run,
+        };
         if nothing_before && !(prefix && run.len() == 1) {
             return true;
         }
@@ -1149,6 +1162,29 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         }
     }
     false
+}
+
+/// How many of the first of `toks` are an ion's charge written as a
+/// superscript, when they start with one: one sign with nothing after it
+/// (`^+`), or, in parentheses, signs or a number and a sign (`^(++)`,
+/// `^(2-)`).
+fn charge_tokens(toks: &[Token]) -> Option<usize> {
+    let sign = |t: &Token| matches!(t, Token::Op('+' | '-'));
+    match toks {
+        [Token::Op('^'), s, rest @ ..] if sign(s) => rest
+            .first()
+            .is_none_or(|t| t.closes() || *t == Token::Comma)
+            .then_some(2),
+        [Token::Op('^'), Token::LParen, rest @ ..] => {
+            let end = rest.iter().position(|t| *t == Token::RParen)?;
+            let charge = match &rest[..end] {
+                [Token::Num(_), s] => sign(s),
+                signs => !signs.is_empty() && signs.iter().all(sign),
+            };
+            charge.then_some(end + 3)
+        }
+        _ => None,
+    }
 }
 
 /// The code of the warning at math text with a [`dangling_operator`].

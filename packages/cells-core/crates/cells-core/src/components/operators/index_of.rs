@@ -498,7 +498,17 @@ fn target_port(
     if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = target {
         let entry = ListEntry::Ref(p);
         let kind = ctx.entry_kind(&entry).unwrap_or(ValueKind::Number);
-        return Ok(operand_ports(ctx, wiring, &[Operand { entry, kind }], mode, false)?[0]);
+        return Ok(operand_ports(
+            ctx,
+            wiring,
+            &[Operand {
+                entry,
+                kind,
+                blank: false,
+            }],
+            mode,
+            false,
+        )?[0]);
     }
     let id = GivenId::Attr(attr::target, 0);
     // A boolean literal, which the attribute reads as a number.
@@ -736,6 +746,7 @@ pub(crate) mod list {
                     &[Operand {
                         entry: ListEntry::Ref(p),
                         kind,
+                        blank: false,
                     }],
                     mode,
                     false,

@@ -133,6 +133,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so: a sort's `values`, a tally's
+    /// `categories`.
+    pub(in crate::compile) boolean_refs: crate::fx::HashSet<RefId>,
     /// The references to the elements of a group of several read as its
     /// content in math text (PLACEMENT-1.1): that text is spelled from
     /// its tokens, not as written.

@@ -323,6 +323,14 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             let mut known = 0.0;
             let mut counts = Vec::new();
             for piece in &pieces {
+                // A boolean is no number (VALUES-1.4): a type mix, counted
+                // all the same.
+                if let ListEntry::Ref(p) = piece
+                    && ctx.ref_kind(*p) == Some(ValueKind::Boolean)
+                {
+                    let message = ctx.boolean_as_number(*p);
+                    ctx.type_mix(Some(*p), &message);
+                }
                 match piece {
                     ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
                         ctx.names_capped(*p)?;
