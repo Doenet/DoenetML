@@ -8,17 +8,10 @@ use serde_json::Value;
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
-use super::elements::{Contract, Props, atom_prop_name};
+use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
 use super::values::{embedded_input, format_number_decimals, md_rows, number_latex};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -47,12 +40,20 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
 }
 
 /// Whether number `c` is a reference to a coordinate (`$P.x`,
-/// `$v.head.y`, `$g.vertices[1].x`): the current core's are maths, so it is
+/// `$v.head.y`, `$g.vertices[1].x`, each of `$P.xs`): the current core's are maths, so it is
 /// drawn as one, typeset where it is symbolic. A `<number>` an author
 /// writes is a number whatever it reads.
 fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
     use crate::components::{ComponentType as T, PropType};
-    let Some(&owner) = doc.components.settings_from.get(&c) else {
+    // An entry of all of them shown whole (`$P.xs`) is a row of the list
+    // made for the reference, which reads the point.
+    let owner_of = |c| doc.components.settings_from.get(&c).copied();
+    let of_list = || {
+        (doc.parent(c))
+            .filter(|&l| doc.written_tag(l).is_none())
+            .and_then(owner_of)
+    };
+    let Some(owner) = owner_of(c).or_else(of_list) else {
         return false;
     };
     let mut root = c;

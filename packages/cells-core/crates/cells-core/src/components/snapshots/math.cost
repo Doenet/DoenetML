@@ -44,16 +44,16 @@ a point in each iteration, and a collected point: cells 37 · essential 6 · con
 a list of texts in a math is refused: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a tuple holds its entries: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
 a value written to a simplified math shows simplified: cells 37 · essential 14 · constant 13 · instrs 10 · components 7
-a simplified tuple simplifies its entries: cells 38 · essential 8 · constant 22 · instrs 8 · components 8
+a simplified tuple simplifies its entries: cells 42 · essential 8 · constant 24 · instrs 10 · components 8
 an entry follows what it reads: cells 13 · essential 1 · constant 8 · instrs 4 · components 5
 a tuple writes each entry it changes: cells 52 · essential 24 · constant 13 · instrs 15 · components 12
 an index or an entry's name is that entry: cells 43 · essential 8 · constant 26 · instrs 9 · components 14
 a literal index past its entries names none: cells 14 · essential 0 · constant 14 · instrs 0 · components 4
-a point's coordinates from a math are its entries, which a drag writes: cells 54 · essential 15 · constant 24 · instrs 11 · components 12
+a point's coordinates from a math are its entries, which a drag writes: cells 56 · essential 15 · constant 24 · instrs 13 · components 12
 valueOnBlank: cells 37 · essential 7 · constant 15 · instrs 15 · components 9
 its shape reads back as a list and a matrix: cells 36 · essential 0 · constant 36 · instrs 0 · components 14
 an m in a math or a list of maths is its math: cells 22 · essential 0 · constant 22 · instrs 0 · components 9
 a math's vector, x, assumptions, functionSymbols and draggable: cells 50 · essential 0 · constant 50 · instrs 0 · components 12
-an anchored value's anchor: cells 42 · essential 12 · constant 20 · instrs 10 · components 6
+an anchored value's anchor: cells 51 · essential 12 · constant 20 · instrs 19 · components 6
 a property of several values alone in a math or a number is a blank: cells 41 · essential 8 · constant 30 · instrs 2 · components 10
 an extend with display settings of its own shares what is written: cells 24 · essential 1 · constant 19 · instrs 4 · components 9

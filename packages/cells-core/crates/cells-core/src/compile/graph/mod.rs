@@ -46,7 +46,7 @@ mod rows;
 mod signature;
 mod walk;
 
-pub(crate) use cycles::{CycleFindings, check_cycles};
+pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
 pub(crate) use refuse::{refuse_warnings, written_maths};
@@ -451,6 +451,13 @@ pub(crate) struct TemplateGraph {
     /// reference elsewhere hides by, which the view reads wherever the
     /// list is ([`Stamp::view_reads_hides`]).
     pub(crate) view_reads: Vec<GraphNode>,
+    /// Each literal index a reference asks a pick of a select by, which
+    /// the check holds to the most the select picks (DIAGNOSTICS-2.7).
+    pub(crate) pick_indexes: Vec<(ChoiceId, i64, RefId)>,
+    /// Each literal index a reference asks an entry of a list of a live
+    /// length by, with the list and the node of its length: held so too
+    /// where a selection draws the list.
+    pub(crate) list_indexes: Vec<(Comp, GraphNode, i64, RefId)>,
     /// The operators lowered from the author's math, in the order lowered,
     /// which define orients.
     pub(crate) author_ops: Vec<GraphNode>,
@@ -1370,6 +1377,15 @@ impl<'c> Stamp<'c> {
     fn choice(&mut self, t: TemplateId, e: ElemId, cid: ChoiceId) {
         let def = &self.c.plans.choices[cid.index()];
         let (reactive, branches) = (def.reactive, def.branches.clone());
+        // A select whose count a value gives picks as many as the value is
+        // once built (`Structure::lengths`).
+        if !reactive
+            && def.num_to_select.is_none()
+            && let Some(pi) = self.component_type(Comp::Elem(t, e)).prop_index("numItems")
+        {
+            let count = self.g.port(t, e, pi);
+            self.g.view_reads.push(count);
+        }
         let mut cases = Vec::new();
         for b in branches {
             if reactive {
@@ -1508,7 +1524,7 @@ impl<'c> Stamp<'c> {
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
                     // number as an expression, so a math leaf reading it
-                    // has the number.
+                    // has the number, or its text as written.
                     if symbolic && Some(port) == expr && !self.is_symbolic(m) {
                         let mt = self.component_type(m);
                         return match mt
@@ -1518,6 +1534,9 @@ impl<'c> Stamp<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, t, &[]) {
+                                    return form;
+                                }
                                 self.op(
                                     t,
                                     OpSpec::Sym(SymKind::NumberAsMath {
@@ -2482,6 +2501,10 @@ impl<'c> Stamp<'c> {
             // What a made component computes: a number made a math (a row
             // of a list of maths), a gathered entry's text.
             Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Shown) => op
+                    .inputs()
+                    .first()
+                    .map_or(PortType::Num, |&a| s.value_type_within(a, depth - 1)),
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_text() => PortType::Text,
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_math() => PortType::Math,
                 _ => PortType::Num,

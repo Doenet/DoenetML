@@ -10,12 +10,15 @@
 //! (`$r[3].p`, `$r[$i-2]`) whose value nodes live in `children` like any
 //! other node list.
 
+mod answer_runs;
+mod answer_values;
 mod attrs;
 mod binary;
 mod case_lists;
 pub(crate) mod choice_cases;
 pub(crate) mod choice_repeats;
 mod json;
+mod math_cases;
 mod parse_errors;
 
 pub use crate::limits::MAX_DAST_DEPTH;
@@ -167,6 +170,12 @@ impl StringTable {
         }
     }
 
+    /// The length of string `id`, in bytes.
+    #[inline(always)]
+    fn len_of(&self, id: StrId) -> usize {
+        (self.offsets[id.index() + 1] - self.offsets[id.index()]) as usize
+    }
+
     /// The number of strings.
     pub fn len(&self) -> usize {
         self.offsets.len() - 1
@@ -247,6 +256,9 @@ struct Rare {
     /// an external reference loaded (`copy="doenet:…"`, NAMES-1.6). Empty
     /// for a document of one source.
     source_docs: Vec<(NodeId, u32)>,
+    /// The DoenetML the content of an element that shows or edits it was
+    /// written as ([`Dast::content_source`]), in node order.
+    contents: Vec<(NodeId, StrId)>,
     /// The attributes written empty that are read as not written
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
@@ -334,18 +346,6 @@ impl Dast {
         if let Some(k) = kids.iter_mut().find(|k| **k == old) {
             *k = new;
         }
-    }
-
-    /// Have what attribute `a` of element `n` holds be `n`'s children, and
-    /// `n` not write it.
-    fn attribute_as_children(&mut self, n: NodeId, a: AttrId) {
-        (self.c_start[n.index()], self.c_count[n.index()]) =
-            (self.attr_c_start[a.index()], self.attr_c_count[a.index()]);
-        let last = (self.a_start[n.index()] + self.a_count[n.index()]) as usize - 1;
-        self.attr_name.swap(a.index(), last);
-        self.attr_c_start.swap(a.index(), last);
-        self.attr_c_count.swap(a.index(), last);
-        self.a_count[n.index()] -= 1;
     }
 
     /// Take child `kid` out of element `n`.
@@ -462,6 +462,9 @@ impl Dast {
         ] {
             h = words(h, xs.iter().copied());
         }
+        for &(n, s) in self.contents() {
+            h = words(h, [n.index() as u32, s.index() as u32].into_iter());
+        }
         // What the parser's error nodes say is part of the source.
         for e in self.parse_errors() {
             let text = format!("{:?}", e);
@@ -528,9 +531,7 @@ impl Dast {
     /// Whether any element writes attribute `name`; DoenetML attribute
     /// names ignore case. Records no read.
     pub fn writes_attr(&self, name: &str) -> bool {
-        self.attr_name
-            .iter()
-            .any(|&s| self.strings.get(s).eq_ignore_ascii_case(name))
+        self.attr_name.iter().any(|&s| self.is_named(s, name))
     }
 
     /// The name of attribute `a`, as written.
@@ -598,23 +599,47 @@ impl Dast {
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
     /// A component the core made (`n` none) writes no attribute.
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
-        if n == NodeId::NONE {
+        if n == NodeId::NONE || self.kind(n) != NodeKind::Element {
             return None;
         }
-        if name.eq_ignore_ascii_case("extend") {
-            return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
+        // Asked of each element for many names, so over the names at once,
+        // and first whether there are any: most elements write none.
+        let start = self.a_start[n.index()];
+        let names = &self.attr_name[start as usize..][..self.a_count[n.index()] as usize];
+        if names.is_empty() {
+            return None;
         }
-        if let Some(&(new, old)) = renamed(name) {
-            return self
-                .attrs(n)
-                .find(|&a| self.attr_name(a).eq_ignore_ascii_case(new))
-                .or_else(|| {
-                    self.attrs(n)
-                        .find(|&a| self.attr_name(a).eq_ignore_ascii_case(old))
-                });
+        // Few names have another spelling, and their lengths say which can.
+        let at = if OTHER_SPELLINGS >> name.len().min(63) & 1 == 0 {
+            self.named_among(names, name)
+        } else if name.eq_ignore_ascii_case("extend") {
+            names
+                .iter()
+                .position(|&s| is_extend_attr(self.strings.get(s)))
+        } else if let Some(&(new, old)) = renamed(name) {
+            self.named_among(names, new)
+                .or_else(|| self.named_among(names, old))
+        } else {
+            self.named_among(names, name)
+        };
+        Some(AttrId::from_index(start as usize + at?))
+    }
+
+    /// Where among `names` the first is `name`, ignoring case.
+    fn named_among(&self, names: &[StrId], name: &str) -> Option<usize> {
+        for (i, &s) in names.iter().enumerate() {
+            if self.is_named(s, name) {
+                return Some(i);
+            }
         }
-        self.attrs(n)
-            .find(|&a| self.attr_name(a).eq_ignore_ascii_case(name))
+        None
+    }
+
+    /// Whether string `id` is `name`, ignoring case. The lengths are
+    /// compared first, which settles most without reading the string.
+    #[inline(always)]
+    fn is_named(&self, id: StrId, name: &str) -> bool {
+        self.strings.len_of(id) == name.len() && self.strings.get(id).eq_ignore_ascii_case(name)
     }
 
     /// What element `n` is made from its referent as (ADR 0056): an
@@ -726,9 +751,7 @@ impl Dast {
     /// nothing of the document.
     pub fn mentions_part(&self, name: &str) -> bool {
         let end = self.document.map_or(self.path.len(), |part| part.path);
-        self.path[..end]
-            .iter()
-            .any(|&p| self.strings.get(p).eq_ignore_ascii_case(name))
+        self.path[..end].iter().any(|&p| self.is_named(p, name))
     }
 
     /// A macro's path parts joined by `.`, without the `$` or indices: for
@@ -776,9 +799,27 @@ impl Dast {
         out
     }
 
+    /// The DoenetML the content of element `n`, one whose content is
+    /// source and not components (a `<codeEditor>`'s, a
+    /// `<displayDoenetML>`'s), was written as: from its first child's
+    /// start to its last one's end, as the current core's
+    /// `childrenPosition` reads it, invalid markup and comments included.
+    /// None where the parser's sources aren't at hand, as in a DAST sent
+    /// without positions.
+    pub(crate) fn content_source(&self, n: NodeId) -> Option<&str> {
+        let contents = self.contents();
+        let i = contents.binary_search_by_key(&n, |&(m, _)| m).ok()?;
+        Some(self.strings.get(contents[i].1))
+    }
+
+    /// The elements whose content's source is at hand, each with it.
+    fn contents(&self) -> &[(NodeId, StrId)] {
+        self.rare.as_ref().map_or(&[], |r| &r.contents)
+    }
+
     // inputs-ode group
-    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content, ADR
-    /// 0118): elements with their attributes, text with `&` and `<`
+    /// `nodes` written back as DoenetML (a `<codeEditor>`'s content whose
+    /// source isn't at hand, [`Dast::content_source`]; ADR 0118): elements with their attributes, text with `&` and `<`
     /// escaped, references as written. The tree keeps no source, so this
     /// is a spelling of it, not the text the author typed: an element with
     /// no children is written `<tag/>`, an attribute's value in double
@@ -907,10 +948,9 @@ impl Dast {
                 + self.idx_c_start.capacity()
                 + self.idx_c_count.capacity())
             + self.attr_read.heap_bytes()
-            + self
-                .rare
-                .as_ref()
-                .map_or(0, |r| 8 * r.source_docs.capacity())
+            + self.rare.as_ref().map_or(0, |r| {
+                8 * (r.source_docs.capacity() + r.contents.capacity())
+            })
     }
 
     /// The source document element `n` came from: 0 for the document
@@ -1397,6 +1437,36 @@ impl std::fmt::Debug for ReadFlags {
 pub(crate) struct DastWriter {
     dast: Dast,
     intern: HashMap<String, StrId>,
+    /// Where each node with a position stands in its source, in node
+    /// order: read from JSON alone, to slice an element's content from
+    /// ([`DastWriter::slice_contents`]).
+    spans: Vec<(NodeId, Span)>,
+}
+
+/// A node's place in the source document it came from: its start and end
+/// in UTF-16 units, as the parser counts them.
+#[derive(Clone, Copy)]
+struct Span {
+    doc: u32,
+    start: usize,
+    end: usize,
+}
+
+/// `s` from UTF-16 unit `start` to unit `end`; None when it holds no such
+/// range.
+fn slice_utf16(s: &str, start: usize, end: usize) -> Option<&str> {
+    let mut unit = 0;
+    let mut from = None;
+    for (at, c) in s.char_indices().chain([(s.len(), '\0')]) {
+        if unit == start {
+            from = from.or(Some(at));
+        }
+        if unit == end {
+            return s.get(from?..at);
+        }
+        unit += c.len_utf16();
+    }
+    None
 }
 
 impl DastWriter {
@@ -1408,6 +1478,7 @@ impl DastWriter {
                 ..Default::default()
             },
             intern: HashMap::default(),
+            spans: Vec::new(),
         };
         let empty = w.intern("");
         w.push_node(NodeKind::Element, empty);
@@ -1481,7 +1552,11 @@ impl DastWriter {
                 (dast.strings.get(id).to_string(), id)
             })
             .collect();
-        DastWriter { dast, intern }
+        DastWriter {
+            dast,
+            intern,
+            spans: Vec::new(),
+        }
     }
 
     /// Records that element `n`, the last written, came from source
@@ -1489,6 +1564,42 @@ impl DastWriter {
     pub(crate) fn set_source_doc(&mut self, n: NodeId, doc: u32) {
         if doc != 0 {
             self.dast.rare_mut().source_docs.push((n, doc));
+        }
+    }
+
+    /// Records the source each element whose content is source was written
+    /// with ([`Dast::content_source`]), from the parser's `sources`: the
+    /// same `scripts/cdast-encode.mjs` writes (`contentSource`).
+    pub(crate) fn slice_contents(&mut self, sources: &[String]) {
+        for n in NodeId::below(self.dast.len()) {
+            if self.dast.kind(n) != NodeKind::Element
+                || !crate::components::ComponentType::from_tag(self.dast.str(n)).is_some_and(|t| {
+                    let flags = &t.def().flags;
+                    flags.source_content || flags.shows_source
+                })
+            {
+                continue;
+            }
+            let doc = self.dast.source_doc(n);
+            let placed: Vec<Span> = (self.dast.children(n).iter())
+                .filter_map(|c| {
+                    let i = self.spans.binary_search_by_key(c, |&(m, _)| m).ok()?;
+                    Some(self.spans[i].1)
+                })
+                .collect();
+            let (Some(first), Some(last)) = (placed.first(), placed.last()) else {
+                continue;
+            };
+            if placed.iter().any(|s| s.doc != doc) {
+                continue;
+            }
+            let content = (sources.get(doc as usize))
+                .and_then(|s| slice_utf16(s, first.start, last.end))
+                .map(str::to_owned);
+            if let Some(content) = content {
+                let content = self.intern(&content);
+                self.dast.rare_mut().contents.push((n, content));
+            }
         }
     }
 
@@ -1540,6 +1651,18 @@ pub fn load(bytes: &[u8]) -> crate::Result<Dast> {
 /// (LISTS-1.1). The `<asList>` tag, and the `asList` prop a renderer
 /// reads, change with the current core's rename (#2845).
 pub const RENAMED_ATTRS: &[(&str, &str)] = &[("displayWithCommas", "asList")];
+
+/// The lengths of the names [`Dast::attr_peek`] finds by another spelling
+/// too, `extend` and [`RENAMED_ATTRS`]', a bit each.
+const OTHER_SPELLINGS: u64 = {
+    let mut lengths = 1 << "extend".len();
+    let mut i = 0;
+    while i < RENAMED_ATTRS.len() {
+        lengths |= 1 << RENAMED_ATTRS[i].0.len() | 1 << RENAMED_ATTRS[i].1.len();
+        i += 1;
+    }
+    lengths
+};
 
 /// The rename attribute name `name` is either spelling of, if any.
 pub fn renamed(name: &str) -> Option<&'static (&'static str, &'static str)> {

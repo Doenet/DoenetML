@@ -258,6 +258,19 @@ fn component_operands(
     if text {
         values.push("text");
     }
+    // Components beside an empty list of values, which has its own type
+    // (LISTS-1.8, #4396).
+    if !refs.is_empty() && refs.len() < written.len() {
+        let empty = ctx.empty_list_kinds(children);
+        let empty = empty.into_iter().filter_map(ItemType::of);
+        let empty: Vec<_> = empty.map(ItemType::named).collect();
+        if !empty.is_empty() {
+            values.extend(empty);
+            if content.is_empty() {
+                content.extend(ctx.reference_type(refs[0])?.map(|ty| ty.tag()));
+            }
+        }
+    }
     // Content among values: items of more than one type.
     if !content.is_empty() && !values.is_empty() {
         let mut kinds = Vec::new();
@@ -574,6 +587,7 @@ pub(crate) fn wire_order(
             )));
         }
     }
+    let empty = ctx.empty_list_kinds(&how.children);
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let (entries, counts, trailing, starts) = live_operands_of(ctx, entries, true);
     let n = entries.len();
@@ -608,7 +622,7 @@ pub(crate) fn wire_order(
             counts.is_empty() || m != Mode::Math || !matches!(mode_of(ty, &ops), Ok(Mode::Number))
         });
     if converted.is_none() {
-        one_type(ty, &mut ops, written)?;
+        one_type(ty, &mut ops, &empty, written)?;
     }
     // A pair written beside a point is a point (#4405).
     let mut pairs = Vec::new();
@@ -931,14 +945,25 @@ impl ItemType {
 /// read as the type of the components beside it, so it changes `ops`
 /// (`<sort><text>b</text> a</sort>` is two texts, `<sort>$n x</sort>` two
 /// maths); when `type` is `written`, the pieces have that type and count
-/// among the types.
-pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
+/// among the types. With none written, so does what each list with no
+/// entries among them is of (`empty`, `PlanCtx::empty_list_kinds`).
+pub(crate) fn one_type(
+    ty: ComponentType,
+    ops: &mut [Operand],
+    empty: &[ValueKind],
+    written: bool,
+) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
         let counts = !o.blank && (written || !matches!(o.entry, ListEntry::Text(..)));
         if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
             && !types.contains(&t)
         {
+            types.push(t);
+        }
+    }
+    for t in empty.iter().filter_map(|&k| ItemType::of(k)) {
+        if !written && !types.contains(&t) {
             types.push(t);
         }
     }

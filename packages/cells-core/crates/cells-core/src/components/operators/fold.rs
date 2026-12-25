@@ -421,13 +421,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                     // What a conditional shows, none at
                                     // times (CHOICES-1.8).
                                     None => match ctx.count_shown(*p) {
-                                        Some(choice) => {
-                                            let n = wiring.hidden(Source::reference(choice?));
-                                            counts.push(wiring.hidden(Source::computed_k(
-                                                OpSpec::Min,
-                                                n,
-                                                1.0,
-                                            )));
+                                        Some(shown) => {
+                                            let (choice, each) = shown?;
+                                            let choice = Source::reference(choice);
+                                            let choice = wiring.hidden(choice);
+                                            counts.push(count_of_case(&mut wiring, choice, &each));
                                         }
                                         None => known += 1.0,
                                     },
@@ -489,6 +487,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
         assumptions,
     });
     Ok(wiring)
+}
+
+/// How many a conditional shows, its cases showing `each`: none while its
+/// `choice` is 0, that of the case it numbers else.
+fn count_of_case(wiring: &mut ElemWiring, choice: Port, each: &[usize]) -> Port {
+    if each.iter().all(|&n| n == 1) {
+        return wiring.hidden(Source::computed_k(OpSpec::Min, choice, 1.0));
+    }
+    let mut args = vec![wiring.hidden(Source::computed_k(OpSpec::Add, choice, 1.0))];
+    for n in std::iter::once(0).chain(each.iter().copied()) {
+        args.push(wiring.hidden(Source::constant(n as f64)));
+    }
+    let n = crate::limits::byte(args.len() - 1);
+    wiring.hidden(Source::vector(VecOp::Choose { n }, args))
 }
 
 #[cfg(test)]

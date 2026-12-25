@@ -228,6 +228,9 @@ impl<'c> Stamp<'c> {
                                 self.c.plans.templates[ct.index()].row(ce).body
                         {
                             self.needs_index(Count::Picks(cid), ip, t);
+                            if let Some(k) = ip.constant_value() {
+                                self.g.pick_indexes.push((cid, k, self.walking));
+                            }
                         }
                         return self.pick(c, to_iface, label, push);
                     }
@@ -657,6 +660,45 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
+        let (mut nodes, label) = self.port_targets_of(p, at, prop, label, t, expected);
+        // An answer's response, as no request reaches back to it
+        // (`Plans::responses_shown`), as a build makes it.
+        let plans = self.c.plans;
+        if !(plans.responses_shown).contains(&plans.refs[p.index()].node) {
+            return (nodes, label);
+        }
+        for node in nodes.iter_mut().flatten() {
+            *node = self.shown(*node, &label, t);
+        }
+        (nodes, Label::new())
+    }
+
+    /// What `node`, read with `label`, holds, where no request reaches back
+    /// to it, and the expression it stands for, if it stands for one.
+    fn shown(&mut self, node: GraphNode, label: &Label, t: TemplateId) -> GraphNode {
+        let expr = self.expr_target(node).filter(|&e| e != node);
+        let shown = self.op(t, OpSpec::Shown, vec![node]);
+        self.label(shown, node, label);
+        let kind = self.value_type(node);
+        if kind != PortType::Num {
+            self.g.typed.push((shown, kind.value_type()));
+        }
+        if let Some(expr) = expr {
+            let expr = self.shown(expr, label, t);
+            self.chosen_exprs.insert(shown, expr);
+        }
+        shown
+    }
+
+    fn port_targets_of(
+        &mut self,
+        p: RefId,
+        at: At,
+        prop: Option<RefProp>,
+        label: Label,
+        t: TemplateId,
+        expected: Option<usize>,
+    ) -> (Vec<Option<GraphNode>>, Label) {
         let Some(then) = self.c.plans.refs[p.index()].then else {
             return self.value_targets(p, at, prop, label, t, expected);
         };
@@ -994,6 +1036,16 @@ impl<'c> Stamp<'c> {
         let entries = &self.c.plans.refs[p.index()].entries;
         if entries.is_empty() || matches!(at, At::Missing) {
             return self.targets_of(at, prop, label, t, expected);
+        }
+        // Past the most values a selection draws, an index is an error
+        // (`check_list_indexes`).
+        if let (At::Comp(c @ Comp::Elem(..)), Some(prop)) = (&at, prop)
+            && prop.sel == PropSel::At(PropAt::List)
+            && let Some(k) = entries.first().and_then(|e| e.index.constant_value())
+            && let Some(live) = self.component_type(*c).live_len()
+        {
+            let live = self.slot(*c, live);
+            self.g.list_indexes.push((*c, live, k, p));
         }
         let (mut nodes, mut label) = self.targets_of(at, prop, label, t, None);
         for entry in entries {

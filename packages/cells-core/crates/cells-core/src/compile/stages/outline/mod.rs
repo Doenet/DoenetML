@@ -419,6 +419,8 @@ impl<'a> Outlining<'a> {
             // A failure is boxed in place: only a cycle is returned, which
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
+            // The spreadsheets it copied, for the next copy to name.
+            self.add_sheet_grids();
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();
@@ -1022,24 +1024,37 @@ impl<'a> Outlining<'a> {
             Some(t) => crate::components::values::typed_sequence::SeqKind::of(Some(&t)),
             None => crate::components::values::typed_sequence::SeqKind::Number,
         };
+        // One written with more values than a static sequence holds has them
+        // as one whose count follows a value does (#4348).
+        let long = crate::components::values::sequence::is_static_sequence(component_type) && {
+            let number = |attr| {
+                let text = d.attr_peek(el, attr).and_then(|a| self.rd().attr_text(a))?;
+                let text = text.trim();
+                text.parse::<f64>()
+                    .ok()
+                    .or_else(|| crate::compile::constant_math(text))
+            };
+            crate::components::values::sequence::is_long(
+                typed,
+                ["from", "to", "step", "length"].map(number),
+            )
+        };
         let component_type = component_type
             .laid_out(|attr| {
-                d.attr(el, attr).is_none_or(|a| {
-                    self.rd().attr_text(a).is_some_and(|text| {
-                        (typed != crate::components::values::typed_sequence::SeqKind::Number
+                !long
+                    && d.attr(el, attr).is_none_or(|a| {
+                        self.rd().attr_text(a).is_some_and(|text| {
+                            (typed != crate::components::values::typed_sequence::SeqKind::Number
                             && attr != "length")
                             || text
                                 .split_whitespace()
                                 .all(|x| x.parse::<f64>().is_ok_and(f64::is_finite))
-                            // Constant math (`1000+0.3`, `2pi`), its value:
-                            // counted when compiled, so a count past the
-                            // limit is refused there, not cut short where
-                            // it runs (#4348).
+                            // Constant math (`1000+0.3`, `2pi`), its value.
                             || (attr != "exclude"
                                 && crate::compile::constant_math(text.trim())
                                     .is_some_and(f64::is_finite))
+                        })
                     })
-                })
             })
             .typed(typed);
         // A sequence of numbers that excludes some, written literally, is

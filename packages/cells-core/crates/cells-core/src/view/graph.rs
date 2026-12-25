@@ -4,24 +4,18 @@
 //! their value as math, or nothing. The bridge's contracts for them
 //! (`contracts.ts`), ported.
 
+use crate::order::Gather;
 use serde_json::{Map, Value, json};
 
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
-use super::elements::{Contract, Props};
+use super::elements::{Contract, Props, props};
 use super::inputs::{description_element, label, label_has_latex, label_value};
 use super::kinds::{TRANSPARENT, is};
 use super::read::{BLANK, Reader, flag, hidden_by_hide, is_tag, kept_child, prop_cell};
 use super::rest::short_description;
 use super::values::{format_number_decimals, js_number};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
 
 /// A literal on/off attribute, through what `c` references, `fallback`
 /// when it is absent.
@@ -199,7 +193,7 @@ pub(crate) fn insert_text_style(r: &mut Reader<'_>, c: CompIdx, out: &mut Props)
     let colors: Map<String, Value> = TEXT_STYLE_KEYS
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
-        .collect();
+        .gathered();
     out.insert("selectedStyle".into(), Value::Object(colors));
 }
 
@@ -211,7 +205,7 @@ fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     ["textColor", "textColorDarkMode"]
         .into_iter()
         .filter_map(|key| Some((key.to_string(), style.get(key)?.clone())))
-        .collect()
+        .gathered()
 }
 
 /// Whether the hold flag `name` (`fixed`, `fixLocation`) holds `c`,
@@ -1859,7 +1853,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let pick = |keys: &[&str]| -> Map<String, Value> {
             keys.iter()
                 .filter_map(|&key| Some((key.to_string(), style.get(key)?.clone())))
-                .collect()
+                .gathered()
         };
         let mut element = if swatch == 1 {
             let mut e = pick(&[

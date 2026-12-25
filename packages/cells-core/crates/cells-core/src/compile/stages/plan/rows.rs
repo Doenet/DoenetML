@@ -58,6 +58,12 @@ impl<'a> Rows<'a> {
         Rows { whole }
     }
 
+    /// Whether `e` is a list whose `extend` is read as its content, as
+    /// outlining settled it.
+    pub(super) fn extends_as_content(&self, t: TemplateId, e: ElemId) -> bool {
+        self.whole.settled().extend_as_content.contains(&(t, e))
+    }
+
     /// Whether the item of the repeat whose body is `sub` is a record
     /// (CHOICES-1.5), as outlining settled it.
     pub(super) fn item_is_record(&self, sub: TemplateId) -> bool {

@@ -691,9 +691,51 @@ impl<'c> Builder<'c> {
         self.port_targets(target, prop, plan, expected, scope)
     }
 
+    /// What a reference to a port names, an answer's response as no request
+    /// reaches back to it ([`Plans::responses_shown`]).
+    ///
+    /// [`Plans::responses_shown`]: crate::compile::ir::Plans::responses_shown
+    pub(in crate::build) fn port_targets(
+        &mut self,
+        target: Resolved,
+        prop: Option<RefProp>,
+        plan: RefId,
+        expected: Option<usize>,
+        scope: ScopeId,
+    ) -> Result<Vec<SlotId>> {
+        let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
+        let plans = &self.compiled.plans;
+        if plans
+            .responses_shown
+            .contains(&plans.refs[plan.index()].node)
+        {
+            for s in &mut slots {
+                *s = self.shown(*s, scope);
+            }
+        }
+        Ok(slots)
+    }
+
+    /// What `slot` holds, where no request reaches back to it, and the
+    /// expression it stands for, if it stands for one.
+    fn shown(&mut self, slot: SlotId, scope: ScopeId) -> SlotId {
+        let expr = self.expr_target(slot).filter(|&e| e != slot);
+        let shown = self.op_slot(OpSpec::Shown, &[slot], scope);
+        let kind = self.value_type(slot);
+        if kind != ValueType::Number {
+            self.derived.insert(shown, kind);
+            self.typed_slots.push((shown, kind));
+        }
+        if let Some(expr) = expr {
+            let expr = self.shown(expr, scope);
+            self.chosen_exprs.insert(shown, expr);
+        }
+        shown
+    }
+
     /// `targets_of`, then the plan's entry steps on the cells the port
     /// holds (ADR 0041): what a reference to a port names.
-    pub(in crate::build) fn port_targets(
+    fn port_targets_of(
         &mut self,
         target: Resolved,
         prop: Option<RefProp>,

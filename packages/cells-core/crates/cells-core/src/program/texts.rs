@@ -291,9 +291,9 @@ pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
     }
 }
 
-/// What a tally compares the input `v` of `kind` by; none for a number
-/// that is none (NaN, the missing value) or no expression, which equals
-/// nothing (a malformed `<number>`, as the current core leaves it out).
+/// What a tally compares the input `v` of `kind` by; none for a blank
+/// or no expression, which equals nothing. A number with no value is NaN, a
+/// value like any other (#4342), and has a text alone.
 pub(crate) fn tally_key(
     engine: &mut Engine,
     texts: Option<&Texts>,
@@ -304,6 +304,8 @@ pub(crate) fn tally_key(
         KIND_TEXT => texts
             .and_then(|t| t.get(v))
             .map(|s| TallyKey::Text(s.trim().to_string())),
+        _ if crate::program::is_missing(v) => None,
+        KIND_NUMBER if v.is_nan() => Some(TallyKey::Text(js_number_text(v))),
         _ if v.is_nan() => None,
         // A blank equals nothing and is no category (LISTS-2.5, #4180).
         KIND_MATH if engine.is_blank(Handle::from_value(v)) => None,

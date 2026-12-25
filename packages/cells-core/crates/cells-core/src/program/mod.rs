@@ -1297,6 +1297,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
             });
             out[0] = match (as_number(), form) {
+                // A symbolic number's own form is its math simplified, or
+                // expanded (`<math simplify>3</math>` set to `y + y`); one that
+                // is a number is the text it was written over.
+                (Some(Some(_)), Some(h)) if !engine.evaluate(h, None).is_finite() => h.to_value(),
                 (Some(Some(h)), _) => h,
                 (_, Some(h)) => h.to_value(),
                 (None, None) => MISSING,
@@ -2232,8 +2236,9 @@ fn run_text(
                 .map(|i| {
                     let (x, kind) = (v(i), kinds.at(i));
                     // No value, and a blank, take no part (LISTS-2.5).
+                    // NaN is a value, compared by its text (#4624).
                     if is_missing(x)
-                        || x.is_nan()
+                        || (x.is_nan() && kind != texts::KIND_NUMBER)
                         || (kind == KIND_MATH && handle(x).is_some_and(|h| engine.is_blank(h)))
                     {
                         return None;
@@ -2242,7 +2247,7 @@ fn run_text(
                         _ if as_text => None,
                         KIND_MATH => Some(handle(x).map_or(f64::NAN, |h| engine.evaluate(h, None)))
                             .filter(|y| !y.is_nan()),
-                        _ => Some(x),
+                        _ => Some(x).filter(|y| !y.is_nan()),
                     };
                     Some(match value {
                         Some(y) => texts::FindKey::Value(y),
@@ -3076,23 +3081,24 @@ pub fn eval_function_at(
     };
     // An input with no value (an empty math input) is the blank, which a
     // symbolic evaluation puts in.
-    let Some(mut xs) = inputs
+    let Some(xs) = inputs
         .iter()
         .map(|&x| handle(x).or(symbolic.then_some(blank)))
         .collect::<Option<Vec<_>>>()
     else {
         return blank;
     };
-    // One input that is a list is spread over the variables, as the
-    // current core gives a list's items; a tuple or a vector is one input
-    // (LISTS-1.7, #4759), so a function of two variables given one is the
-    // blank, and one of one variable is at the tuple.
-    if let [x] = xs[..]
-        && engine.is_list(x.to_value())
-        && let Some(entries) = engine.entries(x)
-    {
-        xs = entries;
-    }
+    // One that is a list is its items, an input each, as the current core
+    // gives them; a tuple or a vector is one input (LISTS-1.7, #4759), so a
+    // function of two variables given one is the blank, and one of one
+    // variable is at the tuple.
+    let xs: Vec<Handle> = xs
+        .into_iter()
+        .flat_map(|x| match engine.is_list(x.to_value()) {
+            true => engine.entries(x).unwrap_or_else(|| vec![x]),
+            false => vec![x],
+        })
+        .collect();
     if xs.len() != names.len() {
         return blank;
     }

@@ -1577,7 +1577,8 @@ impl Outlining<'_> {
     }
 
     /// What `$ref` child `id` of template `t` names when that is a joined
-    /// list, or one with a `hide`, whole, with the list's type.
+    /// list, or one with a `hide`, whole, or a vertex's coordinates, with
+    /// the list's type.
     fn joined_list_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
         let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
         if self.boxes.prior.contains(&m) {
@@ -1589,6 +1590,17 @@ impl Outlining<'_> {
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok()
             .and_then(|p| {
+                // A vertex's coordinates (`$pg.vertices[2].xs`), planned as
+                // the vertex: a list of maths (#2989).
+                if self.rd().names_coordinates(&self.ar, p)
+                    && !(self.ar.refs[p.index()].prop).is_some_and(|rp| rp.sel.is_list_parts())
+                {
+                    // One that may be in space is refused where it is read.
+                    let space =
+                        Reader::new(self.dast, &self.settled).is_in_space(&mut self.ar, t, p);
+                    let ty = whole_type(Role::MathValues.ty())?;
+                    return (!space).then_some((p, ty));
+                }
                 let x = self.names_whole(p)?;
                 let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
                 let ty = self.outlined(up).elems[x.index()].component_type;
