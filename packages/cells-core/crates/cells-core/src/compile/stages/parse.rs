@@ -9,6 +9,8 @@ use crate::compile::*;
 pub(in crate::compile) struct Parsed {
     /// By (template, element).
     maths: HashMap<(TemplateId, ElemId), Result<ParsedMath>>,
+    /// How a `<math>`'s text is read, where not by default.
+    reads: HashMap<(TemplateId, ElemId), MathRead>,
     /// Every element's attribute record, by (template, element), or the
     /// error parsing it met.
     records: HashMap<(TemplateId, ElemId), Result<record::Record>>,
@@ -17,6 +19,11 @@ pub(in crate::compile) struct Parsed {
 impl Parsed {
     /// `<math>` `e`'s parse, or the error parsing it met; `None` for an
     /// element that is no math, or one boxed before it was parsed.
+    /// How the `<math>`'s text is read, none by default.
+    pub(in crate::compile) fn math_read(&self, t: TemplateId, e: ElemId) -> Option<&MathRead> {
+        self.reads.get(&(t, e))
+    }
+
     pub(in crate::compile) fn math(&self, t: TemplateId, e: ElemId) -> Option<&Result<ParsedMath>> {
         self.maths.get(&(t, e))
     }
@@ -134,6 +141,11 @@ impl Parsing<'_> {
                 }
                 _ => None,
             };
+            if let Some(read) = mt.as_ref().ok().and_then(|mt| mt.read.as_ref())
+                && read.opts.is_some()
+            {
+                parsed.reads.insert((t, e), read.clone());
+            }
             let math = mt.and_then(|mt| {
                 self.rd
                     .parse_math(self.ar, t, scope, (component_type, node), &mt)

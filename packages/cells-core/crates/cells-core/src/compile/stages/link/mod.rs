@@ -259,13 +259,16 @@ fn math_text(
         if let Some(&port) = given.get(&(t, e)).and_then(|m| m.get(&s.id)) {
             return (t == s.t).then_some((Some(e), port));
         }
-        if let Source::Flow(Flow::MathValue(_)) = source {
+        // Its own, or its source's, which it shares already.
+        if let Source::Flow(Flow::MathValue(_) | Flow::Alias(Arg::Elem(..))) = source {
             if s.port == value {
                 return Some((None, value));
             }
             let own = matches!(
                 plan.props.get(expr.index()),
-                Some(Source::Flow(Flow::MathHandle(..)))
+                Some(Source::Flow(
+                    Flow::MathHandle(..) | Flow::Alias(Arg::Elem(..))
+                ))
             );
             return own.then_some((None, expr));
         }

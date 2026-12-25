@@ -1726,6 +1726,7 @@ impl<'a> Planning<'a> {
                 ),
             });
         }
+        let reads_apart = inherited.reads_apart;
         let outer = std::mem::replace(&mut self.ar.written_at, inherited.written);
         let wiring = plan(&mut PlanCtx::new(
             self,
@@ -1816,9 +1817,11 @@ impl<'a> Planning<'a> {
             copy != CopyKind::Copy
                 && copy != CopyKind::CopyWithState
                 && !has_children
-                && (own_attrs.iter()).any(|o| rereads_content(o))
+                && !reads_apart
+                && (own_attrs.iter()).any(|o| rereads_content(o) || rereads_text(o))
                 && own_attrs.iter().all(|o| {
                     rereads_content(o)
+                        || rereads_text(o)
                         || ty.prop_defs().iter().any(|d| {
                             matches!(d.from, PropFrom::Display | PropFrom::Style)
                                 && d.name.eq_ignore_ascii_case(o)
@@ -2010,6 +2013,44 @@ impl<'a> Planning<'a> {
         out
     }
 
+    /// The text of `<math>` `re` of template `rt` as `extends`, the extends
+    /// of it nearest first, read it (REFERENCES-2.4); None where they write
+    /// no such setting, or a module's attribute is its text (ADR 0117).
+    /// And whether what the first extends reads it alike.
+    fn math_read_again(
+        &mut self,
+        extends: &[NodeId],
+        rt: TemplateId,
+        re: ElemId,
+    ) -> Result<Option<(ParsedMath, bool)>> {
+        if self.rd.module_attr(&self.ar, rt, re).is_some() {
+            return Ok(None);
+        }
+        let row = self.rd.referent_row(rt, re);
+        let nodes = self.rd.dast.children(row.node);
+        let was = self.parsed.math_read(rt, re);
+        let Some(read) = self.rd.math_read_again(extends, was, nodes)? else {
+            return Ok(None);
+        };
+        let theirs = match self.rd.math_read_again(&extends[1..], was, nodes)? {
+            Some(read) => read.opts,
+            None => was.and_then(|r| r.opts.clone()),
+        };
+        let mt = self.rd.own_math_text(nodes, read)?;
+        // Text that names something is read by what it names.
+        let text = mt.src().text(self.rd.dast);
+        let tree = |opts: Option<&crate::sym::ParseOpts>| {
+            (crate::sym::Engine::new().parse_tree_as::<u32>(text.trim(), opts)).ok()
+        };
+        let ours = mt.read.as_ref().and_then(|r| r.opts.as_ref());
+        let alike = mt.macros.is_empty()
+            && (ours == theirs.as_ref()
+                || tree(ours).is_some_and(|ours| Some(ours) == tree(theirs.as_ref())));
+        let (scope, as_written) = (row.name_scope, (row.component_type, row.node));
+        let math = (self.rd).parse_math(&mut self.ar, rt, scope, as_written, &mt)?;
+        Ok(Some((math, alike)))
+    }
+
     /// What extend `p` of element `e` (its referent `first`) takes from
     /// the chain of referents it stands on: its `record` merged over each
     /// link's own record in turn, nearest first, so a link's attribute is
@@ -2044,6 +2085,9 @@ impl<'a> Planning<'a> {
         // The paths from `t` to the current link's template, outermost first.
         let mut paths: Vec<RefId> = Vec::new();
         let mut links = Vec::new();
+        // The extends between, nearest first, whose settings read the text
+        // again (REFERENCES-2.4).
+        let mut extends = vec![self.rd.own_row(t, e).node];
         let mut from = (t, e);
         let mut seen = HashSet::from_iter([(t, e)]);
         let (mut link_t, mut link) = (t, first);
@@ -2127,7 +2171,16 @@ impl<'a> Planning<'a> {
                     // The link's text, or its blank one when it extends
                     // nothing.
                     (true, ..) | (false, None, None) => match self.parsed.math(rt, re) {
-                        Some(Ok(math)) => Some(math.clone()),
+                        Some(Ok(math)) => {
+                            let again = match own_text {
+                                true => self.math_read_again(&extends, rt, re)?,
+                                false => None,
+                            };
+                            if let Some((_, alike)) = again {
+                                out.reads_apart = !alike;
+                            }
+                            Some(again.map_or_else(|| math.clone(), |(math, _)| math))
+                        }
                         Some(Err(error)) => return Err(error.clone()),
                         None => return Err(boxed(self)),
                     },
@@ -2146,6 +2199,9 @@ impl<'a> Planning<'a> {
                     }
                     math
                 });
+                if row.node != NodeId::NONE {
+                    extends.push(row.node);
+                }
             }
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
@@ -2352,6 +2408,9 @@ pub(super) struct Inherited {
     /// For a `<math>` that writes no text, the nearest link's that does,
     /// its references read from the extend's template.
     pub(super) math: Option<ParsedMath>,
+    /// Whether the extend's own settings read that text another way than
+    /// what it extends does (`splitSymbols` over `xy`, not over `x + 1`).
+    reads_apart: bool,
     /// The references the links in other templates write as content.
     written: HashMap<NodeId, WrittenAt>,
     /// What the links in other templates hold that can't be read from the
@@ -2376,6 +2435,14 @@ const INPUT_STARTS: &[&str] = &[
 /// what it holds alone.
 fn rereads_content(name: &str) -> bool {
     ["simplify", "expand", "createVectors", "createIntervals"]
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(name))
+}
+
+/// Whether attribute `name` says how a math's text is read: what it holds
+/// is another math only where the text then reads as one.
+fn rereads_text(name: &str) -> bool {
+    crate::compile::read::TEXT_READS
         .iter()
         .any(|a| a.eq_ignore_ascii_case(name))
 }
