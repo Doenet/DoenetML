@@ -282,9 +282,12 @@ impl<'a> Remap<'a> {
 
     /// Math text, rewritten.
     pub(super) fn math(&mut self, ar: &mut Arenas, math: &mut ParsedMath) {
+        if let ParsedMath::Expr(id) | ParsedMath::Held(id, _) = math {
+            *id = self.expr(ar, *id);
+        }
         match math {
-            ParsedMath::Expr(id) => *id = self.expr(ar, *id),
-            ParsedMath::Entries(ids) => {
+            ParsedMath::Expr(_) => {}
+            ParsedMath::Entries(ids) | ParsedMath::Held(_, ids) => {
                 for id in ids {
                     *id = self.expr(ar, *id);
                 }
