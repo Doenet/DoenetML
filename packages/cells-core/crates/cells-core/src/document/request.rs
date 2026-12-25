@@ -92,8 +92,8 @@ impl Document {
                 .is_some_and(|&x| crate::program::symbolic_handle(x).is_some())
         };
         p.cells.iter().any(|&c| symbol(c))
-            && CompIdx::below(self.components.component_type.len()).any(|c| {
-                let ty = self.components.component_type[c.index()];
+            && (self.components.component_type.iter().enumerate()).any(|(c, ty)| {
+                let c = CompIdx::from_index(c);
                 ty.def().flags.center_in_numbers
                     && ["cx", "cy"].iter().zip(p.cells).all(|(name, cell)| {
                         self.prop_cells(c, name)
