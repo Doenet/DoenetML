@@ -221,6 +221,18 @@ fn a_tuple_holds_its_entries_as_written() {
         ("<math>($n^2, $a+1)</math>", "(2², 3 + 1)"),
         ("<math simplify>($n^2, $q)</math>", "(4, 4)"),
         ("<math>($a, x)</math>", "(3, x)"),
+        ("<math>(6/2, $n)</math>", "(6/2, 2)"),
+        // What is math, no number: a constant, a group's content, an input.
+        ("<math>(e, 1)</math>", "(e, 1)"),
+        ("<math>(e^$n, 1)</math>", "(e², 1)"),
+        (
+            r#"<group name="g"><math>x</math> y</group> <math>(2$g, 1)</math>"#,
+            "x y (2 x, 1)",
+        ),
+        (
+            r#"<math>($M, 2$M)</math><mathInput name="M" prefill="x+1"/>"#,
+            "(x + 1, 2 (x + 1))x + 1",
+        ),
     ] {
         let doc = with(&format!(r#"<p name="p">{src}</p>"#));
         assert_eq!(text(&doc, "p"), shows, "{src}");

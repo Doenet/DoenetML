@@ -477,7 +477,21 @@ fn with_entry_cells(
             {
                 Source::Flow(Flow::MathEntry(id)).into()
             }
-            reference @ Source::Flow(Flow::Alias(_)) => reference.into(),
+            // Its number, or its expression where it is symbolic (a math
+            // input's `x+1`).
+            Source::Flow(Flow::Alias(_)) => Source::Flow(Flow::MathEntry(id)).into(),
+            // Text that is no number as written (`6/2`) holds its text.
+            Source::Leaf(_)
+                if post == Post::None
+                    && !ctx
+                        .source_text(&Source::math(id))
+                        .is_some_and(|t| t.trim().parse::<f64>().is_ok()) =>
+            {
+                Wire::given_as(
+                    GivenId::Children(k as u32),
+                    Source::Flow(Flow::MathHandle(id, Post::None)),
+                )
+            }
             Source::Leaf(_)
                 if keeps_numbers
                     && !ctx
