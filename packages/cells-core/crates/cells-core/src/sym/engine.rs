@@ -2226,6 +2226,41 @@ impl Engine {
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
     }
 
+    /// The intervals `maths` are, one each or a list of them, as
+    /// [`Self::domains`] reads them, four numbers each, into `out` while it
+    /// has room: every one the whole line where they are too few or one is
+    /// no interval.
+    pub(crate) fn interval_ends(&mut self, maths: &[Option<Handle>], out: &mut [f64]) {
+        let mut items = Vec::new();
+        for h in maths {
+            match h.map(|h| &self.exprs[h.index()]) {
+                Some(Expr::Seq(me::expr::SeqKind::List, xs)) => items.extend(xs.iter().cloned()),
+                Some(e) => items.push(e.clone()),
+                None => items.push(Expr::Blank),
+            }
+        }
+        items.truncate(out.len() / 4);
+        let fits = items.len() == out.len() / 4
+            && items.iter().all(|e| matches!(e, Expr::Interval { .. }));
+        if !fits {
+            for d in out.chunks_exact_mut(4) {
+                d.copy_from_slice(&[f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0]);
+            }
+            return;
+        }
+        for (d, e) in out.chunks_exact_mut(4).zip(items) {
+            let Expr::Interval { endpoints, closed } = e else {
+                continue;
+            };
+            let mut end = |e: Expr| {
+                let h = self.store(e);
+                self.evaluate(h, None)
+            };
+            let (lo, hi) = (end(endpoints.0), end(endpoints.1));
+            d.copy_from_slice(&[lo, hi, f64::from(closed.0), f64::from(closed.1)]);
+        }
+    }
+
     /// The coordinates of the points in the list `h`, two each: of a tuple
     /// or a vector of two its entries as numbers, NaN for one that is
     /// none; of any other item two NaN. One point alone is a list of it.

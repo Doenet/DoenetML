@@ -1414,6 +1414,17 @@ impl SourceReader<'_> {
             }
         }
         let (toks, _) = self.resolve_tokens(ar, t, scope, &toks, &macros)?;
+        self.intervals_of_tokens(ar, &toks, MathSrc(nodes))
+    }
+
+    /// [`Self::plan_intervals`] of tokens, each reference planned; `src` is
+    /// for the error.
+    pub(in crate::compile) fn intervals_of_tokens(
+        &self,
+        ar: &mut Arenas,
+        toks: &[Token],
+        src: MathSrc<'_>,
+    ) -> Result<Option<Vec<IntervalAttr>>> {
         // Each interval: an opening bracket, its text, and the bracket that
         // closes it, which need not match (`[1, 2)`).
         let mut groups: Vec<(bool, &[Token], bool)> = Vec::new();
@@ -1452,7 +1463,6 @@ impl SourceReader<'_> {
         if groups.is_empty() {
             return Ok(None);
         }
-        let src = MathSrc(nodes);
         let mut endpoint = |toks: &[Token]| -> Result<Source> {
             let infinite = |name: &str| {
                 matches!(

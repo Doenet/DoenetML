@@ -112,6 +112,19 @@ spec! {
         expect { "P.coords" = (7, 4.9) }
     }
 
+    // #4298: a domain named, an interval's, a list's or a function's, read as
+    // the document runs; the whole line while it is no interval.
+    case "a domain given as references to intervals" {
+        doenet r#"<mathInput name="a" prefill="2"/><math name="m">(0,1)</math><interval name="i">[0,$a)</interval><list type="interval" name="l">(0,1) (3,4]</list>
+                  <function name="f" domain="$i">x^2</function><function name="g" domain="$l[2]">x</function><function name="h" variables="x y" domain="$l">x+y</function>
+                  <function name="k" variables="x y" domain="$i [0,$a]">x+y</function><function name="n" domain="$f.domain">x</function>
+                  <evaluate name="f1" function="$f" input="1"/><evaluate name="f2" function="$f" input="2"/><evaluate name="g2" function="$g" input="2"/><evaluate name="g4" function="$g" input="4"/>
+                  <evaluate name="h1" function="$h" input="0.5 4"/><evaluate name="h2" function="$h" input="4 0.5"/><evaluate name="k1" function="$k" input="1 2"/><evaluate name="k2" function="$k" input="2 1"/><evaluate name="n2" function="$n" input="2"/>"#;
+        expect { "f.xmin" = 0, "f1.value" = 1, "f2.value" = crate::program::MISSING, "g2.value" = crate::program::MISSING, "g4.value" = 4, "h1.value" = 4.5, "h2.value" = crate::program::MISSING, "k1.value" = 3, "k2.value" = crate::program::MISSING, "n2.value" = crate::program::MISSING }
+        request { "a.value" = 3 }
+        expect { "f2.value" = 4, "k2.value" = 3, "n2.value" = 2 }
+    }
+
     case "a point constrained to it stays a step inside an open domain" {
         doenet r#"<graph>
                     <function name="f" domain="(-4, 7)">x</function>

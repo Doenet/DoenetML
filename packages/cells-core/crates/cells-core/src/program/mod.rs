@@ -1666,6 +1666,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             }
             .to_value();
         }
+        SymKind::IntervalEnds { .. } => {
+            let maths: Vec<Option<Handle>> =
+                inputs.iter().map(|c| handle(cells[c.index()])).collect();
+            engine.interval_ends(&maths, out);
+        }
         SymKind::LineCoeffs => {
             let var = |k| handle(v(k)).and_then(|h| engine.symbol(h));
             let coeffs = match (handle(v(0)), var(1), var(2)) {

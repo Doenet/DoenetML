@@ -1628,6 +1628,9 @@ pub struct Flags {
     /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
     /// a circle's (ADR 0141).
     pub center_in_numbers: bool,
+    /// It is an interval or a list of them, which a function's `domain` may
+    /// name (#4298).
+    pub gives_domain: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).

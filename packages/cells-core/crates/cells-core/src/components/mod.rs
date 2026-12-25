@@ -3147,7 +3147,9 @@ mod tests {
         // side-by-side's (#2866).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
-        const PLAN_CTX_METHODS: usize = 232;
+        // `names_intervals`: a function's domain given as a reference to an
+        // interval (#4298).
+        const PLAN_CTX_METHODS: usize = 234;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
