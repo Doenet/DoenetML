@@ -330,13 +330,21 @@ impl Seal<'_> {
                                     name,
                                     reason,
                                     types_differ: true,
-                                } => Error::NameTypeChangesWithBranch {
-                                    written: self.written(mark),
-                                    choice,
-                                    name,
-                                    reason,
-                                    mark,
-                                },
+                                    mut args,
+                                } => {
+                                    let written = self.written(mark);
+                                    if !args.is_empty() {
+                                        args.push(("reference", written.clone()));
+                                    }
+                                    Error::NameTypeChangesWithBranch {
+                                        written,
+                                        choice,
+                                        name,
+                                        reason,
+                                        mark,
+                                        args,
+                                    }
+                                }
                                 Error::NotInInterface {
                                     choice,
                                     name,
@@ -348,6 +356,7 @@ impl Seal<'_> {
                                     name,
                                     reason,
                                     mark,
+                                    args: Box::default(),
                                 },
                                 other => other,
                             };
@@ -761,6 +770,7 @@ impl Seal<'_> {
                         self.view(t).row(x).component_type.tag()
                     ),
                     mark,
+                    args: Box::default(),
                 },
                 node: Some(node),
             });
@@ -1094,6 +1104,7 @@ impl Seal<'_> {
         let what = if def.reactive { "case" } else { "option" };
         let of = format!("`{choice}`");
         let mut types_differ = false;
+        let mut args: Box<Vec<(&'static str, String)>> = Box::default();
         let reason = if empty_branch {
             "it has no <else>, so no branch is active when every condition fails".to_string()
         } else {
@@ -1133,6 +1144,15 @@ impl Seal<'_> {
                         type0.tag(),
                         ty.tag(),
                     );
+                    if !name.is_empty() {
+                        args = Box::new(crate::diagnostics::type_change_args(
+                            "",
+                            name,
+                            what,
+                            &choice,
+                            ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+                        ));
+                    }
                     types_differ = true;
                     break;
                 }
@@ -1158,6 +1178,21 @@ impl Seal<'_> {
                                     i0.tag(),
                                     i.tag(),
                                 );
+                                if !name.is_empty() {
+                                    args = Box::new(crate::diagnostics::type_change_args(
+                                        "",
+                                        name,
+                                        what,
+                                        &choice,
+                                        (
+                                            "items",
+                                            "firstItemType",
+                                            i0.tag(),
+                                            "secondItemType",
+                                            i.tag(),
+                                        ),
+                                    ));
+                                }
                                 types_differ = true;
                                 break;
                             }
@@ -1172,6 +1207,21 @@ impl Seal<'_> {
                                     type0.tag(),
                                     component_type.tag(),
                                 );
+                                if !name.is_empty() {
+                                    args = Box::new(crate::diagnostics::type_change_args(
+                                        "",
+                                        name,
+                                        what,
+                                        &choice,
+                                        (
+                                            "tags",
+                                            "firstType",
+                                            type0.tag(),
+                                            "secondType",
+                                            component_type.tag(),
+                                        ),
+                                    ));
+                                }
                                 types_differ = true;
                                 break;
                             }
@@ -1196,11 +1246,14 @@ impl Seal<'_> {
             }
             reason
         };
+        // The reference is added where one is known.
+        args.retain(|(k, _)| *k != "reference");
         Error::NotInInterface {
             choice,
             name: name.to_string(),
             reason,
             types_differ,
+            args,
         }
     }
 }

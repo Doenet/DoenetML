@@ -2557,6 +2557,48 @@ fn a_list_of_texts_written_whole_is_read_and_drawn() {
     assert_eq!(text(&doc, "q"), "3|3|1");
 }
 
+/// A list made from, or holding, a collection that every case names is
+/// that of the case shown, of its length, whatever collection each names,
+/// loaded pruned as the viewer loads it or not (LISTS-1.8, ADR 0143,
+/// #3840).
+#[test]
+fn a_list_of_a_collection_the_cases_name_follows_the_case() {
+    use cells_core::testing::test_utils::load_unpruned;
+    let maths =
+        |of: &str| format!(r#"<repeat name="x" for="{of}" valueName="v"><math>$v</math></repeat>"#);
+    let select = r#"<select name="x" numToSelect="2"><option><math>1</math></option><option><math>1</math></option></select>"#;
+    let texts = r#"<repeat name="x" for="1 2" valueName="v"><text>t$v</text></repeat>"#;
+    for (shown, other, before, after) in [
+        (maths("1 2"), maths("4 5 6"), "4, 5, 6|3|6", "1, 2|2|＿"),
+        (select.into(), maths("4 5 6"), "4, 5, 6|3|6", "1, 1|2|＿"),
+        (
+            select.into(),
+            r#"<list name="x">7 8 9</list>"#.into(),
+            "7, 8, 9|3|9",
+            "1, 1|2|＿",
+        ),
+        (
+            texts.into(),
+            r#"<list type="text" name="x">a b c</list>"#.into(),
+            "a, b, c|3|c",
+            "t1, t2|2|＿",
+        ),
+    ] {
+        let src = format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{shown}</case><else>{other}</else></conditionalContent>
+<list name="l" extend="$cc.x"/><p name="p">$l|$l.numItems|$l[3]</p><p name="q"><list>$cc.x</list></p>"#
+        );
+        for mut doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            let items = |s: &str| s.split('|').next().unwrap().to_string();
+            assert_eq!(text(&doc, "p"), before, "{src}");
+            assert_eq!(text(&doc, "q"), items(before), "{src}");
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), after, "{src}");
+            assert_eq!(text(&doc, "q"), items(after), "{src}");
+        }
+    }
+}
+
 /// A list written whole among other items is its items there, of a count
 /// its writes give, and a write of the joined list's count reaches each
 /// (LISTS-2.4, ACTIONS-1.4).

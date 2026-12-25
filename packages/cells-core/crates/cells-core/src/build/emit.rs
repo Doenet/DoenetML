@@ -443,11 +443,11 @@ impl Emit<'_> {
             };
             // A math the build was asked to show as written though its value
             // is math, no number (`e`, a group's `x y`): it is its text
-            // already, and shown as it is.
+            // already, and copied as it is, a write to it with it.
             if matches!(spec, OpSpec::Sym(SymKind::NumberAsWritten { .. }))
                 && value_types[bound[0].index()] == ValueType::Math
             {
-                spec = OpSpec::Shown;
+                spec = OpSpec::Copy;
                 bound.truncate(1);
                 value_types[slot_to_cell[s].index()] = ValueType::Math;
             }

@@ -357,6 +357,7 @@ fn schema_attr(name: &str, kind: Option<AttrKind>) -> Value {
         Some(AttrKind::Number { default } | AttrKind::Literal { default }) => {
             json!({ "name": name, "type": "number", "defaultValue": default })
         }
+        Some(AttrKind::Limit) => json!({ "name": name, "type": "number" }),
         Some(AttrKind::Scalar | AttrKind::Value | AttrKind::Content | AttrKind::Math) => {
             json!({ "name": name, "type": "math" })
         }
