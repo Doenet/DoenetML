@@ -1613,7 +1613,7 @@ impl<'c> Stamp<'c> {
     /// anything names one, as one that grows has other nodes.
     fn size_choice_lists(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort_unstable();
+        stand_ins.order();
         for (_, w) in stand_ins {
             let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
                 continue;
@@ -1714,7 +1714,7 @@ impl<'c> Stamp<'c> {
     /// content's choose by its choice.
     fn choice_sources(&mut self) {
         let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
-        stand_ins.sort_unstable();
+        stand_ins.order();
         for ((cid, _), w) in stand_ins {
             let def = &self.c.plans.choices[cid.index()];
             let (t, e) = def.at;

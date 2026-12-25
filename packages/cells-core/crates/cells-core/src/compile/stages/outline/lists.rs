@@ -376,10 +376,12 @@ impl Outlining<'_> {
             // A `<functionIterates>`' iterates whose count is a cell
             // (CORE-REQUESTS row 176).
             // So is a choice input's values chosen, of several (#3691).
-            // And a text's items, words or characters (#2988).
+            // And a text's items, words or characters (#2988), and a
+            // point's coordinates the source doesn't count (#2989).
             if self.names_live_iterates(t, p)
                 || self.rd().live_sequence(&self.ar, t, p).is_some()
                 || self.rd().pieces_count(&self.ar, p).is_some()
+                || self.rd().names_live_coordinates(&self.ar, t, p)
             {
                 capped = true;
                 continue;
@@ -1172,6 +1174,12 @@ impl Outlining<'_> {
                 && rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
             {
                 items.push(Role::BooleanValue.ty());
+                continue;
+            }
+            // A vertex's coordinates (`$pg.vertices[2].xs`), planned as the
+            // vertex: maths, as a point's `xs` are (#2989).
+            if rd.names_coordinates(&self.ar, p) {
+                items.push(entry(Role::MathValue.ty()).unwrap_or(Role::MathValue.ty()));
                 continue;
             }
             if let Typed::Is(PropType::Is(x) | PropType::ListOf(x)) = rd.ref_type(&self.ar, t, p) {

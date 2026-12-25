@@ -339,10 +339,10 @@ impl Seal<'_> {
                                         args.push(("reference", written.clone()));
                                     }
                                     Error::NameTypeChangesWithBranch {
-                                        written,
+                                        written: written.into(),
                                         choice,
                                         name,
-                                        reason,
+                                        reason: reason.into(),
                                         mark,
                                         args,
                                     }
@@ -359,10 +359,10 @@ impl Seal<'_> {
                                         args.push(("reference", written.clone()));
                                     }
                                     Error::NameMissingInBranch {
-                                        written,
+                                        written: written.into(),
                                         choice,
                                         name,
-                                        reason,
+                                        reason: reason.into(),
                                         mark,
                                         args,
                                     }
@@ -790,12 +790,12 @@ impl Seal<'_> {
             ]);
             return Some(Failure {
                 error: Error::NameMissingInBranch {
-                    written,
+                    written: written.into(),
                     choice: label,
                     name: format!("{name}.{pname}"),
                     reason: format!(
                         "the `<{holder_type}>` named `{name}` in {branch} has no `{pname}`, so what it names would change with what is shown. Use a property every {what}'s `{name}` has."
-                    ),
+                    ).into(),
                     mark,
                     args: Box::new(args),
                 },

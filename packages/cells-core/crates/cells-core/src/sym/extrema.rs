@@ -15,6 +15,7 @@
 //! alone. The values are the current core's: a pole is infinite.
 
 use crate::fmath;
+use crate::order::InOrder as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -823,7 +824,7 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
             infimum = (f64::NEG_INFINITY, f64::NEG_INFINITY);
         }
     }
-    local.sort_by(|a, b| a.0.total_cmp(&b.0));
+    local.order_by(|a, b| a.0.total_cmp(&b.0));
     let (global, infimum) = finalize(None, global, infimum);
     Minima {
         local,
@@ -924,7 +925,7 @@ impl Engine {
                 .map_or(f64::NAN, |v| v.re),
             _ => f64::NAN,
         };
-        all.sort_by(|p, q| at(p).total_cmp(&at(q)));
+        all.order_by(|p, q| at(p).total_cmp(&at(q)));
         self.store(Expr::Seq(SeqKind::List, all))
     }
 }

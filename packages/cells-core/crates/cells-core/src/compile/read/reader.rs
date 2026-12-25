@@ -345,7 +345,7 @@ impl<'a> SourceReader<'a> {
             .filter(move |(_, (_, owner))| *owner == (t, e))
             .map(|(&(tb, x), &(r, _))| (tb, x, r))
             .collect();
-        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.order_by_key(|&(tb, x, _)| (tb, x));
         found.into_iter()
     }
 
@@ -416,6 +416,26 @@ impl Arenas {
     pub(in crate::compile) fn push_ref(&mut self, plan: RefPlan) -> RefId {
         self.refs.push(plan);
         RefId::from_index(self.refs.len() - 1)
+    }
+
+    /// Notes that reference `new` is `from` read from elsewhere, in a copy
+    /// of the math `from` is written in: it is read as `from` is, a list in
+    /// brackets as its items there (LISTS-2.9), a text as LaTeX.
+    pub(in crate::compile) fn read_as(&mut self, new: RefId, from: RefId) {
+        if let Some(&bracket) = self.list_brackets.get(&from) {
+            self.list_brackets.insert(new, bracket);
+        }
+        for noted in [
+            &mut self.list_maths,
+            &mut self.latex_texts,
+            &mut self.inlined_refs,
+            &mut self.boolean_refs,
+            &mut self.group_refs,
+        ] {
+            if noted.contains(&from) {
+                noted.insert(new);
+            }
+        }
     }
 
     /// `plan` as read from `by` templates further down, the cells its
