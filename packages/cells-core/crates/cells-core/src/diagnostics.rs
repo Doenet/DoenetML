@@ -542,6 +542,7 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
+            NeedLiveLists { otherwise, .. } => otherwise.code(),
             Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
                 "cells-unsupported"
             }

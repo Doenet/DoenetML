@@ -606,7 +606,7 @@ impl<'c> Stamp<'c> {
     }
 
     /// The component [`type_named`](Self::type_named) reads the type of.
-    fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
+    pub(super) fn component_named(&self, at: &super::walk::At) -> Option<Comp> {
         use super::walk::At;
         match at {
             At::Comp(c) => Some(*c),

@@ -1324,6 +1324,15 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> Vec<Option<GraphNode>> {
+        let named: Vec<Comp> = items
+            .iter()
+            .filter_map(|item| self.component_named(item))
+            .collect();
+        // Lists read whole, each with a live length: a shorter one is
+        // missing past its entries, where its length says it has none.
+        let live = named
+            .iter()
+            .all(|&c| self.component_type(c).lists_live(prop));
         let columns: Vec<Vec<Option<GraphNode>>> = items
             .into_iter()
             .map(|item| {
@@ -1333,14 +1342,16 @@ impl<'c> Stamp<'c> {
             .collect();
         let n = columns.iter().map(Vec::len).max().unwrap_or(1);
         // A missing item named `expected` nodes: as many as the rest.
-        if columns
-            .iter()
-            .any(|col| col.len() != n && col.iter().any(Option::is_some))
+        if !live
+            && columns
+                .iter()
+                .any(|col| col.len() != n && col.iter().any(Option::is_some))
         {
-            self.fail(Error::Unsupported(format!(
+            let error = Error::Unsupported(format!(
                 "'${}' names values of different sizes in different items",
                 self.display()
-            )));
+            ));
+            self.need_live_lists(&named, error);
         }
         let index = self.or_missing(index);
         (0..n)

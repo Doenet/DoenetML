@@ -5447,7 +5447,8 @@ impl<'a> SourceReader<'a> {
                     && matches!(steps.last(), Some(Step::Item(Collection::Gathered, _)))
                     && let Body::Collect { component_type: ck } =
                         self.outlined(cur_t).elems[e.index()].body
-                    && crate::components::values::list::is_settled_list(ck)
+                    && (crate::components::values::list::is_settled_list(ck)
+                        || ck.live_len().is_some())
                     && ck.list_width() == 1
                     && let Some(dsel @ PropSel::At(PropAt::List)) = ck.default_sel()
                 {

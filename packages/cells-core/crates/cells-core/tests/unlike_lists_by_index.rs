@@ -1,0 +1,132 @@
+//! One list of several of different lengths, by an index only the run
+//! knows (`$c[$i]`, `$r[$i]`): that list, as long as it is, wherever a list
+//! is read (LISTS-2.4, LISTS-2.5). The lists get live lengths in a second
+//! compile (ADR 0143).
+
+mod common;
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+
+const INPUT: &str = r#"<mathInput name="i" prefill="1"/>"#;
+const NUMBERS: &str = r#"<setup><group name="g"><list type="number">1 2</list><list type="number">3 4 5</list></group><collect name="c" componentType="numberList" from="$g"/></setup>"#;
+const MATHS: &str = r#"<setup><group name="g"><list type="math">x 2</list><list type="math">3 y 5</list></group><collect name="c" componentType="mathList" from="$g"/></setup>"#;
+const TEXTS: &str = r#"<setup><group name="g"><list type="text">b a</list><list type="text">e d c</list></group><collect name="c" componentType="textList" from="$g"/></setup>"#;
+/// One of them as long as a repeat makes it, one an extend.
+const LIVE: &str = r#"<setup><list name="l" type="number">1 2</list><mathInput name="n" prefill="3"/><group name="g"><list extend="$l"/><list type="number"><repeatForSequence length="$n" valueName="v"><number>$v+2</number></repeatForSequence></list></group><collect name="c" componentType="numberList" from="$g"/></setup>"#;
+/// The lists of a repeat, each as long as its own repeat makes it.
+const REPEAT: &str = r#"<setup><repeat name="c" for="2 3" valueName="k"><list type="number"><repeatForSequence length="$k" valueName="v"><number>$v+2*($k-2)</number></repeatForSequence></list></repeat></setup>"#;
+
+fn shown(doc: &Document) -> String {
+    doc.rendered_text(doc.resolve_path("p").unwrap())
+}
+
+/// `<p name="p">` of `body` after `before`, with no error.
+fn clean(before: &str, body: &str) -> Document {
+    let doc = load(&format!("{before}{INPUT}<p name=\"p\">{body}</p>")).unwrap();
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect();
+    assert!(errors.is_empty(), "{body}: {errors:?}");
+    doc
+}
+
+/// What `body` shows at each index in turn, and back at the first.
+fn at_each(before: &str, body: &str) -> [String; 4] {
+    let mut doc = clean(before, body);
+    let first = shown(&doc);
+    let mut at = |i: &str| {
+        common::type_into(&mut doc, "i", i);
+        shown(&doc)
+    };
+    [first, at("2"), at("3"), at("1")]
+}
+
+#[test]
+fn an_operator_takes_the_entries_the_list_has() {
+    let body = "<sum>$c[$i]</sum>|<max>$c[$i] 4</max>|<mean>$c[$i]</mean>|<count>$c[$i]</count>|<count>$c[$i] 7</count>";
+    for lists in [NUMBERS, LIVE] {
+        let [first, second, past, back] = at_each(lists, body);
+        assert_eq!(first, "3|4|1.5|2|3");
+        assert_eq!(second, "12|5|4|3|4");
+        assert!(past.ends_with("|1|2"), "{past}");
+        assert_eq!(back, first);
+    }
+    let [first, second, ..] = at_each(MATHS, "<sum>$c[$i]</sum>|<count>$c[$i]</count>");
+    assert_eq!((&first[..], &second[..]), ("x + 2|2", "3 + y + 5|3"));
+}
+
+#[test]
+fn a_list_and_a_sort_take_the_entries_the_list_has() {
+    let body = "$c[$i]|<list>$c[$i] 7</list>|<list>7 $c[$i]</list>|<sort>$c[$i] 1</sort>";
+    for lists in [NUMBERS, LIVE] {
+        let [first, second, _, back] = at_each(lists, body);
+        assert_eq!(first, "1, 2|1, 2, 7|7, 1, 2|1, 1, 2");
+        assert_eq!(second, "3, 4, 5|3, 4, 5, 7|7, 3, 4, 5|1, 3, 4, 5");
+        assert_eq!(back, first);
+    }
+    let [first, second, ..] = at_each(TEXTS, "$c[$i]|<list>$c[$i] z</list>|<sort>$c[$i]</sort>");
+    assert_eq!(first, "b, a|b, a, z|a, b");
+    assert_eq!(second, "e, d, c|e, d, c, z|c, d, e");
+}
+
+/// The lists of a repeat by an index, one with a literal too.
+#[test]
+fn the_lists_of_a_repeat_are_as_long_as_each_is() {
+    let body = "<sum>$c[$i]</sum>|<count>$c[$i]</count>|<list>$c[$i] 7</list>|<sum>$c[2]</sum>|<list>$c[2] 9</list>";
+    let [first, second, ..] = at_each(REPEAT, body);
+    assert_eq!(first, "3|2|1, 2, 7|12|3, 4, 5, 9");
+    assert_eq!(second, "12|3|3, 4, 5, 7|12|3, 4, 5, 9");
+}
+
+/// An entry of one of them: missing past the end of the one named.
+#[test]
+fn an_entry_of_the_list_named() {
+    let [first, second, past, _] = at_each(NUMBERS, "$c[$i][1]|$c[$i][3]|$c[$i].numItems");
+    assert_eq!(first, "1|\u{ff3f}|2");
+    assert_eq!(second, "3|5|3");
+    assert!(past.starts_with("\u{ff3f}|\u{ff3f}|"), "{past}");
+}
+
+/// A list that grows after the load is followed.
+#[test]
+fn a_list_that_grows_is_followed() {
+    let mut doc = clean(LIVE, "<sum>$c[$i]</sum>|<list>$c[$i] 7</list>");
+    common::type_into(&mut doc, "i", "2");
+    assert_eq!(shown(&doc), "12|3, 4, 5, 7");
+    common::type_into(&mut doc, "n", "4");
+    assert_eq!(shown(&doc), "18|3, 4, 5, 6, 7");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(shown(&doc), "3|3, 7");
+}
+
+/// Lists of one length are read so too.
+#[test]
+fn lists_of_one_length_in_a_list() {
+    let lists = r#"<setup><repeat name="c" for="1 2" valueName="k"><list type="number">$k 5</list></repeat></setup>"#;
+    let body = "<list>$c[$i] 7</list>|<sort>$c[$i] 3</sort>|<count>$c[$i]</count>";
+    let [first, second, ..] = at_each(lists, body);
+    assert_eq!(first, "1, 5, 7|1, 3, 5|2");
+    assert_eq!(second, "2, 5, 7|2, 3, 5|2");
+    // Gathered ones, and the only one a collect keeps.
+    let alike = NUMBERS.replace("3 4 5", "3 4");
+    let one = NUMBERS.replace("from=", "maxNumber=\"1\" from=");
+    let body = "<sum>$c[$i]</sum>|<count>$c[$i]</count>|<list>$c[$i] 7</list>";
+    let [first, second, ..] = at_each(&alike, body);
+    assert_eq!((&first[..], &second[..]), ("3|2|1, 2, 7", "7|2|3, 4, 7"));
+    let [first, past, ..] = at_each(&one, body);
+    assert_eq!(first, "3|2|1, 2, 7");
+    assert!(past.contains("|1|"), "{past}");
+}
+
+/// Two of them in one list or operator, each of its own length.
+#[test]
+fn two_of_the_lists_together() {
+    let body = "<list>$c[$i] $c[2]</list>|<sum>$c[$i] $c[$i]</sum>|<count>$c[$i] $c[2]</count>|<sort>$c[$i] $c[2]</sort>";
+    let [first, second, ..] = at_each(NUMBERS, body);
+    assert_eq!(first, "1, 2, 3, 4, 5|6|5|1, 2, 3, 4, 5");
+    assert_eq!(second, "3, 4, 5, 3, 4, 5|24|6|3, 3, 4, 4, 5, 5");
+}

@@ -420,7 +420,7 @@ impl<'c> Builder<'c> {
     }
 
     /// The component [`type_named`](Self::type_named) reads the type of.
-    fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
+    pub(super) fn component_named(&self, target: &Resolved) -> Option<CompIdx> {
         match target {
             Resolved::Comp(c) => Some(*c),
             Resolved::Iter(repeat, s) => match self.iteration_components(*repeat, *s)[..] {

@@ -164,4 +164,15 @@ the lengths are the same, else as the live entries of a capped list, the
 items after them moved up. Two of changing lengths in one list stay
 refused, and so do lists of points, which are not capped this way.
 
+## Amended: so do those an index only the run knows names one of
+
+`$c[$i]` of a collect of lists of different lengths, and `$r[$i]` of a
+repeat of lists, are read the same way: planning or the template graph
+fails with `Error::NeedLiveLists`, naming the lists and the error to give
+where that doesn't help, and the next compile caps them. A collect whose
+lists all have live lengths gathers lists of the capped type; one that has
+such a list among others has the others capped. A choose over the lists'
+entries is missing past a shorter one's end, and the live length is a
+choose over theirs.
+
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
