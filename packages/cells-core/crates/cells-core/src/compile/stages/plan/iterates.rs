@@ -1541,9 +1541,23 @@ impl<'a> Planning<'a> {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(ElemId::new(0)));
+            // Iterations that hold no component, such as text alone, give
+            // an item that is blank.
+            let none = self
+                .rd
+                .body_rows(rt, re)
+                .is_some_and(|(_, rows)| rows.is_empty());
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
+                        if none {
+                            return match it.default_sel() {
+                                Some(PropSel::At(PropAt::Position(v))) if v == i => {
+                                    Source::constant(crate::program::MISSING)
+                                }
+                                _ => Source::absent(),
+                            };
+                        }
                         // A presentation setting written as a text (an
                         // echo, ADR 0124): the item writes none, so its
                         // own default, planned with the display settings.
@@ -1987,8 +2001,11 @@ impl<'a> Planning<'a> {
             hide,
         }
         .into_vec();
-        self.tables[sub.index()].plans[0].extend = Some(path);
-        self.plan_bare_copy(sub, ElemId::new(0));
+        // No item where nothing names one.
+        if self.has_item(t, e) {
+            self.tables[sub.index()].plans[0].extend = Some(path);
+            self.plan_bare_copy(sub, ElemId::new(0));
+        }
     }
 
     /// The live length of the named sequence `base` names as a whole,

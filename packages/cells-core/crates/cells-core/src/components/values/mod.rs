@@ -155,8 +155,9 @@ macro_rules! value_list {
                 let (mut wiring, n, max_number) =
                     plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
+                let text = joined_entries(&mut wiring, n, booleans);
                 wiring.set_planned(Planned {
-                    text: joined_entries(&wiring, n, booleans).into(),
+                    text: text.into(),
                     maxNumber: max_number,
                 });
                 Ok(wiring)
@@ -1038,7 +1039,7 @@ pub(crate) fn joined(wiring: &mut ElemWiring, entries: Vec<ListEntry>, booleans:
     if ports.is_empty() {
         return Source::constant(crate::program::MISSING);
     }
-    join(ports, booleans)
+    join_any(wiring, ports, booleans)
 }
 
 /// The text of `entries`, each as a reader sees it (text.values): joined
@@ -1063,14 +1064,43 @@ pub(crate) fn joined_as(
         return Source::constant(crate::program::MISSING);
     }
     if commas {
+        return join_any(wiring, ports, false);
+    }
+    in_chunks(wiring, ports, |ports, _| {
+        let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
+            n: crate::limits::byte(ports.len()),
+            kinds: 0,
+            sep: crate::program::texts::Sep::Empty,
+        });
+        Source::computed(op, ports)
+    })
+}
+
+/// [`join`] of any number of ports: of more than one operator reads, the
+/// text of each run of them, joined.
+fn join_any(wiring: &mut ElemWiring, ports: Vec<Port>, booleans: bool) -> Source {
+    in_chunks(wiring, ports, |ports, texts| {
+        join(ports, booleans && !texts)
+    })
+}
+
+/// `join` of `ports`, each run of as many as an operator reads made a
+/// hidden port first where there are more. `join` is told whether what it
+/// is given are such texts.
+fn in_chunks(
+    wiring: &mut ElemWiring,
+    ports: Vec<Port>,
+    join: impl Fn(Vec<Port>, bool) -> Source,
+) -> Source {
+    const MOST: usize = u8::MAX as usize;
+    if ports.len() <= MOST {
         return join(ports, false);
     }
-    let op = crate::program::OpSpec::Sym(SymKind::JoinWith {
-        n: crate::limits::byte(ports.len()),
-        kinds: 0,
-        sep: crate::program::texts::Sep::Empty,
-    });
-    Source::computed(op, ports)
+    let texts: Vec<Port> = ports
+        .chunks(MOST)
+        .map(|run| wiring.hidden(join(run.to_vec(), false)))
+        .collect();
+    join(texts, true)
 }
 
 /// `ports` joined into one text, as a list's text joins its entries.
@@ -1085,12 +1115,13 @@ pub(crate) fn join(ports: Vec<Port>, booleans: bool) -> Source {
 
 /// A value list's `text`: its `n` entries joined, as [`joined`] joins
 /// them (the current core's `text` of a list).
-pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> Source {
+pub(crate) fn joined_entries(wiring: &mut ElemWiring, n: usize, booleans: bool) -> Source {
     if n == 0 {
         // No entries: the missing value (ADR 0041 decision 5).
         return Source::constant(crate::program::MISSING);
     }
-    join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
+    let ports = (0..n).map(|k| wiring.entry(k)).collect();
+    join_any(wiring, ports, booleans)
 }
 
 /// The count attribute `name` gives as `v`, rounded as an integer

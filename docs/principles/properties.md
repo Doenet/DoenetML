@@ -573,8 +573,8 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #4587"
-        reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013))"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index from an input gives an info at each chain"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'

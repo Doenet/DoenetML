@@ -132,13 +132,12 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
-    /// Whether this is the hidden index outlining makes in a repeat's body
-    /// (`indexName`, or the cell an item reads its entry by). A clone of a
-    /// component of the same type has no node either, and is none.
+    /// Whether it is the index outlining made in an iteration, the only
+    /// component of that role it makes: not a clone of one an author wrote,
+    /// which has no node either.
     pub(crate) fn is_iteration_index(&self) -> bool {
         self.component_type.plays(crate::components::Role::Index)
-            && self.node == NodeId::NONE
-            && self.source == NodeId::NONE
+            && self.written() == NodeId::NONE
             && !self.cloned
             && self.extend.is_none()
     }

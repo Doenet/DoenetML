@@ -871,6 +871,7 @@ impl Outlining<'_> {
             el.planned_as = choice;
         }
         let mut branches = Vec::with_capacity(items.len());
+        let mut xs = Vec::with_capacity(items.len());
         for &q in items {
             let bt = self.push_template(Some((sub, it)));
             // The item, from two levels down: the repeat's iteration, then
@@ -884,6 +885,10 @@ impl Outlining<'_> {
                 .ok()
                 .flatten()
                 .unwrap_or(group);
+            // An item in error boxes the repeat, as what reads any other:
+            // the copy of it below has no node of its own to box.
+            self.rd()
+                .read_referent(&self.ar, self.boxes.visible(&self.tables), bt, rp)?;
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
             self.expand_container_copy(bt, r)?;
@@ -906,6 +911,7 @@ impl Outlining<'_> {
                     .or_insert(x);
             }
             branches.push(bt);
+            xs.push(r);
         }
         let n = branches.len();
         let id = self.settled.choices.len();
@@ -938,10 +944,6 @@ impl Outlining<'_> {
         // A bare `$v` in the body shows the item again: a conditional
         // following it, case `k` linked to branch `k`'s component
         // (`copy_cases`, ADR 0140).
-        let xs: Vec<ElemId> = branches
-            .iter()
-            .map(|&b| self.rd().one_elem(b).expect("a branch holds one"))
-            .collect();
         let under = |this: &Self, mut x: TemplateId| loop {
             if x == sub {
                 return true;

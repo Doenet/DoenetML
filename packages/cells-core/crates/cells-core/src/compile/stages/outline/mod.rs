@@ -369,6 +369,9 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // The lists a copied choice's options hold settle now, as the
+        // source's did.
+        self.settle_lists();
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
         self.make_awaiting_container_refs();
