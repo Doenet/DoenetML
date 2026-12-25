@@ -7112,7 +7112,7 @@ fn a_buttons_label_with_math_says_it_has_latex() {
 fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
     for source in [
         r#"<p>$v</p>"#,
-        r#"<list name="w" extend="$v" hide/><p>$w</p>"#,
+        r#"<setup><list name="w" extend="$v"/></setup><p>$w</p>"#,
         r#"<p><repeat for="1">$v</repeat></p>"#,
     ] {
         let doc = load(&format!(
