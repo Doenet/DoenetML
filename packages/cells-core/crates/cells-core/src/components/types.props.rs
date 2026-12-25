@@ -916,6 +916,7 @@ impl ComponentType {
                 ("maximum", Is(Number)),
             ],
             Evaluate => &[
+                ("applied", Code),
                 ("function", Is(Function)),
                 ("input", Is(Math)),
                 ("value", Is(Math)),

@@ -6,7 +6,7 @@
 //! operand can be a non-number, expressions (ADR 0043, per element).
 
 use super::over_math::{self, Kind};
-use super::sort::{MAX_LIVE_ITEMS, live_count, live_operands};
+use super::sort::{live_count, live_operands};
 use super::{PieceKind, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -129,7 +129,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
             .collect();
         wiring.set_entries(entries);
         if !counts.is_empty() {
-            let mut live = live_count(&mut wiring, n_pieces - MAX_LIVE_ITEMS, &counts);
+            let cap = ctx.live_cap();
+            let mut live = live_count(&mut wiring, cap, n_pieces - cap, &counts);
             if scan == Scan::Differences {
                 // One fewer than its live operands, none for none.
                 let one = wiring.hidden(Source::constant(1.0));

@@ -347,6 +347,12 @@ impl Source {
     pub(crate) fn held_by(by: Port, math: Port, numeric: Port) -> Self {
         Source::Flow(Flow::HeldBy(by, math, numeric))
     }
+    /// Whether it is the blank as a constant: what a list written in place
+    /// of coordinates gives.
+    pub(crate) fn is_blank_constant(&self) -> bool {
+        matches!(self, Source::Leaf(Leaf::Const(v)) if crate::program::is_missing(*v))
+    }
+
     /// A math cell when math text `id` is symbolic, else no value
     /// ([`Flow::MathHandle`]).
     pub(crate) fn math_handle(id: ExprId, post: Post) -> Self {
