@@ -229,8 +229,13 @@ function authorAnnotations(
     view: CellsGraphView,
     graph: CellsFlatDastElement,
 ): boolean {
-    return viewChildIds(graph).some(
-        (id) => viewElement(view, id)?.name === "annotations",
+    // The view sends `annotations` exactly where one is written, even an
+    // empty one, and no longer lists the `<annotations>` child itself.
+    return (
+        Array.isArray(graph.data.props.annotations) ||
+        viewChildIds(graph).some(
+            (id) => viewElement(view, id)?.name === "annotations",
+        )
     );
 }
 
