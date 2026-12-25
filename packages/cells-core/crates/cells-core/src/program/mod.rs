@@ -1934,6 +1934,27 @@ fn run_text(
                 }
             );
             let mut joined = String::new();
+            // The items of a repeat or a listing group, texts all, as the
+            // document writes them.
+            if let SymKind::JoinWith {
+                sep: by @ (texts::Sep::Items | texts::Sep::Run | texts::Sep::Listed),
+                ..
+            } = kind
+            {
+                let held = texts.as_deref();
+                let parts: Vec<&str> = (0..n as usize)
+                    .map(|i| held.and_then(|t| t.get(v(i))).unwrap_or(""))
+                    .collect();
+                match by {
+                    texts::Sep::Listed => texts::join_listed(&parts, &mut joined),
+                    _ => texts::join_items(parts.iter().copied(), sep, &mut joined),
+                }
+                out[0] = match texts.as_deref_mut() {
+                    Some(t) => t.intern(&joined),
+                    None => f64::NAN,
+                };
+                return;
+            }
             let kinds = engine.kinds(kinds, inputs.len());
             for i in 0..n as usize {
                 let x = v(i);

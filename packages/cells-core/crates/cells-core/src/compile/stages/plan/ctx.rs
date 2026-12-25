@@ -306,7 +306,6 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         let (t, e) = (self.t, self.e);
         let d = self.p.rd.dast;
-        let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
         // A label of one text element is that text, which a change
         // written to the label sets (`$ti.label` of
@@ -352,8 +351,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(id)))
                 }
                 Child::Macro(id) => {
-                    let node = self.p.rd.ref_children(t)[id.index()].node;
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    let p = self.p.plan_ref_child(t, id)?;
                     if mode == Joined::Plain && self.names_hidden(p) {
                         continue;
                     }
@@ -827,12 +825,23 @@ impl<'a> PlanCtx<'_, 'a> {
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
         let row = self.p.rd.own_row(self.t, k);
-        // One the core makes, written nowhere (an answer's input): no
-        // reference reads it here.
-        if row.node == NodeId::NONE && row.source == NodeId::NONE {
+        let ty = row.component_type;
+        // A copy of a container that has a text of its own (`$m` of an
+        // `<m>`) holds its content in what it copies: that text.
+        if row.extend.is_some()
+            && (row.node == NodeId::NONE || row.children.is_empty())
+            && ty.container()
+            && ty.structure_kind().is_none()
+            && ty.prop_index("text").is_some()
+            && let Some(text) = self.child_prop(k, "text")
+        {
+            return Ok(Some(Source::reference(text)));
+        }
+        // One the core makes, written nowhere (an answer's input), and no
+        // copy a reference makes: no reference reads it here.
+        if row.node == NodeId::NONE && row.source == NodeId::NONE && row.extend.is_none() {
             return Ok(None);
         }
-        let ty = row.component_type;
         // A reactive choice: the text of the case it shows (CHOICES-1.3,
         // #3837).
         if let Body::Choice(cid) = row.body {
@@ -872,6 +881,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
             ));
             let cap = self.live_cap();
+            // An iteration of more than one value, or of none (an `<m>`).
+            if let Body::Repeat { template } = row.body
+                && !self.one_value_each(template)
+            {
+                return self.repeat_shown(k, template, wiring, show);
+            }
             if self.reference_entries(p).is_some()
                 || self.names_capped(p).is_some()
                 || self.collect_value_items(p, cap).is_some()
@@ -879,20 +894,36 @@ impl<'a> PlanCtx<'_, 'a> {
             {
                 return Ok(Some(show(self, wiring, p)));
             }
+            if let Body::Repeat { template } = row.body {
+                return self.repeat_shown(k, template, wiring, show);
+            }
         }
         let def = ty.def();
+        let mut listed = false;
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
             Some(TextKind::Separated(_)) => return Ok(None),
             None if def.default_prop.is_none() => {
                 // A `<group>` written with its content shows that content
-                // (PLACEMENT-1.1), so its text is its children's; not one
-                // with `asList`, which puts commas between its items.
+                // (PLACEMENT-1.1), so its text is its children's; one with
+                // `asList` puts commas between its items (LISTS-1.1).
                 let group = ty.plays(crate::components::Role::Group)
                     && matches!(row.body, Body::Plain)
                     && !row.children.is_empty()
-                    && row.node != NodeId::NONE
-                    && self.p.rd.dast.attr_peek(row.node, "asList").is_none();
+                    && (row.node != NodeId::NONE || row.extend.is_some());
+                if group {
+                    // Of a reference to a group, as the group says.
+                    let by = match row.extend {
+                        Some(x) if row.node == NodeId::NONE => self
+                            .ref_written_row(x)
+                            .map_or(NodeId::NONE, |r| r.attr_node(self.p.rd.dast, "asList")),
+                        _ => row.node,
+                    };
+                    match self.written_as_list(by) {
+                        None => return Ok(None),
+                        Some(as_list) => listed = as_list.unwrap_or(false),
+                    }
+                }
                 if !def.children.built()
                     || ty.lists_items()
                     || def.machinery.is_some()
@@ -913,7 +944,6 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         };
         let d = self.p.rd.dast;
-        let scope = self.p.rd.child_scope(self.t, k);
         let children = row.children.clone();
         let mut parts = Vec::with_capacity(children.len() + 2);
         if !before.is_empty() {
@@ -927,8 +957,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(id)))
                 }
                 Child::Macro(id) => {
-                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    let p = self.p.plan_ref_child(self.t, id)?;
                     match self.ref_unless_hidden(p, wiring, show) {
                         Some(source) => source,
                         None => continue,
@@ -946,7 +975,259 @@ impl<'a> PlanCtx<'_, 'a> {
             let id = self.p.ar.intern_literal(d, after);
             parts.push(wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id)))));
         }
+        // A block among them turns the commas off.
+        if listed && !parts.is_empty() && !self.shows_block(self.t, k) {
+            return Ok(Self::parts_joined_by(
+                parts,
+                crate::program::texts::Sep::Listed,
+            ));
+        }
         Ok(self.joined_parts(parts))
+    }
+
+    /// What the element at `node` writes of `asList`: `Some(None)` when it
+    /// writes none; None when it is no literal, which only a build reads.
+    fn written_as_list(&self, node: NodeId) -> Option<Option<bool>> {
+        let rd = &self.p.rd;
+        if node == NodeId::NONE {
+            return Some(None);
+        }
+        let Some(a) = rd.dast.attr_peek(node, "asList") else {
+            return Some(None);
+        };
+        let text = rd.attr_text(a)?;
+        Some(Some(!text.trim().eq_ignore_ascii_case("false")))
+    }
+
+    /// Whether each iteration of the repeat of `template` is one component
+    /// or reference, blank text aside, and no content (an `<m>`).
+    fn one_value_each(&self, template: TemplateId) -> bool {
+        let d = self.p.rd.dast;
+        let mut pieces = self
+            .p
+            .rd
+            .template_children(template)
+            .iter()
+            .filter(|c| !matches!(c, Child::Text(s) if d.strings.get(*s).trim().is_empty()));
+        match (pieces.next(), pieces.next()) {
+            (Some(Child::Macro(_)), None) => true,
+            (Some(&Child::Elem(x)), None) => {
+                let ty = self.p.rd.own_row(template, x).component_type;
+                !ty.container() || ty.structure_kind().is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether element `k` of template `t`, a structure, shows a block (a
+    /// `<p>`, an `<me>`), or a structure in it does, as the document's text
+    /// finds it.
+    fn shows_block(&self, t: TemplateId, k: ElemId) -> bool {
+        let row = self.p.rd.own_row(t, k);
+        match row.body {
+            Body::Repeat { template } => {
+                self.children_show_block(template, self.p.rd.template_children(template))
+            }
+            Body::Plain => self.children_show_block(t, &row.children),
+            _ => false,
+        }
+    }
+
+    /// [`Self::shows_block`] of `children` of template `t`.
+    fn children_show_block(&self, t: TemplateId, children: &[Child]) -> bool {
+        children.iter().any(|ch| {
+            let &Child::Elem(x) = ch else { return false };
+            let row = self.p.rd.own_row(t, x);
+            if row.node != NodeId::NONE && self.p.rd.attr_flag(row.node, "hide") {
+                false
+            } else if row.component_type.structure_kind().is_some() {
+                self.shows_block(t, x)
+            } else {
+                row.component_type.is_block()
+            }
+        })
+    }
+
+    /// `parts`, texts in hidden ports, joined by `sep`; None for more than
+    /// a join takes.
+    fn parts_joined_by(parts: Vec<Port>, sep: crate::program::texts::Sep) -> Option<Source> {
+        if parts.is_empty() || parts.len() > usize::from(u8::MAX) {
+            return None;
+        }
+        let join = SymKind::JoinWith {
+            n: byte(parts.len()),
+            kinds: 0,
+            sep,
+        };
+        Some(Source::computed(OpSpec::Sym(join), parts))
+    }
+
+    /// Reference `p`, planned in the template of repeat `k`, as this one
+    /// reads it in the repeat's `nth` iteration.
+    fn in_iteration(&mut self, p: RefId, k: ElemId, nth: usize) -> RefId {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        for step in &mut plan.steps {
+            if let Step::Iter(index) | Step::Item(_, index) = step {
+                self.index_in_iteration(index, k, nth);
+            }
+        }
+        for entry in &mut plan.entries {
+            self.index_in_iteration(&mut entry.index, k, nth);
+        }
+        match plan.hops.checked_sub(1) {
+            Some(hops) => plan.hops = hops,
+            None => {
+                let iteration = Step::Iter(IndexPlan::constant(nth as i64));
+                plan.steps.splice(0..0, [Step::Elem(k), iteration]);
+            }
+        }
+        self.p.ar.push_ref(plan)
+    }
+
+    /// [`Self::in_iteration`], of an index's terms.
+    fn index_in_iteration(&mut self, index: &mut IndexPlan, k: ElemId, nth: usize) {
+        for term in &mut index.terms {
+            match term {
+                IndexTerm::Const(_) => {}
+                IndexTerm::Iter(0) => *term = IndexTerm::Const(nth as i64),
+                IndexTerm::Iter(hops) => *hops -= 1,
+                IndexTerm::Cell(q, _) => *q = self.in_iteration(*q, k, nth),
+            }
+        }
+    }
+
+    /// Repeat `k`, of `template`, as it shows in text where an iteration is
+    /// more than one value, or a list: the text of each iteration's children
+    /// one item, with commas between unless it writes `asList="false"` or
+    /// holds a block (LISTS-1.1); an iteration past its count, or a hidden
+    /// child, nothing. None where a child has no text known here.
+    fn repeat_shown(
+        &mut self,
+        k: ElemId,
+        template: TemplateId,
+        wiring: &mut ElemWiring,
+        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        use crate::program::texts::Sep;
+        let most = crate::components::operators::sort::MAX_READ_ITEMS;
+        let d = self.p.rd.dast;
+        let row = self.p.rd.own_row(self.t, k);
+        let ty = row.component_type;
+        let Some(as_list) = self.written_as_list(row.node) else {
+            return Ok(None);
+        };
+        enum Piece {
+            Text(Port),
+            Elem(ElemId),
+            Ref(RefId),
+        }
+        let mut pieces = Vec::new();
+        let children = self.p.rd.template_children(template);
+        for ch in children {
+            pieces.push(match *ch {
+                Child::Text(s) => Piece::Text(self.literal_port(wiring, d.strings.get(s))),
+                Child::Elem(x) => Piece::Elem(x),
+                Child::Macro(id) => {
+                    let planned = self.p.plan_ref_child(template, id);
+                    match planned {
+                        Ok(q) if !self.p.ar.refs[q.index()].names_nothing() => Piece::Ref(q),
+                        _ => return Ok(None),
+                    }
+                }
+            });
+        }
+        let p = self.p.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(k)],
+            None,
+            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+        ));
+        let Some(count) = self.items_count(p) else {
+            return Ok(None);
+        };
+        let written = self.written_items(p).filter(|&n| n <= most);
+        let read = written.unwrap_or_else(|| self.live_cap().min(most));
+        if read == 0 {
+            let empty = self.p.ar.intern_literal(d, "");
+            return Ok(Some(Source::Leaf(Leaf::GivenText(Some(empty)))));
+        }
+        let count = wiring.hidden(Source::reference(count));
+        if written.is_none() {
+            wiring.caps(count, read, most);
+        }
+        let zero = wiring.hidden(Source::constant(0.0));
+        let mut items = Vec::with_capacity(read);
+        for nth in 1..=read {
+            let mut parts = Vec::with_capacity(pieces.len());
+            for piece in &pieces {
+                let x = match *piece {
+                    Piece::Text(port) => {
+                        parts.push(port);
+                        continue;
+                    }
+                    Piece::Ref(q) => {
+                        let q = self.in_iteration(q, k, nth);
+                        if let Some(shown) = self.ref_unless_hidden(q, wiring, show) {
+                            parts.push(wiring.hidden(shown));
+                        }
+                        continue;
+                    }
+                    Piece::Elem(x) => x,
+                };
+                let held = self.p.rd.own_row(template, x).component_type;
+                let q = self.p.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![
+                        Step::Elem(k),
+                        Step::Iter(IndexPlan::constant(nth as i64)),
+                        Step::Elem(x),
+                    ],
+                    None,
+                    RefDisplay::Spelled(format!("<{}>", held.tag()).into()),
+                ));
+                let shown = if held.container() && held.structure_kind().is_none() {
+                    // Content (an `<m>`): its own text, where it has one.
+                    match self.with_prop(q, "text") {
+                        Ok(text) => Source::reference(text),
+                        Err(_) => return Ok(None),
+                    }
+                } else if !matches!(held.text_kind(), Some(TextKind::Delimited(..)))
+                    && (self.reference_entries(q).is_some()
+                        || self.names_capped(q).is_some()
+                        || self.entry_kind(&ListEntry::Ref(q)).is_some())
+                {
+                    show(self, wiring, q)
+                } else {
+                    return Ok(None);
+                };
+                let shown = wiring.hidden(shown);
+                let Ok(hide) = self.with_prop(q, "hide") else {
+                    return Ok(None);
+                };
+                let hide = wiring.hidden(Source::reference(hide));
+                let gone = wiring.hidden(Source::computed(OpSpec::NanTo, vec![hide, zero]));
+                parts.push(self.row_while(wiring, shown, gone));
+            }
+            if parts.is_empty() {
+                parts.push(self.literal_port(wiring, ""));
+            }
+            let Some(item) = self.joined_parts(parts) else {
+                return Ok(None);
+            };
+            let mut item = wiring.hidden(item);
+            if written.is_none() {
+                let nth = wiring.hidden(Source::constant(nth as f64));
+                let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, nth]));
+                item = self.row_while(wiring, item, past);
+            }
+            items.push(item);
+        }
+        let commas = as_list.unwrap_or(true) && !self.children_show_block(template, children);
+        Ok(Self::parts_joined_by(
+            items,
+            if commas { Sep::Items } else { Sep::Run },
+        ))
     }
 
     /// Reactive choice `k` (a `<conditionalContent>`) as it shows in text:
@@ -985,8 +1266,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     // naming what the case itself holds is no text known
                     // here.
                     Child::Macro(id) => {
-                        let node = self.p.rd.ref_children(b)[id.index()].node;
-                        let Ok(p) = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node) else {
+                        let Ok(p) = self.p.plan_ref_child(b, id) else {
                             return Ok(None);
                         };
                         let Some(p) = self.lifted(p) else {
@@ -1087,9 +1367,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// element that shows in no text a join makes (an input, a list of
     /// components).
     pub(crate) fn rendered_text(&mut self, wiring: &mut ElemWiring) -> Result<Option<Source>> {
-        let (t, e) = (self.t, self.e);
+        let t = self.t;
         let d = self.p.rd.dast;
-        let scope = self.p.rd.child_scope(t, e);
         let children = self.elem().children.clone();
         let show = |ctx: &mut Self, w: &mut ElemWiring, p: RefId| ctx.joined_ref(w, p);
         let mut parts = Vec::with_capacity(children.len());
@@ -1100,8 +1379,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(id)))
                 }
                 Child::Macro(id) => {
-                    let node = self.p.rd.ref_children(t)[id.index()].node;
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, t, scope, node)?;
+                    let p = self.p.plan_ref_child(t, id)?;
                     match self.ref_unless_hidden(p, wiring, &show) {
                         Some(source) => source,
                         None => continue,
@@ -1135,7 +1413,6 @@ impl<'a> PlanCtx<'_, 'a> {
         wiring: &mut ElemWiring,
         rows: Option<(ComponentType, bool)>,
     ) -> Result<Option<(Source, bool)>> {
-        let (t, e) = (self.t, self.e);
         let children = self.elem().children.clone();
         let mut places = Vec::new();
         let known = match rows {
@@ -1143,8 +1420,7 @@ impl<'a> PlanCtx<'_, 'a> {
             None => true,
         };
         let Some((row_type, numbered_default)) = rows.filter(|_| !places.is_empty()) else {
-            let scope = self.p.rd.child_scope(t, e);
-            return Ok(match self.latex_parts(&children, scope, wiring)? {
+            return Ok(match self.latex_parts(&children, wiring)? {
                 Some(parts) => self.joined_parts(parts).map(|s| (s, false)),
                 None => None,
             });
@@ -1287,8 +1563,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(None);
         }
         let children = self.p.rd.own_row(t, row).children.clone();
-        let scope = self.p.rd.child_scope(t, row);
-        match self.latex_parts(&children, scope, wiring)? {
+        match self.latex_parts(&children, wiring)? {
             Some(more) => parts.extend(more),
             None => return Ok(None),
         }
@@ -1388,7 +1663,6 @@ impl<'a> PlanCtx<'_, 'a> {
     fn latex_parts(
         &mut self,
         children: &[Child],
-        scope: ElemId,
         wiring: &mut ElemWiring,
     ) -> Result<Option<Vec<Port>>> {
         let d = self.p.rd.dast;
@@ -1412,8 +1686,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     continue;
                 }
                 Child::Macro(id) => {
-                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    let p = self.p.plan_ref_child(self.t, id)?;
                     self.ref_latex(wiring, p)
                 }
                 Child::Elem(k) => match self.elem_latex(k, wiring) {

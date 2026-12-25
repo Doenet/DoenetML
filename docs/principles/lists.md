@@ -621,16 +621,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "asList=\"false\""'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: $d.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number>1</number><number>2</number></group>|<group><number>1</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><group><number>1</number><number>2</number></group><number>3</number>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"d\"><repeatForSequence from=\"1\" to=\"2\" valueName=\"v\"><list>$v 9</list>'
 ```
 
 ```yaml case
@@ -661,16 +651,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><sequence length=\"0\"/><number>2</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><number hide>1</number><number>2</number><number>3</number></group>'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\"><group asList><number>1</number> <number>2</number> $s $s2 <number>3</number></group>'
 ```
 
 ```yaml case
@@ -695,16 +675,6 @@ expectedFailures:
         reason: "asList is read with no warning"
         fails:
             - 'after the load: no warning at "asList"'
-    cells:
-        ref: "#3837"
-        reason: "a paragraph holding a list has no text"
-        fails:
-            - 'after the load: $a.text is'
-            - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"a\"><group asList><number>1</number><number>2</number><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\"><group asList><list>1 2</list><me>x</me></group></p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">lead <group asList><list>1 2</list><me>x</me></group></p>"'
 ```
 
 ```yaml case
@@ -10622,10 +10592,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10662,12 +10631,6 @@ expect:
     shows: "13: 21|2|2|false true2[]"
     references:
         - { ref: $ch13.text, value: "2" }
-expectedFailures:
-    cells:
-        ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load"
-        fails:
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10687,10 +10650,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        reason: "the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
 ```
 
 ```yaml case

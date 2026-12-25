@@ -317,32 +317,8 @@ impl<'a> Planning<'a> {
             if dead {
                 continue;
             }
-            // A copy's `$ref` child, and one cloned from another
-            // template, is planned where its original sits, naming the
-            // clones of what it names in the copied part (ADR 0056) and
-            // reading the rest through the copy's path.
-            let origin = self
-                .clones
-                .ref_child_origin(t, id)
-                .map(|((ft, from), maps)| {
-                    let owner = self.rd.ref_children(ft)[from.index()].owner;
-                    let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
-                    (ft, owner, remap::Remap::new(*self.rd, maps, false))
-                });
-            let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
-            let scope = match owner {
-                Some(e) => self.rd.child_scope(pt, e),
-                None => ROOT_SCOPE,
-            };
-            let planned = self
-                .rd
-                .plan_ref(&mut self.ar, pt, scope, m)
-                .map(|p| self.rd.read_chosen_value(&mut self.ar, pt, p));
-            let written_here = origin.is_none();
-            let planned = match origin {
-                Some((.., mut remap)) => planned.map(|p| remap.reference(&mut self.ar, p)),
-                None => planned,
-            };
+            let written_here = self.clones.ref_child_origin(t, id).is_none();
+            let planned = self.plan_ref_child(t, id);
             // A literal index past an end the DoenetML fixes names nothing
             // in any state: an error where it is written (DIAGNOSTICS-2.7),
             // as among a list's children.
@@ -379,6 +355,33 @@ impl<'a> Planning<'a> {
             };
             self.tables[t.index()].ref_child_plans[id.index()] = plan;
         }
+    }
+
+    /// `$ref` child `id` of template `t`, planned. A copy's, and one cloned
+    /// from another template, is planned where its original sits, naming the
+    /// clones of what it names in the copied part (ADR 0056) and reading the
+    /// rest through the copy's path.
+    fn plan_ref_child(&mut self, t: TemplateId, id: RefChildId) -> Result<RefId> {
+        let RefChild { node, owner, .. } = self.rd.ref_children(t)[id.index()];
+        let origin = self
+            .clones
+            .ref_child_origin(t, id)
+            .map(|((ft, from), maps)| {
+                let owner = self.rd.ref_children(ft)[from.index()].owner;
+                let maps: Vec<CopyMap> = maps.into_iter().cloned().collect();
+                (ft, owner, remap::Remap::new(*self.rd, maps, false))
+            });
+        let (pt, owner) = origin.as_ref().map_or((t, owner), |(ft, o, _)| (*ft, *o));
+        let scope = match owner {
+            Some(e) => self.rd.child_scope(pt, e),
+            None => ROOT_SCOPE,
+        };
+        let p = self.rd.plan_ref(&mut self.ar, pt, scope, node)?;
+        let p = self.rd.read_chosen_value(&mut self.ar, pt, p);
+        Ok(match origin {
+            Some((.., mut remap)) => remap.reference(&mut self.ar, p),
+            None => p,
+        })
     }
 
     /// An extend of a repeat is the repeat rebuilt from its DoenetML
