@@ -97,7 +97,7 @@ pub(in crate::build) enum BuiltSource {
     Alias(SlotId),
     /// Operator over `op_inputs[start..start + n]`; for a vector operator,
     /// the head (output 0).
-    Op(Box<PlannedOp>, OpInputIdx, u8),
+    Op(Box<PlannedOp>, OpInputIdx, u16),
     /// Output `k` of the vector instruction headed at `head`.
     VecOut(SlotId, u8),
 }
@@ -3709,7 +3709,8 @@ impl<'c> Builder<'c> {
         })
     }
 
-    /// An operator source over `inputs` (at most 255).
+    /// An operator source over `inputs`: as many as a list of a sampler's
+    /// values reads.
     pub(in crate::build) fn op_source(&mut self, spec: OpSpec, inputs: &[SlotId]) -> BuiltSource {
         self.planned_source(PlannedOp::Spec(spec), inputs)
     }
@@ -3721,7 +3722,7 @@ impl<'c> Builder<'c> {
     ) -> BuiltSource {
         let start = OpInputIdx::from_index(self.op_inputs.len());
         self.op_inputs.extend_from_slice(inputs);
-        BuiltSource::Op(Box::new(op), start, byte(inputs.len()))
+        BuiltSource::Op(Box::new(op), start, crate::limits::two_bytes(inputs.len()))
     }
 
     pub(in crate::build) fn op_slot(

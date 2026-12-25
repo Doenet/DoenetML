@@ -902,9 +902,8 @@ impl Op {
     #[inline(always)]
     pub fn operand_range(&self) -> std::ops::Range<usize> {
         match *self {
-            Op::Vec(n, _, _, start) | Op::Sym(n, _, _, start) => {
-                start.index()..start.index() + n as usize
-            }
+            Op::Vec(n, _, _, start) => start.index()..start.index() + n as usize,
+            Op::Sym(n, _, _, start) => start.index()..start.index() + n as usize,
             _ => 0..0,
         }
     }

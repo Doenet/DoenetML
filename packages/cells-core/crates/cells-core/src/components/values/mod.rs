@@ -825,7 +825,7 @@ pub(crate) fn numbers_of_attribute(
         return Ok(Wire::absent());
     };
     let (wires, live) = numbers.wire(ctx, wiring)?;
-    let n = crate::limits::byte(wires.len());
+    let n = crate::limits::two_bytes(wires.len());
     let mut args = vec![live];
     args.extend(wires.into_iter().map(|w| wiring.hidden_wire(w)));
     Ok(Wire::computed(
