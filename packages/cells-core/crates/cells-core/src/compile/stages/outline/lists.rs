@@ -1027,12 +1027,11 @@ impl Outlining<'_> {
     /// (`Settled::order_kinds`), once every element is outlined: its
     /// operands may name another, so until none is found.
     pub(super) fn settle_order_kinds(&mut self) {
-        use crate::components::ComponentType as T;
         let mut unknown = Vec::new();
         for t in (0..self.settled.templates.len()).map(|t| TemplateId::new(t as u32)) {
             for e in ElemId::below(self.outlined(t).elems.len()) {
                 let el = &self.outlined(t).elems[e.index()];
-                if matches!(el.component_type, T::Sort | T::Shuffle | T::Tally)
+                if el.component_type.lists_its_operands()
                     && el.node != NodeId::NONE
                     && self.rd().record_order_kind(t, e).is_none()
                 {
@@ -1063,7 +1062,7 @@ impl Outlining<'_> {
     fn order_operands(&mut self, t: TemplateId, e: ElemId) -> Vec<RefId> {
         let el = &self.outlined(t).elems[e.index()];
         let (node, scope) = (el.node, el.name_scope);
-        if el.component_type == crate::components::ComponentType::Tally
+        if el.component_type.declares_what_it_lists()
             && let Some(a) = self.dast.attr_peek(node, "categories")
         {
             let d = self.dast;
@@ -1086,7 +1085,7 @@ impl Outlining<'_> {
         let el = &self.outlined(t).elems[e.index()];
         let d = self.dast;
         let mut kinds = Vec::new();
-        let declared = (el.component_type == crate::components::ComponentType::Tally)
+        let declared = (el.component_type.declares_what_it_lists())
             .then(|| d.attr_peek(el.node, "categories"))
             .flatten();
         let written = match declared {

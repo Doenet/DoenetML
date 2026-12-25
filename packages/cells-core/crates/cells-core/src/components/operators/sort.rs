@@ -124,6 +124,28 @@ impl crate::components::ComponentType {
         use crate::components::ComponentType as T;
         matches!(self, T::Sort | T::Shuffle)
     }
+
+    /// Whether this type lists values of its operands, of their kind: a
+    /// sort or a shuffle its entries, a tally its `categories`.
+    pub(crate) fn lists_its_operands(self) -> bool {
+        self.reads_literals_as_math() || self.declares_what_it_lists()
+    }
+
+    /// Whether what it lists may be declared in place of its operands
+    /// (`<tally categories>`), a text as written.
+    pub(crate) fn declares_what_it_lists(self) -> bool {
+        self == crate::components::ComponentType::Tally
+    }
+
+    /// Whether `prop` of this type, or none, names those values: a sort's
+    /// entries by no prop or the one a bare reference reads.
+    pub(crate) fn names_its_operands(self, prop: Option<RefProp>) -> bool {
+        if self.declares_what_it_lists() {
+            prop.is_some() && prop == RefProp::named(self, "categories")
+        } else {
+            self.lists_its_operands() && prop.is_none_or(|rp| rp.sel_on(self) == self.default_sel())
+        }
+    }
 }
 
 /// How bare text among the children is read.

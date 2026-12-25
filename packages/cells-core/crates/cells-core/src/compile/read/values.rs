@@ -373,7 +373,6 @@ impl<'a> SourceReader<'a> {
 
     /// The sort, shuffle or tally whose values reference `p` names.
     fn ordered_values(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
-        use crate::components::ComponentType as T;
         let plan = &ar.refs[p.index()];
         let mut last = None;
         for step in &plan.steps {
@@ -384,13 +383,7 @@ impl<'a> SourceReader<'a> {
         }
         let (at, e) = (self.template_up(t, plan.hops), last?);
         let ty = self.outlined(at).elems[e.index()].component_type;
-        match ty {
-            // No prop, or the one a bare reference reads.
-            T::Sort | T::Shuffle => plan.prop.is_none_or(|rp| rp.sel_on(ty) == ty.default_sel()),
-            T::Tally => plan.prop.is_some() && plan.prop == RefProp::named(ty, "categories"),
-            _ => false,
-        }
-        .then_some((at, e))
+        ty.names_its_operands(plan.prop).then_some((at, e))
     }
 
     /// The kind of the operands of the sort, shuffle or tally `e` of
@@ -418,7 +411,7 @@ impl<'a> SourceReader<'a> {
             _ => None,
         };
         // A tally's declared categories are texts as written.
-        if el.component_type == crate::components::ComponentType::Tally
+        if el.component_type.declares_what_it_lists()
             && let Some(a) = d.attr_peek(el.node, "categories")
         {
             return self.attr_text(a).map(|_| ValueKind::Text);
