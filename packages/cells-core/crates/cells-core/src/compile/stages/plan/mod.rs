@@ -274,6 +274,7 @@ impl<'a> Planning<'a> {
             self.warn_style_zero();
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
+            self.settle_scored_flags(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -411,6 +412,50 @@ impl<'a> Planning<'a> {
                 return any;
             }
             any = true;
+        }
+    }
+
+    /// A bare copy of what is scored aliases its referent's literal flag:
+    /// whether a container aggregates its scores, whether an answer is hand
+    /// graded. That constant, which the walks of what is scored read:
+    /// `<problem extend="$p"/>` is one part of the score around it, with
+    /// its weight, as `p` is (ANSWERS-1.5). A copy of a copy takes it once
+    /// its referent has, so the pass runs until nothing changes.
+    fn settle_scored_flags(&mut self, planned: &[(TemplateId, ElemId)]) {
+        use crate::components::Scored;
+        loop {
+            let mut changed = false;
+            for &(t, e) in planned {
+                let ty = self.rd.own_row(t, e).component_type;
+                let flag = match ty.scored() {
+                    Some(Scored::Aggregates { when, .. }) => when,
+                    Some(Scored::Item { hand_graded, .. }) => hand_graded,
+                    _ => continue,
+                };
+                let Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
+                    self.tables[t.index()].plans[e.index()].props.get(flag)
+                else {
+                    continue;
+                };
+                if k as usize != flag || self.ar.refs[p.index()].prop.is_some() {
+                    continue;
+                }
+                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if self.rd.own_row(rt, re).component_type != ty {
+                    continue;
+                }
+                if let Some(&Source::Leaf(Leaf::Const(v))) =
+                    self.tables[rt.index()].plans[re.index()].props.get(flag)
+                {
+                    self.tables[t.index()].plans[e.index()].props[flag] = Source::constant(v);
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
         }
     }
 
