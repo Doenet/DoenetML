@@ -989,10 +989,11 @@ expectedFailures:
             - 'after the load: p3 shows'
             - 'after the load: p4 shows'
     cells:
-        ref: "#4575"
-        reason: "an input in a case makes the list a type mix (e0076 at the list)"
+        ref: "#4575, #3312"
+        reason: "an input in a case makes the list a type mix (e0076 at the list); commas separate p5's two items (LISTS-1.1), where the case expects none"
         fails:
             - 'after the load: p3 shows'
+            - 'after the load: p5 shows'
             - 'after the load: no error at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
 ```
@@ -2917,10 +2918,9 @@ expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
 expectedFailures:
     cells:
         ref: "#4755"
-        reason: "an extend of a collect, a select, and a list made from a repeat in a case are refused; a list made from a polygon's vertices counts NaN"
+        reason: "an extend of a collect is refused, so its count is a blank"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
 ```
 
@@ -3643,12 +3643,6 @@ steps:
               - { level: error, marks: <p extend="$sg"/>, quotes: [$sg, <p>, <shuffle>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pl"/>, quotes: [$pl, <text>], code: doenet-e0064 }
               - { level: error, marks: <text extend="$pr"/>, quotes: [$pr, <text>], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3846, #4583, #4176"
-        reason: "a collect of paragraphs is refused, and a shuffle of groups of several is refused"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

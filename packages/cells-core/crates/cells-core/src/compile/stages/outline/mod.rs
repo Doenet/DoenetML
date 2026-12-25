@@ -333,7 +333,11 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
+        self.make_case_lists();
+        let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
+        self.drop_unlike_case_lists();
+        self.copy_collections_in_lists(waiting);
         // Once lists are settled, an `<indexOf>` of a list target is a list
         // too (#3984), before any reference reads its props.
         self.settle_index_of_lists();
@@ -435,19 +439,27 @@ impl<'a> Outlining<'a> {
     }
 
     /// How many each collect of points gathers, where its source says
-    /// ([`Settled::gathered`]), for those that read its points one by one.
+    /// ([`Settled::gathered`]), for those that read its points one by one;
+    /// and the lists a collect of lists gathers.
     fn count_gathered(&mut self) {
         let points = crate::components::Role::ListPoint.ty();
         for t in 0..self.settled.templates.len() {
             let t = TemplateId::from_index(t);
             for e in ElemId::below(self.outlined(t).elems.len()) {
-                if !matches!(
-                    self.outlined(t).elems[e.index()].body,
-                    Body::Collect { component_type } if component_type == points
-                ) {
+                let Body::Collect { component_type } = self.outlined(t).elems[e.index()].body
+                else {
+                    continue;
+                };
+                let rd = Reader::new(self.dast, &self.settled);
+                if component_type.lists_entries() {
+                    if let Some(found) = rd.gathered_members(&mut self.ar, t, e) {
+                        self.settled.gathered_lists.insert((t, e), found);
+                    }
                     continue;
                 }
-                let rd = Reader::new(self.dast, &self.settled);
+                if component_type != points {
+                    continue;
+                }
                 if let Some(n) = rd.gathered_count(&mut self.ar, t, e) {
                     self.settled.gathered.insert((t, e), n);
                 }

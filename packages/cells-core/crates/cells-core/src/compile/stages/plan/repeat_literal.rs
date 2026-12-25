@@ -735,7 +735,16 @@ impl Planning<'_> {
         Ok(match kind {
             EntryKind::Number => self.rd.plan_scalar(&mut self.ar, t, scope, kids)?,
             EntryKind::Math => {
-                let id = self.rd.plan_sym_math(&mut self.ar, t, scope, kids)?;
+                let id = match self.rd.plan_sym_math(&mut self.ar, t, scope, kids) {
+                    // A piece of a `for` split ignoring its brackets, which
+                    // the parser says: a blank (LISTS-1.6, #4691).
+                    Err(Error::BadMath { .. })
+                        if crate::components::values::list::brackets_ignored(d, kids) =>
+                    {
+                        self.text_math("").expect("no text is the blank")
+                    }
+                    id => id?,
+                };
                 Source::sym_expr(id, Post::None)
             }
             EntryKind::Text if no_refs => {
