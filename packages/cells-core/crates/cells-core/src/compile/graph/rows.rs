@@ -171,7 +171,10 @@ impl<'c> Stamp<'c> {
             if !seen.insert(c) {
                 continue;
             }
-            if let Some(pi) = self.component_type(c).prop_index("hide") {
+            // A stand-in has the ports read of it alone.
+            if let Some(pi) = self.component_type(c).prop_index("hide")
+                && self.has_port(c, pi)
+            {
                 let hide = self.slot(c, pi);
                 // A constant one is read from what is written.
                 if !matches!(self.g.defs[hide.index()], Def::Const(_)) {

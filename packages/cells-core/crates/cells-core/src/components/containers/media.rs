@@ -167,8 +167,7 @@ pub(crate) fn layout_following(
             // A size that says whether it is absolute: a text read as a
             // length is (`300px`, `50%`), or a `<componentSize>`
             // (CORE-REQUESTS row 212). In pixels where it is absolute, else
-            // a percent of the full width; one that is no size, the
-            // default's width.
+            // a percent of the full width.
             let absolute = if kind == Some(ValueKind::Text) {
                 let head =
                     wiring.hidden(Source::computed(OpSpec::Sym(SymKind::ParseLength), vec![w]));
@@ -190,9 +189,16 @@ pub(crate) fn layout_following(
                 ));
                 let scale = wiring.hidden(Source::computed_k(OpSpec::Add, per, 1.0));
                 let px = wiring.hidden(Source::computed(OpSpec::Mul, vec![w, scale]));
-                let default = constant(wiring, width_of(presets[0]));
-                w = wiring.hidden(Source::computed(OpSpec::NanTo, vec![px, default]));
+                w = px;
             }
+            // One that is no positive number is no size: the default's.
+            let finite = wiring.hidden(Source::computed_k(OpSpec::FiniteTo, w, 0.0));
+            let held = wiring.hidden(Source::computed_k(OpSpec::Max, finite, 0.0));
+            w = wiring.hidden(Source::computed_k(
+                OpSpec::ZeroTo,
+                held,
+                width_of(presets[0]),
+            ));
             let below: Vec<Port> = (0..SIZES.len() - 1)
                 .map(|i| {
                     let mid = (FRACTIONS[i] + FRACTIONS[i + 1]) / 2.0 * MAX_WIDTH;

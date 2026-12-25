@@ -144,6 +144,14 @@ spec! {
         }
     }
 
+    case "a width a reference gives that is no size is the default" {
+        doenet r#"<mathInput name="i" prefill="x"/><number name="n">0/0</number><number name="z">0</number>
+                  <number name="m">-5</number><number name="ok">300</number>
+                  <graph name="a" width="$i"/><graph name="b" width="$n"/><graph name="c" width="$z"/>
+                  <graph name="d" width="$m"/><graph name="e" width="$ok"/>"#;
+        expect { "a.width" = 425, "b.width" = 425, "c.width" = 425, "d.width" = 425, "e.width" = 255 }
+    }
+
     case "a tick label shows as its ticks unless given" {
         doenet r#"<booleanInput name="b"><label>b</label></booleanInput>
                   <graph name="g" displayXAxisTicks="$b" displayYAxisTickLabels="true" displayYAxisTicks="false" />"#;
