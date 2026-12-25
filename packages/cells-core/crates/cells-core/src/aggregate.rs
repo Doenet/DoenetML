@@ -198,9 +198,12 @@ pub(crate) trait AggregateTree {
     fn children_of(&self, c: Self::C) -> Vec<Self::C>;
     /// The type of `c`.
     fn type_of(&self, c: Self::C) -> ComponentType;
-    /// The tag the element `c` is made for is written with; None where it
-    /// is made for none.
-    fn written_tag(&self, c: Self::C) -> Option<&str>;
+    /// Whether `c`, written `<answer>`, is lost for what the author wrote
+    /// ([`Plans::unscored`](crate::compile::ir::Plans)), and so no scored
+    /// item; None where it is made for no `<answer>`. Any other that could
+    /// not be built is an item of weight 1 that earns nothing, so a document
+    /// it is in never has full credit for want of it.
+    fn written_answer(&self, c: Self::C) -> Option<bool>;
     /// Every component an aggregate may sit on.
     fn all_components(&self) -> Vec<Self::C>;
     /// Whether any component's type is one `pred` takes, without listing
@@ -552,7 +555,15 @@ pub(crate) trait AggregateTree {
             if self.is_iteration_item(k) {
                 continue;
             }
-            if self.is_refused_answer(k) {
+            // One the author's error lost is no item (#4818).
+            let answer = self.written_answer(k);
+            if answer == Some(true) {
+                continue;
+            }
+            if self.type_of(k).plays(Role::Refused) {
+                if answer.is_none() {
+                    continue;
+                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);
@@ -596,13 +607,6 @@ pub(crate) trait AggregateTree {
                 progress,
             });
         }
-    }
-
-    /// Whether `k` is an `<answer>` that could not be built: a scored item
-    /// of weight 1 that earns nothing, so a document it is in never has
-    /// full credit for want of it.
-    fn is_refused_answer(&self, k: Self::C) -> bool {
-        self.type_of(k).plays(Role::Refused) && self.written_tag(k) == Some("answer")
     }
 
     /// A scored item's credit: its `credit` prop, no credit while NaN (a
@@ -786,7 +790,15 @@ pub(crate) trait AggregateTree {
             if self.is_iteration_item(k) {
                 continue;
             }
-            if self.is_refused_answer(k) {
+            // One the author's error lost is no item (#4818).
+            let answer = self.written_answer(k);
+            if answer == Some(true) {
+                continue;
+            }
+            if self.type_of(k).plays(Role::Refused) {
+                if answer.is_none() {
+                    continue;
+                }
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
                 let weight = self.gate_by(gate, one, k);

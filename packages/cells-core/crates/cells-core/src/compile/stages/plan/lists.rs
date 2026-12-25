@@ -158,6 +158,16 @@ impl<'a> Planning<'a> {
         {
             splice = Splice::Entries(n);
         }
+        // The points of a shape by an index into a repeat (`$r[$i].P.vertices`),
+        // as many in each iteration.
+        // A list of them too, among an operator's operands or a sort's: how
+        // many is what an index past the end changes, so no list splices it.
+        let orders = ty.resolve_prop("componentOrder").is_some();
+        if splice == Splice::Value
+            && let Some(n) = self.points_in_each(t, p, ty.reduces() || orders)
+        {
+            splice = Splice::Entries(n);
+        }
         // Among a list's, an operator's or a text's children, and as what a
         // repeat is over, the entries are as many as the one named has: its
         // list has a live length then.
@@ -743,6 +753,16 @@ impl<'a> Planning<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
             return None;
         }
+        self.indexed_elem(t, plan, certain)
+    }
+
+    /// The element the steps of `plan` name ([`Self::indexed_list`]).
+    fn indexed_elem(
+        &self,
+        t: TemplateId,
+        plan: &RefPlan,
+        certain: bool,
+    ) -> Option<(TemplateId, ElemId)> {
         let mut at = self.rd.template_up(t, plan.hops);
         let (mut last, mut indexed) = (None, false);
         for step in &plan.steps {
@@ -870,6 +890,23 @@ impl<'a> Planning<'a> {
             return Some((self.rd.template_up(t, plan.hops), x));
         }
         self.indexed_list(t, p, false)
+    }
+
+    /// How many points reference `p` of template `t` names, a list of them
+    /// by an index into a repeat, the same DoenetML in
+    /// each iteration: a shape's (`$r[$i].P.vertices`), or, where `whole`, a
+    /// `<list>`'s (`$r[$i]`).
+    fn points_in_each(&self, t: TemplateId, p: RefId, whole: bool) -> Option<usize> {
+        if !self.rd.names_points_by_index(&self.ar, t, p) {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let (rt, x) = self.indexed_elem(t, plan, false)?;
+        match &plan.prop {
+            Some(prop) => self.rd.points_in_prop(&self.ar, rt, x, prop).ok()?,
+            None if whole => self.indexed_len((rt, x), &mut Vec::new(), true),
+            None => None,
+        }
     }
 
     /// How many entries value list `at` ([`Self::indexed_list`]) has.
@@ -3204,7 +3241,10 @@ impl<'a> Planning<'a> {
                                 )?;
                                 spelled.push_str(text);
                             }
-                            PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
+                            PieceFrag::Ref(p) => {
+                                let p = self.blank_boolean(t, *p).unwrap_or(*p);
+                                toks.push(Token::Cell(p));
+                            }
                         }
                     }
                     out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &spelled)?));
@@ -3259,6 +3299,16 @@ impl<'a> Planning<'a> {
                         None if self.rd.names_live_points(&self.ar, t, p) => {
                             return Err(crate::compile::read::live_points());
                         }
+                        // One list of them by an index the source doesn't bound,
+                        // not read as its first point: with a live length in
+                        // the next compile.
+                        None if self.rd.names_points_by_index(&self.ar, t, p) => {
+                            return Err(self.need_live_lists(
+                                t,
+                                p,
+                                crate::compile::read::live_points(),
+                            ));
+                        }
                         None => match self.repeat_point_refs(t, p) {
                             Some(points) => out.extend(points.into_iter().map(GivenPoint::Ref)),
                             // A collect's points, where its source counts
@@ -3310,6 +3360,18 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Reference `p` of template `t` where it names a boolean, read as a
+    /// point or as a number in one: a type mix, warned at it, and a
+    /// reference naming nothing (VALUES-1.4, #4541). None for any other.
+    fn blank_boolean(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
+            return None;
+        }
+        let shown = crate::compile::display_of(self.rd.dast, &self.ar.refs[p.index()]);
+        let message = crate::compile::read::boolean_as_number(&shown);
+        Some(self.ar.mix_ref(p, &message))
+    }
+
     /// Piece `piece`, reference `p`, of list `e` of template `t`, where
     /// the list holds points, vectors or intervals and it names an object
     /// or notation with no value (a `<line>`, an `<atom>`, an `<m>`): a
@@ -3324,6 +3386,9 @@ impl<'a> Planning<'a> {
     ) -> Option<RefId> {
         let own = self.rd.own_row(t, e).component_type;
         let what = crate::components::values::list::blanks_valueless(own)?;
+        if let Some(q) = self.blank_boolean(t, p) {
+            return Some(q);
+        }
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;

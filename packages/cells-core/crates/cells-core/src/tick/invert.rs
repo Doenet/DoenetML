@@ -29,7 +29,7 @@ type HashSet<K> = std::collections::HashSet<K, BuildHasherDefault<IndexHasher>>;
 use crate::index::CellIdx;
 use crate::program::Produced;
 use crate::program::{InstrIdx, Program, SymRun};
-use crate::program::{Op, RigidOpts, SymKind, VecOp, shape_pivot};
+use crate::program::{Op, RigidOpts, SymKind, TextRead, VecOp, shape_pivot};
 use crate::sym::Handle;
 use crate::tick::Request;
 use crate::tick::rigid::{Drag, same};
@@ -1028,7 +1028,10 @@ impl RequestEngine<'_> {
             let entry = matches!(
                 self.sym_kind(ins.op),
                 Some(
-                    SymKind::Entry | SymKind::EntryInside | SymKind::CoordEntry | SymKind::ListItem
+                    SymKind::Entry
+                        | SymKind::EntryInside { .. }
+                        | SymKind::CoordEntry
+                        | SymKind::ListItem
                 )
             );
             if entry && let (Some(of), Some(k)) = (inputs.next(), inputs.next()) {
@@ -1068,7 +1071,7 @@ impl RequestEngine<'_> {
                 self.sym_kind(op),
                 Some(
                     SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::CoordEntry
                         | SymKind::ListItem
                         | SymKind::PointInSpace
@@ -2087,13 +2090,19 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath
+                        SymKind::TextAsMath
+                            | SymKind::TextAsMathIn(_)
+                            | SymKind::TextListAsMath
+                            | SymKind::LatexAsMath
                     ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
                     let text = match self.program.syms[s.index()].kind {
-                        SymKind::LatexAsMath => self.sym.engine.latex(Handle::from_value(d)),
+                        SymKind::LatexAsMath
+                        | SymKind::TextAsMathIn(TextRead { latex: true, .. }) => {
+                            self.sym.engine.latex(Handle::from_value(d))
+                        }
                         _ => self.sym.engine.text(Handle::from_value(d)),
                     };
                     match self.sym.texts.as_mut() {
@@ -2463,13 +2472,15 @@ impl RequestEngine<'_> {
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::Entry
-                            | SymKind::EntryInside
+                            | SymKind::EntryInside { .. }
                             | SymKind::CoordEntry
                             | SymKind::ListItem
                     ) =>
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
-                    let inside = self.program.syms[s.index()].kind == SymKind::EntryInside;
+                    let inside = self.program.syms[s.index()].kind;
+                    let coordinate = inside == SymKind::EntryInside { coordinate: true };
+                    let inside = matches!(inside, SymKind::EntryInside { .. });
                     let coords = self.program.syms[s.index()].kind == SymKind::CoordEntry;
                     let inputs = self.program.operands_at(start, 2);
                     // The value as the writes before this one left it: a
@@ -2483,6 +2494,7 @@ impl RequestEngine<'_> {
                             if as_list {
                                 self.sym.engine.with_list_item(h, k, d)
                             } else if (inside && self.sym.engine.is_scalar_value(h))
+                                || (coordinate && self.sym.engine.is_a_matrix(h))
                                 || (coords && !self.sym.engine.is_coordinates(h))
                             {
                                 None

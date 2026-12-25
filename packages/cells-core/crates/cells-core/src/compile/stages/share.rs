@@ -396,7 +396,12 @@ impl Share<'_> {
         let class = self.c.expr_class[expr.index()].get();
         let sym = match self.c.sym_text.get(&expr) {
             None => String::new(),
-            Some(SymText::Leaf(p)) => format!("\u{1}{}", self.refs.class(&self.c.refs, *p)),
+            // A text two maths read by different settings is two maths
+            // (#4049).
+            Some(SymText::Leaf(p)) => {
+                let read = self.c.text_reads.get(p);
+                format!("\u{1}{}{read:?}", self.refs.class(&self.c.refs, *p))
+            }
             Some(SymText::Spelled(s)) => format!("\u{2}{s}"),
             Some(SymText::SpelledAs(s, opts)) => format!("\u{2}{s}\u{3}{opts:?}"),
             Some(SymText::Nodes { nodes, plans, opts }) => {

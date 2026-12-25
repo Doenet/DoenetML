@@ -251,7 +251,8 @@ fn a_choice_in_a_when_is_what_it_shows() {
             "0 0",
             "1 0",
         ),
-        ("$cc = x".to_string(), "0 0", "1 0"),
+        // A reference is a response (ANSWERS-2.1), a conditional's too.
+        ("$cc = x".to_string(), "0 1", "1 1"),
         (text.to_string(), "1 1", "1 1"),
     ] {
         let named = r#"<conditionalContent name="cc"><case condition="$b"><text>x</text></case><else><text>y</text></else></conditionalContent>"#;

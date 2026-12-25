@@ -39,9 +39,30 @@ impl Planning<'_> {
         let attr = (node != NodeId::NONE)
             .then(|| d.attr(node, "anchor"))
             .flatten();
+        // One the DoenetML shows is no point of the plane (`x`, `(1,2,3)`)
+        // is an error at it, and as if not written (DIAGNOSTICS-2.8, #3488).
+        let attr = match attr {
+            Some(a) if self.anchor_named || self.rd.under_graph(t, e) => {
+                match (
+                    self.rd.plan_point_attr(&mut self.ar, t, scope, a),
+                    self.rd.attr_text(a),
+                ) {
+                    (Err(Error::BadMath { .. }), Some(text)) => {
+                        let error = Error::BadNumber {
+                            attr: d.attr_name(a).to_string(),
+                            text: text.trim().to_string(),
+                        };
+                        self.ar.error_at(node, &error);
+                        None
+                    }
+                    (given, _) => Some(given?),
+                }
+            }
+            _ => None,
+        };
         let coords: [Source; 2] = match attr {
             _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
-            Some(a) => match self.rd.plan_point_attr(&mut self.ar, t, scope, a)? {
+            Some(given) => match given {
                 // A math (an input's, `anchor="$ai"`): its `x` and `y`,
                 // its tuple's first and second entries, the blank where it
                 // holds no tuple (#3488).

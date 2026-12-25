@@ -29,6 +29,7 @@ use crate::components::HOLD_PROPS;
 // What a planner is given and how a type names its planner: the planner-facing
 // part of planning, which `api` re-exports to the components.
 pub(crate) use crate::compile::read::Numbers;
+pub(crate) use condition::constant_condition;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
@@ -318,6 +319,7 @@ impl<'a> Planning<'a> {
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
             self.settle_scored_flags(&to_plan);
+            self.settle_extended_answers(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
