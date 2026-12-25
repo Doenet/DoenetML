@@ -533,6 +533,9 @@ fn blanks_written_to_are_infos(dast: &Dast, list: &mut [Diagnostic], written: &H
             crate::compile::ir::expr::NUMBER_OF_BLANK => {
                 dast.children(node).iter().any(|k| written.contains(k))
             }
+            crate::diagnostics::CREDIT_NOT_A_NUMBER => dast
+                .attr_peek(node, "credit")
+                .is_some_and(|a| written.iter().any(|&w| dast.names_alone(a, w))),
             _ => false,
         };
         if at_written && d.kind == crate::diagnostics::Kind::Warning {

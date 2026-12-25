@@ -99,6 +99,16 @@ impl Dast {
         }
     }
 
+    /// Whether attribute `a` is one reference that ends in the name of `el`.
+    pub(crate) fn names_alone(&self, a: super::AttrId, el: NodeId) -> bool {
+        let &[m] = self.attr_children(a) else {
+            return false;
+        };
+        self.kind(m) == NodeKind::Macro
+            && (self.macro_path(m).last())
+                .is_some_and(|&s| self.written_name(el) == Some(self.strings.get(s).trim()))
+    }
+
     /// The elements macro `m`, of one name, may name; None for a longer path.
     #[inline(never)]
     fn those_named(&self, m: NodeId, named: &[(&str, NodeId)]) -> Option<Vec<NodeId>> {

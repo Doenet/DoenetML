@@ -4846,11 +4846,6 @@ expectedFailures:
             - 'no warning at "$z'
             - 'no warning at "credit=\"$z\"'
             - 'unexpected warning doenet-w0203 at "<boolean name=\"bm\">not $z</boolean>'
-    cells:
-        ref: "#3701"
-        reason: "a blank credit gives no warning (#3734)"
-        fails:
-            - 'no warning at "credit=\"$z\"'
 ```
 
 ## C. Responses and submission
@@ -5591,20 +5586,6 @@ steps:
     - { do: typeMath, name: cc.mi2, value: y, expect: {} }
     - { do: submit, name: a, expect: { shows: "[true] [x] [y] [answer] x y | x y 1" } }
     - { do: setBoolean, name: bi, value: false, expect: { shows: "[false] [u] [v] [answer] u v | x y 1" } }
-expectedFailures:
-    cells:
-        ref: "#3681"
-        reason: "a field through the conditionalContent names nothing"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.currentResponses.cc.mi2'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi1'
-            - 'unexpected error doenet-e0101 at "$a.submittedResponses.cc.mi2'
-            - "after step 1 (submit): shows"
-            - "after step 2 (setBoolean): shows"
-            - "after step 5 (submit): shows"
-            - "after step 6 (setBoolean): shows"
 ```
 
 ```yaml case

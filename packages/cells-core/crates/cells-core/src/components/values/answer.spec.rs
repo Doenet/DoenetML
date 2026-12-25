@@ -941,6 +941,34 @@ spec! {
         diagnostics["doenet-w0203", "doenet-w0203"]
     }
 
+    // The field is the reference as written, through the conditional (#3681).
+    case "a response of an input in a case is read through the conditional" {
+        doenet r#"<booleanInput name="b"/>
+                  <conditionalContent name="cc">
+                    <case condition="$b"><mathInput name="m" forAnswer="$a"/></case>
+                    <else><mathInput name="m" forAnswer="$a" prefill="u"/></else>
+                  </conditionalContent>
+                  <answer name="a"><award><when>$cc.m = x</when></award></answer>
+                  <text name="t">$a.currentResponses.cc.m, $a.submittedResponses.cc.m</text>"#;
+        diagnostics []
+        act("a", "submitAnswer")
+        request { "b.value" = 1 }
+        request { "cc.m.expr" = "x" }
+        expect { "t.value" = "x, u" }
+        act("a", "submitAnswer")
+        expect { "t.value" = "x, x", "a.creditAchieved" = 1 }
+    }
+
+    // A math whose text holds a blank is never a number (#3701).
+    case "a credit that names a written blank is a warning at it" {
+        doenet r#"<setup><math name="z">()</math></setup>
+                  <answer name="a"><award credit="$z"><when>true</when></award></answer>
+                  <answer><choiceInput><choice credit="$z">a</choice><choice>b</choice></choiceInput></answer>"#;
+        diagnostics["doenet-w0271", "doenet-w0271"]
+        act("a", "submitAnswer")
+        expect { "a.creditAchieved" = 0 }
+    }
+
     // How math is read is decided at load (TYPES-2.5, #2990, #3749).
     case "a reading setting by a reference is an error, and the answer is made without it" {
         doenet r#"<booleanInput name="f"/>
