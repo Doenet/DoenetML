@@ -39,6 +39,7 @@ pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 pub(crate) use lists::ListEntry;
 use lists::Splice;
+pub(in crate::compile) use lists::is_value_list;
 pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
@@ -1216,7 +1217,10 @@ impl<'a> Planning<'a> {
             ElemShape::Synthetic => self.plan_synthetic(t, e),
             ElemShape::ExtendProp(p) => {
                 self.plan_extend_prop(t, e, p)?;
-                self.tables[t.index()].plans[e.index()].settings_from = Some(p);
+                self.tables[t.index()].plans[e.index()].settings = Some(Box::new(SettingsOf {
+                    from: p,
+                    entry: None,
+                }));
                 // A structure planned from a prop (a text's pieces, #2988)
                 // has the item its type declares.
                 if matches!(self.rd.own_row(t, e).body, Body::Repeat { .. }) {

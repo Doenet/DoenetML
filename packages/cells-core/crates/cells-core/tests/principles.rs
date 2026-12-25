@@ -1981,3 +1981,31 @@ fn an_error_quotes_what_the_author_wrote() {
         }
     }
 }
+
+/// A reference read where one value is that names a component with none is
+/// a warning at it, and what reads it is made with the blank (VALUES-1.4,
+/// REFERENCES-1.3, #3163); a list, an operator over several, an action,
+/// and a conditional with a value in one of its cases refuse it.
+#[test]
+fn a_component_with_no_value_read_as_one_is_a_blank_with_a_warning() {
+    const MIX: &str = "doenet-w0203";
+    const SETUP: &str = r#"<setup><circle name="c"/><p name="q">a</p>
+        <list name="l"><group><math>1</math><math>x</math></group></list>
+        <group name="g"><math>1</math><math>x</math></group>
+        <conditionalContent name="cc"><case condition="$b"><circle/></case><else><math>2</math></else></conditionalContent></setup>
+        <boolean name="b">true</boolean>"#;
+    for (src, codes) in [
+        ("<math>($l)</math>", vec![MIX]),
+        ("<math>2$c + 1</math>", vec![MIX]),
+        ("<number>$l + 1</number>", vec![MIX]),
+        ("<math>$c + $q</math>", vec![MIX, MIX]),
+        (r#"<point xs="$l"/>"#, vec![MIX]),
+        (r#"<point x="$g" y="2"/>"#, vec![MIX]),
+        ("<sum>$l</sum>", vec!["cells-no-default-prop"]),
+        ("<number>$cc</number>", vec!["cells-no-default-prop"]),
+    ] {
+        let doc = load(&format!("{SETUP}{src}")).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}

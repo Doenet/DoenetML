@@ -244,6 +244,16 @@ pub(super) fn entry_ports(
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
             }
+            // A text is the expression it writes (REFERENCES-2.2).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
+                let text = wiring.hidden(Source::reference(*q));
+                Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+            }
+            // A boolean is no number (VALUES-1.4).
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Boolean) => {
+                let message = ctx.boolean_as_number(*q);
+                ctx.type_mix(Some(*q), &message)
+            }
             ListEntry::Ref(q) => Source::reference(*q),
             other => {
                 let id = ctx
@@ -394,9 +404,13 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     {
         return None;
     }
-    // An object or notation with no value (a `<line>`, an `<m>`) among
-    // booleans is false, with a warning, as in a `<boolean>` (#3163).
-    if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
+    // One that shows as a math or a text (a `<line>`, an `<m>`) among
+    // booleans is false, with a warning, as in a `<boolean>`; one that
+    // shows as neither (a `<circle>`) is refused (#3163).
+    if *t == "boolean"
+        && crate::components::values::boolean::valueless(item.tag())
+        && item.typing().is_some_and(|ty| ty.stands_in.is_some())
+    {
         return None;
     }
     // An object or notation with no value (an `<atom>`, an `<m>`, a

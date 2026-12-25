@@ -4334,6 +4334,20 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.names_three(&mut self.p.ar, self.t, p, 0)
     }
 
+    /// The third coordinate and the count of coordinates of the point `p`
+    /// names, where that count is a value's: an entry of a list over a
+    /// value (#2989). None for any other.
+    pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[RefId; 2]>> {
+        let (rd, ar) = (&self.p.rd, &mut self.p.ar);
+        if !rd.names_live_entry(ar, self.t, p) {
+            return Ok(None);
+        }
+        Ok(Some([
+            rd.plan_with_prop(ar, self.t, p, "z")?,
+            rd.plan_with_prop(ar, self.t, p, "numDimensions")?,
+        ]))
+    }
+
     /// The count of coordinates of the element of type `ty` that reference
     /// `p` names as a whole, fixed at the load (#2989): its planned
     /// `numDimensions` when that is a constant, else, before it is planned,
