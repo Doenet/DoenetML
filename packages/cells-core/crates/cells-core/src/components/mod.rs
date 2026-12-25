@@ -905,12 +905,32 @@ impl ComponentType {
     }
 
     /// The prop an author's `name` reads, in any spelling the type takes;
-    /// none for a name that is the core's alone ([`ListProp::unnamed`]).
+    /// none for a name that is the core's alone ([`ListProp::unnamed`]), nor
+    /// for a list's own entries.
     pub fn named_prop(self, name: &str) -> Option<PropSel> {
         if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
             return None;
         }
-        self.resolve_prop(self.canonical_prop(name))
+        let name = self.canonical_prop(name);
+        self.resolve_prop(name)
+            .filter(|&sel| !self.is_its_own_entries(name, sel))
+    }
+
+    /// Whether `sel`, read by `name`, is the entries of a list, or one of
+    /// them: the list itself, which `$l` and `$l[2]` read, no property it
+    /// has (LISTS-2.3). A line's `points` are a property of the line, and a
+    /// chart's `values` one of the chart ([`ListProp::named`]).
+    fn is_its_own_entries(self, name: &str, sel: PropSel) -> bool {
+        matches!(
+            sel,
+            PropSel::At(PropAt::List | PropAt::Item(_) | PropAt::Coord(..))
+        ) && self.list().is_some_and(|l| {
+            !l.named.contains(&name)
+                && self
+                    .def()
+                    .default_prop
+                    .is_some_and(|own| l.names.contains(&own))
+        })
     }
 
     /// A prop name with the current core's spellings mapped to ours.

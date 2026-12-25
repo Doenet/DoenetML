@@ -111,7 +111,7 @@ fn an_index_into_a_capped_list_is_a_choose() {
              <intersection name="int">$l $c</intersection>
            </graph>
            <mathInput name="k" prefill="2"/>
-           <number name="y" extend="$int.points[$k].y"/>"#,
+           <number name="y" extend="$int[$k].y"/>"#,
     )
     .unwrap();
     assert_eq!(v(&doc, "y", "value"), 4.0);

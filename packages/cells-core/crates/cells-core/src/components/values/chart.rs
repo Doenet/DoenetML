@@ -82,6 +82,8 @@ component! {
         // `2`, ...).
         sequences: [categories],
         sequence_live: [categories: numPositions],
+        // A prop of a chart, as the current core's.
+        named: [values],
     }
     // Read by its drawing alone, which the view sends them to (#2925).
     presentation { closed, layout, showBorder, displayMode, horizontalAlign, legend, legendPosition, displayValues, markers }
