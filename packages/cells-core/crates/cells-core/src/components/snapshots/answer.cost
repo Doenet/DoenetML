@@ -28,7 +28,7 @@ an award copied in the same answer compares under attributes of its own: cells 5
 several awards credited add up: cells 64 · essential 12 · constant 23 · instrs 28 · components 10
 six awards of a sixth come to full credit: cells 78 · essential 12 · constant 22 · instrs 43 · components 16
 referencesAreResponses names the inputs a when reads: cells 59 · essential 20 · constant 17 · instrs 21 · components 8
-entries match partly, in order or in any order: cells 162 · essential 42 · constant 43 · instrs 75 · components 34
+entries match partly, in order or in any order: cells 158 · essential 42 · constant 39 · instrs 75 · components 34
 a set matches partly: cells 43 · essential 12 · constant 17 · instrs 13 · components 6
 a set answer compares as a set (ANSWERS-1.6): cells 130 · essential 48 · constant 29 · instrs 51 · components 21
 a label is the answer's, shown on the input it makes: cells 74 · essential 24 · constant 22 · instrs 26 · components 8

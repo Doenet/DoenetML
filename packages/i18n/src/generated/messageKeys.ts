@@ -921,6 +921,7 @@ export type MessageKey =
     | "attribute-unsupported"
     | "slider-range-empty"
     | "clamp-number-range-empty"
+    | "wrap-number-range-empty"
     | "random-numbers-range-empty"
     | "choice-parameter-may-change"
     | "graph-bounds-cross"
@@ -1950,6 +1951,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "attribute-unsupported",
     "slider-range-empty",
     "clamp-number-range-empty",
+    "wrap-number-range-empty",
     "random-numbers-range-empty",
     "choice-parameter-may-change",
     "graph-bounds-cross",

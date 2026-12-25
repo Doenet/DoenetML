@@ -1429,9 +1429,8 @@ expect: { showsOf: [{ name: "r[1].p", shows: "1|4|1.18" }, { name: "r[2].p", sho
 expectedFailures:
     cells:
         ref: "#4470"
-        reason: "an index into a list of points picks by the iteration, so each reads another point"
+        reason: "a function or a line of best fit leaves out a point the list doesn't have, where it is a blank"
         fails:
-            - "after the load: r[1].p shows"
             - "after the load: r[2].p shows"
 ```
 

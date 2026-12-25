@@ -1429,11 +1429,11 @@ impl<'a> Planning<'a> {
         for _ in 0..UNORDERED_DEPTH {
             let row = self.rd.referent_row(t, e);
             let node = row.node;
-            if row.component_type.def().flags.compares_unordered {
-                return Some(true);
-            }
             if node == NodeId::NONE {
                 return Some(false);
+            }
+            if row.component_type.def().flags.compares_unordered {
+                return Some(true);
             }
             if let Some(a) = d.attr(node, "unordered") {
                 return self

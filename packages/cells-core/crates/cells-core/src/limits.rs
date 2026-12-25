@@ -160,7 +160,7 @@ pub(crate) const MAX_WRITTEN_NODES: usize = 2048;
 /// two bytes; the bound keeps an element's slots few. An element planned
 /// with more is refused with `cells-too-large`, naming what to split, at
 /// whichever stage planned it (`refuse_past_max_ports`).
-pub(crate) const MAX_PORTS: usize = 2048;
+pub(crate) const MAX_PORTS: usize = 4096;
 
 /// The most distinct references in one math template (its leaves).
 pub(crate) const MAX_REFERENCES: usize = u8::MAX as usize;
@@ -186,4 +186,11 @@ const _: () = {
 #[track_caller]
 pub(crate) fn byte(n: usize) -> u8 {
     u8::try_from(n).unwrap_or_else(|_| panic!("a count of {n} where the core holds at most 255"))
+}
+
+/// `n` as the two bytes the core stores the count of a list's entries in.
+/// Panics if `n` exceeds them, which is a core bug.
+#[track_caller]
+pub(crate) fn two_bytes(n: usize) -> u16 {
+    u16::try_from(n).unwrap_or_else(|_| panic!("a count of {n} where the core holds at most 65535"))
 }

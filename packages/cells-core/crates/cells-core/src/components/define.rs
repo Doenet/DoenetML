@@ -990,7 +990,7 @@ impl ComponentDef {
         self.flags.no_num_values = true;
         self
     }
-    /// It compares in any order ([`super::Flags::compares_unordered`]).
+    /// Its value compares in any order ([`super::Flags::compares_unordered`]).
     pub(super) const fn compares_unordered(mut self) -> Self {
         self.flags.compares_unordered = true;
         self

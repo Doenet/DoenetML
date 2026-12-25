@@ -1153,6 +1153,17 @@ impl<'a> Planning<'a> {
             .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
     }
 
+    /// Whether reference `p` of template `t` names bare a conditional each
+    /// case of which has a condition written `false`.
+    pub(super) fn never_shows(&self, t: TemplateId, p: RefId) -> bool {
+        self.choice_shown(t, p).is_some_and(|cid| {
+            self.rd.choice(cid).conditions.iter().all(|c| {
+                c.and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            })
+        })
+    }
+
     /// Whether reference `p` of template `t` names bare a conditional one of
     /// whose cases holds a list of a live length.
     fn shows_live_list(&self, t: TemplateId, p: RefId) -> bool {

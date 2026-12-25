@@ -1459,6 +1459,10 @@ impl SourceReader<'_> {
             ar.sym_text.insert(id, SymText::Spelled(spelled(part)));
             entries.push(id);
         }
+        if !expr::names_anything(mt.tokens()) {
+            let whole = self.parse_math_text(ar, t, scope, mt)?;
+            return Ok(ParsedMath::Held(whole, entries));
+        }
         Ok(ParsedMath::Entries(entries))
     }
 

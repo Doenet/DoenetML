@@ -1588,8 +1588,8 @@ pub struct Flags {
     /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
     /// whose brackets splice that list (#4315).
     pub value_is_list: bool,
-    /// It compares in any order, as a list written `unordered` does,
-    /// whatever is written (a `<convertSetToList>`, convertSetToList.unordered).
+    /// Its value compares in any order, as a list written `unordered` does,
+    /// with nothing written (`<convertSetToList>`).
     pub compares_unordered: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
@@ -1983,10 +1983,11 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 10] = [
+const LITS: [f64; 11] = [
     0.0,
     1.0,
     2.0,
+    9.0,
     10.0,
     10000.0,
     1e-10,
