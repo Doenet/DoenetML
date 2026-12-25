@@ -2841,10 +2841,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3881, #3893, #4584, #4742, #4745"
-        reason: "an extend of a conditional or a select, a copy of a section holding a select, and a repeat made through an index, an iteration or a name in a group in one are refused; a repeat named in the branches is refused (cells-unsupported) where read whole or by index"
+        reason: "an extend of a repeat in an iteration that a value's index names, and of one in a copy of a section that holds a select, are refused (cells-banned)"
         fails:
             - 'after the load: q shows'
-            - 'after the load: q2 shows'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
@@ -2853,13 +2852,9 @@ expectedFailures:
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 1 (typeMath): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
             - 'after step 2 (setBoolean): q shows'
-            - 'after step 2 (setBoolean): q2 shows'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
 ```
 
 ```yaml case
