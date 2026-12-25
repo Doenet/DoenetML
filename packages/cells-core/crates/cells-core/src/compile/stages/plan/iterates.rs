@@ -152,7 +152,7 @@ impl<'a> Planning<'a> {
         let vars = self.function_variables(fnode);
         let nodes: Vec<NodeId> = d.children(fnode).to_vec();
         let (toks, src) = self.rd.math_tokens(&mut self.ar, sub, ROOT_SCOPE, &nodes)?;
-        let n = match expr::tuple_entries(&toks) {
+        let n = match expr::vector_entries(&toks) {
             Some(entries) if entries.len() > 1 => entries.len(),
             _ => 1,
         };
@@ -415,11 +415,18 @@ impl<'a> Planning<'a> {
         }
         // Its formula, a free symbol of which the iterates hold too.
         let node = self.rd.referent_row(ft, fe).node;
-        let vars = self.function_variables(node);
+        let vars = match self.referenced_variables(node) {
+            // Which symbol each is, only a value says: an evaluation binds it.
+            Some(vars) => {
+                plain = false;
+                vars
+            }
+            None => self.function_variables(node),
+        };
         let nodes: Vec<NodeId> = d.children(node).to_vec();
         let (toks, src) = self.rd.math_tokens(&mut self.ar, ft, fe, &nodes)?;
         plain &= !self.reads_a_math(ft, &toks);
-        let parts = match expr::tuple_entries(&toks) {
+        let parts = match expr::vector_entries(&toks) {
             Some(entries) if entries.len() > 1 => entries,
             _ => vec![toks],
         };
@@ -797,7 +804,7 @@ impl<'a> Planning<'a> {
         }
         let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
         let (toks, _) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
-        Ok(Some(match expr::tuple_entries(&toks) {
+        Ok(Some(match expr::vector_entries(&toks) {
             Some(entries) if entries.len() > 1 => entries.len(),
             _ => 1,
         }))
@@ -820,7 +827,7 @@ impl<'a> Planning<'a> {
                 *tok = Token::Cell(cells[j]);
             }
         }
-        let parts = match expr::tuple_entries(&toks) {
+        let parts = match expr::vector_entries(&toks) {
             Some(entries) if entries.len() > 1 => entries,
             _ => vec![toks.clone()],
         };
@@ -867,7 +874,7 @@ impl<'a> Planning<'a> {
         }
         let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
         let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
-        let parts = match expr::tuple_entries(&toks) {
+        let parts = match expr::vector_entries(&toks) {
             Some(entries) if n > 1 => entries,
             _ => vec![toks.clone()],
         };
@@ -898,6 +905,27 @@ impl<'a> Planning<'a> {
                 .attr(fnode, "variables")
                 .and_then(|a| self.rd.attr_text(a)),
         )
+    }
+
+    /// The variables of `<function>` node `fnode` when references give some
+    /// of them (`variables="$x $y"`, #4404): each reference one, by a name
+    /// no formula writes. None when all are written.
+    fn referenced_variables(&self, fnode: NodeId) -> Option<Vec<String>> {
+        let d = self.rd.dast;
+        let pieces = d.attr_children(d.attr_peek(fnode, "variables")?);
+        if !pieces.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return None;
+        }
+        let mut vars = Vec::new();
+        for &c in pieces {
+            if d.kind(c) == NodeKind::Text {
+                let names = d.str(c).split(|c: char| c.is_whitespace() || c == ',');
+                vars.extend(names.filter(|v| !v.is_empty()).map(str::to_string));
+            } else {
+                vars.push(format!("$ {}", vars.len()));
+            }
+        }
+        Some(vars)
     }
 
     /// `<repeat for="$fi.iterates">`: `count` aliases the number of
