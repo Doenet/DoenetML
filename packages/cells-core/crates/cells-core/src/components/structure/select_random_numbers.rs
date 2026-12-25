@@ -633,11 +633,23 @@ fn list_excludes(
                     crate::components::operators::sort::MAX_READ_ITEMS,
                 );
                 for k in 1..=cap {
-                    let k = wiring.hidden(Source::constant(k as f64));
-                    let item = wiring.hidden(Source::computed(
+                    let at = wiring.hidden(Source::constant(k as f64));
+                    let mut item = wiring.hidden(Source::computed(
                         OpSpec::Sym(crate::program::SymKind::ListItem),
-                        vec![held, k],
+                        vec![held, at],
                     ));
+                    // The first reads the count too, missing where there is
+                    // none: a count nothing reads is no cell, and one past
+                    // what is read would go unseen.
+                    if k == 1 {
+                        let any = wiring.hidden(Source::computed(OpSpec::Le, vec![at, count]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                        let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                        item = wiring.hidden(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, missing, item],
+                        ));
+                    }
                     out.push(Source::value_of(item, item));
                 }
             }

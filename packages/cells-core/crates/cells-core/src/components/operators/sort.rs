@@ -469,6 +469,18 @@ pub(crate) fn wire_order(
             }
         }
     }
+    // The list a select of one picks, written whole, has a count only the
+    // run knows, and is not one item (#4531).
+    for piece in &how.children {
+        if let ListPiece::Element(p) | ListPiece::Reference(p) = piece
+            && ctx.one_pick_whole(*p).is_some()
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> of a select whose pick is a list written whole",
+                ty.tag()
+            )));
+        }
+    }
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let (entries, counts, trailing) = live_operands(ctx, entries);
     let n = entries.len();

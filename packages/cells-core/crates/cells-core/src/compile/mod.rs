@@ -300,6 +300,11 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
+        d.args = crate::diagnostics::texts([
+            ("value", "0".to_string()),
+            ("attribute", "styleNumber".to_string()),
+            ("default", "1".to_string()),
+        ]);
         if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
             list.push(d);
         }

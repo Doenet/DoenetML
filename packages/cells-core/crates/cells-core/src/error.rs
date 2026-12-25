@@ -94,6 +94,9 @@ pub enum Error {
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// For a `<list>`'s `type`: whether the referent is a `<list>`
+        /// written as one, no extend itself, where `type` can be written.
+        source_is_list: Option<bool>,
     },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
