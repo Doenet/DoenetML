@@ -290,7 +290,9 @@ impl<'a> Planning<'a> {
         let mut refs = Vec::new();
         for &n in nodes {
             match d.kind(n) {
-                NodeKind::Text => spelled.push_str(d.str(n)),
+                // A placeholder's mark in the text itself is no character of
+                // an answer.
+                NodeKind::Text => spelled.push_str(&d.str(n).replace('\u{0}', " ")),
                 // A reference, or an element in a value position (ADR 0113).
                 NodeKind::Macro | NodeKind::Element => {
                     spelled.push_str(&format!("\u{0}{}\u{0}", refs.len()));

@@ -88,14 +88,14 @@ impl Linking<'_, '_> {
                 return Some(Misfit::Refused(Error::ValueDoesNotFit {
                     referent: self.ar.ref_display(self.rd.dast, *p),
                     have: match self.rd.ref_type(self.ar, t, *p) {
-                        Typed::Is(have @ PropType::ListOf(_)) => have.described(),
+                        Typed::Is(have @ PropType::ListOf(_)) => have.described().into(),
                         _ => "a list".into(),
                     },
                     list: true,
                     wants_text: true,
                     prop: def.name,
                     tag: ty.tag(),
-                    want: want.described(),
+                    want: want.described().into(),
                 }));
             }
             // The missing value is a value of every type (ADR 0046), and a
@@ -115,12 +115,12 @@ impl Linking<'_, '_> {
             }
             return Some(Misfit::Refused(Error::ValueDoesNotFit {
                 referent: self.ar.ref_display(self.rd.dast, *p),
-                have: have.described(),
+                have: have.described().into(),
                 list: false,
                 wants_text: want_text,
                 prop: def.name,
                 tag: ty.tag(),
-                want: want.described(),
+                want: want.described().into(),
             }));
         }
         None

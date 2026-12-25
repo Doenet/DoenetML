@@ -153,6 +153,10 @@ export const INPUT_ENTRIES: Record<
         textProp?: string;
         /** A box, whose value is its expression (`boxValue`). */
         box?: true;
+        /** A box whose value each keystroke writes: its entry is compared
+         * with the value last entered, not the one before the action, and
+         * recorded as the type the current core gives it. */
+        entered?: { as: string };
     }
 > = {
     "mathInput.updateValue": { verb: "answered", prop: "value" },
@@ -172,6 +176,13 @@ export const INPUT_ENTRIES: Record<
         box: true,
     },
     "booleanInput.updateBoolean": { verb: "selected", prop: "value" },
+    "slider.changeValue": { verb: "selected", prop: "value" },
+    // A pretzel problem's box, a text input there.
+    "_pretzelResponse.updateValue": {
+        verb: "answered",
+        prop: "value",
+        entered: { as: "textInput" },
+    },
     "choiceInput.updateSelectedIndices": {
         verb: "selected",
         prop: "selectedIndices",
@@ -205,6 +216,48 @@ export function boxValue(bridge: CellsBridge, componentIdx: number): unknown {
     });
 }
 
+/** The value an entry (`INPUT_ENTRIES`) leaves in a math input or a box,
+ * as the current core records it: the math's tree (`expr_ast`, the blank
+ * `＿` for none), or a pretzel box's text. Undefined for any other entry,
+ * whose property is read as a renderer reads it. */
+export function entryValue(
+    bridge: CellsBridge,
+    action: { component: string; actionName: string; componentIdx: number },
+): unknown {
+    const entry = inputEntry(bridge, action);
+    const c = bridge._componentById.get(action.componentIdx);
+    if (!entry || c === undefined || c === null) return undefined;
+    // A math input's expression is its `expr` cell (ADR 0043), a box's
+    // the prop it names.
+    const cell =
+        bridge.table.cell(c, "expr") ?? bridge.table.cell(c, entry.prop);
+    if (
+        entry.verb === "answered" &&
+        cell !== undefined &&
+        bridge.core.cell_holds(cell) === "math"
+    ) {
+        const ast = bridge.core.expr_ast(cell);
+        return ast === "" ? "＿" : JSON.parse(ast);
+    }
+    // A box whose keystrokes write its text, which no public property
+    // gives.
+    const own = bridge.table.cell(c, entry.prop);
+    if (entry.entered && own !== undefined) {
+        const v = bridge.table.value(own);
+        return Number.isNaN(v) ? "" : bridge.table.string(v);
+    }
+    return undefined;
+}
+
+/** The value last entered in each box whose value each keystroke writes
+ * (`entered`), by its element, for each bridge. */
+const ENTERED = new WeakMap<CellsBridge, Map<number, unknown>>();
+function lastEntered(bridge: CellsBridge): Map<number, unknown> {
+    let last = ENTERED.get(bridge);
+    if (!last) ENTERED.set(bridge, (last = new Map()));
+    return last;
+}
+
 /** The entry an action is (`INPUT_ENTRIES`), if any. */
 export function inputEntry(
     bridge: CellsBridge,
@@ -229,20 +282,47 @@ export function inputEvent(
     after: { value: unknown; text?: unknown },
 ): EventBody | null {
     const entry = inputEntry(bridge, action);
-    if (!entry || JSON.stringify(after.value) === JSON.stringify(before)) {
+    if (!entry) return null;
+    if (entry.entered) {
+        const last = lastEntered(bridge);
+        before = last.get(action.componentIdx) ?? "";
+        last.set(action.componentIdx, after.value);
+    }
+    if (JSON.stringify(after.value) === JSON.stringify(before)) {
         return null;
     }
+    const c = bridge._componentById.get(action.componentIdx);
+    // A math's text, as its expression reads (`expr_text`).
+    const exprCell =
+        entry.verb === "answered" && c != null
+            ? (bridge.table.cell(c, "expr") ?? bridge.table.cell(c, entry.prop))
+            : undefined;
+    const mathText =
+        exprCell !== undefined && bridge.core.cell_holds(exprCell) === "math"
+            ? bridge.core.expr_text(exprCell)
+            : undefined;
+    // A choice's text, as the submitted event has it (a math's as it
+    // shows), by its place.
     const text =
-        after.text !== undefined
-            ? after.text
-            : Array.isArray(after.value)
-              ? after.value.map(String)
-              : String(after.value);
+        mathText !== undefined
+            ? mathText
+            : entry.textProp && Array.isArray(after.value) && c != null
+              ? after.value.map(
+                    (place) =>
+                        bridge.core.choice_recorded_text(c, Number(place)) ??
+                        "",
+                )
+              : after.text !== undefined
+                ? after.text
+                : Array.isArray(after.value)
+                  ? after.value.map(String)
+                  : String(after.value);
     const event: EventBody = {
         verb: entry.verb,
         object: {
             componentIdx: action.componentIdx,
-            componentType: actionComponentType(bridge, action),
+            componentType:
+                entry.entered?.as ?? actionComponentType(bridge, action),
         },
         result: { response: after.value, responseText: text },
     };

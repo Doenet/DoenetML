@@ -94,6 +94,11 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
+            // Every item by its name (`$rp.vertices`) is a list of them
+            // (`make_drawn_refs`), no copy of what makes them.
+            if self.rd().names_all_items(&self.ar, t, p).is_some() {
+                return None;
+            }
             // An index only on the way to a select's one option, whose
             // element is the same in every pick (`$o[2].r`, #3901).
             let (rt, re) = if has_index {
