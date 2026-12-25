@@ -1599,7 +1599,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::Lorem
         | SymKind::EmptyText
         | SymKind::Chem { .. }
-        | SymKind::SubstituteText { .. }
+        | SymKind::SubstituteText
         | SymKind::SplitCount { .. }
         | SymKind::SplitPiece
         | SymKind::GroupedText
@@ -2575,7 +2575,12 @@ fn run_text(
             out[0] = crate::sym::chemistry::run(f, engine, texts, &vals);
         }
         // math-operators group
-        SymKind::SubstituteText { opts } => {
+        SymKind::SubstituteText => {
+            let opts = text_ops::ReplaceOpts {
+                match_case: v(3) == 1.0,
+                whole_word: v(4) == 1.0,
+                preserve_case: v(5) == 1.0,
+            };
             let missing = |k: usize| is_missing(v(k)) || v(k).is_nan();
             out[0] = if missing(0) || missing(1) || missing(2) {
                 v(0)
