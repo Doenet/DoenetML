@@ -251,14 +251,11 @@ impl<'c> Stamp<'c> {
         n
     }
 
-    /// An operator node lowered from the author's math: a binary one is
-    /// listed for orientation.
+    /// An operator node lowered from the author's math, listed for
+    /// orientation.
     fn math_op(&mut self, spec: OpSpec, inputs: Vec<GraphNode>, t: TemplateId) -> GraphNode {
-        let binary = inputs.len() == 2;
         let n = self.op(t, spec, inputs);
-        if binary {
-            self.g.author_ops.push(n);
-        }
+        self.g.author_ops.push(n);
         n
     }
 

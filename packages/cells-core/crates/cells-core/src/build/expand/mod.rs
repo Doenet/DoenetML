@@ -313,7 +313,7 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
     /// Whether the element whose ports are being made shares its math.
@@ -426,7 +426,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) slot_scope: ChunkVec<ScopeId>,
     /// The slots of the counted values (ADR 0028).
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
 }
