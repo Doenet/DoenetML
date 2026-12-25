@@ -1066,9 +1066,37 @@ impl RequestEngine<'_> {
                     }
                     any
                 }
+                // A line's coefficients, read from an equation: the equation
+                // with those asked, the others as they are, `0 = a x + b y +
+                // c` as the current core writes it (#4102).
+                Op::Sym(_, _, s, start)
+                    if self.program.syms[s.index()].kind == SymKind::LineCoeffs =>
+                {
+                    let ops = self.program.operands_at(start, 3);
+                    let [vx, vy] = [ops[1], ops[2]].map(|c| {
+                        let h = self.cells[c.index()];
+                        (!h.is_nan())
+                            .then(|| self.sym.engine.symbol(Handle::from_value(h)))
+                            .flatten()
+                    });
+                    let coeffs: [f64; 3] = std::array::from_fn(|k| {
+                        desired[k].unwrap_or(self.cells[ins.out.index() + k])
+                    });
+                    match (vx, vy) {
+                        (Some(vx), Some(vy))
+                            if coeffs.iter().all(|v| v.is_finite())
+                                && (coeffs[0] != 0.0 || coeffs[1] != 0.0) =>
+                        {
+                            let h = self.sym.engine.line_equation_of(coeffs, &vx, &vy);
+                            produced.write(ops[0], h.to_value());
+                            true
+                        }
+                        _ => false,
+                    }
+                }
                 // A symbolic operator of several outputs asked through
-                // others than its first (a line's coefficients, ADR 0083):
-                // none has an inverse. Every arm below reads the first.
+                // others than its first: none has an inverse. Every arm
+                // below reads the first.
                 _ if desired.first().copied().flatten().is_none() => false,
                 // A math input's value: write the constant expression.
                 Op::Sym(_, _, s, start)
