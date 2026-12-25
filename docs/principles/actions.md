@@ -1712,10 +1712,9 @@ expectedFailures:
         fails:
             - 'no warning at "type=\"Text\""'
     cells:
-        ref: "#4099, #4567"
-        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank; and a type in another case is applied with no warning"
+        ref: "#4099"
+        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank"
         fails:
-            - 'no warning at "type=\"Text\""'
             - "after step 2 (click): shows"
             - "after step 3 (click): shows"
 ```
