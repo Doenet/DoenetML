@@ -2758,6 +2758,13 @@ pub(in crate::compile) fn made_by_reference(d: &crate::dast::Dast, node: NodeId)
     })
 }
 
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
+    crate::components::values::over_value::is_over_value(ty)
+        || ty.plays(Role::WrittenTexts)
+        || ty.plays(Role::WrittenBooleans)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2916,11 +2923,4 @@ mod tests {
         assert_eq!(merged.child_math().unwrap()[0], NodeId::from_index(3));
         assert_eq!(merged.group(0).len(), 2);
     }
-}
-
-/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
-pub(in crate::compile) fn is_list_whole(ty: ComponentType) -> bool {
-    crate::components::values::over_value::is_over_value(ty)
-        || ty.plays(Role::WrittenTexts)
-        || ty.plays(Role::WrittenBooleans)
 }
