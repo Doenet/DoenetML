@@ -158,12 +158,6 @@ expect: { shows: S1 x S2 x }
 name: a title holding math is read as text
 doenetML: <section name="s"><title>The <m>x^2</m> title</title><p>a</p></section><p>[$s.title]</p>
 expect: { shows: "The x^2 title a [The x² title]" }
-expectedFailures:
-    cells:
-        ref: "#4086"
-        reason: "the title property is empty: []"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

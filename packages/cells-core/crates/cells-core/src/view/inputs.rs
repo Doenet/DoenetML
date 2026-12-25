@@ -10,7 +10,7 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::read::{
-    Reader, children_of_type, flag, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
 };
 use super::values::{is_display_math, js_number};
 
@@ -47,8 +47,14 @@ pub(crate) fn answer_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Written `inline`, it flows with the sentence whatever input it holds,
     // as the current core's answer does (answerChecksTag: an inline answer
     // holding a block choice input).
-    out.insert("inline".into(), flag(r.doc, c, "inline").into());
+    out.insert("inline".into(), flag_through(r.doc, c, "inline").into());
     out
+}
+
+/// Flag `name` as written on `c`, else on what it shows again: an extend
+/// or a copy is drawn as its source is, unless it says otherwise.
+fn flag_through(doc: &Document, c: CompIdx, name: &str) -> bool {
+    super::graph::flag_or(doc, c, name, false)
 }
 
 /// The label an answer's button shows where correctness is hidden: its
@@ -101,11 +107,11 @@ fn answer_check_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         ),
         (
             "forceFullCheckWorkButton",
-            flag(r.doc, c, "forceFullCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceFullCheckWorkButton").into(),
         ),
         (
             "forceSmallCheckWorkButton",
-            flag(r.doc, c, "forceSmallCheckWorkButton").into(),
+            flag_through(r.doc, c, "forceSmallCheckWorkButton").into(),
         ),
     ])
 }
@@ -414,7 +420,10 @@ pub(crate) fn text_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 pub(crate) fn boolean_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let mut out = props([
         ("immediateValue", r.bool(c, "value").into()),
-        ("asToggleButton", flag(r.doc, c, "asToggleButton").into()),
+        (
+            "asToggleButton",
+            flag_through(r.doc, c, "asToggleButton").into(),
+        ),
     ]);
     presentation(r, c, &mut out);
     input_credit(r, c, &mut out);
@@ -432,13 +441,8 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "selectMultiple".into(),
         (r.num(c, "selectMultiple") == 1.0).into(),
     );
-    // The choice input an answer made takes the answer's `inline`.
-    let made_by = (r.doc.components.dast_node[c.index()] == NodeId::NONE)
-        .then(|| r.doc.parent(c))
-        .flatten()
-        .filter(|&a| r.doc.component_type(a).tag() == "answer");
-    let inline = flag(r.doc, c, "inline") || made_by.is_some_and(|a| flag(r.doc, a, "inline"));
-    out.insert("inline".into(), inline.into());
+    // Its own, its source's or its answer's (choiceInput.inline).
+    out.insert("inline".into(), r.bool(c, "inline").into());
     // An inline one is a dropdown: its choices' text names them (a
     // screen reader's announcements, typing to find one), and its
     // placeholder shows while none is chosen. The core's text of each,

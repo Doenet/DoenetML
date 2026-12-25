@@ -1006,6 +1006,34 @@ impl Outlining<'_> {
         }
     }
 
+    /// What clone `ne` of an answer's extend or copy is made from
+    /// ([`Self::answer_extend_clones`]): in a container shown again, that
+    /// extend; in a copy of one, what the extend is of, the copy's own
+    /// where it copied that too, made as the extend is.
+    pub(super) fn settle_answer_extend_clone(&mut self, t: TemplateId, ne: ElemId) {
+        let Some(&((ft, c), root)) = self.answer_extend_clones.get(&(t, ne)) else {
+            return;
+        };
+        let el = &self.outlined(ft).elems[c.index()];
+        let (extend, copy) = (el.extend, el.copy);
+        let map = &self.work.clones.maps[&(t, root)];
+        if !map.unlinked {
+            return;
+        }
+        let path = map.path;
+        let Some(target) = extend.and_then(|p| self.rd().plan_elem_target(&self.ar, ft, p)) else {
+            return;
+        };
+        let ep = match map.elems.get(&target) {
+            Some(&own) => self.reference_to_original(t, own, None),
+            None => self.reference_to_original(ft, target, path),
+        };
+        let el = &mut self.outlined_mut(t).elems[ne.index()];
+        el.extend = Some(ep);
+        el.copy = copy;
+        record_read(&mut self.work.reads, t, ne, ep);
+    }
+
     /// Clones, in template `t`, of the children of `from`, an element of
     /// template `ft` (its root's, for [`ROOT_SCOPE`]): `t`'s own, or the
     /// one the copy's path reaches.
@@ -1044,7 +1072,15 @@ impl Outlining<'_> {
                         out.push(Child::Elem(self.copy_cases(t, root, ep, cid, &xs, held)?));
                         continue;
                     }
-                    let el = self.rd().outlined_elem(ft, c)?;
+                    // An answer's extend or copy has its clones once the
+                    // answers' own children are made: so has its clone.
+                    let el = &self.outlined(ft).elems[c.index()];
+                    let later = el.clones_pending
+                        && el.component_type.def().machinery == Some(Machinery::Answer);
+                    let el = match later {
+                        true => el,
+                        false => self.rd().outlined_elem(ft, c)?,
+                    };
                     let (component_type, name) = (el.component_type, el.name);
                     // A repeat whose items follow its table alone is
                     // cloned with a body of its own item (ADR 0091).
@@ -1128,6 +1164,17 @@ impl Outlining<'_> {
                     // 0032), and is boxed with it should the original be
                     // boxed later.
                     record_read(&mut self.work.reads, t, ne, ep);
+                    if later {
+                        let el = &mut self.outlined_mut(t).elems[ne.index()];
+                        el.cloned = false;
+                        el.clones_pending = true;
+                        self.work.clones.of.remove(&(t, ne));
+                        self.answer_extends.push((t, ne));
+                        self.answer_extend_clones.insert((t, ne), ((ft, c), root));
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
                     // A `<math>` a module's attribute gives the content of
                     // has that attribute as its text (ADR 0117).
                     if matches!(component_type.def().settle, Some(Settle::FromMathText(_)))
