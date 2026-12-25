@@ -127,3 +127,69 @@ fn a_repeat_or_a_group_holding_one_in_a_number_is_a_type_mismatch() {
         ]
     );
 }
+
+/// The codes of the errors of `src`, and what `p` shows.
+fn errors_and_shown(src: &str) -> (Vec<&'static str>, String) {
+    let doc = load(src).unwrap();
+    let errors = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.code)
+        .collect();
+    (errors, shown(&doc, "p"))
+}
+
+/// An input written in a list of values is an error at the input, naming
+/// the tag as written, and a blank among items of any type, also as a
+/// group's one component or alone in a list there (REFERENCES-1.11, #4575).
+#[test]
+fn an_input_in_a_list_is_a_blank_and_no_type_of_its_own() {
+    for (list, shows, inputs) in [
+        ("<list><slider/> <text>q</text></list>", "＿, q", 1),
+        ("<list><group><mathInput/></group> 3</list>", "＿, 3", 1),
+        (
+            "<list><list><slider/></list> <text>a</text></list>",
+            "＿, a",
+            1,
+        ),
+        ("<list><booleanInput/> <matrixInput/></list>", "＿, ＿", 2),
+        (
+            r#"<list><repeat for="1 2" valueName="v"><math>$v</math></repeat> <mathInput/></list>"#,
+            "1, 2, ＿",
+            1,
+        ),
+    ] {
+        let (errors, p) = errors_and_shown(&format!(r#"<p name="p">{list}</p>"#));
+        assert_eq!(p, shows, "{list}");
+        assert_eq!(errors, vec!["doenet-e0100"; inputs], "{list}");
+    }
+    let doc = load(r#"<list type="text"><textInput/> a</list>"#).unwrap();
+    let error = doc.diagnostics().iter().find(|d| d.code == "doenet-e0100");
+    assert!(error.unwrap().message.contains("the `<list>` it is"));
+}
+
+/// A repeat of inputs in a list is an error at the input, once: it was a
+/// list of inputs, with no error. An input beside a component kept whole,
+/// or in a case, is one too, never a silent blank.
+#[test]
+fn a_repeat_of_inputs_in_a_list_is_an_error() {
+    for (list, code) in [
+        (
+            r#"<list><repeat for="1 2" valueName="v"><mathInput/></repeat></list>"#,
+            "doenet-e0100",
+        ),
+        (
+            r#"<list><repeat for="1 2" valueName="v"><matrixInput/></repeat></list>"#,
+            "doenet-e0100",
+        ),
+        ("<list><circle/> <mathInput/></list>", "doenet-e0076"),
+        (
+            r#"<list><conditionalContent><case condition="true"><textInput/></case></conditionalContent> <text>a</text></list>"#,
+            "doenet-e0076",
+        ),
+    ] {
+        let (errors, _) = errors_and_shown(&format!(r#"<p name="p">{list}</p>"#));
+        assert_eq!(errors, [code], "{list}");
+    }
+}

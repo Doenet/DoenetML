@@ -744,6 +744,7 @@ impl Outlining<'_> {
             children: &[Child],
             entry: &dyn Fn(ComponentType) -> Option<ComponentType>,
             items: &mut Vec<ComponentType>,
+            inputs: &mut Vec<ComponentType>,
             empties: &mut usize,
         ) {
             for c in children {
@@ -757,18 +758,22 @@ impl Outlining<'_> {
                     }
                     // An input written as an item is the value it stands
                     // for, which the list reads as an error at the input
-                    // (REFERENCES-1.11): not a component kept whole.
-                    if kid.component_type.is_input()
+                    // (REFERENCES-1.11), also as the one component of a
+                    // group: not a component kept whole, and of no type
+                    // among other items (counted after them, `inputs`).
+                    let only = rd.stands_in_element(t, *c).unwrap_or(*c);
+                    let written = rd.outlined(t).elems[only.index()].component_type;
+                    if written.is_input()
                         && let Some(crate::components::types::StandsIn::IsItsValue {
                             ty: value,
                             ..
-                        }) = kid.component_type.typing().and_then(|t| t.stands_in)
+                        }) = written.typing().and_then(|t| t.stands_in)
                     {
-                        items.push(entry(value).unwrap_or(value));
+                        inputs.push(entry(value).unwrap_or(value));
                         continue;
                     }
-                    if kid.component_type.plays(Role::ItemList) {
-                        elem_items(rd, t, &kid.children, entry, items, empties);
+                    if kid.component_type.plays(Role::ItemList) || only_inputs(rd, t, kid) {
+                        elem_items(rd, t, &kid.children, entry, items, inputs, empties);
                         continue;
                     }
                     // A composite of several is one item, of its own tag
@@ -788,13 +793,23 @@ impl Outlining<'_> {
             .cloned()
             .collect();
         let mut empties = 0;
-        elem_items(rd, t, &children, &entry, &mut items, &mut empties);
+        let mut inputs = Vec::new();
+        elem_items(
+            rd,
+            t,
+            &children,
+            &entry,
+            &mut items,
+            &mut inputs,
+            &mut empties,
+        );
         // A component written in it that its literal `type`'s tag can't
         // read is an error (LISTS-2.8); the parser has wrapped a point in
         // a list of vectors in a `<vector>`.
         if let Some(error) = written.as_deref().and_then(|w| {
             items
                 .iter()
+                .chain(&inputs)
                 .find_map(|&i| crate::components::values::list::refuses(w, i))
         }) {
             return Err(error);
@@ -880,6 +895,7 @@ impl Outlining<'_> {
         // collection's values (#4176, CORE-REQUESTS row 175).
         let collection = !text_beside
             && written.is_none()
+            && inputs.is_empty()
             && el.children.iter().any(|c| {
                 matches!(c, Child::Elem(k)
                     if matches!(self.outlined(t).elems[k.index()].body, Body::Repeat { .. } | Body::Collect { .. }))
@@ -910,7 +926,9 @@ impl Outlining<'_> {
                 })
                 .map(|x| entry(x).unwrap_or(x))
                 .collect();
-            if made.len() == composites && (text_beside || items.len() > composites) {
+            if made.len() == composites
+                && (text_beside || !inputs.is_empty() || items.len() > composites)
+            {
                 items.retain(|&i| !composite(i));
                 items.extend(made);
             } else if self.text_in(el.node) {
@@ -921,6 +939,14 @@ impl Outlining<'_> {
                     kinds: "group, text".into(),
                 });
             }
+        }
+        // An input is an error of its own, a blank in a list of values of
+        // any type; alone, the list is of its value's. Beside what is kept
+        // whole it would be shown, so there the items don't mix.
+        if items.is_empty() {
+            items.extend(inputs.first());
+        } else if written.is_some() || !settle(None, &items).is_ok_and(|s| holds_values(s.ty)) {
+            items.append(&mut inputs);
         }
         // An empty list among numbers or maths, or alone, is a list of
         // maths, as it reads with no type.
@@ -1098,6 +1124,32 @@ impl Outlining<'_> {
             let (node, &Body::Repeat { template }) = (row.node, &row.body) else {
                 continue;
             };
+            // An input's cells are no items (a `<matrixInput>`): it is an
+            // error of its own as an item is read (REFERENCES-1.11).
+            if row.component_type.is_input() {
+                continue;
+            }
+            // Iterations that each hold an input stand for no value: an
+            // error at the input, once.
+            if let Some((mark, input)) = self.one_input(template)
+                && node != NodeId::NONE
+            {
+                let list = self.outlined(t).elems[e.index()].node;
+                self.boxes.box_in_place(
+                    &self.settled.templates,
+                    &mut self.tables,
+                    t,
+                    k,
+                    Error::AtNode {
+                        mark,
+                        error: Box::new(Error::InputNotShown {
+                            input: input.into(),
+                            tag: self.dast.str(list).into(),
+                        }),
+                    },
+                );
+                continue;
+            }
             let nested = self
                 .outlined(template)
                 .elems
@@ -1148,6 +1200,16 @@ impl Outlining<'_> {
                 );
             }
         }
+    }
+
+    /// The input that is all template `t` holds, alone or as a group's one
+    /// component: where it is written, and its tag.
+    fn one_input(&self, t: TemplateId) -> Option<(NodeId, &'static str)> {
+        let rd = self.rd();
+        let e = rd.one_elem(t)?;
+        let el = &self.outlined(t).elems[rd.stands_in_element(t, e).unwrap_or(e).index()];
+        (el.component_type.is_input() && el.node != NodeId::NONE)
+            .then(|| (el.node, el.component_type.tag()))
     }
 
     /// Whether element `e` of template `t` is a `<list>` with no `type`,
@@ -1327,6 +1389,34 @@ fn empty_untyped(rd: Reader<'_>, el: &Elem) -> bool {
         && d.children(el.node)
             .iter()
             .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+}
+
+/// Whether `el` is a `<list>` with no `type` that holds inputs and nothing
+/// else, which are of no type among the items of a list it is written in.
+fn only_inputs(rd: Reader<'_>, t: TemplateId, el: &Elem) -> bool {
+    let d = rd.dast;
+    el.node != NodeId::NONE
+        && d.str(el.node) == "list"
+        && ["type", "extend"]
+            .iter()
+            .all(|a| d.attr_peek(el.node, a).is_none())
+        && d.children(el.node)
+            .iter()
+            .all(|&n| d.kind(n) == NodeKind::Element || d.str(n).trim().is_empty())
+        && !el.children.is_empty()
+        && el.children.iter().all(|c| match c {
+            Child::Elem(x) => {
+                let x = rd.stands_in_element(t, *x).unwrap_or(*x);
+                rd.outlined(t).elems[x.index()].component_type.is_input()
+            }
+            _ => false,
+        })
+}
+
+/// Whether `ty` is a list of values: maths, numbers, texts or booleans.
+fn holds_values(ty: ComponentType) -> bool {
+    use crate::components::EntryKind;
+    numeric(ty) || matches!(ty.list_entry(), Some(EntryKind::Text | EntryKind::Boolean))
 }
 
 /// Whether `ty` is a list of numbers or of maths, which an empty list with

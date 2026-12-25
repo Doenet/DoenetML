@@ -1186,7 +1186,12 @@ impl<'a> Planning<'a> {
                 // component.
                 ListPiece::Element(p) if let Some(input) = self.written_input(t, p) => {
                     let (node, tag) = input;
-                    let own = self.rd.own_row(t, e).component_type.tag();
+                    // The tag as written, not the typed list it settles as.
+                    let row = self.rd.own_row(t, e);
+                    let own = match row.node {
+                        NodeId::NONE => row.component_type.tag(),
+                        n => self.rd.dast.str(n),
+                    };
                     self.ar.error_at(
                         node,
                         &Error::InputNotShown {
