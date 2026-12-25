@@ -4510,7 +4510,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4602"
-        reason: "$h.x.y is cells-unknown-prop (x has no prop y), not e0093 naming the else that lacks x"
+        reason: "$h.x.y is doenet-e0106 (x has no prop y), not e0093 naming the else that lacks x"
         fails:
             - 'after the load: no error at "$h.x.y"'
             - 'after the load: unexpected error doenet-e0106 at "$h.x.y"'
@@ -4625,7 +4625,7 @@ expect: { shows: "[false] 5 ( 3, 4 ) 3" }
 expectedFailures:
     cells:
         ref: "#4598"
-        reason: "$P.x is cells-unknown-prop (the nested <conditionalContent> has no prop x): a blank and an error box"
+        reason: "$P.x is doenet-e0106 (the nested <conditionalContent> has no prop x): a blank and an error box"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error doenet-e0106 at "$P.x"'

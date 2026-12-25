@@ -90,8 +90,8 @@ impl Linking<'_, '_> {
                     have: "a list".into(),
                     list: true,
                     wants_text: true,
-                    prop: def.name.into(),
-                    tag: ty.tag().into(),
+                    prop: def.name,
+                    tag: ty.tag(),
                     want: want.described(),
                 }));
             }
@@ -115,8 +115,8 @@ impl Linking<'_, '_> {
                 have: have.described(),
                 list: false,
                 wants_text: want_text,
-                prop: def.name.into(),
-                tag: ty.tag().into(),
+                prop: def.name,
+                tag: ty.tag(),
                 want: want.described(),
             }));
         }

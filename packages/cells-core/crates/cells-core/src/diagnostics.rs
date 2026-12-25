@@ -451,7 +451,6 @@ impl Error {
             | Error::NoDefaultProp(shown) => BTreeMap::from([("reference", shown_label(shown))]),
             Error::IndexIntoSeveral {
                 written,
-                base,
                 tag,
                 iteration,
                 count,
@@ -470,7 +469,11 @@ impl Error {
                 ),
                 (
                     "suggestion",
-                    format!("${base}.{}", child.as_deref().unwrap_or("x")),
+                    format!(
+                        "${}.{}",
+                        crate::error::before_index(written),
+                        child.as_deref().unwrap_or("x")
+                    ),
                 ),
             ]),
             Error::IndexPastEnd(written) => BTreeMap::from([
@@ -503,8 +506,8 @@ impl Error {
                 ..
             } => BTreeMap::from([
                 ("reference", format!("${referent}")),
-                ("property", prop.clone()),
-                ("componentType", tag.clone()),
+                ("property", prop.to_string()),
+                ("componentType", tag.to_string()),
                 (
                     "reason",
                     match (list, wants_text) {

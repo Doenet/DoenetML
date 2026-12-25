@@ -2438,7 +2438,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (cells-unknown-prop)"
+        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (doenet-e0106)"
         fails:
             - 'after the load: q shows'
             - 'after step 3 (load): q shows'

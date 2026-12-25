@@ -9344,7 +9344,7 @@ impl<'a> SourceReader<'a> {
         if k < 1 {
             return Some(Error::IndexBelowOne(self.dast.macro_written(m)));
         }
-        let mut most: Option<(i64, TemplateId, ElemId, fn(usize) -> crate::error::Holds)> = None;
+        let mut most: Option<(i64, TemplateId, ElemId, crate::error::Holds)> = None;
         for &b in &self.choice(cid).branches {
             let x = self.iface_member(b, id)?;
             let (t, e) = self.linked_member(ar, b, x);
@@ -9363,11 +9363,10 @@ impl<'a> SourceReader<'a> {
                 return None;
             }
             if most.is_none_or(|(least, ..)| n > least) {
-                most = Some((n, t, e, what));
+                most = Some((n, t, e, what(usize::try_from(n).unwrap_or(0))));
             }
         }
-        let (n, t, e, what) = most?;
-        let has = what(usize::try_from(n).unwrap_or(0));
+        let (_, t, e, has) = most?;
         Some(self.past_made(m, t, e, k, has))
     }
 
@@ -9744,7 +9743,6 @@ impl<'a> SourceReader<'a> {
         iteration: bool,
     ) -> Error {
         let written = self.dast.macro_written(m);
-        let base = written.rfind('[').map_or(&written[..], |at| &written[..at]);
         let child = index
             .constant_value()
             .and_then(|k| held.get(usize::try_from(k).ok()?.checked_sub(1)?))
@@ -9755,7 +9753,6 @@ impl<'a> SourceReader<'a> {
             .filter(|&name| name != StrId::NONE)
             .map(|name| self.dast.strings.get(name).to_string());
         Error::IndexIntoSeveral {
-            base: base.to_string(),
             written,
             tag,
             iteration,

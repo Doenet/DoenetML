@@ -337,9 +337,9 @@ pub enum Error {
         /// Whether the prop takes a text.
         wants_text: bool,
         /// The prop it is given to.
-        prop: String,
+        prop: &'static str,
         /// The tag of the component whose prop that is.
-        tag: String,
+        tag: &'static str,
         /// The prop's type, in an author's words.
         want: String,
     },
@@ -543,13 +543,11 @@ pub enum Error {
     /// entries, so the index names nothing, an error that says to name the
     /// component (LISTS-2.4, DIAGNOSTICS-2.7, #3811, #4713).
     #[error(
-        "'${written}' names nothing: {} `<{tag}>` holds {count} components, and an index does not pick one of them. Name the component you mean, as in '${base}.{}'", if *.iteration { "an iteration of the" } else { "the" }, .child.as_deref().unwrap_or("x")
+        "'${written}' names nothing: {} `<{tag}>` holds {count} components, and an index does not pick one of them. Name the component you mean, as in '${}.{}'", if *.iteration { "an iteration of the" } else { "the" }, before_index(.written), .child.as_deref().unwrap_or("x")
     )]
     IndexIntoSeveral {
         /// The reference as written.
         written: String,
-        /// It before the index.
-        base: String,
         /// The tag of the group, or of the repeat an iteration of which it
         /// is.
         tag: String,
@@ -1072,6 +1070,11 @@ fn choice_not_constant(c: &ChoiceNotConstant) -> String {
             "<{tag} {attr}=\"{text}\">: a load-time choice may read only values no student can change, and {reason}"
         ),
     }
+}
+
+/// Reference `written` before its last index.
+pub(crate) fn before_index(written: &str) -> &str {
+    written.rfind('[').map_or(written, |at| &written[..at])
 }
 
 /// How many things something an index reads into holds

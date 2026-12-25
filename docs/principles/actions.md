@@ -2325,7 +2325,7 @@ expectedFailures:
             - "after step 2 (click): shows"
     cells:
         ref: "#3854"
-        reason: "after a click, the errors at $r.mi (cells-unknown-prop) and $r.mi.value (cells-path-too-deep) are not the ones expected"
+        reason: "after a click, the errors at $r.mi (doenet-w0200) and $r.mi.value (cells-path-too-deep) are not the ones expected"
         fails:
             - 'after step 1 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
