@@ -260,7 +260,13 @@ impl Boxes<'_> {
         if node != NodeId::NONE {
             self.record(node, &error);
         } else if !cloned && !told {
-            self.fail(error, written_around(templates, t, e));
+            let around = written_around(templates, t, e);
+            // One that reads a box, with nothing written around it (the
+            // copy `$r[1]` makes at the document's root), is a box alone:
+            // what it reads has the error (DIAGNOSTICS-2.4).
+            if around.is_some() || !matches!(error, Error::BoxedReferent(_)) {
+                self.fail(error, around);
+            }
         }
         for (dt, de) in doomed {
             self.make_box(templates, tables, dt, de, (dt, de) != (t, e));
