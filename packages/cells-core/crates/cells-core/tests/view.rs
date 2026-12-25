@@ -6136,3 +6136,29 @@ fn a_hidden_item_given_to_a_list_is_not_drawn() {
         assert_eq!(numbers, n, "{source}: {names:?}");
     }
 }
+
+/// The text of a repeat or a sequence whose count is an input's is its
+/// items, drawn alike in a pruned load and an unpruned one (#3847).
+#[test]
+fn a_text_of_a_live_repeat_is_drawn() {
+    let src = r#"<mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><repeatForSequence name="r" length="$n" valueName="v"><text hide="$v = 2">t$v</text></repeatForSequence></setup><p name="p"><text>$s</text>|<text>$r</text></p>"#;
+    for unpruned in [false, true] {
+        let mut doc = if unpruned {
+            cells_core::testing::test_utils::load_unpruned(src).unwrap()
+        } else {
+            load(src).unwrap()
+        };
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "1, 2|t1", "unpruned: {unpruned}");
+        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+        let _ = view.flat_dast(&doc);
+        let input = doc.resolve_path("n").unwrap();
+        let h = doc.parse_math_for(input, "3").unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let tick = doc.request(&[Request { cell, value: h }]);
+        view.after_tick(&doc, &tick);
+        assert_eq!(doc.rendered_text(p), "1, 2, 3|t1, t3");
+        let root = view.flat_dast(&doc);
+        assert!(!shown(&root).contains(&"error".to_string()));
+    }
+}
