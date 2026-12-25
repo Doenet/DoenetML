@@ -280,6 +280,112 @@ impl Outlining<'_> {
         }
     }
 
+    /// Make the list of the collection each case or option of a choice
+    /// names, where a list reads that name whole (`<list extend="$cc.x"/>`,
+    /// LISTS-1.8, #3840): `<list extend="$x"/>` in each, not shown. Where
+    /// each names a list of values, those are read as they are.
+    pub(super) fn make_case_lists(&mut self) {
+        let d = self.dast;
+        let Some(made) = d.case_lists() else {
+            return;
+        };
+        let refused = self.refused_refs();
+        // Where each reference a list reads is written.
+        let mut readers = Vec::new();
+        for (t, tpl) in self.settled.templates.iter().enumerate() {
+            for el in &tpl.elems {
+                if el.node == NodeId::NONE || d.kind(el.node) != NodeKind::Element {
+                    continue;
+                }
+                let extended = d
+                    .attr_peek(el.node, "extend")
+                    .map_or(&[][..], |a| d.attr_children(a));
+                for &m in d.children(el.node).iter().chain(extended) {
+                    if made.reads.contains(&m) && !refused.contains(&m) {
+                        readers.push((TemplateId::from_index(t), el.name_scope, m));
+                    }
+                }
+            }
+        }
+        for (t, scope, m) in readers {
+            let n = self.ar.refs.len();
+            let warned = self.ar.warnings.len();
+            let planned =
+                Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+            let named = planned.ok().and_then(|p| {
+                let plan = &self.ar.refs[p.index()];
+                match plan.steps.last() {
+                    Some(Step::Iface(cid, path))
+                        if plan.prop.is_none() && plan.entries.is_empty() =>
+                    {
+                        Some((*cid, path.clone()))
+                    }
+                    _ => None,
+                }
+            });
+            self.ar.warnings.truncate(warned);
+            self.ar.truncate_refs(n);
+            let Some((cid, path)) = named else { continue };
+            if !self.settled.case_lists.contains_key(&(cid, path.clone())) {
+                self.make_case_list(cid, path);
+            }
+        }
+    }
+
+    /// Once the lists are settled: where what the cases name is not of one
+    /// type, the reference names those, an error, not the lists made.
+    pub(super) fn drop_unlike_case_lists(&mut self) {
+        let made = std::mem::take(&mut self.settled.case_lists);
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
+        for ((cid, path), id) in made {
+            if self.rd().iface_collection(cid, &path).is_some() {
+                self.settled.case_lists.insert((cid, path), id);
+            }
+        }
+    }
+
+    /// [`Self::make_case_lists`] for interface path `path` of choice `cid`.
+    fn make_case_list(&mut self, cid: ChoiceId, path: Box<[NameId]>) {
+        let d = self.dast;
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        // A `<list>` is of a type only once the lists settle. A repeat's
+        // points and vectors would be a list of maths, which draws none:
+        // refused at the reference.
+        let drawn =
+            |ty: ComponentType| ty.is_graphical() && PropType::Is(ty).value_kind().is_some();
+        let all = branches.iter().all(|&b| {
+            matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
+                if self.rd().collection_item(b, x).is_some_and(|ty| !drawn(ty))
+                    || crate::components::values::list::is_list(
+                        self.outlined(b).elems[x.index()].component_type))
+        });
+        if !all {
+            return;
+        }
+        let structural = branches.iter().any(|&b| {
+            matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
+                if !matches!(self.outlined(b).elems[x.index()].body, Body::Plain))
+        });
+        let list = d.case_lists().and_then(|made| {
+            made.lists.iter().find(|(names, _)| {
+                names.len() == path.len()
+                    && names
+                        .iter()
+                        .zip(&path)
+                        .all(|(&s, &id)| self.settled.names.id_of(d, s) == Some(id))
+            })
+        });
+        let (true, Some(&(_, node))) = (structural, list) else {
+            return;
+        };
+        let id = self.made_name(format!("...{}", self.settled.names.path_text(&path)));
+        for b in branches {
+            let x = self.add_elem(b, node, ROOT_SCOPE);
+            self.settled.names.by_scope.insert((b, ROOT_SCOPE, id), x);
+        }
+        self.settled.case_lists.insert((cid, path), id);
+    }
+
     /// The nodes written inside `node`, in its content and its attributes.
     fn written_inside(&self, node: NodeId) -> HashSet<NodeId> {
         let d = self.dast;

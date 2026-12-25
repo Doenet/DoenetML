@@ -226,6 +226,16 @@ impl Counts {
         counts
     }
 
+    /// The counts by the nodes `to` gives, those of another compile; one it
+    /// has no node for is left out.
+    pub(crate) fn rekeyed(&self, to: impl Fn(NodeId) -> Option<NodeId>) -> Counts {
+        Counts(
+            (self.0.iter())
+                .filter_map(|(&(scope, node), &n)| Some(((scope, to(node)?), n)))
+                .collect(),
+        )
+    }
+
     /// Stamp repeat element `node` in `scope` with `n` iterations, whatever
     /// its count cell says.
     pub fn set(&mut self, scope: ScopeId, node: NodeId, n: u32) {

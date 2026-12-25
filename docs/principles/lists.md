@@ -4724,11 +4724,6 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3312"
-        reason: "no commas between the groups: `1x1x`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5070,19 +5065,15 @@ expectedFailures:
             - 'after step 1 (reload): ps1 shows'
             - 'after step 1 (reload): po2 shows'
     cells:
-        ref: "#4180, #1965, #4535, #4624"
-        reason: "a blank equals a blank in an indexOf and isn't put after every other value in a sort or sortIndices; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
+        ref: "#4180, #1965, #4624"
+        reason: "a blank equals a blank in an indexOf; a tally gives no info for an unmatched item it can only know as it runs; a target of a value and a blank is refused"
         fails:
             - 'after the load: pi shows'
-            - 'after the load: po1 shows'
-            - 'after the load: po2 shows'
             - 'after the load: no info at "<tally categories=\"$e\">x $e</tally>"'
             - 'after the load: no info at "<tally categories=\"x $e\">x $e x</tally>"'
             - 'after the load: no info at "<tally categories=\"$e $e\">$e</tally>"'
             - 'after the load: unexpected error cells-unsupported at "<indexOf target=\"y $e\">$e y</indexOf>"'
             - 'after step 1 (reload): pi shows'
-            - 'after step 1 (reload): po1 shows'
-            - 'after step 1 (reload): po2 shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$e\">x $e</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"x $e\">x $e x</tally>"'
             - 'after step 1 (reload): no info at "<tally categories=\"$e $e\">$e</tally>"'
@@ -5146,13 +5137,11 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0164 at "<searchSorted target=\"2\">1 $n x</searchSorted>"'
     cells:
         ref: "#4342, #4624"
-        reason: "a blank goes before NaN and NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
+        reason: "NaN in 1 NaN isn't found; the numbers with no value are left out of the tally, 0, with no info"
         fails:
-            - 'after the load: pm shows'
             - 'after the load: pi shows'
             - 'after the load: pt shows'
             - 'after the load: no info at "<tally categories=\"$n\">$n $n 1</tally>"'
-            - 'after step 1 (reload): pm shows'
             - 'after step 1 (reload): pi shows'
             - 'after step 1 (reload): pt shows'
             - 'after step 1 (reload): no info at "<tally categories=\"$n\">$n $n 1</tally>"'
@@ -5550,13 +5539,6 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -6425,6 +6407,12 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6473,6 +6461,12 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7255,12 +7249,6 @@ expect:
         - { level: warning, marks: <numberList/>, code: doenet-w0267 }
         - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
         - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4580"
-        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -10118,7 +10106,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
+an item written in it), #4283
 (both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
 
@@ -10238,12 +10226,6 @@ doenetML: |
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10257,12 +10239,6 @@ doenetML: |
     <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
 expect:
     shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's avoidScientificNotation isn't given to its entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
