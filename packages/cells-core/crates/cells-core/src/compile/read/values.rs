@@ -24,7 +24,8 @@ impl<'a> SourceReader<'a> {
         // An element written where a value is read (ADR 0113): its type's
         // default prop.
         if d.kind(m) == NodeKind::Element {
-            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None));
+            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None))
+                || (self.value_elem(t, m)).is_some_and(|x| self.choice_is_text(t, x));
         }
         let names = d.macro_path(m);
         if names.is_empty() || names.len() > 2 {
@@ -42,6 +43,10 @@ impl<'a> SourceReader<'a> {
             && let Some((bt, be)) = self.iface_path_target(*cid, &[id])
         {
             return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
+        }
+        // A choice of one text in each of its branches: the one shown.
+        if names.len() == 1 && !d.macro_has_index(m) && self.choice_is_text(cur_t, e) {
+            return true;
         }
         // A whole `<select type="text">`: the text it picks.
         if let (Body::Choice(_), [_]) = (&elem.body, names)
@@ -81,6 +86,15 @@ impl<'a> SourceReader<'a> {
             return prop_is_text(self.outlined(cur_t).elems[x.index()].component_type, None);
         }
         prop_is_text(elem.component_type, prop)
+    }
+
+    /// Whether element `e` of template `t` is a choice each of whose
+    /// branches holds one text ([`Self::ones_of_choice`]).
+    pub(super) fn choice_is_text(&self, t: TemplateId, e: ElemId) -> bool {
+        self.ones_of_choice(t, e).is_some_and(|ones| {
+            ones.iter()
+                .all(|&(b, x)| prop_is_text(self.outlined(b).elems[x.index()].component_type, None))
+        })
     }
 
     /// What planned ref `p`, planned from template `t`, reads: the typing
