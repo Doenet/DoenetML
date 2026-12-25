@@ -1032,19 +1032,26 @@ impl Outlining<'_> {
 
     /// Give the container copies reference `m`, read from `scope` of
     /// template `t`, goes through their clones. An error is a copy that is
-    /// being made.
+    /// being made, or an answer's, which has its clones only once the
+    /// answers' own children are made.
     fn await_clones_of(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Result<()> {
-        self.with_clones(|cp| {
-            let n = cp.ar.refs.len();
-            cp.ar.whole_select = true;
-            let r = Reader::new(cp.dast, &cp.settled).plan_ref_naming(&mut cp.ar, t, scope, m);
-            cp.ar.whole_select = false;
-            cp.ar.truncate_refs(n);
-            match r {
-                Err(e @ Error::AwaitsClones { .. }) => Err(e),
-                _ => Ok(()),
+        loop {
+            let n = self.ar.refs.len();
+            self.ar.whole_select = true;
+            let r =
+                Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
+            self.ar.whole_select = false;
+            self.ar.truncate_refs(n);
+            let Err(awaits @ Error::AwaitsClones { template, elem }) = r else {
+                return Ok(());
+            };
+            let (at, e) = (TemplateId::new(template), ElemId::new(elem));
+            let ty = self.outlined(at).elems[e.index()].component_type;
+            if ty.def().machinery == Some(crate::components::Machinery::Answer) {
+                return Err(awaits);
             }
-        })
+            self.expand_container_copy(at, e)?;
+        }
     }
 
     /// Whether the referent of `e` of template `t`, an extend or a copy of
