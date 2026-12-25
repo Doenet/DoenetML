@@ -3937,12 +3937,6 @@ expectedFailures:
         reason: "the flat document shows a missing number as NaN"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4516"
-        reason: "a number of a latex tag that writes no number is NaN, with no info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no info at "<number extend=\"$b\"/>"'
 ```
 
 ```yaml case

@@ -4161,11 +4161,30 @@ impl<'a> PlanCtx<'_, 'a> {
             }),
             ListEntry::Math(id) => Some(*id),
             ListEntry::Ref(p) => {
+                // How a text there is read; a value of another type has none.
+                self.read_text_as_written(*p);
                 let id = self.p.ar.arena.push(Expr::Cell(*p));
                 self.p.ar.sym_text.insert(id, SymText::Leaf(*p));
                 Some(id)
             }
         }
+    }
+
+    /// Reads text `p`, an entry of this list or an operand, by the
+    /// element's own `splitSymbols` and `functionSymbols`, as one written
+    /// there is (VALUES-2.7, #4049): the operator that reads it.
+    pub(crate) fn read_text_as_written(&mut self, p: RefId) -> crate::program::SymKind {
+        use crate::program::SymKind;
+        let Some(opts) = self.list_read_opts().filter(|o| !o.is_default()) else {
+            return SymKind::TextAsMath;
+        };
+        let mut read = self.p.ar.text_read(self.p.rd.dast, &opts);
+        if read.is_plain() {
+            return SymKind::TextAsMath;
+        }
+        read.latex = (self.p.ar.text_reads.get(&p)).is_some_and(|r| r.latex);
+        self.p.ar.text_reads.insert(p, read);
+        SymKind::TextAsMathIn(read)
     }
 
     /// What an entry of a list reads, as far as the records tell (a
@@ -6164,7 +6183,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if node == NodeId::NONE {
             return None;
         }
-        let source = self.ref_shown(p);
+        let source = self.ref_written(p);
         let message = what.message(&source);
         let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),
@@ -6723,7 +6742,11 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 _ => None,
             };
-            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+            // A split counts its pieces by another name.
+            let Some(p) = counts.and_then(|k| {
+                self.child_prop(k, "numItems")
+                    .or_else(|| self.child_prop(k, "numComponents"))
+            }) else {
                 n += 1;
                 continue;
             };

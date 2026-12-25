@@ -1098,3 +1098,48 @@ fn a_subset_of_reals_input_round_trips() {
         &[],
     );
 }
+
+/// An emptied input leaves the blank in what it is bound to, and a value
+/// computed with no result is NaN: each comes back from a reload as it was.
+/// An older save wrote both `null`, which is read as the blank.
+#[test]
+fn a_blank_and_a_nan_come_back_apart() {
+    for (made, read) in [
+        (
+            r#"<graph><circle name="c" radius="3"/></graph>"#,
+            "$c.radius",
+        ),
+        (r#"<graph><point name="c" x="3" y="1"/></graph>"#, "$c.x"),
+        (
+            r#"<graph><angle name="c" radians="3"/></graph>"#,
+            "$c.radians",
+        ),
+        (
+            r#"<graph><image source="a.png" name="c" aspectRatio="2" decorative/></graph>"#,
+            "$c.aspectRatio",
+        ),
+        (r#"<math name="c">3</math>"#, "$c"),
+    ] {
+        let src =
+            format!(r#"{made}<mathInput name="i" bindValueTo="{read}"/><p name="p">{read}</p>"#);
+        let mut doc = load(&src).unwrap();
+        set(&mut doc, "i", "value", f64::NAN);
+        assert_eq!(common::text(&doc, "p"), "＿", "{src}");
+        let state = doc.save_state();
+        let fresh = reloaded(&src, &state);
+        assert_eq!(common::text(&fresh, "p"), "＿", "{src} after a reload");
+        assert_eq!(fresh.save_state(), state, "{src}");
+    }
+
+    let src = r#"<graph><point name="c" x="3" y="1"/></graph><p name="p">$c.x</p>"#;
+    let mut doc = load(src).unwrap();
+    common::set_unchecked(&mut doc, "c", "x", f64::NAN);
+    assert_eq!(common::text(&doc, "p"), "NaN");
+    let state = doc.save_state();
+    let fresh = reloaded(src, &state);
+    assert_eq!(common::text(&fresh, "p"), "NaN");
+    assert_eq!(fresh.save_state(), state);
+    let older = state.replace(r#"{"nan":true}"#, "null");
+    assert_ne!(older, state);
+    assert_eq!(common::text(&reloaded(src, &older), "p"), "＿");
+}

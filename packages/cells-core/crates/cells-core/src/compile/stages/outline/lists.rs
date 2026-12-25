@@ -174,6 +174,7 @@ impl Outlining<'_> {
                     // `vertices`).
                     if s.ty == Role::PointValues.ty()
                         && (limited[k]
+                            || live.is_some_and(|l| l.contains(&node))
                             || refs[k]
                                 .iter()
                                 .any(|&p| self.rd().names_live_points(&self.ar, t, p)))
@@ -182,7 +183,9 @@ impl Outlining<'_> {
                         el.component_type = Role::CappedPointValues.ty();
                         el.planned_as = el.component_type;
                     }
-                    if let Some(capped) = crate::components::values::list::capped_of(s.ty) {
+                    if s.ty != Role::PointValues.ty()
+                        && let Some(capped) = crate::components::values::list::capped_of(s.ty)
+                    {
                         // A module's attribute too (ADR 0117, amended): a
                         // copy of the module may give it as many entries as
                         // it writes, so what reads it reads its live ones.

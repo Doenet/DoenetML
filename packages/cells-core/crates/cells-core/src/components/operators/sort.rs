@@ -324,8 +324,8 @@ fn wire_components(
             .collect(),
         (false, Some(name)) => refs
             .iter()
-            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
-            .collect(),
+            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
+            .collect::<Result<_>>()?,
         (false, None) => {
             return Err(needs_a_prop(ty));
         }
@@ -737,8 +737,8 @@ pub(crate) fn wire_order(
         let keys: Vec<Port> = match &by_prop {
             Some(name) => ops
                 .iter()
-                .map(|o| prop_key(ctx, &mut wiring, &o.entry, name))
-                .collect(),
+                .map(|o| prop_key(ctx, &mut wiring, &o.entry, Some(o.kind), name))
+                .collect::<Result<_>>()?,
             None => keys
                 .into_iter()
                 .map(|k| k.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))))
@@ -1166,18 +1166,60 @@ fn point_key(
     }
 }
 
-/// The cell operand `e` is compared by under `sortByProp="name"`: its
+/// The cell operand `e`, of kind `kind`, is compared by under `sortByProp="name"`: its
 /// prop of that name when it names an element that has one cell so
-/// called, else the missing value.
-fn prop_key(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, e: &ListEntry, name: &str) -> Port {
-    let q = match e {
-        ListEntry::Ref(p) => ctx.ref_of_elem(*p).and_then(|v| ctx.ref_prop(v, name)),
-        _ => None,
+/// called, else the missing value. An entry of a list has its value, or a
+/// point's coordinates; by another prop it is refused, not left as it was
+/// written.
+fn prop_key(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    e: &ListEntry,
+    kind: Option<ValueKind>,
+    name: &str,
+) -> Result<Port> {
+    let missing = |wiring: &mut ElemWiring| Ok(wiring.hidden(Source::constant(NO_VALUE)));
+    let ListEntry::Ref(p) = *e else {
+        return missing(wiring);
     };
-    match q {
-        Some(q) if ctx.ref_cells(q) == Some(1) => wiring.hidden(Source::reference(q)),
-        _ => wiring.hidden(Source::constant(NO_VALUE)),
+    if let Some(v) = ctx.ref_of_elem(p) {
+        return match ctx.ref_prop(v, name) {
+            Some(q) if ctx.ref_cells(q) == Some(1) => Ok(wiring.hidden(Source::reference(q))),
+            _ => missing(wiring),
+        };
     }
+    let Some((kind, ty)) = kind.and_then(|k| Some((k, component_of(k)?))) else {
+        return missing(wiring);
+    };
+    let is = |prop: &str| prop.eq_ignore_ascii_case(name);
+    if kind == ValueKind::Point
+        && let Some(j) = ["x", "y"].iter().position(|c| is(c))
+    {
+        return Ok(wiring.hidden(Source::coord(p, j)));
+    }
+    if kind == ValueKind::Number && is("value") {
+        return Ok(wiring.hidden(Source::reference(p)));
+    }
+    if ty.prop_defs().iter().any(|d| is(d.name)) {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of the entries of a list of <{}>s by `sortByProp=\"{name}\"`",
+            ctx.component_type().tag(),
+            ty.tag()
+        )));
+    }
+    missing(wiring)
+}
+
+/// The component an entry of kind `kind` of a list is.
+fn component_of(kind: ValueKind) -> Option<ComponentType> {
+    Some(match kind {
+        ValueKind::Number => ComponentType::Number,
+        ValueKind::Math => ComponentType::Math,
+        ValueKind::Text => ComponentType::Text,
+        ValueKind::Boolean => ComponentType::Boolean,
+        ValueKind::Point => ComponentType::Point,
+        _ => return None,
+    })
 }
 
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
@@ -1193,12 +1235,7 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
         };
         let ty = match (elem, o.kind) {
             (Some(q), _) => ctx.ref_elem_type(q),
-            (None, ValueKind::Number) => Some(ComponentType::Number),
-            (None, ValueKind::Math) => Some(ComponentType::Math),
-            (None, ValueKind::Text) => Some(ComponentType::Text),
-            (None, ValueKind::Boolean) => Some(ComponentType::Boolean),
-            (None, ValueKind::Point) => Some(ComponentType::Point),
-            (None, _) => None,
+            (None, kind) => component_of(kind),
         };
         let has = match (elem, ty) {
             (_, None) => true,
