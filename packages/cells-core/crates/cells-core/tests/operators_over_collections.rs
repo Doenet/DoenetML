@@ -95,3 +95,167 @@ fn a_list_with_no_entries_for_now_has_no_operands() {
     type_into(&mut doc, "n", "0");
     assert_eq!(shown(&doc), "0|\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}");
 }
+
+#[test]
+fn a_position_is_among_every_item() {
+    let mut doc = doc_of(
+        REPEAT,
+        r#"<argMax>$r 1</argMax>|<argMin>$r</argMin>|<argMax>6 $r</argMax>|<indexOf target="9">7 $r 9</indexOf>|<searchSorted target="1.5">0 $r</searchSorted>"#,
+    );
+    assert_eq!(shown(&doc), "2|1|1|4|3");
+    type_into(&mut doc, "n", "40");
+    assert_eq!(shown(&doc), "40|1|41|10|3");
+    type_into(&mut doc, "n", "0");
+    assert_eq!(shown(&doc), "1|0|1|2|2");
+}
+
+#[test]
+fn a_list_reads_a_collection_before_other_items() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><section name="s"><repeatForSequence length="$n" valueName="v"><text>t$v</text><boolean>$v = 1</boolean></repeatForSequence></section><setup><collect name="ct" componentType="text" from="$s"/><collect name="cb" componentType="boolean" from="$s"/></setup><p name="q"><list name="l">a $ct kiwi fig</list>|$l[4]|$l[5]|$l.numItems|<list>$cb true</list>|<list name="m"><sequence length="$n"/> 7</list>|<sum>$m</sum>|<list><math>x</math><repeatForSequence length="$n" valueName="v"><math>y+$v</math></repeatForSequence><math>z</math></list></p>"#,
+    )
+    .unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(
+        shown(&doc),
+        "a, t1, t2, kiwi, fig|kiwi|fig|5|true, false, true|1, 2, 7|10|x, y + 1, y + 2, z"
+    );
+    type_into(&mut doc, "n", "0");
+    assert_eq!(
+        shown(&doc),
+        "a, kiwi, fig|\u{ff3f}|\u{ff3f}|3|true|7|7|x, z"
+    );
+}
+
+#[test]
+fn an_untyped_list_types_what_a_collection_in_it_makes() {
+    let doc = load(
+        r#"<p name="q"><list><sequence length="2"/> 7</list>|<list>7 <sequence length="2"/></list>|<list><repeat for="1 2" valueName="v"><number>$v</number></repeat><number>7</number></list></p><list><group><number>1</number><number>2</number></group> 7</list>"#,
+    )
+    .unwrap();
+    assert_eq!(shown(&doc), "1, 2, 7|7, 1, 2|1, 2, 7");
+    // A group is content, which text is no item beside.
+    assert_eq!(
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0076")
+            .count(),
+        1
+    );
+}
+
+/// What reads only the first 32 items of a collection whose count is
+/// computed is an error where the DoenetML fixes more.
+#[test]
+fn more_items_than_a_reader_takes_is_an_error() {
+    let of = |length: &str, body: &str| {
+        load(&format!(
+            r#"<setup><group name="g"><repeatForSequence name="r" length="{length}" valueName="v"><number>$v</number><text>t$v</text></repeatForSequence></group><number name="k">{length}</number><repeatForSequence name="s" length="$k" valueName="v"><number>$v</number></repeatForSequence><collect name="ct" componentType="text" from="$g"/></setup><p name="q">{body}</p>"#
+        ))
+        .unwrap()
+    };
+    for body in [
+        "<sort>$s</sort>",
+        "<shuffle>$s</shuffle>",
+        "<cumulativeSum>$s</cumulativeSum>",
+        "<text>$ct</text>",
+        "<list>$ct</list>",
+    ] {
+        let found = errors(&of("40", body));
+        assert_eq!(found.len(), 1, "{body}: {found:?}");
+        assert!(found[0].contains("40 items"), "{body}: {found:?}");
+        assert!(errors(&of("32", body)).is_empty(), "{body}");
+    }
+}
+
+/// A repeat whose count the DoenetML writes gives a list or an operator
+/// each of its items, however many an operator reads (#3847).
+#[test]
+fn a_written_count_is_read_whole() {
+    let of = |n: usize, body: &str| {
+        load(&format!(
+            r#"<setup><repeatForSequence name="r" length="{n}" valueName="v"><number name="i">{n}+1-$v</number></repeatForSequence></setup><p name="q">{body}</p>"#
+        ))
+        .unwrap()
+    };
+    let joined = |values: Vec<usize>| {
+        let texts: Vec<String> = values.iter().map(usize::to_string).collect();
+        texts.join(", ")
+    };
+    for n in [0, 1, 32, 33, 64, 65, 200, 254] {
+        let doc = of(n, "<sort>$r</sort>");
+        assert!(errors(&doc).is_empty(), "{n}: {:?}", errors(&doc));
+        assert_eq!(shown(&doc), joined((1..=n).collect()), "{n}");
+        let doc = of(n, r#"<list type="number">$r</list>"#);
+        assert_eq!(shown(&doc), joined((1..=n).rev().collect()), "{n}");
+        let doc = of(n, "<cumulativeMin>$r</cumulativeMin>");
+        assert_eq!(shown(&doc), joined((1..=n).rev().collect()), "{n}");
+        let doc = of(n, r#"<sort name="s">$r</sort> $s.numItems"#);
+        assert!(shown(&doc).ends_with(&format!(" {n}")), "{n}");
+    }
+    assert_eq!(errors(&of(255, "<sort>$r</sort>")).len(), 1);
+}
+
+/// An entry read past such a repeat, by a list it stands in (NAMES-2.6).
+#[test]
+fn an_entry_past_a_repeat_of_a_written_count_is_no_cycle() {
+    for repeat in [
+        r#"<repeat for="7 8" valueName="v"><math>$v</math></repeat>"#,
+        r#"<repeat for="$k" valueName="v"><math>$v</math></repeat>"#,
+        r#"<repeatForSequence from="7" to="8" valueName="v"><math>$v</math></repeatForSequence>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><list name="k">7 8</list></setup><p name="q"><list name="l">1 {repeat} <math simplify>$l[3]+10</math></list></p>"#
+        ))
+        .unwrap();
+        assert_eq!(shown(&doc), "1, 7, 8, 18", "{repeat}");
+    }
+}
+
+/// A change to an entry of a long sort lands on the operand it shows.
+#[test]
+fn an_entry_past_the_64th_takes_a_change() {
+    let written: Vec<String> = (1..=100).rev().map(|k: u32| k.to_string()).collect();
+    let mut doc = load(&format!(
+        r#"<setup><list name="l" type="number">{}</list><sort name="s">$l</sort></setup><mathInput name="m" bindValueTo="$s[90]"/><p name="q">$l[11] $s[90] $s[100]</p>"#,
+        written.join(" ")
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "90 90 100");
+    common::set(&mut doc, "m", "value", 89.5);
+    assert_eq!(shown(&doc), "89.5 89.5 100");
+}
+
+/// A change that would take a collection past what an element reads of it
+/// is refused where it is made, and the document stays as it was: never a
+/// blank.
+#[test]
+fn a_change_past_what_a_reader_takes_is_refused() {
+    for body in [
+        "<sort>$r</sort>",
+        "<cumulativeSum>$r</cumulativeSum>",
+        r#"<list type="number">$r</list>"#,
+    ] {
+        let mut doc = doc_of(REPEAT, body);
+        let before = shown(&doc);
+        let tick = common::set(&mut doc, "n", "value", 40.0);
+        let failure = tick
+            .rebuild_failure
+            .unwrap_or_else(|| panic!("{body}: {}", shown(&doc)));
+        assert_eq!(failure.code, "cells-too-large", "{body}");
+        assert!(failure.message.contains("40 items"), "{}", failure.message);
+        assert_eq!(shown(&doc), before, "{body}");
+        let tick = common::set(&mut doc, "n", "value", 32.0);
+        assert!(tick.rebuild_failure.is_none(), "{body}");
+        assert_ne!(shown(&doc), before, "{body}");
+    }
+}
+
+#[test]
+fn a_repeat_of_a_component_and_text_is_an_error_in_a_typed_list() {
+    let doc = load(
+        r#"<list type="text">x <repeat for="u v" valueName="w"><text>$w</text> q</repeat> y</list>"#,
+    )
+    .unwrap();
+    assert_eq!(errors(&doc).len(), 1, "{:?}", errors(&doc));
+}

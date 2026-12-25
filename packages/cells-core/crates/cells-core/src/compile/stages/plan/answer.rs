@@ -106,17 +106,18 @@ impl<'a> Planning<'a> {
                 )
         });
         if makes_input {
-            let labeled = self
+            let naming = self
                 .ar
-                .labeled_for
-                .get_or_insert_with(|| crate::compile::stages::lint::labeled_for(d));
-            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, labeled) {
+                .answer_naming
+                .get_or_insert_with(|| crate::compile::stages::lint::AnswerNaming::of(d));
+            if let Some(found) = crate::compile::stages::lint::answer_input(d, el, naming) {
                 self.ar.report(found);
             }
         }
         let text_answer = self.rd.answer_is_text(t, e, el)?;
-        for (code, message) in self.rd.answer_type_diagnostics(t, e, el) {
-            self.ar.warn_at_attr(el, "type", code, &message);
+        for (code, message, args) in self.rd.answer_type_diagnostics(t, e, el) {
+            self.ar
+                .warn_at_attr_with(el, "type", code, &message, args.into_iter().collect());
         }
         let credited = self.rd.num_awards_credited(el)?;
         let text_child = self.rd.answer_text_child(t, e, el);
@@ -2418,6 +2419,7 @@ impl<'a> Planning<'a> {
                 partial: compare.partial,
                 unordered: compare.unordered,
                 exact: compare.exact_positions,
+                live: 0,
             }),
             args,
         ))))
@@ -3475,8 +3477,7 @@ impl<'a> Planning<'a> {
 
     /// Refuse a `<considerAsResponses>` `k` of answer `e` that names
     /// other than an input the answer records or a value it records (ADR
-    /// 0098): a reference with an index, a text, a list, or anything but
-    /// references.
+    /// 0098): a list of texts, or a structure.
     fn check_considered(
         &mut self,
         t: TemplateId,
@@ -3485,12 +3486,9 @@ impl<'a> Planning<'a> {
         responses: &[((u32, ElemId), ElemId)],
     ) -> Result<()> {
         let d = self.rd.dast;
-        // A list (a cobweb's vertices) would be a varying number of
-        // responses, which saved state and the response API do not hold
-        // (#3412).
         let refused = || {
             Error::Unsupported(
-                "a <considerAsResponses> naming other than an input or a point, number, boolean or math"
+                "a <considerAsResponses> naming other than an input, a point, number, boolean, text or math, or a list of points, numbers or maths"
                     .into(),
             )
         };
@@ -3500,7 +3498,7 @@ impl<'a> Planning<'a> {
             .rd
             .value_responses_of(t, answer_e)
             .iter()
-            .filter_map(|&(p, _)| self.rd.value_key(&self.ar, t, p))
+            .filter_map(|&(p, _)| self.rd.considered_key(&self.ar, t, p))
             .collect();
         let node = self.rd.owned_row(t, answer_e, k).written();
         for &n in d.children(node) {
@@ -3520,7 +3518,7 @@ impl<'a> Planning<'a> {
                     let value = named.is_none()
                         && self
                             .rd
-                            .value_key(&self.ar, t, q)
+                            .considered_key(&self.ar, t, q)
                             .is_some_and(|v| values.contains(&v));
                     // An input in an iteration of a `<repeat>` in the
                     // answer, a response per iteration (ANSWERS-1.2).
@@ -3560,6 +3558,17 @@ impl<'a> Planning<'a> {
                         let row = self.rd.owned_row(t, answer_e, x);
                         row.written() == n
                             && row.component_type.structure_kind().is_none()
+                            // A list outlining made no response of.
+                            && (!matches!(
+                                row.component_type.type_decl(),
+                                crate::components::TypeDecl::ListOf(_)
+                            ) || self
+                                .rd
+                                .value_responses_of(t, answer_e)
+                                .iter()
+                                .any(|&(p, _)| {
+                                    self.rd.static_target(&self.ar, t, p) == Some((t, x))
+                                }))
                             && (row.component_type.default_prop().is_some()
                                 || row.component_type.shows_equation())
                     }) => {}

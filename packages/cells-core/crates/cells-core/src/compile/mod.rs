@@ -74,6 +74,7 @@ pub(crate) mod variants;
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
+pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::constant_math;
 pub(crate) use stages::seal::keys;
 
@@ -293,7 +294,7 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
         else {
             continue;
         };
-        let written = format!("${}", dast.macro_written(node));
+        let written = dast.reference_written(node);
         if !d.message.contains(&written) {
             d.message = format!("{} (at `{written}`)", d.message.trim_end());
         }
@@ -441,7 +442,9 @@ fn plan_and_check<T>(
     // the error, as the current core gives both; any other box reports its
     // error alone (#4346).
     let mut cycle_boxed: HashSet<NodeId> = HashSet::default();
-    // References on a tag that are an error by the branch rule: each names
+    // References read as the blank, their diagnostic given already: one
+    // that names a component with no value, where a value is read; and
+    // those on a tag that are an error by the branch rule: each names
     // nothing in the compiles after, and its tag is made with the blank,
     // the box after it (DIAGNOSTICS-2.7, #4594).
     let mut naming_nothing: HashSet<NodeId> = HashSet::default();
@@ -473,6 +476,16 @@ fn plan_and_check<T>(
                 && naming_nothing.insert(*mark)
             {
                 errors.push(Diagnostic::error(Some(*mark), &f.error));
+                continue;
+            }
+            // One read where a value is that names a component with none is
+            // a warning at it, and names nothing from now on: what reads
+            // it is made with the blank (VALUES-1.4, #3163).
+            if let Error::NoValueToRead { mark, .. } = &f.error
+                && naming_nothing.insert(*mark)
+            {
+                let code = "doenet-w0203";
+                errors.push(Diagnostic::warning(code, Some(*mark), f.error.to_string()));
                 continue;
             }
             let node = f.node.filter(|n| boxed.insert(*n));
@@ -690,7 +703,8 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
+            coord_maths,
+            entry_words,
             extra_strings,
             warnings,
             list_answers,
@@ -719,7 +733,8 @@ impl Compiler {
             gathered_counts,
             arena,
             sym_text,
-            coord_exprs,
+            coord_maths,
+            entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
             latex_texts,

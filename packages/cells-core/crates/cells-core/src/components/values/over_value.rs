@@ -33,6 +33,9 @@ macro_rules! over_value {
                 reads_as: Math,
                 structure: Repeat { count: numComponents },
                 item: $itty($itfn),
+                // Made where a reference stands (`$f.maxima` in a graph),
+                // it extends the reference, its one child.
+                extend_value: Children,
                 default_prop: expr,
                 props {
                     // The value the list is over, a math cell.
@@ -239,6 +242,28 @@ pub(crate) fn is_over_value(ty: crate::components::ComponentType) -> bool {
     )
 }
 
+/// What prop `name` of a `ty`, a math holding points or a vector, is drawn
+/// as in a graph (CORE-REQUESTS row 221), and how many indices may follow
+/// it there: a function's or a curve's lists of points, one of which an
+/// index names; a function's global extrema, a point each; and a math's
+/// or a math input's `vector`. None for any other prop.
+pub(crate) fn drawn_as(
+    ty: crate::components::ComponentType,
+    name: &str,
+) -> Option<(crate::components::ComponentType, usize)> {
+    use crate::components::ComponentType as C;
+    match name {
+        name if crate::components::types::POINTS_AS_MATH.contains(&name) => {
+            Some((C::OverValuePointList, 1))
+        }
+        "globalMinimum" | "globalMaximum" | "globalInfimum" | "globalSupremum" => {
+            Some((C::OverValuePointList, 0))
+        }
+        "vector" if ty != C::Vector => Some((C::OverValueVectorList, 0)),
+        _ => None,
+    }
+}
+
 /// Entry `k` of the owner's value, read as a list's.
 fn entry(ctx: &mut ItemCtx<'_>, value: Port) -> Port {
     let args = vec![ctx.owner(value), ctx.index()];
@@ -324,10 +349,9 @@ fn vector_item(ctx: &mut ItemCtx<'_>) -> crate::components::geometry::vector::Pl
     let three = ctx.constant(3.0);
     let spatial = ctx.computed(OpSpec::Eq, vec![dims, three]);
     let zero = ctx.constant(0.0);
-    let blank = ctx.constant(crate::program::MISSING);
     let tail_z = ctx.computed(
-        OpSpec::Vec(crate::program::VecOp::Choose { n: 2 }),
-        vec![spatial, blank, zero],
+        OpSpec::Vec(crate::program::VecOp::Choose { n: 1 }),
+        vec![spatial, zero],
     );
     crate::components::geometry::vector::Planned {
         tailX: Wire::constant(0.0),

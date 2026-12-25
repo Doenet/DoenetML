@@ -32,7 +32,7 @@ component! {
         domainMax: by_planner,
         domainMinClosed: by_planner,
         domainMaxClosed: by_planner,
-        flipFunction: by_planner,
+        flipFunction: by_planner { rendered },
         variableForChild: by_planner,
         splineForm: by_planner,
         splineTension: by_planner,
@@ -53,11 +53,11 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         numDiscretizationPoints: echo("1000"),
-        periodic: echo("false"),
-        extrapolateBackward: echo("false"),
-        extrapolateForward: echo("false"),
+        periodic: by_planner { boolean },
+        extrapolateBackward: by_planner { boolean },
+        extrapolateForward: by_planner { boolean },
         showCoordsWhenDragging: echo("true"),
         switchable: echo("false"),
         // Its points' coordinates: two, as its points' are here (#2989).
@@ -85,7 +85,8 @@ component! {
         interactive: true,
         rendered: true,
         // A curve's (ADR 0091).
-        sequences: [vectorControlDirections, hiddenControls],
+        sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
+        unnamed: [controlDirectionWords],
         point_sequences: [
             previousControls,
             nextControls,
@@ -97,19 +98,25 @@ component! {
             controlPoints: [previousControlPoints, nextControlPoints],
         ],
     }
+    // As a curve's.
+    alternate_names { vectorControlDirections: controlDirectionWords }
     // Whether a click switches it: read by the renderer from the
     // literal attribute.
     presentation { switchable, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
     // As a curve's (ADR 0087).
     constrain_target { by_element: curve_target }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         parMin: Scalar,
         parMax: Scalar,
         variable: Math,
-        splineTension: Number(0.8),
+        splineTension: Scalar,
         splineForm: Text,
         flipFunction: LiteralFlag,
+        extrapolateBackward: OptFlag,
+        extrapolateForward: OptFlag,
+        periodic: Flag(false),
+        nearestPointAsCurve: LiteralFlag,
         stable: Flag(true),
         draggable: Flag(true),
         // Read back as written (its echo), as a curve's.
@@ -128,7 +135,7 @@ const _: () = {
     );
     assert!(
         attr::through.index() == plain::attr::through.index()
-            && attr::flipFunction.index() == plain::attr::flipFunction.index(),
+            && attr::nearestPointAsCurve.index() == plain::attr::nearestPointAsCurve.index(),
         "an equilibrium curve's attributes must start as a curve's"
     );
 };
@@ -141,11 +148,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
     let at = Props::PORTS;
+    let ends = wires.ends.take();
     plain::plan_spline_extras(
         ctx,
         &mut wiring,
         wires.spline.take(),
-        None,
+        ends.clone(),
         [
             at.xCriticalPoints,
             at.numXCriticalPoints,
@@ -159,6 +167,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     );
     wires.finish(&mut wiring, [stable]);
     wiring.set_prop(Props::PORTS.draggable, draggable);
+    plain::plan_flags(
+        ctx,
+        &mut wiring,
+        &ends,
+        [at.extrapolateBackward, at.extrapolateForward, at.periodic],
+    );
     Ok(wiring)
 }
 

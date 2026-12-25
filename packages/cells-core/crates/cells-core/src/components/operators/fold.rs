@@ -186,15 +186,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // (ADR 0129), not spliced into entries: reduced inside its value of
     // its live entries, as a math value's are.
     let capped = match pieces[..] {
-        [ListEntry::Ref(p)] => ctx
-            .reference_type(p)
-            .ok()
-            .flatten()
-            .is_some_and(|ty| ty.live_len().is_some())
-            .then_some(p),
+        [ListEntry::Ref(p)] => ctx.names_capped(p).map(|_| p),
         _ => None,
     };
-    one_value = one_value.or(capped);
+    one_value = capped.or(one_value);
     // A count or a median of one math value, read from the value itself.
     // A median reads it whatever kind it is (a repeat's or a sequence's
     // values, #4176): a number is its own median.
@@ -330,15 +325,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
             for piece in &pieces {
                 match piece {
                     ListEntry::Ref(p) => match ctx.items_count(*p).or_else(|| {
-                        ctx.reference_type(*p)
-                            .ok()
-                            .flatten()
-                            .is_some_and(|ty| ty.live_len().is_some())
-                            .then(|| ctx.capped_items(*p, 0).map(|(count, _)| count))
-                            .flatten()
+                        ctx.names_capped(*p)?;
+                        ctx.capped_items(*p, 0).map(|(count, _)| count)
                     }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
-                        None => known += 1.0,
+                        // A list of points, a shape's among them, counts
+                        // each point (LISTS-1.3).
+                        None => match ctx.static_points(*p) {
+                            Some(n) => known += n as f64,
+                            None => match ctx.points_count(*p) {
+                                Some(q) => counts.push(wiring.hidden(Source::reference(q))),
+                                None => known += 1.0,
+                            },
+                        },
                     },
                     _ => known += 1.0,
                 }

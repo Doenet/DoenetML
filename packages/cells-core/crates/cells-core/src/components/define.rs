@@ -1240,6 +1240,7 @@ pub(crate) const fn sequence_only(
         groups: &[],
         live: None,
         quiet,
+        unnamed: &[],
         written,
         sequence_lives: &[],
         own_hides: false,
@@ -1664,6 +1665,7 @@ macro_rules! component {
                 $(, interactive: $lcinteractive:literal)?
                 $(, rendered: $lcrendered:literal)?
                 $(, sequences: [$($lcseq:ident),+ $(,)?])?
+                $(, unnamed: [$($lcunnamed:ident),+ $(,)?])?
                 $(, point_sequences: [$($lcpseq:ident),+ $(,)?])?
                 $(, groups: [$($lcgroup:ident : [$($lcgmember:ident),+ $(,)?]),+ $(,)?])? $(,)?)?
         })?
@@ -1799,7 +1801,9 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
-                    quiet: &[],
+                    // An unnamed sequence is read by references alone.
+                    quiet: &[$($($(stringify!($lcunnamed)),+)?)?],
+                    unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
                     written: &[],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
                     sequence_lives: &[
@@ -2373,10 +2377,11 @@ macro_rules! component {
     (@kind Points) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: false } };
     (@kind PlanarPoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: false } };
     (@kind SpatialPoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: true, live: false } };
-    (@kind LivePoints) => { $crate::components::AttrKind::Points { max: None, planar: false, spatial: false, live: true } };
+    (@kind LivePoints) => { $crate::components::AttrKind::Points { max: None, planar: true, spatial: false, live: true } };
     (@kind Scalars) => { $crate::components::AttrKind::Scalars };
     (@kind Entries) => { $crate::components::AttrKind::Entries };
     (@kind Points($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: false, spatial: false, live: false } };
+    (@kind PlanarPoints($max:expr)) => { $crate::components::AttrKind::Points { max: Some($max), planar: true, spatial: false, live: false } };
     (@kind Flag($d:expr)) => { $crate::components::AttrKind::Flag { default: $d } };
     (@kind OptFlag) => { $crate::components::AttrKind::Flag { default: false } };
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
@@ -2406,7 +2411,7 @@ macro_rules! component {
     (@field Value) => { Option<$crate::compile::api::Source> };
     (@field Point) => { Option<$crate::compile::api::PointAttr> };
     (@field Points $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
-    (@field PlanarPoints) => { Vec<$crate::compile::api::GivenPoint> };
+    (@field PlanarPoints $(($max:expr))?) => { Vec<$crate::compile::api::GivenPoint> };
     (@field SpatialPoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field LivePoints) => { Vec<$crate::compile::api::GivenPoint> };
     (@field Scalars) => { Vec<$crate::compile::api::Source> };
@@ -2434,7 +2439,7 @@ macro_rules! component {
     (@get Value, $r:ident, $a:expr) => { $r.scalar($a) };
     (@get Point, $r:ident, $a:expr) => { $r.point($a) };
     (@get Points $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
-    (@get PlanarPoints, $r:ident, $a:expr) => { $r.points($a) };
+    (@get PlanarPoints $(($max:expr))?, $r:ident, $a:expr) => { $r.points($a) };
     (@get SpatialPoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get LivePoints, $r:ident, $a:expr) => { $r.points($a) };
     (@get Scalars, $r:ident, $a:expr) => { $r.scalars($a) };

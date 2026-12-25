@@ -256,6 +256,7 @@ component_types! {
     CappedTextList => values::capped_text_list::DEFINITION,
     CappedBooleanList => values::capped_boolean_list::DEFINITION,
     CappedMathList => values::capped_math_list::DEFINITION,
+    CappedPointList => geometry::capped_point_list::DEFINITION,
     MathValue => values::math_value::DEFINITION,
     P => containers::check_work::p::TAGS["p"],
     ShortDescription => containers::short_description::DEFINITION,
@@ -605,6 +606,7 @@ component_types! {
     SubstituteText => operators::substitute::text::DEFINITION,
     Split => operators::split::DEFINITION,
     TextPieces => operators::split::pieces::DEFINITION,
+    Iterates => structure::function_iterates::shown::DEFINITION,
     Series => operators::series::DEFINITION,
     // structure-pages group
     /// `<paginator>`: a block showing one of its children at a time.
@@ -868,6 +870,15 @@ impl ComponentType {
         }
         out.reverse();
         out
+    }
+
+    /// The prop an author's `name` reads, in any spelling the type takes;
+    /// none for a name that is the core's alone ([`ListProp::unnamed`]).
+    pub fn named_prop(self, name: &str) -> Option<PropSel> {
+        if self.list().is_some_and(|l| l.unnamed.contains(&name)) {
+            return None;
+        }
+        self.resolve_prop(self.canonical_prop(name))
     }
 
     /// A prop name with the current core's spellings mapped to ours.
@@ -1232,9 +1243,14 @@ impl ComponentType {
     }
 
     /// The table position of the live length of the value `sel` names
-    /// read whole: a point's count of coordinates, else a capped list's.
+    /// read whole: a point's count of coordinates, a named sequence's own,
+    /// else a capped list's.
     pub(crate) fn live_value(self, sel: Option<PropSel>) -> Option<usize> {
-        sel.and_then(|sel| self.parts_count(sel))
+        let sequence = |sel| match ListShape::new(self, None).live_of(sel)? {
+            Live::Prop(live) => Some(live),
+            Live::Counted { .. } => None,
+        };
+        sel.and_then(|sel| self.parts_count(sel).or_else(|| sequence(sel)))
             .or_else(|| self.live_len())
     }
 
@@ -1251,6 +1267,25 @@ impl ComponentType {
             ListPoints::Given { attribute, max, .. } => Some((attribute?, max)),
             ListPoints::Table(_) => None,
         }
+    }
+
+    /// How many points a shape has whatever it is given: a triangle's
+    /// three vertices, a rectangle's four.
+    pub(crate) fn fixed_points(self) -> Option<usize> {
+        match self {
+            ComponentType::Triangle => Some(3),
+            ComponentType::Rectangle => Some(4),
+            _ => None,
+        }
+    }
+
+    /// How many entries the type's list holds, the prop that says
+    /// (`numVertices`), where the list counts them itself.
+    pub(crate) fn list_len_prop(self) -> Option<&'static str> {
+        self.prop_defs()
+            .iter()
+            .find(|p| matches!(p.from, PropFrom::ListLen))
+            .map(|p| p.name)
     }
 
     /// The points of the list `name` when they are the table's props
@@ -1520,10 +1555,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    /// text as its value ([`Flags::value_in_text`]): its default prop, or
+    /// a line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
-            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+            && self
+                .default_prop()
+                .and_then(|n| self.prop_index(n))
+                .or_else(|| self.prop_index("equation"))
+                == Some(pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is one
@@ -2163,7 +2203,20 @@ impl ComponentType {
             ComponentType::AttractTo
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
+                | ComponentType::ConstrainTo
+                | ComponentType::ConstrainToGrid
+                | ComponentType::ConstrainToGraph
+                | ComponentType::ControlVectors
         )
+    }
+
+    /// Whether an element of the type is `holder`'s to read: `holder` owns
+    /// it, or owns what owns it (a `<curve>`'s `<controlVectors>`, in its
+    /// `<bezierControls>`).
+    pub fn owned_within(self, holder: ComponentType) -> bool {
+        self.def().owner.is_some_and(|owner| {
+            owner == holder || (owner.def().flags.owned && owner.owned_within(holder))
+        })
     }
 
     /// Why an element of an owned type standing free is refused: what owns
@@ -2214,12 +2267,15 @@ impl ComponentType {
         self.def().machinery == Some(Machinery::Choice) && self.choice_prop().is_none()
     }
 
-    /// Whether an element of the type holds the points of the list it
-    /// extends, made when built ([`ExtendValue::List`]): a `<pointList>`.
+    /// Whether an index into an element of the type is one of the points
+    /// it holds as rows: a `<pointList>`, which may hold those of the list
+    /// it extends, made when built ([`ExtendValue::List`]).
     pub fn holds_list_points(self) -> bool {
         matches!(self.def().extend_value, Some(ExtendValue::List))
             // A list of vectors' entries, by their displacements (row 70).
             || self == ComponentType::VectorList
+            // An intersection's points (`$i[1]`, CORE-REQUESTS row 231).
+            || self == ComponentType::Intersection
     }
 
     /// What the type is to scoring, if anything ([`Scored`]).
@@ -2276,7 +2332,8 @@ impl ComponentType {
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and
-/// a text, a list or a keyword written empty is a value of its own. One
+/// a text, a list or a keyword written empty is a value of its own, but a
+/// style's setting on what it styles. One
 /// holding only `spaces` is written empty, a boolean's too
 /// (ATTRIBUTES-1.1, #4588).
 pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool {
@@ -2284,6 +2341,14 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
+    // A style's number and its settings, on what they style: a style's own
+    // definition reads its own (#4229, #4199).
+    if !tag.to_ascii_lowercase().starts_with("style")
+        && (attr.eq_ignore_ascii_case("styleNumber")
+            || (ty.draws_in_style_colors() && crate::style::is_setting(attr)))
+    {
+        return true;
+    }
     let boolean = |t: Option<PropType>| matches!(t, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean));
     if spaces
         && (attr.eq_ignore_ascii_case("isResponse")
@@ -2323,6 +2388,22 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
         }
         _ => false,
     }
+}
+
+/// The named sequence a bare reference to a component of type `ty` reads
+/// whole, `prop` its planned props: the values chosen of a choice input
+/// that selects several (choiceInput.select-multiple, #3691). None for any
+/// other, whose bare reference is one value.
+pub(crate) fn bare_sequence(
+    ty: ComponentType,
+    prop: impl Fn(usize) -> Option<crate::compile::api::Source>,
+) -> Option<PropSel> {
+    use crate::compile::api::{Leaf, Source};
+    if !is_choice_input(ty) {
+        return None;
+    }
+    matches!(prop(ty.prop_index("selectMultiple")?)?, Source::Leaf(Leaf::Const(v)) if v == 1.0)
+        .then(|| ty.resolve_prop("selectedValues"))?
 }
 
 /// Of a copy of a choice input that aliases its referent's ports (a bare
@@ -2888,9 +2969,32 @@ mod tests {
         // such a tuple named by them (#4315).
         // `entry_written`: what the DoenetML writes for a list's entry, read to
         // warn of a search's items written out of order (#4352, #4179).
+        // `names_capped`: which capped list a reference names whole, a named
+        // sequence of a live length (`$ci.selectedValues`) among them (#3691).
+        // `own_prop_named`: which of its element's own props a reference
+        // names, so a vector's displacement from its own end is no cycle
+        // (#4387).
         // `list_as_one_value`: a `<boolean>` of a list is false, with a
         // warning (LISTS-2.8, #4458).
-        const PLAN_CTX_METHODS: usize = 201;
+        // `names_three`: a segment placed by a midpoint of three coordinates is
+        // in space (#2989).
+        // `operand_rows`: a sort's operands, whose settings its rows show by
+        // (#3857).
+        // `names_live_points`, `static_points`, `points_count`: whether a list
+        // of points has a live count, and how many it has (#4315).
+        // `ref_elem_type`: the type of what a reference names, whose props
+        // count the iterates it lists (#3645).
+        // `shows_nothing_at_times`: a `<boolean>` of a conditional with no
+        // else is false while no case is shown (VALUES-1.3, #3015).
+        // `held_by_group`: what a sort can't compare, a group of several,
+        // holds, for the error that says so (#3045).
+        // `written_items`: a repeat's items where the DoenetML fixes how
+        // many, in a list or a sort of any number of them (#3847).
+        // `live_point`: the dimension of a shape follows that of the points
+        // of a list input (#2989).
+        // `lowered_math`: a math lowered to numbers, as written where a list
+        // or a math input reads it as math (ADR 0139, amended).
+        const PLAN_CTX_METHODS: usize = 215;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -100,3 +100,108 @@ fn a_response_of_one_value_has_no_entry() {
     }
     assert_eq!(shown("$d.currentResponses.lo[2]"), ("8".into(), vec![]));
 }
+
+/// A list of points, numbers or maths a `<considerAsResponses>` holds is
+/// one response holding the list, of as many items as it has when
+/// submitted, through a reload (answer.consider-as-responses); a list of
+/// texts, which no math holds, is refused.
+#[test]
+fn a_list_considered_as_a_response_is_one_holding_it() {
+    let text = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    let source = |considered: &str| {
+        format!(
+            r#"<mathInput name="n" prefill="2"/><graph><function name="f">x+1</function><cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/><polyline name="pl" vertices="(1,2) (3,4)"/></graph><list name="nl" type="number">5 6</list><list name="tl" type="text">a b</list><answer name="a"><award><when>true</when></award><considerAsResponses>{considered}</considerAsResponses></answer><p name="p">$a.numResponses|$a.currentResponses|$a.submittedResponses</p>"#
+        )
+    };
+    for (considered, two, three) in [
+        ("$cw.vertices", "(1, 0), (0, 0)", "(1, 0), (0, 0), (0, 0)"),
+        (
+            r#"<list type="math">$cw.vertices</list>"#,
+            "(1, 0), (0, 0)",
+            "(1, 0), (0, 0), (0, 0)",
+        ),
+        ("$pl.vertices", "(1, 2), (3, 4)", "(1, 2), (3, 4)"),
+        ("$nl", "5, 6", "5, 6"),
+    ] {
+        let src = source(considered);
+        let mut doc = load(&src).unwrap();
+        assert_eq!(text(&doc), format!("1|{two}|\u{ff3f}"), "{considered}");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        common::type_into(&mut doc, "n", "3");
+        assert_eq!(text(&doc), format!("1|{three}|{two}"), "{considered}");
+        let mut fresh = load(&src).unwrap();
+        fresh.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(text(&fresh), text(&doc), "{considered}, reloaded");
+    }
+    for considered in ["$tl", r#"<list type="text">a b</list>"#] {
+        let doc = load(&source(considered)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code == "cells-unsupported"),
+            "{considered}"
+        );
+    }
+}
+
+/// A field naming one of an answer's responses, where it also records a
+/// list whole, whose reference is written nowhere: the load read that
+/// reference's path and stopped the core.
+#[test]
+fn a_field_beside_a_list_recorded_whole_names_its_response() {
+    let doc = load(
+        r#"<setup><list name="l" type="math">1 2</list><number name="k">7</number></setup>
+           <graph decorative><cobwebPolyline name="c" function="x/2" initialPoint="(1,0)" numPoints="3"/></graph>
+           <answer name="a"><award><when>true</when></award>
+             <considerAsResponses><number name="n">$k</number> $c.vertices $l</considerAsResponses></answer>
+           <boolean name="b">$a.submittedResponses.n = 1</boolean>
+           <boolean name="none">$a.submittedResponses.other = 1</boolean>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics().iter().any(|d| d.message.contains(".n'")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-e0101" && d.message.contains("other")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
+/// Every boolean a `<number convertBoolean>` writes counts as 1 or 0, in
+/// any arithmetic, function or comparison around it (VALUES-1.4, #3511).
+#[test]
+fn a_number_counts_the_logic_written_in_it() {
+    let cases = [
+        ("(1 &lt; 2) + 1 = 2", "1"),
+        ("($n > 1) = $b", "1"),
+        ("not (($n > 1) + 1 = 2)", "0"),
+        ("(($n > 1) + 1) * (($n &lt; 1) + 3)", "6"),
+        ("max($n > 1, 5, $b)", "5"),
+        ("isnumber($n) + 1", "2"),
+        ("isnumber(($n > 1) + 1) = $b", "1"),
+        ("2($n > 1)", "2"),
+        ("($n > 1)^2 + ($b or false)", "2"),
+        ("sec($n > 9)", "1"),
+        ("($m = $k) + 1", "2"),
+        ("(1 &lt; $n &lt; 3) + 1", "2"),
+        ("$n.hide + ($n > 1)", "1"),
+        // A number is no operand of a connective, nor is a sum of counts.
+        ("$n and $b", "0"),
+        ("(($n > 1) + 1) and $b", "\u{ff3f}"),
+    ];
+    for (content, shows) in cases {
+        let doc = load(&format!(
+            r#"<setup><boolean name="b">true</boolean><number name="n">2</number><math name="m">y</math><math name="k">y</math></setup>
+               <p name="p"><number convertBoolean>{content}</number></p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), shows, "{content}");
+    }
+}

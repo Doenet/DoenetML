@@ -40,12 +40,16 @@ impl Outlining<'_> {
     /// Give every container copy its clones. A copy of a copy is expanded
     /// after its referent, whatever the document's order.
     pub(super) fn expand_container_copies(&mut self) {
-        for (t, e) in std::mem::take(&mut self.container_copies) {
-            // Nothing is expanding between two copies here, so none is
-            // reached again; were one, it is boxed like any failure.
-            if let Err(error) = self.expand_container_copy(t, e) {
-                self.boxes
-                    .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+        // One made again as a choice may outline others in its branches:
+        // until none is left, a choice holding itself being an error.
+        while !self.container_copies.is_empty() {
+            for (t, e) in std::mem::take(&mut self.container_copies) {
+                // Nothing is expanding between two copies here, so none is
+                // reached again; were one, it is boxed like any failure.
+                if let Err(error) = self.expand_container_copy(t, e) {
+                    self.boxes
+                        .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
+                }
             }
         }
     }
@@ -108,6 +112,17 @@ impl Outlining<'_> {
             {
                 self.boxes.record(node, &error);
             }
+            // A name the branches lack or give other types is the
+            // reference's error: the compile runs again with it naming
+            // nothing, and the tag is made (DIAGNOSTICS-2.7, #4596).
+            let node = self.outlined(t).elems[e.index()].node;
+            if matches!(
+                error,
+                Error::NameMissingInBranch { .. } | Error::NameTypeChangesWithBranch { .. }
+            ) && node != NodeId::NONE
+            {
+                self.boxes.fail(error.clone(), Some(node));
+            }
             self.boxes
                 .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
@@ -148,10 +163,30 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// The every-branch error of the interface name reference `p` ends at,
+    /// a group of several in one case and one collection in another, or,
+    /// where a `group` is made of it, any two types or a name missing.
+    fn iface_copy_differs(&self, p: RefId, group: bool) -> Option<Error> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        let rd = self.rd();
+        rd.iface_groups_differ(*cid, path, plan.node).or_else(|| {
+            (group && plan.prop.is_none() && plan.entries.is_empty())
+                .then(|| rd.iface_name_differs(*cid, path, plan.node))
+                .flatten()
+        })
+    }
+
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
-        let p = self
-            .with_clones(|cp| cp.plan_extend(t, e))?
-            .expect("a container copy extends");
+        let Some(p) = self.with_clones(|cp| cp.plan_extend(t, e))? else {
+            // A group that holds the choice it is made from, beside content
+            // of its own: its children are made.
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.extend = None;
+            return Ok(());
+        };
         // Planning made it again as the select it extends (#3893): it
         // copies nothing.
         if self.group_made_a_choice(t, e) {
@@ -182,7 +217,20 @@ impl Outlining<'_> {
         {
             return self.copy_iface_cases(t, e, p, cid, &xs);
         }
+        // A group named after an index into each case's collection (`<group
+        // extend="$cc.r[1].g"/>`): the component each case's stands for,
+        // case by case (#4596).
+        if self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group)
+            && let Some((cid, xs)) = self.rd().group_items(&self.ar, p)
+        {
+            return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
+        let group = self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group);
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are
         // cloned here and read through the path.
@@ -202,6 +250,12 @@ impl Outlining<'_> {
                 self.settled.iteration_copies.insert((t, e), p);
                 (it, ROOT_SCOPE)
             }
+            // An iteration a cell names (`<group extend="$r[$k]"/>`), of
+            // values: a component for each, reading its value there.
+            None if let Some((it, xs)) = self.iteration_by_cell(t, e, p) => {
+                self.settled.iteration_copies.insert((t, e), p);
+                return self.copy_values_by_cell(t, e, p, it, &xs);
+            }
             // A pick of a select of several options, each holding one
             // element: the copy holds a select picking as that pick does,
             // each option a copy of its element read through the pick
@@ -213,6 +267,19 @@ impl Outlining<'_> {
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
+            None if let Some(error) = self.iface_copy_differs(p, group) => return Err(error),
+            // On a group's tag, a group in every case (#4596): of one
+            // value each, that value, read through the name; else a
+            // conditional's cases.
+            None if group && let Some((cid, xs)) = self.rd().iface_group_cases(&self.ar, p) => {
+                // A copy holds the case shown when it is made
+                // (COPIES-1.1): cases of its own.
+                let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+                if !unlinked && let Some((ty, name)) = self.rd().iface_value(&self.ar, p) {
+                    return self.copy_value_named_in_cases(t, e, p, ty, name);
+                }
+                return self.copy_iface_cases(t, e, p, cid, &xs);
+            }
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
                 return self.copy_iface_cases(t, e, p, cid, &xs);
             }
@@ -247,6 +314,13 @@ impl Outlining<'_> {
                 .component_type
                 .plays(Role::Group)
             && self.group_made_a_choice(rt, r)
+            // A copy of what a conditional shows is not that conditional
+            // again (#3841).
+            && (self.outlined(rt).elems[r.index()]
+                .component_type
+                .choice_prop()
+                .is_none()
+                || self.only_links(self.outlined(t).elems[e.index()].node))
         {
             let ty = self.outlined(rt).elems[r.index()].component_type;
             {
@@ -254,8 +328,11 @@ impl Outlining<'_> {
                 el.component_type = ty;
                 el.planned_as = ty;
             }
+            // Found already: the path may lead through a branch.
+            self.choice_extend_target = Some((rt, r));
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            self.choice_extend_target = None;
             // The lists its options hold settle now, as the group's did.
             self.settle_lists();
             return Ok(());
@@ -295,12 +372,13 @@ impl Outlining<'_> {
     }
 
     /// Whether element `e` of template `t` is a `<group>` written to
-    /// extend a select, made again as that select (#3893): a choice now,
-    /// holding what it shows, so no container copy.
+    /// extend a select or a conditional, made again as that (#3893): a
+    /// choice now, holding what it shows, so no container copy.
     fn group_made_a_choice(&self, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
-        matches!(el.body, Body::Choice(c) if !self.settled.choices[c.index()].reactive)
+        matches!(el.body, Body::Choice(_))
             && el.source != NodeId::NONE
+            && el.source != el.node
             && el.node != NodeId::NONE
             && self.dast.kind(el.node) == NodeKind::Element
             && self.dast.str(el.node) == "group"
@@ -344,6 +422,135 @@ impl Outlining<'_> {
             Body::Repeat { template } => Some(template),
             _ => None,
         }
+    }
+
+    /// The iteration template a `<group>` `e` of template `t` extends by
+    /// an index a cell gives (`$r[$k]`, REFERENCES-1.10), and the
+    /// components it holds, when each is a value: a component is not read
+    /// through a cell, its value is. None for a copy, which keeps the
+    /// iteration it was made from.
+    fn iteration_by_cell(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+    ) -> Option<(TemplateId, Vec<ElemId>)> {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.component_type.plays(Role::Group) || el.copy.unlinked() {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let [before @ .., Step::Elem(x), Step::Iter(ip)] = &plan.steps[..] else {
+            return None;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !ip.is_dynamic()
+            || !before.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Body::Repeat { template } =
+            self.outlined(self.rd().template_up(t, plan.hops)).elems[x.index()].body
+        else {
+            return None;
+        };
+        let mut xs = Vec::new();
+        for c in &self.outlined(template).children {
+            match *c {
+                Child::Text(s) if self.dast.strings.get(s).trim().is_empty() => {}
+                Child::Elem(x) => {
+                    let el = &self.outlined(template).elems[x.index()];
+                    let ty = el.component_type;
+                    if !ty.copyable()
+                        || ty.symbolic()
+                        || ty.is_input()
+                        || !matches!(el.body, Body::Plain)
+                        || ty.resolve_prop("value").is_none()
+                        // Its own `hide` or how it is shown would be lost.
+                        || el.node == NodeId::NONE
+                        || self
+                            .dast
+                            .attrs(el.node)
+                            .any(|a| !self.dast.attr_name(a).eq_ignore_ascii_case("name"))
+                        || self.dast.children(el.node).iter().any(|&c| {
+                            self.dast.kind(c) == NodeKind::Element
+                                && self.rd().is_presentation_child(c)
+                        })
+                    {
+                        return None;
+                    }
+                    xs.push(x);
+                }
+                _ => return None,
+            }
+        }
+        Some((template, xs))
+    }
+
+    /// Give group `e` of template `t` one component of type `ty` reading
+    /// what `p` names, a group of one value in every case, by `name`, that
+    /// value's in each of them.
+    fn copy_value_named_in_cases(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        ty: ComponentType,
+        name: StrId,
+    ) -> Result<()> {
+        let scope = self.rd().child_scope(t, e);
+        let ne = self.push_elem_visible_to(t, NodeId::NONE, ty, name, scope, e)?;
+        let copy = self.outlined(t).elems[e.index()].copy;
+        let el = &mut self.outlined_mut(t).elems[ne.index()];
+        el.extend = Some(p);
+        el.copy = copy;
+        self.work.to_plan.push((t, ne));
+        // Planned as one written with `extend` is.
+        self.settled.branch_prop_elems.insert((t, ne));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.insert(0, Child::Elem(ne));
+        el.extend = None;
+        if el.node == NodeId::NONE {
+            el.cloned = false;
+        }
+        Ok(())
+    }
+
+    /// Give group `e` of template `t` a component for each of `xs`, those
+    /// of iteration `it`, which `p` reaches by a cell: of its type and
+    /// name, reading its value there.
+    fn copy_values_by_cell(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        it: TemplateId,
+        xs: &[ElemId],
+    ) -> Result<()> {
+        let scope = self.rd().child_scope(t, e);
+        let mut kids = Vec::with_capacity(xs.len());
+        for &x in xs {
+            let el = &self.outlined(it).elems[x.index()];
+            let (ty, name) = (el.component_type, el.name);
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.steps.push(Step::Elem(x));
+            plan.prop = ty.resolve_prop("value").map(|sel| RefProp::of(ty, sel));
+            let rp = self.ar.push_ref(plan);
+            let ne = self.push_elem_visible_to(t, NodeId::NONE, ty, name, scope, e)?;
+            self.outlined_mut(t).elems[ne.index()].extend = Some(rp);
+            self.work.to_plan.push((t, ne));
+            // Planned as one written with `extend` is.
+            self.settled.branch_prop_elems.insert((t, ne));
+            kids.push(Child::Elem(ne));
+        }
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.splice(0..0, kids);
+        el.extend = None;
+        if el.node == NodeId::NONE {
+            el.cloned = false;
+        }
+        Ok(())
     }
 
     /// Whether the iteration reference `p` of template `t` ends in (as
@@ -502,9 +709,7 @@ impl Outlining<'_> {
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).children = vec![Child::Elem(r)];
             // The path, from one level down: the pick, as this option's.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::InOption(b));
             through.steps.push(Step::Elem(x));
             let rp = self.ar.push_ref(through);
@@ -538,6 +743,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),
@@ -607,9 +813,7 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((t, ne)));
             // The path, from one level down: case k of the conditional,
             // its element x.
-            let mut through = plan.clone();
-            through.hops += 1;
-            through.steps = through.steps.iter().map(|s| s.shifted(1)).collect();
+            let mut through = self.ar.plan_down(&plan, 1);
             through.steps.push(Step::Item(
                 Collection::Picks,
                 IndexPlan::constant(k as i64 + 1),
@@ -629,7 +833,7 @@ impl Outlining<'_> {
                             )
                         })?;
                         let ty = self.outlined(template).elems[y.index()].component_type;
-                        through.steps.push(Step::Iter(ix).shifted(1));
+                        through.steps.push(Step::Iter(self.ar.index_down(&ix, 1)));
                         through.steps.push(Step::Elem(y));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, ty, StrId::NONE);
@@ -650,7 +854,7 @@ impl Outlining<'_> {
                             })?;
                         through
                             .steps
-                            .push(Step::Item(Collection::Picks, ix).shifted(1));
+                            .push(Step::Item(Collection::Picks, self.ar.index_down(&ix, 1)));
                         let rp = self.ar.push_ref(through);
                         let r = self.add_synthetic(bt, Role::Group.ty(), StrId::NONE);
                         self.outlined_mut(bt).elems[r.index()].copy = copy;
@@ -720,6 +924,7 @@ impl Outlining<'_> {
             branch_keys: def.branch_keys.clone(),
             conditions: def.conditions.clone(),
             num_to_select: def.num_to_select,
+            count_at: None,
             with_replacement: false,
             weights: def.weights.clone(),
             for_variants: Vec::new(),
@@ -784,6 +989,44 @@ impl Outlining<'_> {
         }
     }
 
+    /// The conditional element `c` of template `ft` is, and the one
+    /// component each of its cases holds, when a copy made it
+    /// ([`Self::copy_cases`]), with no DoenetML of its own.
+    fn made_conditional(&self, ft: TemplateId, c: ElemId) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let el = &self.outlined(ft).elems[c.index()];
+        let Body::Choice(cid) = el.body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        if !def.reactive || self.source_node(ft, c) != NodeId::NONE {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = def
+            .branches
+            .iter()
+            .map(|&b| self.rd().one_elem(b))
+            .collect();
+        Some((cid, xs?))
+    }
+
+    /// A reference to element `c` of template `ft`, the original of a
+    /// clone, through `path` where the original is in another template.
+    fn reference_to_original(&mut self, ft: TemplateId, c: ElemId, path: Option<RefId>) -> RefId {
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(c)],
+            None,
+            RefDisplay::Spelled(format!("(copy of {})", self.rd().elem_label(ft, c)).into()),
+        );
+        let ep = self.ar.push_ref(plan);
+        match path {
+            Some(path) => {
+                Reader::new(self.dast, &self.settled).rebase_ref_through(&mut self.ar, path, ep)
+            }
+            None => ep,
+        }
+    }
+
     /// Clones, in template `t`, of the children of `from`, an element of
     /// template `ft` (its root's, for [`ROOT_SCOPE`]): `t`'s own, or the
     /// one the copy's path reaches.
@@ -812,6 +1055,15 @@ impl Outlining<'_> {
                     // clone takes the type outlining settled for its original.
                     if self.is_container_copy(ft, c) {
                         self.expand_container_copy(ft, c)?;
+                    }
+                    // A conditional a copy made (a group made from a name
+                    // in the cases, #4596) has no DoenetML to outline
+                    // again: one following it.
+                    if let Some((cid, xs)) = self.made_conditional(ft, c) {
+                        let ep = self.reference_to_original(ft, c, path);
+                        let held = self.outlined(t).elems[root.index()].copy.unlinked();
+                        out.push(Child::Elem(self.copy_cases(t, root, ep, cid, &xs, held)?));
+                        continue;
                     }
                     let el = self.rd().outlined_elem(ft, c)?;
                     let (component_type, name) = (el.component_type, el.name);
@@ -866,25 +1118,7 @@ impl Outlining<'_> {
                         stop,
                     )?;
                     self.clone_stops.insert((t, ne), stop);
-                    let plan = RefPlan::made(
-                        0,
-                        vec![Step::Elem(c)],
-                        None,
-                        RefDisplay::Spelled(
-                            format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
-                        ),
-                    );
-                    let ep = self.ar.push_ref(plan);
-                    // An original in another template is named through the
-                    // copy's path.
-                    let ep = match path {
-                        Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
-                            &mut self.ar,
-                            path,
-                            ep,
-                        ),
-                        None => ep,
-                    };
+                    let ep = self.reference_to_original(ft, c, path);
                     let copy = self.outlined(t).elems[root.index()].copy;
                     // A clone in an answer copy that writes content of its
                     // own is read as its original's DoenetML, beside that
@@ -929,7 +1163,9 @@ impl Outlining<'_> {
                         self.outlined_mut(t).elems[ne.index()].cloned = false;
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.rebuild_repeat(t, ne)?;
+                        // Its original is the repeat it is, whatever the
+                        // path to it goes through (a case, #3811).
+                        self.rebuild_repeat_of(t, ne, Some((ft, c)))?;
                         self.work.to_plan.push((t, ne));
                         out.push(Child::Elem(ne));
                         continue;
@@ -958,7 +1194,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         if let Body::Choice(cid) = self.outlined(t).elems[ne.index()].body
                             && (path.is_some() || copy != CopyKind::Copy)
                         {
@@ -990,7 +1226,7 @@ impl Outlining<'_> {
                         }
                         self.work.clones.of.remove(&(t, ne));
                         self.work.clones.rebuilt.insert((t, ne), root);
-                        self.add_choice(t, ne, source)?;
+                        self.add_choice_again(t, ne, source, (ft, c), ep)?;
                         // An extend's cases' components are its original's
                         // (ADR 0140 decision 3, #3868).
                         if !copy.unlinked()
@@ -1117,31 +1353,59 @@ impl Outlining<'_> {
         }
         let tag = d.str(node);
         // A list over a repeat's points is its own type (ADR 0091).
-        let of_points = el.component_type.over_iterations().is_some()
-            || d.attr_peek(node, "type").is_some_and(|a| {
-                self.rd().attr_text(a).is_some_and(|ty| {
-                    let ty = ty.trim();
-                    ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
-                })
-            });
+        // One over a sort's is its items, as any list of a sort is.
+        let of_points = self.rd().names_an_order(&self.ar, t, p).is_none()
+            && (el.component_type.over_iterations().is_some()
+                || d.attr_peek(node, "type").is_some_and(|a| {
+                    self.rd().attr_text(a).is_some_and(|ty| {
+                        let ty = ty.trim();
+                        ty.eq_ignore_ascii_case("point") || ty.eq_ignore_ascii_case("vector")
+                    })
+                }));
         let is_list = (tag == "list" && !of_points)
-            || ComponentType::from_tag(tag)
-                .is_some_and(|ty| ty.list_entry().is_some() && ty.over_iterations().is_none());
-        if !is_list
-            || !d.attr_name(a).eq_ignore_ascii_case("extend")
-                && !d.attr_name(a).eq_ignore_ascii_case("copy")
+            || ComponentType::from_tag(tag).is_some_and(|ty| {
+                ty.list_entry().is_some()
+                        && ty.over_iterations().is_none()
+                        // A sort or a shuffle is made from its own tag alone
+                        // (COPIES-2.4).
+                        && !ty.reads_literals_as_math()
+            });
+        if !d.attr_name(a).eq_ignore_ascii_case("extend")
+            && !d.attr_name(a).eq_ignore_ascii_case("copy")
         {
             return false;
         }
-        // A tag that is a list, not a math, which only holds one.
-        let whole = tag == "list"
-            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         let blank = d.children(node).iter().all(|&k| match d.kind(k) {
             NodeKind::Text => d.str(k).trim().is_empty(),
             NodeKind::Other => true,
             _ => false,
         });
         let plan = &self.ar.refs[p.index()];
+        // One thing that is no list (`<list extend="$a"/>` of an atom, a
+        // math, a repeat's `$r[1]`): the list of it alone (LISTS-1.8,
+        // #4579).
+        if blank
+            && tag == "list"
+            && plan.prop.is_none()
+            && plan.entries.is_empty()
+            && let Ok((Some(rt), _)) = self.rd().ref_target(&self.ar, t, p)
+            && rt.entry_row().is_none()
+            && rt.structure_kind().is_none()
+            && !rt.plays(Role::Group)
+            && !rt.plays(Role::Refused)
+            && matches!(
+                crate::components::types::extend_as(rt, el.component_type, ""),
+                ExtendAs::NotBuilt | ExtendAs::NotA(_)
+            )
+        {
+            return true;
+        }
+        if !is_list {
+            return false;
+        }
+        // A tag that is a list, not a math, which only holds one.
+        let whole = tag == "list"
+            || ComponentType::from_tag(tag).is_some_and(|ty| ty.entry_row().is_some());
         // The pick of a select of one that extends another: the pick is made
         // again after this list's type settles, so it is read as content.
         if blank
@@ -1167,7 +1431,9 @@ impl Outlining<'_> {
             && matches!(
                 self.rd().ref_target(&self.ar, t, p),
                 Ok((Some(rt), Some((rt_t, re))))
-                    if match self.outlined(rt_t).elems[re.index()].body {
+                    // A shuffle made from a shuffle is a copy: it draws
+                    // what that one drew (ADR 0059).
+                    if rt != el.component_type && match self.outlined(rt_t).elems[re.index()].body {
                         // A repeat written with a body, not one whose
                         // items follow a table (a regular polygon's).
                         Body::Repeat { template } => {
@@ -1182,6 +1448,8 @@ impl Outlining<'_> {
                         Body::Collect { .. } => {
                             rt.def().machinery == Some(crate::components::Machinery::Collect)
                         }
+                        // A sort or a shuffle: its items, in its order.
+                        Body::Plain if rt.reads_literals_as_math() => true,
                         // A select of several picks (LISTS-2.5).
                         Body::Choice(cid) => {
                             let def = &self.settled.choices[cid.index()];
@@ -1258,6 +1526,16 @@ impl Outlining<'_> {
         // as `<list>$r</list>` reads it (names.md, #3015).
         if self.list_of_a_repeat(t, e, a, p) {
             self.settled.extend_as_content.insert((t, e));
+            // A list of components shows its items: the reference is its
+            // one child, as written in it.
+            if self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::ItemList)
+            {
+                let kids =
+                    self.add_children(t, Some(e), name_scope, self.dast.attr_children(a), false);
+                self.outlined_mut(t).elems[e.index()].children.extend(kids);
+            }
             return Ok(None);
         }
         // A tag made from a name a `<conditionalContent>` with no `<else>`
@@ -1266,29 +1544,8 @@ impl Outlining<'_> {
         if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
             Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
             _ => None,
-        }) && self.settled.choices[choice.index()].reactive
-            // An `<else>`, or a case whose condition is written `true`,
-            // is shown whenever no case before it is: never missing.
-            && !self.settled.choices[choice.index()]
-                .conditions
-                .iter()
-                .any(|c| {
-                    c.is_none_or(|a| {
-                        self.rd()
-                            .attr_text(a)
-                            .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
-                    })
-                })
-        {
-            let written = self.dast.macro_written(m);
-            let tag = self.dast.str(node).to_string();
-            self.ar.warn(
-                node,
-                "doenet-i0055",
-                &format!(
-                    "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
-                ),
-            );
+        }) {
+            self.warn_missing_without_case(choice, node, m);
         }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
         // extend is a place that wants its own type (ADR 0076 §4), and what
@@ -1334,25 +1591,50 @@ impl Outlining<'_> {
             && let Ok((_, Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && matches!(self.ar.refs[p.index()].steps.last(), Some(&Step::Elem(x)) if x == re)
             && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
-            && self.one_component_cases(cid)
+            // A copy holds the case it is made from (COPIES-1.1), which this
+            // core does not do for a value: one of a conditional with no
+            // else stays refused.
+            && (self.rd().one_component_cases(cid)
+                || !self.outlined(t).elems[e.index()].copy.unlinked()
+                    && self.one_component_each_case(cid))
         {
             self.ar
                 .ref_mut(p)
                 .steps
                 .push(Step::Iface(cid, Box::new([])));
+            self.warn_missing_without_case(cid, node, m);
         }
-        // A `<group>` extending a `<group rendered>`, which is a
-        // conditional (PLACEMENT-1.2, #3868): that conditional rebuilt
+        // A value copied from what each case names or holds (`<math
+        // copy="$cc.x"/>`, `<math copy="$cc"/>`): of the case shown when
+        // it is made, held (COPIES-1.1).
+        let p = if self.outlined(t).elems[e.index()].copy.unlinked() && !component_type.container()
+        {
+            self.held_case_copy(t, e, p)?.unwrap_or(p)
+        } else {
+            p
+        };
+        // A `<group>` extending a conditional, or a `<group rendered>`,
+        // which is one (PLACEMENT-1.2, #3868): that conditional rebuilt
         // where the extend stands, as an extend of one is (#3767).
         if component_type.plays(Role::Group)
             && self.ar.refs[p.index()].prop.is_none()
             && let Ok((Some(rt), Some((rt_t, re)))) = self.rd().ref_target(&self.ar, t, p)
             && rt.choice_prop().is_some()
-            && {
-                let source = self.source_node(rt_t, re);
-                source != NodeId::NONE && self.dast.str(source) == "group"
-            }
+            && let Body::Choice(cid) = self.outlined(rt_t).elems[re.index()].body
+            && self.settled.choices[cid.index()].reactive
         {
+            // A copy written in a conditional's case is made when that case
+            // is shown, from the case its source shows then; this core
+            // makes it at load: refused, as in `copy_iface_cases` (#3840).
+            if self.outlined(t).elems[e.index()].copy.unlinked() && self.in_conditional_case(t) {
+                return Err(Error::Unsupported(
+                    "a group copied from a <conditionalContent>, written in a case of another: made when that case is shown"
+                        .into(),
+                ));
+            }
+            if self.group_of_choice(t, e, p, rt) {
+                return Ok(None);
+            }
             {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
                 el.component_type = rt;
@@ -1360,6 +1642,8 @@ impl Outlining<'_> {
             }
             let mut done = HashSet::default();
             self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            // The lists its cases hold settle now, as the source's did.
+            self.settle_lists();
             return Ok(Some(p));
         }
         // A `<group>` extending a select, of one pick or several: that
@@ -1409,6 +1693,10 @@ impl Outlining<'_> {
                     referent_type: ty.tag().into(),
                     component_type: component_type.tag().into(),
                 });
+            }
+            if self.group_of_choice(t, e, p, ty) {
+                self.settle_lists();
+                return Ok(None);
             }
             {
                 let el = &mut self.outlined_mut(t).elems[e.index()];
@@ -1481,6 +1769,25 @@ impl Outlining<'_> {
                 referent: self.dast.macro_written(m),
                 kind,
                 component_type: component_type.tag().into(),
+            });
+        }
+        // A sort or a shuffle is made from its own tag alone, not from a
+        // repeat or another collection (COPIES-2.4).
+        if component_type.reads_literals_as_math()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.ar.refs[p.index()].entries.is_empty()
+            && let Some((rt, re)) = self.rd().static_target(&self.ar, t, p)
+            && let of = &self.outlined(rt).elems[re.index()]
+            && matches!(of.body, Body::Repeat { .. } | Body::Collect { .. })
+            && of.component_type.lists_items()
+        {
+            let referent = self.dast.macro_written(m);
+            let tag = component_type.tag();
+            return Err(Error::ExtendNotA {
+                referent_type: of.component_type.tag().into(),
+                component_type: tag.into(),
+                hint: format!(". To order its items, write <{tag}>${referent}</{tag}>"),
+                referent,
             });
         }
         if !component_type.container()
@@ -1687,10 +1994,162 @@ impl Outlining<'_> {
             .map(|tag| format!("`<{tag}>`"))
     }
 
+    /// What a value `e` copied from an interface name of a conditional is
+    /// made of: a conditional of its own, shown nowhere, that holds the
+    /// case shown when the copy is made; `e` extends that name of it. None
+    /// where reference `p`
+    /// ends at no such name.
+    fn held_case_copy(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Option<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last().cloned() else {
+            return Ok(None);
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !self.settled.choices[cid.index()].reactive
+        {
+            return Ok(None);
+        }
+        // Written in a conditional's case, it is made when that case is
+        // shown, as in `copy_iface_cases` (#3840).
+        if self.in_conditional_case(t) {
+            return Err(Error::Unsupported(
+                "a copy of what every case of a <conditionalContent> holds, written in a case of another: made when that case is shown"
+                    .into(),
+            ));
+        }
+        let mut of = self.ar.refs[p.index()].clone();
+        of.steps.pop();
+        let of = self.ar.push_ref(of);
+        let (m, copy) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (self.ar.refs[p.index()].node, el.copy)
+        };
+        let at = self.settled.choices[cid.index()].at;
+        let ty = self.outlined(at.0).elems[at.1.index()].component_type;
+        let scope = self.rd().child_scope(t, e);
+        let x = self
+            .push_elem(t, m, ty, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[x.index()].copy = copy;
+        self.work.to_plan.push((t, x));
+        let held = self.hold_case(t, x, of).ok_or_else(|| {
+            Error::Unsupported(
+                "a copy of what a case holds, from where its path cannot name the <conditionalContent>"
+                    .into(),
+            )
+        })?;
+        let q = self.ar.push_ref(RefPlan::made(
+            0,
+            vec![Step::Elem(x), Step::Iface(held, path)],
+            None,
+            self.ar.refs[p.index()].display.clone(),
+        ));
+        self.ar.ref_mut(q).node = m;
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.copy = CopyKind::Extend;
+        el.extend = Some(q);
+        Ok(Some(q))
+    }
+
+    /// A `<group>` `e` made from the choice reference `p` names, of type
+    /// `ty`, that holds content of its own: it stays a group, holding that
+    /// choice shown again and then its content (COPIES-1.10), as
+    /// `<group>$s more</group>` does. False for one with none, which is
+    /// made that choice itself, unless it is a copy of a conditional.
+    fn group_of_choice(&mut self, t: TemplateId, e: ElemId, p: RefId, ty: ComponentType) -> bool {
+        let (node, copy) = {
+            let el = &self.outlined(t).elems[e.index()];
+            (el.node, el.copy)
+        };
+        let d = self.dast;
+        // A copy of a conditional holds the case shown when it is made
+        // (COPIES-1.1), so it is no conditional of its own.
+        let held = copy.unlinked() && ty.choice_prop().is_some();
+        if node == NodeId::NONE
+            || !held
+                && !d
+                    .children(node)
+                    .iter()
+                    .any(|&c| d.kind(c) != NodeKind::Other && !self.rd().is_blank(c))
+        {
+            return false;
+        }
+        let Some(m) = ["extend", "copy", "copyWithState"]
+            .iter()
+            .find_map(|a| d.attr_peek(node, a))
+            .and_then(|a| self.rd().single_macro(a))
+        else {
+            return false;
+        };
+        let scope = self.rd().child_scope(t, e);
+        let x = self
+            .push_elem(t, m, ty, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.outlined_mut(t).elems[x.index()].copy = copy;
+        self.outlined_mut(t).elems[e.index()]
+            .children
+            .insert(0, Child::Elem(x));
+        self.work.to_plan.push((t, x));
+        if held {
+            self.hold_case(t, x, p);
+        } else {
+            let mut done = HashSet::default();
+            self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
+        }
+        true
+    }
+
+    /// Make element `x` the conditional reference `p` names, written again,
+    /// that holds the case shown when it is made (COPIES-1.1). None where
+    /// it can't be made: `x` is boxed.
+    fn hold_case(&mut self, t: TemplateId, x: ElemId, p: RefId) -> Option<ChoiceId> {
+        let mut done = HashSet::default();
+        self.rebuild_choice_extend(t, x, Some(p), &[], &mut done, 0);
+        let Body::Choice(cid) = self.outlined(t).elems[x.index()].body else {
+            return None;
+        };
+        let def = &mut self.settled.choices[cid.index()];
+        def.follows = Some(p);
+        def.follow_held = true;
+        // The lists its cases hold settle now, as the source's did.
+        self.settle_lists();
+        Some(cid)
+    }
+
+    /// An info at `node`, a tag made from what reference `m` names in
+    /// conditional `choice`, where no case may be shown: it is missing
+    /// while none is.
+    fn warn_missing_without_case(&mut self, choice: ChoiceId, node: NodeId, m: NodeId) {
+        // An `<else>`, or a case whose condition is written `true`, is
+        // shown whenever no case before it is: never missing.
+        let def = &self.settled.choices[choice.index()];
+        if !def.reactive
+            || def.conditions.iter().any(|c| {
+                c.is_none_or(|a| {
+                    self.rd()
+                        .attr_text(a)
+                        .is_some_and(|t| t.trim().eq_ignore_ascii_case("true"))
+                })
+            })
+        {
+            return;
+        }
+        let written = self.dast.macro_written(m);
+        let tag = self.dast.str(node).to_string();
+        self.ar.warn(
+            node,
+            "doenet-i0055",
+            &format!(
+                "`${written}` names what a case holds, and the `<conditionalContent>` has no `<else>`: while no case is shown, this `<{tag}>` is missing."
+            ),
+        );
+    }
+
     /// Whether choice `cid` stands in as the component of its case chosen
-    /// ([`SourceReader::one_component_cases`]).
-    fn one_component_cases(&self, cid: ChoiceId) -> bool {
-        self.rd().one_component_cases(cid)
+    /// ([`SourceReader::one_component_each_case`]).
+    fn one_component_each_case(&self, cid: ChoiceId) -> bool {
+        self.rd().one_component_each_case(cid)
     }
 
     /// Make each bare `$ref` child that names a container element of its

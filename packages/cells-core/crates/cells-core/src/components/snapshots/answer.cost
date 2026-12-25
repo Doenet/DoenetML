@@ -29,10 +29,10 @@ a label is the answer's, shown on the input it makes: cells 74 · essential 24 �
 choices are an input the answer makes and credits: cells 54 · essential 11 · constant 26 · instrs 16 · components 7
 a choice named in the answer says whether it is chosen: cells 47 · essential 10 · constant 21 · instrs 15 · components 7
 a choice input answer earns the submitted choice's credit: cells 54 · essential 11 · constant 26 · instrs 16 · components 6
-a choice answer that selects several earns credit when all are right: cells 81 · essential 19 · constant 28 · instrs 31 · components 6
-a choice answer that selects several of many choices: cells 291 · essential 75 · constant 98 · instrs 101 · components 20
-a choice answer that selects several, matched in part: cells 81 · essential 19 · constant 28 · instrs 31 · components 6
-a choice input that selects several, matched in part, in an answer: cells 133 · essential 23 · constant 42 · instrs 64 · components 7
+a choice answer that selects several earns credit when all are right: cells 78 · essential 19 · constant 28 · instrs 27 · components 6
+a choice answer that selects several of many choices: cells 274 · essential 75 · constant 98 · instrs 83 · components 20
+a choice answer that selects several, matched in part: cells 78 · essential 19 · constant 28 · instrs 27 · components 6
+a choice input that selects several, matched in part, in an answer: cells 105 · essential 23 · constant 38 · instrs 39 · components 7
 a math of a choice answer's submitted is a number: cells 49 · essential 10 · constant 22 · instrs 16 · components 6
 a bare text answer makes the text input it reads: cells 39 · essential 11 · constant 16 · instrs 11 · components 3
 a text answer compares the submitted text with each award: cells 47 · essential 11 · constant 20 · instrs 15 · components 5
@@ -62,7 +62,7 @@ refused: a text in a math answer's award: cells 6 · essential 0 · constant 6 �
 an award extending one with a when is an error at it: cells 42 · essential 12 · constant 16 · instrs 13 · components 7
 an award extending another with content of its own is an error at it: cells 43 · essential 12 · constant 17 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 46 · essential 15 · constant 18 · instrs 12 · components 7
-referencesAreResponses names an indexed reference a when reads: cells 93 · essential 31 · constant 26 · instrs 34 · components 23
+referencesAreResponses names an indexed reference a when reads: cells 91 · essential 31 · constant 26 · instrs 32 · components 23
 referencesAreResponses names a reference through an index from an input: cells 63 · essential 16 · constant 35 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 49 · essential 13 · constant 19 · instrs 16 · components 9
 a when beside other content is content, compared with neither of two inputs: cells 56 · essential 21 · constant 16 · instrs 18 · components 8

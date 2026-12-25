@@ -291,6 +291,7 @@ impl Error {
             | Error::BadKeyword { attr, .. }
             | Error::BadSize { attr, .. }
             | Error::BadNumber { attr, .. }
+            | Error::BadParameter { attr, .. }
             | Error::BadStyleValue { attr, .. }
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
@@ -316,7 +317,29 @@ impl Error {
             }
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
-            Error::UnusableParameters { args, .. } => args.iter().cloned().collect(),
+            Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
+                args.iter().cloned().collect()
+            }
+            // An error whatever the count: a list can hold any number
+            // (LISTS-1.3). A property of several values is a list.
+            Error::ExtendsSeveral {
+                referent,
+                kind,
+                component_type,
+            } => BTreeMap::from([
+                ("source", format!("${referent}")),
+                ("componentType", component_type.clone()),
+                (
+                    "sourceType",
+                    match kind.as_str() {
+                        "property" => "list".to_string(),
+                        tag => tag.trim_matches(['`', '<', '>']).to_string(),
+                    },
+                ),
+                ("reason", "anyNumber".to_string()),
+                ("itemsFit", "true".to_string()),
+                ("indexSelectsOne", "true".to_string()),
+            ]),
             Error::SelectVariantOptionCount {
                 variant,
                 options,
@@ -333,6 +356,20 @@ impl Error {
             Error::UnknownName(name) | Error::AmbiguousName(name) => {
                 BTreeMap::from([("reference", format!("${name}"))])
             }
+            Error::IndexSelectsNothing { reference, tag } => {
+                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
+            }
+            Error::SortOfGroup {
+                component,
+                count,
+                first,
+            } => BTreeMap::from([
+                ("component", component.clone()),
+                ("itemKind", "group".to_string()),
+                ("item", "group".to_string()),
+                ("itemCount", count.to_string()),
+                ("firstType", first.clone()),
+            ]),
             Error::UnsupportedTag(tag) => BTreeMap::from([("componentType", tag.clone())]),
             Error::UpdateValueTypeDisagrees {
                 written,
@@ -428,9 +465,12 @@ impl Error {
             AmbiguousName(_) => "doenet-w0105",
             // reference-no-referent
             UnknownName(_) => "doenet-w0104",
+            IndexSelectsNothing { .. } => "doenet-w0180",
+            SortOfGroup { .. } => "doenet-e0077",
             UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
+            NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
             NoSuchAction { .. } => "cells-no-such-action",
@@ -451,7 +491,7 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             BadNumber { .. } => "cells-bad-number",

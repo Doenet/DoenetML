@@ -109,9 +109,29 @@ impl Clones {
 pub(in crate::compile) struct BranchProp {
     /// The name the elements carry.
     pub(in crate::compile) id: NameId,
-    /// Whether some branch's component lacks the property: a warning at
-    /// each reference that reads it.
-    pub(in crate::compile) lacked: bool,
+    /// The tag of the first branch's component that lacks the property,
+    /// where one does: a warning at each reference that reads it.
+    pub(in crate::compile) lacked: Option<Box<str>>,
+}
+
+/// What an index after a name every case of a conditional declares reads
+/// (`$cc.x[2]`, `$cc.x[$k].y`, `$cc[1]`), where each case's is a repeat or
+/// a select of several (ADR 0143, decision 3, #4584): each case has an
+/// element made for it, which extends what the index reads there, or
+/// nothing where that case has no such entry. They carry one name, as
+/// those of a [`BranchProp`] do.
+pub(in crate::compile) struct BranchItem {
+    /// The interface path the index follows, empty for the conditional's.
+    pub(in crate::compile) path: Box<[NameId]>,
+    /// The index, as read from a case.
+    pub(in crate::compile) index: IndexPlan,
+    /// Whether what it reads in every case is a group, which each element
+    /// made stands for the one component of.
+    pub(in crate::compile) of_groups: bool,
+    /// The names after the index, a `.` before each.
+    pub(in crate::compile) rest: Box<str>,
+    /// The name the elements carry.
+    pub(in crate::compile) id: NameId,
 }
 
 /// What outlining settles that the stages after it read and never change,
@@ -135,8 +155,12 @@ pub(in crate::compile) struct Settled {
     /// By (choice, property), a property references read after the choice
     /// whose branches' components are of different types (`$cc.x`, #4514).
     pub(in crate::compile) branch_props: HashMap<(ChoiceId, Box<str>), BranchProp>,
-    /// The elements made for them, each planned as one written with
-    /// `extend` is.
+    /// By conditional, what an index into a collection every case declares
+    /// reads (`$cc.x[2]`, #4584).
+    pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
+    /// The elements made for them, and for the values of an iteration a
+    /// group extends by a cell (`$r[$k]`, #3811), each planned as one
+    /// written with `extend` is.
     pub(in crate::compile) branch_prop_elems: HashSet<(TemplateId, ElemId)>,
     /// Whether every answer's children are outlined, the responses it
     /// records among them: before, a reference to an answer's one
@@ -228,6 +252,9 @@ pub(in crate::compile) struct Settled {
     /// `<description>` (#4134). Each describes where it is written, as
     /// `<description extend="$d"/>` would.
     pub(in crate::compile) description_refs: crate::fx::HashSet<NodeId>,
+    /// The children a `<number>` leaves out, with a warning: made for
+    /// their names, no content of it.
+    pub(in crate::compile) left_out: crate::fx::HashSet<NodeId>,
     /// By (template, node), the element outlining made of the node.
     pub(in crate::compile) elem_at: HashMap<(TemplateId, NodeId), ElemId>,
     /// By (template, first node of the index), the hidden `<number>`
@@ -248,6 +275,9 @@ pub(in crate::compile) struct Settled {
     /// `<list>$r</list>` reads it (names.md, #3015), not a copy of the
     /// repeat.
     pub(in crate::compile) extend_as_content: crate::fx::HashSet<(TemplateId, ElemId)>,
+    /// Each `<sort>` or `<shuffle>` a list names whole whose operands are
+    /// all points: its entries are points, two cells each.
+    pub(in crate::compile) point_orders: crate::fx::HashSet<(TemplateId, ElemId)>,
     /// Each container copy of a repeat's iteration (`<group
     /// extend="$r[2]"/>`, #3811), by (template, copy): its extend, which
     /// outlining clears once it has cloned the iteration's content, so a

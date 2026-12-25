@@ -45,8 +45,8 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    or perf counts move.
 2. **A point of two beside points of three is padded** with a 0 third
    coordinate, with one warning at the attribute
-   (`cells-padded-coordinate`, #4072). A point given by a reference keeps
-   two coordinates, and the blank third.
+   (`cells-padded-coordinate`, #4072). A point given by a reference has
+   the coordinates of the point it names (see the second amendment).
 3. **An index reads the third coordinate.** Where the source writes the
    shape with a point of three, `$pg.vertices[k][3]`, `$l.points[$k].z`
    and `$s.endpoints[2][3]` read entry `k` of `zs`. A point of it, or its
@@ -58,11 +58,9 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
    coordinates, as they draw a 3-D point. The area and perimeter of a
    polygon in space, and a polyline's length, which read pairs, are blank.
    A segment's length reads all three.
-6. **Not yet:** a shape whose points are references to points of three, a
-   segment placed by a midpoint in space, and lists of points of mixed
-   dimension (a list, a sort, a list input) keep two cells per entry. A
-   follow-up decides whether a list of points holds each entry's
-   dimension or the list's largest.
+6. **Not yet, at first:** a shape whose points are references to points of
+   three, a segment placed by a midpoint in space, and lists of points of
+   mixed dimension. The two amendments below settle these.
 7. **Not yet:** a point of more than three coordinates (`<point>(s,t,u,v)</point>`,
    which tags/sort.md sorts by a property) is refused: a point holds an
    `x`, a `y` and a `z` cell only. Holding more would need a point's
@@ -103,3 +101,43 @@ point of two never shows a blank third anywhere a reader sees it.
 - **Not yet:** a `<list type="vector">` of mixed dimension, and a write
   to one entry of a list of points that would change its dimension (an
   error at load, ACTIONS-1.3).
+
+## Amendment: a shape's points given by reference (2026-12-24)
+
+- **A reference to a point of three gives a shape its three coordinates**
+  (#2989). Whether it has three is read from the DoenetML
+  (`SourceReader::names_three`): its `z`, the coordinates it writes, the
+  point its content or its `extend` names, or an entry of a list written as
+  its own pieces. The shape is then in space as if the point were written
+  in it, and an index into it reads the third coordinate.
+- **A segment of one endpoint and a midpoint** is in space where either is,
+  the other padded with 0 (decision 2). A slope and a length place a segment
+  in the plane, with a warning that the third coordinate is dropped.
+- **A rectangle or another shape of the plane** warns of a third coordinate
+  it drops from a point named as it does of one written in it.
+- **Not yet:** a point whose count of coordinates follows a value (an entry
+  of a list input) gives a shape two, or, beside a point of three, a blank
+  third. The midpoint or center of a shape in space, read whole, is refused.
+
+## Amendment: a shape in space holds its points whole (2026-12-24)
+
+This replaces `zs` in decisions 1 and 3, following the JavaScript core where
+the spec is silent (#4803).
+
+- **`inSpace` replaces `zs`.** The one unnamed port holds a tuple of two:
+  the shape's points, a list of tuples, and its center or midpoint (blank
+  for a line). `$pg.vertices[2]`, `$pg.vertices`, `$pg.center` and
+  `$s.midpoint` show three coordinates in text and in math, and a third
+  coordinate read by an index is that of the entry.
+- **Elsewhere one is still refused**: a `<point>`, a `<list>` or an
+  attribute given a whole point of a shape always in space reads two cells
+  per point, so it is an error at the reference.
+- **A shape's dimension follows its points'.** One whose points are
+  entries of a list over a value (a list input's) is in space while any of
+  them has three coordinates, the others padded with 0. Nothing can tell
+  this at the load, so no diagnostic says so (ADR 0013). Its area,
+  perimeter, slope, equation and intercepts are blank while it is in space.
+- **Not yet:** those other readers of such a shape read its first two
+  coordinates, with nothing said, while its value has three.
+- **No cost in the plane:** `inSpace` is planned only for a shape with a
+  point of three, or one given by an entry of a list over a value.

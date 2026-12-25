@@ -484,9 +484,18 @@ impl RequestEngine<'_> {
             {
                 // A point asked where it is (the end a drag of the other
                 // holds, #3369) stays: the shift carries the points moved.
-                for p in pts.iter_mut().filter(|p| !at_rest(self.cells, p)) {
+                let mut shifted = pts.clone();
+                for p in shifted.iter_mut().filter(|p| !at_rest(self.cells, p)) {
                     p.values[0] += sx;
                     p.values[1] += sy;
+                }
+                // What a constraint holds back lands where the shift puts
+                // it. A point that reads another's value (a vector whose
+                // tail and displacement are one input) is off again by as
+                // much: the points take what their writes give, with no
+                // shift (INTERACTION-1.4).
+                if self.lands_as_asked(&shifted) {
+                    pts = shifted;
                 }
             }
         }
@@ -502,6 +511,33 @@ impl RequestEngine<'_> {
                 }
             }
         }
+    }
+
+    /// Whether every point of `pts` asked to move would land where it is
+    /// asked.
+    fn lands_as_asked(&mut self, pts: &[PointRequest]) -> bool {
+        let asked: Vec<(CellIdx, f64)> = pts
+            .iter()
+            .flat_map(|p| p.cells.into_iter().zip(p.values))
+            .collect();
+        let mut landed = Vec::with_capacity(asked.len());
+        realize(
+            self.program,
+            &mut self.sym,
+            self.cells,
+            self.essentials.clone(),
+            &asked,
+            &mut landed,
+        );
+        pts.iter()
+            .zip(landed.as_chunks::<2>().0)
+            .filter(|(p, _)| !at_rest(self.cells, p))
+            .all(|(p, r)| {
+                p.values
+                    .iter()
+                    .zip(r)
+                    .all(|(v, r)| (v - r).abs() <= REALIZED_TOL)
+            })
     }
 
     /// Several vertices of one regular polygon asked together, a whole
@@ -583,7 +619,10 @@ impl RequestEngine<'_> {
             let writes_number = |s: crate::program::SymIdx| {
                 matches!(
                     self.program.syms.get(s.index()).map(|sym| sym.kind),
-                    Some(SymKind::NumberAsMath { writes: true, .. })
+                    Some(
+                        SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
+                    )
                 )
             };
             match op {
@@ -630,12 +669,32 @@ impl RequestEngine<'_> {
             let Some(&value) = self.cells.get(cell.index()) else {
                 return false;
             };
+            // The missing index of none chosen names no choice to ask for
+            // back, but a place written there lands.
+            if let Op::ChoiceIndex(a, _) = op {
+                cell = a;
+                continue;
+            }
             match op.invert(self.cells, value) {
                 Some((c, _)) => cell = c,
                 None => return false,
             }
         }
         true
+    }
+
+    /// How many choices the place in `cell` is one of, where it is a place
+    /// chosen (`VecOp::ChosenPlaces`): a list input's entries written there
+    /// must each name one, or none is written (INTERACTION-1.7).
+    fn places(&self, cell: CellIdx) -> Option<f64> {
+        let p = self.program.producer_of(cell)?;
+        match self.program.instrs.get(p.index())?.op {
+            Op::Vec(_, _, v, _) => match self.program.vecs.get(v.index())? {
+                VecOp::ChosenPlaces { n } => Some(f64::from(*n)),
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// The exact number asked of `from`, run back through the scalar
@@ -656,7 +715,7 @@ impl RequestEngine<'_> {
         let d = (Some(d), f64::NAN);
         let engine = &mut *self.sym.engine;
         let h = match op {
-            Op::Copy(..) | Op::Shown(..) => d.0,
+            Op::Copy(..) | Op::Shown(..) | Op::NumberOrMath(..) => d.0,
             Op::Add(_, b) => engine.exact_arith('-', d, num(b)),
             Op::Sub(_, b) => engine.exact_arith('+', d, num(b)),
             Op::Mul(_, b) => engine.exact_arith('/', d, num(b)),
@@ -740,7 +799,9 @@ impl RequestEngine<'_> {
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        *x = crate::program::unsymbolic(*x);
+                        if !v.picks() {
+                            *x = crate::program::unsymbolic(*x);
+                        }
                     }
                     ok
                 }
@@ -1016,13 +1077,23 @@ impl RequestEngine<'_> {
                     if matches!(
                         self.program.syms[s.index()].kind,
                         SymKind::NumberAsMath { writes: true, .. }
+                            | SymKind::NumberAsWritten { .. }
                     ) =>
                 {
-                    let SymKind::NumberAsMath { symbolic, .. } = self.program.syms[s.index()].kind
+                    let (SymKind::NumberAsMath { symbolic, .. }
+                    | SymKind::NumberAsWritten { symbolic }) = self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
                     let input = self.program.operands_at(start, 1)[0];
+                    // A lowered math's formula as written, whose template
+                    // solves for the value it reads.
+                    let formula = match self.program.syms[s.index()].kind {
+                        SymKind::NumberAsWritten { .. } => {
+                            Some(self.program.operands_at(start, 2)[1])
+                        }
+                        _ => None,
+                    };
                     let d = desired[0].expect("the first output is asked: checked above");
                     let v = if d.is_nan() {
                         f64::NAN
@@ -1050,6 +1121,15 @@ impl RequestEngine<'_> {
                         // symbolic number (ADR 0139, #3441).
                         produced
                             .write(input, crate::program::symbolic(Handle::from_value(d).get()));
+                        true
+                    } else if let Some(formula) = formula
+                        && !d.is_nan()
+                        && !self.sym.engine.is_blank(Handle::from_value(d))
+                    {
+                        // Math that is no number runs back through the
+                        // formula (`$a+1` set to `y` asks `a` for `y - 1`),
+                        // kept only where a math holds it (ADR 0139).
+                        produced.write(formula, d);
                         true
                     } else {
                         false
@@ -1266,7 +1346,9 @@ impl RequestEngine<'_> {
                 // values, #3892): a desired value of as many entries as are
                 // live writes each that changes, one live entry the whole
                 // value; an expression to a math cell, its value to a
-                // number. Any other value is dropped.
+                // number. Any other value is dropped. Of places chosen with
+                // none chosen, one entry is the first (#3695); an entry
+                // that names no place drops them all.
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
@@ -1285,6 +1367,8 @@ impl RequestEngine<'_> {
                         0
                     };
                     let d = desired[0].expect("the first output is asked: checked above");
+                    let places = self.places(inputs[1]);
+                    let m = if places.is_some() { m.max(1) } else { m };
                     let engine = &mut *self.sym.engine;
                     let want: Option<Vec<Handle>> = match m {
                         _ if d.is_nan() => None,
@@ -1298,6 +1382,14 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, m as f64 + 1.0).is_none())
                         }
                     };
+                    let want = want.filter(|want| {
+                        places.is_none_or(|n| {
+                            want.iter().all(|&w| {
+                                let v = engine.evaluate(w, None);
+                                v.fract() == 0.0 && v >= 1.0 && v <= n
+                            })
+                        })
+                    });
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {
@@ -1479,10 +1571,14 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
-                // A text read as math (a spreadsheet's cell, #3444): the
-                // math asked, as text, to the text it reads.
+                // A text read as math (a spreadsheet's cell, #3444), or a
+                // list of texts as one of maths: the math asked, as text, to
+                // the text it reads.
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::TextAsMath) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextAsMath | SymKind::TextListAsMath
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
@@ -1561,6 +1657,29 @@ impl RequestEngine<'_> {
                         }
                         None => false,
                     }
+                }
+                // A control direction's word to its code, and its code to
+                // its word (`$c.vectorControlDirections[2]`, `direction`).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::DirectionWord | SymKind::DirectionCode
+                    ) =>
+                {
+                    use crate::program::bezier_controls;
+                    let input = self.program.operands_at(start, 1)[0];
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    let texts = self.sym.texts.as_mut();
+                    let value = match self.program.syms[s.index()].kind {
+                        SymKind::DirectionWord => {
+                            texts.and_then(|t| t.get(d)).and_then(bezier_controls::code)
+                        }
+                        _ => texts.map(|t| t.intern(bezier_controls::word(d))),
+                    };
+                    if let Some(v) = value {
+                        produced.write(input, v);
+                    }
+                    value.is_some()
                 }
                 // A boolean's word (a text input bound to a `<boolean>`,
                 // #3552): the word written, in any case, to its value; any
@@ -1750,6 +1869,42 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
+                // A math read as a matrix (`$m.matrix`), or its rows or
+                // columns (#2987): the math with those entries, its shape
+                // kept, to its expression; dropped for another size, or a
+                // math lowered to a number.
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::AsMatrix | SymKind::MatrixLines { .. }
+                    ) =>
+                {
+                    let kind = self.program.syms[s.index()].kind;
+                    let input = self.program.operands_at(start, 1)[0];
+                    let (h, d) = (
+                        self.value_after(input),
+                        desired[0].expect("the first output is asked: checked above"),
+                    );
+                    let written = (!h.is_nan() && !d.is_nan())
+                        .then(|| {
+                            let (h, d) = (Handle::from_value(h), Handle::from_value(d));
+                            let engine = &mut *self.sym.engine;
+                            match kind {
+                                SymKind::MatrixLines { cols } => {
+                                    engine.with_matrix_lines(h, d, cols)
+                                }
+                                _ => engine.with_matrix(h, d),
+                            }
+                        })
+                        .flatten();
+                    match written {
+                        Some(w) => {
+                            produced.write(input, w.to_value());
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 // An entry inside a math handle (ADR 0041): the value
                 // with that entry replaced, its head kept, to what it
                 // reads; dropped for an index that names no entry.
@@ -1757,10 +1912,11 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::Entry | SymKind::ListItem
+                        SymKind::Entry | SymKind::EntryInside | SymKind::ListItem
                     ) =>
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
+                    let inside = self.program.syms[s.index()].kind == SymKind::EntryInside;
                     let inputs = self.program.operands_at(start, 2);
                     // The value as the writes before this one left it: a
                     // point's two coordinates, each an entry of one math,
@@ -1772,6 +1928,8 @@ impl RequestEngine<'_> {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
                             if as_list {
                                 self.sym.engine.with_list_item(h, k, d)
+                            } else if inside && self.sym.engine.is_scalar_value(h) {
+                                None
                             } else {
                                 self.sym.engine.with_entry(h, k, d)
                             }

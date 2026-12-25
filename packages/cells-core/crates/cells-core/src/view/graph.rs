@@ -367,22 +367,17 @@ fn under(doc: &Document, c: CompIdx, tag: &str, out: &mut Vec<CompIdx>) {
 }
 
 /// A graph's annotations for screen readers, which the renderer walks
-/// (ADR 0119, CORE-REQUESTS row 188): the annotations of each of its
+/// (ADR 0119, CORE-REQUESTS rows 188 and 238): the annotations of its last
 /// `<annotations>`, in order, each with its texts, its two settings,
-/// whether it writes a `ref`, the element its `ref` names (none when it
-/// names nothing, or nothing shown), and its own annotations. None for a
+/// whether it writes a reference as its `ref`, the elements its `ref`
+/// names (none when it, or the first of several, names nothing or nothing
+/// shown), and its own annotations. None for a
 /// graph with no `<annotations>`; an empty list for one with an empty one.
 fn annotations(r: &mut Reader<'_>, graph: CompIdx) -> Option<Value> {
     let mut holders = Vec::new();
     under(r.doc, graph, "annotations", &mut holders);
-    if holders.is_empty() {
-        return None;
-    }
-    let mut out = Vec::new();
-    for h in holders {
-        out.extend(annotation_nodes(r, h));
-    }
-    Some(Value::Array(out))
+    let last = *holders.last()?;
+    Some(Value::Array(annotation_nodes(r, last)))
 }
 
 /// The annotations under `c`, each as [`annotations`] sends it.
@@ -392,22 +387,24 @@ fn annotation_nodes(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
     found
         .into_iter()
         .map(|k| {
-            let target = r
+            let targets: Vec<CompIdx> = r
                 .doc
                 .components
                 .linked(k, crate::components::containers::annotation::REF)
-                .next();
-            let resolutions: Vec<Value> = target
-                .and_then(|t| r.id_of(t))
+                .collect();
+            // The renderer attaches it to the first, so one after a first
+            // not shown is not sent in its place.
+            let resolutions: Vec<Value> = targets
+                .iter()
+                .map_while(|&t| r.id_of(t))
                 .map(|id| json!({ "componentIdx": id, "unresolvedPath": null }))
-                .into_iter()
                 .collect();
             json!({
                 "text": r.text(k, "text"),
                 "speech": r.text(k, "speech"),
                 "sonify": r.bool(k, "sonify"),
                 "circular": r.bool(k, "circular"),
-                "hasRefAttribute": target.is_some() || r.doc.writes_ref(k),
+                "hasRefAttribute": !targets.is_empty() || r.doc.writes_ref(k),
                 "refResolutions": resolutions,
                 "children": annotation_nodes(r, k),
             })
@@ -475,66 +472,11 @@ fn line_points(r: &mut Reader<'_>, c: CompIdx) -> [[f64; 2]; 2] {
     ]
 }
 
-/// A line's equation, as the current core writes it from the line's two
-/// points: `0 = a x + b y + c`, a term of coefficient 0 left out and one of
-/// 1 or -1 written without it; the variables `variables`' two names, else
-/// `x` and `y`.
-pub(crate) fn line_equation_latex(
-    [x1, y1]: [f64; 2],
-    [x2, y2]: [f64; 2],
-    variables: Option<&str>,
-) -> String {
-    let names: Vec<&str> = variables
-        .unwrap_or("")
-        .split(|ch: char| !ch.is_ascii_alphanumeric())
-        .filter(|s| !s.is_empty())
-        .collect();
-    let (vx, vy) = if names.len() == 2 {
-        (names[0], names[1])
-    } else {
-        ("x", "y")
-    };
-    if ![x1, y1, x2, y2].iter().all(|v| v.is_finite()) || (x1 == x2 && y1 == y2) {
-        return BLANK.into();
-    }
-    let terms = [(y1 - y2, vx), (x2 - x1, vy), (x1 * y2 - y1 * x2, "")];
-    let mut rhs = String::new();
-    for (k, v) in terms {
-        if k == 0.0 {
-            continue;
-        }
-        let sign = if k < 0.0 {
-            "-"
-        } else if rhs.is_empty() {
-            ""
-        } else {
-            "+"
-        };
-        let size = k.abs();
-        let coefficient = if !v.is_empty() && size == 1.0 {
-            String::new()
-        } else {
-            math_number(size)
-        };
-        let term = match (v.is_empty(), coefficient.is_empty()) {
-            (false, true) => v.to_string(),
-            (false, false) => format!("{coefficient} {v}"),
-            (true, _) => coefficient,
-        };
-        if rhs.is_empty() {
-            rhs = format!("{sign}{term}");
-        } else {
-            rhs = format!("{rhs} {sign} {term}");
-        }
-    }
-    format!("0 = {}", if rhs.is_empty() { "0" } else { &rhs })
-}
-
 /// A line, a best-fit line or an equilibrium line: in a graph its two
 /// points; in text its equation.
 fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
-    let [p1, p2] = line_points(r, c);
     if r.in_graph {
+        let [p1, p2] = line_points(r, c);
         let mut out = props([("numericalPoints", json!([p1, p2]))]);
         draggable_prop(r, c, &mut out);
         // Its own type, since a best-fit line is named `line`: the
@@ -543,14 +485,17 @@ fn line_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         out.insert("componentType".into(), r.doc.component_type(c).tag().into());
         return out;
     }
-    let variables = r.doc.attr_through(c, "variables");
-    props([
-        (
-            "latex",
-            line_equation_latex(p1, p2, variables.as_deref()).into(),
-        ),
-        ("renderMode", "inline".into()),
-    ])
+    // Its equation, as written where it is (`x + 5y/2 = 3`): a value of its
+    // own (`Flags::value_in_text`).
+    let equation = prop_cell(r.doc, c, "equation");
+    let latex = match equation {
+        Some(cell) if !r.cell(cell).is_nan() => {
+            let display = r.display(c);
+            r.doc.display_latex(cell, &display)
+        }
+        _ => BLANK.into(),
+    };
+    props([("latex", latex.into()), ("renderMode", "inline".into())])
 }
 
 /// `n` consecutive cells from the prop `name` of `c` on (a curve's
@@ -721,10 +666,6 @@ fn pole_breaks(ys: &[f64], height: f64) -> Vec<usize> {
         .collect()
 }
 
-/// A Bézier control's direction, by the code the core holds it as (ADR
-/// 0091).
-const CONTROL_DIRECTIONS: &[&str] = &["none", "both", "previous", "next", "symmetric"];
-
 /// Pairs of a list of cells (`x1, y1, x2, y2, ...`) as points.
 fn pairs(r: &mut Reader<'_>, cells: &[CellIdx]) -> Vec<Value> {
     cells
@@ -764,13 +705,8 @@ fn plane_curve_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     let directions: Vec<Value> = seq("vectorControlDirections")
         .into_iter()
         .map(|cell| {
-            let v = r.cell(cell);
-            let i = if v.fract() == 0.0 && v >= 0.0 {
-                v as usize
-            } else {
-                usize::MAX
-            };
-            CONTROL_DIRECTIONS.get(i).copied().unwrap_or("none").into()
+            // By the code the core holds it as (ADR 0091).
+            crate::program::bezier_controls::word(r.cell(cell)).into()
         })
         .collect();
     let mut out = props([
@@ -1867,31 +1803,5 @@ pub(crate) fn layer_prop(doc: &Document, c: CompIdx, out: &mut Props) {
         .filter(|l| l.is_finite())
     {
         out.insert("layer".into(), layer.into());
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_line_equation_is_written_from_its_two_points() {
-        assert_eq!(
-            line_equation_latex([0.0, 0.0], [1.0, 1.0], None),
-            "0 = -x + y"
-        );
-        assert_eq!(
-            line_equation_latex([0.0, 2.0], [1.0, 2.0], Some("s, t")),
-            "0 = t - 2"
-        );
-        assert_eq!(
-            line_equation_latex([1.0, 1.0], [1.0, 1.0], None),
-            BLANK,
-            "two equal points make no line"
-        );
-        assert_eq!(
-            line_equation_latex([0.0, 0.0], [3.0, 1.5], None),
-            "0 = -1.5 x + 3 y"
-        );
     }
 }

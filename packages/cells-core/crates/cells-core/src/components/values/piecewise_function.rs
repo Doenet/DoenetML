@@ -79,7 +79,7 @@ component! {
         yScale: echo("1"),
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
     }
     alternate_names {
         formula: expr,
@@ -100,6 +100,9 @@ component! {
         // shows its pieces as written, so they change no value of it.
         simplify: Text,
         expand: Bool(false),
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
     }
     planner: Plan(plan),
 }

@@ -3,7 +3,7 @@
 //! starting from x's state.
 
 mod common;
-use common::{move_point, set, type_into, v};
+use common::{move_point, set, text, type_into, v};
 
 use cells_core::DiagnosticKind;
 use cells_core::testing::test_utils::{load, load_with_seed};
@@ -1227,4 +1227,80 @@ fn a_value_typed_into_an_entry_of_a_list_extending_xs_reaches_the_point() {
     common::type_into(&mut doc, "mi", "7");
     assert_eq!(common::v(&doc, "P", "y"), 7.0);
     assert_eq!(common::text(&doc, "a"), "1, 7");
+}
+
+/// An attribute a copy takes from its source and that names what was copied
+/// with it names the copy's (COPIES-1.4, COPIES-1.9), a setting and a pair
+/// of spacings too; an extend's is the source's.
+#[test]
+fn an_attribute_a_copy_takes_names_what_was_copied_with_it() {
+    let mut doc = load(
+        r#"<graph name="g" xMin="-$n" grid="$m $m"><number name="m">$n</number><text name="u">a</text><mathInput name="n" prefill="2"/></graph>
+<graph name="j" copy="$g" yMin="-3"/><graph name="k" copy="$g"/><graph name="c" copy="$k" yMin="-3"/><graph name="h" extend="$g" yMin="-3"/>"#,
+    )
+    .unwrap();
+    let all = |doc: &cells_core::Document| {
+        ["g", "j", "k", "c", "h"].map(|n| (v(doc, n, "xMin"), v(doc, n, "xGridSpacing")))
+    };
+    let (two, five, three) = ((-2.0, 2.0), (-5.0, 5.0), (-3.0, 3.0));
+    assert_eq!(all(&doc), [two; 5]);
+    type_into(&mut doc, "g.n", "5");
+    assert_eq!(all(&doc), [five, two, two, two, five]);
+    type_into(&mut doc, "j.n", "3");
+    assert_eq!(all(&doc), [five, three, two, two, five]);
+}
+
+/// A graph's settings it doesn't write are its referent's, for an extend and
+/// a copy that write another attribute (REFERENCES-1.5, COPIES-1.9).
+#[test]
+fn a_setting_not_written_is_the_referents() {
+    let doc = load(
+        r#"<graph name="g" grid="1 2" xLabelPosition="left" displayMode="inline"><point/></graph><graph name="h" extend="$g" identicalAxisScales/><graph name="i" extend="$h" yMin="-3"/><graph name="j" copy="$h" xLabelPosition="right"/><graph name="d" extend="$g" grid="dense"/>
+<p name="p">$g.xLabelPosition $h.xLabelPosition $i.xLabelPosition $j.xLabelPosition $j.displayMode $i.displayMode</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "left left left right inline inline");
+    for n in ["g", "h", "i", "j"] {
+        assert_eq!(
+            (v(&doc, n, "xGridSpacing"), v(&doc, n, "yGridSpacing")),
+            (1.0, 2.0),
+            "{n}"
+        );
+    }
+    assert!(v(&doc, "d", "xGridSpacing").is_nan());
+}
+
+/// A `styleNumber` that names a module's attribute is the copy's, given or
+/// typed, and an expression of it too (COPIES-1.4).
+#[test]
+fn a_style_number_in_a_module_copy_reads_the_copys_attribute() {
+    let doc = load(
+        r#"<module name="b"><moduleAttributes><number name="color">2</number></moduleAttributes><graph><circle name="c" styleNumber="$color"/><circle name="e" styleNumber="$color+2"/></graph></module><module name="m" copy="$b" color="1"/><module name="d" copy="$b"/>"#,
+    )
+    .unwrap();
+    let style = |n: &str| doc.style_number(doc.resolve_path(n).unwrap()).0;
+    assert_eq!(
+        ["b.c", "b.e", "m.c", "m.e", "d.c", "d.e"].map(style),
+        [2.0, 4.0, 1.0, 3.0, 2.0, 4.0]
+    );
+}
+
+/// SAVING-2.1 (#3800): what a reader wrote to a `copyWithState` in an
+/// iteration made after the load is kept through a reload, and an
+/// iteration's snapshot not written is kept too.
+#[test]
+fn a_write_to_a_copy_in_an_iteration_added_later_survives_a_reload() {
+    let source = r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+        <repeatForSequence valueName="v" length="$n" name="r"><graph decorative><point name="P">(<number copyWithState="$n"/>, <number copyWithState="$v"/>)</point></graph></repeatForSequence>
+        <p name="p">$r[1].P $r[2].P $r[3].P</p>"#;
+    let mut doc = load(source).unwrap();
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(common::text(&doc, "p"), "(1, 1) (3, 2) (3, 3)");
+    common::set(&mut doc, "r[3].P", "x", 7.0);
+    assert_eq!(common::text(&doc, "p"), "(1, 1) (3, 2) (7, 3)");
+    let saved = doc.save_state();
+    let mut again = load(source).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&again, "p"), "(1, 1) (3, 2) (7, 3)");
+    assert_eq!(again.save_state(), saved);
 }

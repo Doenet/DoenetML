@@ -20,7 +20,7 @@ impl Op {
     pub fn keeps_symbolic(&self) -> bool {
         matches!(
             self,
-            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..)
+            Op::Copy(..) | Op::Shown(..) | Op::BlankTo(..) | Op::ZeroTo(..) | Op::NumberOrMath(..)
         )
     }
 }
@@ -60,10 +60,11 @@ pub fn is_missing(x: f64) -> bool {
 }
 
 /// Whether a point of coordinates `x` and `y` is one math that is no
-/// point, held in `x` ([`WHOLE`]).
+/// point, held in `x` ([`WHOLE`]), or no point at all: one an index names
+/// nothing for (`$pg.vertices[$k]`), the blank.
 #[inline(always)]
 pub fn is_whole(x: f64, y: f64) -> bool {
-    y.to_bits() == WHOLE.to_bits() && symbolic_handle(x).is_some()
+    y.to_bits() == WHOLE.to_bits() && (symbolic_handle(x).is_some() || is_missing(x))
 }
 
 /// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
@@ -434,11 +435,11 @@ scalar_ops! {
     /// `a` when it is a whole number from 1 to `n`, else the missing
     /// value: a choice index, missing while none is chosen (ADR 0046, ADR
     /// 0088). A request outside that set (0, NaN, a fraction, out of
-    /// range) chooses none.
+    /// range) names no choice and is refused (choiceInput.write, #3721).
     ChoiceIndex(a, n) {
         missing: reads,
         eval: choice_index(a, n),
-        projection |d| Some((A, choice_index(d, n))),
+        exact |d| (!choice_index(d, n).is_nan()).then_some((A, d)),
     }
     /// `a` unless it is NaN, then `b`: `valueOnNaN`. A NaN ask has no
     /// inverse: it would be asking for the fallback.
@@ -446,6 +447,16 @@ scalar_ops! {
         missing: reads,
         eval: if a.is_nan() { b } else { a },
         exact |d| (!d.is_nan()).then_some((A, d)),
+        range: a.hull(b),
+    }
+    /// A coordinate's number `a`, or its math `b` where a math it reads
+    /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070); a blank stays
+    /// blank. An ask goes to the number, whose inverse writes what it
+    /// reads; a symbol asked has none.
+    NumberOrMath(a, b) {
+        missing: reads,
+        eval: if a.is_nan() && !is_missing(a) { b } else { a },
+        exact |d| (!d.is_nan() || is_missing(d)).then_some((A, d)),
         range: a.hull(b),
     }
     /// `a` unless it is 0, then `b`: a style number of 0 on what draws in
@@ -810,6 +821,7 @@ impl Op {
         for (k, x) in out.iter_mut().enumerate() {
             *x = match v.passes(k) {
                 Some(i) => cells[operands[i].index()],
+                None if v.picks() => *x,
                 None => unsymbolic(*x),
             };
         }

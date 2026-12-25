@@ -371,11 +371,13 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
 /// list attribute, ADR 0117 amended): its live entries joined, each past
 /// the live length hidden as its row is. None for anything else.
 fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    if ctx.ref_prop_name(p).is_some() {
-        return None;
-    }
-    ctx.reference_type(p).ok().flatten()?.live_len()?;
-    let (count, items) = ctx.capped_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    // As many as it has, where the records tell, up to what a join takes.
+    let cap = ctx
+        .names_capped(p)?
+        .entries
+        .filter(|&n| n <= 64)
+        .unwrap_or(crate::components::operators::sort::MAX_LIVE_ITEMS);
+    let (count, items) = ctx.capped_items(p, cap)?;
     let kind = items
         .first()
         .and_then(|&q| ctx.entry_kind(&ListEntry::Ref(q)));
@@ -410,6 +412,9 @@ fn live_joined(
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
     let count = wiring.hidden(Source::reference(count));
+    wiring.caps(count);
+    let cap = wiring.hidden(Source::constant(items.len() as f64));
+    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
     let one = wiring.hidden(Source::constant(1.0));
     let blank = wiring.hidden(Source::constant(empty.to_value()));
     // Entry k shows while k is within the live length, the blank past it,
@@ -445,7 +450,10 @@ fn live_joined(
         kinds: 0,
         sep,
     };
-    Source::computed(OpSpec::Sym(join), parts)
+    // Past the cap the missing value, not the text of some of them.
+    let joined = wiring.hidden(Source::computed(OpSpec::Sym(join), parts));
+    let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
+    Source::vector(VecOp::Choose { n: 1 }, vec![pick, joined])
 }
 
 /// A reference to a list of several cells a text can't be formed from

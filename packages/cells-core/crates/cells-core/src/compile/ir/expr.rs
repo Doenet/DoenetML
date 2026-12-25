@@ -18,6 +18,31 @@ crate::index::index_type! {
     pub(crate) struct ExprId;
 }
 
+/// Expressions of one arena, a bit for each up to the last: for a mark many
+/// may bear, which a hash set would keep whole.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct ExprSet(Vec<u64>);
+
+impl ExprSet {
+    pub(crate) fn insert(&mut self, id: ExprId) {
+        let word = id.index() / 64;
+        if word >= self.0.len() {
+            self.0.resize(word + 1, 0);
+        }
+        self.0[word] |= 1 << (id.index() % 64);
+    }
+
+    pub(crate) fn contains(&self, id: &ExprId) -> bool {
+        self.0
+            .get(id.index() / 64)
+            .is_some_and(|w| w >> (id.index() % 64) & 1 == 1)
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+}
+
 /// A math expression, a node of an [`Arena`]: over reference plans in the
 /// compile, over slots in a build.
 #[derive(Debug, Clone, PartialEq)]
@@ -394,12 +419,12 @@ impl Func {
         )
     }
 
-    /// Whether `n` arguments are allowed: `min` and `max` take two or more.
+    /// Whether `n` arguments are allowed: `min` and `max` take any but none.
     /// (`log(x, b)` and `round(x, n)` are the engine's, kept as written,
     /// as the current core keeps them: `Lowering::expr`.)
     pub(crate) fn takes(self, n: usize) -> bool {
         match self {
-            Func::Min | Func::Max => n >= 2,
+            Func::Min | Func::Max => n >= 1,
             Func::Clamp => n == 3,
             Func::Mod | Func::Atan2 | Func::NPr | Func::NCr | Func::NthRoot => n == 2,
             _ => n == 1,
@@ -645,17 +670,30 @@ impl<L: Copy + PartialEq + std::fmt::Debug> Arena<L> {
         }
     }
 
-    /// Distinct cell leaves, in first-appearance order.
     /// Whether expression `id` reads no cell: math text with no reference.
-    pub(crate) fn no_cells(&self, id: ExprId) -> bool
-    where
-        L: PartialEq + Copy,
-    {
-        let mut leaves = Vec::new();
-        self.cell_leaves(id, &mut leaves);
-        leaves.is_empty()
+    pub(crate) fn no_cells(&self, id: ExprId) -> bool {
+        !self.any_cell(id, &|_| true)
     }
 
+    /// Whether a cell leaf of expression `id` is one `which` holds of.
+    pub(crate) fn any_cell(&self, id: ExprId, which: &dyn Fn(ExprId) -> bool) -> bool {
+        match self.get(id) {
+            Expr::Cell(_) => which(id),
+            Expr::Num(_) | Expr::Sym(_) => false,
+            Expr::Add(a, b)
+            | Expr::Sub(a, b)
+            | Expr::Mul(a, b)
+            | Expr::Div(a, b)
+            | Expr::Pow(a, b) => self.any_cell(*a, which) || self.any_cell(*b, which),
+            Expr::Neg(a) => self.any_cell(*a, which),
+            Expr::Call(_, args)
+            | Expr::Operator(args)
+            | Expr::Shape(args)
+            | Expr::Written(args) => args.iter().any(|&a| self.any_cell(a, which)),
+        }
+    }
+
+    /// Distinct cell leaves, in first-appearance order.
     pub(crate) fn cell_leaves(&self, id: ExprId, out: &mut Vec<L>) {
         match self.get(id) {
             Expr::Cell(c) => {
@@ -921,6 +959,10 @@ pub(crate) fn tokenize_with(
                 // reference is read before the text is), the engine's to
                 // read, as text notation's units are (math.notation).
                 '%' | '$' => Token::Op(c),
+                // A prime after what it follows (`$f'`, `$(q)'`), the
+                // engine's to read, as it reads one in text with no
+                // reference (#4790).
+                '\'' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,
@@ -970,11 +1012,13 @@ pub(crate) fn spell_into(
     use std::fmt::Write;
     for (k, tok) in toks.iter().enumerate() {
         let before = k.checked_sub(1).map(|j| &toks[j]);
-        // A call's parenthesis, and an operator of two characters (`**`,
-        // `<=`), stay glued.
+        // A call's parenthesis, an operator of two characters (`**`,
+        // `<=`) and a prime after what it follows (`f'`) stay glued.
         let glued = matches!(
             (before, tok),
-            (Some(Token::Ident(_)), Token::LParen) | (Some(Token::Op(_)), Token::Op(_))
+            (Some(Token::Ident(_)), Token::LParen)
+                | (Some(Token::Op(_)), Token::Op(_))
+                | (Some(_), Token::Op('\''))
         );
         if k > 0 && !glued {
             text.push(' ');

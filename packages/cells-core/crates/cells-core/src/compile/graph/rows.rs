@@ -15,7 +15,11 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             // An extend of an entry of a list hides by it.
-            if let Some(p) = self.c.plans.templates[t.index()].plan(e).settings_from
+            if let Some(p) = (self.c.plans.templates[t.index()]
+                .plan(e)
+                .settings
+                .as_deref())
+            .map(|s| s.from)
                 && !self.c.plans.refs[p.index()].entries.is_empty()
                 && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
             {
@@ -36,21 +40,30 @@ impl<'c> Stamp<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, Comp::Elem(t, x))),
-                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
+                    EntryOf::StyleOf(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             let styles: Vec<(u32, RefId)> = entries
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::StyleOf(p) => Some((k, p)),
-                    EntryOf::Elem(_) | EntryOf::HiddenWith(_) | EntryOf::Piece(_) => None,
+                    EntryOf::Elem(_)
+                    | EntryOf::HiddenWith(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             let hiders: Vec<RefId> = entries
                 .iter()
                 .filter_map(|&(_, x)| match x {
                     EntryOf::HiddenWith(p) => Some(p),
-                    EntryOf::Elem(_) | EntryOf::StyleOf(_) | EntryOf::Piece(_) => None,
+                    EntryOf::Elem(_)
+                    | EntryOf::StyleOf(_)
+                    | EntryOf::Piece(_)
+                    | EntryOf::Operand(_) => None,
                 })
                 .collect();
             for (i, &p) in hiders.iter().enumerate() {
@@ -152,6 +165,7 @@ impl<'c> Stamp<'c> {
                 };
                 self.set(s, def);
             }
+            self.row_of.insert(Comp::Made(m), (c, k));
             kids.push(Comp::Made(m));
         }
         kids
