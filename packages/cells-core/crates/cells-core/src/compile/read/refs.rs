@@ -10148,6 +10148,28 @@ impl<'a> SourceReader<'a> {
             )
     }
 
+    /// How many values template `t` holds for a list: its components, and
+    /// what its text would split into.
+    pub(in crate::compile) fn values_held(&self, t: TemplateId) -> usize {
+        (self.outlined(t).children.iter())
+            .map(|c| match c {
+                Child::Text(id) => {
+                    let text = self.dast.strings.get(*id).trim();
+                    match text.is_empty() {
+                        true => 0,
+                        false => crate::components::values::list::split_pieces(text).len(),
+                    }
+                }
+                c => usize::from(!self.never_shown(t, c)),
+            })
+            .sum()
+    }
+
+    /// Whether template `t` holds a reference among its children.
+    pub(in crate::compile) fn holds_a_reference(&self, t: TemplateId) -> bool {
+        (self.outlined(t).children.iter()).any(|c| matches!(c, Child::Macro(_)))
+    }
+
     /// The one element template `t` holds, a setup aside (LISTS-2.4).
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self

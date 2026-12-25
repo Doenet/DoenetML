@@ -17,7 +17,7 @@ fn a_prop_reading_no_typed_value_is_no_crash() {
         ),
         (
             r#"<booleanInput name="b"><label>b</label></booleanInput><list name="tl" type="text">p <conditionalContent><case condition="$b">c</case><else>c</else></conditionalContent> d</list><textInput name="tt" bindValueTo="$tl[2]"><label>t</label></textInput>"#,
-            vec!["cells-no-default-prop"],
+            vec![],
         ),
         (
             r#"<group name="g"><atom symbol="H"/><atom symbol="O"/></group><atom name="k" extend="$g"/>"#,
