@@ -45,8 +45,7 @@ reference written inside a value component: VALUES-1.5.
 REFERENCES-1.3, ATTRIBUTES-1.2.
 
 **Status.** Known violations: #3254 (the JavaScript core leaves a vector out of a `<text>`, with a
-warning), #4449 (the cells core refuses a circle's center or a line's point in a point's
-expression), #4556 (the cells core refuses a comparison of a point with another point).
+warning), #4556 (the cells core refuses a comparison of a point with another point).
 
 **Cases.**
 

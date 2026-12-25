@@ -5163,16 +5163,19 @@ impl<'a> PlanCtx<'_, 'a> {
     ///
     /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     pub(crate) fn live_cap(&self) -> usize {
-        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
-        self.p
-            .host
-            .live_needs
-            .items
+        self.live_cap_from(crate::components::operators::sort::MAX_LIVE_ITEMS)
+    }
+
+    /// [`live_cap`](Self::live_cap) for one that reads `least` where the
+    /// load finds no more.
+    pub(crate) fn live_cap_from(&self, least: usize) -> usize {
+        use crate::components::operators::sort::MAX_READ_ITEMS;
+        (self.p.host.live_needs.items)
             .get(&self.node())
-            .map_or(MAX_LIVE_ITEMS, |&n| {
+            .map_or(least, |&n| {
                 usize::try_from(n)
                     .unwrap_or(usize::MAX)
-                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+                    .clamp(least, MAX_READ_ITEMS)
             })
     }
 
@@ -5741,7 +5744,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A reference to how many points the list of points `p` names whole
     /// has, by the prop that says (`$pg.numVertices`).
     pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
-        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let ty = match r.prop {
+            Some(rp) => rp.of,
+            None => self.ref_elem_type(p)?,
+        };
         let r = &self.p.ar.refs[p.index()];
         let whole = match r.prop {
             None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
@@ -5750,7 +5757,10 @@ impl<'a> PlanCtx<'_, 'a> {
         if !whole || !r.entries.is_empty() || !ty.lists_points() {
             return None;
         }
-        self.ref_prop(p, ty.list_len_prop()?)
+        let sel = ty.resolve_prop(ty.list_len_prop()?)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a combined prop read as a list of its
