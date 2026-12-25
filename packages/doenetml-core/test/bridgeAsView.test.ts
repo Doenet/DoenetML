@@ -1266,6 +1266,54 @@ describe("step 3 components", () => {
         });
     });
 
+    // The core's own reflect action, not each vertex asked for: a mirror
+    // is no rigid motion, so a rigid shape's drag would fit one instead
+    // (polygon.reflect, polyline.reflect).
+    it("reflects a shape by the core's action, rigid or not", async () => {
+        const L = `vertices="(0,0) (6,0) (6,2) (0,6)"`;
+        const flipped = [
+            [6, 0],
+            [0, 0],
+            [0, 2],
+            [6, 6],
+        ];
+        for (const [tag, action, how] of [
+            ["polygon", "reflectPolygon", ""],
+            ["polygon", "reflectPolygon", "rigid"],
+            ["polyline", "reflectPolyline", "rigid"],
+        ]) {
+            const { send, changed } = await open(
+                `<graph><${tag} ${how} ${L}/></graph>`,
+            );
+            const payload = send(tag, action, {});
+            expect(changed(payload, tag), `${tag} ${how}`).toEqual({
+                numericalVertices: flipped,
+            });
+        }
+        const { send, changed } = await open(
+            `<graph><triangle rigid vertices="(0,0) (3,0) (0,6)"/></graph>`,
+        );
+        expect(
+            changed(send("triangle", "reflectPolygon", {}), "triangle"),
+        ).toEqual({
+            numericalVertices: [
+                [2, 0],
+                [-1, 0],
+                [2, 6],
+            ],
+        });
+        // One written not to reflect takes nothing.
+        const refused = await open(
+            `<graph><polygon allowReflection="false" ${L}/></graph>`,
+        );
+        expect(
+            refused.changed(
+                refused.send("polygon", "reflectPolygon", {}),
+                "polygon",
+            ),
+        ).toBeUndefined();
+    });
+
     it("drags a polygon only as far as its draggable flags allow (ADR 0070)", async () => {
         const { props, send, changed } = await open(`<booleanInput name="d"/>
 <graph>
