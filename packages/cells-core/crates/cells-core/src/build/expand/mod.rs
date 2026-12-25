@@ -1153,6 +1153,7 @@ impl<'c> Builder<'c> {
             StrId::NONE => String::new(),
             s => format!(" name=\"{}\"", self.compiled.dast.strings.get(s).trim()),
         };
+        self.fail_at_written(repeat);
         Err(Error::TooLarge(format!(
             "<{tag}{name}> with {n} iterations makes the document larger than the core builds: \
              more than {MAX_COMPONENTS} components or {MAX_CELLS} cells"
@@ -1164,6 +1165,18 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn fail_at(&mut self, node: NodeId) {
         if node != NodeId::NONE {
             self.failed_node.get_or_insert(node);
+        }
+    }
+
+    /// `fail_at` the nearest element written in the source that component
+    /// `comp` came from or is in: a clone's, the copy it is made by.
+    pub(in crate::build) fn fail_at_written(&mut self, comp: CompIdx) {
+        let mut c = comp;
+        while c != CompIdx::NONE && self.components.dast_node[c.index()] == NodeId::NONE {
+            c = self.components.parent[c.index()];
+        }
+        if c != CompIdx::NONE && c != self.root {
+            self.fail_at_comp(c);
         }
     }
 
@@ -1659,7 +1672,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
-        self.aggregate_sources();
+        self.aggregate_sources()?;
         self.hold_all()
     }
 

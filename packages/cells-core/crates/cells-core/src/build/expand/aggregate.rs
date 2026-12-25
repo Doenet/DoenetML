@@ -20,7 +20,7 @@ impl<'c> Builder<'c> {
     /// and `percentCreditAchieved`, and every section's `number`: the
     /// aggregates over the scored items and the sibling sections. Runs
     /// after every other prop has its source.
-    pub(in crate::build) fn aggregate_sources(&mut self) {
+    pub(in crate::build) fn aggregate_sources(&mut self) -> Result<()> {
         let root = self.root;
         // The steps' gates first: the credits read them.
         let stepped = self.gate_steps();
@@ -61,9 +61,10 @@ impl<'c> Builder<'c> {
         self.check_work_credits(root);
         self.number_all(root);
         self.num_columns_all();
-        self.grid_sources();
+        self.grid_sources()?;
         self.value_lists();
         self.spreadsheet_sources();
+        Ok(())
     }
 
     /// Place every spreadsheet's cells (ADR 0134): how far they reach, a
@@ -274,8 +275,9 @@ impl<'c> Builder<'c> {
 
     /// Materialize every matrix input's grid (ADR 0045): the matrix of
     /// its boxes' expressions, the item of each item of its iterations, by
-    /// row, its size read from its own ports ([`SymKind::Grid`]).
-    fn grid_sources(&mut self) {
+    /// row, its size read from its own ports ([`SymKind::Grid`]). One of
+    /// more boxes than that reads is refused: its value would be none.
+    fn grid_sources(&mut self) -> Result<()> {
         for c in CompIdx::below(self.components.len()) {
             let i = self.comp_instance[c.index()];
             if i.is_none() {
@@ -325,15 +327,16 @@ impl<'c> Builder<'c> {
                     }
                 }
                 let s = self.slot(c, pi);
-                // More boxes than an instruction reads make no matrix.
-                let source = if inputs.len() > u8::MAX as usize {
-                    BuiltSource::Const(f64::NAN)
-                } else {
-                    self.op_source(OpSpec::Sym(SymKind::Grid), &inputs)
-                };
+                let boxes = inputs.len() - 2;
+                if boxes > crate::limits::MAX_MATRIX_BOXES {
+                    self.fail_at_written(c);
+                    return Err(crate::limits::too_many_boxes(boxes));
+                }
+                let source = self.op_source(OpSpec::Sym(SymKind::Grid), &inputs);
                 self.fill_aggregate(s, AggOp::Grid { rows, cols }, source);
             }
         }
+        Ok(())
     }
 
     /// The components among `c`'s children.

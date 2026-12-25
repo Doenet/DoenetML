@@ -734,7 +734,13 @@ pub(crate) fn check_choices(
             Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
             _ => row.component_type.tag(),
         };
-        let found = c.plans.live_needs.get(&row.node).copied().unwrap_or(0);
+        let found = c
+            .plans
+            .live_needs
+            .items
+            .get(&row.node)
+            .copied()
+            .unwrap_or(0);
         if let Some(n) = check_capped(g, k, tpl.plan(e), tag, t, e, found).map_err(fail)? {
             more.push((row.node, n));
         }

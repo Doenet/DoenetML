@@ -140,10 +140,25 @@ pub(crate) struct HostSettings {
     pub(crate) live_needs: LiveNeeds,
 }
 
-/// By element, how many items of a collection whose count only the run
-/// knows it reads, where that is more than
-/// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
-pub(crate) type LiveNeeds = crate::fx::HashMap<NodeId, u32>;
+/// What a load found at the counts only the run knows, for which the
+/// document is compiled again.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LiveNeeds {
+    /// By element, how many items of a collection it reads, where that is
+    /// more than
+    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
+    pub(crate) items: crate::fx::HashMap<NodeId, u32>,
+    /// The elements the build could not make at their counts, each with why
+    /// ([`Error::TooLarge`]): errors, and the rest of the document built.
+    pub(crate) too_large: Vec<(NodeId, String)>,
+}
+
+impl LiveNeeds {
+    /// Whether `node` is an error for its count.
+    pub(crate) fn is_too_large(&self, node: NodeId) -> bool {
+        self.too_large.iter().any(|(n, _)| *n == node)
+    }
+}
 
 /// Puts `found` into `needs`, each the most asked for: whether any is more
 /// than before.
@@ -153,7 +168,7 @@ pub(crate) fn add_needs(
 ) -> bool {
     let mut more = false;
     for (node, n) in found {
-        let known = needs.entry(node).or_insert(0);
+        let known = needs.items.entry(node).or_insert(0);
         if n > *known {
             *known = n;
             more = true;
@@ -492,6 +507,14 @@ fn plan_and_check<T>(
     // The lists that get a live length: those of different lengths a name
     // in every branch of a choice stands for (ADR 0143).
     let mut live_lists: HashSet<NodeId> = HashSet::default();
+    for (node, why) in &host.live_needs.too_large {
+        if boxed.insert(*node) {
+            errors.push(Diagnostic::error(
+                Some(*node),
+                &Error::TooLarge(why.clone()),
+            ));
+        }
+    }
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart = |boxed: &mut HashSet<NodeId>,
