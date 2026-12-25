@@ -538,18 +538,24 @@ pub(crate) fn absolute_sizes(
     let tag = component_type.tag();
     let mut out = Vec::new();
     if absolute(&["widths", "width"], usize::MAX) {
-        out.push(Diagnostic::warning(
-            "doenet-w0018",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
-        ));
+        out.push(Diagnostic {
+            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            ..Diagnostic::warning(
+                "doenet-w0018",
+                Some(el),
+                format!("`<{tag}>` is not implemented for absolute measurements. Setting widths to relative."),
+            )
+        });
     }
     if absolute(&["margins"], 2) {
-        out.push(Diagnostic::warning(
-            "doenet-w0019",
-            Some(el),
-            format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
-        ));
+        out.push(Diagnostic {
+            args: crate::diagnostics::texts([("component", tag.to_string())]),
+            ..Diagnostic::warning(
+                "doenet-w0019",
+                Some(el),
+                format!("`<{tag}>` is not implemented for absolute measurements. Setting margins to relative."),
+            )
+        });
     }
     out
 }
