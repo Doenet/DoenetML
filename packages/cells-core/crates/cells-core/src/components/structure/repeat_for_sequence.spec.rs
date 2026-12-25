@@ -72,10 +72,10 @@ spec! {
         expect { "r[2].m.value" = 15, "r[2].k.value" = 2, "r[3].k.value" = 3 }
     }
 
-    case "the length is floored, at least zero, and at most maxNumber" {
+    case "the length is rounded, at least zero, and at most maxNumber" {
         doenet r#"<numberInput name="n" value="2.9"/>
                   <repeatForSequence name="r" length="$n" maxNumber="4"><point/></repeatForSequence>"#;
-        expect { "r.count" = 2 }
+        expect { "r.count" = 3 }
         request { "n.value" = -3 }
         expect { "r.count" = 0 }
         request { "n.value" = 1e9 }

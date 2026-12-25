@@ -114,6 +114,33 @@ impl<'a> SourceReader<'a> {
             return false;
         };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
+        self.is_a_list(ar, p, ty)
+    }
+
+    /// [`Self::names_a_list`], in math: a name every case of a conditional
+    /// gives a list too (`$cc.x`, ADR 0143), of the type they share, and an
+    /// iteration's or a pick's.
+    pub(in crate::compile) fn names_a_list_anywhere(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        match self.static_target(ar, t, p) {
+            Some(_) => self.names_a_list(ar, t, p),
+            None => matches!(self.ref_target_type(ar, t, p),
+                Ok(Some(ty)) if self.is_a_list(ar, p, ty)),
+        }
+    }
+
+    /// Whether reference `p`, which names whole an element of type `ty`,
+    /// names a list ([`Self::names_a_list`]).
+    fn is_a_list(&self, ar: &Arenas, p: RefId, ty: ComponentType) -> bool {
+        let plan = &ar.refs[p.index()];
         matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
             || crate::components::values::over_value::is_over_value(ty)
             || crate::components::values::list::is_list(ty)
@@ -134,7 +161,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p` names, whole, a sampler or a selection of
     /// numbers that draws one: no count written, or a literal 1. The
     /// current core reads it as the one number drawn (LISTS-1.7).
-    fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
@@ -170,7 +197,7 @@ impl<'a> SourceReader<'a> {
         if self.record_responses(ar, t, p).is_some() {
             return true;
         }
-        if self.names_a_list(ar, t, p) {
+        if self.names_a_list_anywhere(ar, t, p) {
             return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
@@ -1406,10 +1433,11 @@ impl<'a> SourceReader<'a> {
                 });
         !bare_input
             && plan.entries.is_empty()
-            && matches!(
-                self.ref_type(ar, t, p),
-                Typed::Is(crate::components::PropType::ListOf(_))
-            )
+            && (plan.then.is_none() && prop.is_points_as_math()
+                || matches!(
+                    self.ref_type(ar, t, p),
+                    Typed::Is(crate::components::PropType::ListOf(_))
+                ))
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives
