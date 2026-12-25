@@ -149,7 +149,7 @@ spec! {
 
     case "combinations excluding over 70% of the draws are refused (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="1" to="3" numToSelect="3" excludeCombinations="(1 _ _) (_ 1 _) (_ _ 1)"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0044"]
     }
 
     case "coprime values share no factor (ADR 0079)" {
@@ -162,7 +162,7 @@ spec! {
 
     case "coprime values from values that all share a factor are refused (ADR 0079)" {
         doenet r#"<selectFromSequence name="s" from="2" to="4" exclude="3" numToSelect="2" coprime/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0045"]
     }
 
     case "coprime beside excludeCombinations or on letters is ignored, with a warning (ADR 0079)" {
@@ -181,7 +181,7 @@ spec! {
 
     case "a numToSelect past the cap is refused" {
         doenet r#"<selectFromSequence name="n" from="40" to="40"/><selectFromSequence name="s" from="1" to="100" numToSelect="$n"/>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0073"]
     }
 
     case "a numToSelect past what the sequence holds is refused" {

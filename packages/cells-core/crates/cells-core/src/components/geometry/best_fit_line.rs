@@ -111,11 +111,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if written {
             ctx.warn_at_attribute(
                 name,
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 &format!(
                     "the `{name}` attribute is ignored: a `<bestFitLine>` has the direction its `data` give it"
                 ),
-                &[],
+                &crate::diagnostics::ignored_beside(name, "data"),
             );
         }
     }

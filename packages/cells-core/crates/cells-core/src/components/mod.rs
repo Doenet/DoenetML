@@ -3251,12 +3251,14 @@ mod tests {
         // (LISTS-1.5).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
+        // `fixed_written`: a draw takes a write where `fixed` is written on
+        // it or on what it copies (#3861).
         // `function_chosen`: an evaluation of a function a choice picks is by
         // that one's own variables and domain (CHOICES-1.8).
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 254;
+        const PLAN_CTX_METHODS: usize = 255;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

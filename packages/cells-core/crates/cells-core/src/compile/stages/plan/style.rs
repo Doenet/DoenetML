@@ -490,6 +490,8 @@ impl<'a> Planning<'a> {
                         }
                     ),
                 );
+                info.args =
+                    crate::diagnostics::texts(crate::diagnostics::setting_default(&attr, None));
                 info.attribute = Some(attr);
                 self.ar.report(info);
             }

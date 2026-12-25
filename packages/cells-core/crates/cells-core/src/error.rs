@@ -399,8 +399,8 @@ pub enum Error {
         attr: String,
         /// Its text, as written.
         text: String,
-        /// What it takes ("a number 0 or more", "letters, such as `a`").
-        wanted: &'static str,
+        /// What it takes.
+        wanted: Wanted,
     },
     /// An attribute that takes one of a few keywords holds another: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8).
@@ -870,6 +870,12 @@ pub enum Error {
         tag: String,
         /// Why the choice cannot be made.
         reason: String,
+        /// The values of its parameters for which it can't be shown to be
+        /// made, such as "`from` ∈ [1, 3], `to` = 5", in no language.
+        when: String,
+        /// Where every parameter is one number, how many values it has to
+        /// select from, and how many it selects.
+        left: Option<(f64, f64)>,
     },
     /// A sampler's or a selection's parameters, written as literals,
     /// describe no distribution: an error at the attribute that makes
@@ -887,16 +893,6 @@ pub enum Error {
         /// writes it (`not-set` for a parameter not written, as the
         /// current core sends it).
         args: Vec<(&'static str, String)>,
-    },
-    /// An attribute whose value the element cannot honor: an error at the
-    /// attribute, and the element made as if it were not written
-    /// (DIAGNOSTICS-2.8).
-    #[error("{message}")]
-    AttributeIgnored {
-        /// The attribute.
-        attr: String,
-        /// Why, and what the element is made as.
-        message: String,
     },
     /// A `copyWithState` writes an attribute a draw depends on (ADR 0056):
     /// it keeps its referent's random choices, so it cannot draw again.
@@ -1037,6 +1033,53 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Error {
         Error::Json(Arc::new(e))
+    }
+}
+
+/// What an attribute takes that was given something else
+/// ([`Error::BadParameter`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wanted {
+    /// A number not below 0.
+    NotNegative,
+    /// Letters, as a sequence of them starts or ends with.
+    Letters,
+    /// A whole number from the first to the second.
+    Whole(usize, usize),
+    /// A row's or a column's place.
+    Place,
+    /// The step of a sequence of letters.
+    LetterStep,
+    /// The length of a sequence of letters from one to another.
+    LetterLength,
+}
+
+impl Wanted {
+    /// Its name in the message's entry.
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Wanted::NotNegative => "notNegative",
+            Wanted::Letters => "letters",
+            Wanted::Whole(..) => "whole",
+            Wanted::Place => "place",
+            Wanted::LetterStep => "letterStep",
+            Wanted::LetterLength => "letterLength",
+        }
+    }
+}
+
+impl std::fmt::Display for Wanted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Wanted::NotNegative => "a number 0 or more",
+            Wanted::Letters => "letters, such as `a` or `AB`",
+            Wanted::Whole(least, most) => {
+                return write!(f, "a whole number from {least} to {most}");
+            }
+            Wanted::Place => "a whole number from 1, or letters (A is 1)",
+            Wanted::LetterStep => "a whole number other than 0, once rounded",
+            Wanted::LetterLength => "a length that a whole step makes from `from` to `to`",
+        })
     }
 }
 
