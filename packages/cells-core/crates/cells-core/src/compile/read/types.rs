@@ -592,12 +592,8 @@ impl SourceReader<'_> {
                     return Typed::Unknown;
                 }
                 let (t, c) = at;
-                match self.answer_is_text(t, c, node) {
-                    Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
-                    Ok(false) if self.answer_is_boolean(t, c, node) => {
-                        Some(PropType::Is(Role::BooleanValue.ty()))
-                    }
-                    Ok(false) => Some(PropType::Is(Role::MathValue.ty())),
+                match self.answer_response_type(ar, t, c, node) {
+                    Ok(ty) => Some(PropType::Is(ty)),
                     Err(_) => read,
                 }
             }

@@ -503,9 +503,13 @@ impl Outlining<'_> {
             !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
         };
         let text_answer = inputs_are_text || self.rd().answer_is_text(t, e, el)?;
+        // An answer whose every award is a condition, which reads inputs
+        // elsewhere, makes none whatever its type: it records what they
+        // name, as any answer with no input does (ANSWERS-2.1).
+        let conditions_alone = self.conditions_alone(t, e, el)?;
         // A boolean answer with no input of its own checks one it makes
         // (ADR 0077).
-        if self.rd().answer_is_boolean(t, e, el) {
+        if !conditions_alone && self.rd().answer_is_boolean(t, e, el) {
             let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
                 self.outlined(t).elems[k.index()]
                     .component_type
@@ -527,7 +531,7 @@ impl Outlining<'_> {
         }
         // A text answer with no input of its own types into one it makes
         // (ADR 0067).
-        if text_answer {
+        if text_answer && !conditions_alone {
             let has_input = self.rd().elem_children(t, e).into_iter().any(|k| {
                 self.outlined(t).elems[k.index()]
                     .component_type
@@ -1216,6 +1220,36 @@ impl Outlining<'_> {
             values.push((key, r));
         }
         Ok(())
+    }
+
+    /// Whether answer `e`, written as `el`, holds nothing an input of its
+    /// own would be compared with, and no input: awards, each a condition
+    /// (`<when>`), or one `<when>` that is all its content (#3667).
+    fn conditions_alone(&self, t: TemplateId, e: ElemId, el: NodeId) -> Result<bool> {
+        if self.dast.attr(el, "response").is_some() || self.rd().hand_graded(el)? {
+            return Ok(false);
+        }
+        let (mut awards, mut whens) = (0, Vec::new());
+        for k in self.rd().elem_children(t, e) {
+            let row = &self.outlined(t).elems[k.index()];
+            let (node, ty) = (row.written(), row.component_type);
+            if self.rd().is_presentation_child(node) {
+                continue;
+            }
+            if ty.plays(Role::When) {
+                whens.push(node);
+            } else if node != NodeId::NONE
+                && ty.plays(Role::Award)
+                && self.rd().award_form(&self.ar, t, k)?.when.is_some()
+            {
+                awards += 1;
+            } else {
+                return Ok(false);
+            }
+        }
+        let content = self.rd().answer_content(t, e, el);
+        let no_more = |&n: &NodeId| self.rd().is_blank(n) || whens.contains(&n);
+        Ok(content.iter().all(no_more) && (awards == 0) == (whens.len() == 1) && whens.len() <= 1)
     }
 
     /// Each reference in text answer `e`'s whens that names its

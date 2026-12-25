@@ -51,15 +51,8 @@ impl<'a> Planning<'a> {
             matches!(ty.response(), Some(ResponseKind::Index(_)))
                 || ty.plays(Role::ImplicitChoiceInput)
         });
-        let reads_as = if matches!(self.rd.answer_is_text(t, e, el), Ok(true)) {
-            Some(Role::TextValue.ty())
-        } else if self.rd.answer_is_boolean(t, e, el) {
-            Some(Role::BooleanValue.ty())
-        } else if choice {
-            None
-        } else {
-            Some(Role::MathValue.ty())
-        };
+        let ty = (self.rd.answer_response_type(&self.ar, t, e, el)).unwrap_or(Role::MathValue.ty());
+        let reads_as = (!choice || !ty.plays(Role::MathValue)).then_some(ty);
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.reads_as = reads_as;
         plan.several_responses = responses > 1;
@@ -228,9 +221,20 @@ impl<'a> Planning<'a> {
             }
             whens_read_choice = true;
         }
+        // So one with no input, whose awards are all conditions: outlining
+        // makes it none (`Outliner::conditions_alone`).
+        let conditions_alone = inputs.is_empty()
+            && !boxed_awards
+            && !self.rd.elem_children(t, e).into_iter().any(|k| {
+                let row = self.rd.owned_row(t, e, k);
+                row.written() == NodeId::NONE
+                    && (row.component_type.plays(Role::ImplicitTextInput)
+                        || row.component_type.plays(Role::ImplicitBooleanInput))
+            });
         // Then only its whens compare: it is no text or boolean answer.
-        let text_answer = text_answer && !whens_read_choice;
-        let boolean_answer = boolean_answer && !whens_read_choice;
+        let by_whens = whens_read_choice || conditions_alone;
+        let text_answer = text_answer && !by_whens;
+        let boolean_answer = boolean_answer && !by_whens;
         // A math answer's content beside a `<considerAsResponses>`, with
         // no award, is compared with the input it adds, or with none
         // beside a `forAnswer` input (ANSWERS-1.3, #3667); a hand-graded
@@ -632,6 +636,10 @@ impl<'a> Planning<'a> {
         };
         // The answer's own response is its first math or boolean one: a
         // text response is its input's alone.
+        // But the one response of an answer with no input stands for it,
+        // whatever it is (ANSWERS-2.1).
+        let only = (self.rd.only_response(t, e))
+            .filter(|r| !self.tables[t.index()].plans[r.index()].props.is_empty());
         let first = responses.iter().take(read).find(|&&(_, r)| {
             !self.tables[t.index()].plans[r.index()].props.is_empty()
                 && !matches!(
@@ -644,10 +652,7 @@ impl<'a> Planning<'a> {
         // beside `<when>true</when>`), is still its response, so nothing
         // entered earns nothing (ANSWERS-1.9, #3759).
         let mut own_input = false;
-        if !needs_input
-            && read > 0
-            && let Some(&(_, r)) = first
-        {
+        if !needs_input && let Some(r) = only.or(first.map(|&(_, r)| r)) {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
             own_list = self.list_responses.contains(&(t, r));
@@ -4254,6 +4259,10 @@ impl<'a> Planning<'a> {
                 return Err(Error::Unsupported("a response that is a list".into()));
             }
         };
+        if kind == Some(ValueKind::Boolean) {
+            // Named, it reads as a boolean, as a boolean input's does.
+            self.tables[t.index()].plans[r.index()].reads_as = Some(Role::BooleanValue.ty());
+        }
         self.tables[t.index()].plans[r.index()].props = props.into_vec();
         Ok(())
     }

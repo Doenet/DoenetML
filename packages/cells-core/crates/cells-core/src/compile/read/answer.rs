@@ -261,6 +261,81 @@ impl SourceReader<'_> {
         Ok(text)
     }
 
+    /// The response of answer `e` that stands for its own, where it holds no
+    /// input: the one it records, of an input written elsewhere or a value
+    /// its awards read (ANSWERS-2.1). None for an answer with an input, or
+    /// with several responses or none.
+    pub(in crate::compile) fn only_response(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
+        if self.holds_input(t, e) {
+            return None;
+        }
+        match (
+            self.answer_responses_of(t, e),
+            self.value_responses_of(t, e),
+        ) {
+            ([(_, r)], []) | ([], [(_, r)]) => Some(*r),
+            _ => None,
+        }
+    }
+
+    /// Whether answer `e` holds an input: written in it, or made for it.
+    fn holds_input(&self, t: TemplateId, e: ElemId) -> bool {
+        self.elem_children(t, e).into_iter().any(|k| {
+            let ty = self.outlined(t).elems[k.index()].component_type;
+            ty.response().is_some()
+                || ty.plays(Role::ImplicitChoiceInput)
+                || self.inputs_inside(t, k).is_some_and(|i| !i.is_empty())
+        })
+    }
+
+    /// What the submitted response of answer `e` (at `el`) is: a text, a
+    /// boolean or a math, by the answer's kind (ANSWERS-1.3), or, with no
+    /// input in it, as the one response it records is.
+    pub(in crate::compile) fn answer_response_type(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        el: NodeId,
+    ) -> Result<ComponentType> {
+        let by_kind = if self.answer_is_text(t, e, el)? {
+            Role::TextValue
+        } else if self.answer_is_boolean(t, e, el) {
+            Role::BooleanValue
+        } else {
+            Role::MathValue
+        };
+        let Some(r) = self.only_response(t, e) else {
+            // One that records none is blank, whatever its type.
+            let none = self.settled.answers_outlined
+                && !self.holds_input(t, e)
+                && self.answer_responses_of(t, e).is_empty()
+                && self.value_responses_of(t, e).is_empty();
+            return Ok(if none { Role::MathValue } else { by_kind }.ty());
+        };
+        let kind = if let [((hops, input), _)] = self.answer_responses_of(t, e) {
+            let it = self.template_up(t, *hops);
+            match self.outlined(it).elems[input.index()]
+                .component_type
+                .response()
+            {
+                Some(ResponseKind::Text(_) | ResponseKind::Index(_)) => Role::TextValue,
+                Some(ResponseKind::Boolean(_)) => Role::BooleanValue,
+                _ => Role::MathValue,
+            }
+        } else {
+            let read = (self.value_responses_of(t, e).iter())
+                .find(|&&(_, x)| x == r)
+                .and_then(|&(p, _)| self.ref_value_kind(ar, t, p));
+            match read {
+                Some(ValueKind::Text) => Role::TextValue,
+                Some(ValueKind::Boolean) => Role::BooleanValue,
+                _ => Role::MathValue,
+            }
+        };
+        Ok(kind.ty())
+    }
+
     /// The children of award `a`: its own, then, for a copy, those of the
     /// award it is made from, as the written-out award has them (#3705).
     fn award_children(&self, t: TemplateId, a: ElemId) -> Vec<ElemId> {
