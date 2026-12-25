@@ -1248,3 +1248,39 @@ fn a_change_of_one_entry_counts_the_paths_of_that_entry() {
     common::set_unchecked(&mut doc, "y", "value", 9.0);
     assert_eq!(common::text(&doc, "a"), "1");
 }
+
+/// A list extending a whole repeat whose iterations hold lists is refused
+/// (`doenet-e0065`), its props not aliased to the repeat's by position,
+/// which panicked a debug build in the seal's type check: the document of
+/// references.md that indexes into what each reads.
+#[test]
+fn a_list_extending_a_repeat_of_lists_loads() {
+    for src in [
+        r#"<list name="x">1 2 3</list><repeat name="rr" for="1 2" valueName="v">$x</repeat><p><list name="e" extend="$rr"/> $e.numItems</p>"#,
+        r##"<booleanInput name="b"/>
+<setup>
+    <list name="x">1 2 3</list>
+    <repeat name="r" for="1" valueName="v">$x</repeat>
+    <repeat name="r2" for="1" valueName="v"><list>1 2</list></repeat>
+    <conditionalContent name="cc"><case condition="$b"><list name="y">1 2 3</list></case><else><list name="y">4 5</list></else></conditionalContent>
+    <repeat name="r3" for="1" valueName="v">$cc.y</repeat>
+    <group name="h">$x</group>
+    <conditionalContent name="cc3"><case condition="true"><list>1 2</list></case></conditionalContent>
+    <group name="g"><list>1 2 3</list><math>4</math></group>
+    <repeat name="r6" for="1" valueName="v"><list>1 2</list><math>3</math></repeat>
+    <group name="g1"><list>1</list><math>2</math></group>
+    <conditionalContent name="cc2"><case condition="$b">$x</case><else><math>5</math></else></conditionalContent>
+    <select name="s"><option>$x</option><option><math>5</math></option></select>
+    <repeat name="rr" for="1 2" valueName="v">$x</repeat>
+</setup>
+<p name="q"><math extend="$r[1]"/>|<math extend="$r2[1]"/>|<math extend="$r3[1]"/>|<math extend="$h"/>|<math extend="$h[1]"/>|<math extend="$r2[1][2]"/>|<math extend="$cc3"/>|<math extend="$cc3[1]"/>|<math extend="$g"/>|<math extend="$r6[1]"/>|<math extend="$g1"/>|<math extend="$cc2"/>|<math extend="$s"/>|<math extend="$s[1]"/>|<list name="e" extend="$rr"/>|$e.numItems|<conditionalContent><case condition="$b"><repeat name="r4" for="1" valueName="v">$x</repeat><math extend="$r4[1]"/></case></conditionalContent>|after</p>"##,
+    ] {
+        let doc = load(src).unwrap();
+        let refused = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "doenet-e0065" && d.message.contains("(extend=\"$rr\")"))
+            .count();
+        assert_eq!(refused, 1, "{src}");
+    }
+}
