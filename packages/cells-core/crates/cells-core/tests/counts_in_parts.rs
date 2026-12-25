@@ -47,3 +47,17 @@ fn more_than_255_values_are_sampled() {
             .any(|d| d.message.contains("more than 1000"))
     );
 }
+
+/// A sampler that draws one is one value (LISTS-1.3), so an `<indexOf>` or a
+/// `<searchSorted>` of it is one place, which an index reads.
+#[test]
+fn the_place_of_one_draw_is_an_index() {
+    let doc = load(
+        r#"<list type="number" name="l">10 20 30</list>
+        <sampleRandomNumbers name="u" type="discreteUniform" from="20" to="20" numSamples="1"/><selectFromSequence name="v" from="30" to="30"/>
+        <searchSorted name="s" target="$u">$l</searchSorted><indexOf name="i" target="$v">$l</indexOf>
+        <p name="p">$s $l[$s] $i $l[$i]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "2 20 3 30");
+}

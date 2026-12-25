@@ -134,7 +134,7 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p` names, whole, a sampler or a selection of
     /// numbers that draws one: no count written, or a literal 1. The
     /// current core reads it as the one number drawn (LISTS-1.7).
-    fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+    pub(in crate::compile) fn draws_one(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
