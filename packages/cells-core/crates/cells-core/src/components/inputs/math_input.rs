@@ -493,6 +493,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
+    // Bound to a text: the math the text is, as its content reads it, and an
+    // entry is written to it as text (REFERENCES-2.2, INTERACTION-1.1).
+    if let Some(p) = bound_by
+        && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text)
+    {
+        let text = wiring.hidden(Source::reference(p));
+        let expr = Source::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text]);
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            expr.into(),
+            defaults,
+        );
+        return Ok(wiring);
+    }
     // A prefill naming a value is followed until a value is written to the
     // input (ADR 0012, amended; #3602): the value's expression, a number's
     // as math, is the input's until the reader enters one, and an entry is

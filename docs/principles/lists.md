@@ -6731,13 +6731,6 @@ expect: { shows: "[1, 2] [1, 2] [1, 2] [1, 2] 1, 2|1, 2|2" }
 steps:
     - { do: typeMath, name: e2, value: "x, y, z", expect: { shows: "[x, y, z] [x, y, z] [1, 2] [x, y, z] x, y, z|1, 2|3" } }
     - { do: typeMath, name: c, value: "4", expect: { shows: "[x, y, z] [x, y, z] [4] [x, y, z] x, y, z|4|3" } }
-expectedFailures:
-    cells:
-        ref: "#4680"
-        reason: "an entry typed into an extend of a list input empties the input"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case
