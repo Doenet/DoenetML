@@ -749,6 +749,15 @@ fn what_sits_in_no_list_takes_no_commas() {
     }
 }
 
+/// A `<label>` of a type drawn on a line of its own is drawn with it, not
+/// sent as an element among its children, which an export would print.
+#[test]
+fn a_sliders_label_is_not_among_its_children() {
+    let doc = load(r#"<p><slider name="s"><label>Slide</label></slider></p>"#).unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&root), ["document", "p", "slider"]);
+}
+
 #[test]
 fn ids_stay_the_same_across_a_rebuild() {
     let mut doc = load(

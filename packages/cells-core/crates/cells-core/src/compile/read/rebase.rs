@@ -256,7 +256,7 @@ impl<'a> SourceReader<'a> {
             })
             .collect();
         let plan = RefPlan {
-            then: None,
+            then: inner_plan.then,
             hops,
             steps,
             prop: inner_plan.prop,
@@ -271,7 +271,9 @@ impl<'a> SourceReader<'a> {
             ),
             node: inner_plan.node,
         };
-        ar.push_ref(plan)
+        let new = ar.push_ref(plan);
+        ar.read_as(new, inner);
+        new
     }
 
     /// Expression `id`, its cell leaves rebased (`rebase_ref`), as a new
@@ -280,7 +282,7 @@ impl<'a> SourceReader<'a> {
         let e = ar.arena.get(id).clone();
         let out = match e {
             Expr::Num(v) => Expr::Num(v),
-            Expr::Sym(s) => Expr::Sym(s),
+            Expr::Sym(s) => Expr::Sym(self.rebase_spelled(ar, path, down, &s)),
             Expr::Cell(p) => Expr::Cell(self.rebase_ref(ar, path, down, p)),
             Expr::Neg(a) => {
                 let a = self.rebase_expr(ar, path, down, a);
@@ -332,12 +334,20 @@ impl<'a> SourceReader<'a> {
                         .collect(),
                 },
                 SymText::Leaf(p) => SymText::Leaf(self.rebase_ref(ar, path, down, p)),
-                SymText::Spelled(s) => SymText::Spelled(s),
-                SymText::SpelledAs(s, opts) => SymText::SpelledAs(s, opts),
+                SymText::Spelled(s) => SymText::Spelled(self.rebase_spelled(ar, path, down, &s)),
+                SymText::SpelledAs(s, opts) => {
+                    SymText::SpelledAs(self.rebase_spelled(ar, path, down, &s), opts)
+                }
             };
             ar.sym_text.insert(new, text);
         }
         new
+    }
+
+    /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
+    /// its plan rebased (`rebase_ref`).
+    fn rebase_spelled(&self, ar: &mut Arenas, path: RefId, down: u32, text: &str) -> String {
+        respelled(ar, text, |ar, p| self.rebase_ref(ar, path, down, p))
     }
 }
 
@@ -358,4 +368,31 @@ pub(in crate::compile) fn enters_template(step: &Step) -> bool {
         step,
         Step::Iter(_) | Step::Item(Collection::Picks, _) | Step::Iface(..)
     )
+}
+
+/// Text `text` spelled for the engine, each `cellN<plan>` leaf in it naming
+/// what `to` gives for its plan.
+pub(in crate::compile) fn respelled(
+    ar: &mut Arenas,
+    text: &str,
+    mut to: impl FnMut(&mut Arenas, RefId) -> RefId,
+) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(i) = rest.find("cellN") {
+        let (before, after) = rest.split_at(i + "cellN".len());
+        out.push_str(before);
+        let digits = after.bytes().take_while(u8::is_ascii_digit).count();
+        let (n, tail) = after.split_at(digits);
+        match n.parse::<usize>() {
+            Ok(k) if k < ar.refs.len() => {
+                let q = to(ar, RefId::from_index(k));
+                out.push_str(&q.index().to_string());
+            }
+            _ => out.push_str(n),
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    out
 }

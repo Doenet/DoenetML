@@ -4,7 +4,7 @@
 //! referent is outside keeps it.
 
 use super::Planning;
-use crate::compile::read::{Rewriter, enters_template};
+use crate::compile::read::{Rewriter, enters_template, respelled};
 use crate::compile::*;
 
 /// The rewrite of what an original's planning made into its clone's: each
@@ -92,6 +92,9 @@ impl<'a> Remap<'a> {
         let mut q = p;
         for k in 0..self.steps.len() {
             q = self.step(ar, k, q);
+        }
+        if q != p {
+            ar.read_as(q, p);
         }
         self.refs.insert(p, q);
         q
@@ -268,26 +271,8 @@ impl<'a> Remap<'a> {
     /// Text `text` spelled for the engine, each `cellN<plan>` leaf naming
     /// the plan rewritten; None when none changes.
     fn spelled(&mut self, ar: &mut Arenas, text: &str) -> Option<String> {
-        let mut out = String::with_capacity(text.len());
-        let mut changed = false;
-        let mut rest = text;
-        while let Some(i) = rest.find("cellN") {
-            let (before, after) = rest.split_at(i + "cellN".len());
-            out.push_str(before);
-            let digits = after.bytes().take_while(u8::is_ascii_digit).count();
-            let (n, tail) = after.split_at(digits);
-            match n.parse::<usize>() {
-                Ok(k) if k < ar.refs.len() => {
-                    let q = self.reference(ar, RefId::from_index(k));
-                    changed |= q.index() != k;
-                    out.push_str(&q.index().to_string());
-                }
-                _ => out.push_str(n),
-            }
-            rest = tail;
-        }
-        out.push_str(rest);
-        changed.then_some(out)
+        let out = respelled(ar, text, |ar, p| self.reference(ar, p));
+        (out != text).then_some(out)
     }
 
     /// Expressions `args` rewritten, when one changes.
