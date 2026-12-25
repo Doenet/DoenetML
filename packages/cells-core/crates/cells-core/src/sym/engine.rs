@@ -3329,14 +3329,19 @@ impl Engine {
         }
     }
 
-    /// Number of stored expressions.
+    /// Number of stored expressions, [`too_long`]'s own not among them.
     pub fn len(&self) -> usize {
-        self.exprs.len()
+        self.exprs.len() - 1
     }
 
     /// Whether it stores no expression.
     pub fn is_empty(&self) -> bool {
-        self.exprs.is_empty()
+        self.len() == 0
+    }
+
+    /// The place past the last handle given: any below it is one.
+    pub(crate) fn end(&self) -> usize {
+        self.exprs.len()
     }
 
     /// Approximate: every node counted at the size of one [`Expr`].

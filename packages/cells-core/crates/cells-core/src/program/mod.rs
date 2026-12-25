@@ -1838,7 +1838,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     match handle(expr) {
                         // One the engine holds; a cell that holds no
                         // expression is the blank, never read as one.
-                        Some(h) if h.index() < engine.len() => h,
+                        Some(h) if h.index() < engine.end() => h,
                         Some(_) => engine.blank(),
                         None if !value.is_nan() => engine.num(value),
                         None => engine.blank(),

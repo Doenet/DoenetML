@@ -591,7 +591,7 @@ impl Document {
         held: f64,
     ) -> Option<String> {
         let at = |h: f64| {
-            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64)
+            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64)
                 .then(|| Handle::from_value(h))
         };
         let (prefill, held) = (at(prefill)?, at(held)?);
@@ -756,7 +756,7 @@ impl Document {
         };
         if crate::program::is_missing(h) {
             MathAt::Missing
-        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             MathAt::Expr(Handle::from_value(h))
         } else {
             MathAt::Nothing
@@ -767,7 +767,7 @@ impl Document {
     /// returns), as text and as LaTeX: what a math input shows while it is
     /// typed into (#3359). Empty for no expression.
     pub fn handle_text_latex(&self, h: f64) -> (String, String) {
-        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             let h = Handle::from_value(h);
             (self.math.engine.text(h), self.math.engine.latex(h))
         } else {
@@ -937,7 +937,7 @@ impl Document {
             // cells (a fuzz crash, #3281: saved, the leaf did not restore).
             Some(ValueType::Math) => {
                 value.is_nan()
-                    || (index_below(self.math.engine.len())
+                    || (index_below(self.math.engine.end())
                         && self.math.engine.is_value(Handle::from_value(value)))
             }
         }
