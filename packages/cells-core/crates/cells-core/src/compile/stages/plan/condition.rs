@@ -1033,9 +1033,11 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "unorderedCompare",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
-                Default::default(),
+                crate::diagnostics::ignored_beside("unorderedCompare", "matchByExactPositions")
+                    .into_iter()
+                    .collect(),
             );
         }
         let symbolic = els
@@ -1077,12 +1079,17 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "matchByExactPositions",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 match sets {
                     true => "matchByExactPositions changes nothing here: a set's elements have no positions",
                     false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
                 },
-                Default::default(),
+                crate::diagnostics::ignored(
+                    "matchByExactPositions",
+                    if sets { "set" } else { "ordered" },
+                )
+                .into_iter()
+                .collect(),
             );
         }
     }

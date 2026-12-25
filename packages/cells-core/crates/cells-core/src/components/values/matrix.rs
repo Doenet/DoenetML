@@ -143,13 +143,9 @@ fn size(
 ) -> Result<Option<usize>> {
     match source {
         None => Ok(None),
-        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => Ok(super::whole_count(
-            ctx,
-            name,
-            v,
-            1..=MAX_MATRIX_ENTRIES,
-            "a whole number from 1 to 100000",
-        )),
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Ok(super::whole_count(ctx, name, v, 1..=MAX_MATRIX_ENTRIES))
+        }
         Some(_) => Err(Error::Unsupported(format!(
             "<matrix {name}> that follows a value: a structural matrix"
         ))),

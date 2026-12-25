@@ -712,6 +712,32 @@ fn show(r: Range) -> String {
     }
 }
 
+/// Parameter `name` and the values `r` it can take, in no language:
+/// "`to` = 3", "`to` ∈ [1, 3]".
+fn known(name: &str, r: Range) -> String {
+    match r {
+        Range::Top => format!("`{name}` ∈ (-∞, ∞)"),
+        Range::Span(lo, hi) if lo == hi => format!("`{name}` = {lo}"),
+        Range::Span(lo, hi) => format!("`{name}` ∈ [{lo}, {hi}]"),
+    }
+}
+
+/// [`known`] of the excludes: those of one value together.
+fn excluding(excludes: &[Range]) -> String {
+    let one: Vec<String> = (excludes.iter())
+        .filter_map(|x| x.as_point().map(|v| v.to_string()))
+        .collect();
+    let one = (!one.is_empty()).then(|| format!("`exclude` = {}", one.join(", ")));
+    (one.into_iter())
+        .chain(
+            (excludes.iter())
+                .filter(|x| x.as_point().is_none())
+                .map(|&x| known("exclude", x)),
+        )
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// Check every load-time choice of `g` (ADR 0037): each parameter a
 /// constant, and every draw of every select possible for every value its
 /// parameters can take. Returns each select's `numToSelect`, by choice; a
@@ -1186,6 +1212,8 @@ fn check_sequence(
                             attr_text(c, node, "numToSelect"),
                             show(count)
                         ),
+                        when: known("numToSelect", count),
+                        left: None,
                     });
                 }
             };
@@ -1213,18 +1241,17 @@ fn check_sequence(
             k.range(ports[3]).as_point(),
         )
     {
-        let domain = |reason: &str| Error::ChoiceDomain {
-            tag: tag.into(),
-            reason: reason.into(),
-        };
+        let domain = crate::components::structure::combinations::refused;
         let last = f + (sequence_count(f, s, to) - 1.0) * s;
         if f.fract() != 0.0 || s.fract() != 0.0 || f <= 0.0 || last <= 0.0 {
             return Err(domain(
+                "doenet-e0041",
                 "Cannot select coprime combinations as not selecting positive integers.",
             ));
         }
         if crate::program::dists::gcd(&[f, s]) != 1.0 {
             return Err(domain(
+                "doenet-e0042",
                 "Cannot select coprime numbers. All possible values share a common factor. (Specified values of \"from\" or \"to\" must be coprime with \"step\".)",
             ));
         }
@@ -1236,9 +1263,11 @@ fn check_sequence(
         .iter()
         .map(|&n| k.range(n))
         .collect();
-    let domain = |reason: String| Error::ChoiceDomain {
+    let domain = |reason: String, when: String| Error::ChoiceDomain {
         tag: tag.into(),
         reason,
+        when,
+        left: None,
     };
     if names.len() == 2 {
         for (i, (name, r)) in names.iter().zip([r[0], r[1]]).enumerate() {
@@ -1260,10 +1289,7 @@ fn check_sequence(
         }
     }
     if excludes.contains(&Range::Top) {
-        return Err(domain(format!(
-            "an exclude (\"{}\") cannot be bounded",
-            attr_text(c, node, "exclude")
-        )));
+        return Err(not_analysable(c, node, tag, "exclude"));
     }
     let where_ = || {
         format!(
@@ -1273,19 +1299,24 @@ fn check_sequence(
             show(to)
         )
     };
+    let when = || {
+        [("from", from), ("step", step), ("to", to)]
+            .map(|(name, r)| known(name, r))
+            .join(", ")
+    };
     if step.may_be_zero() {
-        return Err(domain(format!("its step can be 0 ({})", where_())));
+        return Err(domain(
+            format!("its step can be 0 ({})", where_()),
+            known("step", step),
+        ));
     }
     if let (Some(f), Some(s), Some(to)) = (from.as_point(), step.as_point(), to.as_point()) {
         // Exact: the values the sequence holds, less those excluded.
         let count = sequence_count(f, s, to);
-        if count < 1.0 {
-            return Err(domain(format!("its sequence is empty ({})", where_())));
-        }
         if count < need {
             return Err(Error::SelectTooFewValues {
                 need,
-                length: count,
+                length: count.max(0.0),
             });
         }
         let mut hit: Vec<u64> = Vec::new();
@@ -1309,11 +1340,14 @@ fn check_sequence(
                 Range::Top => unsure += 1.0,
             }
         }
-        if count - hit.len() as f64 - unsure < need {
-            return Err(domain(format!(
-                "its exclude can leave {what} to pick ({})",
-                where_()
-            )));
+        let left = count - hit.len() as f64;
+        if left - unsure < need {
+            return Err(Error::ChoiceDomain {
+                tag: tag.into(),
+                reason: format!("its exclude can leave {what} to pick ({})", where_()),
+                when: format!("{}, {}", when(), excluding(excludes)),
+                left: (unsure == 0.0).then_some((left, need)),
+            });
         }
         return Ok(());
     }
@@ -1321,13 +1355,16 @@ fn check_sequence(
     // each exclude that may fall in the sequence taken off.
     let fewest = fewest_in_sequence(from, step, to);
     if fewest < 1.0 {
-        return Err(domain(format!("its sequence can be empty ({})", where_())));
+        return Err(domain(
+            format!("its sequence can be empty ({})", where_()),
+            when(),
+        ));
     }
     if fewest < need {
-        return Err(domain(format!(
-            "its sequence can hold {what} to pick ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!("its sequence can hold {what} to pick ({})", where_()),
+            when(),
+        ));
     }
     let hull = from.hull(to);
     let hits = excludes
@@ -1338,10 +1375,10 @@ fn check_sequence(
         })
         .count();
     if fewest - (hits as f64) < need {
-        return Err(domain(format!(
-            "its exclude can leave {what} to pick ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!("its exclude can leave {what} to pick ({})", where_()),
+            format!("{}, {}", when(), excluding(excludes)),
+        ));
     }
     Ok(())
 }
@@ -1356,22 +1393,29 @@ fn check_primes(
     from: Range,
     to: Range,
     excludes: &[Range],
-    domain: impl Fn(String) -> Error,
+    domain: impl Fn(String, String) -> Error,
 ) -> std::result::Result<(), Error> {
     let (Range::Span(f0, f1), Range::Span(t0, t1)) = (from, to) else {
         let name = if from == Range::Top { "from" } else { "to" };
-        return Err(domain(format!(
-            "its {name} (\"{}\") cannot be bounded, so it cannot be known to hold a prime",
-            attr_text(c, node, name)
-        )));
+        return Err(domain(
+            format!(
+                "its {name} (\"{}\") cannot be bounded, so it cannot be known to hold a prime",
+                attr_text(c, node, name)
+            ),
+            format!("`{name}` = `{}`", attr_text(c, node, name)),
+        ));
     };
     let where_ = || format!("from is {}, to is {}", show(from), show(to));
+    let when = || format!("{}, {}", known("from", from), known("to", to));
     // The widest range any build draws from must be one a draw sieves.
     if primes_between(f0, t1).is_none() {
-        return Err(domain(format!(
-            "its range is wider than {MAX_PRIME_SPAN} or reaches past {MAX_PRIME} ({})",
-            where_()
-        )));
+        return Err(domain(
+            format!(
+                "its range is wider than {MAX_PRIME_SPAN} or reaches past {MAX_PRIME} ({})",
+                where_()
+            ),
+            when(),
+        ));
     }
     // The fewest primes: those in the narrowest range, less each exclude
     // that may be one of them.
@@ -1398,10 +1442,17 @@ fn check_primes(
         } else {
             "no prime".to_string()
         };
-        return Err(domain(format!(
-            "its range can hold {what} to pick ({})",
-            where_()
-        )));
+        let exact = f0 == f1 && t0 == t1 && unsure == 0;
+        return Err(Error::ChoiceDomain {
+            tag: "selectPrimeNumbers".into(),
+            reason: format!("its range can hold {what} to pick ({})", where_()),
+            when: if excludes.is_empty() {
+                when()
+            } else {
+                format!("{}, {}", when(), excluding(excludes))
+            },
+            left: exact.then_some((left, need)),
+        });
     }
     Ok(())
 }
@@ -1433,6 +1484,8 @@ fn check_select(
                 attr_text(c, node, "numToSelect"),
                 show(r)
             ),
+            when: known("numToSelect", r),
+            left: None,
         });
     };
     if v < 0.0 || v.fract() != 0.0 || v > u32::MAX as f64 {

@@ -61,7 +61,7 @@ spec! {
         doenet r#"<repeatForSequence length="3" indexName="i">
                     <select numToSelect="$i"><option><number>1</number></option><option><number>2</number></option><option><number>3</number></option></select>
                   </repeatForSequence>"#;
-        diagnostics["cells-choice-domain"]
+        diagnostics["doenet-e0073"]
     }
 
     // LISTS-2.4: a pick holding one component stands for it (#3894).
@@ -237,6 +237,6 @@ spec! {
     case "a styleNumber that isn't a number is an error, read as not written" {
         doenet r#"<p styleNumber="3"><text name="t" styleNumber="two">a</text></p>"#;
         expect { "t.styleNumber" = 3 }
-        diagnostics["cells-bad-number"]
+        diagnostics["doenet-i0051"]
     }
 }

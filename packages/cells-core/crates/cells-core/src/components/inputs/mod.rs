@@ -570,11 +570,12 @@ pub mod choice {
             ("feedbackCodes", &attrs.feedbackCodes),
         ] {
             if given.is_none() && ctx.written_attr_nodes(name).is_some() {
-                ctx.warn(
+                ctx.warn_with(
                     "cells-unsupported-attribute",
                     &format!(
                         "attribute '{name}' given by a reference is not supported on <choice> in this core: feedback is read when the document is compiled, so the choice shows none"
                     ),
+                    &crate::diagnostics::given_by_reference(name, "choice"),
                 );
             }
         }

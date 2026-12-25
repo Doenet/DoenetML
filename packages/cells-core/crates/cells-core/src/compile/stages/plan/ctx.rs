@@ -5325,8 +5325,10 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: Option<&str>,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5440,11 +5442,11 @@ impl<'a> PlanCtx<'_, 'a> {
         attr: &str,
         code: &'static str,
         message: &str,
+        args: &[(&'static str, String)],
     ) -> Warned {
+        let args = args.iter().cloned().collect();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
-        self.p
-            .ar
-            .warn_at_attribute(node, attr, code, message, Default::default())
+        self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
     /// Says the math text planned from here on binds `names` (a

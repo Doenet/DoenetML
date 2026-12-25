@@ -308,13 +308,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A size written is one its boxes can be read in (DIAGNOSTICS-2.8).
     let mut written = |name: &'static str, source: Option<Source>| match source {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
-            let n = crate::components::values::whole_count(
-                ctx,
-                name,
-                v,
-                0..=MAX_MATRIX_BOXES,
-                "a whole number from 0 to 253",
-            );
+            let n = crate::components::values::whole_count(ctx, name, v, 0..=MAX_MATRIX_BOXES);
             (source.filter(|_| n.is_some()), n)
         }
         source => (source, None),
