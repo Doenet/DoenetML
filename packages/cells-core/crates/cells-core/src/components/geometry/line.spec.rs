@@ -4,8 +4,6 @@
 
 use crate::spec;
 
-const NAN: f64 = f64::NAN;
-
 spec! {
     line;
 
