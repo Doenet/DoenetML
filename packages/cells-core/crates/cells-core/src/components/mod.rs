@@ -809,9 +809,19 @@ impl ComponentType {
     /// Whether the type is a list over a math value (ADR 0063): what some
     /// type's [`over_value`](Self::over_value) names.
     pub fn is_over_value(self) -> bool {
-        ComponentType::ALL
-            .iter()
-            .any(|t| t.def().over_value == Some(self))
+        // Asked of each instance a build makes, so not a scan of the types.
+        const OVER: [bool; ComponentType::ALL.len()] = {
+            let mut over = [false; ComponentType::ALL.len()];
+            let mut i = 0;
+            while i < over.len() {
+                if let Some(t) = COMPONENT_DEFS[i].over_value {
+                    over[t as usize] = true;
+                }
+                i += 1;
+            }
+            over
+        };
+        OVER[self as usize]
     }
 
     /// Whether a component of the type shows what it holds as a list of
@@ -3421,7 +3431,7 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 279;
+        const PLAN_CTX_METHODS: usize = 280;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

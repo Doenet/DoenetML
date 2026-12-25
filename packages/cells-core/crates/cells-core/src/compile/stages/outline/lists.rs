@@ -116,11 +116,30 @@ impl Outlining<'_> {
         // at another list type (numbers beside maths): settled as that
         // type (ADR 0143, decision 1).
         let mut joined: HashMap<(TemplateId, ElemId), ComponentType> = HashMap::default();
+        // What the items of each list of components are, which an empty list
+        // written in it takes (LISTS-1.8, #4332).
+        let mut held: HeldItems = HashMap::default();
         for _ in 0..=lists.len() {
             let mut changed = false;
             for (k, &(t, e, settle)) in lists.iter().enumerate() {
-                let mut r =
-                    self.list_settled(t, e, &refs[k], &inherited, &list_groups[k], settle, &orders);
+                let mut r = self.list_settled(
+                    t,
+                    e,
+                    &refs[k],
+                    &inherited,
+                    &list_groups[k],
+                    settle,
+                    &orders,
+                    &held,
+                );
+                let item = r.as_ref().ok().and_then(|s| s.item);
+                if held.get(&(t, e)).copied() != item {
+                    changed = true;
+                    match item {
+                        Some(item) => held.insert((t, e), item),
+                        None => held.remove(&(t, e)),
+                    };
+                }
                 if let (Ok(s), Some(&ty)) = (&mut r, joined.get(&(t, e))) {
                     s.ty = ty;
                 }
@@ -989,6 +1008,7 @@ impl Outlining<'_> {
         list_groups: &[ElemId],
         settle: super::ListSettle,
         orders: &SortOperands,
+        held: &HeldItems,
     ) -> crate::error::Result<Settled> {
         let rd = self.rd();
         let el = &self.outlined(t).elems[e.index()];
@@ -1013,6 +1033,7 @@ impl Outlining<'_> {
             return settle(None, &[]).map(|mut s| {
                 if !numeric(parent_ty) {
                     s.ty = parent_ty;
+                    s.item = held.get(&(t, parent)).copied();
                 }
                 s
             });
@@ -1148,6 +1169,12 @@ impl Outlining<'_> {
                 if let Some(x) = components_written(rd, list).or_else(|| {
                     crate::components::values::list::components_named(inherited.get(&(rt, x))?)
                 }) {
+                    items.push(x);
+                    continue;
+                }
+                if empty_untyped(rd, list)
+                    && let Some(&x) = held.get(&(rt, x))
+                {
                     items.push(x);
                     continue;
                 }
@@ -2221,17 +2248,25 @@ fn is_component(ty: ComponentType) -> bool {
 }
 
 /// Whether `el` is a `<list>` with no `type`, no `extend` and nothing
-/// written in it (LISTS-1.8): it adds no type to a list it is in.
+/// written in it but others like it (LISTS-1.8): it adds no type to a list
+/// it is in.
 fn empty_untyped(rd: Reader<'_>, el: &Elem) -> bool {
     let d = rd.dast;
     el.node != NodeId::NONE
         && d.kind(el.node) == NodeKind::Element
-        && d.str(el.node) == "list"
-        && d.attr_peek(el.node, "type").is_none()
-        && d.attr_peek(el.node, "extend").is_none()
-        && d.children(el.node)
-            .iter()
-            .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+        && nothing_in_list(rd.dast, el.node)
+}
+
+/// [`empty_untyped`] of the element written at `node`.
+fn nothing_in_list(d: &Dast, node: NodeId) -> bool {
+    d.str(node) == "list"
+        && d.attr_peek(node, "type").is_none()
+        && d.attr_peek(node, "extend").is_none()
+        && d.children(node).iter().all(|&n| match d.kind(n) {
+            NodeKind::Text => d.str(n).trim().is_empty(),
+            NodeKind::Element => nothing_in_list(d, n),
+            _ => false,
+        })
 }
 
 /// Whether `el` is a `<list>` with no `type` that holds inputs and nothing
@@ -2275,6 +2310,9 @@ fn components_written(rd: Reader<'_>, el: &Elem) -> Option<ComponentType> {
     let a = rd.dast.attr_peek(el.attr_node(rd.dast, "type"), "type")?;
     crate::components::values::list::components_named(&rd.attr_text(a)?)
 }
+
+/// What the items of each list of components are.
+type HeldItems = HashMap<(TemplateId, ElemId), ComponentType>;
 
 /// The `type` each list that extends another takes from it.
 type SourceTypes = HashMap<(TemplateId, ElemId), String>;

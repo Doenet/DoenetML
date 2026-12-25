@@ -218,6 +218,16 @@ spec! {
         expect { "h.expr" = "＿", "i.value" = 11, "j.value" = 7 }
     }
 
+    // A list of a length a value gives is its items beside another input too,
+    // an input each (LISTS-1.7).
+    case "a list of a live length beside another input is its items" {
+        doenet r#"<function name="f" variables="x y">x+y</function><function name="h" variables="x y z">x+y+z</function>
+                  <number name="n">2</number><list name="l"><sequence length="$n"/></list>
+                  <evaluate name="a" function="$f" input="$l 7"/><evaluate name="b" function="$h" input="$l 7"/>
+                  <evaluate name="c" function="$h" input="7 $l"/>"#;
+        expect { "a.expr" = "＿", "b.value" = 10, "c.value" = 10 }
+    }
+
     // A function and an interval are no arguments (#4655); a list of `<m>`s
     // is their maths (REFERENCES-2.2).
     case "a function or an interval given to a function is a blank, and a list of m's its maths" {

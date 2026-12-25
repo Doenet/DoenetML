@@ -143,18 +143,28 @@ fn an_award_made_by_reference_is_no_condition() {
                 .diagnostics()
                 .iter()
                 .map(|d| d.code.to_string())
+                .filter(|c| !c.starts_with("doenet-a"))
                 .collect();
-            // One with a `type` is refused whole, for now.
-            assert!(
-                codes
-                    .iter()
-                    .any(|c| c == "doenet-e0078" || (!ty.is_empty() && c == "cells-unsupported")),
-                "{source}: {codes:?}"
-            );
-            assert!(
-                codes.iter().all(|c| c != "cells-internal"),
-                "{source}: {codes:?}"
-            );
+            assert_eq!(codes, ["doenet-e0078"], "{source}");
+            assert_eq!(inputs(&doc), 2, "{source}");
         }
+    }
+}
+
+/// Where the only condition reads the answer itself, the error is at the
+/// reference alone: the answer has no input (#3682).
+#[test]
+fn an_answer_whose_only_condition_reads_it_is_an_error_at_the_reference() {
+    for ty in ["", r#" type="text""#, r#" type="boolean""#] {
+        let source = format!(
+            r#"<answer name="a"{ty}><award><when>$a.submittedResponse = 5</when></award></answer>"#
+        );
+        let doc = load(&source).unwrap();
+        let codes: Vec<_> = (doc.diagnostics().iter())
+            .map(|d| d.code)
+            .filter(|c| !c.starts_with("doenet-a"))
+            .collect();
+        assert_eq!(codes, ["cells-banned"], "{source}");
+        assert_eq!(inputs(&doc), 0, "{source}");
     }
 }

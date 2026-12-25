@@ -1,0 +1,6 @@
+{
+    "reference/displayDoenetML.mdx#753ae0d4b0": {
+        "first": "<pre>",
+        "cause": "the JS core's export writes renderer=\"prefigure\" on each graph of the source and shows it in the snippet; the snippet through the API is the source as the author wrote it"
+    }
+}

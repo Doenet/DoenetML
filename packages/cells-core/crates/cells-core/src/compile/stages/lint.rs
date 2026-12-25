@@ -72,6 +72,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(unpaired_legend_labels(dast, &shown, &names));
     list.extend(ignored_attributes(dast, &shown));
     list.extend(stray_children(dast, &shown));
+    list.extend(content_after_a_run(dast, &shown));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -813,6 +814,40 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
     }
     out.extend(in_mode);
     out
+}
+
+/// A warning at each answer with content after its run of it
+/// (`doenet-w0107`), which is compared with nothing (ANSWERS-1.3).
+fn content_after_a_run(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let runs = d.answer_runs().into_iter();
+    runs.filter(|r| !r.after.is_empty() && !shown.contains(&r.answer))
+        .map(|r| {
+            let mut children: Vec<String> = Vec::new();
+            for &k in &r.after {
+                let name = match d.kind(k) {
+                    NodeKind::Element => format!("`<{}>`", d.str(k)),
+                    NodeKind::Macro => format!("`${}`", d.macro_written(k)),
+                    _ => "string".to_string(),
+                };
+                if !children.contains(&name) {
+                    children.push(name);
+                }
+            }
+            let children = children.join(", ");
+            Diagnostic {
+                args: crate::diagnostics::texts(vec![
+                    ("componentType", "answer".to_string()),
+                    ("children", children.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(r.answer),
+                    format!("Invalid children for `<answer>`: Found invalid children: {children}"),
+                )
+            }
+        })
+        .collect()
 }
 
 /// A child written where it isn't taken, a warning at the tag that holds it
@@ -2524,7 +2559,8 @@ fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
 }
 
 /// Every node inside an element whose content is another document's
-/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118) or source to
+/// show (`shows_source`, a `<displayDoenetML>`'s, ADR 0119).
 pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
@@ -2540,7 +2576,10 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && !set.contains(&n)
-            && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.source_content)
+            && ComponentType::from_tag(d.str(n)).is_some_and(|t| {
+                let flags = &t.def().flags;
+                flags.source_content || flags.shows_source
+            })
         {
             mark(d, n, &mut set);
         }
