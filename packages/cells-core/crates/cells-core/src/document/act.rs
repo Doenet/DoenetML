@@ -49,19 +49,24 @@ pub struct ActionView<'d> {
     /// cell (ADR 0118): stored in the engine when the call is done, each
     /// then a request for its handle.
     math: &'d RefCell<Vec<(CellIdx, Expr)>>,
+    /// The components whose call the one they called refused
+    /// ([`ActionDecl::only_if`]), with the action's name.
+    refused: &'d RefCell<Vec<(CompIdx, &'static str)>>,
 }
 
-/// What an action call collects: the actions carried out, and the
-/// expressions asked for.
+/// What an action call collects: the actions carried out, the
+/// expressions asked for, and the calls refused.
 type Collected = (
     RefCell<Vec<(CompIdx, Event)>>,
     RefCell<Vec<(CellIdx, Expr)>>,
+    RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
 /// Where an action call collects them.
 type Sinks<'a> = (
     &'a RefCell<Vec<(CompIdx, Event)>>,
     &'a RefCell<Vec<(CellIdx, Expr)>>,
+    &'a RefCell<Vec<(CompIdx, &'static str)>>,
 );
 
 impl ActionView<'_> {
@@ -198,6 +203,51 @@ impl ActionView<'_> {
             .component_type(comp)
             .sequence_slots(cells.len(), i)
             .map(|pi| self.doc.cells[cells[pi].index()])
+            .collect()
+    }
+
+    /// The requests that mirror the component's points, its list prop
+    /// `list`, across the vertical line through their mean, as the current
+    /// core's `reflectPolygon`: of a rigid shape, on the points it holds
+    /// rigid, since its own inverse only moves and turns it. None while a
+    /// coordinate has no number.
+    pub fn mirror(&self, list: &str) -> Vec<Request> {
+        use crate::program::VecOp;
+        let doc = self.doc;
+        let cells = doc.prop_cells(self.comp, list).unwrap_or_default();
+        let value = |c: CellIdx| doc.cells[c.index()];
+        if cells.is_empty() || cells.iter().any(|&c| !value(c).is_finite()) {
+            return Vec::new();
+        }
+        let xs: Vec<f64> = cells.iter().step_by(2).map(|&c| value(c)).collect();
+        let mean = xs.iter().sum::<f64>() / xs.len() as f64;
+        // What a shape's output holds rigid, its input of the same place,
+        // through each shape that extends another.
+        // One a `fixed` holds takes no request, there as here.
+        let program = &doc.program;
+        let beneath = |mut c: CellIdx| {
+            while !program.holds.holds(c, &doc.cells)
+                && let Some(p) = program.producer_of(c)
+                && let instr = &program.instrs[p.index()]
+                && let Some(VecOp::Shape { .. }) = program.vec_op(&instr.op)
+                && let k = c.index() - instr.out.index()
+                && let Some(input) = program.needs(c).inputs().nth(k)
+            {
+                c = input;
+            }
+            c
+        };
+        cells
+            .iter()
+            .enumerate()
+            .map(|(k, &c)| Request {
+                cell: beneath(c),
+                value: if k % 2 == 0 {
+                    2.0 * mean - value(c)
+                } else {
+                    value(c)
+                },
+            })
             .collect()
     }
 
@@ -370,7 +420,7 @@ impl ActionView<'_> {
                 &[],
                 self.depth + 1,
                 true,
-                (self.fired, self.math),
+                (self.fired, self.math, self.refused),
             )
             .unwrap_or_default()
     }
@@ -391,6 +441,11 @@ impl ActionView<'_> {
     /// The requests `comp`'s action `name` makes with `args` (a
     /// paginator's page): none when its type lists no such action.
     pub fn act_with(&self, comp: CompIdx, name: &str, args: &[f64]) -> Vec<Request> {
+        if let Some(action) = self.doc.action(comp, name)
+            && self.doc.refuses(comp, action)
+        {
+            self.refused.borrow_mut().push((self.comp, action.name));
+        }
         self.doc
             .run_action(
                 comp,
@@ -398,7 +453,7 @@ impl ActionView<'_> {
                 args,
                 self.depth + 1,
                 true,
-                (self.fired, self.math),
+                (self.fired, self.math, self.refused),
             )
             .unwrap_or_default()
     }
@@ -455,11 +510,12 @@ impl Document {
         if let Some(children) = self.pressed_in_turn(comp, name) {
             return self.press_in_turn(comp, children);
         }
-        let (fired, math): Collected = Default::default();
-        let Some(requests) = self.run_action(comp, name, args, depth, checked, (&fired, &math))
-        else {
+        let (fired, math, refused): Collected = Default::default();
+        let sinks = (&fired, &math, &refused);
+        let Some(requests) = self.run_action(comp, name, args, depth, checked, sinks) else {
             return TickOutcome::default();
         };
+        let refusals = self.refusals(refused);
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
         // Read before the tick, which may rebuild and number the
@@ -467,6 +523,7 @@ impl Document {
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
         let node = self.components.dast_node[comp.index()];
         let mut out = self.tick_and_follow(&requests, &[], false, &fired);
+        out.warnings.extend(refusals);
         // An `<updateValue>` whose write its target can't take changes
         // nothing, which it says (ACTIONS-1.4, `doenet-w0223`). A read-only
         // document drops every write, which is no fault of the target.
@@ -735,16 +792,17 @@ impl Document {
                 continue;
             }
             let before = self.conditions();
-            let (acted, math): Collected = Default::default();
+            let (acted, math, refused): Collected = Default::default();
+            let sinks = (&acted, &math, &refused);
             // A read-only document, drawn disabled throughout, presses a
             // button its navigation triggers only for more navigation: an
             // action that opens a hint acts, and what changes work is not
             // done (CORE-REQUESTS row 78, #4367).
             let checked = !self.read_only;
-            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, (&acted, &math))
-            else {
+            let Some(requests) = self.run_action(c, "trigger", &[], 0, checked, sinks) else {
                 continue;
             };
+            out.warnings.extend(self.refusals(refused));
             let requests = self.with_math(requests, math);
             if self.read_only && !self.is_navigation(&requests) {
                 continue;
@@ -1022,12 +1080,15 @@ impl Document {
         args: &[f64],
         depth: u32,
         checked: bool,
-        (fired, math): Sinks<'_>,
+        (fired, math, refused): Sinks<'_>,
     ) -> Option<Vec<Request>> {
         if depth > MAX_ACTION_DEPTH || comp.index() >= self.n_components() {
             return None;
         }
         let action = self.action(comp, name)?;
+        if self.refuses(comp, action) {
+            return None;
+        }
         // A disabled component does not act (INHERITANCE-1.4, ADR 0122):
         // what a reader does to it, and a press of a button or a submit
         // of an answer from anywhere. An input's part in its answer's
@@ -1052,6 +1113,7 @@ impl Document {
             depth,
             fired,
             math,
+            refused,
         };
         let requests = (action.run)(&view, args);
         // An input's act that changes nothing (a value entered again, the
@@ -1068,6 +1130,31 @@ impl Document {
             fired.borrow_mut().truncate(at);
         }
         Some(requests)
+    }
+
+    /// Whether `comp` refuses its `action` now: what allows it is false
+    /// ([`ActionDecl::only_if`]), or has no value.
+    fn refuses(&self, comp: CompIdx, action: &ActionDecl) -> bool {
+        action
+            .only_if
+            .is_some_and(|pi| self.cells[self.comp_cells(comp)[pi].index()] != 1.0)
+    }
+
+    /// An info at each component whose call was refused: what refuses it
+    /// is a value, which may change (DIAGNOSTICS-2.2).
+    fn refusals(&self, refused: RefCell<Vec<(CompIdx, &'static str)>>) -> Vec<crate::Diagnostic> {
+        refused
+            .into_inner()
+            .into_iter()
+            .map(|(c, action)| {
+                let node = self.components.dast_node[c.index()];
+                crate::Diagnostic::info(
+                    "cells-action-refused",
+                    (node != NodeId::NONE).then_some(node),
+                    format!("{action} changed nothing: its target doesn't allow it now"),
+                )
+            })
+            .collect()
     }
 
     /// `requests` and a request for each expression in `math`, stored in

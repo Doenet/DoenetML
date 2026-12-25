@@ -1020,6 +1020,12 @@ pub struct ActionDecl {
     pub run: fn(&crate::document::ActionView<'_>, &[f64]) -> Vec<crate::tick::Request>,
     /// What it is to a component waiting on it.
     pub event: Event,
+    /// The prop, by its position in the type's table, that refuses it
+    /// while it is false (a polygon's `allowReflection`): one written
+    /// false can never act, an error at a `<callAction>` of it
+    /// (ACTIONS-1.5), and one false by a value does nothing when called,
+    /// with an info (DIAGNOSTICS-2.2).
+    pub only_if: Option<usize>,
 }
 
 impl std::fmt::Debug for ActionDecl {

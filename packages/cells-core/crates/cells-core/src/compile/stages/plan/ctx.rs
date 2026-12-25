@@ -3097,9 +3097,29 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        self.chain_nodes_of(self.t, self.elem())
+    }
+
+    /// Whether the element reference `p` names, or the nearest it extends
+    /// that writes it, has attribute `name` written `false`. False where
+    /// which element it names depends on a value.
+    pub(crate) fn target_writes_false(&self, p: RefId, name: &str) -> bool {
         let rd = &self.p.rd;
-        let mut nodes = vec![self.node()];
-        let (mut t, mut row) = (self.t, self.elem());
+        let d = rd.dast;
+        rd.static_target(&self.p.ar, self.t, p)
+            .and_then(|(rt, re)| {
+                self.chain_nodes_of(rt, rd.referent_row(rt, re))
+                    .into_iter()
+                    .find_map(|n| d.attr_peek(n, name))
+            })
+            .and_then(|a| rd.attr_text(a))
+            .is_some_and(|text| text.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// [`Self::extend_chain_nodes`], of element `row` of template `t`.
+    fn chain_nodes_of<'e>(&'e self, mut t: TemplateId, mut row: &'e Elem) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![row.node];
         while nodes.len() < 32
             && row.copy == crate::dast::CopyKind::Extend
             && let Some(p) = row.extend

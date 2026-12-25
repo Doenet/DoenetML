@@ -32,6 +32,7 @@ const CELLS_CORE_SRC = path.join(
  * of the args the message names. */
 const AWAITING_ARGS = [
     "cells-action-never-acts",
+    "cells-action-refused",
     "cells-action-unsupported",
     "cells-ambiguous-iteration",
     "cells-answer-in-math",

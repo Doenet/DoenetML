@@ -855,15 +855,4 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<callAction name=\"flipD\""'
-    cells:
-        ref: "#4065, #4120"
-        reason: "reflectPolyline isn't an action of a polyline: a warning at each callAction, no error, and nothing flips"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<callAction name=\"flipD\""'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
-            - 'after the load: unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
-            - "after step 1 (click): renders c: vertices"
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipC\"'
-            - 'after step 1 (click): unexpected warning doenet-w0102 at "<callAction name=\"flipD\"'
 ```
