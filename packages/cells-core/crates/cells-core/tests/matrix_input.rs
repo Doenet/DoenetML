@@ -71,3 +71,33 @@ fn a_label_holding_notation_is_no_box() {
     .unwrap();
     assert_eq!(common::text(&doc, "p"), "A = [[a, b]] 1");
 }
+
+/// What was typed into a source's boxes, through its extend too, and into a
+/// copy's is kept by a reload, each its own.
+#[test]
+fn what_is_typed_into_an_extend_and_a_copy_is_kept() {
+    let src = r#"<section name="s"><matrixInput name="mi" numColumns="2"/></section><section name="e" extend="$s"/><section name="c" copy="$s"/><matrixInput name="d" extend="$s.mi"/>"#;
+    let mut doc = load_unpruned(src).unwrap();
+    let mut type_in = |path: &str, text: &str| {
+        common::type_into(&mut doc, path, text);
+    };
+    type_in("e.mi[1][1][1]", "p");
+    type_in("d[1][1][2]", "q");
+    type_in("c.mi[1][1][1]", "z");
+    let mut fresh = load_unpruned(src).unwrap();
+    fresh.restore_state(&doc.save_state()).unwrap();
+    for doc in [&doc, &fresh] {
+        for (path, shows) in [
+            ("s.mi", "[[p, q]]"),
+            ("e.mi", "[[p, q]]"),
+            ("d", "[[p, q]]"),
+            ("c.mi", "[[z, ＿]]"),
+        ] {
+            assert_eq!(
+                doc.rendered_text(doc.resolve_path(path).unwrap()),
+                shows,
+                "{path}"
+            );
+        }
+    }
+}
