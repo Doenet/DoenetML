@@ -72,6 +72,8 @@ component! {
         completedColorRequiresCredit: by_planner { boolean, derived },
     }
     presentation {
+        // Its heading's depth (aside.depth).
+        level,
         postponeRendering,
         // Whether its heading bar shows its credit rather than its progress.
         completedColorRequiresCredit,
@@ -80,8 +82,6 @@ component! {
         submitLabelNoCorrectness,
     }
     attributes {
-        // Its heading's depth, as written (aside.depth); the view reads it.
-        level: Text,
         // The digits its credit shows where a reference reads it.
         displayDigitsForCreditAchieved: Text,
         includeParentNumber: LiteralFlag,

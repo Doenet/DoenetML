@@ -98,6 +98,23 @@ reference to one is `doenet-e0106`.
   it does a section's name (`cells_core::words`).
 - `<text>`'s `anchor` (CORE-REQUESTS row 67) is no style prop: not here.
 
+## Decision 1, writes (added 2026-12-25)
+
+A `styleNumber` a reference names (`$c.styleNumber`, which may be the
+target of an `<updateValue>` or bound to an input) is a value a write
+changes. Only a document with such a reference plans it so
+(`style::named_styles`); in any other each number is still a constant.
+
+- A literal is a given value of the element that writes it, in a hidden
+  port saved by the attribute's name. What takes its style from that
+  element (what is inside it, an extend of it) reads that element's
+  `styleNumber`, so a write to either changes both, as in the current core.
+- A named element that nothing gives a style starts at its type's default
+  and takes a write. If it is a container, what is inside it reads it.
+- A copy (`copy="$c"`) has a value of its own (INHERITANCE-1.7).
+- Writing 0 to what draws in a style's colors does nothing, as style 0
+  draws no graphics; the current core shows style 1.
+
 ## Consequences
 
 - `$P.styleNumber`, `$t.textColor` and the other style props read as the

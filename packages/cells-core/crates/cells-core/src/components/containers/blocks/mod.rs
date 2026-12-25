@@ -314,6 +314,8 @@ pub(crate) mod proof {
             completedColorRequiresCredit: by_planner { boolean, derived },
         }
         presentation {
+            // Its heading's depth (proof.depth).
+            level,
             boxed,
             postponeRendering,
             // Whether its heading bar shows its credit rather than its
@@ -324,8 +326,6 @@ pub(crate) mod proof {
             submitLabelNoCorrectness,
         }
         attributes {
-            // Its heading's depth, as written (proof.depth); the view reads it.
-            level: Text,
             // The digits its credit shows where a reference reads it.
             displayDigitsForCreditAchieved: Text,
             collapsible: Flag(true),
