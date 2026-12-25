@@ -704,11 +704,10 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
     ) -> Result<Vec<SlotId>> {
         let mut slots = self.port_targets_of(target, prop, plan, expected, scope)?;
-        if self.compiled.plans.responses_shown
-            && crate::compile::names_responses(
-                self.compiled.dast,
-                self.compiled.plans.refs[plan.index()].node,
-            )
+        let plans = &self.compiled.plans;
+        if plans
+            .responses_shown
+            .contains(&plans.refs[plan.index()].node)
         {
             for s in &mut slots {
                 *s = self.shown(*s, scope);

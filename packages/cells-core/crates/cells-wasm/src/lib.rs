@@ -504,18 +504,15 @@ impl Core {
     /// presentation a renderer reads by a component's node (style numbers,
     /// decimals, widths), which is not state.
     pub fn node_attrs_json(&self) -> String {
-        let map: serde_json::Map<String, serde_json::Value> = self
-            .doc
-            .literal_attrs()
-            .into_iter()
-            .map(|(n, attrs)| {
-                let obj: serde_json::Map<String, serde_json::Value> = attrs
-                    .into_iter()
-                    .map(|(k, v)| (k.to_string(), serde_json::Value::String(v)))
-                    .collect();
-                (n.to_string(), serde_json::Value::Object(obj))
-            })
-            .collect();
+        // Inserted one by one: `collect` compiles a sort for each iterator.
+        let mut map = serde_json::Map::new();
+        for (n, attrs) in self.doc.literal_attrs() {
+            let mut obj = serde_json::Map::new();
+            for (k, v) in attrs {
+                obj.insert(k.to_string(), serde_json::Value::String(v));
+            }
+            map.insert(n.to_string(), serde_json::Value::Object(obj));
+        }
         serde_json::Value::Object(map).to_string()
     }
 

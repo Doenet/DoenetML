@@ -8,6 +8,7 @@
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
 
+use crate::order::Gather;
 use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 
@@ -144,7 +145,7 @@ pub(crate) fn texts(args: Values) -> Args {
             ),
             _ => (k, Arg::Text(v)),
         })
-        .collect()
+        .gathered()
 }
 
 /// Component `label`, as an error names it, for an author: a reference to

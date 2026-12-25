@@ -226,6 +226,7 @@ pub(crate) fn compile(
         dast = made;
     }
     dast.write_choice_repeats();
+    dast.write_answer_values();
     dast.write_short_description_refs(
         &stages::outline::description_refs(&dast, "shortDescription"),
         stages::lint::short_description_acts,
@@ -505,14 +506,18 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
-    let made =
-        (dast.has_choice_repeats() || dast.has_math_cases() || dast.case_list_reads().is_some())
-            .then(|| {
-                let mut made = dast.clone();
-                made.write_choice_repeats();
-                made.append_case_lists();
-                made
-            });
+    let made = (dast.has_choice_repeats()
+        || dast.has_math_cases()
+        || dast.has_answer_values()
+        || !dast.answer_runs().is_empty()
+        || dast.case_list_reads().is_some())
+    .then(|| {
+        let mut made = dast.clone();
+        made.write_choice_repeats();
+        made.write_answer_values();
+        made.append_case_lists();
+        made
+    });
     let dast = made.as_ref().unwrap_or(dast);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
@@ -965,7 +970,8 @@ impl Compiler {
         boxes.enter(Stage::Plan);
         // A derived prop nothing in the document names is not planned
         // (ADR 0127).
-        let (names, by_path) = read_names(dast);
+        let given_settings = crate::components::derived::given_settings(dast);
+        let (names, by_path) = read_names(dast, &given_settings);
         READ_NAMES.with(|r| *r.borrow_mut() = Some(names));
         PATH_NAMES.with(|r| *r.borrow_mut() = Some(by_path));
         let prior = boxes.prior;
@@ -1042,7 +1048,7 @@ impl Compiler {
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
-            given_settings: crate::components::derived::given_settings(dast).into(),
+            given_settings: given_settings.into(),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1052,7 +1058,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
-            responses_shown: read::writes_through_responses(dast),
+            responses_shown: dast.responses_written_through(),
             refs,
             gathered_counts,
             arena,
@@ -1278,8 +1284,11 @@ fn derived_names() -> &'static [&'static str] {
 }
 
 /// The derived props' names a reference in `dast` has in its path, a
-/// reference site's among them.
-fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
+/// reference site's among them, and those of `given_settings`.
+fn read_names(
+    dast: &Dast,
+    given_settings: &[(crate::dast::NodeId, &'static str)],
+) -> (Vec<&'static str>, Vec<&'static str>) {
     let all = derived_names();
     let mut read = Vec::new();
     let mut by_path = Vec::new();
@@ -1546,7 +1555,7 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     }
     // A setting written with a reference (`boxed="$b"`, `draggable="$d"`)
     // is drawn as its echo holds it, which the view reads.
-    for (_, name) in crate::components::derived::given_settings(dast) {
+    for &(_, name) in given_settings {
         if !read.contains(&name) {
             read.push(name);
         }
