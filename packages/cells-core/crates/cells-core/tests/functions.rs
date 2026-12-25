@@ -286,3 +286,71 @@ fn a_point_over_no_point_of_a_graph_goes_to_the_nearest() {
         assert_eq!(cells_core::testing::reference::check(&doc), None);
     }
 }
+
+/// An evaluation written in an attribute (`radius="$$f(1)"`) is a value
+/// there as in content, of a function no formula is put in for too: one
+/// given by points, of pieces, or with a domain.
+#[test]
+fn an_evaluation_in_an_attribute_is_its_value() {
+    let doc = load(
+        r#"<function name="f" through="(0,1) (1,3.75)"/>
+           <function name="h" domain="[0,2]">x+1</function>
+           <piecewiseFunction name="g"><function domain="[0,1]">x</function><function domain="(1,4]">9</function></piecewiseFunction>
+           <circle name="a" radius="$$f(1)"/><circle name="b" radius="2$$g(3)"/>
+           <circle name="c" radius="$$h($$h(0))"/><circle name="d" radius="$$h(5)"/>
+           <point name="P" xs="$$f(1) 2"/>
+           <line name="l" equation="y=$$f(1)x+$$f(0)"/>
+           <line name="k" through="(2,5) (0,$$f(0))"/>
+           <p name="s">$l.slope, $k.slope</p>
+           <function name="u">x+1</function><line name="o" equation="y=$$u(1)x+$$u(0)"/>
+           <repeat for="$$u(1) 5" valueName="n" name="w"><number>$n</number></repeat>
+           <p name="q">$o.equation, $w</p>
+           <repeat for="0 1" valueName="n" name="r"><circle name="e" radius="$$f($n)"/></repeat>"#,
+    )
+    .unwrap();
+    let shown = |path: &str, prop: &str| common::v(&doc, path, prop);
+    assert_eq!(shown("a", "radius"), 3.75);
+    assert_eq!(shown("b", "radius"), 18.0);
+    assert_eq!(shown("c", "radius"), 2.0);
+    assert!(shown("d", "radius").is_nan());
+    assert_eq!(shown("P", "x"), 3.75);
+    assert_eq!(shown("P", "y"), 2.0);
+    assert_eq!(common::text(&doc, "s"), "3.75, 2");
+    // Computed, not the formula put in.
+    assert_eq!(common::text(&doc, "q"), "y = 2 x + 1, 2, 5");
+    assert_eq!(shown("r[1].e", "radius"), 1.0);
+    assert_eq!(shown("r[2].e", "radius"), 3.75);
+}
+
+/// A function outside a repeat is evaluated in it as outside: on its
+/// domain, and by its pieces, not as a plain formula.
+#[test]
+fn a_function_is_evaluated_in_a_repeat_as_outside_it() {
+    for (f, shows) in [
+        (
+            r#"<function name="f" through="(0,1) (1,3.75)"/>"#,
+            "3.75 9.25",
+        ),
+        (
+            r#"<function name="f" domain="[0,2]">x+1</function>"#,
+            "2 ＿",
+        ),
+        (
+            r#"<piecewiseFunction name="f"><function domain="[0,1]">x</function><function domain="(1,4]">9</function></piecewiseFunction>"#,
+            "1 9",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{f}<p name="p">$$f(1) $$f(3)</p>
+               <repeat for="0" valueName="n" name="r"><p name="p">$$f(1) $$f(3)</p></repeat>
+               <conditionalContent name="c"><case condition="true"><p name="q">$$f(1) $$f(3)</p></case></conditionalContent>"#
+        ))
+        .unwrap();
+        let texts: Vec<String> = (0..doc.n_components() as u32)
+            .map(cells_core::CompIdx::new)
+            .filter(|&c| format!("{:?}", doc.component_type(c)) == "P")
+            .map(|c| doc.rendered_text(c))
+            .collect();
+        assert_eq!(texts, [shows; 3], "{f}");
+    }
+}

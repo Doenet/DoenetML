@@ -2186,8 +2186,10 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// The component type of the element a reference names, when it
-    /// names one in this template (`$l`, not `$l.x` or `$r[2]`), as
-    /// outlining settled it (a `<math>` may be a point).
+    /// names one by names alone (`$l`, not `$l.x` or `$r[2]`), in this
+    /// template or up the template nesting (a function outside a repeat
+    /// evaluated in it), as outlining settled it (a `<math>` may be a
+    /// point).
     pub(crate) fn reference_type(&mut self, p: RefId) -> Result<Option<ComponentType>> {
         match self.p.rd.plan_elem_target(&self.p.ar, self.t, p) {
             Some(_) => self.p.rd.referent_type(
@@ -2198,7 +2200,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 self.e,
                 p,
             ),
-            None => Ok(None),
+            None => Ok(self
+                .p
+                .rd
+                .static_target(&self.p.ar, self.t, p)
+                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
+                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type)),
         }
     }
 
@@ -2240,23 +2247,24 @@ impl<'a> PlanCtx<'_, 'a> {
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
     pub(crate) fn constrain_target(&mut self, p: RefId) -> Result<ConstrainTarget> {
-        // In this template, or up the template nesting by names alone (a
-        // point in a repeat attracted to one outside it).
-        let target = match self.reference_type(p)? {
-            Some(target) => Some(target),
-            None => self
-                .p
-                .rd
-                .static_target(&self.p.ar, self.t, p)
-                .filter(|_| self.p.ar.refs[p.index()].prop.is_none())
-                .map(|(rt, re)| self.p.rd.referent_row(rt, re).component_type),
-        };
-        let target = target.ok_or_else(|| {
+        let target = self.reference_type(p)?.ok_or_else(|| {
             Error::Unsupported("a constraint's object must name a component by its names".into())
         })?;
+        // A function of pieces is ridden as its evaluation reads it
+        // (`evalExpr`), no one formula.
+        let pieces = target
+            .def()
+            .flags
+            .evaluated_numerically
+            .then_some(ConstrainTarget::Graph {
+                expr: "expr",
+                function: true,
+                flipped: false,
+            });
         let declared = target
             .def()
             .constrain_target
+            .or(pieces)
             .ok_or_else(|| Error::Unsupported(format!("constrainTo a <{}>", target.tag())))?;
         let ConstrainTarget::ByElement(decide) = declared else {
             return Ok(declared);

@@ -204,3 +204,51 @@ fn a_matrix_still_takes_each_entry() {
     );
     let _ = &mut doc;
 }
+
+/// `j` (`w`), `n` (3) and `k` (`z`) once `entry` is typed over `formula`.
+fn entries(attrs: &str, formula: &str, entry: &str) -> [String; 3] {
+    let mut doc = load(&format!(
+        r#"<math name="j">w</math><math name="k">z</math><number name="n">3</number><math name="h">2$j</math>
+           <math name="m"{attrs}>{formula}</math><mathInput name="mi" bindValueTo="$m"/>"#
+    ))
+    .unwrap();
+    enter_math(&mut doc, "mi", entry);
+    ["j", "n", "k"].map(|n| shown(&doc, n))
+}
+
+#[test]
+fn the_first_entry_to_write_a_value_wins_whatever_computes_it() {
+    for attrs in ["", " createVectors"] {
+        for (formula, entry, [j, n, k]) in [
+            ("(2$j,$j)", "(4,5)", ["2", "3", "z"]),
+            ("($j,2$j)", "(4,5)", ["4", "3", "z"]),
+            ("($h,$j)", "(4,5)", ["2", "3", "z"]),
+            ("(2$j,3$k,$j)", "(4,6,7)", ["2", "3", "2"]),
+            ("(2$n,$n)", "(1,5)", ["w", "0.5", "z"]),
+            ("($n+1,$j,2$n)", "(5,q,3)", ["q", "4", "z"]),
+            // An entry left as it is comes first too, and holds its value.
+            ("(2$j,$j)", "(2w,5)", ["w", "3", "z"]),
+            ("($h,$j)", "(2w,5)", ["w", "3", "z"]),
+            ("($n+1,$n)", "(4,5)", ["w", "3", "z"]),
+            // Entries that share nothing each take theirs.
+            ("($h,$k)", "(2w,5)", ["w", "3", "5"]),
+            ("(2$j,$k)", "(4,5)", ["2", "3", "5"]),
+        ] {
+            assert_eq!(
+                entries(attrs, formula, entry),
+                [j, n, k],
+                "{formula}{attrs} set to {entry}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_constant_inside_a_tuple_takes_no_other_and_the_edit_is_whole() {
+    assert_eq!(entries("", "(($j,1),2)", "((x,5),6)"), ["w", "3", "z"]);
+    assert_eq!(entries("", "(($j,1.5),$k)", "((x,3/2),y)"), ["x", "3", "y"]);
+    assert_eq!(
+        entries(" createVectors", "($j,1)", "(x,5)"),
+        ["w", "3", "z"]
+    );
+}
