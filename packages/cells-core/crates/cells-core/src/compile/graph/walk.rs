@@ -564,10 +564,30 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
-        self.over_items(t, |this| {
+        self.over_items(t, &|this| {
             let (at, prop, label) = this.resolve(p, t);
             this.port_targets(p, at, prop, label, t, expected)
         })
+    }
+
+    /// [`Self::over_items`] of one value: a list is made only where it is
+    /// one of several, as few references are.
+    pub(super) fn over_items_one(
+        &mut self,
+        t: TemplateId,
+        read: &dyn Fn(&mut Self) -> (Option<GraphNode>, Label),
+    ) -> (Option<GraphNode>, Label) {
+        let outer = std::mem::take(&mut self.items);
+        let one = read(self);
+        let Items { at, count } = std::mem::replace(&mut self.items, outer);
+        if at.is_some() || count < 2 {
+            return one;
+        }
+        let (nodes, label) = self.over_items(t, &|this| {
+            let (node, label) = read(this);
+            (vec![node], label)
+        });
+        (nodes[0], label)
     }
 
     /// What `read` names from template `t`, with the label of a read of it.
@@ -580,7 +600,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn over_items(
         &mut self,
         t: TemplateId,
-        read: impl Fn(&mut Self) -> (Vec<Option<GraphNode>>, Label),
+        read: &dyn Fn(&mut Self) -> (Vec<Option<GraphNode>>, Label),
     ) -> (Vec<Option<GraphNode>>, Label) {
         let outer = std::mem::take(&mut self.items);
         let (mut nodes, label) = read(self);
@@ -1539,7 +1559,7 @@ impl<'c> Stamp<'c> {
         p: RefId,
         t: TemplateId,
     ) -> (Vec<[Option<GraphNode>; 2]>, Label) {
-        let (nodes, label) = self.over_items(t, |this| {
+        let (nodes, label) = self.over_items(t, &|this| {
             let (at, prop, label) = this.resolve(p, t);
             if !this.c.plans.refs[p.index()].entries.is_empty() && !matches!(at, At::Missing) {
                 this.fail(Error::PathTooDeep(this.display()));
