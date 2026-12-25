@@ -1939,6 +1939,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
             out[0] = match entries[..] {
+                // A list input's binding: a list, of however many, an entry
+                // that is a list its items.
+                _ if bracket == Bracketed::LIST => {
+                    let mut items = Vec::with_capacity(entries.len());
+                    for h in entries {
+                        if engine.is_list(h.to_value()) {
+                            let n = engine.list_count(h);
+                            items.extend((1..=n).filter_map(|k| engine.entry(h, k as f64)));
+                        } else {
+                            items.push(h);
+                        }
+                    }
+                    engine.list(&items).to_value()
+                }
                 [] if bracket != Bracketed::Entry => MISSING,
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {

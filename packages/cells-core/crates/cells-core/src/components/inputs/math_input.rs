@@ -217,6 +217,54 @@ fn unbind_from_list(ctx: &mut PlanCtx<'_, '_>, attrs: &mut Attrs) -> bool {
     true
 }
 
+/// The items of the repeat or the sequence of values `p` names whole, as one
+/// math: their list, run backward a value of as many items written item by
+/// item. None for anything else.
+fn collection_items(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: RefId,
+) -> Result<Option<Source>> {
+    // Its count is a byte.
+    let cap = ctx.live_cap().min(255);
+    let Some((count, items, _)) = ctx.collect_value_items(p, cap) else {
+        return Ok(None);
+    };
+    let entries: Vec<ListEntry> = items.into_iter().map(ListEntry::Ref).collect();
+    if entries.len() > 255 {
+        return Err(Error::Unsupported(
+            "a list input bound to more than 255 items".into(),
+        ));
+    }
+    let count = wiring.hidden(Source::reference(count));
+    wiring.caps(count, entries.len(), 255);
+    let mut ports = vec![count];
+    for entry in &entries {
+        // An item that is a math may be lowered to a number in one iteration.
+        let port = match ctx.entry_kind(entry) {
+            Some(ValueKind::Math) => {
+                let id = ctx.entry_math(entry).expect("a reference is math");
+                wiring.hidden(Source::sym_expr(id, Post::None))
+            }
+            _ => crate::components::values::list::entry_ports(
+                ctx,
+                wiring,
+                std::slice::from_ref(entry),
+            )?[0],
+        };
+        ports.push(port);
+    }
+    Ok(Some(Source::computed(
+        OpSpec::Sym(SymKind::LiveList {
+            n: crate::limits::byte(entries.len()),
+            width: 1,
+            bracket: crate::sym::Bracketed::LIST,
+            kinds: 0,
+        }),
+        ports,
+    )))
+}
+
 /// The position of `expr`: the entered expression, a math cell; NaN when bound.
 pub const EXPR: usize = Props::AT.expr;
 
@@ -341,9 +389,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(p) if matches!(attrs.list, Some(Some(true))) => Some(
             ctx.through_one(p)
                 // A list of one sequence or collect: a binding that can never
-                // write (INTERACTION-1.7, #3178).
+                // write (INTERACTION-1.7, #3178). So a list of one repeat, whose
+                // iterations take an entry each.
                 .or_else(|| {
-                    ctx.through_one_list(p, |ty| ty == ComponentType::Sequence || ty.gathers())
+                    ctx.through_one_list(p, |ty| {
+                        matches!(
+                            ty,
+                            ComponentType::Sequence
+                                | ComponentType::StructuralSequence
+                                | ComponentType::RepeatFor
+                                | ComponentType::RepeatForSequence
+                                | ComponentType::RepeatForTypedSequence
+                                | ComponentType::RepeatForStructuralSequence
+                        ) || ty.gathers()
+                    })
                 })
                 .unwrap_or(p),
         ),
@@ -433,6 +492,23 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         planned(&mut wiring, min_width, evaluated().into(), expr, defaults);
         return Ok(wiring);
     }
+    // A repeat of values, or a sequence of a live length: the list of its
+    // items, each of which an entry of as many as there are writes
+    // (INTERACTION-1.7).
+    if matches!(attrs.list, Some(Some(true)))
+        && let Some(p) = bound_by
+        && ctx.reference_entries(p).is_none()
+        && let Some(items) = collection_items(ctx, &mut wiring, p)?
+    {
+        planned(
+            &mut wiring,
+            min_width,
+            evaluated().into(),
+            items.into(),
+            defaults,
+        );
+        return Ok(wiring);
+    }
     if matches!(attrs.list, Some(Some(true)))
         && let Some(p) = bound_by
     {
@@ -449,8 +525,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // typing snaps back, with a warning at the binding, which can
         // never write (INTERACTION-1.7, #3178).
         let sequence = ctx.reference_type(p).ok().flatten() == Some(ComponentType::Sequence);
-        let expr = if sequence {
-            use crate::components::values::list::{Joined, joined_op};
+        // A repeat of points: the list of them, as math reads it.
+        let whole = match entries[..] {
+            [ListEntry::Ref(q)] if q == p && ctx.reads_as_list(p) => {
+                ctx.operand_expr(&Source::reference(p))
+            }
+            _ => None,
+        };
+        use crate::components::values::list::{Joined, joined_op};
+        let expr = if let Some(whole) = whole {
+            let whole = Source::Flow(Flow::MathHandle(whole, Post::None));
+            joined_op(ctx, &mut wiring, vec![Joined::Value(whole)], false)?
+        } else if sequence {
             let parts = entries.into_iter().map(Joined::Entry).collect();
             joined_op(ctx, &mut wiring, parts, false)?
         } else {
