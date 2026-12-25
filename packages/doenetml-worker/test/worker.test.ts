@@ -633,7 +633,7 @@ describe("the host's behavior flags", () => {
     }
 
     it("caps an answer's attempts with maxNumAttempts", async () => {
-        const { worker } = await loaded({ maxNumAttempts: "2" });
+        const { worker, element } = await loaded({ maxNumAttempts: "2" });
         const a = worker._cells.bridge!.core.resolve_path("a");
         const value = (prop: string) => {
             const bridge = worker._cells.bridge!;
@@ -641,9 +641,14 @@ describe("the host's behavior flags", () => {
             return bridge.table.value(bridge.core.prop_cells(a, prop)[0]);
         };
         expect(value("maxNumAttempts")).toBe(2);
-        await worker.submitAllAnswers();
-        await worker.submitAllAnswers();
-        await worker.submitAllAnswers();
+        for (let k = 0; k < 3; k++) {
+            await worker.dispatchAction({
+                component: "answer",
+                actionName: "submitAnswer",
+                componentIdx: element("answer").data.id,
+                args: {},
+            });
+        }
         expect(value("numSubmissions")).toBe(2);
         expect(value("numAttemptsLeft")).toBe(0);
     });
