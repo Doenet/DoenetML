@@ -1643,11 +1643,12 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
         }
-        debug_assert!(
-            matches!(self.rd.own_row(t, e).body, Body::Collect { .. }),
-            "outlining made a collecting element a collect"
-        );
         let mut props = vec![Source::absent(); own_type.prop_defs().len()];
+        // One made again in a copied container, whose source gathers
+        // nothing (`componentType="poimt"`) and has the error.
+        if !matches!(self.rd.own_row(t, e).body, Body::Collect { .. }) {
+            return Err(Error::BoxedReferent(self.rd.dast.macro_display(m)));
+        }
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);

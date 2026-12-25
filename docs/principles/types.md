@@ -350,7 +350,7 @@ expectedFailures:
         ref: "#2997"
         reason: "a slider takes no type, and has no items property"
         fails:
-            - 'after the load: p5 shows "( NaN, ＿ )", expected "⟦⟧"'
+            - 'after the load: p5 shows "( a, ＿ )", expected "⟦⟧"'
             - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
 ```
 

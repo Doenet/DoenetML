@@ -1,106 +1,80 @@
 # Exit status: where `claude/cells-exit` stands against the exit criteria
 
-Measured 2026-12-23 against [exit-criteria.md](exit-criteria.md). Criteria 1
-and 2 are counted from markers and re-checked separately; their sections
-below are from `a845345e59`. Criteria 3 to 6, and the core's performance,
-memory and determinism checks, were re-measured at 19:10 to 20:20 UTC on
-the tip `7555f9aba` (stream 1's six-hourly re-check). CI has finished no
-run of the branch since 12-22: every push cancels the last, so these are
-local runs on the cloud container. This file is replaced at each re-check.
+Measured 2026-12-25 against [exit-criteria.md](exit-criteria.md), at 10:30 to 11:00 UTC on
+`05ad4781c` unless a line names another commit. All runs are local, on cloud containers: CI has
+finished no run of the branch since 12-22. The integrator (stream 14) replaces this file at each
+six-hourly re-check. Streams S and W measured what is marked with their letter. Reds on the tip are
+in [known-tip-reds.md](known-tip-reds.md).
 
-| Criterion                           | Status | In one line                                                                                                    |
-| ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------- |
-| 1. The specification holds          | fail   | 4,406 cases; 1,404 carry a `cells` marker, 1,385 of them citing to-do issues, 18 a divergence (`a845345e59`)   |
-| 3. Every consumer on the core API   | fail   | Behavioral specs (#2934) open; 181 parity rows, 117 fixed, about 59 open                                       |
-| 4. Students' work is safe           | fail   | 4 cases reload to another document (#3611/#4099, #4433, #3786, #4125); 2 more don't reach the reload           |
-| 5. No known crash from author input | fail   | 9 open "stops the core" issues; the nightly fuzzer failed its last 4 runs (`math_text`)                        |
-| 6. Not worse for students           | pass   | Every measure within the 8 ms tolerance; prototype page 3.75 MB brotli, under the 4.00 MB budget (`2f7401d7c`) |
-| Core performance gate               | pass   | Loads ≤ 1.07×, timed ticks ≤ 1.08× the merge base; every fixed budget met (`2f7401d7c`)                        |
-| Long-session memory                 | pass   | 131 of 138 pages; no core leaves a byte behind (`2f7401d7c`)                                                   |
-| Determinism on wasm32               | pass   | `determinism` and `symbolic_number` pass on wasm32                                                             |
+| Criterion                           | Status | In one line                                                                                              |
+| ----------------------------------- | ------ | -------------------------------------------------------------------------------------------------------- |
+| 1. The specification holds          | fail   | 5,475 cases; 709 carry a `cells` marker: 576 to do, 133 accepted divergences                             |
+| 2. Nothing silently missing         | gap    | 159 schema gaps; 59 docs examples known to fail                                                          |
+| 3. Every consumer on the core API   | fail   | #2934 and #2930 open; 10 of 245 parity rows open (S); no API test for printing, the docs site, the editor |
+| 4. Students' work is safe           | fail   | The `submitted` event loses responses; 43 marked cases fail at or after a reload                         |
+| 5. No known crash from author input | fail   | The nightly fuzzer on `main` failed its last 4 runs                                                      |
+| 6. Not worse for students           | pass   | Faster or equal wherever comparable (W)                                                                  |
+| The wasm's size                     | fail   | 9,195.9 kB raw and 2,567.8 kB brotli, both about 0.2% over their ceilings; stream 6 has a cut in testing |
+| Long-session memory                 | pass   | 131 of 138 pages; no core leaves a byte behind                                                           |
+| Exact counts of the core's work     | fail   | `load_peak_bytes` on refs and `load_bytes` on coords grow for each element; see known-tip-reds.md        |
 
 ## 1. The specification holds: fail
 
-- **Cases:** 4,406 `yaml case` blocks in `docs/principles` and `docs/tags`.
-- **Last full cells run:** 4,398 pass (with their markers) and 6 fail outright. The six are on the tip, not routed yet: CHOICES-2.5, PROPERTIES-2.2, TYPES-1.1, TYPES-2.2, TYPES-2.4 and `answer.text-list`.
-- **Markers:** 1,404 cases carry a `cells` marker.
-    - 1,385 cite an issue (to-do). These don't count toward the criterion.
-    - 18 cite an ADR or a decision (divergences).
-    - 1 has no ref.
-- **Most-cited refs:** #3163 (91), #3015 (31), #2989 (28), #3178 (26), #3369 (26), #3367 (24), #3075 (24), #4120 (21), #3949 (18), #2983 (17), #4176 (16) and #3441 (16).
-- **Tag coverage:** 110 tag pages for 272 author-facing schema tags.
-    - 162 tags have neither a page of their own nor an entry in [removed-in-0.8.md](removed-in-0.8.md).
-    - Some of these, such as the boolean and math operators, `subsection` and `exercise`, are covered on principle pages or grouped tag pages. The criterion asks for a page or a removal.
+- **Cases:** no unmarked failure among the 5,475. The JavaScript core has 1,237 markers.
+- **Markers:** 709, from 788 at 05:45 on the same day and 1,404 on 12-23.
+- **Tag coverage:** 142 of the 272 schema tags have neither a page in `docs/tags` nor an entry in
+  [removed-in-0.8.md](removed-in-0.8.md). [tags-without-a-page.md](tags-without-a-page.md) lists
+  them with what each needs.
 - **Divergence list:** there is no single list reviewed by the maintainer yet.
-- **Biggest blockers:** the to-do markers, above all #3163 at 91 cases. After that, the uncovered tags.
+
+## 2. Nothing an author can write is silently missing: gap
+
+- **Properties and attributes:** `schema-gaps.txt` has 159 entries.
+- **Docs examples:** 59 known failures. Three more fail and are with their owners.
 
 ## 3. Every consumer on the core API: fail
 
-- **Viewer specs:** the prototype viewer's Cypress specs run on the cells core (#2933, closed). Porting the behavioral Cypress specs (#2934) is still open.
-- **Viewer parity rows** (`packages/test-cypress/parity/CORE-REQUESTS.md`): 181 rows.
-    - 117 fixed.
-    - 1 divergence, and 4 withdrawn, closed or passing.
-    - About 59 open: 19 assigned, 9 handed over, 2 parked, the rest partly fixed or waiting.
-- **Other consumers:** unchanged since the last check.
-    - The language server and PreTeXt export load documents through the API in their own tests.
-    - Headless grading, printing, the docs site and the editor are unknown.
-- **Biggest blockers:** #2934, the open parity rows, and an API test for each of the remaining consumers.
+- **Component specs** (S, on `267d00acb`): of 153 cases, 130 are covered, 1 is blocked by #2930, and
+  the rest are kept or JS-only.
+- **End-to-end specs:** the port (#2934) is open.
+- **Parity rows** (S): of 245, 216 are fixed on the core side and 121 of those checked gone; 19 are
+  closed otherwise; 10 are open, each with an owner.
+- **Parity lock** (on `39389c647`): 62 documents, no difference without a record.
+- **PreTeXt export:** 1,838 examples; 3 are worse than recorded, 14 records were removed.
+- **Pruned loads:** the viewer loads pruned, the spec runner doesn't. On `39389c647` 9 documents
+  differ, 2 of them really, and `a53fa3e1b` fixed those.
+- **Other consumers** (S): headless grading, the language server and PreTeXt export have an API test.
+  Printing, the docs site and the editor don't.
 
 ## 4. Students' work is safe: fail
 
-Re-run on `7555f9aba`: the six cells cases whose markers name a line "after a save and reload".
-
-- **The reload gives another document in 4 cases:**
-    - actions.md "a prefill written as text takes newValue as a text…" (#3611, #4099): the text reloads as `abc`, was `zz`.
-    - saving.md "an input disabled by an edit another input enters is entered too" (#4433): the input reloads disabled, and the saved state differs.
-    - answer.md "a write can't raise the limit above the flag…" (#3678, #3786): `numAttemptsLeft` reloads as 1, was 2.
-    - lineSegment.md "a drag writes back a vertical slope as Infinity…" (#4125): the endpoints reload blank.
-- **2 more don't reach the reload:** choices.md "a case or option that copies one it is in is a cycle…" stops the core (#4595), and copies.md "copies of a repeatForSequence of answers…" (#3015, #4645) fails before its save.
-- **Docs examples:** not re-run in this pass. At the last check all 2,452 cells docs tests and 228 known failures' round trips passed, and `knownFailures/roundTrip.ts` is still empty.
+- **What a host receives** (on `39389c647`, 29 documents, compared with the JavaScript core's): a
+  matching, a `selectMultiple` choice and an answer whose only input is a list store a wrong or empty
+  response. The code for the matching is the same on `main`. The scores agree. Stream 2b has it.
+- **Reloads:** 43 marked cases fail at or after a reload, 2 of them by decision. All but 1 also fail
+  before it. Five of the six cases named here on 12-23 pass now (S).
 - **Clean slate:** decided (2026-12-16). Nothing to check.
 
 ## 5. No known crash from author input: fail
 
-- **Open issues that stop the core:**
-    - #3746: an answer holding a list math input and a selectMultiple choice input.
-    - #4579: a list holding an atom from a nested repeat.
-    - #4348: a `<sequence>` of about 254 or more values.
-    - #4591: a copy of an answer holding a bare `<when>`.
-    - #4595: an `<option copy>` of the option it sits in, through a nested `<select>`.
-    - #3913: a reference to a list property, when the list is empty.
-    - #4230: a drag of a slider bound to an entry of a list of maths.
-    - #3939: a stack overflow isn't handled as a trap (the recursion it was found by is fixed, `e972f4401`).
-    - Fuzzer findings #4213 (`math_text`), #3775 (`load_and_tick`) and #3776 (`load_json`).
-- **Fuzzer:** the nightly `Cells core fuzz` on `main` failed on 12-20, 12-21, 12-22 and 12-23. On 12-23 only `math_text` failed; `load_binary`, `load_and_tick` and `load_json` passed. Its last clean runs were 12-18 and 12-19, against two clean weeks needed. It runs on `main`, not on this branch.
-- **Biggest blockers:** the issues above, and getting the fuzzer back to green.
+- **Fuzzer:** it failed on 12-22, 12-23, 12-24 and 12-25, the last time in `load_json`. Two clean weeks
+  are needed.
+- **Open issues:** the documents of the 7 "stops the core" issues load: #3746, #3913, #4230, #4348,
+  #4579, #4591 and #4595. The fuzzer's #3775, #3776 and #4213 are open.
+- **On `39389c647`:** no panic in a debug load of 7,560 cases and docs examples, none in the cases with
+  overflow checks, and none in 206,207 random everyday documents. Of those, 88 are refused whole and
+  1,084 have a `cells-internal`.
+- **Renderer** (W, on `de670421`): every case, docs example and tag alone, and about 36,000 fuzzed
+  documents, with only environment findings left.
 
 ## 6. Not worse for students: pass
 
-Re-measured 2026-12-24 at 00:30–01:30 UTC on the tip `2f7401d7c`. Source: benchmark run `2026-12-24-claude-cloud-2f7401d7c`: CI's eight documents, both viewers in one run on the cloud container, then `npm run viewer-check` (passes).
+W's evidence is in
+[packages/doenetml-prototype/docs/criterion-6.md](../../doenetml-prototype/docs/criterion-6.md), on
+`b05973408`.
 
-- **Medians of cells/JS** over 7 documents that loaded (5 comparable):
-
-    | Measure      | Median cells/JS | Slower on |
-    | ------------ | --------------- | --------- |
-    | First render | 0.50×           | 0 of 7    |
-    | Drag         | 0.03×           | 0 of 3    |
-    | Key          | 0.04×           | 0 of 3    |
-    | Action       | 0.96×           | 0 of 3    |
-    | Enter        | 1.02×           | 2 of 3    |
-
-- **Within tolerance:** homework `p12.ti` Enter 25 → 26 ms and `p3.mi` Enter 31 → 33 ms, inside the 8 ms tolerance. Each Enter is a median of 7 presses.
-- **Bundle:** the cells prototype viewer page is 3.75 MB brotli, against the 4.00 MB budget (raised from 3.76 MB by the orchestrator, 40300e8653).
-- **measures-of-spread** did not load on cells in this run ("core start failed": a `<median>` and a `<standardDeviation>` of a capped list, after 24fba700b, then a panic in 0ef35db6f's reference quoting). Fixed in 37d4a2703. Its dot plots, empty from a `<count>` of a module attribute's list reading 0, are fixed in 51681cb4a (a module's list attribute is a capped list), and its one error box, a `<searchSorted>` of a capped list, in fbd55c72d. On `227a80329` (run `2026-12-24-claude-cloud-227a80329`, one round) it is comparable: no error box, 2319 of the JS viewer's 2563 elements (90.5%), first render 2.7 s on cells against 11 s on JS (0.26×).
-- **Caveats:** one shared-host run, one round. dot-plot-4 and venn aren't comparable: the cells viewer draws fewer elements or an error box the JS page lacks.
-
-## The core's own checks
-
-Re-measured 2026-12-24 on the tip `2f7401d7c`.
-
-- **Performance gate** (`scripts/perf-gate.sh` against the merge base with `main`, `c1f245c33e`, 5 runs each): pass.
-    - Loads 0.88–1.07× the base (the most, symbolic-1000); timed ticks 0.96–1.08× (the most, symrepeat-10000).
-    - Scaling from 10k to 40k: loads 1.15 (depth) and 1.13 (refs) against 1.35; ticks 1.03 and 1.02 against 1.15.
-    - Fixed budgets: `breadth-10000` peak heap 2,459 bytes per element against 2,590 (5% margin, after 9a83cb162); `refs-10000` 4,588 against 4,742 (3%); `refs-10000` load 331 ms against 500; ticks 0.08–0.60 ms against 4.
-    - The exact counts match `perf-gate-counts/`.
-- **Long-session memory** (`node scripts/wasm-memory.mjs --session --check`): pass. It starts at 2.94 MiB (47 pages) and ends at 131 of 138 pages. The keystrokes' text is as recorded, and no core leaves a byte behind.
-- **Determinism on wasm32** (`cargo test -p cells-wasm --target wasm32-unknown-unknown --test determinism --test symbolic_number`): pass.
+- **First render:** first paint 0.20 to 0.36 times the JavaScript viewer's, interactive 0.47 to 0.76.
+  The first math on a warm homework load reads 1.10, within overlapping ranges.
+- **Drags:** 0.05 to 0.14 times, up to 100 points. At 1,000 points the JavaScript viewer times out and
+  the cells viewer misses the 16 ms frame.
+- **Memory:** 75 MB for each extra viewer against 194 MB. The 20 MB budget is not part of the criterion.

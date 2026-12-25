@@ -181,7 +181,7 @@ spec! {
 
     case "a grid it cannot read is none, with the current core's warning" {
         doenet r#"<graph name="g" grid="1 -2"/>"#;
-        diagnostics["cells-bad-keyword"]
+        diagnostics["doenet-w0119"]
         expect { "g.grid" = "none", "g.xGridSpacing" = f64::NAN }
     }
 

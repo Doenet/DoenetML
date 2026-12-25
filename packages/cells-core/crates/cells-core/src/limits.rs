@@ -52,6 +52,14 @@ pub(crate) const MAX_MATRIX_ENTRIES: usize = 100_000;
 /// inputs, less the two its size is.
 pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
 
+/// A `<matrixInput>` of `boxes` boxes, over [`MAX_MATRIX_BOXES`].
+pub(crate) fn too_many_boxes(boxes: usize) -> crate::Error {
+    crate::Error::TooLarge(format!(
+        "a <matrixInput> of {boxes} boxes is larger than the core builds: more than \
+         {MAX_MATRIX_BOXES} boxes"
+    ))
+}
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;

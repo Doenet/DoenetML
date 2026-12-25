@@ -288,7 +288,7 @@ pub(super) fn plan_random(
                     &format!(
                         "<{tag} type=\"discreteUniform\">: its from, step, to and exclude leave no value to draw, so nothing can be drawn"
                     ),
-                    &[],
+                    &[("componentType", tag.to_string())],
                 );
                 // Draws of no distribution: blanks (DIAGNOSTICS-2.5).
                 (

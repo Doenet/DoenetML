@@ -1274,6 +1274,10 @@ impl Planning<'_> {
                     choice_value(choices[0]),
                 ),
             );
+            d.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(choice_value(choices[0]).to_string()),
+            ));
             d.attribute = Some(attr);
             self.ar.report(d);
         }
@@ -1499,13 +1503,16 @@ impl Planning<'_> {
                 None => {
                     // An error at the attribute, and no grid is drawn
                     // (DIAGNOSTICS-2.8, #3072).
-                    let error = Error::BadKeyword {
-                        attr: self.rd.dast.attr_name(a).to_string(),
-                        text: text.trim().to_string(),
-                        allowed: format!(
-                            "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                    let (attr, text) = (self.rd.dast.attr_name(a), text.trim());
+                    let error = Error::UnusableParameters {
+                        // graph-grid-invalid: the one such setting.
+                        code: "doenet-w0119",
+                        attr: Some(attr.to_string()),
+                        message: format!(
+                            "{attr}=\"{text}\" is not one of the values {attr} takes ({}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"), so the tag is made as if {attr} were not written",
                             choices_allowed(choices)
                         ),
+                        args: vec![("grid", text.to_string())],
                     };
                     self.setting_error(node, component_type, &error);
                     none(self)
@@ -1592,6 +1599,10 @@ impl Planning<'_> {
                     "`{attr}` is read from what a reader enters: while its spacings are not two positive numbers, `{default}` is used"
                 ),
             );
+            info.args = crate::diagnostics::texts(crate::diagnostics::setting_default(
+                &attr,
+                Some(default.to_string()),
+            ));
             info.attribute = Some(attr);
             self.ar.report(info);
         }

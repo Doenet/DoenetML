@@ -1232,12 +1232,7 @@ impl<'a> Planning<'a> {
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
-        let index = (1..body.len()).find(|&i| {
-            let x = &body[i];
-            x.node == NodeId::NONE
-                && x.source == NodeId::NONE
-                && x.component_type.plays(Role::Index)
-        })?;
+        let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
             then: None,
@@ -1546,9 +1541,23 @@ impl<'a> Planning<'a> {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(ElemId::new(0)));
+            // Iterations that hold no component, such as text alone, give
+            // an item that is blank.
+            let none = self
+                .rd
+                .body_rows(rt, re)
+                .is_some_and(|(_, rows)| rows.is_empty());
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
+                        if none {
+                            return match it.default_sel() {
+                                Some(PropSel::At(PropAt::Position(v))) if v == i => {
+                                    Source::constant(crate::program::MISSING)
+                                }
+                                _ => Source::absent(),
+                            };
+                        }
                         // A presentation setting written as a text (an
                         // echo, ADR 0124): the item writes none, so its
                         // own default, planned with the display settings.
@@ -1617,12 +1626,7 @@ impl<'a> Planning<'a> {
                 }
                 // By the iteration's index, a cell (as `$l[$i]` is): the
                 // index outlining made beside the item.
-                let index = (1..body.len()).find(|&i| {
-                    let x = &body[i];
-                    x.node == NodeId::NONE
-                        && x.source == NodeId::NONE
-                        && x.component_type.plays(Role::Index)
-                })?;
+                let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
                     then: None,
@@ -1997,8 +2001,11 @@ impl<'a> Planning<'a> {
             hide,
         }
         .into_vec();
-        self.tables[sub.index()].plans[0].extend = Some(path);
-        self.plan_bare_copy(sub, ElemId::new(0));
+        // No item where nothing names one.
+        if self.has_item(t, e) {
+            self.tables[sub.index()].plans[0].extend = Some(path);
+            self.plan_bare_copy(sub, ElemId::new(0));
+        }
     }
 
     /// The live length of the named sequence `base` names as a whole,
