@@ -885,16 +885,14 @@ steps:
 expectedFailures:
     cells:
         ref: "#4444, #4498"
-        reason: "a math made with state from a list entry is refused (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
+        reason: "a math made with state from a list entry has no hide (#4444), a point made with state follows its source's hide, read as a number (#4498), and a number made with state from a collect's entry has no hide and follows its source's"
         fails:
-            - 'after the load: shows'
             - 'after the load: $m1c.hide is'
             - 'after the load: $m2c.hide is'
             - 'after the load: $m3c.hide is'
             - 'after the load: $c1.hide is'
             - 'after the load: $c2.hide is'
             - 'after the load: $c3.hide is'
-            - 'after the load: unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 1 (setBoolean): $p1.hide is'
             - 'after step 1 (setBoolean): $m1c.hide is'
             - 'after step 1 (setBoolean): $m2c.hide is'
@@ -902,7 +900,6 @@ expectedFailures:
             - 'after step 1 (setBoolean): $c1.hide is'
             - 'after step 1 (setBoolean): $c2.hide is'
             - 'after step 1 (setBoolean): $c3.hide is'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 2 (setBoolean): $p1.hide is'
             - 'after step 2 (setBoolean): $p2.hide is'
             - 'after step 2 (setBoolean): $m1c.hide is'
@@ -911,7 +908,6 @@ expectedFailures:
             - 'after step 2 (setBoolean): $c1.hide is'
             - 'after step 2 (setBoolean): $c2.hide is'
             - 'after step 2 (setBoolean): $c3.hide is'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 3 (setBoolean): $p1.hide is'
             - 'after step 3 (setBoolean): $p2.hide is'
             - 'after step 3 (setBoolean): $m1c.hide is'
@@ -920,7 +916,6 @@ expectedFailures:
             - 'after step 3 (setBoolean): $c1.hide is'
             - 'after step 3 (setBoolean): $c2.hide is'
             - 'after step 3 (setBoolean): $c3.hide is'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 4 (setBoolean): $p1.hide is'
             - 'after step 4 (setBoolean): $p2.hide is'
             - 'after step 4 (setBoolean): $m1c.hide is'
@@ -929,7 +924,6 @@ expectedFailures:
             - 'after step 4 (setBoolean): $c1.hide is'
             - 'after step 4 (setBoolean): $c2.hide is'
             - 'after step 4 (setBoolean): $c3.hide is'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 5 (setBoolean): shows'
             - 'after step 5 (setBoolean): $p1.hide is'
             - 'after step 5 (setBoolean): $p2.hide is'
@@ -940,7 +934,6 @@ expectedFailures:
             - 'after step 5 (setBoolean): $c1.hide is'
             - 'after step 5 (setBoolean): $c2.hide is'
             - 'after step 5 (setBoolean): $c3.hide is'
-            - 'after step 5 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 6 (reload): shows'
             - 'after step 6 (reload): $p1.hide is'
             - 'after step 6 (reload): $p2.hide is'
@@ -951,7 +944,6 @@ expectedFailures:
             - 'after step 6 (reload): $c1.hide is'
             - 'after step 6 (reload): $c2.hide is'
             - 'after step 6 (reload): $c3.hide is'
-            - 'after step 6 (reload): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 7 (setBoolean): $p2.hide is'
             - 'after step 7 (setBoolean): $p3.hide is'
             - 'after step 7 (setBoolean): $m1c.hide is'
@@ -960,7 +952,6 @@ expectedFailures:
             - 'after step 7 (setBoolean): $c1.hide is'
             - 'after step 7 (setBoolean): $c2.hide is'
             - 'after step 7 (setBoolean): $c3.hide is'
-            - 'after step 7 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 8 (setBoolean): $p3.hide is'
             - 'after step 8 (setBoolean): $m1c.hide is'
             - 'after step 8 (setBoolean): $m2c.hide is'
@@ -968,7 +959,6 @@ expectedFailures:
             - 'after step 8 (setBoolean): $c1.hide is'
             - 'after step 8 (setBoolean): $c2.hide is'
             - 'after step 8 (setBoolean): $c3.hide is'
-            - 'after step 8 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 9 (setBoolean): $p3.hide is'
             - 'after step 9 (setBoolean): $m1c.hide is'
             - 'after step 9 (setBoolean): $m2c.hide is'
@@ -976,7 +966,6 @@ expectedFailures:
             - 'after step 9 (setBoolean): $c1.hide is'
             - 'after step 9 (setBoolean): $c2.hide is'
             - 'after step 9 (setBoolean): $c3.hide is'
-            - 'after step 9 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
             - 'after step 10 (setBoolean): $p3.hide is'
             - 'after step 10 (setBoolean): $m1c.hide is'
             - 'after step 10 (setBoolean): $m2c.hide is'
@@ -984,15 +973,12 @@ expectedFailures:
             - 'after step 10 (setBoolean): $c1.hide is'
             - 'after step 10 (setBoolean): $c2.hide is'
             - 'after step 10 (setBoolean): $c3.hide is'
-            - 'after step 10 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
-            - 'after step 11 (setBoolean): shows'
             - 'after step 11 (setBoolean): $m1c.hide is'
             - 'after step 11 (setBoolean): $m2c.hide is'
             - 'after step 11 (setBoolean): $m3c.hide is'
             - 'after step 11 (setBoolean): $c1.hide is'
             - 'after step 11 (setBoolean): $c2.hide is'
             - 'after step 11 (setBoolean): $c3.hide is'
-            - 'after step 11 (setBoolean): unexpected error cells-unsupported at "<math copyWithState=\"$ml[2]\" name=\"m2c\"/>"'
 ```
 
 ```yaml case
@@ -1570,14 +1556,6 @@ expect:
     shows: "2 x 2 x"
     references:
         - { ref: $c, value: 2x }
-expectedFailures:
-    cells:
-        ref: "#3477"
-        reason: "a copy of a math's value as a math is unsupported"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c is"
-            - 'after the load: unexpected error cells-unsupported at "<math name=\"c\" copy=\"$m.value\"/>"'
 ```
 
 ```yaml case
@@ -1704,13 +1682,15 @@ steps:
     - { do: click, name: u2, expect: { showsOf: [{ name: p, shows: "x^{2} + 3 x + 1|full|true" }, { name: s, shows: none }] } }
 expectedFailures:
     cells:
-        ref: "#4554, #3477"
-        reason: "a copy of a math's value as a <math> is refused (cells-unsupported), so it shows nothing and keeps nothing of how the math was simplified and expanded"
+        ref: "#4554"
+        reason: "a math's expand takes no change"
         fails:
-            - 'unexpected error cells-unsupported at "<math name=\"mc\" copy=\"$m.value\"/>"'
-            - "q shows"
-            - 'unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
-            - "p shows"
+            - 'after step 1 (click): q shows'
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
+            - 'after step 2 (setBoolean): p shows'
+            - 'after step 2 (setBoolean): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
+            - 'after step 3 (click): p shows'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$m.expand\" newValue=\"true\" type=\"boolean\"/>"'
 ```
 
 ### COPIES-1.8: a tag you write with `copy` makes that tag
@@ -1981,11 +1961,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: unexpected error doenet-e0076 at "<list name=\"plg\"'
-    cells:
-        ref: "#4632"
-        reason: "the points are constrained, but a warning says the constraint is an invalid child"
-        fails:
-            - 'after the load: unexpected warning doenet-w0107 at "<list name=\"plg\"'
 ```
 
 ```yaml case

@@ -999,14 +999,6 @@ expectedFailures:
             - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-    cells:
-        ref: "#3178"
-        reason: "no warning at the binding"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 1 (editMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"mi\" bindValueTo=\"$m\"/>" quoting ["$m"]'
 ```
 
 ```yaml case
@@ -1129,28 +1121,6 @@ steps:
     - { do: typeMath, name: x, value: "8", expect: { shows: "[true] [8] [8] 8" } }
     - { do: typeMath, name: x, value: "1", expect: { shows: "[true] [1] [1] 1" } }
     - { do: reload, expect: { shows: "[true] [1] [1] 1" } }
-expectedFailures:
-    cells:
-        ref: "#4434"
-        reason: "the edit comes back when the value returns to what it was typed over, and is entered while the case is withheld or at a reload"
-        fails:
-            - "after step 9 (typeMath): shows"
-            - "after step 10 (setBoolean): shows"
-            - "after step 11 (editMath): shows"
-            - "after step 19 (typeMath): shows"
-            - "after step 20 (reload): shows"
-            - "after step 21 (setBoolean): shows"
-            - "after step 22 (editMath): shows"
-            - "after step 26 (reload): shows"
-            - "after step 27 (setBoolean): shows"
-            - "after step 42 (typeMath): shows"
-            - "after step 43 (setBoolean): shows"
-            - "after step 44 (editMath): shows"
-            - "after step 52 (typeMath): shows"
-            - "after step 53 (reload): shows"
-            - "after step 54 (setBoolean): shows"
-            - "after step 59 (reload): shows"
-            - "after step 58 (typeMath): shows"
 ```
 
 ### mathInput.display: 10 significant digits by default; its display settings pass to its value, which keeps every digit

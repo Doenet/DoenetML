@@ -1586,6 +1586,10 @@ pub struct Flags {
     /// row 181): placed wherever its parent is, so its rendered props
     /// are kept, and nothing it holds is drawn.
     pub read_by_view: bool,
+    /// Renders nowhere of its own, but its parent draws it with what it
+    /// holds, as a label (`<yLabel>`, which its graph draws): its rendered
+    /// props and its children's are outputs, as a drawn component's are.
+    pub drawn_by_parent: bool,
     /// A press whose write its target can't take says so, a warning as
     /// the document runs (`doenet-w0223`, ACTIONS-1.4): an `<updateValue>`.
     pub warns_when_dropped: bool,
@@ -1620,6 +1624,10 @@ pub struct Flags {
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
     /// (`symbolic` false).
     pub evaluated_numerically: bool,
+    /// Text or a reference written in it is read as nothing, though its
+    /// definition doesn't show it: a value is entered in it, or its items
+    /// are its children. So an extend with either is refused (#4518).
+    pub reads_no_text: bool,
     /// An element among the children it reads as a value is built, a
     /// component of it, and shows in its value as it shows in text, joined
     /// with the rest (ADR 0053, amended for `<text>`).

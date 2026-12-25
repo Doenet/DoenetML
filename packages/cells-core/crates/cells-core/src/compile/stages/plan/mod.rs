@@ -331,7 +331,14 @@ impl<'a> Planning<'a> {
                 other => other,
             };
             let plan = match planned {
-                Ok(p) => RefChildPlan::Ref(p),
+                Ok(p) => {
+                    if self.ar.refs[p.index()].prop.is_some()
+                        && self.rd.ordered_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                    {
+                        self.ar.boolean_refs.insert(p);
+                    }
+                    RefChildPlan::Ref(p)
+                }
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
                 Err(error) => {
@@ -1176,7 +1183,7 @@ impl<'a> Planning<'a> {
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
                 || (ty.list().is_some() && kind != ChildrenKind::List));
-        if !makes_value || ty.is_input() {
+        if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
         // Text and references: an element child (a `<label>`) is read

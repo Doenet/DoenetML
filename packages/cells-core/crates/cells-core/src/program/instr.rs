@@ -162,17 +162,16 @@ pub enum SymKind {
     },
     /// `n` numbers with `lists` lists among them, each of so many live
     /// items: inputs 2k and 2k + 1 are where list k's items start (from
-    /// 0) and how many are live, of the [`MAX_LIVE_ITEMS`] it has places
-    /// for; the numbers come after those. Its outputs are the numbers
+    /// 0) and how many are live, of the `cap` it has places for; the numbers come after those. Its outputs are the numbers
     /// with each list's items past its live ones taken out, then the
     /// missing value; every one the missing value where a count is none.
-    ///
-    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     PackLists {
         /// How many numbers.
         n: u8,
         /// How many lists are among them.
         lists: u8,
+        /// How many places each list has.
+        cap: u8,
     },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
@@ -201,6 +200,12 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
+    /// An evaluation as a function's formula reads it (`$$h(x)+1`): input
+    /// 0, its expression, where it is symbolic (input 1 is 1) and has one;
+    /// else the function inputs 3.. give (`D`, then one piece) applied to
+    /// the math in input 2: its value where that is a number, else a
+    /// marker of it (`sym::applied`). A math cell.
+    Applied,
     /// A `<curve>`'s Bézier spline's analysis, its inputs
     /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
     /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
@@ -1394,20 +1399,46 @@ pub enum Post {
 }
 
 impl Post {
+    /// Whether a template with this post is a `<math>`'s formula, solved
+    /// for its one changeable leaf, each entry of a tuple on its own, when
+    /// its value is asked for (INTERACTION-1.3, INTERACTION-2.2): written
+    /// or simplified, expanded, or its tuples made vectors or intervals.
+    pub fn solves(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Simplify
+                | Post::Expand
+                | Post::SimplifyExpand
+                | Post::Shapes { .. }
+                | Post::Level { .. }
+        )
+    }
+
+    /// Whether a formula with this post stays as written, neither simplified
+    /// nor expanded: a value asked of it does too.
+    pub fn keeps_form(self) -> bool {
+        matches!(
+            self,
+            Post::None
+                | Post::Shapes {
+                    simplify: false,
+                    expand: false,
+                    ..
+                }
+        )
+    }
+
     /// Whether a template with this post writes its leaves when its value
     /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
-    /// `<math>` of maths and references each, by where it stands
-    /// (CORE-REQUESTS row 77), or, simplified or expanded, the one leaf
-    /// it is solved for (ADR 0141, #3821). Not a lowered math's `blank`,
-    /// made while its value is missing, nor, unsimplified, one reference
-    /// `lone`, which stands for what it names. After any other post the
-    /// leaves' parts are not where they stand.
+    /// formula the leaf it is solved for ([`Self::solves`]). Not a lowered
+    /// math's `blank`, made while its value is missing, nor, unsimplified,
+    /// one reference `lone`, which stands for what it names.
     pub fn writes_through(self, blank: bool, lone: bool) -> bool {
         match self {
             Post::Matrix { .. } => true,
             Post::None => !blank && !lone,
-            Post::Simplify | Post::Expand | Post::SimplifyExpand => !blank,
-            _ => false,
+            _ => self.solves() && !blank,
         }
     }
 }
@@ -1684,8 +1715,9 @@ impl SymKind {
                 ..
             } => 0b10,
             // A text read as math writes the text of the math asked: a
-            // spreadsheet's cell read as math (#3444, SAVING-2.1).
-            SymKind::TextAsMath | SymKind::TextListAsMath => 1,
+            // spreadsheet's cell read as math (#3444, SAVING-2.1); one read
+            // as LaTeX, its LaTeX.
+            SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -1717,8 +1749,8 @@ impl SymKind {
                 post: Post::Matrix { .. },
                 ..
             } => u64::MAX,
-            // A `<math>` of maths and references writes each, by where it
-            // stands in the expression (CORE-REQUESTS row 77).
+            // A `<math>` of maths and references writes the one it is
+            // solved for, each entry of a tuple on its own.
             SymKind::Instantiate { post, .. } if post.writes_through(false, false) => u64::MAX,
             _ => 0,
         }
@@ -1874,6 +1906,12 @@ impl SymKind {
         self
     }
 
+    /// Whether output `k`, past the first, is an expression handle too: a
+    /// periodic set's listing.
+    pub(crate) fn makes_math_at(self, k: u8) -> bool {
+        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
+    }
+
     /// Whether the output is an expression handle (a math cell).
     pub fn makes_math(self) -> bool {
         matches!(
@@ -1884,6 +1922,7 @@ impl SymKind {
                 | SymKind::ClampFunction
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
+                | SymKind::Applied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
@@ -2097,12 +2136,13 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
-            OpSpec::Sym(SymKind::PackLists { n, lists }) => *n as usize + 2 * *lists as usize,
+            OpSpec::Sym(SymKind::PackLists { n, lists, .. }) => *n as usize + 2 * *lists as usize,
             OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
                 *n as usize
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::Applied
                 | SymKind::NearestAlong { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
@@ -2253,6 +2293,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. }) => {
                 n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
+            OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // Any number of entries, none included.
@@ -2423,7 +2464,11 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
-            OpSpec::Sym(SymKind::PackLists { n: 33, lists: 1 }),
+            OpSpec::Sym(SymKind::PackLists {
+                n: 33,
+                lists: 1,
+                cap: 32,
+            }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
@@ -2588,6 +2633,7 @@ mod arity {
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
+            OpSpec::Sym(SymKind::Applied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2857,6 +2903,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::Applied => 152,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -2876,7 +2923,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 180;
+    const N_TAGS: usize = 181;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2940,6 +2987,7 @@ mod arity {
         for spec in ops {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(

@@ -19,10 +19,12 @@ spec! {
         doenet r#"<periodicSet name="s" offsets="pi/4 3pi/4" period="pi"
                     minIndexAsList="0" maxIndexAsList="2"/>
                   <periodicSet name="t" offsets="0 pi" period="2 pi"/>
-                  <periodicSet name="u" offsets="0" period="1" minIndexAsList="-2" maxIndexAsList="2"/>"#;
+                  <periodicSet name="u" offsets="0" period="1" minIndexAsList="-2" maxIndexAsList="2"/>
+                  <text name="read">$t.asList</text>"#;
         expect { "t.period" = "2 π", "t.numOffsets" = 2,
                  "s.asList" = "..., π/4, 3 π/4, 5 π/4, 7 π/4, 9 π/4, 11 π/4, ...",
                  "t.asList" = "..., -2 π, -π, 0, π, 2 π, 3 π, ...",
+                 "read.value" = "..., -2 π, -π, 0, π, 2 π, 3 π, ...",
                  "u.asList" = "..., -2, -1, 0, 1, 2, ...",
                  "t.minIndexAsList" = -1, "t.maxIndexAsList" = 1 }
     }

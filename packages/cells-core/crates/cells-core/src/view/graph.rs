@@ -57,8 +57,8 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // Its echo where planned (written as a reference, or read), else as
     // written: an echo not planned holds no text.
     let echo = crate::view::read::echo_cell(r.doc, c, "positionFromAnchor")
-        .filter(|&cell| !r.missing_cell(cell))
-        .map(|cell| r.cell(cell))
+        .and_then(|cell| r.kept(cell))
+        .filter(|&v| !crate::program::is_missing(v))
         .filter(|id| !id.is_nan())
         .map(|id| crate::view::read::string(r.doc, id));
     // One that is no position is centered (`positionFromAnchor.js`).
@@ -80,8 +80,9 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         .unwrap_or_else(|| "center".into());
     // Its echo where the document reads it or writes it as a reference
     // (ADR 0127), else as written.
-    let draggable = match crate::view::read::echo_cell(r.doc, c, "draggable") {
-        Some(cell) => r.cell(cell) != 0.0,
+    let draggable = crate::view::read::echo_cell(r.doc, c, "draggable");
+    let draggable = match draggable.and_then(|cell| r.kept(cell)) {
+        Some(v) => v != 0.0,
         None => flag_or(r.doc, c, "draggable", true),
     };
     let mut out = props([
@@ -185,7 +186,7 @@ fn point_label_position(r: &mut Reader<'_>, c: CompIdx) -> String {
 pub(crate) fn style_of(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
     let (json, reads) = r.doc.selected_style(c);
     for cell in reads {
-        r.cell(cell);
+        r.follow(cell);
     }
     match serde_json::from_str(&json) {
         Ok(Value::Object(m)) => m,
@@ -242,10 +243,9 @@ fn label_text_style(r: &mut Reader<'_>, c: CompIdx) -> Map<String, Value> {
 /// recorded. A copy's flag is its own, planned from its referent's where
 /// it writes none (`compile/stages/plan/fix.rs`).
 fn holds(r: &mut Reader<'_>, c: CompIdx, name: &str) -> bool {
-    prop_cell(r.doc, c, name).is_some_and(|cell| {
-        let v = r.cell(cell);
-        v != 0.0 && !v.is_nan()
-    })
+    prop_cell(r.doc, c, name)
+        .and_then(|cell| r.kept(cell))
+        .is_some_and(|v| v != 0.0 && !v.is_nan())
 }
 
 /// Whether the renderer leaves out the mark at the graph's edge that
@@ -642,9 +642,7 @@ fn curve_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> {
     let mut tree = |name: &str| -> Option<Value> {
         let cell = prop_cell(r.doc, c, &format!("{name}{suffix}"))?;
-        if r.cell(cell).is_nan() {
-            return None;
-        }
+        r.kept(cell).filter(|v| !v.is_nan())?;
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
     let formula = tree("functionExpr")?;
@@ -880,6 +878,8 @@ fn vector_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         let entries: Vec<String> = cells
             .into_iter()
             .map(|cell| match r.shown_value(cell) {
+                // One missing among others is the blank (VALUES-2.3).
+                _ if r.missing_cell(cell) => BLANK.to_string(),
                 v if crate::program::symbolic_handle(v).is_some() => {
                     r.number_shown_latex(v, &crate::sym::Display::default())
                 }
@@ -1556,7 +1556,9 @@ fn axis_labels(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             // With no label child, the graph's own `xLabel` (`yLabel`),
             // which an `<updateValue>` may write (#3000).
             let name = format!("{axis}Label");
-            if prop_cell(doc, c, &name).is_some() && !r.missing(c, &name) {
+            if r.kept_prop(c, &name)
+                .is_some_and(|v| !crate::program::is_missing(v))
+            {
                 let text = r.text(c, &name);
                 if !text.is_empty() {
                     out.insert(
@@ -1693,7 +1695,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
         let (k, hidden) = objects.remove(i);
         let (n, reads) = doc.style_number(k);
         for cell in reads {
-            r.cell(cell);
+            r.follow(cell);
         }
         taken[kind(k)].push(n);
         paired[j] = Some((k, hidden));
@@ -1708,7 +1710,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
                 let found = objects.iter().position(|&(k, _)| {
                     let (n, reads) = doc.style_number(k);
                     for cell in reads {
-                        r.cell(cell);
+                        r.follow(cell);
                     }
                     !taken[kind(k)].contains(&n)
                 });

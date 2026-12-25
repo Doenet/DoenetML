@@ -26,7 +26,7 @@ component! {
         parametric: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
         samplesX: by_planner { rendered, sampled: parametric },
-        functionExpr: by_planner,
+        functionExpr: by_planner { rendered },
         variable: by_planner,
         domainMin: by_planner,
         domainMax: by_planner,
@@ -36,12 +36,13 @@ component! {
         variableForChild: by_planner,
         splineForm: by_planner,
         splineTension: by_planner,
-        functionExpr2: by_planner,
+        functionExpr2: by_planner { rendered },
         variable2: by_planner,
         domainMin2: by_planner,
         domainMax2: by_planner,
         domainMinClosed2: by_planner,
         domainMaxClosed2: by_planner,
+        evalExpr: by_planner,
         // A boolean in the current core; here a 0/1 cell.
         stable: by_planner { interactive, rendered },
         // Shown or not, a display setting (ADR 0071, #2982).
@@ -86,7 +87,14 @@ component! {
         rendered: true,
         // A curve's (ADR 0091).
         sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
-        unnamed: [controlDirectionWords],
+        // The current core names only the groups.
+        unnamed: [
+            controlDirectionWords,
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
         point_sequences: [
             previousControls,
             nextControls,
@@ -129,8 +137,8 @@ component! {
 // Planned as a curve, whose table and attributes it starts with.
 const _: () = {
     assert!(
-        Props::AT.domainMaxClosed2 == plain::Props::AT.domainMaxClosed2
-            && Props::AT.stable == plain::Props::AT.domainMaxClosed2 + 1,
+        Props::AT.evalExpr == plain::Props::AT.evalExpr
+            && Props::AT.stable == plain::Props::AT.evalExpr + 1,
         "an equilibrium curve's props must start as a curve's"
     );
     assert!(

@@ -528,7 +528,6 @@ impl ComponentType {
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | SbsGroup
             | Pretext
             | Article
             | Book
@@ -741,7 +740,7 @@ impl ComponentType {
             Title => &[("value", Is(Text))],
             Hint => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
-            SideBySide => &[
+            SideBySide | SbsGroup => &[
                 ("widths", ListOf(Number)),
                 ("vAligns", ListOf(Text)),
                 ("margins", ListOf(Number)),
@@ -909,6 +908,7 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
+                ("x", ListOf(Number)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
@@ -916,6 +916,7 @@ impl ComponentType {
                 ("maximum", Is(Number)),
             ],
             Evaluate => &[
+                ("applied", Code),
                 ("function", Is(Function)),
                 ("input", Is(Math)),
                 ("value", Is(Math)),
@@ -1313,6 +1314,7 @@ impl ComponentType {
                 ("domainMax2", Is(Number)),
                 ("domainMinClosed2", Is(Boolean)),
                 ("domainMaxClosed2", Is(Boolean)),
+                ("evalExpr", Code),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
                 // Its points' control directions, control vectors and
