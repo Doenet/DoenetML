@@ -711,8 +711,8 @@ impl<'c> Builder<'c> {
         let pi = self.slots().port_of(comp, slot) as u32;
         let mut kind = ValueType::Number;
         for &m in members {
-            if (pi as usize) < self.slots().n_public(m) {
-                let t = self.slot(m, pi as usize);
+            if let crate::components::SameCell::At(q) = self.member_cell(comp, m, pi as usize) {
+                let t = self.slot(m, q);
                 match self.value_type_within(t, depth - 1) {
                     ValueType::Number => {}
                     k => kind = k,

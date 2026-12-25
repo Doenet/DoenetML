@@ -33,6 +33,14 @@ pub(crate) enum SameCell {
     Past,
     /// The hide of such an entry's row: hidden.
     PastHidden,
+    /// No cell of the other's, but this number: the length of a list that
+    /// has no cell for it, or the hide of an entry it always shows.
+    Is(usize),
+}
+
+/// The 1-based place of position `pi` in `slots`, if it is one of them.
+fn position_in(slots: std::ops::Range<usize>, pi: usize) -> Option<usize> {
+    slots.contains(&pi).then(|| pi - slots.start + 1)
 }
 
 impl EntryKind {
@@ -313,6 +321,76 @@ impl ListShape {
         }
         let (k, j) = ((pi - n_table) / w + 1, (pi - n_table) % w);
         ListShape::list_slot(of, of_props, k, j).map_or(SameCell::Past, SameCell::At)
+    }
+
+    /// [`Self::same_cell`] of an element of any type: of another, a table
+    /// prop by its name; and, where this one was given list entries, each
+    /// entry's cell, a capped list's length and what hides its rows, as a
+    /// list that is not capped has them.
+    pub(crate) fn cell_in(
+        self,
+        n_props: usize,
+        pi: usize,
+        of: ListShape,
+        of_props: usize,
+    ) -> SameCell {
+        let n_table = self.ty.prop_defs().len();
+        let lists = n_props > n_table;
+        let cell = if self.ty == of.ty {
+            self.same_cell(n_props, pi, of, of_props)
+        } else if lists && self.ty.live_len() == Some(pi) {
+            match of.ty.live_len() {
+                Some(q) => SameCell::At(q),
+                None => SameCell::Is(of.list_len(of_props)),
+            }
+        } else if pi < n_table {
+            (self.ty.stand_in_prop(of.ty, pi)).map_or(SameCell::Past, SameCell::At)
+        } else if let Some(k) = position_in(self.hide_slots(n_props), pi) {
+            match of.row_hide_slot(of_props, k) {
+                Some(q) => SameCell::At(q),
+                None if k <= of.list_len(of_props) => SameCell::Is(0),
+                None => SameCell::PastHidden,
+            }
+        } else if let Some(k) = position_in(self.own_hide_slots(n_props), pi) {
+            (of.row_own_hide_slot(of_props, k)).map_or(SameCell::Is(0), SameCell::At)
+        } else {
+            // An entry's own cell: where the other list's lengths put it.
+            self.same_cell(n_props, pi, of, of_props)
+        };
+        match cell {
+            SameCell::At(q) if q >= of_props => SameCell::Past,
+            cell => cell,
+        }
+    }
+
+    /// The type that shows whichever of several lists of this shape an
+    /// index from a value names, each as long as it is: the capped list of
+    /// its entries. None for what is no list to show, or a sort whose kind
+    /// is undecided.
+    pub(crate) fn any_length(self) -> Option<ComponentType> {
+        use super::Role;
+        use super::types::TypeKind;
+        use super::{PropAt, PropSel};
+        // Its own value is the list: a `<math>`, whose list is what is in
+        // it, is one value.
+        if self.ty.value_sel() != Some(PropSel::At(PropAt::List)) {
+            return None;
+        }
+        let value = || (self.ty.typing()).is_none_or(|t| t.kind != TypeKind::Object);
+        let role = match self.entry()? {
+            EntryKind::Point => {
+                let points = [Role::PointValues, Role::CappedPointValues];
+                points.iter().any(|r| r.ty() == self.ty).then_some(())?;
+                Role::CappedPointValues
+            }
+            EntryKind::Any => return None,
+            EntryKind::Number if value() => Role::CappedNumberValues,
+            EntryKind::Text if value() => Role::CappedTextValues,
+            EntryKind::Boolean if value() => Role::CappedBooleanValues,
+            EntryKind::Math if value() => Role::CappedMathValues,
+            _ => return None,
+        };
+        Some(role.ty())
     }
 
     /// The slot of a named sequence's entry that [`Self::prop_name`] names

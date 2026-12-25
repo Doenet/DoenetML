@@ -460,6 +460,78 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The stand-in for whichever of the items of `at`, a `Chosen` read
+    /// from template `t` with `label`, its index names, made for `owner`;
+    /// `at` itself where the build makes none (`chosen_component` there).
+    pub(super) fn chosen_component(
+        &mut self,
+        at: At,
+        label: &Label,
+        t: TemplateId,
+        owner: Comp,
+    ) -> At {
+        let At::Chosen {
+            index,
+            label: index_label,
+            items,
+        } = at
+        else {
+            return at;
+        };
+        let mut members = Vec::with_capacity(items.len());
+        for item in &items {
+            if matches!(item, At::Missing | At::Chosen { .. }) {
+                members.clear();
+                break;
+            }
+            match self.single_component(item.clone()) {
+                Some(c) => members.push(c),
+                None => return At::Missing,
+            }
+        }
+        let ty = members.first().map(|&m| self.component_type(m));
+        let Some(ty) = ty.filter(|&ty| {
+            crate::components::types::chosen_by_index(ty)
+                && members.iter().all(|&m| self.component_type(m) == ty)
+        }) else {
+            return At::Chosen {
+                index,
+                label: index_label,
+                items,
+            };
+        };
+        let lens: Vec<usize> = members
+            .iter()
+            .map(|&m| self.shape(m).list_len(self.n_public(m)))
+            .collect();
+        let shape = self.shape(members[0]);
+        let same = members.iter().all(|&m| self.shape(m) == shape);
+        let w = match shape.any_length().filter(|_| same) {
+            // A list, as long as whichever it is.
+            Some(ty) => {
+                let longest = lens.iter().copied().max().unwrap_or(0);
+                let n = ty.prop_defs().len() + ty.list_props(longest);
+                let w = self.make(ty, t, n, MadeKind::StandIn { members });
+                self.g.made[w as usize].owner = Some(owner);
+                w
+            }
+            None if same && lens.iter().all(|&n| n == lens[0]) => {
+                self.stand_in(ty, t, members, owner)
+            }
+            None => {
+                return At::Chosen {
+                    index,
+                    label: index_label,
+                    items,
+                };
+            }
+        };
+        let index = self.or_missing(index);
+        self.index_stand_ins
+            .push((w, index, index_label, label.clone()));
+        At::Comp(Comp::Made(w))
+    }
+
     /// The one node plan `p` names from template `t`, None for the missing
     /// value, and the label of a read of it.
     pub(super) fn resolve_one(&mut self, p: RefId, t: TemplateId) -> (Option<GraphNode>, Label) {
@@ -1325,7 +1397,7 @@ impl<'c> Stamp<'c> {
     /// choose reads are read in chunks, a choose over the chunks by the
     /// index's chunk number.
     /// `second` for the second coordinates of points (`VecOp::ChooseY`).
-    fn choose_over(
+    pub(super) fn choose_over(
         &mut self,
         index: GraphNode,
         index_label: &[Coord],

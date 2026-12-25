@@ -591,7 +591,7 @@ impl<'c> Builder<'c> {
     /// `scope`: NaN past them. More items than one choose reads are read
     /// in chunks, a choose over the chunks by the index's chunk number.
     /// `second` for the second coordinates of points (`VecOp::ChooseY`).
-    fn choose_over(
+    pub(super) fn choose_over(
         &mut self,
         index: SlotId,
         items: &[SlotId],

@@ -145,6 +145,22 @@ impl<'c> Stamp<'c> {
         // is one value.
         let entries = !self.c.plans.refs[p.index()].entries.is_empty()
             || self.c.plans.refs[p.index()].then.is_some();
+        // What an index from a value names whole (`$r[$i]`), or a list of it:
+        // a stand-in for whichever item it is, as the build has it.
+        let (at, label) = match at {
+            At::Chosen { .. }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                match self.chosen_component(at, &label, t, Comp::Made(m)) {
+                    at @ At::Chosen { .. } => (at, label),
+                    at => (at, Label::new()),
+                }
+            }
+            at => (at, label),
+        };
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.c.plans.refs[p.index()]
