@@ -520,7 +520,7 @@ notation means a value read and written back through the reference round-trips.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
 plain text); #4049 (neither core applies a math's `splitSymbols` and `functionSymbols` to a text
-it reads), #4516 (the cells core doesn't read a `<latex>` as a value), #4524 (the JavaScript core
+it reads), #4516 (the cells core shows `NaN` for a number of a `<latex>` that writes no number), #4524 (the JavaScript core
 ignores `isLatex` on a text in a number).
 
 **Cases.**
@@ -921,11 +921,6 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): n shows"
             - "after step 4 (setBoolean): t shows"
-    cells:
-        ref: "#4447"
-        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
-        fails:
-            - "after step 1 (choose): Error"
 ```
 
 ```yaml case
@@ -1519,13 +1514,10 @@ expectedFailures:
             - "after step 1 (typeMath): c shows"
             - "after step 2 (reload): c shows"
     cells:
-        ref: "#4378, #4477"
-        reason: "a property of the blank entry, and a copy of it, is NaN"
+        ref: "#4378"
+        reason: "a property of the blank entry is NaN"
         fails:
             - "after the load: x shows"
-            - "after the load: c shows"
-            - "after step 1 (typeMath): c shows"
-            - "after step 2 (reload): c shows"
 ```
 
 ```yaml case
@@ -2096,8 +2088,7 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
-**Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
-`extend`), #4493 (the JavaScript core uses it for a `NaN`),
+**Status.** Known violations: #4493 (the JavaScript core uses `valueOnBlank` for a `NaN`),
 #3210 (it shows `NaN` for a number computed from a blank), #3509 (it gives no warning at a math that
 doesn't parse).
 
@@ -2304,33 +2295,6 @@ steps:
     - { do: typeText, name: ti, value: "", expect: {} }
     - { do: typeMath, name: mi, value: "", expect: { showsOf: [{ name: t, shows: "none|none|" }, { name: m, shows: "0|0" }, { name: n, shows: "3|3|4|4" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: "none|none|" }, { name: m, shows: "0|0" }, { name: n, shows: "3|3|4|4" }] } }
-expectedFailures:
-    cells:
-        ref: "#4491, #4494"
-        reason: "valueOnBlank isn't used by a tag made with extend, or by a math of a response, and an integer from a math input is refused"
-        fails:
-            - "after the load: m shows"
-            - "after the load: n shows"
-            - "after the load: k shows"
-            - 'after the load: unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 1 (reload): m shows"
-            - "after step 1 (reload): n shows"
-            - "after step 1 (reload): k shows"
-            - 'after step 1 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 2 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 3 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 4 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 5 (submit): n shows"
-            - 'after step 5 (submit): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 6 (reload): n shows"
-            - 'after step 6 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - 'after step 7 (typeText): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 8 (typeMath): m shows"
-            - "after step 8 (typeMath): n shows"
-            - 'after step 8 (typeMath): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
-            - "after step 9 (reload): m shows"
-            - "after step 9 (reload): n shows"
-            - 'after step 9 (reload): unexpected error doenet-e0065 at "<integer extend=\"$mi\" valueOnBlank=\"4\"/>"'
 ```
 
 ### VALUES-2.6: a point takes each coordinate from its attributes first, and is blank only when a coordinate it uses is
@@ -3767,12 +3731,11 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
     cells:
-        ref: "#4541, #4543"
-        reason: "a copy does not take convertBoolean from its source, and a boolean in x is 1"
+        ref: "#4541"
+        reason: "a boolean in x is 1, with no warning"
         fails:
-            - "after the load: shows"
             - "after the load: renders Q: coords"
-            - 'after the load: unexpected warning doenet-w0203 at "$f"'
+            - 'after the load: no warning at "$b"'
 ```
 
 ---

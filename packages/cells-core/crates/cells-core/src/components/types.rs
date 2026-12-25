@@ -575,6 +575,12 @@ impl ComponentType {
                 prop: "math",
                 ty: Math,
             })),
+            // A `<latex>` is the math its LaTeX writes, and that math's
+            // number (VALUES-2.7, #4516).
+            Latex => Named(Typing::of(Content).stands_in(StandsIn::IsItsValue {
+                prop: "math",
+                ty: Math,
+            })),
             // An `<me>` or `<md>` shows its text, the text of its math
             // (#4267).
             DisplayMath => Named(Typing::of(Content).stands_in(StandsIn::Shows {
@@ -651,7 +657,6 @@ impl ComponentType {
             | PostponeRenderContainer
             | Table
             | SbsGroup
-            | Latex
             | Pretext
             | Article
             | Book
@@ -939,6 +944,21 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
         return ExtendAs::Copy;
     };
     let read = |prop: Option<&'static str>| prop.map_or(ExtendAs::Copy, ExtendAs::Prop);
+    // An `<integer>` of what a `<number>` can be made from is that number,
+    // rounded, as `extend="$x.value"` is (#4494).
+    if to == ComponentType::Integer && from != to {
+        let number = extend_as(from, ComponentType::Number, referent);
+        if from == ComponentType::Number {
+            return read(from.default_prop());
+        }
+        if matches!(number, ExtendAs::Prop(_)) {
+            return number;
+        }
+    }
+    // A text of a `<latex>` is the LaTeX itself, not its math's text.
+    if from == ComponentType::Latex && is_a(to, ComponentType::Text) {
+        return read(Some("value"));
+    }
     match fit(have, want) {
         Fit::Same => read(from.default_prop()),
         Fit::StandsIn { prop, then } if then.is_none_or(Conversion::is_built) => read(Some(prop)),

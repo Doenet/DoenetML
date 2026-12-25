@@ -1506,6 +1506,18 @@ impl RequestEngine<'_> {
                                     let v = engine.evaluate(w, None);
                                     if v.is_finite() && v != have {
                                         produced.write(input, v);
+                                    } else if !list
+                                        && !v.is_finite()
+                                        && self.program.producer_of(input).is_none()
+                                        && self.essentials.contains(&input.index())
+                                        && !engine.is_the_blank(w)
+                                    {
+                                        // A tuple's own number takes a math
+                                        // that is no number as a symbolic one
+                                        // (ADR 0139); a `<number>` whose
+                                        // value it shows takes none, which
+                                        // the document sees to.
+                                        produced.write(input, engine.symbolic_number(w));
                                     } else {
                                         produced.keep(input, have);
                                         all &= v.is_finite() || have.is_nan();

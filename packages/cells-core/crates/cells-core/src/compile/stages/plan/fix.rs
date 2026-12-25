@@ -169,6 +169,74 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// The flag `name` that is an attribute of its own (`fixAxes`) as the
+    /// source of element `e`, an extend or a copy that doesn't write it,
+    /// has it (REFERENCES-1.5): a copy's, as its source writes it
+    /// (INHERITANCE-1.7).
+    fn source_s_flag(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let row = self.rd.own_row(t, e);
+        let unlinked = row.copy.unlinked();
+        let Some(p) = self.tables[t.index()].plans[e.index()]
+            .extend
+            .or(row.extend)
+        else {
+            return Ok(None);
+        };
+        if unlinked && let Some(written) = self.written_flag(t, p, name)? {
+            return Ok(written);
+        }
+        let mut of = self.ar.refs[p.index()].clone();
+        if of.names_nothing() || of.prop.is_some() || !of.entries.is_empty() {
+            return Ok(None);
+        }
+        // One whose source is known to write none has none to read.
+        if !self.a_source_writes(t, p, name) {
+            return Ok(None);
+        }
+        of.display = RefDisplay::Prop(Box::new(of.display), name);
+        let of = self.ar.push_ref(of);
+        let Ok(Some(named)) = self.rd.prop_named(&self.ar, t, of, name) else {
+            return Ok(None);
+        };
+        self.ar.ref_mut(of).prop = Some(named);
+        Ok(Some(Source::reference(of)))
+    }
+
+    /// Whether what `p` names writes attribute `name`, or a source it
+    /// extends or copies does; one not known here counts as if it did.
+    fn a_source_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let (mut t, mut p) = (t, p);
+        for _ in 0..32 {
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return true;
+            };
+            let row = self.rd.referent_row(rt, re);
+            let node = row.attr_node(self.rd.dast, name);
+            if node != NodeId::NONE && self.rd.dast.attr(node, name).is_some() {
+                return true;
+            }
+            match row.extend {
+                Some(q) => (t, p) = (rt, q),
+                None => return false,
+            }
+        }
+        true
+    }
+
+    /// The port of element `e`'s `positionFromAnchor` kept as an echo, if
+    /// one is planned.
+    fn echoed_position(&self, t: TemplateId, e: ElemId) -> Option<Port> {
+        let row = self.rd.own_row(t, e);
+        let (op, _) = crate::components::derived::echoes_of(row.component_type)
+            .find(|(_, d)| d.name == "positionFromAnchor")?;
+        self.planned.echoes.get(&(row.node, op)).copied()
+    }
+
     /// [`Self::plan_hold`]; `again` keeps each flag already planned.
     fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -214,10 +282,15 @@ impl<'a> Planning<'a> {
                 };
                 self.tables[t.index()].plans[e.index()].props[pi] = flag;
                 if let Some(flag) = held {
-                    by.push(HoldBy {
-                        flag,
-                        spares: spares(component_type, k),
-                    });
+                    let mut spares = spares(component_type, k);
+                    // Where it is from its anchor, not written: an echo
+                    // past the table (INHERITANCE-1.2).
+                    if spares.contains(&crate::compile::ir::SPARES_PAST_TABLE)
+                        && let Some(port) = self.echoed_position(t, e)
+                    {
+                        spares.push(crate::compile::ir::HOLDS_PAST_TABLE | port.index() as u16);
+                    }
+                    by.push(HoldBy { flag, spares });
                 }
                 continue;
             }
@@ -227,8 +300,21 @@ impl<'a> Planning<'a> {
                 continue;
             }
             let flag = match self.rd.nearest_attr(t, e, row.name, row.inherited) {
+                // An expression is a condition (ATTRIBUTES-1.3), through
+                // hidden ports after the element's.
+                Some(giver)
+                    if (giver.t, giver.e) == (t, e) && self.is_attr_expression(giver.attr) =>
+                {
+                    let scope = self.rd.own_row(t, e).name_scope;
+                    let n_ports = self.tables[t.index()].plans[e.index()].props.len();
+                    let nodes = self.rd.dast.attr_children(giver.attr);
+                    let (port, made) =
+                        self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+                    self.tables[t.index()].plans[e.index()].props.extend(made);
+                    Some(Source::own(port))
+                }
                 Some(giver) => Some(self.giver_flag(giver, row.name)?),
-                None => None,
+                None => self.source_s_flag(t, e, row.name)?,
             };
             // A type with a prop of the attribute's name (a graph's
             // `fixAxes`) holds the flag as a value too, set while it or
@@ -251,6 +337,7 @@ impl<'a> Planning<'a> {
                 f if is_constant(&f, 0.0) => continue,
                 f if is_constant(&f, 1.0) => HoldFlag::Always,
                 Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => HoldFlag::Ref(p),
+                Source::Flow(Flow::Alias(Arg::Own(port))) => HoldFlag::Own(port),
                 _ => unreachable!("a giver's flag is a constant or a reference"),
             };
             by.push(HoldBy {

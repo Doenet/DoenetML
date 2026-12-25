@@ -27,12 +27,9 @@ import { cellsCoreSource, cellsCodesRaised } from "../scripts/catalogUtils";
 /** Codes the core emits whose message the catalog can't yet say, for want
  * of the args the message names. */
 const AWAITING_ARGS = [
-    "cells-banned",
     "cells-chart-no-type",
     "cells-internal",
-    "cells-too-large",
     "cells-unchecked",
-    "cells-unsupported",
 ];
 
 /** Codes the core emits that never reach a catalog: the bridge reports a

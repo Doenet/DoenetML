@@ -857,7 +857,7 @@ impl ComponentType {
     }
 
     /// Single-cell props, in declaration order.
-    pub fn prop_defs(self) -> &'static [PropDef] {
+    pub fn prop_defs(self) -> &'static [&'static PropDef] {
         self.def().props
     }
 
@@ -3278,9 +3278,11 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
+        // `choice_conditionals`: the choices of a `<conditionalContent>`
+        // among a choice input's, there while their case is shown (#4447).
         // `names_a_part`: a coordinate that is no number shows its math in a
         // text (ADR 0139).
-        const PLAN_CTX_METHODS: usize = 259;
+        const PLAN_CTX_METHODS: usize = 260;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

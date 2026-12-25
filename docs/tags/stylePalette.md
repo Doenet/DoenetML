@@ -321,14 +321,6 @@ expect:
         s1.A: { style: { markerColor: "#0072b2" } }
         s2.B: { style: { markerColor: "#0072b2" } }
         s3.C: { style: { markerColor: "#0072b2" } }
-expectedFailures:
-    cells:
-        ref: "#4195"
-        reason: "a palette a group, a repeat or a case puts in a section is ignored: the default blue"
-        fails:
-            - "after the load: renders s1.A: style.markerColor"
-            - "after the load: renders s2.B: style.markerColor"
-            - "after the load: renders s3.C: style.markerColor"
 ```
 
 ```yaml case
