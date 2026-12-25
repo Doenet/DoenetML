@@ -3402,18 +3402,31 @@ impl VecOp {
                     if r == 0.0 || !r.is_finite() {
                         1.0
                     } else {
-                        nr / r
+                        // A negative radius is 0 (circle.definition).
+                        nr.max(0.0) / r
                     }
                 } else {
                     1.0
                 };
+                // Points all at the center (a radius of 0 was entered) lie in
+                // no direction: evenly around it, the first above, as one
+                // point alone is ([`direction_or_up`]), so that a circle
+                // can grow again.
+                let regrown = desired[2].filter(|nr| r == 0.0 && *nr > 0.0);
                 let pts = (0..n)
-                    .map(|i| {
-                        point(
+                    .map(|i| match regrown {
+                        Some(nr) => {
+                            let turn = std::f64::consts::TAU * i as f64 / n as f64;
+                            let (sin, cos) = crate::fmath::sin_cos(turn);
+                            // Exactly below, for the second of two.
+                            let sin = if 2 * i == n { 0.0 } else { sin };
+                            point(i, ncx + nr * sin, ncy + nr * cos)
+                        }
+                        None => point(
                             i,
                             ncx + (inp[2 * i] - cx) * scale,
                             ncy + (inp[2 * i + 1] - cy) * scale,
-                        )
+                        ),
                     })
                     .collect();
                 out.group(pts);

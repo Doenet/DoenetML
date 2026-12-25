@@ -6,6 +6,7 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
+use crate::order::Gather;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -1322,7 +1323,6 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
-        use crate::components::TextKind;
         let Some(&Step::Elem(k)) = whole.steps.last() else {
             return Ok(None);
         };
@@ -1331,6 +1331,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
             return Ok(None);
         }
+        // One a case of it shows again has no text: the build reports the
+        // reference.
+        if self.p.showing.contains(&cid) {
+            return Ok(None);
+        }
+        self.p.showing.push(cid);
+        let shown = self.cases_shown(whole, (at, k), cid, wiring, show, drawn);
+        self.p.showing.pop();
+        shown
+    }
+
+    /// [`Self::choice_shown`]'s text of choice `cid`, component `k` of
+    /// template `at`, case by case.
+    fn cases_shown(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
         let d = self.p.rd.dast;
         let empty = self.p.ar.intern_literal(d, "");
         let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
@@ -5694,13 +5718,23 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let d = rd.dast;
         let rt = rd.template_up(self.t, plan.hops);
-        let is_list = |ty: ComponentType| ty.over_value().is_some() || is_over_value(ty);
+        // A list of a live length too (`<list>$c</list>` of a collect), and
+        // one of components (of a repeat of inputs).
+        let is_list = |x: ElemId| {
+            let row = rd.referent_row(rt, x);
+            let ty = row.component_type;
+            ty.over_value().is_some()
+                || is_over_value(ty)
+                || (ty.live_len().is_some() || ty.plays(crate::components::Role::ItemList))
+                    && row.node != NodeId::NONE
+                    && d.str(row.node) == "list"
+        };
         let before = plan.steps.len();
         for _ in 0..16 {
             let row = rd.referent_row(rt, x);
             if row.node == NodeId::NONE
                 || row.extend.is_some()
-                || !is_list(row.component_type)
+                || !is_list(x)
                 || !d
                     .attrs(row.node)
                     .all(|a| matches!(d.attr_name(a), "name" | "type"))
@@ -5720,7 +5754,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let (true, 1, [k]) = (only, elems, kids.as_slice()) else {
                 break;
             };
-            if !is_list(rd.referent_row(rt, *k).component_type) {
+            if !is_list(*k) {
                 break;
             }
             x = *k;
@@ -5731,7 +5765,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let row = rd.referent_row(rt, x);
         if row.node != NodeId::NONE
             && row.extend.is_none()
-            && is_list(row.component_type)
+            && is_list(x)
             && d.attrs(row.node)
                 .all(|a| matches!(d.attr_name(a), "name" | "type"))
         {
@@ -6289,6 +6323,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // are lists too.
         (rd.names_a_list_value(ar, self.t, p)
             || rd.names_iterations(ar, self.t, p, false)
+            || rd.names_a_list_prop(ar, self.t, p)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
@@ -6425,7 +6460,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let args = lists
             .into_iter()
             .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
-            .collect();
+            .gathered();
         self.p
             .ar
             .warn_at_attribute_args(node, attr, code, message, args)
@@ -6565,11 +6600,26 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ADR 0095).
     pub(crate) fn may_be_number(&self, id: ExprId) -> bool {
         let arena = &self.p.ar.arena;
+        // `6/2` is folded to its number, its text kept.
+        let as_written = || {
+            self.p.ar.sym_text.get(&id).is_none_or(|text| {
+                let text = text.spell(self.p.rd.dast);
+                text.trim().parse::<f64>().is_ok()
+            })
+        };
         match arena.get(id) {
-            Expr::Num(_) | Expr::Cell(_) => true,
-            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
+            Expr::Cell(_) => true,
+            Expr::Num(_) => as_written(),
+            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)) && as_written(),
             _ => false,
         }
+    }
+
+    /// Whether math `id` reads a reference.
+    pub(crate) fn reads_a_cell(&self, id: ExprId) -> bool {
+        let mut leaves = Vec::new();
+        self.p.ar.arena.cell_leaves(id, &mut leaves);
+        !leaves.is_empty()
     }
 
     /// Whether math `id` is an expression around a reference that names

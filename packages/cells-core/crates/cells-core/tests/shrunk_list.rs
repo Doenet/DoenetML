@@ -16,11 +16,11 @@ const REPEAT: &str = r#"<setup><repeatForSequence name="r" length="$n" valueName
 
 const READERS: [&str; 6] = [
     "<text>$r</text>",
-    r#"<tally categories="1 2 3">$r</tally>"#,
+    r#"<tally>$r</tally>"#,
     r#"<indexOf target="3 2">$r</indexOf>"#,
     r#"<text name="t">$r</text>|$t|$t.list"#,
     r#"<repeatForSequence length="2" valueName="w"><text>$w: $r</text> </repeatForSequence>"#,
-    r#"<text>$r</text> <tally categories="1 2 3">$r</tally>"#,
+    r#"<text>$r</text> <tally>$r</tally>"#,
 ];
 
 fn source(n: &str, body: &str) -> String {

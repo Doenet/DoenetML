@@ -646,9 +646,11 @@ pub(crate) fn wire_order(
     // every other; texts only where each is one, as another's text of the
     // missing value would be a word. A `<sortIndices>`'s positions only
     // where one collection comes last, so a position is its operand's.
+    // Points of two coordinates each, by one of them.
+    let spatial = mode == Mode::Point && of_other_dims(ctx, &ops);
     let ordered = match mode {
         Mode::Number => true,
-        Mode::Point => false,
+        Mode::Point => !spatial && by_prop.is_none(),
         Mode::Text => by_prop.is_none() && all_texts(&ops),
         Mode::Math | Mode::Boolean => by_prop.is_none(),
     };
@@ -657,24 +659,12 @@ pub(crate) fn wire_order(
             "a <{}> of a collection whose count a value gives, beside {}",
             ty.tag(),
             if !ordered {
-                "`sortByProp`, points, or items read as texts that are none"
+                "`sortByProp`, points of other than two coordinates, or items read as texts that are none"
             } else {
                 "operands after it or another such collection: write one, last"
             }
         )));
     }
-    // Points of other than two coordinates among them (`(3,4,5)`, #2989,
-    // ADR 0137 amended): each entry is its point's value, a math, so it
-    // keeps its own dimension, ordered as points are.
-    let spatial = mode == Mode::Point
-        && ops.iter().any(|o| match o.entry {
-            ListEntry::Ref(p) => ctx
-                .reference_type(p)
-                .ok()
-                .flatten()
-                .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
-            _ => false,
-        });
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
         (_, Mode::Point) if spatial => ElemWiring::with_entries(ty, n, EntryKind::Math),
@@ -766,6 +756,23 @@ pub(crate) fn wire_order(
                 .map(|k| k.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))))
                 .collect(),
         };
+        let mut keys = keys;
+        if mode == Mode::Point {
+            // A blank point comes before what is past the end of its list.
+            for (&q, &at) in counts.iter().zip(&starts) {
+                let q = q.port(&mut wiring);
+                let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                for (j, key) in keys[at..at + ctx.live_cap()].iter_mut().enumerate() {
+                    let k = wiring.hidden(Source::constant((j + 1) as f64));
+                    let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![q, k]));
+                    let pick = wiring.hidden(Source::computed_k(OpSpec::Add, over, 1.0));
+                    *key = wiring.hidden(Source::computed(
+                        OpSpec::Vec(VecOp::Choose { n: 2 }),
+                        vec![pick, *key, missing],
+                    ));
+                }
+            }
+        }
         let drawn = out == Out::Shuffled;
         let order = if drawn && !counts.is_empty() {
             // Those within their collection's count first, in the order
@@ -900,6 +907,20 @@ pub(crate) fn wire_order(
         );
     }
     Ok((wiring, live_len))
+}
+
+/// Whether points of other than two coordinates are among `ops` (`(3,4,5)`,
+/// #2989, ADR 0137 amended): each entry is its point's value, a math, so it
+/// keeps its own dimension, ordered as points are.
+fn of_other_dims(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand]) -> bool {
+    ops.iter().any(|o| match o.entry {
+        ListEntry::Ref(p) => ctx
+            .reference_type(p)
+            .ok()
+            .flatten()
+            .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
+        _ => false,
+    })
 }
 
 /// Whether each of `ops` is a text as it is, none made one.

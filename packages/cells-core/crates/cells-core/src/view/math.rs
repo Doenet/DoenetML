@@ -8,17 +8,10 @@ use serde_json::Value;
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
-use super::elements::{Contract, Props, atom_prop_name};
+use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
 use super::values::{embedded_input, format_number_decimals, md_rows, number_latex};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).
@@ -36,7 +29,7 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.shown_value(cell));
+    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.doc.shown_value_of(c, cell));
     match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
@@ -71,9 +64,16 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
-    let Some(cell) = prop_cell(doc, c, "value").filter(|_| ty.is_graphical()) else {
+    let Some(cell) = prop_cell(doc, c, "value") else {
         return false;
     };
+    // An entry of a math (`$m.x`) is a math too.
+    if doc.is_entry_of_math(c, cell) {
+        return true;
+    }
+    if !ty.is_graphical() {
+        return false;
+    }
     let of_points = |name: &str| {
         matches!(
             ty.prop_type(name),

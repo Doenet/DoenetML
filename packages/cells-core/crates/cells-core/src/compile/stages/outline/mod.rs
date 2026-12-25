@@ -357,6 +357,7 @@ impl<'a> Outlining<'a> {
         self.rebuild_choice_extends();
         self.make_case_lists();
         self.type_copies_of_substitutes();
+        self.repeat_computed_picks();
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
         self.drop_unlike_case_lists();
@@ -389,6 +390,7 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
         // source's did.
         self.settle_lists();
@@ -418,6 +420,8 @@ impl<'a> Outlining<'a> {
             // A failure is boxed in place: only a cycle is returned, which
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
+            // The spreadsheets it copied, for the next copy to name.
+            self.add_sheet_grids();
         }
         self.settle_lists_of_copies();
         self.make_grid_refs();

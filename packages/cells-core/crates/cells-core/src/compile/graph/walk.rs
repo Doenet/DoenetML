@@ -664,9 +664,7 @@ impl<'c> Stamp<'c> {
         // An answer's response, as no request reaches back to it
         // (`Plans::responses_shown`), as a build makes it.
         let plans = self.c.plans;
-        if !plans.responses_shown
-            || !crate::compile::names_responses(self.c.dast, plans.refs[p.index()].node)
-        {
+        if !(plans.responses_shown).contains(&plans.refs[p.index()].node) {
             return (nodes, label);
         }
         for node in nodes.iter_mut().flatten() {

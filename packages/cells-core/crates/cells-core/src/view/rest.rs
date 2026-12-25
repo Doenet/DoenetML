@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::document::{Child, CompIdx, Document};
 use crate::program::SAMPLES;
 
-use super::elements::{Contract, Props};
+use super::elements::{Contract, Props, props};
 use super::graph::{curve_props, run};
 use super::inputs::{input_credit, math_input_props, parsons_blocks, presentation, shown_items};
 use super::read::{Reader, children_of_type, described_by, flag, is_tag, list_cells, prop_cell};
@@ -155,13 +155,6 @@ fn chart_drawing(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     if !title.is_empty() {
         out.insert("title".into(), title.into());
     }
-}
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
 }
 
 /// An input's presentation (its label, short description, …) and `more`.

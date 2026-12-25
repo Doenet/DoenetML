@@ -316,6 +316,7 @@ impl Lower<'_> {
             E::Seq(_, xs) => self.shape(xs.iter()),
             E::Interval { endpoints, .. } => self.shape([&endpoints.0, &endpoints.1].into_iter()),
             E::Matrix(m) => self.shape(m.entries().iter()),
+            E::OtherOp(name, args) if name.name() == "binom" => self.call(Func::NCr, "nCr", args),
             // A unit is its value where math is numeric, as the current
             // core's (math.notation): `50%` is 0.5, `180 deg` is π and `$5`
             // is 5 (the dollar only marks its value). A unit with no value

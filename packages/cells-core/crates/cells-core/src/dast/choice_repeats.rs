@@ -464,12 +464,14 @@ impl Dast {
 
     /// Write out each repeat that gives a choice input choices, their nodes
     /// after the document's and the choice input's children theirs; and each
-    /// math with conditionals among its text ([`Dast::math_cases`]). The
+    /// math with conditionals among its text ([`Dast::math_cases`]) and
+    /// answer with content beside its awards ([`Dast::answer_runs`]). The
     /// version hash stays the document's.
     pub(crate) fn write_choice_repeats(&mut self) {
         let found = self.choice_repeats();
         let maths = self.math_cases();
-        if found.is_empty() && maths.is_empty() {
+        let runs = self.answer_runs();
+        if found.is_empty() && maths.is_empty() && runs.is_empty() {
             return;
         }
         if self.document.is_none() {
@@ -509,6 +511,9 @@ impl Dast {
         }
         for (n, cases) in &maths {
             w.math_of_cases(*n, cases);
+        }
+        for runs in &runs {
+            w.answer_of_runs(runs);
         }
         let of = w.of;
         *self = w.b.dast;
