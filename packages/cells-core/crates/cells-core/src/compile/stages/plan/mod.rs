@@ -76,6 +76,9 @@ struct Planning<'a> {
     boxes: Boxes<'a>,
     /// What planning makes for linking and sealing.
     planned: Planned,
+    /// The conditionals whose text is being planned, outermost first
+    /// (`PlanCtx::choice_shown`).
+    showing: Vec<ChoiceId>,
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
@@ -263,6 +266,7 @@ impl<'a> Planning<'a> {
             tables,
             ar,
             boxes,
+            showing: Vec::new(),
             planned: Planned {
                 reads,
                 ..Default::default()
