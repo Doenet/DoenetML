@@ -127,16 +127,19 @@ fn interned_ids_survive_a_rebuild() {
 
 #[test]
 fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
-    for src in [
-        r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
-        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#,
-    ] {
+    for src in [r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#]
+    {
         let (code, what) = load_error(src);
         assert!(
             code == "cells-unsupported" && what.contains("text value"),
             "{src}: {code} {what}"
         );
     }
+    // A text in arithmetic is compared as the words written, as in the
+    // current core: never equal to a number.
+    let doc = load(r#"<textInput name="ti" prefill="1"/><boolean name="b">$ti + 1 = 2</boolean>"#)
+        .unwrap();
+    assert_eq!(doc.rendered_text(doc.resolve_path("b").unwrap()), "false");
 }
 
 // A choice's interface name holds what its branches hold: the value of a
