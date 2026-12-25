@@ -4697,6 +4697,22 @@ impl<'a> PlanCtx<'_, 'a> {
         ]))
     }
 
+    /// The first two entries of the math `p` names whole, where it is
+    /// written with three (#2989).
+    pub(crate) fn pair_of_a_triple(&mut self, p: RefId) -> Option<[RefId; 2]> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (t, rd) = (self.t, &self.p.rd);
+        let (rt, e) = rd.static_target(&self.p.ar, t, p)?;
+        if rd.held_entries(&self.p.ar, rt, e) != Some(3) {
+            return None;
+        }
+        let mut entry = |k| rd.plan_entry(&mut self.p.ar, t, p, k).ok();
+        Some([entry(1)?, entry(2)?])
+    }
+
     /// Whether `p` names one math whose value may be a point of any number
     /// of coordinates (#2989).
     pub(crate) fn names_live_math(&self, p: RefId) -> bool {
