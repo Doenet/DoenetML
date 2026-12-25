@@ -81,6 +81,9 @@ struct Planning<'a> {
     /// The conditionals whose text is being planned, outermost first
     /// (`PlanCtx::choice_shown`).
     showing: Vec<ChoiceId>,
+    /// The repeats whose items are being counted, outermost first
+    /// (`Planning::items_written`).
+    counting: std::cell::RefCell<Vec<(TemplateId, ElemId)>>,
     /// Per flag of [`HOLD_PROPS`], whether the source names it in a
     /// reference anywhere (`$P.fixed`): where it does not, a flag nothing
     /// gives is a constant 0, and holds nothing (ADR 0087).
@@ -269,6 +272,7 @@ impl<'a> Planning<'a> {
             ar,
             boxes,
             showing: Vec::new(),
+            counting: Default::default(),
             planned: Planned {
                 reads,
                 ..Default::default()

@@ -7070,12 +7070,16 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         };
         let mut indices: Vec<&[NodeId]> = d.part_indices(part).collect();
+        // Whole, it is a prop of its own: each point's two sides in turn.
+        if indices.is_empty() && sel.is_some() {
+            return Ok(None);
+        }
         if indices.len() < 2 {
             return Err(Error::UnsupportedFor {
                 reason: "bothControls",
                 message: format!(
-                    "'${display}': both of a curve's control vectors or points at a through point, \
-                 or all of them: name one by a second index, 1 for the side before the point \
+                    "'${display}': both of a curve's control vectors or points at a through point: \
+                 name one by a second index, 1 for the side before the point \
                  and 2 for the side after (`$c.{written}[2][1]`)"
                 ),
             });

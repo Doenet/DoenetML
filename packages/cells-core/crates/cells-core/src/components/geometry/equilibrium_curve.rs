@@ -81,6 +81,10 @@ component! {
         numYCriticalPoints: by_planner { derived },
         curvatureChangePoints: by_planner { derived, expr_when: curvatureChangePoints },
         numCurvatureChangePoints: by_planner { derived },
+        // Every control vector, and every control point: each through
+        // point's two sides in turn (ADR 0091, amended).
+        controlVectors: by_planner { derived, expr_when: controlVectors },
+        controlPoints: by_planner { derived, expr_when: controlPoints },
         extrapolateBackwardMode: by_planner { text, derived },
         extrapolateForwardMode: by_planner { text, derived },
     }
@@ -163,6 +167,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
     let (mut wiring, mut wires) = plan_curve(ctx, ComponentType::EquilibriumCurve)?;
     let at = Props::PORTS;
+    plain::plan_controls(
+        ctx,
+        &mut wiring,
+        &mut wires.controls,
+        [at.controlVectors, at.controlPoints],
+    );
     let ends = wires.ends.take();
     plain::plan_spline_extras(
         ctx,

@@ -4426,6 +4426,25 @@ impl<'a> PlanCtx<'_, 'a> {
         (elsewhere > 0).then_some(elsewhere + own)
     }
 
+    /// How many items the content of the list over a value that `p` names
+    /// writes, where a reference is in one (`(1,2) $a+1`: 2): None where a
+    /// piece is a reference alone, which may stand for any number.
+    pub(crate) fn ref_written_items(&self, p: RefId) -> Option<usize> {
+        self.ref_written_pieces(p)?;
+        let node = self.ref_written_row(p)?.node;
+        let d = self.p.rd.dast;
+        let mut text = String::new();
+        for &k in d.children(node) {
+            match d.kind(k) {
+                NodeKind::Text => text.push_str(d.str(k)),
+                NodeKind::Macro => text.push('\u{1}'),
+                _ => return None,
+            }
+        }
+        let pieces = crate::components::values::list::split_pieces(&text);
+        (!pieces.iter().any(|x| x.trim() == "\u{1}")).then_some(pieces.len())
+    }
+
     /// The references written among the content of the element reference `p`
     /// names, as [`Self::ref_written_pieces`] counts them, or of the one it
     /// extends, for a message: `$a`, `$P.x`.
