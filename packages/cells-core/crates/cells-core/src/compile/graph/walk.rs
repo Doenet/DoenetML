@@ -1164,7 +1164,7 @@ impl<'c> Stamp<'c> {
             return self.entry_of_math(expr, cell, entry, label, t);
         }
         // A number, a text or a boolean an author indexes has no entries.
-        if entry.width == EntryIndex::INSIDE {
+        if entry.authored() {
             return (vec![None], label);
         }
         match cell {

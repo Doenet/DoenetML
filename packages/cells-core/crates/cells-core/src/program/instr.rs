@@ -362,7 +362,11 @@ pub enum SymKind {
     /// index reads it (`$x[1]`, NAMES-1.3): [`SymKind::Entry`], but a
     /// scalar has no entries, so every index into one is the missing value
     /// and a write through it is dropped (ADR 0041, amended).
-    EntryInside,
+    EntryInside {
+        /// Read by a coordinate's name (`$m.x`), which only a tuple or a
+        /// vector has, not a matrix (LISTS-1.3, #3241).
+        coordinate: bool,
+    },
     /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
     /// `<sequence type="math">` whose length follows a value): `from +
     /// (k - 1) step`, expanded and simplified as a sequence counted when
@@ -1837,7 +1841,7 @@ impl SymKind {
                 from: 1,
             },
             SymKind::ListItem => Entries::Takes { item: true },
-            SymKind::Entry | SymKind::EntryInside => Entries::Takes { item: false },
+            SymKind::Entry | SymKind::EntryInside { .. } => Entries::Takes { item: false },
             SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
             _ => Entries::None,
         }
@@ -1855,7 +1859,7 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry
-            | SymKind::EntryInside
+            | SymKind::EntryInside { .. }
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
@@ -2133,7 +2137,7 @@ impl SymKind {
                 | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
-                | SymKind::EntryInside
+                | SymKind::EntryInside { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
@@ -2366,7 +2370,7 @@ impl OpSpec {
                 | SymKind::Compare { .. }
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
-                | SymKind::EntryInside
+                | SymKind::EntryInside { .. }
                 | SymKind::ListItem
                 | SymKind::PointInSpace,
             ) => 2,
@@ -2732,7 +2736,8 @@ mod arity {
                 right: true,
             }),
             OpSpec::Sym(SymKind::Entry),
-            OpSpec::Sym(SymKind::EntryInside),
+            OpSpec::Sym(SymKind::EntryInside { coordinate: false }),
+            OpSpec::Sym(SymKind::EntryInside { coordinate: true }),
             OpSpec::Sym(SymKind::Count),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
@@ -3151,7 +3156,7 @@ mod arity {
                     SymKind::DirectionWord => 146,
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
-                    SymKind::EntryInside => 144,
+                    SymKind::EntryInside { .. } => 144,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,

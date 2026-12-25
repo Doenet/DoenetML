@@ -725,7 +725,7 @@ impl<'c> Builder<'c> {
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
                     SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. }
                 ))

@@ -1092,7 +1092,7 @@ impl<'c> Builder<'c> {
             return Ok(vec![s]);
         }
         // A number, a text or a boolean an author indexes has no entries.
-        if entry.width == EntryIndex::INSIDE {
+        if entry.authored() {
             return Ok(vec![self.missing_slot()]);
         }
         Ok(vec![match cell {

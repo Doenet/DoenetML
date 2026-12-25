@@ -1027,7 +1027,7 @@ impl RequestEngine<'_> {
             let mut inputs = ins.op.inputs(&self.program.operands);
             let entry = matches!(
                 self.sym_kind(ins.op),
-                Some(SymKind::Entry | SymKind::EntryInside | SymKind::ListItem)
+                Some(SymKind::Entry | SymKind::EntryInside { .. } | SymKind::ListItem)
             );
             if entry && let (Some(of), Some(k)) = (inputs.next(), inputs.next()) {
                 let k = self.cells.get(k.index()).copied().unwrap_or(f64::NAN);
@@ -1066,7 +1066,7 @@ impl RequestEngine<'_> {
                 self.sym_kind(op),
                 Some(
                     SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::ListItem
                         | SymKind::PointInSpace
                         | SymKind::EntriesList
@@ -2447,11 +2447,13 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::Entry | SymKind::EntryInside | SymKind::ListItem
+                        SymKind::Entry | SymKind::EntryInside { .. } | SymKind::ListItem
                     ) =>
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
-                    let inside = self.program.syms[s.index()].kind == SymKind::EntryInside;
+                    let inside = self.program.syms[s.index()].kind;
+                    let coordinate = inside == SymKind::EntryInside { coordinate: true };
+                    let inside = matches!(inside, SymKind::EntryInside { .. });
                     let inputs = self.program.operands_at(start, 2);
                     // The value as the writes before this one left it: a
                     // point's two coordinates, each an entry of one math,
@@ -2463,7 +2465,9 @@ impl RequestEngine<'_> {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
                             if as_list {
                                 self.sym.engine.with_list_item(h, k, d)
-                            } else if inside && self.sym.engine.is_scalar_value(h) {
+                            } else if inside && self.sym.engine.is_scalar_value(h)
+                                || coordinate && self.sym.engine.is_a_matrix(h)
+                            {
                                 None
                             } else {
                                 self.sym.engine.with_entry(h, k, d)

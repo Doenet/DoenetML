@@ -1093,9 +1093,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
-        SymKind::EntryInside => {
+        SymKind::EntryInside { coordinate } => {
             out[0] = handle(v(0))
-                .filter(|&h| engine.has_entries(h))
+                .filter(|&h| match coordinate {
+                    true => engine.has_coordinates(h),
+                    false => engine.has_entries(h),
+                })
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }

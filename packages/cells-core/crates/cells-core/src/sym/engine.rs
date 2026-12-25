@@ -185,7 +185,8 @@ fn has_unit(e: &Expr) -> bool {
 pub(crate) fn is_complex_constant(text: &str) -> bool {
     // A plain decimal, the common case, without the parser.
     let plain = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+' | b' ');
-    if text.bytes().all(plain) {
+    // Nor is long text read, which may be too deep to (`tests/math_depth.rs`).
+    if text.len() > 256 || text.bytes().all(plain) {
         return false;
     }
     let mut engine = Engine::new();
@@ -1869,6 +1870,21 @@ impl Engine {
     pub fn has_entries(&self, h: Handle) -> bool {
         let e = &self.exprs[h.index()];
         rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether the value `h` holds has coordinates (`.x`): a tuple's or a
+    /// vector's entries (LISTS-1.3).
+    pub fn has_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind::{AltVector, Tuple, Vector};
+        matches!(
+            self.exprs[h.index()],
+            Expr::Seq(Tuple | Vector | AltVector, _)
+        )
+    }
+
+    /// Whether `h` holds a matrix, read by its rows.
+    pub fn is_a_matrix(&self, h: Handle) -> bool {
+        rows_of(&self.exprs[h.index()]).is_some()
     }
 
     /// Whether `h` holds a scalar that is not the blank: a value an
