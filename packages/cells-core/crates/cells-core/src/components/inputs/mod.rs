@@ -654,7 +654,7 @@ pub(crate) mod slider {
         /// `bindValueTo` names another component, in which case it aliases that
         /// component's value.
         tags: ["slider"],
-        flags: [copyable, worked],
+        flags: [copyable, worked, reads_no_text],
         reads_as: Number,
         text: Number(value),
         needs: Label,

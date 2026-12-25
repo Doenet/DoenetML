@@ -61,9 +61,10 @@ spec! {
         expect { "s.mean" = 3, "s.variance" = 2.1, "s.numTrials" = 10, "s.probability" = 0.3, "in.value" = 1 }
     }
 
-    case "another distribution's parameter is refused (ADR 0079)" {
+    case "another distribution's parameter does nothing, with a warning (#3926)" {
         doenet r#"<selectRandomNumbers name="s" type="poisson" numTrials="3"/>"#;
-        diagnostics["cells-unsupported"]
+        diagnostics["doenet-w0217"]
+        expect { "s.mean" = 1 }
     }
 
     case "the distribution's moments: uniform" {

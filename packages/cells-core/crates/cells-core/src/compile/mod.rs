@@ -747,6 +747,7 @@ impl Compiler {
             list_answers,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             style_zero,
             ..
         } = ar;
@@ -776,6 +777,7 @@ impl Compiler {
             leaf_shapes,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),

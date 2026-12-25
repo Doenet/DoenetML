@@ -379,12 +379,37 @@ fn an_operator_with_nothing_on_one_side_dangles() {
         "(2*)",
         "1, *2",
         "2 <",
+        "^+",
+        "x^(2*)",
+        "x^^2",
+        "2*^",
     ] {
         assert!(dangling_operator(&tokens(text)), "{text} dangles");
     }
     for text in [
-        "8/2", "-x", "2*-3", "x=-1", "x^()", "2+()+5", "(,]", "() = ()", "5!", "x <= 3", "a != b",
-        "x^-2", "+3", "(-1, 2)", "",
+        "8/2",
+        "-x",
+        "2*-3",
+        "x=-1",
+        "x^()",
+        "2+()+5",
+        "(,]",
+        "() = ()",
+        "5!",
+        "x <= 3",
+        "a != b",
+        "x^-2",
+        "+3",
+        "(-1, 2)",
+        "",
+        "Na^+",
+        "Ca^(++)",
+        "Ca^(2+)",
+        "O^(--)",
+        "(Na^+, Cl^-)",
+        "Ca^(2+) + 2",
+        "^14C",
+        "a + ^14C",
     ] {
         assert!(!dangling_operator(&tokens(text)), "{text} does not dangle");
     }

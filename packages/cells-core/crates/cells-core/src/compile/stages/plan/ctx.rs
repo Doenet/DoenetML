@@ -3128,10 +3128,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.names_group_of_several(self.t, p)
     }
 
-    /// How many components the `<group>` of several reference `p` names
-    /// holds, and the tag of the first; None for anything else.
+    /// How many components the `<group>` of several reference `p` names,
+    /// or each iteration of the repeat it names is, holds, and the tag of the first; None for anything else.
     pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
         self.p.held_by_group(self.t, p)
+    }
+
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
+    /// Whether reference `p` names a repeat whose iterations each hold a
+    /// component and text beside it, of which a reader of values would
+    /// leave the text out.
+    pub(crate) fn repeats_with_text(&self, p: RefId) -> bool {
+        self.p.repeats_with_text(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -4841,6 +4854,11 @@ impl<'a> PlanCtx<'_, 'a> {
             || rd.names_iterations(ar, self.t, p, false)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
+    }
+
+    /// Whether reference `p` names nothing, as an item in error does.
+    pub(crate) fn is_nothing(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].names_nothing()
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.

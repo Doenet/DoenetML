@@ -141,6 +141,7 @@ spec! {
                   <number name="m">1</number><number name="mp">$m + 1</number>
                   <updateValue name="a" target="$n" newValue="$np"><label>a</label></updateValue>
                   <updateValue name="b" target="$m" newValue="$mp" triggerWith="$a" triggerWhen="false"/>"#;
+        diagnostics["cells-attribute-ignored"]
         act("a", "trigger")
         expect { "n.value" = 2, "m.value" = 1 }
     }
@@ -225,6 +226,7 @@ spec! {
                   <number name="n">0</number>
                   <updateValue name="uv" target="$n" newValue="$n+1" triggerWhenObjectsClicked="$t" />
                   <updateValue name="uw" target="$n" newValue="$n+10" triggerWhen="false" triggerWhenObjectsClicked="$u" />"#;
+        diagnostics["cells-attribute-ignored"]
         act("t", "textClicked")
         expect { "n.value" = 1 }
         act("u", "textClicked")
