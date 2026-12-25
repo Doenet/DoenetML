@@ -1168,13 +1168,12 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, n as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(inputs).enumerate() {
                                 let have = self.cells[input.index()];
-                                if crate::program::texts::kind_at(kinds, i)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                if kinds.at(i) == crate::program::texts::KIND_MATH {
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
@@ -1238,6 +1237,7 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, total as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         None => false,
                         Some(want) => {
@@ -1253,9 +1253,7 @@ impl RequestEngine<'_> {
                                     if !same {
                                         produced.write(input, h.to_value());
                                     }
-                                } else if crate::program::texts::kind_at(kinds, k)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                } else if kinds.at(k) == crate::program::texts::KIND_MATH {
                                     let w = items[0];
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
@@ -1290,9 +1288,8 @@ impl RequestEngine<'_> {
                     };
                     let inputs = self.program.operands_at(start, n as usize);
                     let d = desired[0].expect("the first output is asked: checked above");
-                    let is_math = |k| {
-                        crate::program::texts::kind_at(kinds, k) == crate::program::texts::KIND_MATH
-                    };
+                    let kinds = self.sym.engine.kinds(kinds, inputs.len());
+                    let is_math = |k| kinds.at(k) == crate::program::texts::KIND_MATH;
                     let engine = &mut *self.sym.engine;
                     let held: Vec<Handle> = inputs
                         .iter()
@@ -1390,13 +1387,12 @@ impl RequestEngine<'_> {
                             })
                         })
                     });
+                    let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
                             for (i, (&w, &input)) in want.iter().zip(&inputs[1..]).enumerate() {
                                 let have = self.cells[input.index()];
-                                if crate::program::texts::kind_at(kinds, i + 1)
-                                    == crate::program::texts::KIND_MATH
-                                {
+                                if kinds.at(i + 1) == crate::program::texts::KIND_MATH {
                                     let same = !have.is_nan()
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
