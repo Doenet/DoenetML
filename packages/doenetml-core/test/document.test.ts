@@ -1593,9 +1593,11 @@ describe("verbs and credit", () => {
             expect.objectContaining({ answerNumber: 2, creditAchieved: 0 }),
         ]);
         expect(doc.getDocumentCredit()).toEqual({ creditAchieved: 0.5 });
-        // Submitting all submits the other too.
+        // Submitting all submits the other, and leaves what is just
+        // submitted.
         const all = doc.submit();
-        expect(all.answers?.map((x) => x.name)).toEqual(["a", "b"]);
+        expect(all.answers?.map((x) => x.name)).toEqual(["b"]);
+        expect(doc.submit().answers).toBeUndefined();
         expect(doc.submit(mi).ok).toBe(false);
         doc.dispose();
     });

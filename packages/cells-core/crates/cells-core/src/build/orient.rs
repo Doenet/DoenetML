@@ -8,15 +8,29 @@
 //! somewhere. An input *leads to state* when the writable walk from it
 //! reaches a value slot no constant flag holds.
 //!
-//! A sum or a difference both of whose inputs lead to state becomes
-//! `AddBoth` or `SubBoth`, whose inverse drops: it doesn't run backward
-//! (ADR 0026, amended).
+//! A sum, a difference, a product or a quotient both of whose inputs lead
+//! to state becomes `AddBoth`, `SubBoth`, `MulBoth` or `DivBoth`, whose
+//! inverse drops: it doesn't run backward (ADR 0026, amended).
+//! An operator of the author's *changes* with its inputs, whether or not a
+//! request can be written through it: in `$a + $b + $c` or `$a^2 + $c`,
+//! `$c` isn't the one changeable value.
 //!
 //! A component's own table keeps its operators as written. Operators are
 //! oriented from their inputs up, by a depth-first walk from the author's
 //! operators.
 
 use super::*;
+
+/// What orientation knows of a cell.
+#[derive(Clone, Copy, Default)]
+struct Leads {
+    /// A request on it reaches state.
+    written: bool,
+    /// It is a changeable value to a formula that reads it: a request on it
+    /// reaches state, or would past the author's operators that have no
+    /// inverse (`$a^2`, `$a + $b`).
+    changes: bool,
+}
 
 /// Orientation: a binary operator lowered from the author's math turned round
 /// so its inverse writes the input that leads to state. Run by define, before
@@ -37,7 +51,7 @@ impl SlotCells {
         const OPEN: u8 = 1;
         const DONE: u8 = 2;
         let mut state = vec![NEW; n];
-        let mut leads = vec![false; n];
+        let mut leads = vec![Leads::default(); n];
         // (cell, whether what it needs was pushed)
         let mut stack: Vec<(SlotId, bool)> = Vec::new();
         for k in 0..x.author_ops.len() {
@@ -77,10 +91,11 @@ impl SlotCells {
         &self,
         x: &mut Expanded<'_>,
         at: SlotId,
-        leads: &[bool],
+        leads: &[Leads],
         author: &[bool],
-    ) -> bool {
-        let leads_from = |s: SlotId| leads[self.cell_of(s).index()];
+    ) -> Leads {
+        let leads_from = |s: SlotId| leads[self.cell_of(s).index()].written;
+        let changes = |s: SlotId| leads[self.cell_of(s).index()].changes;
         if let BuiltSource::Op(op, start, 2) = &x.sources[at.index()]
             && let PlannedOp::Spec(spec) = **op
             && let start = *start
@@ -94,20 +109,26 @@ impl SlotCells {
                 **op = PlannedOp::Spec(turned);
             }
         }
-        // A sum or a difference both of whose inputs lead to state doesn't
-        // run backward (INTERACTION-1.1, ADR 0026 amended): its inverse
+        // A sum, a difference, a product or a quotient both of whose inputs
+        // lead to state doesn't run backward (INTERACTION-2.2, ADR 0026
+        // amended): its inverse
         // drops, as the compile's orientation has it.
         if let BuiltSource::Op(op, start, 2) = &x.sources[at.index()]
             && let PlannedOp::Spec(spec) = **op
             && let start = *start
             && author[at.index()]
-            && leads_from(x.op_inputs[start.index()])
-            && leads_from(x.op_inputs[start.index() + 1])
+            && let (a, b) = (x.op_inputs[start.index()], x.op_inputs[start.index() + 1])
+            && changes(a)
+            && changes(b)
+            && (leads_from(a) || leads_from(b))
         {
             let both = match spec {
                 OpSpec::Add => Some((OpSpec::AddBoth, false)),
                 OpSpec::Sub => Some((OpSpec::SubBoth, false)),
                 OpSpec::RSub => Some((OpSpec::SubBoth, true)),
+                OpSpec::Mul => Some((OpSpec::MulBoth, false)),
+                OpSpec::Div => Some((OpSpec::DivBoth, false)),
+                OpSpec::RDiv => Some((OpSpec::DivBoth, true)),
                 _ => None,
             };
             if let Some((both, swap)) = both {
@@ -120,9 +141,18 @@ impl SlotCells {
             }
         }
         let def = self.def_of(x, at, &x.sources[at.index()]);
-        match def.source {
+        let written = match def.source {
             BuiltSource::Given(_) => !def.held_always(),
             _ => def.request_targets().any(leads_from),
-        }
+        };
+        let changes = written
+            || match def.source {
+                BuiltSource::Given(_) => false,
+                BuiltSource::Op(..) if author[at.index()] => {
+                    !def.held_always() && def.source.reads(&x.op_inputs).any(changes)
+                }
+                _ => def.request_targets().any(changes),
+            };
+        Leads { written, changes }
     }
 }
