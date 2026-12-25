@@ -75,20 +75,6 @@ expect:
         - { level: warning, marks: '<sideBySide name="s7"><p>g</p><men>z</men></sideBySide>', code: doenet-w0107 }
         - { level: warning, marks: '<sideBySide name="s8"><p>h</p><md><mrow>u</mrow></md></sideBySide>', code: doenet-w0107 }
         - { level: warning, marks: '<sideBySide name="s9"><p>i</p><mdn><mrow>w</mrow></mdn></sideBySide>', code: doenet-w0107 }
-expectedFailures:
-    cells:
-        ref: "#4359"
-        reason: "no warning for a child a side by side doesn't take"
-        fails:
-            - 'no warning at "<sideBySide name=\"s1\">'
-            - 'no warning at "<sideBySide name=\"s2\">'
-            - 'no warning at "<sideBySide name=\"s3\">'
-            - 'no warning at "<sideBySide name=\"s4\">'
-            - 'no warning at "<sideBySide name=\"s5\">'
-            - 'no warning at "<sideBySide name=\"s6\">'
-            - 'no warning at "<sideBySide name=\"s7\">'
-            - 'no warning at "<sideBySide name=\"s8\">'
-            - 'no warning at "<sideBySide name=\"s9\">'
 ```
 
 ```yaml case
@@ -118,12 +104,6 @@ steps:
     - do: submit
       name: a
       expect: { showsOf: [{ name: p, shows: "0" }], diagnostics: [{ level: warning, marks: '<sideBySide name="sc"><choiceInput name="ci"><choice>3</choice><choice>4</choice></choiceInput></sideBySide>', code: doenet-w0107 }] }
-expectedFailures:
-    cells:
-        ref: "#4359"
-        reason: "no warning for a child a side by side doesn't take"
-        fails:
-            - 'no warning at "<sideBySide name=\"sc\">'
 ```
 
 ```yaml case
@@ -162,12 +142,9 @@ expectedFailures:
             - "after the load: renders u3: widths"
     cells:
         ref: "#4359"
-        reason: "no warning for a child a side by side doesn't take, and loose text gets no panel"
+        reason: "loose text gets no panel"
         fails:
             - "after the load: renders u2: widths"
-            - 'no warning at "<sideBySide name=\"u1\">'
-            - 'no warning at "<sideBySide name=\"u2\">'
-            - 'no warning at "<sideBySide name=\"u3\">'
 ```
 
 ### sideBySide.widths: the panels share the width equally, unless widths, margins and vAligns say otherwise

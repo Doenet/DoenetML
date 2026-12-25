@@ -2172,3 +2172,79 @@ fn what_is_read_otherwise_than_it_looks_is_said() {
         assert_eq!(found, said, "{src}");
     }
 }
+
+/// What the DoenetML alone shows does nothing where it is written is a
+/// warning: an attribute at it (DIAGNOSTICS-2.8), a child at the tag that
+/// holds it (DIAGNOSTICS-2.1); and what is read gives none.
+#[test]
+fn what_does_nothing_as_written_is_a_warning() {
+    const IGNORED: &str = "cells-attribute-ignored";
+    const ACTS: &str = r#"<number name="n">1</number><booleanInput name="b"/>"#;
+    const ACT: &str = r#"<updateValue name="a" target="$n" newValue="2"/>"#;
+    let acts = |rest: &str| format!("{ACTS}{ACT}{rest}");
+    for (src, said) in [
+        // A triggerWhen alone triggers (#4114).
+        (
+            acts(
+                r#"<updateValue target="$n" newValue="3" triggerWhen="$b" triggerWith="$a"/>"#,
+            ),
+            vec![(IGNORED, Some("triggerWith"))],
+        ),
+        (
+            acts(r#"<updateValue target="$n" newValue="3" triggerWith="$a"/>"#),
+            vec![],
+        ),
+        // An inner graph's bounds (#4131).
+        (
+            r#"<graph><group><graph xMin="1"/></group></graph><graph xMin="1"/>"#.into(),
+            vec![(IGNORED, Some("xMin"))],
+        ),
+        // startOpen where nothing opens (#4115).
+        (
+            r#"<section startOpen="false"/><section startOpen collapsible/><aside startOpen/>"#
+                .into(),
+            vec![("doenet-w0217", Some("startOpen"))],
+        ),
+        // One of two attributes (#4231).
+        (
+            r#"<round numDecimals="1" numDigits="2">3</round><round numDecimals="1">3</round>"#
+                .into(),
+            vec![(IGNORED, Some("numDecimals"))],
+        ),
+        // Credits beside an award (#3771).
+        (
+            r#"<answer><choice credit="1">a</choice><choice>b</choice></answer>"#.into(),
+            vec![],
+        ),
+        (
+            r#"<answer><choiceInput name="c"><choice credit="1">a</choice></choiceInput><award><when>$c = a</when></award></answer>"#
+                .into(),
+            vec![(IGNORED, Some("credit"))],
+        ),
+        // Children where they aren't taken (#4124, #4087, #4359, #4413).
+        (
+            r#"<ol><li>a</li><p>b</p></ol><ul><li>a</li></ul>"#.into(),
+            vec![("doenet-w0107", None)],
+        ),
+        (
+            r#"<p><section><p>x</p></section></p>"#.into(),
+            vec![("doenet-w0107", None)],
+        ),
+        (
+            r#"<sideBySide><p>a</p><math>x</math></sideBySide><sideBySide><p>a</p><stack><math>x</math></stack></sideBySide>"#
+                .into(),
+            vec![("cells-side-by-side-not-a-block", None)],
+        ),
+        (
+            r#"<m>x = <answer>5</answer></m>"#.into(),
+            vec![("cells-answer-in-math", None)],
+        ),
+    ] {
+        let doc = load(&src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        assert_eq!(found, said, "{src}");
+    }
+}

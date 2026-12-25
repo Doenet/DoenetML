@@ -2346,14 +2346,6 @@ expectedFailures:
             - 'after the load: no warning at "xMax=\"5\""'
             - 'after the load: no warning at "yMin=\"-3\""'
             - 'after the load: no warning at "yMax=\"4\""'
-    cells:
-        ref: "#4131"
-        reason: "no warning at the ignored bounds"
-        fails:
-            - 'after the load: no warning at "xMin=\"-2\""'
-            - 'after the load: no warning at "xMax=\"5\""'
-            - 'after the load: no warning at "yMin=\"-3\""'
-            - 'after the load: no warning at "yMax=\"4\""'
 ```
 
 ### graph.anchor: what a graph places at an `anchor` is drawn there, and a drag moves the anchor

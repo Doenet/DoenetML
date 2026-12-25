@@ -6915,11 +6915,6 @@ expectedFailures:
         reason: "no warning at the choice's credit"
         fails:
             - 'no warning at "credit=\"1\"'
-    cells:
-        ref: "#3771"
-        reason: "no warning at the choice's credit"
-        fails:
-            - 'no warning at "credit=\"1\"'
 ```
 
 ```yaml case

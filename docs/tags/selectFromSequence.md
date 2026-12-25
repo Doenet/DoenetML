@@ -576,16 +576,6 @@ expectedFailures:
             - 'after the load (variant 2): no warning at "coprime"'
             - 'after the load (variant 2): unexpected warning doenet-w0051 at "<selectFromSequence name=\"l\"'
             - 'after the load (variant 2): unexpected warning doenet-w0052 at "<selectFromSequence name=\"e\"'
-    cells:
-        ref: "#3890"
-        reason: "each warning marks the whole tag, not coprime"
-        fails:
-            - 'after the load (variant 1): no warning at "coprime"'
-            - 'after the load (variant 1): unexpected warning doenet-w0051 at "<selectFromSequence name=\"l\"'
-            - 'after the load (variant 1): unexpected warning doenet-w0052 at "<selectFromSequence name=\"e\"'
-            - 'after the load (variant 2): no warning at "coprime"'
-            - 'after the load (variant 2): unexpected warning doenet-w0051 at "<selectFromSequence name=\"l\"'
-            - 'after the load (variant 2): unexpected warning doenet-w0052 at "<selectFromSequence name=\"e\"'
 ```
 
 ## Sorting the picks
@@ -652,11 +642,6 @@ expect:
         - { level: warning, marks: sort }
 expectedFailures:
     js:
-        ref: "#3922"
-        reason: "no warning at sort"
-        fails:
-            - 'after the load: no warning at "sort"'
-    cells:
         ref: "#3922"
         reason: "no warning at sort"
         fails:
