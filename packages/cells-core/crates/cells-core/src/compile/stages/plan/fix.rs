@@ -1158,19 +1158,27 @@ pub(in crate::compile) fn entry_spares(
 }
 
 /// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
-/// `component_type`: `fixed` spares a button's all but its anchor, and
-/// any other type's itself, as the current core's
+/// `component_type`: `fixed` spares a button's all but where it is and
+/// the settings that say what a reader may do with it, and any other type's itself, as the current core's
 /// `ignoreFixed` does, so what fixed it can release it; `fixLocation`
 /// spares the type's 0/1 props, its settings beside its location
 /// (`draggable`, `hide`, the flags themselves).
 fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
     // A button has no value for `fixed` to hold: it still acts, writing
-    // through its target (INHERITANCE-1.4). In a graph, `fixed` holds
-    // where it is drawn.
+    // through its target (INHERITANCE-1.4). `fixed` holds where it is
+    // drawn in a graph, and, as an input's, whether it is disabled,
+    // drags or moves (INHERITANCE-1.1, #4252).
     if k == 0 && component_type.is_button() {
         let anchor = component_type.anchor_props().unwrap_or([usize::MAX; 2]);
+        let held = [
+            "positionFromAnchor",
+            "draggable",
+            HOLD_PROPS[1],
+            HOLD_PROPS[DISABLED],
+        ]
+        .map(|name| component_type.prop_index(name));
         return (0..component_type.prop_defs().len())
-            .filter(|pi| !anchor.contains(pi))
+            .filter(|pi| !anchor.contains(pi) && !held.contains(&Some(*pi)))
             .map(|pi| pi as u16)
             .collect();
     }

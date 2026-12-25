@@ -2808,13 +2808,6 @@ name: a label written inside a matrix input's extend is the extend's own
 principle: REFERENCES-1.7
 doenetML: <matrixInput name="mi"><label>A</label></matrixInput><matrixInput name="m2" extend="$mi"><label>L</label></matrixInput><p name="p">$mi.label $m2.label</p>
 expect: { showsOf: [{ name: p, shows: "A L" }] }
-expectedFailures:
-    cells:
-        ref: "#4517"
-        reason: "an extend of a matrix input is refused, and it has no label property"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: unexpected error cells-banned at "<matrixInput name=\"m2\"'
 ```
 
 ```yaml case

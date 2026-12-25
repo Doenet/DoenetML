@@ -752,6 +752,36 @@ impl Document {
         out
     }
 
+    /// Whether `c` is a list of components made from a name the cases of a
+    /// conditional declare, none of them shown: one blank (LISTS-1.8,
+    /// #3840).
+    pub(crate) fn lists_no_case(&self, c: CompIdx) -> bool {
+        use crate::components::Role;
+        let mut items = self.component_children(c);
+        let (true, Some(choice), None) = (
+            self.component_type(c).plays(Role::ItemList),
+            items.next(),
+            items.next(),
+        ) else {
+            return false;
+        };
+        let mut cases = self.component_children(choice).peekable();
+        cases.peek().is_some()
+            && cases.all(|case| {
+                let ty = self.component_type(case);
+                let mut held = self.component_children(case);
+                ty.plays(Role::Case)
+                    && held
+                        .next()
+                        .is_some_and(|k| self.component_type(k).plays(Role::ItemList))
+                    && held.next().is_none()
+                    && ty
+                        .gate_prop()
+                        .and_then(|active| self.comp_cells(case).get(active))
+                        .is_some_and(|cell| self.cells[cell.index()] != 1.0)
+            })
+    }
+
     fn push_text(&self, c: CompIdx, out: &mut String) {
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
@@ -1224,6 +1254,10 @@ impl Document {
     /// trailing whitespace. The whitespace before the first item and after
     /// the last stays.
     fn push_group_list_text(&self, c: CompIdx, out: &mut String) {
+        if self.lists_no_case(c) {
+            out.push_str(BLANK);
+            return;
+        }
         let mut parts: Vec<(String, bool)> = Vec::new();
         let mut block = false;
         for ch in self.children(c) {

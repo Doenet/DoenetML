@@ -493,6 +493,8 @@ impl Outlining<'_> {
         el.node != NodeId::NONE
             && !el.cloned
             && el.component_type.def().flags.derived_items
+            // A bare reference to an input is its value (REFERENCES-1.3).
+            && !el.component_type.bare_reference_is_value()
             && matches!(el.body, Body::Repeat { .. })
             && !self.tables[t.index()].is_box(e)
     }

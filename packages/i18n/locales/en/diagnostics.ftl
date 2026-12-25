@@ -4235,7 +4235,8 @@ cascade-message-not-shown =
 # yet. $reason says what it is reported at: `attribute`, $attribute of a
 # `<{ $componentType }>`; `reference`, $reference as written; `copy`, a tag
 # made from $reference; `tag`, the whole tag; `blank`, a part that is left
-# blank; and `change`, something a reader did.
+# blank; and `change`, something a reader did. The rest say what is wrong and
+# what to write; tags, attributes and references in them stay as written.
 not-supported-yet =
     { $reason ->
         [attribute] `{ $attribute }` of `<{ $componentType }>` can't be written this way yet.
@@ -4244,6 +4245,15 @@ not-supported-yet =
         [tag] This `<{ $componentType }>` can't be written this way yet.
         [blank] Part of this `<{ $componentType }>` can't be worked out as it is written yet, so that part is blank.
         [change] This change is not possible yet, so nothing was changed.
+        [noOptions] This `<{ $componentType }>` has no options, so it has nothing to pick.
+        [nothingToCheck] This `<answer>` has nothing to check. Give it the correct response, or an `<award>`.
+        [allFour] `from`, `to`, `step` and `length` can't all be given for one sequence. Leave one of them out.
+        [property] This attribute must name a component, not one of its properties.
+        [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
+        [textInMath] A text can't be used inside math.
+        [wholePick] A reference can name a whole option of a `<select>` only when every option holds just one component, all of the same type. Name the content in each option, and use that name.
+        [changingIndex] When an index can change, the reference must name a property, such as `$r[$i].value`.
+        [bothControls] This reference names two controls, one on each side of a point of the curve. Add a second index: 1 for the side before the point, 2 for the side after.
        *[other] Something written here can't be used this way yet.
     }
 
@@ -4256,6 +4266,9 @@ not-allowed-here =
         [tag] This `<{ $componentType }>` can't be written this way.
         [blank] Part of this `<{ $componentType }>` can't be worked out as it is written, so that part is blank.
         [change] This change is not possible, so nothing was changed.
+        [needsIndex] This `<select>` can pick more than one option, so a reference to it needs an index, such as `$s[1]`.
+        [iterations] This can't be copied as a whole. Refer to one item of it, such as `$r[2]`.
+        [names] This can't be copied as a whole. Refer to the names inside it.
        *[other] Something written here can't be used this way.
     }
 
