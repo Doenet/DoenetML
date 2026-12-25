@@ -110,10 +110,15 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((cur_t, e)) = self.static_target(ar, t, p) else {
-            return false;
+        let ty = match self.static_target(ar, t, p) {
+            Some((cur_t, e)) => self.outlined(cur_t).elems[e.index()].component_type,
+            // A name every case of a conditional gives a list (`$cc.x`, ADR
+            // 0143), of the type they share, an iteration's or a pick's.
+            None => match self.ref_target_type(ar, t, p) {
+                Ok(Some(ty)) => ty,
+                _ => return false,
+            },
         };
-        let ty = self.outlined(cur_t).elems[e.index()].component_type;
         matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(_))
             || crate::components::values::over_value::is_over_value(ty)
             || crate::components::values::list::is_list(ty)

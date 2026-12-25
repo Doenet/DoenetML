@@ -640,7 +640,11 @@ impl SourceReader<'_> {
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(around.toks, k)
             {
-                let display = self.dast.macro_display(m);
+                // By its index too (`$r[2]`), where a list is one item.
+                let display = match self.dast.is_macro(m) && self.dast.macro_has_index(m) {
+                    true => self.dast.macro_written(m).to_string(),
+                    false => self.dast.macro_display(m).to_string(),
+                };
                 ar.mix_ref(p, &list_in_math(&display))
             } else {
                 p
