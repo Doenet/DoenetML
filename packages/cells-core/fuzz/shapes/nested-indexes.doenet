@@ -1,0 +1,7 @@
+<mathInput name="n" prefill="1"/><list name="l" type="number">2 3 1</list>
+<repeat name="r" for="1 2 3" valueName="v"><number name="k">$v</number><list name="m">$v 2 3</list></repeat>
+<repeat name="o" for="1 2" valueName="u" indexName="i"><repeat name="r" for="3 1 2" valueName="v"><number name="k">$v+$i</number></repeat></repeat>
+<p>$l[$l[$n]] $l[$l[$l[1]]] $r[2][$r[1][1]] $r[$l[$n]].k $r[$r[$n].k].m[$l[$n]]</p>
+<p>$o[$n].r[$l[$n]].k $o[$l[3]].r[$o[1].r[2].k].k</p>
+<math name="z">$l[$n+$l[3]]^2+$r[$l[$l[3]]].k</math>
+<point>($l[$l[$n]],$r[$l[$n]].k)</point>

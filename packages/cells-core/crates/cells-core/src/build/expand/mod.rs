@@ -3145,12 +3145,17 @@ impl<'c> Builder<'c> {
                 // it is (a numeric math holds none).
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
-                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                        && let [Arg::Ref(read, _), Arg::Ref(..)] = **args =>
                 {
                     let expr = self.arg_slot(args[0], comp, inst.scope, component_type, pi)?;
                     let number = self.arg_slot(args[1], comp, inst.scope, component_type, pi)?;
                     if self.value_type(expr) == ValueType::Math {
                         BuiltSource::Alias(self.op_slot(**spec, &[expr], inst.scope))
+                    } else if self.value_type(expr) == ValueType::Text {
+                        // The math the text writes, parsed in the tick.
+                        let parse = self.compiled.plans.parse_of_text(read);
+                        let math = self.op_slot(parse, &[expr], inst.scope);
+                        BuiltSource::Alias(self.op_slot(**spec, &[math], inst.scope))
                     } else {
                         BuiltSource::Alias(number)
                     }

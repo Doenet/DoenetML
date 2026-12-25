@@ -37,6 +37,21 @@ pub const MAX_TUPLE: usize = 8;
 /// a capped list of ADR 0041 whose cap is three coordinates.
 pub(crate) const MAX_POINT_DIMS: usize = 3;
 
+/// The most inputs a function takes: its domains, four ports for each,
+/// are packed by an operator whose input count is a byte.
+pub(crate) const MAX_FUNCTION_INPUTS: usize = u8::MAX as usize / 4;
+
+/// The most outputs a function is written with (`numOutputs`).
+pub(crate) const MAX_FUNCTION_OUTPUTS: usize = 1000;
+
+/// The most entries a `<matrix>` holds, as its `numRows` and `numColumns`
+/// make it.
+pub(crate) const MAX_MATRIX_ENTRIES: usize = 100_000;
+
+/// The most boxes a `<matrixInput>` reads its value from: an operator's
+/// inputs, less the two its size is.
+pub(crate) const MAX_MATRIX_BOXES: usize = u8::MAX as usize - 2;
+
 /// Most values a `<periodicSet>`'s `asList` lists (`minIndexAsList` to
 /// `maxIndexAsList` over every offset): no period starts past it.
 pub(crate) const MAX_PERIODIC_LIST: usize = 1000;

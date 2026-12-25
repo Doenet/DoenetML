@@ -778,6 +778,32 @@ pub(crate) fn joined_entries(wiring: &ElemWiring, n: usize, booleans: bool) -> S
     join((0..n).map(|k| wiring.entry(k)).collect(), booleans)
 }
 
+/// The count attribute `name` gives as `v`, rounded as an integer
+/// attribute is (a half up), when it is in `takes`; else None, an error at the attribute saying what it takes (`wanted`),
+/// and the element is made as if it were not written (DIAGNOSTICS-2.8).
+pub(crate) fn whole_count(
+    ctx: &mut PlanCtx<'_, '_>,
+    name: &'static str,
+    v: f64,
+    takes: std::ops::RangeInclusive<usize>,
+    wanted: &'static str,
+) -> Option<usize> {
+    let n = crate::program::js_round(v);
+    if n >= *takes.start() as f64 && n <= *takes.end() as f64 {
+        return Some(n as usize);
+    }
+    let text = ctx
+        .written_attr_nodes(name)
+        .and_then(|nodes| ctx.literal_text(&nodes))
+        .map_or_else(|| v.to_string(), |t| t.trim().to_string());
+    ctx.error_not_boxing(&crate::Error::BadParameter {
+        attr: name.into(),
+        text,
+        wanted,
+    });
+    None
+}
+
 /// `<number>`: a numeric value.
 pub mod number {
     use super::*;
