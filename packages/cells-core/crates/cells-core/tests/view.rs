@@ -6829,3 +6829,33 @@ fn a_box_leaves_a_blank_empty() {
     assert_eq!(a["rawRendererValue"], r"\frac{}{x}");
     assert_eq!(a["latex"], r"\frac{}{x}");
 }
+
+/// A math input bound to a number shows it rounded as the input's own
+/// display settings ask, ten digits where it writes none, as it shows a
+/// math (mathInput.display).
+#[test]
+fn a_math_input_bound_to_a_number_rounds_what_it_shows() {
+    let doc = load(
+        r#"<number name="k">sqrt(2)</number><number name="i">1/0</number>
+        <mathInput name="a" bindValueTo="$k"/><mathInput name="b">$k</mathInput>
+        <mathInput name="c" bindValueTo="$k" displayDigits="3"/>
+        <mathInput name="d" bindValueTo="$i"/>
+        <p name="p">$a.text $a.latex $c.text $c.latex</p>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, latex) in [
+        ("a", "1.414213562"),
+        ("b", "1.414213562"),
+        ("c", "1.41"),
+        ("d", r"\infty"),
+    ] {
+        let p = props(&root.elements[&element_id(&root, &v, &doc, name)]);
+        assert_eq!(p["rawRendererValue"], latex, "{name}");
+        assert_eq!(p["latex"], latex, "{name}");
+    }
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "1.414213562 1.414213562 1.41 1.41"
+    );
+}
