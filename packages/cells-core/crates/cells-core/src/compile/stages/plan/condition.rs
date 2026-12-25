@@ -1223,11 +1223,11 @@ impl<'a> Planning<'a> {
         (fixed, by_value)
     }
 
-    /// Whether content `nodes`, an award's or an answer's, is one value
+    /// Whether content `nodes` of element `at`, an award or an answer, is one value
     /// written `unordered` (a `<list unordered>`, or a reference alone to
     /// one, [`Self::written_unordered`]): compared with the response in any
     /// order, as such a value alone on a side of a `<when>` is.
-    pub(super) fn content_unordered(&self, t: TemplateId, scope: ElemId, nodes: &[NodeId]) -> bool {
+    pub(super) fn content_unordered(&self, t: TemplateId, at: ElemId, nodes: &[NodeId]) -> bool {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in nodes {
@@ -1246,7 +1246,7 @@ impl<'a> Planning<'a> {
                 .value_elem(t, n)
                 .is_some_and(|e| self.written_unordered(t, e)),
             NodeKind::Macro if d.macro_path(n).len() == 1 && !d.macro_has_index(n) => {
-                let row = self.rd.referent_row(t, scope);
+                let row = self.rd.referent_row(t, at);
                 match self.rd.lookup(t, row.name_scope, d.macro_path(n)[0]) {
                     Ok(Some((hops, e))) => self.written_unordered(self.rd.template_up(t, hops), e),
                     _ => false,
