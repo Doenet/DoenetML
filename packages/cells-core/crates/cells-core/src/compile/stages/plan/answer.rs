@@ -2852,6 +2852,7 @@ impl<'a> Planning<'a> {
                     anchorY: Source::constant(0.0),
                 }
                 .into_vec();
+                self.hold_made_input(t, bi)?;
                 bi
             }
             _ => {
@@ -4543,18 +4544,7 @@ impl<'a> Planning<'a> {
             crate::components::inputs::math_input::wiring_of(min_width, value.into(), expr.into())
                 .finish()
                 .0;
-        // Nothing holds it (the answer's children are held as it is, in
-        // the view): its `fixed` and `fixLocation` are false, which a
-        // copy of it in an extended repeat reads (#3015), not missing.
-        let ty = self.rd.own_row(t, mi).component_type;
-        for k in 0..crate::components::DISABLED {
-            if let Some(pi) = ty.hold_prop(k)
-                && let Some(port) = self.tables[t.index()].plans[mi.index()].props.get_mut(pi)
-                && matches!(port, Source::Leaf(Leaf::Const(v)) if v.to_bits() == NO_VALUE.to_bits())
-            {
-                *port = Source::constant(0.0);
-            }
-        }
+        self.hold_made_input(t, mi)?;
         Ok(mi)
     }
 
@@ -4580,9 +4570,7 @@ impl<'a> Planning<'a> {
             None,
         ))?;
         self.store_wiring(t, ci, wiring);
-        let hold = self.plan_hold(t, ci)?;
-        self.tables[t.index()].plans[ci.index()].hold = hold;
-        Ok(())
+        self.hold_made_input(t, ci)
     }
 
     /// The text the content of `el` (a text answer or one of its awards)
@@ -4698,7 +4686,17 @@ impl<'a> Planning<'a> {
         };
         self.tables[t.index()].plans[ti.index()].props =
             wiring_of(value.into(), empty, sizes).finish().0;
+        self.hold_made_input(t, ti)?;
         Ok(ti)
+    }
+
+    /// Holds input `made`, which an answer made for itself, as one written
+    /// in it is held: disabled with the answer, or by what holds that, and
+    /// once no attempts are left (INHERITANCE-1.4, INHERITANCE-1.10).
+    fn hold_made_input(&mut self, t: TemplateId, made: ElemId) -> Result<()> {
+        let hold = self.plan_hold(t, made)?;
+        self.tables[t.index()].plans[made.index()].hold = hold;
+        Ok(())
     }
 
     /// The math text `nodes` of an answer (its content or an award's),
