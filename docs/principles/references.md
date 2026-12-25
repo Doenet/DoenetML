@@ -990,19 +990,12 @@ expectedFailures:
             - 'after the load: p4 shows'
     cells:
         ref: "#4575"
-        reason: "the input is shown with no error, or the list is a type mix (e0076 at the list)"
+        reason: "a repeat of inputs is one blank among the items, not one each; an input in a case makes the list a type mix (e0076 at the list)"
         fails:
-            - 'after the load: p1 shows'
             - 'after the load: p2 shows'
             - 'after the load: p3 shows'
-            - 'after the load: p4 shows'
-            - 'after the load: no error at "<mathInput/>"'
-            - 'after the load: no error at "<mathInput/>"'
             - 'after the load: no error at "<textInput/>"'
-            - 'after the load: no error at "<slider/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><list><slider/></list> <text>a</text></list>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><group><mathInput/></group> 3</list>"'
 ```
 
 ### REFERENCES-1.4: a reference is linked in both directions

@@ -5292,24 +5292,11 @@ expectedFailures:
             - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
             - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
     cells:
-        ref: "#4575, #4583"
-        reason: "an input written in a list is shown with no error, or makes the list a type mix (e0076 at the list); the error in a `<list type=\"text\">` names it `<textList>`"
+        ref: "#4583"
+        reason: "the error in a `<numberList>` names it `<list>`"
         fails:
-            - 'after the load: p1 shows'
-            - 'after the load: p7 shows'
-            - 'after the load: no error at "<slider/>" quoting ["<slider>","<list>"]'
-            - 'after the load: no error at "<choiceInput><choice>red</choice></choiceInput>" quoting ["<choiceInput>","<list>"]'
-            - 'after the load: no error at "<mathInput prefill=\"x\"/>" quoting ["<mathInput>","<list>"]'
-            - 'after the load: no error at "<textInput/>" quoting ["<textInput>","<list>"]'
-            - 'after the load: no error at "<booleanInput/>" quoting ["<booleanInput>","<list>"]'
-            - 'after the load: no error at "<matrixInput/>" quoting ["<matrixInput>","<list>"]'
-            - 'after the load: no error at "<slider name=\"s2\" extend=\"$s\"/>" quoting ["<slider>","<list>"]'
-            - 'after the load: unexpected error doenet-e0076 at "<list><slider/> <text>q</text></list>"'
-            - 'after the load: unexpected error doenet-e0100 at "<textInput/>"'
-            - 'after the load: unexpected error doenet-e0076 at "<list><booleanInput/> <matrixInput/></list>"'
-            - 'after the load: unexpected error doenet-e0100 at "<choiceInput><choice>red</choice></choiceInput>"'
-            - 'after the load: unexpected error doenet-e0100 at "<mathInput prefill=\"x\"/>"'
-            - 'after the load: unexpected error doenet-e0100 at "<slider name=\"s2\" extend=\"$s\"/>"'
+            - 'after the load: no error at "<slider/>" quoting ["<slider>","<numberList>"]'
+            - 'after the load: unexpected error doenet-e0100 at "<slider/>"'
 ```
 
 ```yaml case
