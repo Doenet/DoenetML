@@ -515,3 +515,29 @@ fn a_grid_is_split_at_its_commas() {
         assert!(spacings(name)[0].is_nan(), "{name}");
     }
 }
+
+/// Where a value is from its anchor, not written, is held as its anchor is
+/// (INHERITANCE-1.1, 1.2, #4237): `fixLocation` or `fixed` refuses a bound
+/// input's change of it.
+#[test]
+fn a_held_values_position_takes_no_change() {
+    for hold in ["fixLocation", "fixed"] {
+        let mut doc = load(&format!(
+            r#"<graph decorative><m name="m">x</m></graph><booleanInput name="b" bindValueTo="$m.{hold}"><label>a</label></booleanInput>
+            <textInput name="pm" bindValueTo="$m.positionFromAnchor"><label>a</label></textInput><p name="p">$m.positionFromAnchor</p>"#
+        ))
+        .unwrap();
+        let put = |doc: &mut cells_core::Document, at: &str| {
+            let id = doc.intern(at);
+            set(doc, "pm", "value", id);
+            text(doc, "p")
+        };
+        assert_eq!(put(&mut doc, "top"), "top", "{hold}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(put(&mut doc, "left"), "top", "{hold}");
+        set(&mut doc, "b", "value", 0.0);
+        if hold == "fixLocation" {
+            assert_eq!(put(&mut doc, "left"), "left");
+        }
+    }
+}

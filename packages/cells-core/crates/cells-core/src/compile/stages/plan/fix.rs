@@ -228,6 +228,15 @@ impl<'a> Planning<'a> {
         true
     }
 
+    /// The port of element `e`'s `positionFromAnchor` kept as an echo, if
+    /// one is planned.
+    fn echoed_position(&self, t: TemplateId, e: ElemId) -> Option<Port> {
+        let row = self.rd.own_row(t, e);
+        let (op, _) = crate::components::derived::echoes_of(row.component_type)
+            .find(|(_, d)| d.name == "positionFromAnchor")?;
+        self.planned.echoes.get(&(row.node, op)).copied()
+    }
+
     /// [`Self::plan_hold`]; `again` keeps each flag already planned.
     fn plan_holds(&mut self, t: TemplateId, e: ElemId, again: bool) -> Result<Hold> {
         let component_type = self.rd.own_row(t, e).component_type;
@@ -273,10 +282,15 @@ impl<'a> Planning<'a> {
                 };
                 self.tables[t.index()].plans[e.index()].props[pi] = flag;
                 if let Some(flag) = held {
-                    by.push(HoldBy {
-                        flag,
-                        spares: spares(component_type, k),
-                    });
+                    let mut spares = spares(component_type, k);
+                    // Where it is from its anchor, not written: an echo
+                    // past the table (INHERITANCE-1.2).
+                    if spares.contains(&crate::compile::ir::SPARES_PAST_TABLE)
+                        && let Some(port) = self.echoed_position(t, e)
+                    {
+                        spares.push(crate::compile::ir::HOLDS_PAST_TABLE | port.index() as u16);
+                    }
+                    by.push(HoldBy { flag, spares });
                 }
                 continue;
             }

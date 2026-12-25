@@ -222,6 +222,12 @@ impl Document {
                     .map_or(crate::style::table::Kind::Text, |key| key.kind());
                 Some((at, self.style_cell_text(kind, cell)?))
             })
+            // Those a repeat or a case puts there now (#4195).
+            .chain(
+                (self.components.placed_styles.iter())
+                    .filter(|(_, gates)| gates.iter().all(|g| self.cells[g.index()] == 1.0))
+                    .map(|&(node, _)| ((node, crate::style::PLACED), String::new())),
+            )
             .collect()
     }
 
@@ -229,7 +235,11 @@ impl Document {
     /// `<stylePalette>` writes as a reference, the scopes' tables made
     /// again, and what reads their words (#4203), folded into `out`.
     pub(super) fn follow_styles(&mut self, out: &mut crate::tick::TickOutcome) {
-        if self.components.scope_style_cells.is_empty() {
+        // What a repeat or a case put there may be gone.
+        if self.components.scope_style_cells.is_empty()
+            && self.components.placed_styles.is_empty()
+            && self.restyled.live.is_empty()
+        {
             return;
         }
         let live = self.live_settings();
@@ -351,6 +361,7 @@ impl Document {
         // What the scope's table is made of: a change of one draws `c`
         // again (#4203).
         reads.extend(self.components.scope_style_cells.values());
+        reads.extend((self.components.placed_styles.iter()).flat_map(|(_, gates)| gates));
         let mut style: Style = self.style_scope(c).style(n);
         let mut over = Style::default();
         for (i, key) in OVERRIDES.into_iter().enumerate() {
