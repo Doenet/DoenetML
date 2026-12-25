@@ -134,6 +134,8 @@ pub fn invert_requests(
         asked_cells: HashSet::default(),
         asking: false,
         extends: false,
+        builds_on: false,
+        holding: false,
         beside: false,
         entries_written: std::collections::BTreeSet::new(),
     };
@@ -263,6 +265,14 @@ struct RequestEngine<'a> {
     /// Whether what is pushed holds the write already made to its cell: an
     /// entry replaced in the value that write left (`value_after`).
     extends: bool,
+    /// Whether what is pushed was worked out from the values the writes
+    /// before it leave (`value_after`): it holds those, so it replaces one
+    /// still pending whatever their ranks.
+    builds_on: bool,
+    /// Whether an entry that stays as it is has been written, to hold what
+    /// it reads against a later write: the writes below it that change
+    /// nothing are kept too.
+    holding: bool,
     /// Whether, extending it, the write already made was to another entry
     /// of the value, rather than the value whole.
     beside: bool,
@@ -299,6 +309,11 @@ impl RequestEngine<'_> {
                         // coordinate's, whatever order they resolve in.
                         if self.rank < rank || both {
                             *earlier = value;
+                            // Its exact number goes with it.
+                            self.inversion.exact.retain(|&(c, _)| c != cell);
+                            if let Some(h) = self.exact.remove(&cell) {
+                                self.inversion.exact.push((cell, h.get()));
+                            }
                             if let Some(r) = self.write_rank.get_mut(i) {
                                 *r = self.rank.min(rank);
                             }
@@ -330,6 +345,10 @@ impl RequestEngine<'_> {
             *rank = (*rank).min(self.rank);
             return;
         }
+        // Of two writes of one change, the first is kept (INTERACTION-2.4).
+        if !self.builds_on && self.outranked(cell) {
+            return;
+        }
         self.pending.insert(cell, value);
         self.origin.insert(cell, origin);
         let rank = self.pending_rank.entry(cell).or_insert(self.rank);
@@ -337,6 +356,24 @@ impl RequestEngine<'_> {
         if self.queued.insert(p) {
             self.heap.push(p);
         }
+    }
+
+    /// Whether a write asked of the produced `cell`, still pending, comes
+    /// before what is being pushed.
+    fn outranked(&self, cell: CellIdx) -> bool {
+        self.pending.contains_key(&cell)
+            && self.pending_rank.get(&cell).is_some_and(|&r| r < self.rank)
+    }
+
+    /// Make room for `n` ranks after `self.rank`, one for each entry of a
+    /// tuple written entry by entry, before those that come after it.
+    fn make_ranks(&mut self, n: u32) {
+        let after = self.rank;
+        let later = self.pending_rank.values_mut().chain(&mut self.write_rank);
+        for r in later.filter(|r| **r > after) {
+            *r = r.saturating_add(n);
+        }
+        self.next_rank = self.next_rank.saturating_add(n);
     }
 
     /// A request's own cell pushed: see [`Self::push`].
@@ -774,6 +811,10 @@ impl RequestEngine<'_> {
         let Some(d) = self.exact.remove(&from) else {
             return;
         };
+        // A write kept over this one keeps its own.
+        if self.outranked(to) {
+            return;
+        }
         // A `<number>` asked for 1/3 asks its source for the number.
         if self.sym.state.decimal.contains(&from) {
             return;
@@ -807,6 +848,106 @@ impl RequestEngine<'_> {
             return v;
         }
         self.cells.get(c.index()).copied().unwrap_or(f64::NAN)
+    }
+
+    /// The symbolic operator of `op`, if it is one.
+    fn sym_kind(&self, op: Op) -> Option<SymKind> {
+        match op {
+            Op::Sym(_, _, s, _) => self.program.syms.get(s.index()).map(|sym| sym.kind),
+            _ => None,
+        }
+    }
+
+    /// Drop the entries that stay as they are, but for one that a later
+    /// write would move: it comes first, and keeps its value
+    /// (INTERACTION-2.4).
+    fn drop_idle(&mut self, produced: &mut Produced) {
+        let kept = std::mem::take(&mut produced.kept);
+        let reach: Vec<HashSet<CellIdx>> = if kept.len() == produced.writes.len() {
+            Vec::new()
+        } else {
+            let of = |&(cell, _): &(CellIdx, f64)| self.values_under(cell);
+            produced.writes.iter().map(of).collect()
+        };
+        let mut at = 0;
+        let mut holding = false;
+        produced.writes.retain(|_| {
+            let i = at;
+            at += 1;
+            if !kept.contains(&i) {
+                return true;
+            }
+            let holds = reach.iter().enumerate().skip(i + 1).any(|(j, later)| {
+                !kept.contains(&j) && reach.get(i).is_some_and(|own| !own.is_disjoint(later))
+            });
+            holding |= holds;
+            holds
+        });
+        self.holding = holding;
+    }
+
+    /// The values a request may write that `cell` is computed from.
+    fn values_under(&self, cell: CellIdx) -> HashSet<CellIdx> {
+        let mut found = HashSet::default();
+        let mut seen = HashSet::default();
+        let mut todo = vec![cell];
+        while let Some(c) = todo.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
+            match self.program.producer_of(c) {
+                Some(p) => {
+                    if let Some(ins) = self.program.instrs.get(p.index()) {
+                        todo.extend(ins.op.inputs(&self.program.operands));
+                    }
+                }
+                None if self.essentials.contains(&c.index()) => {
+                    found.insert(c);
+                }
+                None => {}
+            }
+        }
+        found
+    }
+
+    /// Whether the inverse of `op` writes a value's entries, each on its
+    /// own, in their order.
+    fn writes_by_entry(&self, op: Op) -> bool {
+        match self.sym_kind(op) {
+            Some(
+                SymKind::Tuple { .. }
+                | SymKind::ListOf { .. }
+                | SymKind::ListJoin { .. }
+                | SymKind::Bracketed { .. }
+                | SymKind::LiveList { .. },
+            ) => true,
+            Some(SymKind::Instantiate { template, post }) => {
+                post.solves() && self.sym.engine.template_has_entries(template)
+            }
+            _ => false,
+        }
+    }
+
+    /// Whether the inverse of `op` is worked out from what the writes made
+    /// so far leave in its inputs ([`Self::value_after`]).
+    fn builds_on(&self, op: Op) -> bool {
+        match op {
+            Op::Vec(..) => true,
+            Op::Sym(..) => matches!(
+                self.sym_kind(op),
+                Some(
+                    SymKind::Entry
+                        | SymKind::EntryInside
+                        | SymKind::ListItem
+                        | SymKind::PointInSpace
+                        | SymKind::EntriesList
+                        | SymKind::EntriesVector
+                        | SymKind::AsMatrix
+                        | SymKind::MatrixLines { .. }
+                )
+            ),
+            _ => false,
+        }
     }
 
     #[allow(
@@ -1291,11 +1432,15 @@ impl RequestEngine<'_> {
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
                                         produced.write(input, w.to_value());
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 } else {
                                     let v = engine.evaluate(w, None);
                                     if v.is_finite() && v != have {
                                         produced.write(input, v);
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 }
                             }
@@ -1365,6 +1510,8 @@ impl RequestEngine<'_> {
                                         && engine.equals_syntax(Handle::from_value(have), h);
                                     if !same {
                                         produced.write(input, h.to_value());
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 } else if kinds.at(k) == crate::program::texts::KIND_MATH {
                                     let w = items[0];
@@ -1372,11 +1519,15 @@ impl RequestEngine<'_> {
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
                                         produced.write(input, w.to_value());
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 } else {
                                     let v = engine.evaluate(items[0], None);
                                     if v.is_finite() && v != have {
                                         produced.write(input, v);
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 }
                             }
@@ -1510,11 +1661,15 @@ impl RequestEngine<'_> {
                                         && engine.equals_syntax(Handle::from_value(have), w);
                                     if !same {
                                         produced.write(input, w.to_value());
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 } else {
                                     let v = engine.evaluate(w, None);
                                     if v.is_finite() && v != have {
                                         produced.write(input, v);
+                                    } else {
+                                        produced.keep(input, have);
                                     }
                                 }
                             }
@@ -1591,11 +1746,17 @@ impl RequestEngine<'_> {
                                 for (cell, math, w) in binds {
                                     let cell = CellIdx::new(cell);
                                     let have = self.cells[cell.index()];
+                                    let Some(w) = w else {
+                                        produced.keep(cell, have);
+                                        continue;
+                                    };
                                     if math {
                                         let same = !have.is_nan()
                                             && engine.equals_syntax(Handle::from_value(have), w);
                                         if !same {
                                             produced.write(cell, w.to_value());
+                                        } else {
+                                            produced.keep(cell, have);
                                         }
                                     } else {
                                         let v = engine.evaluate(w, None);
@@ -1619,6 +1780,8 @@ impl RequestEngine<'_> {
                                             // math's value (ADR 0139).
                                             produced.write(cell, engine.symbolic_number(w));
                                             self.inversion.symbolic_leaves.push(cell);
+                                        } else {
+                                            produced.keep(cell, have);
                                         }
                                     }
                                 }
@@ -2086,14 +2249,25 @@ impl RequestEngine<'_> {
                 self.inversion.dropped.push(origin);
                 continue;
             }
+            if !produced.kept.is_empty() && !self.holding {
+                self.drop_idle(&mut produced);
+            }
             if produced.writes.len() == 1 && produced.groups.is_empty() && self.heap.is_empty() {
                 let (c, v) = produced.writes[0];
                 self.walk(c, v, origin);
                 continue;
             }
+            // Each entry is a write of its own, the first one first.
+            let by_entry = produced.writes.len() > 1 && self.writes_by_entry(ins.op);
+            if by_entry {
+                self.make_ranks(produced.writes.len() as u32);
+            }
+            self.builds_on = self.builds_on(ins.op);
             for &(c, v) in &produced.writes {
                 self.push(c, v, origin);
+                self.rank += u32::from(by_entry);
             }
+            self.builds_on = false;
             let groups = std::mem::take(&mut produced.groups);
             for g in groups {
                 self.push_group(g, origin, false);
