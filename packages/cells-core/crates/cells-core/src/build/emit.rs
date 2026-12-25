@@ -462,7 +462,12 @@ impl Emit<'_> {
                 // input holds (ADR 0053, ADR 0064 §1), which its cell's
                 // value does not say.
                 if kind.reads_kinds() {
-                    spec = OpSpec::Sym(kind.typed(bound.iter().map(|c| value_types[c.index()])));
+                    let types = bound.iter().map(|c| value_types[c.index()]);
+                    spec = OpSpec::Sym(if bound.len() > crate::program::texts::KINDS_IN_MASK {
+                        kind.with_kinds(self.x.engine.keep_kinds(types))
+                    } else {
+                        kind.typed(types)
+                    });
                 }
                 // An operation may read nothing (a list emptied as a whole,
                 // `newValue=""`): the first input is only a curve's.
