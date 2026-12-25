@@ -48,8 +48,11 @@ in `packages/cells-core/docs/exit-criteria.md`. Tracking issue #2862, long PR #4
    contains the fix you rely on.
 6. Clear the markers your change makes pass, in the same commit.
 7. Watch the disk. A full cargo test build takes about 52 GB with debug info and 12 GB with
-   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, so set those. Delete
-   your own old cargo targets before you run out.
+   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, so set those. When your
+   disk is full, you may delete your own checkout's `packages/cells-core/target` (the maintainer
+   allowed exactly this folder, 2026-12-25): run `cargo clean` in `packages/cells-core`, with none of
+   your builds or tests running from it. Nothing else, and if the command is refused, stop and report
+   it instead of trying another.
 8. If a wasm build fails while downloading `wasm-opt` (wasm-pack's downloader fails in these
    containers; curl works), install binaryen once and put it on the PATH of every build:
    `mkdir -p ~/binaryen && curl -sSfL https://github.com/WebAssembly/binaryen/releases/download/version_117/binaryen-version_117-x86_64-linux.tar.gz | tar xz -C ~/binaryen --strip-components=1`,
