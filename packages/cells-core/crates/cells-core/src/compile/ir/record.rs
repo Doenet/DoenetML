@@ -2024,6 +2024,10 @@ impl Reader<'_> {
                     let display = d.macro_display(m);
                     v = ar.type_mix(m, &crate::compile::read::list_in_math(&display));
                 }
+                // True or false is no number (VALUES-1.4, #4541).
+                if !as_held || matches!(decl.name, "x" | "y" | "z") {
+                    v = self.no_boolean(ar, t, v);
+                }
                 if self.several_in_one(ar, t, a, &v) {
                     v = Source::constant(crate::program::MISSING);
                 }
