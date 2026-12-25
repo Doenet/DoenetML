@@ -1290,6 +1290,19 @@ impl ComponentType {
             .or_else(|| self.live_len())
     }
 
+    /// Whether `prop`, or a bare reference, of a component of this type
+    /// names whole a list of a live length.
+    pub(crate) fn lists_live(self, prop: Option<crate::compile::api::RefProp>) -> bool {
+        let sel = match prop {
+            Some(p) => p.sel_on(self),
+            None => self.value_sel(),
+        };
+        !matches!(
+            sel,
+            None | Some(PropSel::Parts { .. } | PropSel::At(PropAt::Position(_)))
+        ) && self.live_value(sel).is_some()
+    }
+
     /// Whether the type's given list holds points, two cells an entry.
     pub fn lists_points(self) -> bool {
         self.list_width() == 2
@@ -3222,7 +3235,9 @@ mod tests {
         // passed on to (#3581).
         // `held_copy`: a copy of a list written whole is a list of its own,
         // holding what that loads with (COPIES-1.1).
-        const PLAN_CTX_METHODS: usize = 247;
+        // `need_live_lists`: the lists an index only the run knows names one
+        // of, for the next compile to give live lengths (ADR 0143).
+        const PLAN_CTX_METHODS: usize = 248;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

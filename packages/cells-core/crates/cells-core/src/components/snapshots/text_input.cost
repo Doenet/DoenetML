@@ -7,3 +7,5 @@ content other than one reference is refused: cells 6 · essential 0 · constant 
 its text is its value: cells 20 · essential 6 · constant 11 · instrs 3 · components 2
 a prefill of text and references is followed until an entry: cells 48 · essential 20 · constant 16 · instrs 12 · components 5
 bound to a boolean, it shows its word and takes one: cells 21 · essential 6 · constant 11 · instrs 4 · components 3
+bound to a math of numbers, it shows it as written and an entry is written through it: cells 38 · essential 12 · constant 12 · instrs 14 · components 7
+bound to a number or a math, it is rounded as that is: cells 57 · essential 24 · constant 14 · instrs 19 · components 9

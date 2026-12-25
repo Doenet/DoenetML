@@ -145,6 +145,22 @@ impl<'c> Stamp<'c> {
         // is one value.
         let entries = !self.c.plans.refs[p.index()].entries.is_empty()
             || self.c.plans.refs[p.index()].then.is_some();
+        // What an index from a value names whole (`$r[$i]`), or a list of it:
+        // a stand-in for whichever item it is, as the build has it.
+        let (at, label) = match at {
+            At::Chosen { .. }
+                if !entries
+                    && prop.is_none_or(|rp| {
+                        rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
+                    }) =>
+            {
+                match self.chosen_component(at, &label, t, Comp::Made(m)) {
+                    at @ At::Chosen { .. } => (at, label),
+                    at => (at, Label::new()),
+                }
+            }
+            at => (at, label),
+        };
         // An entry two cells wide is a point (an entry of a sort of
         // points, #4313).
         let point_entry = self.c.plans.refs[p.index()]
@@ -777,9 +793,10 @@ impl<'c> Stamp<'c> {
             )),
         }
         if let Some(tag) = self.unlike_layout(at, component_type) {
-            self.fail(Error::Unsupported(format!(
+            let error = Error::Unsupported(format!(
                 "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
-            )));
+            ));
+            self.need_live_lists(&found, error);
             return;
         }
         // At most `maxNumber`, where no iteration or case decides which: a
@@ -964,6 +981,37 @@ impl<'c> Stamp<'c> {
         {
             gates.push(live);
         }
+    }
+
+    /// Fail with `otherwise` unless the next compile can give each of the
+    /// lists `lists` a live length: one written with its items, or an
+    /// extend of one, of a type that has a capped list.
+    pub(super) fn need_live_lists(&mut self, lists: &[Comp], otherwise: Error) {
+        let mut cap = Vec::new();
+        for &c in lists {
+            let mut c = c;
+            while let Some(&of) = self.copy_origin.get(&c) {
+                c = of;
+            }
+            let ty = self.component_type(c);
+            // One with a live length already.
+            if ty.live_len().is_some() {
+                continue;
+            }
+            let node = match c {
+                Comp::Elem(t, e) => self.c.plans.templates[t.index()].row(e).node,
+                Comp::Made(_) => NodeId::NONE,
+            };
+            if node == NodeId::NONE || crate::components::values::list::capped_of(ty).is_none() {
+                self.fail(otherwise);
+                return;
+            }
+            cap.push(node);
+        }
+        self.fail(Error::NeedLiveLists {
+            cap,
+            otherwise: Box::new(otherwise),
+        });
     }
 
     /// The tag of a list among what a collect of `listed` gathers from,
