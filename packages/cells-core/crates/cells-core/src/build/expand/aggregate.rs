@@ -371,7 +371,19 @@ impl<'c> Builder<'c> {
         let (target, _) = self.resolve(from, inst.scope)?;
         let mut found = Vec::new();
         match target {
-            Resolved::Comp(c) => self.collect_descendants(c, component_type, &mut found),
+            Resolved::Comp(c) => {
+                self.collect_descendants(c, component_type, &mut found);
+                // A container named in a case (`$cc.g`) is gathered from
+                // while the case is shown.
+                let through = self.compiled.plans.refs[from.index()]
+                    .steps
+                    .iter()
+                    .any(|s| matches!(s, Step::InOption(_)));
+                let case = self.components.parent[c.index()];
+                if through && !found.is_empty() && case != CompIdx::NONE {
+                    self.gather_in_case(case, 0, &mut found);
+                }
+            }
             Resolved::Iter(repeat, s) => {
                 for c in self.iteration_components(repeat, s) {
                     if self.components.component_type[c.index()] == component_type {
