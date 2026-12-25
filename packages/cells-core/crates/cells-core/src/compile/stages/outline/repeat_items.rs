@@ -994,7 +994,7 @@ impl Outlining<'_> {
             by_iteration: true,
         });
         let cid = ChoiceId::from_index(id);
-        self.outlined_mut(sub).elems[it.index()].body = Body::Choice(cid);
+        self.set_choice(sub, it, cid);
         // Built in each iteration, hidden: what is shown of it is what
         // `$v` shows again (decision 3).
         self.outlined_mut(sub).children.insert(0, Child::Elem(it));
