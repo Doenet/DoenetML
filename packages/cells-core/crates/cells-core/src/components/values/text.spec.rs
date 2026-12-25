@@ -200,4 +200,39 @@ spec! {
                   <text name="t">$e</text><text name="u">a$n b</text>"#;
         expect { "t.value" = "", "u.value" = "a b" }
     }
+
+    // A change is passed on to the one text written in it (#3581).
+    case "a text of one text written in it passes a change on" {
+        doenet r#"<text name="w"><text name="inner">in</text></text>
+                  <textInput name="ti" bindValueTo="$w"><label>a</label></textInput>"#;
+        expect { "w.value" = "in" }
+        request { "ti.value" = "out" }
+        expect { "w.value" = "out", "inner.value" = "out" }
+    }
+
+    // VALUES-2.5, INTERACTION-1.1 (#4492).
+    case "a text or a math showing its valueOnBlank takes a change" {
+        doenet r#"<text name="t" valueOnBlank="none"/>
+                  <textInput name="ti" bindValueTo="$t"><label>a</label></textInput>
+                  <mathInput name="mi"><label>b</label></mathInput>
+                  <math name="m" valueOnBlank="0">$mi</math>
+                  <mathInput name="bm" bindValueTo="$m"><label>c</label></mathInput>"#;
+        expect { "t.value" = "none", "m.expr" = "0" }
+        request { "ti.value" = "hi" }
+        request { "bm.expr" = "5" }
+        expect { "t.value" = "hi", "m.expr" = "5", "mi.expr" = "5" }
+        request { "ti.value" = "" }
+        expect { "t.value" = "none" }
+    }
+
+    // The number, as text, to the text it reads (#4452).
+    case "a number that reads a text writes the text" {
+        doenet r#"<text name="t">4</text><number name="a" extend="$t"/><number name="b">$t+1</number>
+                  <mathInput name="ia" bindValueTo="$a"><label>a</label></mathInput>
+                  <mathInput name="ib" bindValueTo="$b"><label>b</label></mathInput>"#;
+        request { "ia.value" = 9 }
+        expect { "t.value" = "9", "b.value" = 10 }
+        request { "ib.value" = 0.5 }
+        expect { "t.value" = "-0.5", "a.value" = -0.5 }
+    }
 }

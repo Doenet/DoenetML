@@ -344,13 +344,22 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                 if w != "content" {
                     out.case_warning = Some(("content".into(), w.to_string()));
                 }
+                if let Some(&other) = items.iter().find(|&&i| !is_content(i)) {
+                    return Err(Error::ListKindsMix {
+                        tag: "list".into(),
+                        kinds: format!("content, {}", other.tag()),
+                    });
+                }
                 out.ty = ComponentType::ItemList;
                 return Ok(out);
             }
             // Any other tag of an object (LISTS-2.8): a list of those
             // components; its items must be of it.
-            None => match ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
-                Some(ty) => {
+            None => match object_named(w) {
+                Some((tag, ty)) => {
+                    if tag != w {
+                        out.case_warning = Some((tag.to_string(), w.to_string()));
+                    }
                     if let Some(&other) = items
                         .iter()
                         .find(|&&i| !crate::components::types::is_a(i, ty))
@@ -499,6 +508,50 @@ pub(crate) fn type_converting_entries(written: &str) -> Option<&'static str> {
         .iter()
         .find(|(t, _)| t.eq_ignore_ascii_case(w))
         .map(|(t, _)| *t)
+}
+
+/// The object a `type` written `w` names, in any letter case (TYPES-2.5),
+/// and its tag.
+fn object_named(w: &str) -> Option<(&'static str, ComponentType)> {
+    if let Some(ty) = ComponentType::from_tag(w).filter(|&ty| holds_components_of(ty)) {
+        let tag = ty.def().tags.iter().copied().find(|&t| t == w)?;
+        return Some((tag, ty));
+    }
+    ComponentType::ALL
+        .iter()
+        .filter(|ty| !ty.def().flags.internal && holds_components_of(**ty))
+        .find_map(|&ty| {
+            let tag = ty.def().tags.iter().find(|t| t.eq_ignore_ascii_case(w))?;
+            Some((*tag, ty))
+        })
+}
+
+/// The type `written` names, spelled as its tag, where it makes a list of
+/// components: an object or `content` (LISTS-2.8).
+pub(crate) fn type_of_components(written: &str) -> Option<&'static str> {
+    let w = written.trim();
+    if w.eq_ignore_ascii_case("content") {
+        return Some("content");
+    }
+    object_named(w).map(|(tag, _)| tag)
+}
+
+/// What the items of a list of components whose `type` is written `w` are:
+/// the object it names, or a paragraph for `content`, all of it one type.
+pub(crate) fn components_named(w: &str) -> Option<ComponentType> {
+    let w = w.trim();
+    if w.eq_ignore_ascii_case("content") {
+        return Some(ComponentType::P);
+    }
+    object_named(w).map(|(_, ty)| ty)
+}
+
+/// Whether an item of type `ty` is taken by a list of content: neither a
+/// value nor an object (LISTS-2.8). One whose type is not its tag's to say,
+/// such as a group or a repeat, is.
+fn is_content(ty: ComponentType) -> bool {
+    use crate::components::types::TypeKind;
+    ty.typing().is_none_or(|t| t.kind == TypeKind::Content)
 }
 
 /// Whether `type="tag"` of type `ty` makes a list of those components
