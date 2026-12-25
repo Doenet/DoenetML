@@ -699,6 +699,10 @@ impl ElemWiring {
     pub(crate) fn given_port(&self, id: GivenId) -> Option<Port> {
         self.given.get(&id).copied()
     }
+    /// How `port` is planned, if it is yet.
+    pub(in crate::compile) fn source_of(&self, port: Port) -> Option<&Source> {
+        self.props.get(port.index())?.as_ref()
+    }
     /// A hidden port planned as `p`, holding its given leaf if any.
     pub(crate) fn hidden_wire(&mut self, p: Wire) -> Port {
         let port = self.hidden(p.source);
