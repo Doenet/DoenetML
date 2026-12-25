@@ -3388,7 +3388,9 @@ mod tests {
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
         // `text_written_at`: a point reading a math that is an array (#3371).
-        const PLAN_CTX_METHODS: usize = 274;
+        // `live_repeat_objects`: a constraint to a repeat whose count
+        // follows a value (#3380).
+        const PLAN_CTX_METHODS: usize = 275;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

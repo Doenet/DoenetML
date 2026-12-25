@@ -121,10 +121,10 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
-    // #3380: a repeat of objects written in the constraint, its count
-    // written: each iteration's object a target. One whose count follows a
-    // value is an error at the constraint, the point made without it: no
-    // object may be left out unseen.
+    // #3380: a repeat of objects written in the constraint: each
+    // iteration's object a target, as many as the count has now. One of
+    // more objects than a constraint reads is an error: none may be left
+    // out unseen.
     case "constrained to the lines of a repeat" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
         expect { "P.y" = 2 }
@@ -132,11 +132,23 @@ spec! {
         expect { "P.y" = 1 }
     }
 
-    case "a repeat in a constraint whose count follows a value is refused" {
+    case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
-                  <mathInput name="n" prefill="2"/>"#;
-        diagnostics["cells-unsupported"]
+                  <mathInput name="n" prefill="0"/>"#;
         expect { "P.y" = 2.9 }
+        request { "n.value" = 2 }
+        expect { "P.y" = 2 }
+        request { "n.value" = 20 }
+        expect { "P.y" = 3 }
+        request { "P.x" = 1, "P.y" = 17.8 }
+        expect { "P.y" = 18 }
+        request { "n.value" = 5 }
+        expect { "P.y" = 5 }
+    }
+
+    case "refused: a repeat of more objects than a constraint reads" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="60" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
     }
 
     // A coordinate that is a math list's entry is the number that entry

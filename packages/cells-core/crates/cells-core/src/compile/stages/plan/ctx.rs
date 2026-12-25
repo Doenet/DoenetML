@@ -4079,6 +4079,19 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.repeat_object_refs(self.t, p, cap)
     }
 
+    /// The count of the repeat of one component each that reference `p`
+    /// names, and a reference to the component of each of its first `n`
+    /// iterations, the missing value past its count (#3380). None for
+    /// anything else.
+    pub(crate) fn live_repeat_objects(
+        &mut self,
+        p: RefId,
+        n: usize,
+    ) -> Option<(RefId, Vec<RefId>)> {
+        let (_, refs) = self.p.first_repeat_objects(self.t, p, n)?;
+        Some((self.items_count(p)?, refs))
+    }
+
     /// The items of the list of components reference `p` names, each a
     /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
