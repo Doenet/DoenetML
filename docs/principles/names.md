@@ -1799,12 +1799,8 @@ expectedFailures:
             - 'after step 4 (typeMath): no info at "$s[3].dd.h"'
     cells:
         ref: "principles-alignment.md §4.3"
-        reason: "no value-driven diagnostic: an index past a repeat's end from an input reports nothing, and one that may pass it says so while it does not"
+        reason: "no value-driven diagnostic: an index that may pass a repeat's end says so while it does not"
         fails:
-            - 'after the load: no info at "$r[3].d.h"'
-            - 'after the load: no info at "$r[3].dd.h"'
-            - 'after step 1 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 1 (typeMath): no info at "$r[3].dd.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
@@ -1813,8 +1809,6 @@ expectedFailures:
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$s[3].dd.h"'
-            - 'after step 4 (typeMath): no info at "$r[3].d.h"'
-            - 'after step 4 (typeMath): no info at "$r[3].dd.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$s[3].d.h"'
             - 'after step 5 (typeMath): unexpected info doenet-i0054 at "$r[3].dd.h"'
