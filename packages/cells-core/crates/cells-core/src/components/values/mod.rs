@@ -113,7 +113,7 @@ macro_rules! value_list {
                 default_prop: $names,
                 props {
                     numComponents: list_len { rendered },
-                    text: by_planner { text },
+                    text: by_planner { text, derived },
                     // The most entries it keeps, as written (infinity
                     // unless given).
                     maxNumber: by_planner,
@@ -156,9 +156,17 @@ macro_rules! value_list {
                 let (mut wiring, n, max_number) =
                     plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
-                let text = joined_entries(&mut wiring, n, booleans);
+                let live = ctx.component_type().live_len().is_some();
+                let text = if !ctx.reads_prop("text") {
+                    Wire::absent()
+                } else if live {
+                    let count = Props::PORTS.numComponents;
+                    live_entries(ctx, &mut wiring, n, booleans, count).into()
+                } else {
+                    joined_entries(&mut wiring, n, booleans).into()
+                };
                 wiring.set_planned(Planned {
-                    text: text.into(),
+                    text,
                     maxNumber: max_number,
                 });
                 Ok(wiring)
@@ -1102,6 +1110,39 @@ pub(crate) fn joined_entries(wiring: &mut ElemWiring, n: usize, booleans: bool) 
     }
     let ports = (0..n).map(|k| wiring.entry(k)).collect();
     join_any(wiring, ports, booleans)
+}
+
+/// The `text` of a value list of which only the first `count` of its `n`
+/// entries are live: those joined ([`joined_entries`]), the blank past
+/// them, which the join leaves out.
+pub(crate) fn live_entries(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    n: usize,
+    booleans: bool,
+    count: Port,
+) -> Source {
+    let blank = wiring.hidden(Source::constant(ctx.intern("").to_value()));
+    let one = wiring.hidden(Source::constant(1.0));
+    let texts = (0..n)
+        .map(|k| {
+            let entry = wiring.entry(k);
+            let text = wiring.hidden(join(vec![entry], booleans));
+            let place = wiring.hidden(Source::constant((k + 1) as f64));
+            let past = wiring.hidden(Source::computed(OpSpec::Lt, vec![count, place]));
+            let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+            wiring.hidden(Source::vector(
+                VecOp::Choose { n: 2 },
+                vec![pick, text, blank],
+            ))
+        })
+        .collect();
+    let join = SymKind::JoinWith {
+        n: crate::limits::byte(n),
+        kinds: 0,
+        sep: crate::program::texts::Sep::Commas,
+    };
+    Source::computed(OpSpec::Sym(join), texts)
 }
 
 /// The count attribute `name` gives as `v`, rounded as an integer
