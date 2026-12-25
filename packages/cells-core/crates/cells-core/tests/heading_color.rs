@@ -5,7 +5,6 @@
 
 use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
-use serde_json::Value;
 
 /// The `titleColor` of component `S` once the answer `A`, if any, is
 /// submitted.
