@@ -63,7 +63,8 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
 
     it("an entry keeps a word of letters and digits one symbol, as typed (x2x^2/3)", () => {
         // As DoenetViewer reads it (docs/tags/mathInput.md): the field
-        // enters the LaTeX typed, and `x2x` is one symbol, not x·2·x.
+        // enters the LaTeX typed, and `x2x` is one symbol, not x·2·x. A math
+        // input's text writes its scripts with `^` (#3603).
         loadPrototype(`
     <p>a: <mathInput name="a" /></p>
     <p name="t">$a.text</p>
@@ -74,7 +75,7 @@ describe("Prototype mathInput tag Tests", { tags: ["@group1"] }, function () {
         });
 
         cy.get("#t").should(($t) =>
-            expect($t.text().replace(/\s+/g, "")).to.equal("x2x²/3"),
+            expect($t.text().replace(/\s+/g, "")).to.equal("x2x^2/3"),
         );
         cy.get("#a .mq-editable-field").should("contain.text", "x2x");
     });
