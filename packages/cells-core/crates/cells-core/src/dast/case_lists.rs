@@ -20,6 +20,42 @@ pub(crate) struct CaseLists {
     /// The references read as a list's items or its value: an operand of a
     /// list, of an operator or of a value, or what a list extends.
     pub(crate) operands: Vec<NodeId>,
+    /// The conditionals read whole as lists.
+    pub(crate) wholes: Vec<WholeCases>,
+}
+
+impl CaseLists {
+    /// Whether reference `m` reads a conditional whole, as a list.
+    pub(crate) fn reads_whole(&self, m: NodeId) -> bool {
+        self.wholes.iter().any(|w| w.reads.contains(&m))
+    }
+}
+
+/// A `<conditionalContent>` read whole, by its name, as a list's or an
+/// operator's items or a function's inputs (`$$f($cc)`), whose cases hold
+/// different numbers of values: each case has a list of what it holds, which
+/// those references read (CHOICES-1.8, #4581).
+#[derive(Debug, Clone)]
+pub(crate) struct WholeCases {
+    pub(crate) choice: NodeId,
+    /// The references that read it so.
+    pub(crate) reads: Vec<NodeId>,
+    /// The name, one no author can write, of what each case holds there.
+    pub(crate) held: String,
+    /// The list for each case, and whether it reads what the case holds by
+    /// that name.
+    pub(crate) cases: Vec<(NodeId, bool)>,
+}
+
+/// What a case of such a conditional holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    Nothing,
+    /// A value, or a list, of as many values as it writes, if that is text.
+    Value,
+    List(Option<usize>),
+    /// A conditional.
+    Cases(NodeId),
 }
 
 /// The tags that read their children as items (LISTS-2.5), where what a
@@ -149,9 +185,9 @@ impl Dast {
     pub(crate) fn is_case_list_node(&self, n: NodeId) -> bool {
         self.case_lists().is_some_and(|c| {
             // Each is its reference, then the list.
-            c.lists
-                .iter()
-                .any(|&(_, l)| n == l || n.index() + 1 == l.index())
+            let of = |l: NodeId| n == l || n.index() + 1 == l.index();
+            c.lists.iter().any(|&(_, l)| of(l))
+                || (c.wholes.iter()).any(|w| w.cases.iter().any(|&(l, _)| of(l)))
         })
     }
 
@@ -160,6 +196,17 @@ impl Dast {
     /// with it is told.
     pub(crate) fn case_list_read(&self, n: NodeId) -> Option<NodeId> {
         let made = self.case_lists()?;
+        let of = |l: NodeId| n == l || n.index() + 1 == l.index();
+        let mut whole = made.wholes.iter();
+        if let Some(mut w) = whole.find(|w| w.cases.iter().any(|&(l, _)| of(l))) {
+            // One in a case of another is read by the list made there.
+            while let Some(outer) = (made.wholes.iter())
+                .find(|o| (o.cases.iter()).any(|&(l, _)| w.reads[0].index() + 1 == l.index()))
+            {
+                w = outer;
+            }
+            return Some(w.reads[0]);
+        }
         let (path, _) = made
             .lists
             .iter()
@@ -315,8 +362,11 @@ impl Dast {
     /// path of [`Dast::case_list_reads`]. The version hash stays the
     /// document's.
     pub(crate) fn append_case_lists(&mut self) {
-        let Some((reads, paths)) = self.case_list_reads() else {
-            return;
+        let wholes = self.whole_cases();
+        let (reads, paths) = match self.case_list_reads() {
+            Some(found) => found,
+            None if wholes.is_empty() => return,
+            None => Default::default(),
         };
         let copied = NodeId::below(self.len())
             .filter(|&n| self.kind(n) == NodeKind::Element)
@@ -347,13 +397,160 @@ impl Dast {
                 (path, l)
             })
             .collect();
+        let mut made: Vec<WholeCases> = Vec::with_capacity(wholes.len());
+        for (choice, reads, cases) in wholes {
+            let held = format!("..={}", choice.index());
+            let name = b.intern(&held);
+            let cases = cases
+                .into_iter()
+                .map(|h| {
+                    let (kid, by_name) = match h {
+                        Held::Nothing => (None, false),
+                        _ => (Some(b.macro_(vec![(name, Vec::new())])), true),
+                    };
+                    // The inner conditional is read whole there.
+                    if let (Held::Cases(inner), Some(m)) = (h, kid)
+                        && let Some(w) = made.iter_mut().find(|w| w.choice == inner)
+                    {
+                        w.reads.push(m);
+                    }
+                    (b.element(list, Vec::new(), kid.as_slice()), by_name)
+                })
+                .collect();
+            made.push(WholeCases {
+                choice,
+                reads,
+                held,
+                cases,
+            });
+        }
         *self = b.dast;
         self.rare_mut().case_lists = Some(Box::new(CaseLists {
             reads,
             lists,
             copied,
             operands,
+            wholes: made,
         }));
+    }
+
+    /// Whether [`Dast::append_case_lists`] writes any.
+    pub(crate) fn has_case_lists_to_write(&self) -> bool {
+        self.case_list_reads().is_some() || !self.whole_cases().is_empty()
+    }
+
+    /// The conditionals read whole as lists ([`WholeCases`]), those in a
+    /// case of one before it, each with the references that read it and what
+    /// its cases hold.
+    fn whole_cases(&self) -> Vec<(NodeId, Vec<NodeId>, Vec<Held>)> {
+        let mut out = Vec::new();
+        if self.case_lists().is_some() {
+            return out;
+        }
+        let nodes = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
+        if !nodes().any(|n| self.str(n) == "conditionalContent") {
+            return out;
+        }
+        let named: Vec<(&str, NodeId)> = nodes()
+            .filter_map(|n| Some((self.written_name(n)?, n)))
+            .collect();
+        for n in nodes() {
+            let read = match self.str(n) {
+                "evaluate" => self
+                    .attr_peek(n, "input")
+                    .map_or(&[][..], |a| self.attr_children(a)),
+                _ if self.is_in(n, READS_ITEMS) => self.children(n),
+                _ => continue,
+            };
+            for &m in read {
+                if self.kind(m) != NodeKind::Macro {
+                    continue;
+                }
+                let Some(x) = self.one_named(m, &named) else {
+                    continue;
+                };
+                if !self.is_in(x, &["conditionalContent"]) || self.is_function_macro(m) {
+                    continue;
+                }
+                if let Some(at) = out.iter().position(|(y, ..)| *y == x) {
+                    let (_, reads, _): &mut (NodeId, Vec<NodeId>, Vec<Held>) = &mut out[at];
+                    reads.push(m);
+                    continue;
+                }
+                let Some(held) = self.held_by_cases(x) else {
+                    continue;
+                };
+                // Values, or lists of one length, are read as they are.
+                if held.iter().all(|&h| h == Held::Value)
+                    || matches!(held[0], Held::List(Some(_))) && held.iter().all(|h| *h == held[0])
+                {
+                    continue;
+                }
+                if self.add_inner_cases(&held, &mut out) {
+                    out.push((x, vec![m], held));
+                }
+            }
+        }
+        out
+    }
+
+    /// Adds the conditionals among `held`, and those in their cases first;
+    /// false where one holds what no list is made of.
+    fn add_inner_cases(
+        &self,
+        held: &[Held],
+        out: &mut Vec<(NodeId, Vec<NodeId>, Vec<Held>)>,
+    ) -> bool {
+        for &h in held {
+            let Held::Cases(x) = h else { continue };
+            if out.iter().any(|(y, ..)| *y == x) {
+                continue;
+            }
+            let Some(inner) = self.held_by_cases(x) else {
+                return false;
+            };
+            if !self.add_inner_cases(&inner, out) {
+                return false;
+            }
+            out.push((x, Vec::new(), inner));
+        }
+        true
+    }
+
+    /// What each case of `<conditionalContent>` `n` holds; None where one
+    /// holds several components, or what is no value.
+    fn held_by_cases(&self, n: NodeId) -> Option<Vec<Held>> {
+        if self.copy_kind(n).is_some() {
+            return None;
+        }
+        let kids = self.children(n).iter().copied();
+        let mut cases: Vec<NodeId> = kids.filter(|&k| self.is_in(k, &["case", "else"])).collect();
+        if cases.is_empty() {
+            cases.push(n);
+        }
+        let held = |case: NodeId| {
+            // The parser puts what a case holds in a group.
+            let case = match self.children(case) {
+                &[k] if self.is_in(k, &["group"]) && self.attrs(k).next().is_none() => k,
+                _ => case,
+            };
+            let kids: Vec<NodeId> = (self.children(case).iter().copied())
+                .filter(|&k| !self.is_space(k) && !self.is_in(k, &["setup"]))
+                .collect();
+            Some(match kids[..] {
+                [] => Held::Nothing,
+                [k] if self.is_in(k, VALUES) => Held::Value,
+                [k] if self.is_in(k, LISTS) => Held::List(match self.children(k) {
+                    &[text] if self.kind(text) == NodeKind::Text => {
+                        Some(crate::components::values::list::split_pieces(self.str(text)).len())
+                    }
+                    _ => None,
+                }),
+                [k] if self.is_in(k, &["conditionalContent"]) => Held::Cases(k),
+                _ => return None,
+            })
+        };
+        cases.into_iter().map(held).collect()
     }
 
     /// The conditionals among other items of a list, or of a tag that reads

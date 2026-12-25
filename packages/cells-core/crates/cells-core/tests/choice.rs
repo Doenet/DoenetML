@@ -888,6 +888,73 @@ fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
     assert_eq!(told(&live), ["cells-unsupported"]);
 }
 
+/// A conditional read whole as a list's items, an operator's or a function's
+/// inputs is what the case shown holds, whatever the numbers of values the
+/// cases hold: none for an empty case and while no case is shown
+/// (CHOICES-1.8, #4581).
+#[test]
+fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_case_shown() {
+    const F: &str = r#"<setup><function name="f" variables="x y">x+y</function><function name="g">x+1</function></setup><booleanInput name="b"><label>b</label></booleanInput><booleanInput name="c"><label>c</label></booleanInput>"#;
+    const READ: &str = "<list>$cc</list>;<sum>$cc</sum>;<count>$cc</count>;$$f($cc);$$g($cc);$$f($cc, 7);$$g($cc, 7)";
+    let run = |cases: &str, shown: [&str; 3]| {
+        let mut doc = load(&format!(
+            r#"{F}<conditionalContent name="cc">{cases}</conditionalContent><p name="p">{READ}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), shown[0], "{cases}");
+        set(&mut doc, "c", "value", 1.0);
+        assert_eq!(text(&doc, "p"), shown[1], "{cases}, c");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), shown[2], "{cases}, b and c");
+    };
+    const NONE: &str = ";0;0;＿;＿;＿;8";
+    const FIVE: &str = "5;5;1;＿;6;12;＿";
+    const TWO: &str = "1, 2;3;2;3;＿;＿;＿";
+    run(
+        r#"<case condition="$b"><list>1 2</list></case><case condition="$c"></case><else><math>5</math></else>"#,
+        [FIVE, NONE, TWO],
+    );
+    run(
+        r#"<case condition="$b"><list>1 2</list></case><case condition="$c"><math>5</math></case>"#,
+        [NONE, FIVE, TWO],
+    );
+    // One in a case, and one that shows nothing there.
+    run(
+        r#"<case condition="$c"><conditionalContent><case condition="$b"><list>1 2</list></case><else><math>5</math></else></conditionalContent></case><else><list/></else>"#,
+        [NONE, FIVE, TWO],
+    );
+    run(
+        r#"<case condition="$c"><conditionalContent><case condition="$b"><list>1 2</list></case></conditionalContent></case><else><math>5</math></else>"#,
+        [FIVE, NONE, TWO],
+    );
+}
+
+/// So it is of texts, in an iteration, and in a copy of a module, where a
+/// repeat a name stands for in a case is read too.
+#[test]
+fn a_conditional_read_whole_is_the_case_shown_of_texts_in_a_repeat_and_in_a_module_copy() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list type="text">a b</list></case><case condition="not $b and false"></case><else><text>hi yo</text></else></conditionalContent><p name="p"><list>$cc</list> <count>$cc</count></p><p name="q"><repeat for="1 3" valueName="v"><conditionalContent name="d" hide><case condition="$b"><list>$v 2</list></case><else><math>5</math></else></conditionalContent><sum>$d</sum></repeat></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "hi yo 1");
+    let sums = |doc: &Document| text(doc, "q").replace(' ', "");
+    assert_eq!(sums(&doc), "5,5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "a, b 2");
+    assert_eq!(sums(&doc), "3,5");
+    let mut doc = load(
+        r#"<setup><module name="M"><moduleAttributes><boolean name="k">false</boolean></moduleAttributes><conditionalContent name="cc" hide><case condition="$k"><list>1 2</list></case><else><math>5</math></else></conditionalContent><conditionalContent name="d" hide><case condition="$k"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><list name="x">5</list></else></conditionalContent><p><sum>$cc</sum>;<list>$cc</list>;<list>$d.x</list></p></module></setup><booleanInput name="b"><label>b</label></booleanInput><module copy="$M" k="$b" name="m"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "m").trim(), "5;5;5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "m").trim(), "3;1, 2;1, 2");
+}
+
 /// A list named in cases, one by an index and a pick's are their items in
 /// brackets beside others, and a type mismatch outside them, as a list by
 /// its name is (LISTS-1.7, LISTS-2.9).
@@ -3611,6 +3678,24 @@ fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
     )
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
+}
+
+/// A select whose `numToSelect` is written other than `1` is a collection,
+/// though it picks one (CHOICES-1.8, #3860).
+#[test]
+fn a_count_written_other_than_1_makes_a_collection() {
+    let codes = |count: &str| {
+        let doc = load(&format!(
+            r#"<select name="s" numToSelect="{count}"><option><math>1</math></option><option><math>1</math></option></select><math extend="$s"/>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(codes("1"), Vec::<&str>::new());
+    assert_eq!(codes("01"), ["doenet-e0064"]);
 }
 
 /// A math made from a conditional whose `<else>` holds nothing is missing,

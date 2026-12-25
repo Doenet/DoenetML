@@ -2076,7 +2076,11 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
     ) -> Result<()> {
         let (target, prop) = self.resolve(plan, scope)?;
-        let through_iteration = matches!(target, Resolved::Iter(..));
+        let through_iteration = match &target {
+            Resolved::Iter(..) => true,
+            Resolved::Chosen { items, .. } => items.iter().any(|i| matches!(i, Resolved::Iter(..))),
+            _ => false,
+        };
         // A text or LaTeX after the prop (#4417) is one text, as an entry
         // is one value.
         let entries = !self.compiled.plans.refs[plan.index()].entries.is_empty()

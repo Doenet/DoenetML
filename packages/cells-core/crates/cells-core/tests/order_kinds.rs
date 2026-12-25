@@ -127,8 +127,8 @@ fn live_maths_and_texts_are_ordered_and_searched() {
         ),
         (
             maths,
-            r#"<indexOf target="y">$t.categories</indexOf>|<indexOf target="z">$t.categories</indexOf>|<sortIndices>$t.categories</sortIndices>"#,
-            "2|0|1, 2",
+            r#"<indexOf target="y">$t.categories</indexOf>|<indexOf target="z">$t.categories z</indexOf>|<sortIndices>$t.categories</sortIndices>"#,
+            "2|3|1, 2",
         ),
         (
             texts,
@@ -148,16 +148,6 @@ fn live_maths_and_texts_are_ordered_and_searched() {
     ] {
         assert_eq!(shown(before, body), shows, "{body}");
     }
-    // Where a position would not be its operand's, it is refused.
-    let doc = load(&format!(
-        r#"{maths}<p><indexOf target="y">$t.categories y</indexOf></p>"#
-    ))
-    .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unsupported")
-    );
 }
 
 /// They follow their count, past as many as are read at first too, and a

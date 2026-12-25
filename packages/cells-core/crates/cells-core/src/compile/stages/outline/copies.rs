@@ -1924,7 +1924,21 @@ impl Outlining<'_> {
         self.ar.whole_grid = false;
         self.ar.whole_select = false;
         self.ar.case_copy = false;
-        let mut p = p?;
+        // One thing made from a select of several, or of a count not
+        // written as 1, is the error a list is (LISTS-1.3, CHOICES-1.8).
+        let mut p = p.map_err(|error| match error {
+            Error::BannedFor {
+                reason: "needsIndex",
+                ..
+            } if !self.dast.macro_has_index(m) && self.dast.macro_parts(m).len() == 1 => {
+                Error::ExtendsSeveral {
+                    referent: self.dast.macro_written(m),
+                    kind: "`<select>`".into(),
+                    component_type: self.dast.str(node).into(),
+                }
+            }
+            error => error,
+        })?;
         // A value made from a group holding one reference is made from what
         // that names (LISTS-2.4, #3714).
         let own = self.outlined(t).elems[e.index()].component_type;
