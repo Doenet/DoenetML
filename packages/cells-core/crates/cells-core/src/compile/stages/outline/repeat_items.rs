@@ -438,14 +438,17 @@ impl Outlining<'_> {
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
             // core makes one; a boolean or a text where the type says so
-            // (its `correctVertices`).
+            // (its `correctVertices`). A slider's `items` too, a number or
+            // a text each.
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
-                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => list
-                            .sequences
-                            .get(k)
-                            .is_some_and(|name| list.sequence_lives.iter().any(|(s, _)| s == name)),
+                        (PropSel::At(PropAt::Sequence(k)), Some(list)) => {
+                            ty.item_values()
+                                || list.sequences.get(k).is_some_and(|name| {
+                                    list.sequence_lives.iter().any(|(s, _)| s == name)
+                                })
+                        }
                         _ => false,
                     }
                 }
@@ -521,6 +524,7 @@ impl Outlining<'_> {
                         match crate::components::PropType::Is(e).value_kind() {
                             Some(ValueKind::Boolean) => EntryKind::Boolean,
                             Some(ValueKind::Text) => EntryKind::Text,
+                            _ if ty.item_values() => EntryKind::Number,
                             _ => EntryKind::Math,
                         }
                     }

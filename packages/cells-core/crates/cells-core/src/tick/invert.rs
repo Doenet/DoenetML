@@ -2127,7 +2127,14 @@ impl RequestEngine<'_> {
                     match self.sym.texts.as_mut().filter(|_| d.is_finite()) {
                         Some(texts) => {
                             let number = self.sym.engine.num(d);
-                            let id = texts.intern(&self.sym.engine.text(number));
+                            let kind = self.program.syms[s.index()].kind;
+                            let text = match kind {
+                                SymKind::TextAsNumber { latex: true, .. } => {
+                                    self.sym.engine.latex(number)
+                                }
+                                _ => self.sym.engine.text(number),
+                            };
+                            let id = texts.intern(&text);
                             produced.write(input, id);
                             true
                         }

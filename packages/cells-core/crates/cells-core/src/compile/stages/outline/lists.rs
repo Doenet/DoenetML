@@ -1427,15 +1427,31 @@ impl Outlining<'_> {
             .into_iter()
             .map(|(t, e)| ((t, e), self.order_operands(t, e)))
             .collect();
+        // One that orders another waits for its kind; where none is left
+        // that waits for no other, each is as its type alone tells.
+        let mut wait = true;
         loop {
             let found: Vec<_> = unknown
                 .iter()
+                .filter(|((t, _), refs)| {
+                    let rd = self.rd();
+                    let known = |p| {
+                        rd.ordered_kind(&self.ar, *t, p).is_some()
+                            || !rd.names_ordered_value(&self.ar, *t, p)
+                    };
+                    !wait || refs.iter().all(|&p| known(p))
+                })
                 .filter_map(|((t, e), refs)| Some(((*t, *e), self.operands_kind(*t, *e, refs)?)))
                 .collect();
             if found.is_empty() {
-                return;
+                if !std::mem::take(&mut wait) {
+                    return;
+                }
+                continue;
             }
             unknown.retain(|(at, _)| found.iter().all(|(f, _)| f != at));
+            let points = found.iter().filter(|(_, k)| *k == ValueKind::Point);
+            self.settled.point_orders.extend(points.map(|(at, _)| *at));
             self.settled.order_kinds.extend(found);
         }
     }
@@ -1488,6 +1504,7 @@ impl Outlining<'_> {
                 kinds.push(k);
             }
         }
+        let literals = kinds.len();
         if declared.is_none() {
             for c in &el.children {
                 if let Child::Elem(k) = c {
@@ -1517,8 +1534,27 @@ impl Outlining<'_> {
                     });
             kinds.push(kind?);
         }
-        let points = |k: &ValueKind| matches!(k, ValueKind::Point | ValueKind::List);
-        (!kinds.iter().any(points)).then(|| joined_kind(&kinds))
+        // A pair written beside a point is one (#4405).
+        if kinds[literals..].contains(&ValueKind::Point) {
+            let points = kinds[literals..].iter().all(|k| *k == ValueKind::Point);
+            // One of other than two coordinates among them: each entry is
+            // its point's value, a math (#2989).
+            let rd = self.rd();
+            let flat = |t: TemplateId, k: ElemId| rd.written_dims(t, k).is_none_or(|d| d == 2);
+            let flat = el.children.iter().all(|c| match c {
+                Child::Elem(k) => flat(t, *k),
+                _ => true,
+            }) && refs.iter().all(|&p| {
+                !self.ar.refs[p.index()].entries.is_empty()
+                    || (rd.static_target(&self.ar, t, p)).is_none_or(|(rt, x)| flat(rt, x))
+            });
+            return points.then_some(if flat {
+                ValueKind::Point
+            } else {
+                ValueKind::Math
+            });
+        }
+        (!kinds.contains(&ValueKind::List)).then(|| joined_kind(&kinds))
     }
 
     /// What the sort or shuffle `el` of template `t`, its reference children

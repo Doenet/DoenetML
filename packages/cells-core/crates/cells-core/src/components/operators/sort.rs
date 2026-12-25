@@ -610,6 +610,19 @@ pub(crate) fn wire_order(
     if converted.is_none() {
         one_type(ty, &mut ops, written)?;
     }
+    // A pair written beside a point is a point (#4405).
+    let mut pairs = Vec::new();
+    if !written && ops.iter().any(|o| o.kind == ValueKind::Point) {
+        for (i, o) in ops.iter_mut().enumerate() {
+            if let ListEntry::Text(_, text) = &o.entry
+                && let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
+                && let [GivenPoint::Tuple(xy)] = &points[..]
+            {
+                o.kind = ValueKind::Point;
+                pairs.push((i, xy.clone()));
+            }
+        }
+    }
     let mode = match converted {
         Some(mode) => mode,
         None => mode_of(ty, &ops)?,
@@ -685,20 +698,35 @@ pub(crate) fn wire_order(
             Mode::Point => {
                 let mut cells = Vec::with_capacity(n);
                 let mut keys = Vec::with_capacity(n);
-                for o in &ops {
-                    let ListEntry::Ref(p) = o.entry else {
-                        unreachable!("a point operand is a reference")
+                // A pair written beside vectors is one too, from the origin.
+                let beside = ops.iter().find_map(|o| match o.entry {
+                    ListEntry::Ref(p) => ctx.ref_of_elem(p),
+                    _ => None,
+                });
+                let from_origin =
+                    by_tail && beside.is_some_and(|v| ctx.ref_prop(v, "tail").is_some());
+                for (i, o) in ops.iter().enumerate() {
+                    let p = match o.entry {
+                        ListEntry::Ref(p) => Some(p),
+                        _ => None,
                     };
-                    let xy = [0, 1].map(|j| wiring.hidden(Source::coord(p, j)));
+                    let xy = match (p, pairs.iter().find(|(k, _)| *k == i)) {
+                        (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
+                        (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
+                        (None, None) => unreachable!("a point operand is a reference or a pair"),
+                    };
                     let key = match by_prop {
                         Some(_) => None,
+                        None if p.is_none() && from_origin => {
+                            Some(wiring.hidden(Source::constant(0.0)))
+                        }
                         None => point_key(ctx, &mut wiring, p, &xy, &by_component, by_tail),
                     };
                     keys.push(key);
                     if spatial {
                         let id = ctx
-                            .entry_math(&ListEntry::Ref(p))
-                            .expect("a reference is math");
+                            .entry_math(&o.entry)
+                            .expect("a reference or a pair is math");
                         cells.push(vec![
                             wiring.hidden(Source::sym_expr(id, crate::program::Post::None)),
                         ]);
@@ -927,7 +955,8 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                     ItemType::Number => ValueKind::Math,
                     ItemType::Text => ValueKind::Text,
                     ItemType::Boolean => ValueKind::Boolean,
-                    // A piece of text is no point: `mode_of` refuses it.
+                    // Its reader takes a pair as one; `mode_of` refuses
+                    // other text.
                     ItemType::Point => return Ok(()),
                 };
                 for o in ops.iter_mut() {
@@ -1104,14 +1133,15 @@ pub(crate) fn operands_of(
     Ok(ops)
 }
 
-/// The cell a point operand `p` (coordinates `xy`) is compared by: its
+/// The cell a point operand (coordinates `xy`; `p` where it is a reference,
+/// not a pair written) is compared by: its
 /// coordinate `component` (1-based), or its tail's when `tail` and it has
 /// one; None when it has no such coordinate, which compares as the
 /// missing value.
 fn point_key(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    p: RefId,
+    p: Option<RefId>,
     xy: &[Port; 2],
     component: &Source,
     tail: bool,
@@ -1119,7 +1149,7 @@ fn point_key(
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
     let tail_of = tail
-        .then(|| ctx.ref_of_elem(p))
+        .then(|| ctx.ref_of_elem(p?))
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
     let mut coord = |j: usize| match tail_of {
