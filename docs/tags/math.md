@@ -1749,12 +1749,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "$m.numListItems"'
             - 'after the load: no warning at "$mi.numListItems"'
-    cells:
-        ref: "#3585"
-        reason: "no numListItems property: an error, not a warning"
-        fails:
-            - 'after the load: no warning at "$m.numListItems"'
-            - 'after the load: no warning at "$mi.numListItems"'
 ```
 
 ### math.unordered: `unordered` compares a tuple's entries in any order

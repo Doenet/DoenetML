@@ -4791,6 +4791,26 @@ impl<'a> SourceReader<'a> {
                                     ]),
                                 );
                             }
+                            // A math's other name for its `numDimensions`,
+                            // retired: still read, with a warning (#3585).
+                            if name == "numListItems"
+                                && sel.is_some()
+                                && component_type.named_prop("numDimensions").is_some()
+                            {
+                                ar.warn_with(
+                                    m,
+                                    "cells-renamed-prop",
+                                    &format!(
+                                        "`${display}`: the property `{name}` of a `<{}>` is deprecated: use `numDimensions` instead",
+                                        component_type.tag()
+                                    ),
+                                    Vec::from([
+                                        ("reference", format!("${display}")),
+                                        ("name", name.to_string()),
+                                        ("to", "numDimensions".to_string()),
+                                    ]),
+                                );
+                            }
                             // A prop of a name every branch declares as a
                             // collection that this branch's lacks and
                             // another's has (`$cc.x.displayDigits` of a

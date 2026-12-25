@@ -897,6 +897,7 @@ export type MessageKey =
     | "cells-limit-reached"
     | "reference-goes-too-far"
     | "reference-entry-by-made-name"
+    | "reference-renamed-property"
     | "reference-has-no-value"
     | "reference-index-form-unsupported"
     | "reference-index-where-no-entries"
@@ -1925,6 +1926,7 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "cells-limit-reached",
     "reference-goes-too-far",
     "reference-entry-by-made-name",
+    "reference-renamed-property",
     "reference-has-no-value",
     "reference-index-form-unsupported",
     "reference-index-where-no-entries",

@@ -3885,6 +3885,10 @@ reference-goes-too-far =
 reference-entry-by-made-name =
     `{ $reference }` reads an entry by the name made for it, `{ $name }`, which is deprecated. Read it by an index instead, such as `$P.xs[2]` for the second coordinate of a point or `$g.vertices[2]` for the second vertex of a polygon.
 
+# $name and $to are property names: the one written, and the one to write.
+reference-renamed-property =
+    `{ $reference }` reads the property `{ $name }`, which is deprecated. Use `{ $to }` instead.
+
 reference-has-no-value =
     `{ $reference }` has no value to read here. To read one of its properties, write the property's name after a `.`.
 
