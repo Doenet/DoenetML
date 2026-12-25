@@ -4635,8 +4635,13 @@ impl<'a> PlanCtx<'_, 'a> {
     /// (LISTS-1.7, #4458). None for anything else.
     pub(crate) fn list_as_one_value(&self, p: RefId) -> Option<String> {
         let rd = &self.p.rd;
-        rd.names_a_list_value(&self.p.ar, self.t, p)
-            .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
+        let ar = &self.p.ar;
+        // A list property (a cobweb's `correctVertices`), and a repeat,
+        // are lists too.
+        (rd.names_a_list_value(ar, self.t, p)
+            || rd.names_iterations(ar, self.t, p, false)
+            || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
+        .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.

@@ -39,4 +39,13 @@ spec! {
                   <text name="t">$n.text $i.text $b.text $w.text</text>"#;
         expect { "t.value" = "true false true false" }
     }
+
+    // A list is not one value, nor a number true or false: a type mix, so
+    // not true (LISTS-1.7, VALUES-1.4).
+    case "of a list or a number, which is not true" {
+        doenet r#"<setup><list name="l" type="boolean">true true</list><number name="k">2</number>
+                  <repeatForSequence name="r" from="1" to="2" valueName="v"><boolean>true</boolean></repeatForSequence></setup>
+                  <not name="a">$l</not><not name="b">$k</not><not name="c">$r</not><not name="d">$l[1]</not>"#;
+        expect { "a.value" = 1, "b.value" = 1, "c.value" = 1, "d.value" = 0 }
+    }
 }
