@@ -507,6 +507,10 @@ reference-no-referent = No s'alcontró dengún referenti pa la referencia: `{ $r
 
 reference-multiple-referents = S'alcontrarun muchus referentis pa la referencia: `{ $reference }`
 
+reference-names-nothing = No s'alcontró dengún referenti pa la referencia: `{ $reference }`
+
+reference-names-several = S'alcontrarun muchus referentis pa la referencia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formatu no válidu pa l'atributu { $attribute } de `<{ $componentType }>`.

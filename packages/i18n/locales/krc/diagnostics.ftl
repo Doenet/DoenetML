@@ -513,6 +513,10 @@ reference-no-referent = Ссылка ючюн зат табылмады: `{ $ref
 
 reference-multiple-referents = Ссылка ючюн бир къауум зат табылды: `{ $reference }`
 
+reference-names-nothing = Ссылка ючюн зат табылмады: `{ $reference }`
+
+reference-names-several = Ссылка ючюн бир къауум зат табылды: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементни { $attribute } атрибутуну форматы тюз тюйюлдю.

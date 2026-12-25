@@ -440,6 +440,10 @@ reference-no-referent = Walay nakit-an nga gitudlo sa reperensiya: `{ $reference
 
 reference-multiple-referents = Daghan ang nakit-an nga gitudlo sa reperensiya: `{ $reference }`
 
+reference-names-nothing = Walay nakit-an nga gitudlo sa reperensiya: `{ $reference }`
+
+reference-names-several = Daghan ang nakit-an nga gitudlo sa reperensiya: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Dili balido ang porma sa atributo nga { $attribute } sa `<{ $componentType }>`.

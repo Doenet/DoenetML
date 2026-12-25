@@ -507,6 +507,10 @@ reference-no-referent = U á feni na wan soni di di lefeensi aki ta lei: `{ $ref
 
 reference-multiple-referents = U feni möön kuma wan soni di di lefeensi aki ta lei: `{ $reference }`
 
+reference-names-nothing = U á feni na wan soni di di lefeensi aki ta lei: `{ $reference }`
+
+reference-names-several = U feni möön kuma wan soni di di lefeensi aki ta lei: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di foomati u di atibut { $attribute } u `<{ $componentType }>` á bunu.

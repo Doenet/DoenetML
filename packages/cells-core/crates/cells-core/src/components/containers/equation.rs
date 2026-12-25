@@ -9,7 +9,7 @@ use crate::program::{OpSpec, SymKind, texts::Sep};
 
 /// An equation's number as text, its `equationTag`: a join of its
 /// `equationNumber`, made as a join is when a count changes (ADR 0058).
-const TAG: OpSpec = OpSpec::Sym(SymKind::JoinWith {
+pub(crate) const TAG: OpSpec = OpSpec::Sym(SymKind::JoinWith {
     n: 1,
     kinds: 0,
     sep: Sep::Dot,
@@ -66,7 +66,7 @@ pub(crate) mod numbered_display_math {
         /// `<mdn>`: displayed math notation, one line per `<mrow>`, as an
         /// `<md>`; each row is numbered unless its own `number` says not.
         tags: ["mdn"],
-        flags: [container],
+        flags: [container, tags_rows, numbers_rows],
         encloses: Notation,
         props {
             // Its LaTeX and that LaTeX's text, as an `<md>`'s (#4266).
@@ -95,7 +95,6 @@ pub(crate) mod numbered_display_math {
 /// `<mrow>`: one line of a display, numbered or not.
 pub(crate) mod math_row {
     use crate::compile::api::*;
-    use crate::components::ComponentType;
     use crate::components::define::*;
     use crate::error::{Error, Result};
 
@@ -147,7 +146,7 @@ pub(crate) mod math_row {
                         .into(),
                 ));
             }
-            None => ctx.enclosing_type() == Some(ComponentType::NumberedDisplayMath),
+            None => (ctx.enclosing_type()).is_some_and(|ty| ty.def().flags.numbers_rows),
         };
         let tag = if numbered {
             Source::computed(super::TAG, vec![Props::PORTS.equationNumber])

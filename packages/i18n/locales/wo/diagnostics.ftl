@@ -445,6 +445,10 @@ reference-no-referent = Gisuñu dara ci reyfeerãs bi: `{ $reference }`
 
 reference-multiple-referents = Gis nañu ay lu bare ci reyfeerãs bi: `{ $reference }`
 
+reference-names-nothing = Gisuñu dara ci reyfeerãs bi: `{ $reference }`
+
+reference-names-several = Gis nañu ay lu bare ci reyfeerãs bi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Tegtal bi baaxul ngir sifaa { $attribute } bu `<{ $componentType }>`.

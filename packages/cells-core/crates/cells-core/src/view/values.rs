@@ -13,6 +13,22 @@ use super::kinds::{TRANSPARENT, is, shows_items};
 use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
+/// The types math notation shows by the LaTeX their own element draws
+/// outside a graph.
+const DRAWN_AS_LATEX: [&str; 11] = [
+    "vector",
+    "line",
+    "bestFitLine",
+    "equilibriumLine",
+    "angle",
+    "matrix",
+    "atom",
+    "ion",
+    "ionicCompound",
+    "electronConfiguration",
+    "odeSystem",
+];
+
 /// The key a prop's infinite number is sent under: JSON has no
 /// `Infinity`, so the view sends `{"$nonFinite": "-Infinity"}`, and the
 /// core API's document reads it back as the number when it parses the
@@ -397,6 +413,21 @@ impl Reader<'_> {
         // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205).
         if tag == "point" {
             return super::graph::point_latex(self, c);
+        }
+        // So do a vector (its displacement), a line (its equation), an
+        // angle, a matrix and a chemical symbol: the LaTeX each is drawn
+        // by outside a graph, wherever it stands.
+        if DRAWN_AS_LATEX.contains(&tag)
+            && let Some(props) =
+                super::elements::contract(doc.component_type(c)).and_then(|contract| contract.props)
+        {
+            let in_graph = std::mem::replace(&mut self.in_graph, false);
+            let mut drawn = props(self, c);
+            self.in_graph = in_graph;
+            return match drawn.remove("latex") {
+                Some(serde_json::Value::String(latex)) => latex,
+                _ => String::new(),
+            };
         }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).

@@ -22,6 +22,9 @@ pub(crate) struct ItemCtx<'p> {
     /// made), for what attributes it writes.
     dast: &'p crate::dast::Dast,
     owner_node: NodeId,
+    /// The nearest element written that the repeat is in, itself or, for a
+    /// row a type makes, the element that makes it.
+    written_node: NodeId,
 }
 
 impl ItemCtx<'_> {
@@ -42,6 +45,31 @@ impl ItemCtx<'_> {
     /// may take writes, which its hold decides (a sequence's, #3799).
     pub(crate) fn owner_writes(&self, name: &str) -> bool {
         self.owner_node != NodeId::NONE && self.dast.attr_peek(self.owner_node, name).is_some()
+    }
+
+    /// Whether attribute `name` of the element that makes the item, through
+    /// the rows it makes, has a reference in it (a matrix input's
+    /// `prefill="$A"`, which its boxes follow).
+    pub(crate) fn maker_reads(&self, name: &str) -> bool {
+        self.written_node != NodeId::NONE
+            && self
+                .dast
+                .attr_peek(self.written_node, name)
+                .is_some_and(|a| {
+                    (self.dast.attr_children(a).iter())
+                        .any(|&n| self.dast.kind(n) == NodeKind::Macro)
+                })
+    }
+
+    /// The value the item follows until one is written to it, port
+    /// `followed`, and then what was written, both `held` (a math of its
+    /// own) and whether one was, `entered`, saved (ADR 0012, amended).
+    pub(crate) fn following(&mut self, entered: Param, followed: Port) -> Source {
+        let entered = self.wiring.param(entered, 0.0);
+        let held = self
+            .wiring
+            .hidden_wire(Wire::given_math(GivenId::Children(0), None));
+        Source::vector(crate::program::VecOp::Follow, vec![entered, followed, held])
     }
 
     /// A given value `v` of the iteration, `id`, which a write sets and a
@@ -116,6 +144,11 @@ impl Planning<'_> {
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
         let owner_node = owner_row.node;
+        let written_node =
+            std::iter::successors(Some((t, e)), |&(t, _)| self.rd.outlined_parent(t))
+                .map(|(t, e)| self.rd.own_row(t, e).node)
+                .find(|&n| n != NodeId::NONE)
+                .unwrap_or(NodeId::NONE);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         let has_item = self.has_item(t, e);
@@ -139,6 +172,7 @@ impl Planning<'_> {
                         wiring: ElemWiring::of(item_ty),
                         dast: self.rd.dast,
                         owner_node,
+                        written_node,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;

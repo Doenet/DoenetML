@@ -925,6 +925,25 @@ export type MessageKey =
     | "graph-bounds-cross"
     | "attribute-default-while-unusable"
     | "choice-input-preselect-names-none"
+    | "math-operand-missing"
+    | "number-holds-blank"
+    | "math-not-read"
+    | "text-compared-with-quotes"
+    | "is-response-outside-award"
+    | "feedback-codes-undefined"
+    | "function-iterates-none"
+    | "side-by-side-child-not-a-block"
+    | "answer-inside-math"
+    | "action-can-never-act"
+    | "action-refused-now"
+    | "action-changes-components"
+    | "search-sorted-target-not-a-number"
+    | "change-can-never-land"
+    | "change-reaches-source-twice"
+    | "coordinate-third-dropped"
+    | "coordinate-third-zero"
+    | "legend-label-not-drawn"
+    | "cascade-message-not-shown"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1931,6 +1950,25 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "graph-bounds-cross",
     "attribute-default-while-unusable",
     "choice-input-preselect-names-none",
+    "math-operand-missing",
+    "number-holds-blank",
+    "math-not-read",
+    "text-compared-with-quotes",
+    "is-response-outside-award",
+    "feedback-codes-undefined",
+    "function-iterates-none",
+    "side-by-side-child-not-a-block",
+    "answer-inside-math",
+    "action-can-never-act",
+    "action-refused-now",
+    "action-changes-components",
+    "search-sorted-target-not-a-number",
+    "change-can-never-land",
+    "change-reaches-source-twice",
+    "coordinate-third-dropped",
+    "coordinate-third-zero",
+    "legend-label-not-drawn",
+    "cascade-message-not-shown",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

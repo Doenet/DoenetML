@@ -406,9 +406,10 @@ impl Document {
         }
     }
 
-    /// Whether an element reads the first items of a collection.
+    /// Whether an element reads the first items of a collection, or would
+    /// were it shorter.
     fn reads_first_items(&self) -> bool {
-        !self.built.structure.capped.is_empty()
+        !self.built.structure.capped.is_empty() || !self.loaded.overfull.is_empty()
     }
 
     /// How many items elements must be compiled to read, where one was
@@ -435,7 +436,8 @@ impl Document {
         };
         let compiled = Self::compile(compiled.dast.clone(), options, needs)?;
         let (mut doc, _) = Self::settle_load(compiled, LoadOptions::clone(options))?;
-        doc.reader_styles = self.reader_styles.clone();
+        doc.restyled = self.restyled.clone();
+        doc.restyle();
         doc.recompute = self.recompute;
         doc.read_only = self.read_only;
         doc.set_auto_submit(self.auto_submit);
@@ -471,6 +473,7 @@ impl Document {
         doc.set_auto_submit(options.auto_submit);
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
+        doc.follow_styles(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
         doc.loaded.literal_attrs = Arc::new(crate::dast::LiteralAttrs::new(&compiled.dast));
         Ok(doc)
@@ -614,6 +617,7 @@ impl Document {
         self.built = built;
         self.session = session;
         self.math.engine.mark_permanent();
+        self.restyle_rebuilt();
         Ok(passes)
     }
 }

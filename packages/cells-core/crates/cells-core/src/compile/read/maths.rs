@@ -679,7 +679,7 @@ impl SourceReader<'_> {
                         "`{}` is an empty list: in brackets it gives no entries there",
                         written(&display)
                     ),
-                    std::collections::BTreeMap::from([
+                    Vec::from([
                         ("hasReference", "yes".to_string()),
                         ("reference", written(&display).to_string()),
                     ]),

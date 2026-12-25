@@ -722,6 +722,9 @@ pub enum SymKind {
         scientific: bool,
         /// `unionFromU`.
         union_from_u: bool,
+        /// Read whatever the LaTeX holds, math 0 its value only where it
+        /// is no math: a `prefillLatex` that names a text.
+        any: bool,
     },
     /// The text of math notation's LaTeX, input 0 (a string id): an
     /// `<m>`'s, or with `rows` an `<md>`'s, its rows' texts with their
@@ -1178,7 +1181,9 @@ pub enum SymKind {
     /// shows lowered to numbers): a math's text, its numbers' subscripts and
     /// superscripts in Unicode (`latex` false), or its LaTeX, rounded and
     /// written as its own display settings ask, a NaN setting not given;
-    /// a string id it makes (#2987).
+    /// a string id it makes (#2987). A `number` shows its value alone, NaN
+    /// where that is a symbol; one also `plain` is the value of a prop that
+    /// may hold one (a coordinate `a`), shown as the math it is.
     MathText {
         /// LaTeX, not text.
         latex: bool,
@@ -2737,6 +2742,7 @@ mod arity {
                 split: true,
                 scientific: false,
                 union_from_u: false,
+                any: false,
             }),
             OpSpec::Sym(SymKind::LatexAsMath),
             OpSpec::Sym(SymKind::NotationText { rows: false }),

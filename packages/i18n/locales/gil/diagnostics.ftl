@@ -557,6 +557,10 @@ reference-no-referent = Akea te bwai ae kuneaki ibukin te reference: `{ $referen
 
 reference-multiple-referents = A bati bwaai aika kuneaki ibukin te reference: `{ $reference }`
 
+reference-names-nothing = Akea te bwai ae kuneaki ibukin te reference: `{ $reference }`
+
+reference-names-several = A bati bwaai aika kuneaki ibukin te reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = E aki eti katein te attribute ae { $attribute } ibukin te `<{ $componentType }>`.

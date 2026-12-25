@@ -1583,6 +1583,12 @@ pub struct Flags {
     /// settings, so it shares what a write sets with its referent, whatever
     /// that was written as (REFERENCES-1.1).
     pub shown_extend_is_bare: bool,
+    /// A display whose LaTeX tags its rows with their numbers (an `<md>`):
+    /// an extend's rows are numbered where it is shown, so even a bare one
+    /// is planned (#4811).
+    pub tags_rows: bool,
+    /// Its rows are numbered where they do not say (an `<mdn>`).
+    pub numbers_rows: bool,
     /// Lends its items the owned children it declares (ADR 0080, #4255):
     /// a point list's constraints, owned by a point, constrain each of its
     /// points. The outline leaves such a child to it, as to the owner.
@@ -2094,6 +2100,13 @@ pub struct ExprOf {
 }
 
 impl PropDef {
+    /// Whether it holds a setting the view draws by, so that one written
+    /// with a reference is drawn as this holds it: an echo (ADR 0124), or
+    /// a check-work button's label, which its planner reads.
+    pub(crate) fn is_setting(&self) -> bool {
+        self.echo.is_some() || self.name == "submitLabel"
+    }
+
     /// Whether it is computed from one of the props at `positions`.
     pub(crate) fn computed_from(&self, positions: &[usize]) -> bool {
         matches!(self.from, PropFrom::Computed { args, .. } if args.iter().any(
