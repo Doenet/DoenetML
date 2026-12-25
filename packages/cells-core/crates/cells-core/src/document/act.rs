@@ -1073,21 +1073,11 @@ impl Document {
     /// a reload, after which nothing is being edited, and after a
     /// rebuild, which withholds inputs or shows them again.
     pub(crate) fn enter_edits(&mut self, out: &mut TickOutcome, all: bool) {
-        let inputs = self.built.edit_inputs.get_or_init(|| {
-            (0..self.built.n_components())
-                .map(|i| CompIdx::new(i as u32))
-                .filter(|&c| {
-                    let ty = self.built.component_type(c);
-                    ty.prop_index("immediateBase").is_some()
-                        && ty.prop_index("immediateEdit").is_some()
-                })
-                .collect()
-        });
+        let inputs = self.edit_inputs();
         if inputs.is_empty() {
             return;
         }
-        let inputs = inputs.clone();
-        self.drop_replaced_edits(&inputs);
+        self.drop_replaced_edits(&inputs, false);
         let pending: Vec<CompIdx> = inputs
             .into_iter()
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
@@ -1100,12 +1090,42 @@ impl Document {
         }
     }
 
+    /// The inputs that keep an edit not entered.
+    fn edit_inputs(&self) -> Vec<CompIdx> {
+        let made = self.built.edit_inputs.get_or_init(|| {
+            (0..self.built.n_components())
+                .map(|i| CompIdx::new(i as u32))
+                .filter(|&c| {
+                    let ty = self.built.component_type(c);
+                    ty.prop_index("immediateBase").is_some()
+                        && ty.prop_index("immediateEdit").is_some()
+                })
+                .collect()
+        });
+        made.clone()
+    }
+
+    /// Enter every edit of a state just restored (SAVING-2.4). Each saved
+    /// was over its input's value, a replaced one's base being -1, and that
+    /// value may have an id of its own in this session: its base is the
+    /// value now.
+    pub(super) fn enter_restored_edits(&mut self) {
+        let inputs = self.edit_inputs();
+        self.drop_replaced_edits(&inputs, true);
+        self.enter_edits(&mut TickOutcome::default(), true);
+    }
+
     /// Of `inputs`, drop each edit typed over a value that is no longer the
     /// input's: a change from elsewhere replaced it, and it is gone whatever
     /// the value becomes after (INTERACTION-1.8, #4434). Its base is -1,
     /// which no value is, as an entry leaves it. Nothing reads the
     /// difference now: the input shows its value since the change.
-    fn drop_replaced_edits(&mut self, inputs: &[CompIdx]) {
+    ///
+    /// A value written again as it was, a text or a math with an id of its
+    /// own (ADR 0121), is no change: the edit is over it. With `restored`,
+    /// each edit is.
+    fn drop_replaced_edits(&mut self, inputs: &[CompIdx], restored: bool) {
+        let mut kept = false;
         for &c in inputs {
             let ty = self.component_type(c);
             let entered = ty.prop_index("expr").or_else(|| ty.prop_index("value"));
@@ -1130,8 +1150,36 @@ impl Document {
                 && self.is_essential(base)
                 && !same(over, now)
             {
-                self.built.cells[base.index()] = -1.0;
+                let again = restored || self.same_content(base, value);
+                kept |= again;
+                self.built.cells[base.index()] = if again { now } else { -1.0 };
             }
+        }
+        // Each edit kept shows again.
+        if kept {
+            self.recompute();
+        }
+    }
+
+    /// Whether `value` holds the text, or the math as written, of `base`,
+    /// an edit's base.
+    fn same_content(&self, base: CellIdx, value: CellIdx) -> bool {
+        use crate::program::ValueType;
+        let at = |c: CellIdx| self.cells.get(c.index()).copied().filter(|v| !v.is_nan());
+        let (Some(over), Some(now)) = (at(base), at(value)) else {
+            return false;
+        };
+        match self.value_types.get(value.index()) {
+            // A typed text its owner has replaced since is no text now.
+            Some(ValueType::Text) => {
+                let was = self.text_of(over);
+                was.is_some() && was == self.text_of(now)
+            }
+            Some(ValueType::Math) => {
+                let text = |v| self.math.engine.text(crate::sym::Handle::from_value(v));
+                text(over) == text(now)
+            }
+            _ => false,
         }
     }
 
