@@ -1462,6 +1462,12 @@ impl<'a> PlanCtx<'_, 'a> {
                         texts,
                     });
                 }
+                // Those of its cases come between (#4447).
+                "conditionalContent" => {
+                    at += (d.choice_cases(k).iter().flatten())
+                        .map(|c| c.choices.len())
+                        .sum::<usize>();
+                }
                 _ => {}
             }
         }
@@ -1505,10 +1511,28 @@ impl<'a> PlanCtx<'_, 'a> {
                     at += cases.iter().map(|c| c.choices.len()).sum::<usize>();
                     out.push((start, cases));
                 }
+                "shuffle" | "sort" => {
+                    at += (d.children(k).iter())
+                        .filter(|&&c| d.kind(c) == NodeKind::Element && d.str(c) == "choice")
+                        .count();
+                }
                 _ => {}
             }
         }
         Ok(out)
+    }
+
+    /// Whether some of the choices this `<choice>` is among come and go, a
+    /// `<conditionalContent>` its input holds (#4447).
+    pub(crate) fn among_live_choices(&self) -> bool {
+        let Some((at, ae, _)) = self.p.rd.enclosing_row(self.t, self.e) else {
+            return false;
+        };
+        let (d, node) = (self.p.rd.dast, self.p.rd.own_row(at, ae).written());
+        node != NodeId::NONE
+            && d.children(node)
+                .iter()
+                .any(|&k| d.choice_cases(k).is_some())
     }
 
     /// The error of an element whose written content is an input and
@@ -5643,6 +5667,9 @@ impl<'a> PlanCtx<'_, 'a> {
             ("form", what.form.to_string()),
         ]);
         self.p.ar.warn_with(node, "doenet-w0203", &message, args);
+        // Read by nothing, so no choice it goes through needs a stand-in
+        // for the name.
+        self.names_nothing(p);
         Some(Source::constant(crate::program::MISSING))
     }
 
@@ -6121,6 +6148,28 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// What is written in the element, in document order: its element
+    /// children, the references among them, planned, and any text that is
+    /// not blank.
+    pub(crate) fn content_written(&mut self) -> Result<Vec<Written>> {
+        let scope = self.p.rd.child_scope(self.t, self.e);
+        let mut elems = self.children_through(|_| false).into_iter();
+        let mut out = Vec::new();
+        for child in self.elem().children.clone() {
+            match child {
+                Child::Elem(_) => out.extend(elems.next().map(Written::Elem)),
+                Child::Macro(id) => {
+                    let node = self.p.rd.ref_children(self.t)[id.index()].node;
+                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, node)?;
+                    out.push(Written::Ref(p));
+                }
+                Child::Text(s) if self.p.rd.dast.strings.get(s).trim().is_empty() => {}
+                Child::Text(_) => out.push(Written::Text),
+            }
+        }
+        Ok(out)
+    }
+
     /// Whether the element has a child other than blank text: a `<block>`
     /// with none shows nothing.
     pub(crate) fn has_content(&self) -> bool {
@@ -6238,13 +6287,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        self.child_count_of(self.e)
+        self.child_count_of(self.e, false)
     }
 
-    /// The most components a `held_by` among the element's children
-    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
-    /// children, or of such a one's, is one it can't count
-    /// ([`Self::child_count`]) or a reference.
+    /// How many panels a `<sideBySide>` has: [`Self::child_count`], and
+    /// each text among them that isn't blank (sideBySide.panels).
+    pub(crate) fn panel_count(&self) -> Option<usize> {
+        self.child_count_of(self.e, true)
+    }
+
+    /// The most panels a `held_by` among the element's children holds, an
+    /// `<sbsGroup>`'s per row ([`Self::panel_count`]); none when one of the
+    /// children, or of such a one's, is one it can't count or a reference.
     pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
         let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
@@ -6253,7 +6307,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
                     if ty == held_by {
-                        most = most.max(self.child_count_of(k)?);
+                        most = most.max(self.child_count_of(k, true)?);
                     } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }
@@ -6264,9 +6318,14 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(most)
     }
 
-    /// [`Self::child_count`] of the element `e` beside it in its template.
-    fn child_count_of(&self, e: ElemId) -> Option<usize> {
-        let mut n = 0;
+    /// [`Self::child_count`] of the element `e` beside it in its template,
+    /// with its texts that aren't blank where `texts` is set.
+    fn child_count_of(&self, e: ElemId, texts: bool) -> Option<usize> {
+        let mut n = if texts {
+            self.p.rd.texts_written(self.t, e)
+        } else {
+            0
+        };
         for c in self.p.rd.list_items(self.t, e) {
             match c {
                 Child::Text(_) => {}
@@ -6512,6 +6571,14 @@ impl<'a> PlanCtx<'_, 'a> {
 /// piecewise function (ADR 0049, [`PlanCtx::children_playing`]).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Inner(ElemId);
+
+/// One thing written in an element ([`PlanCtx::content_written`]).
+pub(crate) enum Written {
+    Elem(Reached),
+    Ref(RefId),
+    /// Text that is not blank.
+    Text,
+}
 
 /// A child [`PlanCtx::children_through`] reaches: the child, its type, its
 /// record as parsed (none for one that failed to parse), the place (from
