@@ -20,10 +20,33 @@ function hold(control) {
     });
 }
 
-/** Wait until `n` replies are held. */
-function heldCount(control, n) {
+/** Whether a held message is the core's reply to a key that left the
+ * input holding `value`: the reply carries the value it reached. */
+const repliesWith = (m, value) => JSON.stringify(m.data).includes(`"${value}"`);
+
+/**
+ * Wait until the reply to the key that left the input holding `value` is
+ * held. Count by what each key promises (its reply carries what was typed),
+ * not by how many messages are held: a reply to something else still on its
+ * way when the hold began (a load's or a focus's) is held too, as Comlink
+ * gives each request one reply of its own.
+ */
+function heldReplyTo(control, value) {
     cy.window().should(() => {
-        expect(control.held).to.have.length(n);
+        expect(
+            control.held.some((m) => repliesWith(m, value)),
+            `a held reply carrying "${value}"`,
+        ).to.be.true;
+    });
+}
+
+/** Deliver the held messages in order, up to and including the reply that
+ * carries `value`. */
+function releaseThrough(control, value) {
+    cy.window().then(() => {
+        const i = control.held.findIndex((m) => repliesWith(m, value));
+        expect(i, `a held reply carrying "${value}"`).to.be.at.least(0);
+        control.release(i + 1);
     });
 }
 
@@ -55,11 +78,11 @@ describe(
             cy.get("#ti_input").should("exist");
             hold(control);
             cy.get("#ti_input").type("90");
-            heldCount(control, 2);
+            heldReplyTo(control, "90");
 
             // The first key's reply is drawn; the box must still read what was
             // typed.
-            cy.window().then(() => control.release(1));
+            releaseThrough(control, "9");
             cy.get("#iv").should("have.text", "9");
             cy.get("#ti_input").should("have.value", "90");
 
@@ -134,9 +157,9 @@ describe(
             cy.get("#mi textarea").should("exist");
             hold(control);
             cy.get("#mi textarea").type("90", { force: true });
-            heldCount(control, 2);
+            heldReplyTo(control, "90");
 
-            cy.window().then(() => control.release(1));
+            releaseThrough(control, "9");
             cy.get("#iv").should("have.text", "9");
             mathBoxShows("90");
 
@@ -176,9 +199,9 @@ describe(
             cy.get("#editor .cm-content").focus();
             hold(control);
             cy.get("#editor .cm-content").type("90");
-            heldCount(control, 2);
+            heldReplyTo(control, "90");
 
-            cy.window().then(() => control.release(1));
+            releaseThrough(control, "9");
             // CodeMirror holds back a value given to it while the reader types
             // until the last key is some ticks old, so a stale value lands late:
             // wait past that, then check once, as in the original.
