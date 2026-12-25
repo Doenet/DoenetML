@@ -533,6 +533,10 @@ impl<'c> Builder<'c> {
 
     /// The expression slot a prop stands for, by its type's [`ExprOf`](crate::components::ExprOf).
     pub(in crate::build) fn expr_target(&mut self, slot: SlotId) -> Option<SlotId> {
+        // What a cell chooses among symbolic maths (`$r[$k].m`).
+        if let Some(&expr) = self.chosen_exprs.get(&slot) {
+            return Some(expr);
+        }
         let comp = self.slot_comp[slot.index()];
         if comp == CompIdx::NONE {
             return None;
@@ -590,7 +594,10 @@ impl<'c> Builder<'c> {
             && matches!(
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
-                    SymKind::Entry | SymKind::EntryInside | SymKind::NumberAsMath { .. }
+                    SymKind::Entry
+                        | SymKind::EntryInside
+                        | SymKind::NumberAsMath { .. }
+                        | SymKind::NumberAsWritten { .. }
                 ))
             )
         {

@@ -324,6 +324,18 @@ pub(crate) fn plan_list_as(
         if !trailing {
             return Err(collection_not_last());
         }
+        // One left whole, its iterations no one value each (`$v+1` with no
+        // tag around it): as one number it would be no value at all.
+        if kind == EntryKind::Number
+            && entries
+                .iter()
+                .any(|entry| matches!(entry, ListEntry::Ref(p) if ctx.items_count(*p).is_some()))
+        {
+            return Err(crate::error::Error::Unsupported(
+                "a <repeat> or <collect> in a list of numbers whose items are not each one value: write each in a <number>"
+                    .into(),
+            ));
+        }
         (entries, counts)
     } else {
         // A repeat or a collect before other items, in a list of numbers:
@@ -536,29 +548,17 @@ fn entry_wire(
             }),
         _ => false,
     };
+    // A math the build lowers to numbers: as written, its number what a
+    // write through the list lands on, or a symbolic number (ADR 0139,
+    // amended). A template of it would leave the math no writer (#3610).
+    if kind == EntryKind::Math
+        && let ListEntry::Ref(p) = entry
+        && let Some(source) = ctx.lowered_math(p)
+    {
+        return source.into();
+    }
     {
         match entry {
-            // A math the build lowers, one number written: its number as
-            // math, which a write through the list lands on as a number,
-            // or as a symbolic number (ADR 0139, amended). A template of
-            // it would leave the math no writer (#3610).
-            ListEntry::Ref(p)
-                if kind == EntryKind::Math
-                    && ctx.ref_written_tag(p) == Some("math")
-                    && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal) =>
-            {
-                Source::op(
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: true,
-                        symbolic: true,
-                    }),
-                    vec![crate::compile::ir::Arg::Ref(
-                        p,
-                        crate::compile::ir::Sel::Whole,
-                    )],
-                )
-                .into()
-            }
             // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
             // number as math, which a write of a number through the list
             // lands on; a symbol it takes none of (a number is no math).

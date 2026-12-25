@@ -527,7 +527,7 @@ impl ComponentType {
             | Differences | MatrixRow | MatrixColumn | CappedMathList => ListOf(Math),
             TextList | CappedTextList => ListOf(Text),
             BooleanList | CappedBooleanList => ListOf(Boolean),
-            PointList | Intersection => ListOf(Point),
+            PointList | CappedPointList | Intersection => ListOf(Point),
             VectorList => ListOf(Vector),
             IntervalList => ListOf(Interval),
             // Indices and counts (ADR 0078).

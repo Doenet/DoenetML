@@ -194,3 +194,23 @@ fn a_running_sum_over_a_list_of_live_length_loads_at_once() {
     assert_eq!(shown(&doc, "p"), "1, 3, 10");
     assert!(now.elapsed() < std::time::Duration::from_secs(8));
 }
+
+/// The document is built again when the length changes: what was typed
+/// elsewhere stays.
+#[test]
+fn what_is_typed_elsewhere_stays_as_a_collected_list_s_length_changes() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="2"/><mathInput name="other"/>
+        <section name="s"><list><repeatForSequence length="$n" valueName="v"><math>x+$v</math></repeatForSequence></list></section>
+        <p name="p"><collect componentType="math" from="$s"/></p><p name="q">$other.value</p>"#,
+    )
+    .unwrap();
+    common::type_into(&mut doc, "other", "y^2");
+    let typed = shown(&doc, "q");
+    assert_eq!(typed, "y²");
+    for (n, want) in [("3", "x + 1, x + 2, x + 3"), ("1", "x + 1")] {
+        common::type_into(&mut doc, "n", n);
+        assert_eq!(shown(&doc, "p"), want);
+        assert_eq!(shown(&doc, "q"), typed);
+    }
+}

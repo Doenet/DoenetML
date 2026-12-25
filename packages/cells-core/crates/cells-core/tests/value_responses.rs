@@ -144,3 +144,31 @@ fn a_list_considered_as_a_response_is_one_holding_it() {
         );
     }
 }
+
+/// A field naming one of an answer's responses, where it also records a
+/// list whole, whose reference is written nowhere: the load read that
+/// reference's path and stopped the core.
+#[test]
+fn a_field_beside_a_list_recorded_whole_names_its_response() {
+    let doc = load(
+        r#"<setup><list name="l" type="math">1 2</list><number name="k">7</number></setup>
+           <graph decorative><cobwebPolyline name="c" function="x/2" initialPoint="(1,0)" numPoints="3"/></graph>
+           <answer name="a"><award><when>true</when></award>
+             <considerAsResponses><number name="n">$k</number> $c.vertices $l</considerAsResponses></answer>
+           <boolean name="b">$a.submittedResponses.n = 1</boolean>
+           <boolean name="none">$a.submittedResponses.other = 1</boolean>"#,
+    )
+    .unwrap();
+    assert!(
+        !doc.diagnostics().iter().any(|d| d.message.contains(".n'")),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "doenet-e0101" && d.message.contains("other")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

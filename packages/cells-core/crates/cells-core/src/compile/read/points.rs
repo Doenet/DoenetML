@@ -36,6 +36,23 @@ pub(in crate::compile) fn collect_as_points() -> Error {
     )
 }
 
+/// The error of a list of points whose count is a cell (a cobweb's
+/// `vertices`) where the points are as many as the source says: not read as
+/// its first point.
+pub(in crate::compile) fn live_points() -> Error {
+    Error::Unsupported(
+        "a list of points whose length a value gives, read as points here: name each point, as `$c.vertices[1] $c.vertices[2]`".into(),
+    )
+}
+
+/// A reference not planned yet, of element `e` of template `t`, that
+/// counting points reads.
+struct Unplanned {
+    t: TemplateId,
+    e: ElemId,
+    m: NodeId,
+}
+
 /// Reading the source, point lists: an attribute's points and how many a list
 /// holds. Run by parsing, for an element's record.
 impl<'a> SourceReader<'a> {
@@ -66,15 +83,18 @@ impl<'a> SourceReader<'a> {
                 Token::Cell(p) => {
                     let p = *p;
                     i += 1;
+                    // How many points it names, planning what tells.
+                    let counted = self.count_points_named(ar, t, p);
                     // A list of points named whole (`through="$pts"`): a
                     // point per entry, where its source counts them
-                    // (#4058).
+                    // (#4058); else refused, not read as its first.
                     if ar.refs[p.index()].prop.is_none()
-                        && let Some((n_ty, n)) = self
-                            .static_target(ar, t, p)
-                            .and_then(|(cur_t, e)| self.literal_point_list_len(cur_t, e))
+                        && let Some((cur_t, e)) = self.static_target(ar, t, p)
+                        && let ty = self.outlined(cur_t).elems[e.index()].component_type
+                        && ty.plays(Role::PointValues)
                     {
-                        for (ty, k) in (1..=n).map(|k| (n_ty, k)) {
+                        let n = counted.ok_or_else(live_points)?;
+                        for k in 1..=n {
                             let mut plan = ar.refs[p.index()].clone();
                             plan.prop =
                                 crate::compile::ir::RefProp::named(ty, &format!("point{k}"));
@@ -110,6 +130,7 @@ impl<'a> SourceReader<'a> {
                     let items = self.array_items_of_plan(ar, t, p)?;
                     match items {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
+                        None if self.names_live_points(ar, t, p) => return Err(live_points()),
                         None => out.push(GivenPoint::Ref(p)),
                     }
                 }
@@ -294,6 +315,34 @@ impl<'a> SourceReader<'a> {
             );
         }
         Ok(out)
+    }
+
+    /// Whether reference `p`, planned from `t`, names whole an entry of a
+    /// list of points over a value, whose count of coordinates follows it
+    /// (`$pl[2]` of a list holding a list input, #2989).
+    pub(in crate::compile) fn names_live_entry(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        let ([Step::Elem(list), Step::Iter(_)] | [Step::Elem(list), Step::Iter(_), Step::Elem(_)]) =
+            plan.steps[..]
+        else {
+            return false;
+        };
+        if plan.prop.is_some_and(|rp| !rp.is_own_parts())
+            || !plan.entries.is_empty()
+            || plan.then.is_some()
+        {
+            return false;
+        }
+        let ty = self
+            .elem(self.template_up(t, plan.hops), list)
+            .component_type;
+        crate::components::values::over_value::point_entry(ty).is_some()
+            && self.entry_of_three(ar, t, p, 0).is_none()
     }
 
     /// Whether reference `p`, planned from `t`, names whole a point or a
@@ -814,13 +863,19 @@ impl<'a> SourceReader<'a> {
         };
         let el = &self.outlined(cur_t).elems[e.index()];
         let sel = prop.sel_on(el.component_type);
-        // A list holds the points its attribute gives, up to its type's
-        // most: a circle's `through`, up to three.
-        if sel == Some(PropSel::At(PropAt::List))
-            && let Some((attribute, max)) = el.component_type.given_from()
-        {
-            let n = self.count_points_in_attr(el.node, attribute.name())?;
-            return Ok(Some(max.map_or(n, |max| n.min(max))));
+        // A shape holds the points its attribute gives, one by one or by a
+        // list of them, up to its type's most: a circle's `through`, up to
+        // three; its own number of them, a triangle's three.
+        if sel == Some(PropSel::At(PropAt::List)) && el.component_type.given_from().is_some() {
+            return match self.points_held(ar, cur_t, e, 0) {
+                Ok(Some(n)) => Ok(Some(n)),
+                Ok(None) | Err(_) => Err(live_points()),
+            };
+        }
+        // One that shows as many as a count says, written as a number
+        // (`numPoints="3"`): that many.
+        if sel == Some(PropSel::At(PropAt::List)) {
+            return Ok(self.written_live_len(cur_t, e));
         }
         if sel != Some(PropSel::TableList) {
             return Ok(None);
@@ -828,46 +883,187 @@ impl<'a> SourceReader<'a> {
         Ok(el.component_type.table_points().map(|items| items.len()))
     }
 
-    /// The points of list of points `e` of template `t` (`<pointList>`,
-    /// which plays `PointValues`) and its type, counted
-    /// from its source, where its children are tuples written out alone;
-    /// None otherwise (a reference among them may name several).
-    fn literal_point_list_len(
+    /// How many points element `e` of template `t` holds, a shape's or a
+    /// list of points', as many as the source counts: those written in it,
+    /// each reference to a list of them its own, and an extend's its
+    /// referent's. None where the source doesn't count them (a repeat's, a
+    /// collect's among them). Every reference it reads is planned, else
+    /// the one that is not is the error.
+    fn points_held(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
-    ) -> Option<(crate::components::ComponentType, usize)> {
+        depth: usize,
+    ) -> std::result::Result<Option<usize>, Unplanned> {
+        // A list that reads itself.
+        if depth > 32 {
+            return Ok(None);
+        }
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
-        if !el
-            .component_type
-            .plays(crate::components::Role::PointValues)
-            || el.node == NodeId::NONE
-        {
-            return None;
+        let ty = el.component_type;
+        if let Some(n) = ty.fixed_points() {
+            return Ok(Some(n));
         }
-        let mut n = 0;
-        let mut depth = 0i32;
-        for &node in d.children(el.node) {
-            match d.kind(node) {
-                NodeKind::Text => {
-                    for c in d.str(node).chars() {
-                        match c {
-                            '(' => {
-                                if depth == 0 {
-                                    n += 1;
-                                }
-                                depth += 1;
-                            }
-                            ')' => depth -= 1,
-                            _ => {}
-                        }
-                    }
+        if ty.live_len().is_some() {
+            return Ok(self.written_live_len(t, e));
+        }
+        // What the element it extends holds, where that is one.
+        let referent = || match el.extend {
+            None => Ok(Some(0)),
+            Some(q) => match self.static_target(ar, t, q) {
+                Some((rt, x)) if ar.refs[q.index()].prop.is_none() => {
+                    self.points_held(ar, rt, x, depth + 1)
                 }
-                _ => return None,
+                _ => Ok(None),
+            },
+        };
+        let held = |m: NodeId| match d.kind(m) {
+            // The first planned of it: later ones are of its entries.
+            NodeKind::Macro => match ar.refs.iter().position(|r| r.node == m) {
+                Some(p) => self.points_named(ar, t, RefId::from_index(p), depth + 1),
+                None => Err(Unplanned { t, e, m }),
+            },
+            _ => {
+                let row = el.children.iter().find_map(|c| match *c {
+                    Child::Elem(x) if self.outlined(t).elems[x.index()].node == m => Some(x),
+                    _ => None,
+                });
+                match row {
+                    Some(x) => self.points_of(ar, t, x, depth + 1),
+                    None => Ok(None),
+                }
+            }
+        };
+        if let Some((attribute, max)) = ty.given_from() {
+            let given = (el.node != NodeId::NONE)
+                .then(|| d.attr(el.node, attribute.name()))
+                .flatten();
+            let n = match given {
+                Some(a) => self.points_among(d.attr_children(a), held)?,
+                None => referent()?,
+            };
+            return Ok(n.map(|n| max.map_or(n, |max| n.min(max))));
+        }
+        if !ty.plays(Role::PointValues) || el.node == NodeId::NONE {
+            return Ok(None);
+        }
+        let max = match d.attr(el.node, "maxNumber") {
+            None => usize::MAX,
+            Some(a) => match self.attr_text(a).and_then(|s| s.trim().parse().ok()) {
+                Some(max) => max,
+                None => return Ok(None),
+            },
+        };
+        let own = self.points_among(d.children(el.node), held)?;
+        Ok(own
+            .zip(referent()?)
+            .map(|(own, before)| (own + before).min(max)))
+    }
+
+    /// How many points element `x` of template `t` is among a list's: a
+    /// list of them its own, any other value one.
+    fn points_of(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        x: ElemId,
+        depth: usize,
+    ) -> std::result::Result<Option<usize>, Unplanned> {
+        let el = &self.outlined(t).elems[x.index()];
+        let ty = el.component_type;
+        if ty.lists_points() && ty.default_sel() == Some(PropSel::At(PropAt::List)) {
+            return self.points_held(ar, t, x, depth);
+        }
+        // A repeat's, a collect's or a choice's are not counted here, nor a
+        // group's.
+        let one = matches!(el.body, Body::Plain) && ty.structure_kind().is_none();
+        Ok(one.then_some(1))
+    }
+
+    /// How many points reference `p`, planned from template `t`, names: a
+    /// list of them its own, any other value one.
+    fn points_named(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        depth: usize,
+    ) -> std::result::Result<Option<usize>, Unplanned> {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.then.is_some() {
+            return Ok(Some(1));
+        }
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            // One item (`$pts[2]`, `$r[1].P`), or a choice's.
+            let choice = plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
+            return Ok((!choice).then_some(1));
+        };
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        match plan.prop {
+            None => self.points_of(ar, rt, x, depth),
+            Some(rp) if ty.lists_points() && rp == RefProp::of(ty, PropSel::At(PropAt::List)) => {
+                self.points_held(ar, rt, x, depth)
+            }
+            Some(rp) if rp.of == ty && rp.sel == PropSel::TableList => {
+                Ok(ty.table_points().map(|points| points.len()))
+            }
+            Some(_) => Ok(Some(1)),
+        }
+    }
+
+    /// Plans each reference that counting the points `p` names reads
+    /// ([`Self::points_named`]), and how many they are.
+    fn count_points_named(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> Option<usize> {
+        for _ in 0..10_000 {
+            match self.points_named(ar, t, p, 0) {
+                Ok(n) => return n,
+                Err(Unplanned { t, e, m }) => {
+                    self.plan_ref(ar, t, e, m).ok()?;
+                }
             }
         }
-        (n > 0).then_some((el.component_type, n))
+        None
+    }
+
+    /// The live length of list of points `e` of template `t`, where the
+    /// attribute of its name writes it as a whole number (a cobweb's
+    /// `numPoints="3"`).
+    fn written_live_len(&self, t: TemplateId, e: ElemId) -> Option<usize> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        let live = ty.live_len().filter(|_| ty.lists_points())?;
+        let a = self.dast.attr_peek(el.node, ty.prop_defs()[live].name)?;
+        self.attr_text(a)?.trim().parse().ok()
+    }
+
+    /// Whether reference `p` of template `t` names whole, by a path of
+    /// names alone, a list of points whose count is a cell: a cobweb's
+    /// `vertices`, an `<intersection>`'s points.
+    pub(in crate::compile) fn names_live_points(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if !plan.entries.is_empty() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return false;
+        }
+        let Some((rt, x)) = self.static_target(ar, t, p) else {
+            return false;
+        };
+        let ty = self.outlined(rt).elems[x.index()].component_type;
+        let whole = match plan.prop {
+            None => true,
+            Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
+        };
+        whole
+            && plan.then.is_none()
+            && ty.lists_points()
+            && ty.live_len().is_some()
+            && self.written_live_len(rt, x).is_none()
     }
 
     /// Points in a point-list attribute, counted from its text alone: its
@@ -878,11 +1074,27 @@ impl<'a> SourceReader<'a> {
         let Some(a) = (el != NodeId::NONE).then(|| d.attr(el, name)).flatten() else {
             return Ok(0);
         };
+        Ok(self
+            .points_among(d.attr_children(a), |_| Ok(Some(1)))
+            .ok()
+            .flatten()
+            .unwrap_or(0))
+    }
+
+    /// The points `nodes` write: their text's tuples, and the pieces
+    /// between them that are no point, a number or a symbol (#4070); and
+    /// what `held` says each reference and element outside a tuple holds.
+    /// None where `held` can't say.
+    fn points_among(
+        &self,
+        nodes: &[NodeId],
+        mut held: impl FnMut(NodeId) -> std::result::Result<Option<usize>, Unplanned>,
+    ) -> std::result::Result<Option<usize>, Unplanned> {
+        let d = self.dast;
         let mut n = 0;
         let mut depth = 0i32;
-        for &node in d.attr_children(a) {
+        for &node in nodes {
             match d.kind(node) {
-                NodeKind::Macro if depth == 0 => n += 1,
                 NodeKind::Text => {
                     // A word of letters and digits outside parentheses,
                     // between spaces, commas and parentheses.
@@ -914,10 +1126,14 @@ impl<'a> SourceReader<'a> {
                     }
                     n += alone(&mut word);
                 }
-                _ => {}
+                _ if depth != 0 => {}
+                _ => match held(node)? {
+                    Some(k) => n += k,
+                    None => return Ok(None),
+                },
             }
         }
-        Ok(n)
+        Ok(Some(n))
     }
 }
 

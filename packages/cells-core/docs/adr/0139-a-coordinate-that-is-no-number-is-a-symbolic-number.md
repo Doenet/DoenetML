@@ -156,3 +156,23 @@ whole, so a write to either coordinate makes it an ordinary point again.
 A number written where a point goes stays an error (`vertices="(1,2) 3"`),
 and its point is blank. `cells-point-not-numerical` is gone.
 `tests/whole_math_point.rs` pins it.
+
+## Amendment (2026-12-24): a lowered math read as math keeps its written form
+
+A math lowered to a number, read as math by a list or a math input, showed
+its number: `<list type="math">$m</list>` with `m` written `2/4` gave `0.5`,
+and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
+(math.content, VALUES-1.1, mathInput.child-formula).
+
+1. **`NumberAsWritten { symbolic }`** (value, written, expression) takes
+   the place of `NumberAsMath` there (`PlanCtx::lowered_math`). It shows
+   the first of the last two that is math while that evaluates to the
+   value, else the value, so `7` typed over `2/4` shows `7`. The request
+   reaches its source along one path, the value (`reads_fallback`).
+2. **A request** that is a number runs back through the chain's scalar
+   inverses, as before. Math that is no number runs back through the
+   formula's template: `y` typed in `<mathInput>$a+1</mathInput>` asks `a`
+   for `y - 1`. As in "a lowered math takes a symbolic entry", point 2,
+   only a math keeps it, and a `<number>` refuses it.
+
+`tests/written_form.rs` pins these.

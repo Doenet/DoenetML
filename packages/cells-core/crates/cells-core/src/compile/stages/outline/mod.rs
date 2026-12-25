@@ -570,8 +570,12 @@ impl<'a> Outlining<'a> {
     /// outlining makes one.
     fn push_template(&mut self, parent: Option<(TemplateId, ElemId)>) -> TemplateId {
         let t = TemplateId::from_index(self.tables.len());
+        let doc = parent.map_or(0, |(pt, pe)| {
+            crate::compile::ir::names::elem_doc(self.dast, self.outlined(pt), pe)
+        });
         self.settled.templates.push(Outlined {
             parent,
+            doc,
             ..Default::default()
         });
         self.tables.push(Tables::default());
@@ -657,40 +661,25 @@ impl<'a> Outlining<'a> {
             // where both are visible, an error only at a reference that
             // names it there, and each is reached from inside itself
             // (NAMES-1.2).
-            let doc = crate::compile::ir::names::elem_doc(dast, &tpl.elems, ElemId::from_index(e));
+            let doc = elem_doc(dast, tpl, ElemId::from_index(e));
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
             // From outside an ancestor of the same name, the name is behind
             // it: the ancestor keeps it (NAMES-1.2).
-            let mut a = name_scope;
-            loop {
-                if a != ROOT_SCOPE
-                    && crate::compile::ir::names::elem_doc(dast, &tpl.elems, a) != doc
-                {
-                    names
-                        .sealed
-                        .entry((t, a, id))
-                        .and_modify(|o| *o = AMBIGUOUS)
-                        .or_insert(ElemId::from_index(e));
-                    break;
-                }
-                if a == ROOT_SCOPE && doc != 0 {
-                    break;
-                }
+            for (a, edge) in scopes_outward(dast, tpl, name_scope, doc) {
                 names
-                    .by_scope
+                    .table(edge)
                     .entry((t, a, id))
                     .and_modify(|o| {
-                        if !is_ancestor(tpl, *o, name_scope) {
+                        if edge || !is_ancestor(tpl, *o, name_scope) {
                             *o = AMBIGUOUS;
                         }
                     })
                     .or_insert(ElemId::from_index(e));
-                if a == ROOT_SCOPE || a == stop {
+                if a == stop {
                     break;
                 }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
         Ok(ElemId::from_index(e))

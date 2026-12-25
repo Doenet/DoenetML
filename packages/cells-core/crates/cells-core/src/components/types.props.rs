@@ -301,7 +301,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A point's or a vector's coordinates, as a list (#2989).
     ("xs", ListOf(C::Math)),
     // A shape's third coordinates in space, a tuple (ADR 0137).
-    ("zs", Is(C::Math)),
+    ("inSpace", Is(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -1449,7 +1449,7 @@ impl ComponentType {
                 ("componentOrder", ListOf(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
-            Intersection => &[],
+            Intersection | CappedPointList => &[],
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],

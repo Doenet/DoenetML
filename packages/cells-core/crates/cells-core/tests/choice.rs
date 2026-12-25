@@ -1965,3 +1965,75 @@ fn a_group_in_a_case_made_from_an_iteration_holding_a_repeat_does_not_fail_the_d
     assert_eq!(text(&doc, "p"), "[\u{ff3f}]");
     assert_eq!(text(&doc, "q"), "fine");
 }
+
+/// The codes of `doc`'s errors and warnings.
+fn told(doc: &Document) -> Vec<&'static str> {
+    doc.diagnostics()
+        .iter()
+        .filter(|d| {
+            matches!(
+                d.kind,
+                cells_core::DiagnosticKind::Error | cells_core::DiagnosticKind::Warning
+            )
+        })
+        .map(|d| d.code)
+        // A note on the cost of nested repeats, not on what they show.
+        .filter(|&code| code != "cells-repeat-count-reads-iterations")
+        .collect()
+}
+
+#[test]
+fn a_group_of_one_repeat_named_in_each_case_is_that_repeat() {
+    // LISTS-2.4: written in the case, made from an iteration, or around
+    // the conditional.
+    let group = |w: &str| {
+        format!(
+            r#"<group name="x"><repeat for="{w}" valueName="w"><math>$w</math></repeat></group>"#
+        )
+    };
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{}</case><else>{}</else></conditionalContent>
+        <p name="p">$cc.x[2] <math>$cc.x[1]+1</math> <math extend="$cc.x[2]"/> [<group name="g" extend="$cc.x"/>] $g[2]</p>"#,
+        group("7 8"),
+        group("1 2 3")
+    ))
+    .unwrap();
+    assert_eq!(told(&doc), [""; 0]);
+    assert_eq!(text(&doc, "p"), "2 1 + 1 2 [1, 2, 3] 2");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "8 7 + 1 8 [7, 8] 8");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><repeat name="r" for="5 2" valueName="v"><repeatForSequence length="2" valueName="w"><math>$v$w</math></repeatForSequence></repeat>
+        <conditionalContent name="cc"><case condition="$b"><group name="x" extend="$r[2]"/></case><else><group name="x" extend="$r[1]"/></else></conditionalContent>
+        <p name="p">$cc.x[2] [<group extend="$cc.x"/>] [<group copy="$cc.x"/>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), [""; 0]);
+    assert_eq!(text(&doc, "p"), "5 * 2 [5 * 1, 5 * 2] [5 * 1, 5 * 2]");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2 * 2 [2 * 1, 2 * 2] [5 * 1, 5 * 2]");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="g"><conditionalContent><case condition="$b"><repeat for="7 8" valueName="w"><math>$w</math></repeat></case><else><repeat for="1 2 3" valueName="w"><math>$w</math></repeat></else></conditionalContent></group><p name="p">$g[2] <math>$g[2]+1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 2 + 1");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "8 8 + 1");
+}
+
+#[test]
+fn a_group_of_several_beside_a_group_of_one_repeat_is_the_every_branch_error() {
+    let several = r#"<group name="x"><math>a</math><math>b</math></group>"#;
+    let one = r#"<group name="x"><repeat for="1 2"><math>c</math></repeat></group>"#;
+    for (a, b) in [(several, one), (one, several)] {
+        for read in ["$cc.x[2]", r#"<group extend="$cc.x"/>"#, "$cc.x"] {
+            let doc = load(&format!(
+                r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{a}</case><else>{b}</else></conditionalContent><p>{read}</p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), ["doenet-e0094"], "{read}: {a} {b}");
+        }
+    }
+}

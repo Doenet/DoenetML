@@ -312,17 +312,15 @@ steps:
       expect: { shows: "[1] 6, 8, 10 7 3, 5 1" }
 expectedFailures:
     cells:
-        ref: "#3811"
-        reason: "a <group> extending an iteration by an index a reader changes ($r[$k]) is cells-uncopyable-type, so $h.v and $h.i are error boxes; by a literal index it is read"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index from an input gives an info at each reference through it, decided at compile"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.i"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.i"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
+            - 'after the load: unexpected info doenet-i0054 at "$h.v"'
+            - 'after the load: unexpected info doenet-i0054 at "$h.i"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.v"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.i"'
 ```
 
 ```yaml case

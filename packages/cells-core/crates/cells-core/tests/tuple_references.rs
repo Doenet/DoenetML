@@ -194,6 +194,11 @@ fn an_input_bound_to_a_simplified_formula_of_a_symbolic_math_holds_its_value() {
             "z",
             "q r",
         ),
+        (
+            r#"<text name="k">z</text><math name="m" simplify>$k+1</math>"#,
+            "z + 1",
+            "q r - 1",
+        ),
     ] {
         let mut doc = load(&format!(
             r#"{body}<mathInput name="mi" bindValueTo="$m"/><p name="p">$mi</p><p name="q">$k</p>"#
@@ -224,5 +229,6 @@ fn a_formula_written_in_an_input_takes_an_entry() {
     )
     .unwrap();
     enter_math(&mut doc, "mi", "10");
-    assert_eq!(shown(&doc, "p"), "10|9");
+    // As written, at the `9` written to `$a`.
+    assert_eq!(shown(&doc, "p"), "9 + 1|9");
 }

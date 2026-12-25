@@ -351,7 +351,7 @@ impl Emit<'_> {
                 holds.insert(cell, slot_to_cell[f.index()]);
             }
         }
-        let late_seeds = self.seed_cells(
+        let mut late_seeds = self.seed_cells(
             &mut cells,
             &mut essential_defaults,
             n_const,
@@ -393,6 +393,9 @@ impl Emit<'_> {
             let default = essential_defaults[c - n_const];
             cells[c] = if p.fits(value_types[c], default) {
                 std::sync::Arc::make_mut(&mut touched).insert(at);
+                // Nor does a copy with state take its source's value over it
+                // once the build has computed (#3800).
+                late_seeds.retain(|&(late, _)| late != cell);
                 p.value
             } else {
                 default
