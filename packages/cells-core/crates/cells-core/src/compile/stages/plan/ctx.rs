@@ -5643,6 +5643,9 @@ impl<'a> PlanCtx<'_, 'a> {
             ("form", what.form.to_string()),
         ]);
         self.p.ar.warn_with(node, "doenet-w0203", &message, args);
+        // Read by nothing, so no choice it goes through needs a stand-in
+        // for the name.
+        self.names_nothing(p);
         Some(Source::constant(crate::program::MISSING))
     }
 
