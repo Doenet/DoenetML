@@ -943,6 +943,44 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The `maxNumAttempts` of the nearest container around answer `e` of
+    /// template `t` that writes one, which passes to an answer with none
+    /// of its own (ANSWERS-1.4, #3221); None when none does. Whatever type
+    /// has no such prop reports the attribute itself.
+    fn passed_max_attempts(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
+        const NAME: &str = "maxNumAttempts";
+        let d = self.rd.dast;
+        let (mut t, mut e, mut hops) = (t, e, 0u32);
+        loop {
+            let (at, ae, row) = self.rd.enclosing_row(t, e)?;
+            hops += u32::from(at != t);
+            (t, e) = (at, ae);
+            let node = row.attr_node(d, NAME);
+            if node == NodeId::NONE || d.attr_peek(node, NAME).is_none() {
+                continue;
+            }
+            let Some(prop) = RefProp::named(row.component_type, NAME) else {
+                continue;
+            };
+            let plan = RefPlan {
+                then: None,
+                hops,
+                steps: vec![Step::Elem(ae)],
+                prop: Some(prop),
+                entries: Vec::new(),
+                display: RefDisplay::Spelled(
+                    format!(
+                        "(the {NAME} of the enclosing <{}>)",
+                        row.component_type.tag()
+                    )
+                    .into(),
+                ),
+                node: NodeId::NONE,
+            };
+            return Some(Source::reference(self.ar.push_ref(plan)));
+        }
+    }
+
     fn answer_props(
         &mut self,
         t: TemplateId,
@@ -967,7 +1005,24 @@ impl<'a> Planning<'a> {
         // attribute, so a write to it is kept through a reload (#3786), and
         // stored rounded (#3678). Else a literal under the host's cap is
         // held so.
-        let max = if d.mentions_part("maxNumAttempts") {
+        // With none of its own, the nearest container's that writes one
+        // (ANSWERS-1.4, #3221); a write to the answer's is stored in a
+        // given of its own, read over the container's.
+        let passed = match max {
+            None => self.passed_max_attempts(t, e),
+            Some(_) => None,
+        };
+        let max = if let Some(passed) = passed {
+            if d.mentions_part("maxNumAttempts") {
+                let id = GivenId::Attr(Attr::declared("maxNumAttempts", u8::MAX), 0);
+                let own = wiring.hidden_wire(Wire::given(id, f64::NAN));
+                let own = wiring.hidden(Source::computed(OpSpec::Round, vec![own]));
+                let passed = wiring.hidden(passed);
+                Some(Source::computed(OpSpec::NanTo, vec![own, passed]))
+            } else {
+                Some(passed)
+            }
+        } else if d.mentions_part("maxNumAttempts") {
             Some(crate::components::containers::check_work::stored_max(
                 wiring, max,
             ))

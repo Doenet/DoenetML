@@ -1888,11 +1888,6 @@ expectedFailures:
         reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
         fails:
             - "after step 4 (submit): shows"
-    cells:
-        ref: "#3221"
-        reason: "the section's maxNumAttempts limits only its own check work: the second submission is taken"
-        fails:
-            - "after step 4 (submit): shows"
 ```
 
 ```yaml case

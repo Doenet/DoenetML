@@ -121,3 +121,4 @@ matchBlanks on an award is that award's: cells 95 · essential 22 · constant 26
 a boolean response compared with a condition (VALUES-1.3, #2992): cells 79 · essential 27 · constant 29 · instrs 21 · components 18
 an award holding an empty text or math matches a blank with matchBlanks (#4488): cells 92 · essential 34 · constant 25 · instrs 31 · components 13
 a math and an input written in the answer read math as it says (#3740, #3704): cells 184 · essential 72 · constant 35 · instrs 75 · components 24
+a container's maxNumAttempts passes to an answer that writes none, whose own write stays its own (#3221): cells 98 · essential 27 · constant 22 · instrs 45 · components 9

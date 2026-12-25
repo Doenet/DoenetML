@@ -1643,4 +1643,19 @@ spec! {
         expect { "i.expr" = "xyz", "l.expr" = "x y z", "a.credit" = 1, "b.credit" = 1, "c.credit" = 0,
                  "d.credit" = 1, "e.credit" = 1, "f.credit" = 1 }
     }
+
+    case "a container's maxNumAttempts passes to an answer that writes none, whose own write stays its own (#3221)" {
+        doenet r#"<section name="s" maxNumAttempts="2">
+                    <answer name="a"><mathInput name="i"/><award>x</award></answer>
+                    <answer name="b" maxNumAttempts="5"><mathInput name="j"/><award>x</award></answer>
+                  </section>
+                  <updateValue name="u" target="$a.maxNumAttempts" newValue="1"/>"#;
+        expect { "a.maxNumAttempts" = 2, "a.numAttemptsLeft" = 2, "b.maxNumAttempts" = 5 }
+        act("a", "submitAnswer")
+        expect { "a.numAttemptsLeft" = 1 }
+        act("u", "updateValue")
+        expect { "a.maxNumAttempts" = 1, "a.numAttemptsLeft" = 0, "s.maxNumAttempts" = 2 }
+        act("a", "submitAnswer")
+        expect { "a.numSubmissions" = 1 }
+    }
 }
