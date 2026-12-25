@@ -307,8 +307,7 @@ case not chosen is reported only once it is shown), #4248 (a `<slider>` with no 
 reported), #4289 (typing that blanks a label that is a reference adds one), #3349 (the cells core
 has no `<matching>` or `<cardSort>`), #4381 (the JavaScript core doesn't count a `<label for>` written
 after its input), #4246 (the cells core doesn't report an answer's own input), #4128 (the cells core
-gives no warning for a label that labels nothing), #4410 (the cells core sends an input in an
-equation no name from it, and reports it).
+gives no warning for a label that labels nothing).
 
 **Cases.**
 
@@ -608,16 +607,6 @@ expect:
         ti: { shortDescription: x = blank + 3 }
         te: { shortDescription: y = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders mi: shortDescription"
-            - "after the load: renders ti: shortDescription"
-            - "after the load: renders te: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<mathInput"'
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -627,13 +616,6 @@ expect:
     renders:
         ci: { shortDescription: y = blank x + 1 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ci: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<choiceInput"'
 ```
 
 ```yaml case
@@ -649,14 +631,6 @@ expect:
         tiMacro: { shortDescription: w = blank }
         tiAmpersand: { shortDescription: z = blank }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders tiMacro: shortDescription"
-            - "after the load: renders tiAmpersand: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -666,13 +640,6 @@ expect:
     renders:
         ti: { shortDescription: blank/2 = sin(x) }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders ti: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case
@@ -683,14 +650,6 @@ expect:
         a: { shortDescription: blank 1 of 2 + blank = 5 }
         b: { shortDescription: blank + blank 2 of 2 = 5 }
     accessibility: []
-expectedFailures:
-    cells:
-        ref: "#4410"
-        reason: "an input in an equation is sent no name from it, and is reported"
-        fails:
-            - "after the load: renders a: shortDescription"
-            - "after the load: renders b: shortDescription"
-            - 'after the load: unexpected accessibility level 1 doenet-a0003 at "<textInput"'
 ```
 
 ```yaml case

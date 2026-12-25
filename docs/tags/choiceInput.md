@@ -176,28 +176,15 @@ steps:
       expect: { showsOf: [{ name: p, shows: "«x», «y»|true false false true|false" }, { name: q, shows: "true true" }] }
 expectedFailures:
     cells:
-        ref: "#4279, #3984"
-        reason: "a text list in a math is refused (#4279), and an indexOf whose target is a list is an arity error (#3984)"
+        ref: "#3984"
+        reason: "an indexOf whose target is a list is an arity error"
         fails:
-            - "after the load (variant 1): p shows"
-            - 'unexpected error cells-unsupported at "<boolean>$ci.selectedValues = $ci.choiceTexts</boolean>'
             - 'unexpected error cells-arity-mismatch at "<indexOf type=\"text\" target=\"$ci.selectedValues\">'
-            - "after step 1 (choose) (variant 1): p shows"
-            - "after step 2 (choose) (variant 1): p shows"
             - "after step 2 (choose) (variant 1): q shows"
-            - "after step 3 (reload) (variant 1): p shows"
             - "after step 3 (reload) (variant 1): q shows"
-            - "after the load (variant 2): p shows"
-            - "after step 1 (choose) (variant 2): p shows"
-            - "after step 2 (choose) (variant 2): p shows"
             - "after step 2 (choose) (variant 2): q shows"
-            - "after step 3 (reload) (variant 2): p shows"
             - "after step 3 (reload) (variant 2): q shows"
-            - "after the load (variant 3): p shows"
-            - "after step 1 (choose) (variant 3): p shows"
-            - "after step 2 (choose) (variant 3): p shows"
             - "after step 2 (choose) (variant 3): q shows"
-            - "after step 3 (reload) (variant 3): p shows"
             - "after step 3 (reload) (variant 3): q shows"
 ```
 
