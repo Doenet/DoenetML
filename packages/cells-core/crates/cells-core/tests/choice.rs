@@ -3110,3 +3110,82 @@ fn a_list_of_components_named_in_cases_is_no_argument_of_a_function() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
 }
+
+/// `body` as what case 1 names `x`, beside a longer list in the else, read
+/// whole and by index with each case shown.
+fn beside_a_list(before: &str, body: &str, list: &str) -> [String; 2] {
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b" prefill="true"><label>b</label></booleanInput>{before}
+<conditionalContent name="cc"><case condition="$b">{body}</case><else>{list}</else></conditionalContent>
+<p name="p">$cc.x|$cc.x[1]|$cc.x[2]|$cc.x.numItems</p>"#,
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let shown = text(&doc, "p");
+    set(&mut doc, "b", "value", 0.0);
+    [shown, text(&doc, "p")]
+}
+
+/// A name that is a sort, or a group of a list, in one case and a list in
+/// another is the list of what the case shown names, with its display
+/// settings (ADR 0143, #3840).
+#[test]
+fn a_sort_or_a_group_of_a_list_beside_a_list_is_the_list_shown() {
+    let of = |ty: &str| format!(r#"<list name="ml"{ty} displayDigits="2">2.3456 1</list>"#);
+    let list = |ty: &str| format!(r#"<list name="x"{ty}>3 5.678 7</list>"#);
+    let other = "3, 5.68, 7|3|5.68|3";
+    for ty in ["", r#" type="number""#] {
+        for sort in [
+            r#"<sort name="x">$ml</sort>"#,
+            r#"<sort name="x" displayDigits="2">$ml</sort>"#,
+        ] {
+            assert_eq!(
+                beside_a_list(&of(ty), sort, &list(ty)),
+                ["1, 2.3|1|2.3|2", other],
+                "{sort} {ty}"
+            );
+        }
+        // A group is read whole as it is, by index as its list.
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/>{}<conditionalContent name="cc"><case condition="$b"><group name="x">$ml</group></case><else>{}</else></conditionalContent><p name="p">$cc.x|$cc.x[1]|$cc.x[2]</p>"#,
+            of(ty),
+            list(ty)
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "2.3, 1|2.3|1");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "p"), "3, 5.68, 7|3|5.68");
+    }
+}
+
+/// An index of a list as long as a value says beside a list of a written
+/// length is an item of the one shown, not a blank.
+#[test]
+fn an_index_of_a_list_of_live_length_beside_another_is_its_item() {
+    for (ty, items, shown) in [
+        ("number", "2 1", "1, 2|1|2|2"),
+        ("math", "2 1", "1, 2|1|2|2"),
+        ("text", "b a", "a, b|a|b|2"),
+    ] {
+        assert_eq!(
+            beside_a_list(
+                &format!(r#"<sort name="s" type="{ty}">{items}</sort>"#),
+                &format!(r#"<list name="x" type="{ty}">$s</list>"#),
+                &format!(r#"<list name="x" type="{ty}">7 8 9</list>"#),
+            ),
+            [shown, "7, 8, 9|7|8|3"],
+            "{ty}"
+        );
+    }
+}
+
+/// An index past every case of a name that is a group of a sort in one and a
+/// list in another is refused, no panic.
+#[test]
+fn an_index_past_a_group_of_a_sort_and_a_list_does_not_panic() {
+    let doc = load(
+        r#"<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><group name="x"><sort>2 1</sort></group></case><else><list name="x">3 5</list></else></conditionalContent><p name="p">$cc.x[4]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
+}

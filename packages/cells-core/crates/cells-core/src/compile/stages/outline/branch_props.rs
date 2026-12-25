@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::compile::read::{Typed, Written};
-use crate::compile::{BranchItem, BranchProp};
+use crate::compile::{BranchItem, BranchProp, OrderedList};
 use crate::components::PropType;
 
 /// What a branch gives for a property of its one component.
@@ -289,6 +289,17 @@ impl Outlining<'_> {
         let Some(made) = d.case_lists() else {
             return;
         };
+        let single: Vec<StrId> = (made.lists.iter())
+            .filter_map(|(path, _)| match path[..] {
+                [name] => Some(name),
+                _ => None,
+            })
+            .collect();
+        for name in single {
+            for cid in (0..self.settled.choices.len()).map(ChoiceId::from_index) {
+                self.make_ordered_list(cid, name);
+            }
+        }
         let refused = self.refused_refs();
         // Where each reference a list reads is written.
         let mut readers = Vec::new();
@@ -335,6 +346,15 @@ impl Outlining<'_> {
     /// Once the lists are settled: where what the cases name is not of one
     /// type, the reference names those, an error, not the lists made.
     pub(super) fn drop_unlike_case_lists(&mut self) {
+        let ordered = std::mem::take(&mut self.settled.ordered_lists);
+        #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
+        for ((cid, name), made) in ordered {
+            // Points of lists of different lengths aren't read alike yet.
+            let item = self.rd().iface_collection(cid, &[made.list]);
+            if item.is_some_and(|item| !super::lists::is_drawn(item)) {
+                self.settled.ordered_lists.insert((cid, name), made);
+            }
+        }
         let made = std::mem::take(&mut self.settled.case_lists);
         #[allow(clippy::iter_over_hash_type, reason = "each is kept or not")]
         for ((cid, path), id) in made {
@@ -342,6 +362,66 @@ impl Outlining<'_> {
                 self.settled.case_lists.insert((cid, path), id);
             }
         }
+    }
+
+    /// Make in each branch of choice `cid` a list of the values `name` names
+    /// there, where each names a list, a sort or a shuffle, or a group of a
+    /// reference to one, and not each one of the same tag: every reference
+    /// reads those (ADR 0143, decision 3).
+    fn make_ordered_list(&mut self, cid: ChoiceId, name: StrId) {
+        let d = self.dast;
+        let Some(id) = self.settled.names.id_of(d, name) else {
+            return;
+        };
+        let Some(made) = d.case_lists() else {
+            return;
+        };
+        let rd = self.rd();
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let (mut nodes, mut tags, mut group) = (Vec::new(), Vec::new(), false);
+        for &b in &branches {
+            let NameHit::One(x) = rd.iface_hit(b, &[id]) else {
+                return;
+            };
+            let (rt, r, by) = rd.named_through_groups(b, x);
+            let el = &self.outlined(rt).elems[r.index()];
+            let ty = el.component_type;
+            if !crate::components::values::list::is_list(ty) && !ty.reads_literals_as_math() {
+                return;
+            }
+            // By a name that means the same in the branch.
+            let by = by.unwrap_or(name);
+            if !matches!(rd.lookup(b, ROOT_SCOPE, by), Ok(Some((hops, y)))
+                if (rd.template_up(b, hops), y) == (rt, r))
+            {
+                return;
+            }
+            let written = d.strings.get(by).trim();
+            let Some(&(_, node)) = (made.lists.iter())
+                .find(|(path, _)| matches!(path[..], [s] if d.strings.get(s).trim() == written))
+            else {
+                return;
+            };
+            group |= (rt, r) != (b, x);
+            tags.push(ty);
+            nodes.push(node);
+        }
+        let ordered = tags.iter().any(|ty| ty.reads_literals_as_math());
+        if !(group || ordered && tags.iter().any(|&ty| ty != tags[0])) {
+            return;
+        }
+        let list = self.made_name(format!("...{}", d.strings.get(name).trim()));
+        for (b, node) in branches.into_iter().zip(nodes) {
+            let x = self.add_elem(b, node, ROOT_SCOPE);
+            self.settled.names.by_scope.insert((b, ROOT_SCOPE, list), x);
+        }
+        self.settled.ordered_lists.insert(
+            (cid, id),
+            OrderedList {
+                list,
+                of_sorts: ordered,
+            },
+        );
     }
 
     /// [`Self::make_case_lists`] for interface path `path` of choice `cid`.
