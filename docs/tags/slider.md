@@ -202,15 +202,6 @@ expectedFailures:
         fails:
             - "after step 2 (click): renders t: value"
             - "after step 3 (reload): renders t: value"
-    cells:
-        ref: "#4232, #4260"
-        reason: "the reference is a binding, both ways"
-        fails:
-            - "after step 1 (slide): $n is"
-            - "after step 2 (click): renders s: value"
-            - "after step 2 (click): renders t: value"
-            - "after step 3 (reload): renders s: value"
-            - "after step 3 (reload): renders t: value"
 ```
 
 ```yaml case
@@ -447,13 +438,6 @@ steps:
       expect:
           renders: { s: { value: 3 } }
           references: [{ ref: $n, value: 3 }]
-expectedFailures:
-    cells:
-        ref: "#4271"
-        reason: "the number written in it is ignored, and the slider goes from 0 to 10"
-        fails:
-            - "after the load: renders s: value"
-            - "after step 1 (slide): renders s: value"
 ```
 
 ```yaml case

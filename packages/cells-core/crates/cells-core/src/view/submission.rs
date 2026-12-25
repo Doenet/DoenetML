@@ -74,7 +74,8 @@ impl Document {
     /// it; none for no such place.
     pub fn choice_recorded_text(&self, input: CompIdx, place: f64) -> Option<String> {
         let maths = self.chooses_maths(input);
-        self.choice_response(input, place, maths)
+        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+        self.choice_response(&shown, place, maths)
             .map(|(_, text)| text)
     }
 
@@ -82,7 +83,8 @@ impl Document {
     /// from 1, as it is shown (`x²`, where a submission records `x^2`);
     /// none for no such place.
     pub fn choice_shown_text(&self, input: CompIdx, place: f64) -> Option<String> {
-        self.choice_response(input, place, false)
+        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+        self.choice_response(&shown, place, false)
             .map(|(_, text)| text)
     }
 
@@ -171,16 +173,30 @@ impl Document {
                 let several = !list.is_empty()
                     || prop_cell(self, input, "selectMultiple")
                         .is_some_and(|cell| self.cells[cell.index()] == 1.0);
+                // Of choices that come and go, an answer records the
+                // choices themselves, not their places (#4447); of one, the
+                // place chosen now is the one submitted.
+                let come_and_go = prop_cell(self, input, "liveRanks")
+                    .is_some_and(|cell| !self.cells[cell.index()].is_nan());
                 let places: Vec<f64> = if !list.is_empty() {
                     list.iter().map(|c| self.cells[c.index()]).collect()
-                } else if !several && self.value_types[submitted.index()] == ValueType::Number {
+                } else if !several
+                    && !come_and_go
+                    && self.value_types[submitted.index()] == ValueType::Number
+                {
                     vec![self.cells[submitted.index()]]
                 } else {
                     selected_index_places(self, input)
                 };
+                let by_choice = come_and_go && !list.is_empty();
+                let from = if by_choice {
+                    children_of_type(self, choice_source(self, input), "choice")
+                } else {
+                    shown_items(self, input, |cell| self.cells[cell.index()]).unwrap_or_default()
+                };
                 let chosen: Vec<(Value, String)> = places
                     .into_iter()
-                    .filter_map(|place| self.choice_response(input, place, maths))
+                    .filter_map(|place| self.choice_response(&from, place, maths))
                     .collect();
                 if !several {
                     let (value, text) = chosen
@@ -381,12 +397,16 @@ impl Document {
         }
     }
 
-    /// The value of the choice `input` shows at `place` (from 1), and its
+    /// The value of the choice at `place` (from 1) of `choices`, and its
     /// text: a math where `maths`; none for no place of one.
-    fn choice_response(&self, input: CompIdx, place: f64, maths: bool) -> Option<(Value, String)> {
-        let shown = shown_items(self, input, |cell| self.cells[cell.index()])?;
+    fn choice_response(
+        &self,
+        choices: &[CompIdx],
+        place: f64,
+        maths: bool,
+    ) -> Option<(Value, String)> {
         let at = (place.fract() == 0.0 && place >= 1.0).then(|| place as usize - 1)?;
-        let choice = *shown.get(at)?;
+        let choice = *choices.get(at)?;
         if maths {
             let math = self.choice_math(choice)?;
             return Some(self.math_response(math));
