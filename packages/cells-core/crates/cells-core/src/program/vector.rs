@@ -2745,6 +2745,9 @@ impl VecOp {
             // a coordinate missing of its own kept (a point held in a
             // region, `region_between_curves.rs`).
             VecOp::Attract => false,
+            // A blank in one coordinate is that one's, of both points
+            // (VALUES-2.3, #4478).
+            VecOp::Pair { .. } => false,
             VecOp::Reduce { op, .. } => !matches!(
                 op,
                 Reduction::Between
@@ -2800,12 +2803,12 @@ impl VecOp {
         // slope, a missing one too (two points dragged onto each other).
         if *self == VecOp::PolarSlope
             && inp[3] == 0.0
-            && !inp[..2].iter().any(|&x| crate::program::is_missing(x))
+            && !inp[..2].iter().any(|&x| crate::program::is_blank_number(x))
         {
             out[..2].copy_from_slice(&inp[..2]);
             return;
         }
-        if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_missing(x)) {
+        if self.strict_in_missing() && inp.iter().any(|&x| crate::program::is_blank_number(x)) {
             out.fill(crate::program::MISSING);
             return;
         }
@@ -2924,7 +2927,12 @@ impl VecOp {
             VecOp::Pair { by, dim } => {
                 let d = dim as usize;
                 for j in 0..d {
-                    let (a, b) = pair(by, inp[j], inp[d + j]);
+                    let blank = |x: f64| crate::program::is_blank_number(x);
+                    let (a, b) = if blank(inp[j]) || blank(inp[d + j]) {
+                        (crate::program::MISSING, crate::program::MISSING)
+                    } else {
+                        pair(by, inp[j], inp[d + j])
+                    };
                     out[j] = a;
                     out[d + j] = b;
                 }

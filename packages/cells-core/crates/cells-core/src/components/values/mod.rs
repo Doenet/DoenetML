@@ -633,6 +633,86 @@ pub(crate) fn texts_of_attribute(
     Ok((ports, live))
 }
 
+/// The entries an attribute lists, before their ports are made: how many
+/// they take is known without a wiring ([`PlanCtx::list_entries`],
+/// `live_operands_of`).
+pub(crate) struct AttributeNumbers {
+    entries: Vec<ListEntry>,
+    counts: Vec<RefId>,
+    trailing: bool,
+    at: Vec<usize>,
+}
+
+impl AttributeNumbers {
+    /// What `pieces` lists; none for an attribute that lists nothing.
+    pub(crate) fn of(
+        ctx: &mut PlanCtx<'_, '_>,
+        pieces: Vec<ListPiece>,
+    ) -> crate::error::Result<Option<Self>> {
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        if entries.is_empty() {
+            return Ok(None);
+        }
+        let (entries, counts, trailing, at) =
+            crate::components::operators::sort::live_operands_of(ctx, entries, true);
+        Ok(Some(Self {
+            entries,
+            counts,
+            trailing,
+            at,
+        }))
+    }
+
+    /// How many entries it takes at most.
+    pub(crate) fn most(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Each entry's number, and how many are live.
+    pub(crate) fn wire(
+        self,
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+    ) -> crate::error::Result<(Vec<Wire>, Port)> {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, live_count};
+        use crate::components::operators::{PieceKind, operands_up_to};
+        // Counted in a byte, with the live length.
+        let ports = operands_up_to(ctx, wiring, self.entries, PieceKind::Math, false, 254)?;
+        let mut wires: Vec<Wire> = ports.into_iter().map(Wire::own).collect();
+        if !self.trailing {
+            wires = packed_numbers(wiring, wires, &self.at, &self.counts);
+        }
+        let others = wires.len() - self.counts.len() * MAX_LIVE_ITEMS;
+        let live = live_count(wiring, others, &self.counts);
+        Ok((wires, live))
+    }
+}
+
+/// The numbers `pieces`, an attribute's, lists (a chart's `bins`), as one
+/// math the view reads: their list, one alone that number, none a blank.
+pub(crate) fn numbers_of_attribute(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListPiece>,
+) -> crate::error::Result<Wire> {
+    let Some(numbers) = AttributeNumbers::of(ctx, pieces)? else {
+        return Ok(Wire::absent());
+    };
+    let (wires, live) = numbers.wire(ctx, wiring)?;
+    let n = crate::limits::byte(wires.len());
+    let mut args = vec![live];
+    args.extend(wires.into_iter().map(|w| wiring.hidden_wire(w)));
+    Ok(Wire::computed(
+        crate::program::OpSpec::Sym(SymKind::LiveList {
+            n,
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        args,
+    ))
+}
+
 /// The number math text `id` is, an entry of a number list: `i^2` as the
 /// engine evaluates it, `i` being the imaginary unit, as in a `<number>`.
 fn number_of_expr(

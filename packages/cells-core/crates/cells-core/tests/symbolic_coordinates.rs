@@ -100,7 +100,7 @@ fn math_with_its_own_symbol_is_its_math() {
         <p name="t">$P|$Q|$R</p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "t"), "(c + 6, 2)|(2 b, 2)|(＿, 2)");
+    assert_eq!(text(&doc, "t"), "(c + 6, 2)|(2 b, 2)|(＿ + 1, 2)");
 }
 
 /// A number typed in an input takes back every inverse arithmetic has.
@@ -135,4 +135,40 @@ fn an_exact_number_typed_stays_exact() {
     .unwrap();
     type_into(&mut doc, "i", "1/3");
     assert_eq!(text(&doc, "t"), "1/6");
+}
+
+/// A coordinate computed from a blank holds it as a part, shown and
+/// written into a text, as any math does (VALUES-2.3, #4478); a number
+/// computed from one is a blank, and typing gives it back its number.
+#[test]
+fn math_reading_a_blank_holds_it() {
+    let mut doc = load(
+        r#"<mathInput name="mi"/>
+        <graph><point name="D">(1,$mi+2)</point><vector name="v" displacement="($mi+1,2)"/><vector name="w" displacement="(1,$mi)"/>
+        <lineSegment name="s" endpoints="$D (3,4)"/></graph>
+        <p name="t">$D|$D.y|<text>y is $D.y</text>|$v|$v.head|$w|$w.head</p>
+        <p name="n"><number>$D.y</number>|<number>$D.y+1</number>|$s.length|$s.slope|$v.magnitude|<isBlank>$D.y</isBlank></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "t"),
+        "(1, ＿ + 2)|＿ + 2|y is ＿ + 2|(＿ + 1, 2)|(0 + ＿ + 1, 2)|(1, ＿)|(1, ＿)"
+    );
+    assert_eq!(text(&doc, "n"), "＿|＿|＿|＿|＿|false");
+    type_into(&mut doc, "mi", "2");
+    assert_eq!(
+        text(&doc, "t"),
+        "(1, 4)|4|y is 4|(3, 2)|(3, 2)|(1, 2)|(1, 2)"
+    );
+    assert_eq!(text(&doc, "n"), "4|5|2|0|3.61|false");
+}
+
+/// A text holds a coordinate that is no number as the math it is.
+#[test]
+fn a_text_holds_a_symbolic_coordinate() {
+    let doc = load(
+        r#"<point name="P">(a,2)</point><p name="t"><text>x is $P.x</text>|<text>$P.x</text>|<text>$P.xs</text></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "x is a|a|a, 2");
 }

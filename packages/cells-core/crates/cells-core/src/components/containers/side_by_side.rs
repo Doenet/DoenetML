@@ -233,7 +233,7 @@ mod spec;
 
 /// A text no reader's change reaches (ATTRIBUTES-2.1): the given text
 /// joined, which has no way back.
-fn fixed_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, text: &str) -> Wire {
+pub(super) fn fixed_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, text: &str) -> Wire {
     let id = ctx.intern(text);
     let given = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(id))));
     crate::components::values::join(vec![given], false).into()

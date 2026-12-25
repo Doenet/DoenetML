@@ -350,7 +350,12 @@ impl Reader<'_> {
             if crate::program::symbolic_handle(value).is_some()
                 && doc.number_shown_math(c, value).is_none()
             {
-                return number_latex(f64::NAN);
+                // A number computed from a blank is one (VALUES-2.3).
+                return if crate::program::is_blank_number(value) {
+                    BLANK.into()
+                } else {
+                    number_latex(f64::NAN)
+                };
             }
             let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
             if doc.number_shown_math(c, shown).is_some() {
