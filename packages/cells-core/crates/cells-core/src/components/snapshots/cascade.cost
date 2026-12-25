@@ -14,4 +14,4 @@ a copy of a cascade shares its count: cells 119 · essential 18 · constant 34 �
 a hand-graded step is complete once answered: cells 154 · essential 38 · constant 35 · instrs 69 · components 14
 a hand-graded choice is answered once one is chosen, and a box at once: cells 154 · essential 33 · constant 42 · instrs 66 · components 18
 a cascade does not change scoring (ANSWERS-1.5): cells 303 · essential 78 · constant 45 · instrs 158 · components 21
-a cascade's asList is its parent's; a cascadeMessage is a p: cells 57 · essential 3 · constant 54 · instrs 0 · components 9
+a cascade's asList is its parent's; a cascadeMessage is a p: cells 61 · essential 3 · constant 58 · instrs 0 · components 9

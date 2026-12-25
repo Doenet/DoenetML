@@ -9,7 +9,7 @@ use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
 /// The attributes that say how a math or an entry is read (TYPES-2.5): a
 /// reference in one is an error at it, and the element is made without it.
-const READING_SETTINGS: &[&str] = &[
+pub(crate) const READING_SETTINGS: &[&str] = &[
     "format",
     "splitSymbols",
     "functionSymbols",
@@ -766,7 +766,7 @@ impl Reader<'_> {
                     ),
                 );
                 warning.attribute = Some(written.clone());
-                warning.args = crate::diagnostics::texts([
+                warning.args = crate::diagnostics::texts(vec![
                     ("attribute", written),
                     ("suggestion", declared.to_string()),
                     ("componentType", "module".to_string()),
@@ -1526,13 +1526,16 @@ impl Reader<'_> {
     /// An attribute's nodes read as a list's entries ([`ListPiece`]):
     /// split at the commas outside any bracket pair when there is one, else
     /// at the spaces (LISTS-1.6), a piece that is one reference alone a reference, one of text alone text, and one
-    /// mixing them math text (`exclude="$a $b-$a 7"` is three).
+    /// mixing them math text (`exclude="$a $b-$a 7"` is three). A function
+    /// macro's arguments (`by_commas`) are split at commas alone:
+    /// `$$f($n + 1)` has one.
     fn parse_attr_entries(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         scope: ElemId,
         nodes: &[NodeId],
+        by_commas: bool,
     ) -> Result<Vec<ListPiece>> {
         let d = self.dast;
         let mut pieces = Vec::new();
@@ -1544,7 +1547,7 @@ impl Reader<'_> {
             ')' | ']' | '}' => -1,
             _ => 0,
         };
-        let commas = {
+        let commas = by_commas || {
             let mut depth = 0i32;
             (nodes.iter())
                 .filter(|&&n| d.kind(n) == NodeKind::Text)
@@ -1943,7 +1946,7 @@ impl Reader<'_> {
         // the blank (VALUES-1.2, DIAGNOSTICS-2.2).
         let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
             Err(error @ Error::BadMath { .. }) => {
-                ar.warn(node, error.code(), &error.to_string());
+                ar.warn_with(node, error.code(), &error.to_string(), error.args());
                 Ok(Source::constant(crate::program::MISSING))
             }
             other => other,
@@ -2054,8 +2057,10 @@ impl Reader<'_> {
                             ),
                         );
                         warning.attribute = Some("credit".to_string());
-                        warning.args =
-                            crate::diagnostics::texts([("value", text), ("componentType", tag)]);
+                        warning.args = crate::diagnostics::texts(vec![
+                            ("value", text),
+                            ("componentType", tag),
+                        ]);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar
@@ -2121,7 +2126,14 @@ impl Reader<'_> {
                 AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
             }
             AttrKind::Entries => {
-                AttrValue::Entries(self.parse_attr_entries(ar, t, scope, d.attr_children(a))?)
+                let commas = d.kind(node) == NodeKind::Element && d.is_from_function_macro(node);
+                AttrValue::Entries(self.parse_attr_entries(
+                    ar,
+                    t,
+                    scope,
+                    d.attr_children(a),
+                    commas,
+                )?)
             }
             AttrKind::Flag { .. } => AttrValue::Scalar(match self.single_macro(a) {
                 // A reference is bound, where it fits (ADR 0076 §4).
@@ -2445,6 +2457,8 @@ impl SourceReader<'_> {
                         frags.push(PieceFrag::Ref(p));
                     }
                 }
+                // Made before the owner, and no item of it (PLACEMENT-1.4).
+                NodeKind::Element if d.str(n) == "setup" => {}
                 // Left out of a `<list>`, with a warning outlining gave.
                 NodeKind::Element
                     if ComponentType::from_tag(owner)

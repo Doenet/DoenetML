@@ -471,6 +471,10 @@ reference-no-referent = Bəroyi referens hədəf yoft nəbü: `{ $reference }`
 
 reference-multiple-referents = Bəroyi referens çənd hədəf yoft bire: `{ $reference }`
 
+reference-names-nothing = Bəroyi referens hədəf yoft nəbü: `{ $reference }`
+
+reference-names-several = Bəroyi referens çənd hədəf yoft bire: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formati atributi { $attribute }-i `<{ $componentType }>` nodürüs.

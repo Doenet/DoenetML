@@ -243,7 +243,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         &format!(
                             "a point of `{name}` has two coordinates beside one of three: its third is 0"
                         ),
-                        &[],
+                        &[("attribute", name.to_string())],
                     );
                 }
                 let mut z =
@@ -284,7 +284,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     &format!(
                         "a point of `{name}` has a third coordinate, which is dropped: a slope and a length place the segment in the plane"
                     ),
-                    &[],
+                    &[
+                        ("reason", "slope".to_string()),
+                        ("attribute", name.to_string()),
+                    ],
                 );
             }
             let slope_written = attrs.slope.is_some();

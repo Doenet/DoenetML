@@ -439,6 +439,10 @@ reference-no-referent = E leai se mea na maua e faʻasino i ai le faʻasinomaga:
 
 reference-multiple-referents = E tele mea na maua e faʻasino i ai le faʻasinomaga: `{ $reference }`
 
+reference-names-nothing = E leai se mea na maua e faʻasino i ai le faʻasinomaga: `{ $reference }`
+
+reference-names-several = E tele mea na maua e faʻasino i ai le faʻasinomaga: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = E lē saʻo le faʻatulagaga o le uiga { $attribute } o le `<{ $componentType }>`.

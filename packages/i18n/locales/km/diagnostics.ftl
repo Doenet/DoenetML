@@ -439,6 +439,10 @@ reference-no-referent = រកមិនឃើញអ្វីដែលការ�
 
 reference-multiple-referents = រកឃើញអ្វីច្រើនដែលការយោងសំដៅទៅ៖ `{ $reference }`
 
+reference-names-nothing = រកមិនឃើញអ្វីដែលការយោងសំដៅទៅ៖ `{ $reference }`
+
+reference-names-several = រកឃើញអ្វីច្រើនដែលការយោងសំដៅទៅ៖ `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = ទម្រង់អាត្រីប្យូត { $attribute } នៃ `<{ $componentType }>` មិនត្រឹមត្រូវ។

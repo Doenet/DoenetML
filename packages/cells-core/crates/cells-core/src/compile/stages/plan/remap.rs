@@ -509,9 +509,16 @@ impl Planning<'_> {
         (wt, w): (TemplateId, ElemId),
         maps: Vec<CopyMap>,
     ) {
-        // What an owner plans, its clone's planning gives; a box is read
-        // as one by the clone, which linking boxes.
-        if self.rd.own_row(t, ne).planned_as.def().flags.owned || self.tables[wt.index()].is_box(w)
+        // What an owner plans, its clone's planning gives, as an answer's
+        // does the choice input its `<choice>`s are sugar for (ADR 0088);
+        // a box is read as one by the clone, which linking boxes.
+        let made = {
+            let row = self.rd.own_row(wt, w);
+            row.node == NodeId::NONE && row.component_type.plays(Role::ImplicitChoiceInput)
+        };
+        if made
+            || self.rd.own_row(t, ne).planned_as.def().flags.owned
+            || self.tables[wt.index()].is_box(w)
         {
             return;
         }

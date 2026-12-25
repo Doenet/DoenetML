@@ -220,6 +220,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
             Some(r.math_latex(k))
+        } else if matches!(
+            r.doc.component_type(k).text_kind(),
+            Some(crate::components::TextKind::Text(_))
+        ) {
+            // A text's, as it is (`prefillLatex="$ti"`).
+            Some(r.text(k, "value"))
         } else {
             None
         }
@@ -485,15 +491,31 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
-/// The places selected among `n` choices: the selected indices, as many
-/// as are live, or the one selected index.
+/// The places selected among the choices of `c`: the selected indices, as
+/// many as are live, or the one selected index.
 pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f64> {
-    if r.num(c, "selectMultiple") == 1.0 {
-        let cells = list_cells(r.doc, c).to_vec();
+    places(r.doc, c, n, |cell| r.cell(cell))
+}
+
+/// [`selected_places`], read outside a view.
+pub(crate) fn selected_index_places(doc: &Document, c: CompIdx) -> Vec<f64> {
+    let n = children_of_type(doc, choice_source(doc, c), "choice").len();
+    places(doc, c, n, |cell| doc.cells[cell.index()])
+}
+
+fn places(
+    doc: &Document,
+    c: CompIdx,
+    n: usize,
+    mut read: impl FnMut(crate::document::CellIdx) -> f64,
+) -> Vec<f64> {
+    let mut num = |name: &str| prop_cell(doc, c, name).map_or(f64::NAN, &mut read);
+    if num("selectMultiple") == 1.0 {
+        let count = num("numSelectedIndices");
+        let cells = list_cells(doc, c);
         if cells.len() < 3 * n {
             return Vec::new();
         }
-        let count = r.num(c, "numSelectedIndices");
         let live = if count.fract() == 0.0 && count.is_finite() {
             (count.max(0.0) as usize).min(n)
         } else {
@@ -503,10 +525,10 @@ pub(crate) fn selected_places(r: &mut Reader<'_>, c: CompIdx, n: usize) -> Vec<f
             .get(n..n + live)
             .unwrap_or(&[])
             .iter()
-            .map(|&cell| r.cell(cell))
+            .map(|&cell| read(cell))
             .collect();
     }
-    let selected = r.num(c, "selectedIndex");
+    let selected = num("selectedIndex");
     if selected.fract() == 0.0 && selected >= 1.0 {
         vec![selected]
     } else {
@@ -848,7 +870,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             label_value(r, k)
         };
     }
-    if let Some(is_name) = doc.attr_text(c, "labelIsName")
+    if let Some(is_name) = doc.setting_written(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
         // The property, which a write changes; a clone's or a copy's
@@ -904,7 +926,7 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     }
     if doc.attr_text(c, "label").is_some()
         || doc
-            .attr_text(c, "labelIsName")
+            .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         || doc.components.referent(c).is_some()
     {

@@ -473,6 +473,10 @@ reference-no-referent = Ulac acemma yettwafen i tmeɣṛit: `{ $reference }`
 
 reference-multiple-referents = Ttwafen waṭas n tɣawsiwin i tmeɣṛit: `{ $reference }`
 
+reference-names-nothing = Ulac acemma yettwafen i tmeɣṛit: `{ $reference }`
+
+reference-names-several = Ttwafen waṭas n tɣawsiwin i tmeɣṛit: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Amasal arameɣtu n umeslay { $attribute } n `<{ $componentType }>`.

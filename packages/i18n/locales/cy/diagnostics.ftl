@@ -457,6 +457,10 @@ reference-no-referent = Ni chanfuwyd cyfeiriedig ar gyfer y cyfeiriad: `{ $refer
 
 reference-multiple-referents = Canfuwyd sawl cyfeiriedig ar gyfer y cyfeiriad: `{ $reference }`
 
+reference-names-nothing = Ni chanfuwyd cyfeiriedig ar gyfer y cyfeiriad: `{ $reference }`
+
+reference-names-several = Canfuwyd sawl cyfeiriedig ar gyfer y cyfeiriad: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Fformat annilys ar gyfer y briodoledd { $attribute } o `<{ $componentType }>`.

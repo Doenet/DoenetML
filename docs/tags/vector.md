@@ -370,12 +370,6 @@ steps:
       expect:
           references:
               - { ref: $c, value: "(7,8)" }
-expectedFailures:
-    cells:
-        ref: "#3429"
-        reason: "the drag changes the coords, which the check reads as a number, NaN"
-        fails:
-            - "after step 4 (drag): $c is"
 ```
 
 ```yaml case
