@@ -987,3 +987,36 @@ fn a_ray_of_a_list_inputs_points_has_their_dimension() {
         assert_eq!(common::text(&doc, "p"), shows, "{typed}");
     }
 }
+
+/// What is given a point of a shape whose dimension is a list input's has
+/// that point's third coordinate (ADR 0137), and warns of nothing.
+#[test]
+fn a_point_of_a_shape_of_a_list_inputs_points_has_its_dimension() {
+    let mut doc = load(
+        r#"<mathInput list name="n" prefill="(1,2), (4,5), (7,0)"><label>Points</label></mathInput>
+        <list name="l" type="point">$n</list>
+        <graph name="g" decorative><polygon name="s" vertices="$l[1] $l[2] $l[3]"/>
+            <polygon name="t" vertices="$s.vertices[1] $s.vertices[2] (1,1)"/>
+            <point name="Q">$s.vertices[2]</point><point name="E" extend="$s.center"/>
+            <vector name="v">$s.vertices[2]</vector>
+            <ray name="y" endpoint="$s.vertices[1]" through="$t.vertices[2]"/></graph>
+        <p name="p">$t.vertices|$Q|$Q.numDimensions|$E|$v.head|$y.direction</p>
+        <p name="q"><number>$Q.z+1</number></p>
+        <mathInput name="x" bindValueTo="$Q.x"><label>x</label></mathInput>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let plane = "(1, 2), (4, 5), (1, 1)|(4, 5)|2|(4, 2.33)|(4, 5)|(3, 3)";
+    assert_eq!(common::text(&doc, "p"), plane);
+    common::type_into(&mut doc, "n", "(1,2), (4,5,6), (7,0)");
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2, 0), (4, 5, 6), (1, 1, 0)|(4, 5, 6)|3|(4, 2.33, 2)|(4, 5, 6)|(3, 3, 6)"
+    );
+    assert_eq!(common::text(&doc, "q"), "7");
+    common::type_into(&mut doc, "n", "(1,2), (4,5), (7,0)");
+    assert_eq!(common::text(&doc, "p"), plane);
+    // A change of the point still reaches the list.
+    common::set(&mut doc, "x", "value", 9.0);
+    assert_eq!(common::text(&doc, "l"), "(1, 2), (9, 5), (7, 0)");
+}

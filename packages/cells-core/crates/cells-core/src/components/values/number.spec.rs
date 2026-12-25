@@ -295,6 +295,17 @@ spec! {
         }
     }
 
+    case "a text comparison counts in arithmetic with convertBoolean" {
+        doenet r#"<textInput name="t" prefill="7"><label>t</label></textInput><mathInput name="m" prefill="1"><label>m</label></mathInput>
+                  <number name="a" convertBoolean>($t = 7) + 1</number>
+                  <number name="b" convertBoolean>($t = 7) + ($t != 7)</number>
+                  <number name="c" convertBoolean>3($t = hi) - 1</number>
+                  <number name="d" convertBoolean>($t = 7 and $m = 1) + 1</number>"#;
+        expect { "a.value" = 2, "b.value" = 1, "c.value" = -1, "d.value" = 2 }
+        request { "t.value" = "hi" }
+        expect { "a.value" = 1, "b.value" = 1, "c.value" = 2, "d.value" = 1 }
+    }
+
     // `true` and `false` are 1 and 0 only where booleans are counted
     // (`convertBoolean`, VALUES-1.4); else a number reads them as a math
     // does, NaN (VALUES-2.8), as the current core's.

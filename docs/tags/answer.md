@@ -5919,14 +5919,6 @@ steps:
     - { do: typeMath, name: b, value: "", expect: { shows: "[] [] [answer] 1 false" } }
     - { do: submit, name: ans, expect: { shows: "[] [] [answer] 0 true" } }
     - { do: typeMath, name: a, value: "6", expect: { shows: "[6] [] [answer] 0 false" } }
-expectedFailures:
-    cells:
-        ref: "#3737, #3781"
-        reason: "any change to a response turns justSubmitted false (#3737); an input emptied in its editor counts as an entry, so a submission with nothing entered earns credit (#3781)"
-        fails:
-            - "after step 4 (typeMath): shows"
-            - "after step 6 (submit): shows"
-            - "after step 7 (typeMath): shows"
 ```
 
 ```yaml case

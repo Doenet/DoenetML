@@ -1817,7 +1817,16 @@ impl<'c> Stamp<'c> {
                         got: nodes.len(),
                     });
                 }
-                (nodes.get(j as usize).copied().flatten(), label)
+                let node = nodes.get(j as usize).copied().flatten();
+                // An entry that is math, as the build reads it.
+                if let Some(entry) = node
+                    && self.value_type(entry) == PortType::Math
+                {
+                    let number = self.op(t, OpSpec::Sym(SymKind::Coordinate), vec![entry]);
+                    self.label(number, entry, &label);
+                    return (number, None);
+                }
+                (node, label)
             }
             Arg::Ref(p, Sel::Dims) => {
                 let (nodes, label) = self.resolve_ref(p, t, Some(2));
