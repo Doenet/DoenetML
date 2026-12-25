@@ -13,7 +13,7 @@ component! {
     /// with a 0/1 `stable` (1 by default), which the renderer's switch
     /// requests.
     tags: ["equilibriumLine"],
-    flags: [copyable, located],
+    flags: [copyable, located, value_in_text],
     props {
         // A line's props (`line.rs`), then `stable`.
         x1: by_planner { rendered },
