@@ -359,6 +359,10 @@ impl<'a> Planning<'a> {
             // only by its graph gives a copy that drags.
             Some(p) if unlinked => match self.written_flag(t, p, name)? {
                 Some(written) => written,
+                // What a tag generates is a value written in the copy's
+                // place (COPIES-1.5), which nothing generated: its own flag
+                // (#3792, #3803).
+                None if self.copies_generated(t, p, k) => Some(Source::given(0.0)),
                 None => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
             },
             Some(p) => self.referent_flag(t, p, name, row.component_type.is_graphical())?,
@@ -651,6 +655,38 @@ impl<'a> Planning<'a> {
         };
         self.ar.ref_mut(holder).prop = Some(named);
         Ok(Some(Source::reference(holder)))
+    }
+
+    /// Whether `p`, the referent of a copy, names a value a tag generates:
+    /// an entry of it ([`Self::generated_entries`]) or a repeat's value.
+    fn copies_generated(&mut self, t: TemplateId, p: RefId, k: usize) -> bool {
+        let mut holder = self.ar.refs[p.index()].clone();
+        // An item, or an iteration of a tag that makes one an entry.
+        let item = holder
+            .steps
+            .iter()
+            .position(|s| matches!(s, Step::Item(..) | Step::Iter(_)));
+        if holder.entries.is_empty() && item.is_none() {
+            // A repeat's `valueName` or `indexName`, which no source writes.
+            return holder.prop.is_none()
+                && k == 0
+                && self
+                    .rd
+                    .static_target(&self.ar, t, p)
+                    .is_some_and(|(rt, re)| {
+                        let row = self.rd.referent_row(rt, re);
+                        row.node == NodeId::NONE && !row.cloned
+                    });
+        }
+        if let Some(i) = item {
+            holder.steps.truncate(i);
+        }
+        holder.entries.clear();
+        holder.prop = None;
+        let holder = self.ar.push_ref(holder);
+        self.rd
+            .static_target(&self.ar, t, holder)
+            .is_some_and(|(rt, re)| self.generated_entries(rt, re, k))
     }
 
     /// Whether flag `k` holds the entries of element `e` of template `t`

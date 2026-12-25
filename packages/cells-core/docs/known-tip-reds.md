@@ -25,14 +25,19 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| A `<list>` of a `<repeat>` over a collect of math inputs whose item is `<math>$v</math>` stops the core at the load, in a release build too: `setting_of` (compile/stages/plan/display.rs) reads an attribute of an element with no node of its own (dast/mod.rs:415). No spec case or test holds it | ec3ecf567 (#3630), bisected natively | stream 13 (suggested to the orchestrator) | routed | 2026-12-24 21:58, 89dfd0653 |
-| Perf gate counts, symbolic-10000: `tick_bytes` 515173067 → 515824499, `load_allocs` 2 to 3 more for each element; symrepeat-10000: `load_allocs` 3 more for each element, `tick_bytes` 479986961 → 480626945. Not re-recorded | 4be12d429 (row 190, `mod` in math), bisected natively | its session, session_019Xq7C1yRTob8qxbeB2n3pa | routed | 2026-12-24 21:52, bisect |
-| Perf gate counts: `load_allocs` one more for each element (breadth-10000 502796 → 512796 on db2caa680, after 81b3fc330 fixed the last such). Not re-recorded | 6d7792856, bisected natively: its parent b60779f5e does not have it | its session, session_019Xq7C2wSRc5wafPM7Zyada | routed | 2026-12-24 22:20, db2caa680 |
-| Perf gate counts, coords-10000: `load_allocs` 3 more for each element (843121 → 873121). Not re-recorded | f6a37a536 (#4070), bisected natively: its parent cb88071d5 does not have it | its session, session_019Xq7C2P5kFwKE5HxdSeb8W | routed | 2026-12-24 22:20, db2caa680 |
-| Perf gate counts: `load_peak_bytes` of breadth-10000 24591387 → 25551387, 96 bytes for each element. Not re-recorded | 91501c453, bisected natively | streams 16b, 12 and 6 (the orchestrator) | owned | 2026-12-24 21:15, bisect |
-| Parity lock, `cypress/tagSpecific/paginator.cy.js:1061`: pixels. The error box for `<copy>` ends its sentence with a period, as the catalog entry does, where the JS viewer has none | between f0130d572 and db2caa680, not bisected | prototype team (suggested to the orchestrator) | routed | 2026-12-24 22:10, db2caa680 |
+| doenetml-core `bridgeAsView.test.ts`, "a line in text" ×2: the expectations are out of date. The JS core shows `0 = -3.25 x + 1.5 y + 1.88` and, for the best-fit line, `y = x`, as cells does now | 98b111fb5 (#3808) | the orchestrator (a TS test) | routed | 2026-12-25, 01c91c9d2 |
+| Perf gate counts, symrepeat-10000: `load_allocs` 3 more for each element (3801906 → 3831920), `tick_bytes` 479986961 → 480626945; symbolic-10000: `tick_bytes` 515173067 → 515824499 (its `load_allocs` are below the record now). Not re-recorded | 4be12d429 (row 190, `mod` in math), bisected natively | MX (the orchestrator) | routed | 2026-12-25, 01c91c9d2 |
+| Perf gate counts, `load_peak_bytes`: 32 bytes more for each element on breadth, depth and poly, 33 on coords, 64 on refs; `load_bytes` 46 to 122 more for each element. Not re-recorded | bf470fecc for peak bytes, as stream 6 measured on an earlier tip; `load_bytes` not bisected | stream 6 | owned | 2026-12-25, 01c91c9d2 |
 
-A constant 10 allocations a load, from 6acad927b (#2987, bisected natively), is not a growth, and waits to be re-recorded with the rest.
+A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+
+## Pass 24 (01c91c9d2)
+
+The first pass on Rust 1.97.1 (aaf85a2ec), and the first whose native suite runs in the shipped wasm's profile (`wasm-release`, link-time optimization off). rustc 1.97.0 compiled a comparison of nested Options wrongly: see `rustc-1.97.0-miscompile.md`. Rebuild any wasm made with it.
+
+Cargo 2364/1 (the template graph's record, updated in ded08ecef; it passes on 9da0a79ba), fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, all cleared or fixed; JS cases 5473/5473; docs examples 5008/5008 with 5 drifts, already cleared in 6dd377866; PreTeXt 1838/1838 once 8 records were removed; doenetml-core 269/271 (above); i18n 2470/2470; parity lock no new difference, and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit, over 4 of the 5 rounds. No known failure of a case or a docs example hides a stop of the core.
+
+Fixed since pass 23: the stop of the core for a `<list>` of a `<repeat>` over a collect of math inputs (cef78768); a number list of a `<repeat>`, NaN before (row 3), and a `<math>` holding one, now the blank with `doenet-w0203`; one allocation for each element from 6d7792856, three from f6a37a536, and 96 peak bytes from 91501c453; the period in the error box of `<copy>` (paginator); `<sort extend="$r"/>` with no error (fb3eca690, after this pass). Cleared: 3 markers of #3808 and 8 PreTeXt records; one marker of actions.md updated, where an extend of a list of maths takes a change now.
 
 ## Pass 23 (0252ec6d9, then db2caa680)
 

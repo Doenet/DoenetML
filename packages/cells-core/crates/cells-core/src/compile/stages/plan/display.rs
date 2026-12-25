@@ -287,6 +287,12 @@ impl Planning<'_> {
                 // A type that shows what it computes (a `<round>`) never
                 // takes its child's settings, as the current core's.
                 if !coupled
+                    && def.name != "hide"
+                    && let Some(source) = self.extended_setting(t, e, def.name)?
+                {
+                    // An extend's is its source's (INHERITANCE-1.8).
+                    self.tables[t.index()].plans[e.index()].props[pi] = source;
+                } else if !coupled
                     && !component_type.def().flags.shows_rounded_digits
                     && let Some(source) = self.sole_child_setting(t, e, scope, node, def.name)?
                 {
@@ -505,6 +511,41 @@ impl Planning<'_> {
                 .is_some_and(|(up, e)| {
                     matches!(self.rd.referent_row(up, e).body, Body::Repeat { template } if template == rt)
                 })
+    }
+
+    /// Setting `name` of the component element `e` extends whole, a
+    /// reference to it: what `$y.displayDigits` of the extend reads.
+    fn extended_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        if self.rd.own_row(t, e).copy.unlinked() {
+            return Ok(None);
+        }
+        let Some(p) = self.tables[t.index()].plans[e.index()].extend else {
+            return Ok(None);
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
+            return Ok(None);
+        }
+        // In a list, what the list writes comes before what the source
+        // does (LISTS-1.5, INHERITANCE-1.8), so the setting is not the
+        // extend's own: the view finds the source's where neither writes
+        // one.
+        let (mut at, mut ae) = (t, e);
+        while let Some((up, ue, row)) = self.rd.enclosing_row(at, ae) {
+            let ty = row.component_type;
+            if ty.lists_items() || ty.lists_entries() {
+                return Ok(None);
+            }
+            (at, ae) = (up, ue);
+        }
+        let whole = self.ar.refs[p.index()].clone();
+        let q = self.ar.push_ref(whole);
+        self.setting_of(t, q, name)
     }
 
     fn sole_child_setting(

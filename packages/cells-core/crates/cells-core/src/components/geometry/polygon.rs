@@ -447,15 +447,21 @@ pub(super) fn in_space(
     xy: &[[Port; 2]],
     center: Option<[Port; 2]>,
 ) -> Result<Option<Space>> {
-    let mut spatial = false;
+    let spatial = points.iter().any(|p| p.z().is_some());
+    let mut follows = false;
+    for p in points {
+        if let GivenPoint::Ref(p) = p {
+            follows |= ctx.live_point(*p)?.is_some();
+        }
+    }
+    if !spatial && !follows {
+        return Ok(None);
+    }
     let mut live = Vec::new();
     let mut zs = Vec::with_capacity(xy.len());
     for k in 0..xy.len() {
         let z = match points.get(k) {
-            Some(p) if let Some(z) = p.z() => {
-                spatial = true;
-                wiring.hidden(z)
-            }
+            Some(p) if let Some(z) = p.z() => wiring.hidden(z),
             Some(GivenPoint::Ref(p)) if let Some([z, dims]) = ctx.live_point(*p)? => {
                 let dims = wiring.hidden(Source::reference(dims));
                 let three = wiring.hidden(Source::constant(3.0));
@@ -469,9 +475,6 @@ pub(super) fn in_space(
             _ => wiring.hidden(Source::constant(0.0)),
         };
         zs.push(z);
-    }
-    if !spatial && live.is_empty() {
-        return Ok(None);
     }
     // A list's inputs' kinds take two bits each.
     if xy.len() > 64 {
