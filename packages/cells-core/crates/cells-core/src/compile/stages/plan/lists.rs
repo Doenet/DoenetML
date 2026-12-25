@@ -936,7 +936,17 @@ impl<'a> Planning<'a> {
         }
         let (rt, x) = self.choice_named(t, p)?;
         match self.rd.referent_row(rt, x).body {
-            Body::Choice(cid) if self.rd.one_component_each_case(cid) => Some(cid),
+            // One no copy is made of (a graph) has no value to be an item.
+            Body::Choice(cid)
+                if self.rd.one_component_each_case(cid)
+                    && self.rd.choice(cid).branches.iter().all(|&b| {
+                        self.rd
+                            .one_elem(b)
+                            .is_none_or(|x| self.rd.referent_row(b, x).component_type.copyable())
+                    }) =>
+            {
+                Some(cid)
+            }
             _ => None,
         }
     }

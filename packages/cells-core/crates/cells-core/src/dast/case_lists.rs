@@ -414,9 +414,10 @@ impl Dast {
                     && !self.named_somewhere(k)
             };
             let kids = self.children(n);
-            if kids.iter().any(|k| !blank(k) && !empty(k)) {
-                out.extend(kids.iter().filter(|k| empty(k)).map(|&k| (n, k)));
-            }
+            // Of several alone, one stays: the list has pieces, which show
+            // nothing, and keeps its count of none (ACTIONS-1.4).
+            let kept = usize::from(!kids.iter().any(|k| !blank(k) && !empty(k)));
+            out.extend(kids.iter().filter(|k| empty(k)).skip(kept).map(|&k| (n, k)));
         }
         out
     }
