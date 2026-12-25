@@ -14,6 +14,9 @@ pub(crate) struct CaseLists {
     pub(crate) reads: Vec<NodeId>,
     /// The lists written, by the path each extends.
     pub(crate) lists: Vec<(Vec<StrId>, NodeId)>,
+    /// The references a `copy` is of, which holds the case shown when it is
+    /// made (COPIES-1.1).
+    pub(crate) copied: Vec<NodeId>,
 }
 
 /// The tags that read their children as items (LISTS-2.5), where what a
@@ -131,11 +134,11 @@ impl Dast {
                 _ => None,
             })
             .collect();
-        if collections.is_empty() {
+        let mut paths = self.ordered_paths();
+        if collections.is_empty() && paths.is_empty() {
             return None;
         }
         let mut reads = Vec::new();
-        let mut paths: Vec<Vec<StrId>> = Vec::new();
         for n in nodes() {
             // What reads a list: a list, an operator, or a value, which
             // tells that a list is not one.
@@ -174,7 +177,78 @@ impl Dast {
                 }
             }
         }
-        (!reads.is_empty()).then_some((reads, paths))
+        (!paths.is_empty()).then_some((reads, paths))
+    }
+
+    /// The names a reference goes through a conditional or a select by
+    /// (`x` of `$cc.x`) that a sort or a shuffle has, or a group of one
+    /// reference (`<group name="x">$s</group>`), and what those references
+    /// name, a few groups deep: a list of each is what the name reads
+    /// beside another case's list.
+    fn ordered_paths(&self) -> Vec<Vec<StrId>> {
+        let mut paths: Vec<Vec<StrId>> = Vec::new();
+        // The named sorts, and the named groups with what each names.
+        let mut named: Vec<(&str, Option<StrId>)> = Vec::new();
+        for n in NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element) {
+            let tag = self.str(n);
+            if !matches!(tag, "sort" | "shuffle" | "group") {
+                continue;
+            }
+            let Some(&[k]) = self.attr_peek(n, "name").map(|a| self.attr_children(a)) else {
+                continue;
+            };
+            if self.kind(k) != NodeKind::Text {
+                continue;
+            }
+            let holds = match tag {
+                "group" => match self.one_reference(n) {
+                    Some(name) => Some(name),
+                    None => continue,
+                },
+                _ => None,
+            };
+            named.push((self.str(k).trim(), holds));
+        }
+        if named.is_empty() {
+            return paths;
+        }
+        let mut open: Vec<StrId> = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Macro)
+            .flat_map(|m| self.macro_path(m).iter().skip(1).copied())
+            .filter(|&name| {
+                let written = self.strings.get(name).trim();
+                named.iter().any(|&(x, _)| x == written)
+            })
+            .collect();
+        while let Some(name) = open.pop() {
+            let path = vec![name];
+            if paths.contains(&path) {
+                continue;
+            }
+            paths.push(path);
+            let written = self.strings.get(name).trim();
+            open.extend(
+                (named.iter().filter(|(x, _)| *x == written)).filter_map(|&(_, held)| held),
+            );
+        }
+        paths
+    }
+
+    /// The name of the one reference element `n` holds, with nothing else
+    /// written in it (`<group>$s</group>`).
+    fn one_reference(&self, n: NodeId) -> Option<StrId> {
+        let mut held = (self.children(n).iter())
+            .filter(|&&c| self.kind(c) != NodeKind::Text || !self.str(c).trim().is_empty());
+        let (Some(&m), None) = (held.next(), held.next()) else {
+            return None;
+        };
+        if self.kind(m) != NodeKind::Macro || self.macro_has_index(m) {
+            return None;
+        }
+        match self.macro_path(m) {
+            &[name] => Some(name),
+            _ => None,
+        }
     }
 
     /// Write, after the document's nodes, a `<list extend="$x"/>` for each
@@ -184,6 +258,11 @@ impl Dast {
         let Some((reads, paths)) = self.case_list_reads() else {
             return;
         };
+        let copied = NodeId::below(self.len())
+            .filter(|&n| self.kind(n) == NodeKind::Element)
+            .filter_map(|n| self.attr_peek(n, "copy"))
+            .flat_map(|a| self.attr_children(a).to_vec())
+            .collect();
         if self.document.is_none() {
             self.document = Some(DocumentPart {
                 nodes: self.len(),
@@ -202,7 +281,11 @@ impl Dast {
             })
             .collect();
         *self = b.dast;
-        self.rare_mut().case_lists = Some(Box::new(CaseLists { reads, lists }));
+        self.rare_mut().case_lists = Some(Box::new(CaseLists {
+            reads,
+            lists,
+            copied,
+        }));
     }
 
     /// The conditionals among other items of a list, or of a tag that reads

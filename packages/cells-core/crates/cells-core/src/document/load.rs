@@ -743,18 +743,22 @@ pub(super) fn settle(
             // reads the copy is computed again (ADR 0056, decision 4). A
             // typed text is copied as interned text: only its input holds
             // its id.
-            let mut late = false;
+            // A copy of a copy takes its value a round later.
             let seeds = built.structure.late_seeds.clone();
-            for (cell, source) in seeds {
-                let a = built.cells[cell.index()];
-                let b = built.cells[source.index()];
-                let b = built.interned_copy(b, &mut returned.runtime_strings, &returned.typed);
-                if a != b && a.to_bits() != b.to_bits() {
-                    built.cells[cell.index()] = b;
-                    late = true;
+            for _ in 0..seeds.len() {
+                let mut late = false;
+                for &(cell, source) in &seeds {
+                    let a = built.cells[cell.index()];
+                    let b = built.cells[source.index()];
+                    let b = built.interned_copy(b, &mut returned.runtime_strings, &returned.typed);
+                    if a != b && a.to_bits() != b.to_bits() {
+                        built.cells[cell.index()] = b;
+                        late = true;
+                    }
                 }
-            }
-            if late {
+                if !late {
+                    break;
+                }
                 built.recompute(
                     &mut math.engine,
                     &mut returned.runtime_strings,

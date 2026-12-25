@@ -332,7 +332,7 @@ impl<'a> Planning<'a> {
                 // An expression is a condition (ATTRIBUTES-1.3), through
                 // hidden ports after the element's.
                 Some(giver)
-                    if (giver.t, giver.e) == (t, e) && self.is_attr_expression(giver.attr) =>
+                    if (giver.t, giver.e) == (t, e) && self.is_flag_condition(giver.attr) =>
                 {
                     let scope = self.rd.own_row(t, e).name_scope;
                     let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -430,7 +430,7 @@ impl<'a> Planning<'a> {
         {
             // An expression is a condition (ATTRIBUTES-1.3, ADR 0113), through
             // hidden ports after the element's.
-            if self.is_attr_expression(attr) {
+            if self.is_flag_condition(attr) {
                 let scope = row.name_scope;
                 let component_type = row.component_type;
                 let n_ports = self.tables[t.index()].plans[e.index()].props.len();
@@ -745,7 +745,7 @@ impl<'a> Planning<'a> {
         let Some(attr) = self.rd.dast.attr(row.node, name) else {
             return Ok(Some(None));
         };
-        if self.is_attr_expression(attr) {
+        if self.is_flag_condition(attr) {
             return Ok(None);
         }
         let giver = Giver {
@@ -980,10 +980,12 @@ impl<'a> Planning<'a> {
     ) -> Option<f64> {
         let name = HOLD_PROPS[k];
         let literal = |giver: Giver<'_>| {
-            self.rd.attr_text(giver.attr).map(|_| {
-                let node = giver.case.unwrap_or(giver.row.node);
-                f64::from(u8::from(self.rd.attr_flag(node, name)))
-            })
+            let text = self.rd.attr_text(giver.attr);
+            text.filter(|_| !self.is_flag_condition(giver.attr))
+                .map(|_| {
+                    let node = giver.case.unwrap_or(giver.row.node);
+                    f64::from(u8::from(self.rd.attr_flag(node, name)))
+                })
         };
         let row = self.rd.referent_row(t, e);
         // One a reference names, a write may change (ATTRIBUTES-2.4). A
@@ -1102,7 +1104,7 @@ impl<'a> Planning<'a> {
         // value of the element's own, which a change goes through to: a
         // bound input, an action (INHERITANCE-1.1). From a container's, the
         // item's own from then on, beating the container (INHERITANCE-1.5).
-        if self.rd.attr_text(a).is_some() {
+        if self.rd.attr_text(a).is_some() && !self.is_flag_condition(a) {
             let on = if self.rd.attr_flag(node, name) {
                 1.0
             } else {
@@ -1120,7 +1122,7 @@ impl<'a> Planning<'a> {
         }
         // An expression a container wrote (ATTRIBUTES-1.3, ADR 0113): the
         // container's own flag, which its plan makes a condition.
-        if self.is_attr_expression(a) {
+        if self.is_flag_condition(a) {
             if case.is_some() {
                 return Err(Error::Unsupported(format!(
                     "'{name}' written as an expression on a <case>: write it on each element it should hold"

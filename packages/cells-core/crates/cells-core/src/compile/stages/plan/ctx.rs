@@ -2900,7 +2900,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element's reference to the count of the children it adds to
     /// its target, an adder with a static target's (ADR 0138).
     pub(crate) fn added_count_ref(&self) -> Option<RefId> {
-        self.p.rd.added_count_ref(self.t, self.e)
+        self.p.rd.added_count_ref(&self.p.ar, self.t, self.e)
     }
 
     /// Bare reference `p`, an action's target, to a wrapper of one (or a
@@ -7330,6 +7330,9 @@ impl PlanCtx<'_, '_> {
     }
 
     fn kept_child_elem(&self, ty: ComponentType) -> Option<ElemId> {
+        if crate::components::DESCRIBED_THROUGH.contains(&ty) {
+            return self.p.rd.described_by(self.t, self.e, ty);
+        }
         self.p
             .rd
             .elem_children(self.t, self.e)

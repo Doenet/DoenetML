@@ -2,7 +2,7 @@
 //! nothing (INHERITANCE-1.1, INHERITANCE-1.4), whatever the input and
 //! however it came to be so.
 
-use cells_core::testing::test_utils::load_unpruned;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::{Document, Request};
 
 /// One thing a reader does to the input at a path.
@@ -148,11 +148,17 @@ fn an_input_held_however_takes_nothing_entered() {
         for (src, holds) in held {
             let at = if src.contains(r#"name="h""#) {
                 "h.u"
+            } else if src.contains("<repeat") {
+                "r[2].u"
             } else {
                 "u"
             };
-            for (k, does) in acts.iter().enumerate() {
-                let mut doc = load_unpruned(&src).unwrap();
+            // As a consumer builds it, with only the cells something reads,
+            // and with all of them.
+            let tries = (acts.iter().enumerate()).flat_map(|a| [(a, true), (a, false)]);
+            for ((k, does), pruned) in tries {
+                let build = if pruned { load } else { load_unpruned };
+                let mut doc = build(&src).unwrap();
                 if let Some(d) = doc
                     .diagnostics()
                     .iter()
@@ -167,13 +173,13 @@ fn an_input_held_however_takes_nothing_entered() {
                     Act(..) | Edit => ("", "disabled"),
                 };
                 if doc.cell(&format!("{at}{part}"), prop).is_none() {
-                    wrong.push(format!("NO PART {part}.{prop} {src}"));
+                    wrong.push(format!("NO PART {part}.{prop} {pruned} {src}"));
                     continue;
                 }
                 // The later actions of a widget follow the earlier.
                 if changes(&mut doc, at, does) == holds {
                     wrong.push(format!(
-                        "{} {k} {src}",
+                        "{} {k} {pruned} {src}",
                         if holds { "TAKES" } else { "HELD" }
                     ));
                 }
