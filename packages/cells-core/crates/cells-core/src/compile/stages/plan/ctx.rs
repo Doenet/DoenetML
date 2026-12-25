@@ -621,6 +621,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                     show(self, wiring, p)
                 }
+                // Nothing of it, as anywhere (PLACEMENT-1.4).
+                NodeKind::Element if d.str(n) == "setup" => continue,
                 // An element the type builds (a `<text>`'s, ADR 0053):
                 // as it shows in text; a group of several, written or an
                 // extend of one, its content (PLACEMENT-1.1).
@@ -1110,7 +1112,11 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             let numbered = match self.written_flag(row, "number") {
                 None => return Ok(None),
-                Some(on) => on.unwrap_or(numbered_default),
+                Some(Some(on)) => on,
+                // A copied row by what its source writes.
+                Some(None) => (self.p.rd.own_row(t, row).extend)
+                    .and_then(|p| self.p.number_written(t, p))
+                    .unwrap_or(numbered_default),
             };
             if numbered {
                 let Some(tag) = RefProp::named(row_type, "equationTag") else {
@@ -6278,15 +6284,7 @@ impl PlanCtx<'_, '_> {
     /// into (an `<mrow>`'s display). None at the root. A dependency in the
     /// tree (ADR 0050).
     pub(crate) fn enclosing_type(&self) -> Option<ComponentType> {
-        let (mut t, mut e) = (self.t, self.e);
-        while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
-            let ty = row.component_type;
-            if ty.structure_kind().is_none() {
-                return Some(ty);
-            }
-            (t, e) = (at, ae);
-        }
-        None
+        self.p.enclosing_type(self.t, self.e)
     }
 
     /// Attribute `name` as written on the element's nearest ancestor that

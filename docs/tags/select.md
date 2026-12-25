@@ -468,17 +468,6 @@ doenetML: |
     <select name="s"><setup><number name="n">5</number></setup><option><math>$n</math></option><option><math>1</math></option></select>
     <p><boolean>$s = 5 or $s = 1</boolean></p>
 expect: { shows: "«a» true" }
-expectedFailures:
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
-            - "after the load (variant 3): shows"
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"s\"><setup>'
 ```
 
 ```yaml case
@@ -509,22 +498,6 @@ expectedFailures:
             - 'after the load (variant 3): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
             - 'after the load (variant 4): no warning at "<sort>3 1 2</sort>"'
             - 'after the load (variant 4): no warning at "<collect from=\"$src\" componentType=\"math\"/>"'
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 1): no warning"
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 2): shows"
-            - "after the load (variant 2): no warning"
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 3): shows"
-            - "after the load (variant 3): no warning"
-            - 'after the load (variant 3): unexpected error cells-unsupported at "<select name=\"t\">'
-            - "after the load (variant 4): shows"
-            - "after the load (variant 4): no warning"
-            - 'after the load (variant 4): unexpected error cells-unsupported at "<select name=\"t\">'
 ```
 
 ```yaml case
@@ -545,16 +518,6 @@ expectedFailures:
         fails:
             - 'after the load (variant 1): unexpected info doenet-i0056 at "<select name=\"s\">'
             - 'after the load (variant 2): unexpected info doenet-i0056 at "<select name=\"s\">'
-    cells:
-        ref: "#3899"
-        reason: 'the select is refused: "the children of <select> must be <option> elements"'
-        fails:
-            - "after the load (variant 1): shows"
-            - 'after the load (variant 1): no error at "$s1.a"'
-            - 'after the load (variant 1): unexpected error cells-unsupported at "<select name=\"s\">'
-            - "after the load (variant 2): shows"
-            - 'after the load (variant 2): no error at "$s1.a"'
-            - 'after the load (variant 2): unexpected error cells-unsupported at "<select name=\"s\">'
 ```
 
 ### select.option-content: an option holds any content, all of which a pick shows, and its names are its own
