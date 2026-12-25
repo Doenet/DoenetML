@@ -59,7 +59,10 @@ impl Document {
                     response,
                     text,
                     component_type,
-                    source: input.and_then(|input| self.input_path(answer, input)),
+                    source: input.and_then(|input| {
+                        self.marked_name(answer, submitted)
+                            .or_else(|| self.input_path(answer, input))
+                    }),
                 }]
             })
             .collect()
@@ -80,6 +83,28 @@ impl Document {
     pub fn choice_shown_text(&self, input: CompIdx, place: f64) -> Option<String> {
         self.choice_response(input, place, false)
             .map(|(_, text)| text)
+    }
+
+    /// What planning told of the response of `answer` held in cell
+    /// `submitted` (`recorded`): what it is recorded as, and after a space
+    /// its name, if it has one.
+    fn told(&self, answer: CompIdx, submitted: CellIdx) -> Option<(CompIdx, &str)> {
+        let of = self.response_components(answer).into_iter().find(|&c| {
+            self.component_type(c)
+                .def()
+                .submit
+                .is_some_and(|s| self.comp_cells(c)[s.submitted] == submitted)
+        })?;
+        let told = self.text_of(self.cells[prop_cell(self, of, "recorded")?.index()])?;
+        (!told.is_empty()).then_some((of, told))
+    }
+
+    /// The name of the component marked `isResponse` that the response of an
+    /// input held in cell `submitted` is recorded under (`<math isResponse
+    /// name="k" extend="$i"/>`); none where the input itself is named.
+    fn marked_name(&self, answer: CompIdx, submitted: CellIdx) -> Option<String> {
+        let (_, told) = self.told(answer, submitted)?;
+        told.strip_prefix("input ").map(str::to_string)
     }
 
     /// The shortest path that names `input` from beside `answer`: `i`, or
@@ -206,18 +231,8 @@ impl Document {
     /// `submitted`, as the type its response says it is (`recorded`).
     fn recorded_submission(&self, answer: CompIdx, submitted: CellIdx) -> Vec<SubmittedResponse> {
         let (mut response, mut text, mut component_type) = self.value_submission(submitted);
-        let of = self.response_components(answer).into_iter().find(|&c| {
-            self.component_type(c)
-                .def()
-                .submit
-                .is_some_and(|s| self.comp_cells(c)[s.submitted] == submitted)
-        });
-        let told = of
-            .and_then(|c| prop_cell(self, c, "recorded"))
-            .and_then(|cell| self.text_of(self.cells[cell.index()]))
-            .filter(|told| !told.is_empty());
         let mut source = None;
-        if let Some(told) = told {
+        if let Some((of, told)) = self.told(answer, submitted) {
             let (kind, name) = told.split_once(' ').unwrap_or((told, ""));
             // A list of texts whose count only the run knows, held by none.
             if kind == "untold" {
@@ -241,7 +256,7 @@ impl Document {
                     .collect();
             }
             source = (!name.is_empty()).then(|| name.into());
-            let listed = of.and_then(|c| self.recorded_entries(c));
+            let listed = self.recorded_entries(of);
             match kind {
                 _ if listed.is_some() => {
                     let (items, texts): (Vec<Value>, Vec<String>) =

@@ -283,6 +283,14 @@ impl<'a> SourceReader<'a> {
         self.settled.marked_names.get(&node)
     }
 
+    /// The names of the components marked `isResponse` that are made from
+    /// inputs, by answer and input (`Settled::marked_inputs`).
+    pub(in crate::compile) fn marked_inputs(
+        &self,
+    ) -> impl Iterator<Item = (&'a (TemplateId, ElemId, (u32, ElemId)), &'a StrId)> {
+        self.settled.marked_inputs.iter()
+    }
+
     /// Every `response` outlining made in answer `e` of template `t` for a
     /// value that is no input (ADR 0098), each with the reference that
     /// reads the live value.

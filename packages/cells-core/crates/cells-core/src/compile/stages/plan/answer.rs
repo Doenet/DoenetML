@@ -4323,10 +4323,26 @@ impl<'a> Planning<'a> {
         plan.list = list;
     }
 
+    /// The name of the component marked `isResponse` made from the input
+    /// that response `r` reads by reference `p`, in the answer that has it
+    /// (`Settled::marked_inputs`).
+    fn marked_input(&self, t: TemplateId, r: ElemId, p: RefId) -> Option<StrId> {
+        let (key, _) = self.rd.input_named(&self.ar, t, p)?;
+        self.rd.marked_inputs().find_map(|(&(at, e, k), &name)| {
+            (at == t && k == key && self.rd.answer_response(t, e, k) == Some(r)).then_some(name)
+        })
+    }
+
     /// Response `r` for the input plan `p` names: its live expression (or
     /// a boolean input's value), the submitted copy, and the copy's value.
     fn plan_response(&mut self, t: TemplateId, r: ElemId, p: RefId, input_type: ComponentType) {
         let mut live = self.ar.refs[p.index()].clone();
+        // Told only the name a component marked `isResponse` gives it: the
+        // input says the rest.
+        let marked = self.marked_input(t, r, p).map(|name| {
+            let told = format!("input {}", self.rd.dast.strings.get(name));
+            self.ar.intern_literal(self.rd.dast, &told)
+        });
         let response = input_type.response().expect("an answer's input");
         self.response_kinds.push((t, r, response));
         let math = matches!(response, ResponseKind::Math(_));
@@ -4396,7 +4412,10 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
-            recorded: Source::absent(),
+            recorded: match marked {
+                Some(told) => Source::Leaf(Leaf::GivenText(Some(told))),
+                None => Source::absent(),
+            },
         }
         .into_vec();
         // A boolean input's response is a boolean where it is named

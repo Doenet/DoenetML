@@ -1056,6 +1056,9 @@ impl Outlining<'_> {
             }
             let p = Reader::new(self.dast, &self.settled).plan_ref(&mut self.ar, t, scope, n)?;
             if let Some((key, _)) = self.rd().input_named(&self.ar, t, p) {
+                if let Some(&name) = self.settled.marked_names.get(&n) {
+                    self.settled.marked_inputs.insert((t, e, key), name);
+                }
                 also.push((key, considered.contains(&scope)));
                 continue;
             }

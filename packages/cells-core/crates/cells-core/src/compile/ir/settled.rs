@@ -265,6 +265,9 @@ pub(in crate::compile) struct Settled {
     /// reference, by that reference (`<math isResponse name="k"
     /// extend="$m"/>`): what a host is told it recorded.
     pub(in crate::compile) marked_names: HashMap<NodeId, StrId>,
+    /// The same, of one made from an input: by the answer and the input's
+    /// key.
+    pub(in crate::compile) marked_inputs: HashMap<(TemplateId, ElemId, (u32, ElemId)), StrId>,
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
     pub(in crate::compile) text_reads: HashMap<WhenRef, ElemId>,

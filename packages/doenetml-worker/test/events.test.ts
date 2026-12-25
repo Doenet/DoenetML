@@ -507,6 +507,28 @@ const DOCS: Record<string, [string, any[]]> = {
         `<mathInput name="q"/><number name="n">$q</number><math name="m"/><text name="t"/><answer><award><when>$n=1 and $m=2 and $t=a</when></award></answer>`,
         [sub("answer")],
     ],
+    // An answer of a repeat shown again in a repeat, submitted at its last
+    // copy.
+    extendedInRepeats: [
+        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2"><section extend="$g"/></repeatForSequence>`,
+        [st("mathInput", { do: "typeMath", value: "y" }, 5), sub("answer", 5)],
+    ],
+    referencedInRepeats: [
+        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2">$g</repeatForSequence>`,
+        [st("mathInput", { do: "typeMath", value: "y" }, 4), sub("answer", 4)],
+    ],
+    valuesBooleanList: [
+        `<booleanList name="s">true false</booleanList><answer><award><when>$s=<booleanList>true false</booleanList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesTextListLate: [
+        `<textInput name="t"/><answer><award><when>$s=<textList>a b</textList></when></award></answer><textList name="s">$t b</textList>`,
+        [st("textInput", { do: "typeText", value: "a" }), sub("answer")],
+    ],
+    markedNamedInput: [
+        `<mathInput name="i"/><answer><award><when><math isResponse name="k" extend="$i"/>=4</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "4" }), sub("answer")],
+    ],
     valuesTextList: [
         `<textList name="s">a b</textList><answer><award><when>$s=<textList>a b</textList></when></award></answer>`,
         [sub("answer")],
@@ -790,6 +812,8 @@ const DIFFERS: Record<string, string> = {
     copiedChoice: "JavaScript gives a copied answer no `answerNumber`",
     copiedNoName: "JavaScript gives a copied answer no `answerNumber`",
     extended: "JavaScript gives a copied answer no `answerNumber`",
+    extendedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
+    referencedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
     ...Object.fromEntries(
@@ -812,11 +836,6 @@ const DIFFERS: Record<string, string> = {
         "one value named in two whens is one response (ANSWERS-2.1); JavaScript records it twice",
     consideredInput:
         "an input named in a when and considered is one response (ANSWERS-2.1); JavaScript records it twice",
-    valuesRepeat: "a value in a repeat's iteration has no path here",
-    markedNamed:
-        "a named `isResponse` math made from one reference is recorded as what it refers to",
-    valuesTextList:
-        "a list of texts a when names by reference isn't recorded here",
 };
 describe("what a host receives of a submission", () => {
     it.each(Object.keys(DOCS))("%s", async (name) => {
