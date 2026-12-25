@@ -1441,3 +1441,26 @@ fn a_copy_of_a_maths_value_is_kept_through_a_reload() {
     again.restore_state(&saved).unwrap();
     assert_eq!(text(&again, "t"), "z|2 x|w + 1|full");
 }
+
+/// A copy that can't be made (a `<matrixInput>` in it) is an error at it,
+/// and what it is of shows whole: the clones of a bare `$h` in that, made
+/// first, died with the copy, and the load panicked.
+#[test]
+fn a_copy_that_fails_leaves_what_it_copies_whole() {
+    for how in ["extend", "copy", "copyWithState"] {
+        for tag in ["group", "module"] {
+            let doc = cells_core::testing::test_utils::load(&format!(
+                r#"<{tag} name="g"><group name="h"><p name="x">x</p></group>$h<matrixInput numColumns="2"/></{tag}>
+                   <{tag} {how}="$g"/>"#
+            ))
+            .unwrap();
+            let codes: Vec<&str> = (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| d.code)
+                .collect();
+            assert_eq!(codes, ["cells-uncopyable-type"], "{tag} {how}");
+            let shown = doc.rendered_text(doc.resolve_path("g").unwrap());
+            assert!(shown.starts_with("xx"), "{tag} {how}: {shown}");
+        }
+    }
+}
