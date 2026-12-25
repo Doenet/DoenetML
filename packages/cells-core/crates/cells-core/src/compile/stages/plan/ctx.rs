@@ -735,21 +735,15 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(Source::computed(OpSpec::Sym(join), parts))
     }
 
-    /// The text written after the one reference `v` begins with (`$n
-    /// mouse`), when that is all it holds.
-    pub(crate) fn text_after_one_reference(&self, v: &ValueChildren) -> Option<String> {
+    /// The text of `v`, each reference in it read as `stand_in`.
+    pub(crate) fn text_with_references_as(&self, v: &ValueChildren, stand_in: &str) -> String {
         let dast = self.p.rd.dast;
-        let mut nodes = v
-            .nodes
-            .iter()
-            .copied()
-            .skip_while(|&n| dast.kind(n) == NodeKind::Text && dast.str(n).trim().is_empty());
-        if dast.kind(nodes.next()?) != NodeKind::Macro {
-            return None;
-        }
-        nodes
-            .map(|n| (dast.kind(n) == NodeKind::Text).then(|| dast.str(n)))
-            .collect()
+        let piece = |&n: &NodeId| match dast.kind(n) {
+            NodeKind::Text => dast.str(n),
+            NodeKind::Macro => stand_in,
+            _ => "",
+        };
+        v.nodes.iter().map(piece).collect()
     }
 
     /// A reference to the one thing `v` holds, when that is a text written
