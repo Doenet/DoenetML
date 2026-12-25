@@ -83,3 +83,23 @@ fn every_pick_of_a_select_with_fixed_written_reads_the_draw() {
         );
     }
 }
+
+/// A letter or a math drawn with `fixed` written takes a text or a math
+/// written to it, kept through a reload, as a number drawn does
+/// (INHERITANCE-2.3, #3861).
+#[test]
+fn a_letter_or_a_math_drawn_takes_a_write() {
+    const SRC: &str = r#"<selectFromSequence name="a" type="letters" from="d" to="d" fixed="false"/><textInput name="i">$a</textInput>
+<selectFromSequence name="b" type="math" from="x" step="1" length="1" fixed="false"/><mathInput name="j">$b</mathInput><p name="p">$a $b</p>"#;
+    let load = cells_core::testing::test_utils::load;
+    let mut doc = load(SRC).unwrap();
+    assert_eq!(text(&doc, "p"), "d x");
+    let typed = doc.typed_text("hi there");
+    doc.request(&[req(&doc, "i", "value", typed)]);
+    type_into(&mut doc, "j", "y+1");
+    assert_eq!(text(&doc, "p"), "hi there y + 1");
+    let mut fresh = load(SRC).unwrap();
+    type_into(&mut fresh, "j", "q z^3");
+    fresh.restore_state(&doc.save_state()).unwrap();
+    assert_eq!(text(&fresh, "p"), "hi there y + 1");
+}

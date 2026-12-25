@@ -437,6 +437,8 @@ pub(super) fn plan_as(
                 None => Wire::own(dims),
             };
             let z = if overrides_given[2] {
+                // Read all the same: a triple is read at its three.
+                wiring.hidden(Source::coord(p, 2));
                 z
             } else {
                 Wire::from(Source::coord(p, 2))
@@ -465,8 +467,7 @@ pub(super) fn plan_as(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),
     );
-    // Constraints sit directly under the point or in <constraints>, the
-    // element's own or, when it has none, its referent's. They are made for
+    // Constraints sit directly under the point, the element's own or, when it has none, its referent's. They are made for
     // two coordinates: a point of one keeps its coordinate; the third of a
     // point of three is `constrain_third`'s.
     // Angles about a center are of a point in the plane: a point of
@@ -1482,7 +1483,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
     Ok(Targets { fixed, cases: None })
 }
 
-/// A point riding the graph of what its one `<constrainTo>` names, when
+/// A point riding the graph of what its one `<constrainTo>` (or
+/// `<constrainToInterior>`) names, when
 /// that is a function or a curve given by one (`constrain_target { graph:
 /// expr }`): `x` is what was asked and `y` the expression there (a
 /// function's, held in its domain, ADR 0049; the other way round for a
@@ -1496,6 +1498,15 @@ fn ride_graph(
     let (p, attract) = match c.component_type {
         ComponentType::ConstrainTo => {
             let a = super::constrain_to::Attrs::of(&c.record);
+            match a.children.value {
+                ChildValue::Reference(p) => (p, false),
+                _ => return Ok(None),
+            }
+        }
+        // In a region, or at a graph, which has no inside, as
+        // `<constrainTo>` holds it, as in the current core.
+        ComponentType::ConstrainToInterior => {
+            let a = super::constrain_to_interior::Attrs::of(&c.record);
             match a.children.value {
                 ChildValue::Reference(p) => (p, false),
                 _ => return Ok(None),

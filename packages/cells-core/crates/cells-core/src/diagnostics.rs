@@ -40,6 +40,9 @@ pub enum Kind {
 pub enum Arg {
     /// A text, filled in as it is.
     Text(String),
+    /// A count a message picks a plural by (`1 item`, `2 items`): a number,
+    /// as a text is never one (`@doenet/i18n`'s `lowerArgs`).
+    Count(usize),
     /// A list, joined per locale (`slope` and `length`, `slope y length`).
     List(Vec<String>),
 }
@@ -64,7 +67,11 @@ impl From<Vec<String>> for Arg {
 
 impl PartialEq<str> for Arg {
     fn eq(&self, other: &str) -> bool {
-        matches!(self, Arg::Text(s) if s == other)
+        match self {
+            Arg::Text(s) => s == other,
+            Arg::Count(n) => n.to_string() == other,
+            Arg::List(_) => false,
+        }
     }
 }
 
@@ -80,6 +87,7 @@ impl std::fmt::Display for Arg {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Arg::Text(s) => f.write_str(s),
+            Arg::Count(n) => write!(f, "{n}"),
             Arg::List(list) => match &list[..] {
                 [] => Ok(()),
                 [one] => f.write_str(one),
@@ -92,9 +100,54 @@ impl std::fmt::Display for Arg {
 /// The values that fill a coded message's blanks, by name.
 pub(crate) type Args = BTreeMap<&'static str, Arg>;
 
-/// `args`, each a text.
+/// The values the catalog's entries pick a plural by
+/// (`locales/en/diagnostics.ftl`, a `[one]` form), sent as numbers.
+const COUNTS: [&str; 16] = [
+    "childCount",
+    "count",
+    "expected",
+    "firstCount",
+    "found",
+    "given",
+    "got",
+    "inputs",
+    "itemCount",
+    "maxNumber",
+    "numDimensions",
+    "numInputs",
+    "numRows",
+    "numVariants",
+    "outputs",
+    "secondCount",
+];
+
+/// The one value that is a list where [`texts`] takes it as a text: the
+/// numbers of the cases or options a message is about, a comma between.
+const ORDINALS: &str = "ordinals";
+
+/// `args`, each a text, but a count a number ([`COUNTS`]) and
+/// [`ORDINALS`] a list.
 pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
-    args.into_iter().map(|(k, v)| (k, Arg::Text(v))).collect()
+    args.into_iter()
+        .map(|(k, v)| match v.parse() {
+            Ok(n) if COUNTS.contains(&k) => (k, Arg::Count(n)),
+            _ if k == ORDINALS => (
+                k,
+                Arg::List(v.split_terminator(',').map(str::to_string).collect()),
+            ),
+            _ => (k, Arg::Text(v)),
+        })
+        .collect()
+}
+
+/// Component `label`, as an error names it, for an author: a reference to
+/// it by its name, or its tag where it has none (`<collect>#14`).
+fn shown_label(label: &str) -> String {
+    match label.split_once('#') {
+        Some((tag, _)) if label.starts_with('<') => tag.to_string(),
+        _ if label.starts_with(['$', '<']) => label.to_string(),
+        _ => format!("${label}"),
+    }
 }
 
 /// Something past what this core computes or draws, or not supported yet:
@@ -376,8 +429,154 @@ impl Error {
             // The cells core suggests no other spelling of a name.
             Error::UnknownName(name) => BTreeMap::from([
                 ("reference", format!("${name}")),
+                ("kind", "name".to_string()),
+                ("name", name.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
+            Error::IndexBelowOne(written) => BTreeMap::from([
+                ("reference", format!("${written}")),
+                ("kind", "index".to_string()),
+                ("name", String::new()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::UnknownProp { name, prop, tag } => BTreeMap::from([
+                ("reference", format!("{}.{prop}", shown_label(name))),
+                ("componentType", tag.clone()),
+                ("property", prop.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::CollectionHasNoProp { name, prop, tag } => BTreeMap::from([
+                ("reference", format!("{}.{prop}", shown_label(name))),
+                ("name", prop.clone()),
+                ("component", tag.clone()),
+                ("kind", "property".to_string()),
+                ("suggestion", format!("{}[1].{prop}", shown_label(name))),
+            ]),
+            Error::PathTooDeep(shown)
+            | Error::DynamicIndex(shown)
+            | Error::BadIndex(shown)
+            | Error::NotIndexable(shown)
+            | Error::BoxedReferent(shown)
+            | Error::NoDefaultProp(shown) => BTreeMap::from([("reference", shown_label(shown))]),
+            Error::IndexIntoSeveral {
+                written,
+                tag,
+                iteration,
+                count,
+                child,
+            } => BTreeMap::from([
+                ("reference", format!("${written}")),
+                (
+                    "container",
+                    if *iteration { "iteration" } else { "group" }.into(),
+                ),
+                ("component", tag.clone()),
+                ("count", count.to_string()),
+                (
+                    "child",
+                    if child.is_some() { "named" } else { "unnamed" }.into(),
+                ),
+                (
+                    "suggestion",
+                    format!(
+                        "${}.{}",
+                        crate::error::before_index(written),
+                        child.as_deref().unwrap_or("x")
+                    ),
+                ),
+            ]),
+            Error::IndexPastEnd(written) => BTreeMap::from([
+                ("reference", format!("${written}")),
+                ("holds", "unknown".to_string()),
+            ]),
+            Error::NoEntry {
+                display,
+                entry,
+                has,
+                ..
+            } => BTreeMap::from([
+                ("reference", format!("${display}[{entry}]")),
+                (
+                    "holds",
+                    if has.count() == 0 { "none" } else { "some" }.to_string(),
+                ),
+                ("count", has.count().to_string()),
+            ]),
+            Error::AmbiguousIteration(shown, count) => BTreeMap::from([
+                ("reference", shown_label(shown)),
+                ("count", count.to_string()),
+            ]),
+            Error::ValueDoesNotFit {
+                referent,
+                list,
+                wants_text,
+                prop,
+                tag,
+                ..
+            } => BTreeMap::from([
+                ("reference", format!("${referent}")),
+                ("property", prop.to_string()),
+                ("componentType", tag.to_string()),
+                (
+                    "reason",
+                    match (list, wants_text) {
+                        (true, _) => "list",
+                        (false, true) => "notText",
+                        (false, false) => "text",
+                    }
+                    .into(),
+                ),
+            ]),
+            // A copy the core can't make of more than one component says so
+            // with no tag.
+            Error::UncopyableType(what) => {
+                let tag = what.chars().all(char::is_alphanumeric);
+                BTreeMap::from([(
+                    "componentType",
+                    if tag { what.as_str() } else { "none" }.to_string(),
+                )])
+            }
+            Error::ArityMismatch {
+                component_type,
+                prop,
+                expected,
+                got,
+            } => BTreeMap::from([
+                (
+                    "componentType",
+                    match component_type.as_str() {
+                        "" => "none",
+                        tag => tag,
+                    }
+                    .to_string(),
+                ),
+                ("property", prop.clone()),
+                ("expected", expected.to_string()),
+                ("got", got.to_string()),
+            ]),
+            Error::BadCollectType(tag) => BTreeMap::from([
+                ("component", tag.clone()),
+                ("hasSuggestion", "false".to_string()),
+            ]),
+            Error::TypeChainSeveral { types, .. } => BTreeMap::from([("types", types.clone())]),
+            Error::ListOfLists => BTreeMap::from([("reason", "group".to_string())]),
+            Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => BTreeMap::from([
+                (
+                    "reason",
+                    match self {
+                        Error::RepeatOfLists(_) => "repeat",
+                        _ => "select",
+                    }
+                    .to_string(),
+                ),
+                ("reference", shown.trim_matches('`').to_string()),
+            ]),
+            Error::CollectOfLists(shown, name) => BTreeMap::from([
+                ("reason", "collect".to_string()),
+                ("reference", shown.trim_matches('`').to_string()),
+                ("suggestion", format!("{name}[1]")),
+            ]),
+            Error::NoConstraintObject(tag) => BTreeMap::from([("componentType", tag.clone())]),
             Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
             Error::IndexSelectsNothing { reference, tag } => {
                 BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
@@ -506,20 +705,25 @@ impl Error {
             ExtendChildrenChangeContent { .. } => "doenet-e0057",
             // module-attribute-refers-to-itself
             ModuleAttributeReadsItself { .. } => "doenet-e0055",
-            DuplicateName(_) => "cells-duplicate-name",
-            // reference-multiple-referents
-            AmbiguousName(_) => "doenet-w0105",
-            // reference-no-referent
-            UnknownName(_) => "doenet-w0104",
+            // reference-names-several
+            AmbiguousName(_) => "doenet-e0105",
+            // reference-no-referent: a name inside what another names.
+            UnknownName(name) if name.contains(['.', '[']) => "doenet-w0104",
+            // reference-names-nothing
+            UnknownName(_) | IndexBelowOne(_) => "doenet-e0104",
             IndexSelectsNothing { .. } => "doenet-w0180",
             SortOfGroup { .. } => "doenet-e0077",
-            UnknownProp { .. } | CollectionHasNoProp { .. } => "cells-unknown-prop",
+            // reference-property-not-on-component
+            UnknownProp { .. } => "doenet-e0106",
+            // reference-name-after-collection
+            CollectionHasNoProp { .. } => "doenet-w0200",
             PathTooDeep(_) => "cells-path-too-deep",
             NoDefaultProp(_) => "cells-no-default-prop",
             NoValueToRead { .. } => "doenet-w0203",
             ValueDoesNotFit { .. } => "cells-value-does-not-fit",
             UncopyableType(_) => "cells-uncopyable-type",
-            NoSuchAction { .. } => "cells-no-such-action",
+            // component-action-unavailable
+            NoSuchAction { .. } => "doenet-w0102",
             // A container made into another tag (`type-change-from-container`),
             // else two types no chain relates (`type-change-unrelated`): ADR
             // 0064 §3 and §5.
@@ -549,13 +753,17 @@ impl Error {
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
-            BadIndex(_) | IndexBelowOne(_) | IndexPastEnd(_) => "cells-bad-index",
-            NotIndexable(_) | IndexIntoSeveral { .. } => "cells-not-indexable",
+            // reference-index-not-a-number
+            BadIndex(_) => "doenet-w0163",
+            NotIndexable(_) => "cells-not-indexable",
+            // reference-index-selects-child
+            IndexIntoSeveral { .. } => "doenet-w0188",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
-            NoEntry { .. } => "cells-no-entry",
+            NoEntry { .. } | IndexPastEnd(_) => "cells-no-entry",
             AmbiguousIteration(..) => "cells-ambiguous-iteration",
-            BadCollectType(_) => "cells-bad-collect-type",
+            // collect-invalid-component-type
+            BadCollectType(_) => "doenet-w0073",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
             NeedLiveLists { otherwise, .. } => otherwise.code(),
@@ -600,7 +808,7 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            IndexIntoBranches { .. } => "doenet-e0095",
+            IndexIntoBranches { code, .. } => code,
             PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",

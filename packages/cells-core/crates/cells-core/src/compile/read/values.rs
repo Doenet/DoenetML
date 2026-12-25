@@ -1320,16 +1320,37 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
-        let plan = &ar.refs[p.index()];
         self.names_a_list_value(ar, t, p)
             || self.names_a_collect(ar, t, p)
             || self.names_iterations(ar, t, p, false)
-            || (plan.prop.is_some()
-                && plan.entries.is_empty()
-                && matches!(
-                    self.ref_type(ar, t, p),
-                    Typed::Is(crate::components::PropType::ListOf(_))
-                ))
+            || self.names_a_list_prop(ar, t, p)
+    }
+
+    /// Whether reference `p` names whole a property of several values
+    /// (`$pg.vertices`, `$sbs.widths`), written: a choice input that
+    /// selects several, named bare, is its value there (`<math>$ci</math>`).
+    pub(in crate::compile) fn names_a_list_prop(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        let Some(prop) = plan.prop else {
+            return false;
+        };
+        let bare_input =
+            prop.of.is_input()
+                && self.dast.kind(plan.node) == NodeKind::Macro
+                && self.dast.macro_path(plan.node).last().is_none_or(|&last| {
+                    prop.of.resolve_prop(self.dast.strings.get(last)).is_none()
+                });
+        !bare_input
+            && plan.entries.is_empty()
+            && matches!(
+                self.ref_type(ar, t, p),
+                Typed::Is(crate::components::PropType::ListOf(_))
+            )
     }
 
     /// The blank coordinates reference `p`, written alone at `m`, gives

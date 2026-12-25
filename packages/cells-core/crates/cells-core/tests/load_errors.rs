@@ -601,7 +601,7 @@ fn an_element_in_an_index_is_refused_and_one_in_an_argument_is_read() {
     .unwrap();
     let found = errors(&doc);
     assert!(
-        found.iter().any(|e| e.contains("names nothing")),
+        found.iter().any(|e| e.contains("is not supported")),
         "{found:?}"
     );
     for (source, shows) in [

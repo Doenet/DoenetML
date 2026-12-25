@@ -18,7 +18,7 @@ const TWO_SCOPES: &str = r#"
   <circle name="c" center="(0,0)" radius="1"/>
   <point name="P" x="$n" y="0" hide="$h"/>
   <point name="T">($n, 0)</point>
-  <point name="K" x="5" y="0"><constraints><constrainTo>$c</constrainTo></constraints></point>
+  <point name="K" x="5" y="0"><constrainTo>$c</constrainTo></point>
 </section>
 <section name="B">
   <number name="n">2</number>

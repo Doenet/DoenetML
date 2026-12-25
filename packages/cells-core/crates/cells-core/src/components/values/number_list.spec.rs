@@ -42,7 +42,7 @@ spec! {
         expect { "byK.value" = crate::program::MISSING }
         // `$l[4]` and `$l[1.5]` never name an entry; an index from an input
         // can name nothing: a permanent info (#3949).
-        diagnostics["cells-bad-index", "cells-bad-index", "doenet-i0054"]
+        diagnostics["cells-no-entry", "doenet-e0104", "doenet-i0054"]
     }
 
     case "a write through an entry lands on the list's own text piece" {
@@ -112,7 +112,7 @@ spec! {
         doenet r#"<list type="number" name="a">7 8</list>
                   <list type="number" name="l">$a[1] $a[5] 9</list>"#;
         expect { "l.numbers" = [7.0, crate::program::MISSING, 9.0] }
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
     }
 
     case "a reference inside brackets is part of its piece's math" {

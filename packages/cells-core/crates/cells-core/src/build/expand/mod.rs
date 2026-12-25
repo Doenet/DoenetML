@@ -2578,6 +2578,7 @@ impl<'c> Builder<'c> {
         if sel != Some(PropSel::TableList) {
             return Err(Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: prop.name().into_owned(),
             });
         }

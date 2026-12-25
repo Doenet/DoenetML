@@ -132,11 +132,13 @@ spec! {
         act("ans", "submitAnswer")
         expect { "ans.creditAchieved" = 0 }
     }
-    case "in a condition, an evaluation of a function no formula inlines stays refused" {
+    case "in a condition, an evaluation of a function no formula inlines is its value" {
         doenet r#"<function name="f">x^2</function>
                   <function name="g" extend="$f"/>
                   <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+        request { "mi.expr" = "4" }
+        act("ans", "submitAnswer")
+        expect { "ans.creditAchieved" = 1 }
     }
 
     // Its text, LaTeX and shape, as a `<math>`'s: the current core's

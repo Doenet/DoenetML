@@ -114,13 +114,19 @@ impl<'a> Planning<'a> {
                 Some(crate::components::TextKind::Coords(..))
             )
             && plan.entries.is_empty()
-            && plan
+            && plan.node != NodeId::NONE
+            && (plan
                 .prop
                 .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
-            && plan.node != NodeId::NONE
-            && !self.rd.own_row(t, e).copy.unlinked()
+                // Or a copy of a value that is a math (a math input's).
+                || self.rd.own_row(t, e).copy.unlinked()
+                    && self.rd.names_live_math(&self.ar, t, p))
         {
-            return self.plan_extend_prop_as_children(t, e, p);
+            self.plan_extend_prop_as_children(t, e, p)?;
+            if self.rd.own_row(t, e).copy.unlinked() {
+                self.seed_what_reads(t, e, p);
+            }
+            return Ok(());
         }
         // A point can't be made from a text either (TYPES-2.2): a text
         // response (`$a.currentResponses.ti`), a text choice's value.
@@ -614,6 +620,32 @@ impl<'a> Planning<'a> {
         };
         let record = self.parsed.record(t, e)?.given_attr(i, value);
         self.plan_record(t, e, component_type, record)
+    }
+
+    /// Each port of planned element `e` that reads reference `p`, a seed of
+    /// what it reads: a copy holds what it is made with (COPIES-1.5).
+    fn seed_what_reads(&mut self, t: TemplateId, e: ElemId, p: RefId) {
+        let node = self.ar.refs[p.index()].node;
+        let names = |q: RefId| q == p || self.ar.refs[q.index()].node == node;
+        let of = |a: &Arg| matches!(*a, Arg::Ref(q, _) if names(q));
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let n = props.len();
+        for k in 0..n {
+            let reads = match &props[k] {
+                Source::Flow(Flow::Alias(a)) => of(a),
+                Source::Flow(Flow::Op(_, args)) => args.iter().any(of),
+                Source::Flow(Flow::MathHandle(id, _)) => {
+                    matches!(*self.ar.arena.get(*id), Expr::Cell(q) if names(q))
+                }
+                _ => false,
+            };
+            if reads {
+                let held = Port::table(props.len());
+                let seed = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(held))));
+                let read = std::mem::replace(&mut props[k], seed);
+                props.push(read);
+            }
+        }
     }
 
     /// `extend="$x.prop"` on a type that reads the value as its children

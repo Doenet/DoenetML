@@ -382,6 +382,50 @@ fn a_point_a_vector_or_a_circle_of_a_triple_has_its_coordinates() {
     assert_eq!(common::text(&doc, "q"), "(5, 6)|(5, 6)|(5, 6)");
 }
 
+/// A copy of a math as a point or a vector holds the coordinates it had, two
+/// or three, and is moved on its own (COPIES-1.5, #2989).
+#[test]
+fn a_copy_of_a_math_as_a_point_or_a_vector_holds_its_coordinates() {
+    let ml = r#"<math name="m">(1,2,3)</math><math name="t">(1,2)</math>
+        <mathInput name="i" prefill="(1,2,3)"><label>i</label></mathInput><math name="k">$i</math>
+        <graph decorative><point name="A" copy="$m"/><point name="B" copy="$t"/><point name="C" copy="$k"/>
+        <vector name="D" copy="$m"/><vector name="E" copy="$t"/><point name="F" copy="$t" x="9"/>
+        <point name="G" copy="$i"/><point name="H" copy="$m" z="7"/></graph>
+        <p name="p">$A|$B|$C|$D|$E|$F|$G|$H</p><p name="q">$m|$t|$k</p>"#;
+    let mut doc = load(ml).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let made = "(1, 2, 3)|(1, 2)|(1, 2, 3)|(1, 2, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    assert_eq!(common::text(&doc, "p"), made);
+    common::type_into(&mut doc, "i", "(5,6)");
+    assert_eq!(common::text(&doc, "p"), made);
+    common::move_point(&mut doc, "C", 8.0, 9.0);
+    common::move_points(&mut doc, "D", &[("headX", "headY")], &[(4.0, 4.0)]);
+    let moved = "(1, 2, 3)|(1, 2)|(8, 9, 3)|(4, 4, 3)|(1, 2)|(9, 2)|(1, 2, 3)|(1, 2, 7)";
+    assert_eq!(common::text(&doc, "p"), moved);
+    assert_eq!(common::text(&doc, "q"), "(1, 2, 3)|(1, 2)|(5, 6)");
+    let saved = doc.save_state();
+    let mut doc = load(ml).unwrap();
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&doc, "p"), moved);
+}
+
+/// A math of a repeat's value, as a point, a vector or a circle's center:
+/// the value has no node, which the load read (a panic).
+#[test]
+fn a_point_of_a_math_of_a_repeats_value_loads() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="v" name="r"><math name="m">($v,2,3)</math><graph decorative>
+        <point name="A" extend="$m"/><point name="B" copy="$m"/><vector name="V">$m</vector>
+        <circle name="c" center="$m"/></graph></repeat>
+        <p name="p">$r[2].A|$r[2].B|$r[2].V|$r[2].c.center</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(2, 2, 3)|(2, 2, 3)|(2, 2, 3)|(2, 2)"
+    );
+}
+
 /// So has a shape or a vector of a repeat's iteration, named whole or by
 /// the point in it (#2989).
 #[test]

@@ -32,7 +32,7 @@ fn a_lines_intercepts_are_camel_case() {
     assert_eq!(shown(&doc, "x"), "-1");
     let lower = load(r#"<line name="l" through="(0,1) (1,2)"/><p>$l.yintercept</p>"#).unwrap();
     assert!(
-        codes(&lower).contains(&"cells-unknown-prop"),
+        codes(&lower).contains(&"doenet-e0106"),
         "{:?}",
         codes(&lower)
     );
