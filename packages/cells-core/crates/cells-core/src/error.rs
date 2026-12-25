@@ -402,6 +402,15 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
+    /// An attribute that takes a reference holds a value written in place
+    /// (`bindValueTo="3"`).
+    #[error("attribute '{attr}' cannot be '{text}': it takes a reference, such as `$x`")]
+    BadReference {
+        /// The attribute.
+        attr: String,
+        /// Its text.
+        text: String,
+    },
     /// An attribute that takes a count, a number not below 0, holds one
     /// below it, or one that takes letters holds something else: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).

@@ -4017,6 +4017,7 @@ attribute-value-not-taken =
         [letterStep] `{ $attribute }` can't be `{ $value }`, so it is ignored. A sequence of letters steps by a whole number other than 0.
         [letterLength] `{ $attribute }` can't be `{ $value }`, so it is ignored: no whole `step` makes that many letters from `from` to `to`.
         [brackets] The brackets in `{ $attribute }` don't all match, so it can't be read. Write each entry in brackets of its own, as in `(1, 2) (3, 4)`.
+        [reference] `{ $attribute }` can't be `{ $value }`. It takes a reference, such as `$x`.
         [some] `{ $attribute }` is empty, and it needs a value.
        *[other] `{ $attribute }` can't be `{ $value }`.
     }
@@ -4247,7 +4248,14 @@ not-supported-yet =
         [change] This change is not possible yet, so nothing was changed.
         [noOptions] This `<{ $componentType }>` has no options, so it has nothing to pick.
         [nothingToCheck] This `<answer>` has nothing to check. Give it the correct response, or an `<award>`.
-        [allFour] `from`, `to`, `step` and `length` can't all be given for one sequence. Leave one of them out.
+        [allFour] A sequence with `from`, `to`, `step` and `length` all given can't be made yet. Leave one of them out.
+        [renameTo] `renameTo` can be written only on a `<problems>` or an `<exercises>`.
+        [sortByProp] Components can be sorted only by a property they have. Name it in `sortByProp`.
+        [misplaced] A `<{ $componentType }>` can be written only inside the tag it belongs to.
+        [needsType] This `<{ $componentType }>` needs a `type`.
+        [constrainTarget] A point can't be constrained to this. Name something that is drawn, such as a line, a circle or the graph of a function.
+        [cells] A whole row, column or range of a spreadsheet can't be used here yet. Refer to one cell, such as `$s.cells[1][2]`.
+        [holdsState] This can't be shown again by an `extend` or a bare reference yet, because it holds an input or something drawn. Use `copy` for a new one, or refer to an item in it.
         [property] This attribute must name a component, not one of its properties.
         [textCompared] A text can be compared only with `=` or `!=`, and only with another text.
         [textInMath] A text can't be used inside math.

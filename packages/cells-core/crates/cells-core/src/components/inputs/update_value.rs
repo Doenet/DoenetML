@@ -287,6 +287,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }
         _ => None,
     };
+    // A type that is none is an error at it, and the action is made as if it
+    // were not written (DIAGNOSTICS-2.8, #4099).
+    if let Some(ty) = attrs.r#type.as_deref()
+        && !["number", "math", "text", "boolean"]
+            .iter()
+            .any(|known| ty.trim().eq_ignore_ascii_case(known))
+    {
+        ctx.error_not_boxing(&crate::error::Error::BadKeyword {
+            attr: "type".into(),
+            text: ty.trim().into(),
+            allowed: "math, number, boolean, text".into(),
+        });
+        attrs.r#type = None;
+    }
     // True or false for a number target is no number it can take
     // (ACTIONS-1.1, TYPES): a warning at load (`doenet-w0203`), and the
     // click changes nothing.
@@ -675,11 +689,8 @@ fn new_value(
                 },
             };
         }
-        Some(other) => {
-            return Err(crate::error::Error::Unsupported(format!(
-                "<updateValue type=\"{other}\">"
-            )));
-        }
+        // Another word is reported and left out before.
+        Some(_) => {}
     }
     let given = |x: f64| Wire::given(GivenId::Attr(attr::newValue, 0), x);
     Ok(match &v.value {

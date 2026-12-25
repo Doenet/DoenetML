@@ -433,6 +433,7 @@ impl Error {
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
+            | Error::BadReference { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -756,6 +757,11 @@ impl Error {
                     if text.is_empty() { "some" } else { "other" }.to_string(),
                 ),
             ]),
+            Error::BadReference { attr, text } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("wanted", "reference".to_string()),
+            ]),
             Error::BadParameter { attr, text, wanted } => {
                 let mut args = Vec::from([
                     ("attribute", attr.clone()),
@@ -925,7 +931,9 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadReference { .. } | BadParameter { .. } => {
+                "cells-bad-attribute-value"
+            }
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).

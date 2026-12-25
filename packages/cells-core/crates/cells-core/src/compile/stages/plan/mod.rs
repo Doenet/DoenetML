@@ -843,13 +843,13 @@ impl<'a> Planning<'a> {
                 self.box_in_place(
                     t,
                     e,
-                    Error::Unsupported(if choice {
+                    Error::UnsupportedFor { reason: "holdsState", message: if choice {
                         "an extend of what holds a conditional, or a bare reference to it, whose cases hold what a reader changes or what is drawn: it would make them anew; reference the conditional's names, or use copy for new ones"
                             .into()
                     } else {
                         "an extend of a repeat, or a bare reference to one, whose iterations hold what a reader changes or what is drawn: it would make them anew; reference the repeat's iterations, or use copy for new ones"
                             .into()
-                    }),
+                    } },
                 );
             }
         }
@@ -1578,7 +1578,10 @@ impl<'a> Planning<'a> {
                 .enclosing_row(t, e)
                 .is_some_and(|(_, _, row)| row.component_type.plays(Role::Award));
         let Some(row) = parent.filter(|_| !award_part) else {
-            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+            return Err(Error::UnsupportedFor {
+                reason: "misplaced",
+                message: component_type.free_owned_refusal(),
+            });
         };
         // What a container that never renders (a `<setup>`) holds is there
         // for references to copy, not placed: nothing to report. Nor is an

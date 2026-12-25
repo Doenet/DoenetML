@@ -278,10 +278,13 @@ fn wire_components(
             .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
             .collect(),
         (false, None) => {
-            return Err(Error::Unsupported(format!(
-                "a <{}> of components without `sortByProp`: name the prop to sort them by",
-                ty.tag()
-            )));
+            return Err(Error::UnsupportedFor {
+                reason: "sortByProp",
+                message: format!(
+                    "a <{}> of components without `sortByProp`: name the prop to sort them by",
+                    ty.tag()
+                ),
+            });
         }
     };
     if refs.len() > crate::limits::MAX_VEC_IN - 1 {
