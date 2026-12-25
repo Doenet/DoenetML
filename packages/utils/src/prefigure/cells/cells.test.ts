@@ -345,6 +345,35 @@ describe("graphToPrefigure on the cells view", () => {
             graphToPrefigure(viewOf([el("annotations", {})]))
                 .hasAuthorAnnotations,
         ).toBe(true);
+        // As the view sends them now: an `annotations` prop, no child.
+        expect(
+            graphToPrefigure(viewOf([], { annotations: [] }))
+                .hasAuthorAnnotations,
+        ).toBe(true);
+    });
+
+    it("draws the annotations the view sends", () => {
+        const view = viewOf([]);
+        const graph = view.elements[view.graphId];
+        graph.data.props.annotations = [
+            {
+                text: "the whole figure",
+                speech: "",
+                sonify: false,
+                circular: false,
+                hasRefAttribute: true,
+                refResolutions: [
+                    { componentIdx: view.graphId, unresolvedPath: null },
+                ],
+                children: [],
+            },
+        ];
+        const { xml, warnings, hasAuthorAnnotations } = graphToPrefigure(view);
+        expect(hasAuthorAnnotations).toBe(true);
+        expect(xml).toContain(
+            '<annotations><annotation ref="figure" text="the whole figure"></annotation></annotations>',
+        );
+        expect(warnings).toEqual([]);
     });
 
     it("sends a chart to the chart converter", () => {

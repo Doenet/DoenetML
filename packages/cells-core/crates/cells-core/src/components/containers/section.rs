@@ -57,7 +57,7 @@ component! {
         // not aggregate.
         weight: aggregate(CarriedWeight, ScoredItems),
         weightWritten: by_planner { private },
-        aggregateScores: by_planner,
+        aggregateScores: by_planner { rendered },
         number: aggregate(Count, SectionsThrough) { rendered },
         // Its own place among its siblings, `number`, as the current core
         // names it; `sectionNumber` is the full number shown (#2994).

@@ -53,7 +53,7 @@ component! {
         creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems) { rendered },
         weight: aggregate(CarriedWeight, ScoredItems),
         weightWritten: by_planner { private },
-        aggregateScores: by_planner { boolean },
+        aggregateScores: by_planner { boolean, rendered },
         sectionWideCheckWork: by_planner { boolean },
         numSubmissions: by_planner { written_by_action, read_by_action, rendered },
         maxNumAttempts: by_planner,

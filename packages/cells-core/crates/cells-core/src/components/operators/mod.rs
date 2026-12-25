@@ -203,6 +203,9 @@ pub(crate) fn operands_up_to(
                             let id = over_math::entry_expr(ctx, &ListEntry::Text(k, text))?;
                             return Ok(wiring.hidden_wire(Source::math(id).into()));
                         }
+                        if ctx.brackets_ignored(None) {
+                            return Ok(wiring.hidden_wire(Wire::absent()));
+                        }
                         return Err(Error::Unsupported(format!(
                             "`{text}` among the operands of <{}>: an operand is a literal or a reference",
                             ctx.component_type().tag()
