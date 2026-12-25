@@ -170,6 +170,9 @@ impl Outlining<'_> {
         let stands = node != NodeId::NONE
             && self.dast.kind(node) == NodeKind::Element
             && !ty.plays(Role::Group)
+            // A list of components holds the items of each case's, one
+            // list (`list_settled`).
+            && !ty.plays(Role::ItemList)
             && branches
                 .iter()
                 .zip(xs)
