@@ -164,6 +164,8 @@ component! {
         extrapolateBackward: OptFlag,
         extrapolateForward: OptFlag,
         periodic: Flag(false),
+        // As its function's, unless written.
+        nearestPointAsCurve: LiteralFlag,
         // Read back as written (its echo); sampled as the curve's own
         // `samples` say.
         numDiscretizationPoints: Text,
@@ -671,16 +673,10 @@ pub(crate) struct CurveWires {
     pub(crate) ends: Option<(Vec<Port>, bool)>,
 }
 
-/// The cells of a `<curve>`'s `extrapolateBackward` and
-/// `extrapolateForward`, when it writes either; none for another type.
-fn extrapolate_flags(
-    attrs: &Attrs,
-    component_type: ComponentType,
-    wiring: &mut ElemWiring,
-) -> Option<[Port; 2]> {
-    if component_type != ComponentType::Curve
-        || (attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none())
-    {
+/// The cells of a curve's `extrapolateBackward` and `extrapolateForward`,
+/// when it writes either.
+fn extrapolate_flags(attrs: &Attrs, wiring: &mut ElemWiring) -> Option<[Port; 2]> {
+    if attrs.extrapolateBackward.is_none() && attrs.extrapolateForward.is_none() {
         return None;
     }
     let flag = |wiring: &mut ElemWiring, source: &Option<Source>, name| match source {
@@ -890,7 +886,7 @@ pub(crate) fn plan_curve(
         for (name, wires) in CONTROL_SEQUENCES.into_iter().zip(sequences) {
             wiring.set_sequence(name, wires);
         }
-        let flags = extrapolate_flags(&attrs, component_type, &mut wiring);
+        let flags = extrapolate_flags(&attrs, &mut wiring);
         let ends = flags.is_some();
         // Past an end, drawn to the graph's edge (none outside a graph).
         let mut sampled = inputs.clone();
@@ -1143,23 +1139,40 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ],
     );
     wiring.set_prop(Props::PORTS.draggable, draggable);
-    let attrs = Attrs::of(ctx.record());
-    // Its flags, the cells its samples read (the last six inputs start
-    // with them), else false.
-    let [backward, forward] = match &ends {
+    plan_flags(
+        ctx,
+        &mut wiring,
+        &ends,
+        [at.extrapolateBackward, at.extrapolateForward, at.periodic],
+    );
+    Ok(wiring)
+}
+
+/// A curve's and an equilibrium curve's `extrapolateBackward`,
+/// `extrapolateForward` and `periodic`, by their ports: the cells its
+/// samples read (the last six of `ends` start with them), else false; and
+/// whether it is periodic, as written.
+pub(crate) fn plan_flags(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    ends: &Option<(Vec<Port>, bool)>,
+    [backward, forward, periodic]: [Port; 3],
+) {
+    let flags = match ends {
         Some((inputs, _)) => {
             let at = inputs.len() - 6;
             [Wire::own(inputs[at]), Wire::own(inputs[at + 1])]
         }
         None => [Wire::constant(0.0), Wire::constant(0.0)],
     };
-    wiring.set_prop(at.extrapolateBackward, backward);
-    wiring.set_prop(at.extrapolateForward, forward);
+    for (port, flag) in [backward, forward].into_iter().zip(flags) {
+        wiring.set_prop(port, flag);
+    }
+    let written = Attrs::of(ctx.record()).periodic;
     wiring.set_prop(
-        at.periodic,
-        Wire::scalar(attrs.periodic, GivenId::Attr(attr::periodic, 0)),
+        periodic,
+        Wire::scalar(written, GivenId::Attr(attr::periodic, 0)),
     );
-    Ok(wiring)
 }
 
 /// What a curve and an equilibrium curve hold beyond the table they

@@ -55,7 +55,7 @@ component! {
         preserveSimilarity: by_planner { boolean },
         allowDilation: by_planner { boolean },
         // The third coordinates of its vertices, as a polygon's (ADR 0137).
-        zs: by_planner { unnamed },
+        inSpace: by_planner { unnamed },
     }
     combined_props {
         center: [cx, cy],

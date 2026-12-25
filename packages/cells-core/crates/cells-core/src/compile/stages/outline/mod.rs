@@ -230,6 +230,13 @@ impl<'a> Outlining<'a> {
             }
         }
         settled.description_refs = description_refs(dast);
+        for n in NodeId::below(dast.len()) {
+            for &c in dast.children(n) {
+                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                    settled.left_out.insert(c);
+                }
+            }
+        }
         Outlining {
             dast,
             settled,
@@ -661,38 +668,25 @@ impl<'a> Outlining<'a> {
             // where both are visible, an error only at a reference that
             // names it there, and each is reached from inside itself
             // (NAMES-1.2).
-            let doc = crate::compile::ir::names::elem_doc(dast, tpl, ElemId::from_index(e));
+            let doc = elem_doc(dast, tpl, ElemId::from_index(e));
             // Visible from every ancestor up to the template root (or `stop`),
             // and no further than the edge of the document that gave it
             // (NAMES-1.6): there it is sealed, reached only through the edge.
             // From outside an ancestor of the same name, the name is behind
             // it: the ancestor keeps it (NAMES-1.2).
-            let mut a = name_scope;
-            loop {
-                if a != ROOT_SCOPE && crate::compile::ir::names::elem_doc(dast, tpl, a) != doc {
-                    names
-                        .sealed
-                        .entry((t, a, id))
-                        .and_modify(|o| *o = AMBIGUOUS)
-                        .or_insert(ElemId::from_index(e));
-                    break;
-                }
-                if a == ROOT_SCOPE && doc != tpl.doc {
-                    break;
-                }
+            for (a, edge) in scopes_outward(dast, tpl, name_scope, doc) {
                 names
-                    .by_scope
+                    .table(edge)
                     .entry((t, a, id))
                     .and_modify(|o| {
-                        if !is_ancestor(tpl, *o, name_scope) {
+                        if edge || !is_ancestor(tpl, *o, name_scope) {
                             *o = AMBIGUOUS;
                         }
                     })
                     .or_insert(ElemId::from_index(e));
-                if a == ROOT_SCOPE || a == stop {
+                if a == stop {
                     break;
                 }
-                a = tpl.elems[a.index()].name_scope;
             }
         }
         Ok(ElemId::from_index(e))
@@ -1554,6 +1548,13 @@ impl<'a> Outlining<'a> {
                 let component_type = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                // What it gathers would be a list of lists (LISTS-2.11).
+                if crate::components::values::list::is_list(component_type) {
+                    let what = format!(
+                        "a <collect> of lists (componentType=\"{tag}\"), a list of lists: write the type of their entries"
+                    );
+                    return Err(Error::Unsupported(what).at_attr(&written));
+                }
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
                     let mut warning = Diagnostic::warning(
@@ -2132,7 +2133,7 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
 /// source: one name, no index or prop, every element of that name a
 /// `<description>` (#4134). Nothing is allocated for a source with no
 /// named `<description>`.
-fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
     let literal_name = |n: NodeId| -> Option<&str> {
         let a = dast.attr_peek(n, "name")?;
         match dast.attr_children(a) {

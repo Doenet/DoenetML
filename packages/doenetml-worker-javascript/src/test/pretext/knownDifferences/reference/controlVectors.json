@@ -3,10 +3,6 @@
         "first": "<p>",
         "cause": "PreFigure converter (oracle reference/controlVectors.mdx:93): xml: <point> missing; xml: <group> missing; xml: <parametric-curve> missing; cells: error at load doenet-e0090"
     },
-    "reference/controlVectors.mdx#71a6c21b16": {
-        "first": "<image>",
-        "cause": "PreFigure converter (oracle reference/controlVectors.mdx:53): xml: <group> missing; xml: <parametric-curve> missing; cells: error at load cells-bad-math"
-    },
     "reference/controlVectors.mdx#7ff9611423": {
         "first": "<image>"
     },

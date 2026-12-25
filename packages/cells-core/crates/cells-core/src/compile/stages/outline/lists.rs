@@ -1084,7 +1084,7 @@ impl Outlining<'_> {
     }
 
     /// A repeat written in list `e` of template `t` whose iterations each
-    /// hold a repeat or a collect would make the list's items lists: an
+    /// hold a repeat, a collect or a list would make the list's items lists: an
     /// error at the repeat, boxed (LISTS-2.11), as a reference to one is.
     /// So is one whose iterations each hold a component and text beside it,
     /// in a list of values: several items, of which the text would be left
@@ -1104,11 +1104,33 @@ impl Outlining<'_> {
                 .iter()
                 .any(|el| matches!(el.body, Body::Repeat { .. } | Body::Collect { .. }));
             let held = &self.outlined(template).children;
+            // Or a list, written or named.
+            let one = match held
+                .iter()
+                .filter(|c| match c {
+                    Child::Text(s) => !self.dast.strings.get(*s).trim().is_empty(),
+                    _ => true,
+                })
+                .collect::<Vec<_>>()[..]
+            {
+                [one] => Some(one.clone()),
+                _ => None,
+            };
             let mixed = values
                 && held.iter().any(|c| matches!(c, Child::Elem(_)))
                 && held.iter().any(
                     |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
                 );
+            let nested = nested
+                || match one {
+                    Some(Child::Elem(x)) => {
+                        self.is_a_collection(&self.outlined(template).elems[x.index()])
+                    }
+                    Some(Child::Macro(id)) => {
+                        self.child_names_a_collection(template, ROOT_SCOPE, id)
+                    }
+                    _ => false,
+                };
             if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
                 self.boxes.box_in_place(
@@ -1148,6 +1170,35 @@ impl Outlining<'_> {
         (node != NodeId::NONE && self.dast.str(node) == "list").then_some(p)
     }
 
+    /// Whether `$ref` child `id` of template `t`, in `scope`, names whole a
+    /// repeat, a collect or a list.
+    fn child_names_a_collection(&mut self, t: TemplateId, scope: ElemId, id: RefChildId) -> bool {
+        let m = self.outlined(t).ref_children[id.index()].node;
+        let n = self.ar.refs.len();
+        let p = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|&p| {
+                let q = &self.ar.refs[p.index()];
+                q.prop.is_none() && q.entries.is_empty()
+            });
+        let named = p
+            .and_then(|p| self.rd().static_target(&self.ar, t, p))
+            .is_some_and(|(rt, x)| self.is_a_collection(&self.outlined(rt).elems[x.index()]));
+        self.ar.truncate_refs(n);
+        named
+    }
+
+    /// Whether `el` is a repeat, a collect or a list, settled or not.
+    fn is_a_collection(&self, el: &Elem) -> bool {
+        use crate::compile::stages::plan::is_value_list;
+        matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
+            || is_value_list(el.component_type, false)
+            || is_value_list(el.component_type, true)
+            || el.component_type.tag() == "list"
+            || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
+    }
+
     /// The `<group>` children of list `e` of template `t` that are lists
     /// (LISTS-2.11): one holding text that splits into several pieces, or
     /// one reference to a repeat, a collect or a list of values.
@@ -1183,24 +1234,7 @@ impl Outlining<'_> {
                         .count()
                         > 1
                 }
-                [Child::Macro(id)] => {
-                    let m = self.outlined(t).ref_children[id.index()].node;
-                    let rd = Reader::new(self.dast, &self.settled);
-                    rd.plan_ref_naming(&mut self.ar, t, scope, m)
-                        .ok()
-                        .filter(|&p| {
-                            let q = &self.ar.refs[p.index()];
-                            q.prop.is_none() && q.entries.is_empty()
-                        })
-                        .and_then(|p| self.rd().static_target(&self.ar, t, p))
-                        .is_some_and(|(rt, x)| {
-                            let el = &self.outlined(rt).elems[x.index()];
-                            matches!(el.body, Body::Repeat { .. } | Body::Collect { .. })
-                                || el.component_type.list_entry().is_some()
-                                || el.component_type.tag() == "list"
-                                || el.node != NodeId::NONE && self.dast.str(el.node) == "list"
-                        })
-                }
+                [Child::Macro(id)] => self.child_names_a_collection(t, scope, id),
                 // A copy of a repeat or a collect, rebuilt where it is
                 // written (`$r`, COPIES-1.10).
                 [Child::Elem(k)] => matches!(

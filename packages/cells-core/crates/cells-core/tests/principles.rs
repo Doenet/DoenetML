@@ -1981,3 +1981,75 @@ fn an_error_quotes_what_the_author_wrote() {
         }
     }
 }
+
+/// A reference read where one value is that names a component with none is
+/// a warning at it, and what reads it is made with the blank (VALUES-1.4,
+/// REFERENCES-1.3, #3163); a list, an operator over several, an action,
+/// and a conditional with a value in one of its cases refuse it.
+#[test]
+fn a_component_with_no_value_read_as_one_is_a_blank_with_a_warning() {
+    const MIX: &str = "doenet-w0203";
+    const SETUP: &str = r#"<setup><circle name="c"/><p name="q">a</p>
+        <list name="l"><group><math>1</math><math>x</math></group></list>
+        <group name="g"><math>1</math><math>x</math></group>
+        <conditionalContent name="cc"><case condition="$b"><circle/></case><else><math>2</math></else></conditionalContent></setup>
+        <boolean name="b">true</boolean>"#;
+    for (src, codes) in [
+        ("<math>($l)</math>", vec![MIX]),
+        ("<math>2$c + 1</math>", vec![MIX]),
+        ("<number>$l + 1</number>", vec![MIX]),
+        ("<math>$c + $q</math>", vec![MIX, MIX]),
+        (r#"<point xs="$l"/>"#, vec![MIX]),
+        (r#"<point x="$g" y="2"/>"#, vec![MIX]),
+        ("<sum>$l</sum>", vec!["cells-no-default-prop"]),
+        ("<number>$cc</number>", vec!["cells-no-default-prop"]),
+    ] {
+        let doc = load(&format!("{SETUP}{src}")).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// A point written in a number is left out, with a warning at the number,
+/// and its name is still reached; so a copy with one written in it keeps
+/// its source's value (DIAGNOSTICS-2.1, #3163). A reference to a
+/// description in a paragraph is a warning at the reference, and none in a
+/// graph, which takes it (#4128).
+#[test]
+fn a_child_a_tag_leaves_out_is_a_warning() {
+    for (src, codes) in [
+        (
+            r#"<number>2<point>(1,2)</point></number>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<number name="n">2</number><number copy="$n"><point/></number>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<number>2<point name="P"/></number><p>$P</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><description name="d"><p>a</p></description></setup><p>b $d</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><description name="d"><p>a</p></description></setup><graph decorative>$d</graph>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// The error box of a function reference that names nothing is in its
+/// place, not beside a blank (DIAGNOSTICS-1.2, #3163).
+#[test]
+fn a_function_reference_that_names_nothing_is_its_error_box() {
+    let doc = load("<p>$$f(2)</p>").unwrap();
+    let places: Vec<_> = doc.error_boxes().iter().map(|b| b.place).collect();
+    assert_eq!(places, [cells_core::BoxPlace::Instead]);
+}

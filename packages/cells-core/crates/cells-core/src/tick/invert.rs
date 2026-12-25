@@ -1571,10 +1571,14 @@ impl RequestEngine<'_> {
                         None => false,
                     }
                 }
-                // A text read as math (a spreadsheet's cell, #3444): the
-                // math asked, as text, to the text it reads.
+                // A text read as math (a spreadsheet's cell, #3444), or a
+                // list of texts as one of maths: the math asked, as text, to
+                // the text it reads.
                 Op::Sym(_, _, s, start)
-                    if matches!(self.program.syms[s.index()].kind, SymKind::TextAsMath) =>
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextAsMath | SymKind::TextListAsMath
+                    ) =>
                 {
                     let input = self.program.operands_at(start, 1)[0];
                     let d = desired[0].expect("the first output is asked: checked above");
