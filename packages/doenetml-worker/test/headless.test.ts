@@ -571,6 +571,24 @@ describe("cells headless core", () => {
         expect(answer.stored.numSubmissions).toBe(0);
         expect(answer.creditAchievedIfSubmit).toBe(1);
         await core.terminate();
+
+        // Typed under the cap: refused, so there is nothing to grade.
+        const capped = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 0 },
+        });
+        const [box] = (await capped.getAnswers())[0].inputs;
+        await capped.dispatchAction({
+            componentIdx: box.componentIdx,
+            actionName: "updateRawValue",
+            args: { rawRendererValue: "x" },
+        });
+        await capped.dispatchAction({
+            componentIdx: box.componentIdx,
+            actionName: "updateValue",
+        });
+        expect((await capped.getAnswers())[0].creditAchievedIfSubmit).toBe(0);
+        await capped.terminate();
     });
 
     // #3675: a container's check-work button.
