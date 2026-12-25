@@ -70,6 +70,13 @@ impl ActionView<'_> {
         self.doc.cells[self.doc.comp_cells(self.comp)[prop].index()]
     }
 
+    /// What a submission takes of response prop `prop`
+    /// (`Document::submitted_value`).
+    pub fn submitted_value(&self, prop: usize) -> f64 {
+        self.doc
+            .submitted_value(self.doc.comp_cells(self.comp)[prop])
+    }
+
     /// The text a text prop holds, or "" when it holds none.
     pub fn text(&self, prop: usize) -> String {
         self.doc.text_value(self.doc.comp_cells(self.comp)[prop])
@@ -618,7 +625,7 @@ impl Document {
         let unsubmitted = |doc: &Self, a: CompIdx| {
             doc.answer_responses(a).iter().any(|&(live, submitted)| {
                 changed.contains(&live)
-                    && doc.cells[live.index()].to_bits() != doc.cells[submitted.index()].to_bits()
+                    && doc.submitted_value(live).to_bits() != doc.cells[submitted.index()].to_bits()
             })
         };
         let answers: Vec<CompIdx> = (0..self.n_components())

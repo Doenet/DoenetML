@@ -79,6 +79,7 @@ const AWAITING_ARGS = [
     "cells-is-response-outside-award",
     "cells-iterates-cannot",
     "cells-label-labels-nothing",
+    "cells-legend-label-unpaired",
     "cells-line-one-point",
     "cells-list-of-lists",
     "cells-misplaced-cascade-message",

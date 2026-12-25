@@ -132,7 +132,9 @@ impl Document {
         let mut out = self.tick_once(requests, groups, checked);
         // A submission's credit is recorded once its tick has settled what
         // the submitted responses earn (#3009): a tick of its own.
-        let stores = self.credit_stores(&out.changed, out.rebuilt);
+        let mut stores = self.credit_stores(&out.changed, out.rebuilt);
+        // What is entered now is known once it has settled, too.
+        stores.extend(self.entered_clears());
         if !stores.is_empty() {
             let more = self.tick_once(&stores, &[], false);
             if more.rebuilt {
