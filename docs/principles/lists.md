@@ -5824,17 +5824,6 @@ expect:
         - { level: warning, marks: '<and>true (false</and>', quotes: ["<and>"], code: doenet-i0058 }
         - { level: warning, marks: '<bezierControls>(1, 1) (2, 2</bezierControls>', quotes: ["<bezierControls>"], code: doenet-i0058 }
         - { level: warning, marks: '<list name="l">(1, 2) (3, 4</list>', quotes: ["<list>"], code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#4691"
-        reason: "an operator's operands with unbalanced brackets are refused, and bezierControls give no warning"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "<sum>1 2)</sum>"'
-            - 'after the load: no warning at "<and>true (false</and>"'
-            - 'after the load: no warning at "<bezierControls>(1, 1) (2, 2</bezierControls>"'
-            - 'after the load: unexpected error cells-bad-math at "<sum>1 2)</sum>"'
-            - 'after the load: unexpected error cells-unsupported at "<and>true (false</and>"'
 ```
 
 ```yaml case
@@ -5876,17 +5865,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(1 2) (2 1\""'
             - 'after the load: unexpected warning doenet-i0058 at "excludeCombinations=\"(2 3) (3 2\""'
             - 'after the load: unexpected warning doenet-w0106 at "excludeCombinations=\"(2 3) (3 2\""'
-    cells:
-        ref: "#3072, #4691"
-        reason: "no diagnostic for unbalanced brackets in an attribute; minima an error at the whole function, and excludeCombinations an error that doesn't name its tag"
-        fails:
-            - 'after the load: no info at "variantNames=\"(a b\""'
-            - 'after the load: no error at "minima=\"(1, 2) (3, 4\""'
-            - 'after the load: no error at "excludeCombinations=\"(1 2) (2 1\""'
-            - 'after the load: no error at "excludeCombinations=\"(2 3) (3 2\""'
-            - 'after the load: unexpected error cells-bad-math at "<function minima=\"(1, 2) (3, 4\" />"'
-            - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(1 2) (2 1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "excludeCombinations=\"(2 3) (3 2\""'
 ```
 
 ```yaml case
@@ -5901,14 +5879,6 @@ expect:
         - { level: info, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
         - { level: warning, marks: '<select name="t" numToSelect="2">(a b</select>', quotes: ["<select>"], code: doenet-i0058 }
         - { level: warning, marks: 'for="(1, 2"', quotes: ["<repeat>"], code: doenet-i0058 }
-expectedFailures:
-    cells:
-        ref: "#4691"
-        reason: "a select of maths adds a parse warning at the piece, and a repeat's for of maths is refused"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected warning cells-bad-math at "(a"'
-            - 'after the load: unexpected error cells-bad-math at "<repeat for=\"(1, 2\" valueName=\"v\">[$v]</repeat>"'
 ```
 
 ```yaml case
@@ -9875,13 +9845,6 @@ expectedFailures:
     js:
         ref: "#2674"
         reason: "a literal index past a fixed end is silent"
-        fails:
-            - 'after the load: no error at "$pl[5]"'
-            - 'after step 1 (click): no error at "$pl[5]"'
-            - 'after step 2 (click): no error at "$pl[5]"'
-    cells:
-        ref: "#4696"
-        reason: "a literal index past a fixed end in an attribute is silent"
         fails:
             - 'after the load: no error at "$pl[5]"'
             - 'after step 1 (click): no error at "$pl[5]"'

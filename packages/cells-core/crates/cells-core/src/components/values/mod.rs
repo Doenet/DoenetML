@@ -2011,11 +2011,19 @@ pub mod tuple {
         wiring_of(entries).finish().0
     }
 
+    /// A tuple's props whose `entries` and `value` read the hidden ports
+    /// of `wiring`: an iterate that is an evaluation.
+    pub(crate) fn props_with(
+        wiring: ElemWiring,
+        entries: Vec<Source>,
+        value: Source,
+    ) -> Vec<Source> {
+        wire(wiring, entries, value.into()).finish().0
+    }
+
     /// A tuple's wiring (`props_of`).
     fn wiring_of(entries: Vec<Source>) -> ElemWiring {
-        debug_assert!(entries.len() <= MAX_TUPLE, "checked against MAX_TUPLE");
         let k = entries.len();
-        let n = Wire::constant(k as f64);
         let at = Props::PORTS;
         let xs = [at.x1, at.x2, at.x3, at.x4, at.x5, at.x6, at.x7, at.x8];
         let value = match k {
@@ -2035,12 +2043,18 @@ pub mod tuple {
                 xs[..k].to_vec(),
             ),
         };
+        wire(ElemWiring::of(ComponentType::Tuple), entries, value)
+    }
+
+    /// `wiring` with a tuple's props planned.
+    fn wire(mut wiring: ElemWiring, entries: Vec<Source>, value: Wire) -> ElemWiring {
+        debug_assert!(entries.len() <= MAX_TUPLE, "checked against MAX_TUPLE");
+        let n = Wire::constant(entries.len() as f64);
         let mut entries = entries
             .into_iter()
             .map(Wire::from)
             .chain(std::iter::repeat_with(Wire::absent));
         let mut next = || entries.next().expect("an endless supply");
-        let mut wiring = ElemWiring::of(ComponentType::Tuple);
         wiring.set_planned(Planned {
             n,
             x1: next(),
