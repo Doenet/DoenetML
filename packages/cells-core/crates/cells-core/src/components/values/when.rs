@@ -3,11 +3,11 @@
 use crate::components::define::*;
 
 component! {
-    /// `<when>` inside an `<award>`: `value` is 1 while its condition holds,
-    /// read against the answer's submitted responses, and
-    /// `fractionSatisfied` how much of it holds (with `matchPartial`, a
-    /// fraction; else 0 or 1), what its award's credit is a fraction of. Planned with its
-    /// answer. One no award holds is a boolean, its condition read from
+    /// `<when>` inside an `<award>`: `value` is 1 while its condition holds
+    /// of the values it names, and `fractionSatisfied` how much of it does
+    /// (with `matchPartial`, a fraction; else 0 or 1). `met` is how much the
+    /// answer's submitted responses did, what its award's credit is a
+    /// fraction of. Planned with its answer. One no award holds is a boolean, its condition read from
     /// the values it names as they are; a bare reference to it is that
     /// boolean (ANSWERS-1.3).
     tags: ["when"],
@@ -19,6 +19,8 @@ component! {
     props {
         value: by_planner,
         fractionSatisfied: by_planner,
+        // How much of it the submitted responses met: what its award earns.
+        met: by_planner { private },
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),

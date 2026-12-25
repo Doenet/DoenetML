@@ -4,6 +4,7 @@
 use super::Outlining;
 use crate::compile::*;
 use crate::components::types::ExtendAs;
+use crate::order::InOrder;
 
 /// Outlining, extends and container copies: every `extend`'s reference, and
 /// container copies' clones, made once every name is in the table. Plans

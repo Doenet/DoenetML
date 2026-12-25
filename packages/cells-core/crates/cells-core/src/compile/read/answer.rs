@@ -925,6 +925,37 @@ impl SourceReader<'_> {
         self.path_key(ar, t, p, 0).map(ValueKey::Path)
     }
 
+    /// The key of a list of texts or of booleans, which a response holds
+    /// entry by entry; none for any other value.
+    pub(in crate::compile) fn entries_key(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<ValueKey> {
+        self.lists_words(ar, t, p)
+            .then(|| self.path_key(ar, t, p, 0).map(ValueKey::Path))?
+    }
+
+    /// Whether `p` names a list of texts or of booleans.
+    pub(in crate::compile) fn lists_words(&self, ar: &Arenas, t: TemplateId, p: RefId) -> bool {
+        use crate::components::PropType;
+        let Typed::Is(ty) = self.ref_type(ar, t, p) else {
+            return false;
+        };
+        let item = match ty {
+            PropType::ListOf(item) => Some(item),
+            PropType::Is(ty) => ty.list_item_type(),
+            _ => None,
+        };
+        item.is_some_and(|item| {
+            matches!(
+                PropType::Is(item).value_kind(),
+                Some(ValueKind::Text | ValueKind::Boolean)
+            )
+        })
+    }
+
     /// The path reference `p`, planned from template `t`, takes, as text
     /// that is the same for two references reaching the same component by
     /// the same path however written (ANSWERS-2.1, #3679): an index that

@@ -282,6 +282,15 @@ impl Document {
             .collect()
     }
 
+    /// The cell that counts the submissions of `scored`, an answer or a
+    /// component scored as one block: one an extend shares with what it
+    /// extends, which is the same answer (REFERENCES-1.9), whether or not
+    /// it is built in cells of its own. So a submission of either is one.
+    pub fn submissions_cell(&self, scored: CompIdx) -> Option<CellIdx> {
+        let pi = self.component_type(scored).prop_index("numSubmissions")?;
+        self.reads_through(self.comp_cells(scored)[pi]).last()
+    }
+
     /// The input response `k` of answer `answer`, an extend built in cells
     /// of its own (in an iteration), reads: the one its referent's reads,
     /// as the answer shows it where it does.
