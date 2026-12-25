@@ -420,7 +420,9 @@ impl Document {
                             .parse_saved_math(raw.as_str().ok_or_else(bad)?)
                             .map_err(Error::Unsupported)?,
                     };
-                    crate::program::symbolic(h as u32)
+                    self.math
+                        .engine
+                        .symbolic_number(crate::sym::Handle::from_value(h))
                 }
                 _ if as_text => self.intern(raw.as_str().ok_or_else(bad)?),
                 ValueType::Number => number_from(raw).unwrap_or(f64::NAN),
