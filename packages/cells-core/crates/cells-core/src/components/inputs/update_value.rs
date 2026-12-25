@@ -504,7 +504,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .filter(|_| !overridden)
             .or((kind == Some(ValueKind::Text)).then_some("text")),
         target_expr.is_some().then_some(post),
-        kind == Some(ValueKind::Point),
+        kind,
         &mut wiring,
     )?;
     // A text a math or a number takes is the math it writes, as its content
@@ -664,7 +664,7 @@ fn list_new_value(
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
 /// an expression, the expression where the text reads as one (ADR 0043),
-/// `post` applied; otherwise its number. For a point (`to_point`), points
+/// `post` applied; otherwise its number. For a point (`to`), points
 /// computed with are the point they make. With `type="boolean"` it is
 /// read as a `<boolean>`'s content; with `type="text"` it is text: one
 /// reference, or its text and references joined (ADR 0053); with
@@ -674,9 +674,11 @@ fn new_value(
     v: Option<ValueChildren>,
     ty: Option<&str>,
     mut post: Option<Post>,
-    to_point: bool,
+    to: Option<ValueKind>,
     wiring: &mut ElemWiring,
 ) -> Result<Wire> {
+    let to_point = to == Some(ValueKind::Point);
+    let math = to == Some(ValueKind::Math);
     let Some(v) = v else {
         return Ok(Wire::absent());
     };
@@ -730,8 +732,10 @@ fn new_value(
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("true") => given(1.0),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("false") => given(0.0),
         // A condition (`not $b`, `$n > 2`) where it reads as one, else
-        // math.
-        _ if reads_as_condition(ctx, &v.nodes) => Wire::own(ctx.condition(&v.nodes, wiring)?),
+        // math; a math takes it as written (`y = 2x`, ACTIONS-1.3).
+        _ if !math && reads_as_condition(ctx, &v.nodes) => {
+            Wire::own(ctx.condition(&v.nodes, wiring)?)
+        }
         _ => match ctx.value_of(&v)? {
             // One that reads a point or a vector (`$v.tail + (1, 1)`) has
             // no number: the expression alone (#4098).
