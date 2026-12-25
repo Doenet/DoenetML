@@ -2396,35 +2396,24 @@ impl<'a> Planning<'a> {
         // A `<shuffle>` or a `<sort>` among its choices orders them too
         // (#3694).
         let d = self.rd.dast;
-        let ci_node = self.rd.owned_row(t, e, ci).written();
-        let ordered = ci_node != NodeId::NONE
-            && d.children(ci_node)
-                .iter()
-                .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
-        let shuffled = ordered
-            || self
-                .parsed
-                .record_ref(t, ci)
-                .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
+        let ci_nodes = self.choice_input_nodes(t, ci);
+        let ci_record = self.choice_input_record(t, ci);
+        let ci_record = ci_record.as_ref();
+        let ordered = (ci_nodes.iter().flat_map(|&n| d.children(n)))
+            .any(|&k| d.kind(k) == NodeKind::Element && matches!(d.str(k), "shuffle" | "sort"));
+        let shuffled =
+            ordered || ci_record.is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
         // Of choices that come and go (#4447), the response is the choice,
         // by its place among them all, not its place as shown: one
         // submitted stays the one it was, and earns what it earned, while
         // others come and go (ANSWERS-1.1). `submittedChoice` reads it so.
-        let come_and_go = ci_node != NodeId::NONE
-            && d.children(ci_node)
-                .iter()
-                .any(|&k| d.choice_cases(k).is_some());
-        let multiple = self
-            .parsed
-            .record_ref(t, ci)
-            .is_some_and(choice_input::selects_multiple);
+        let come_and_go =
+            (ci_nodes.iter().flat_map(|&n| d.children(n))).any(|&k| d.choice_cases(k).is_some());
+        let multiple = ci_record.is_some_and(choice_input::selects_multiple);
         if multiple {
             // `matchPartial` its own, or the answer's (the current core's
             // `fallBackToParentStateVariable`).
-            let partial = self
-                .parsed
-                .record_ref(t, ci)
-                .is_some_and(choice_input::matches_partial)
+            let partial = ci_record.is_some_and(choice_input::matches_partial)
                 | self.rd.attr_on(el, "matchPartial");
             let n = choices.len();
             // The response is a list (ADR 0077, amended): the input's

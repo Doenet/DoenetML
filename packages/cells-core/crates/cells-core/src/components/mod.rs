@@ -2015,6 +2015,12 @@ impl ComponentType {
         self.def().flags.container
     }
 
+    /// Drawn as a block (a `<p>`, an `<me>`), which turns off the commas of
+    /// a list that holds it (LISTS-1.1), as the view draws it.
+    pub fn is_block(self) -> bool {
+        crate::view::kinds::is(self, crate::view::kinds::BLOCK)
+    }
+
     /// A container never drawn (a `<setup>`), or the response an answer
     /// makes (in an iteration it records, #3715): no component of the
     /// group, iteration, pick or case that holds it (LISTS-2.4).
@@ -3368,7 +3374,9 @@ mod tests {
         // `content_written`: a slider's values may be references and maths
         // (#4271).
         // `among_live_choices`: a choice whose place others move (#4447).
-        const PLAN_CTX_METHODS: usize = 270;
+        // `choice_input_record`: a choice in a copy of an input reads the
+        // settings that input takes from its source (#4426).
+        const PLAN_CTX_METHODS: usize = 271;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
