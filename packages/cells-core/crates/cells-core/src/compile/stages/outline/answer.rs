@@ -577,14 +577,7 @@ impl Outlining<'_> {
                 // planning boxes in its place (ANSWERS-2.2): no award here.
                 ty if ty.plays(Role::Award) => {
                     let node = self.outlined(t).elems[k.index()].written();
-                    let d = self.dast;
-                    let by_reference = node != NodeId::NONE
-                        && d.attrs(node).any(|a| {
-                            let name = d.attr_name(a);
-                            name.eq_ignore_ascii_case("extend")
-                                || name.eq_ignore_ascii_case("copyWithState")
-                        });
-                    if by_reference {
+                    if self.made_by_reference(node) {
                         boxed_awards = true;
                     } else {
                         awards.push(k);
@@ -1229,6 +1222,17 @@ impl Outlining<'_> {
         Ok(())
     }
 
+    /// Whether the award at `node` is made with `extend` or
+    /// `copyWithState`, an error planning boxes in its place (ANSWERS-2.2).
+    fn made_by_reference(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        node != NodeId::NONE
+            && d.attrs(node).any(|a| {
+                let name = d.attr_name(a);
+                name.eq_ignore_ascii_case("extend") || name.eq_ignore_ascii_case("copyWithState")
+            })
+    }
+
     /// Whether answer `e`, written as `el`, holds nothing an input of its
     /// own would be compared with, and no input: awards, each a condition
     /// (`<when>`), or one `<when>` that is all its content (#3667).
@@ -1247,7 +1251,8 @@ impl Outlining<'_> {
                 whens.push(node);
             } else if node != NodeId::NONE
                 && ty.plays(Role::Award)
-                && self.rd().award_form(&self.ar, t, k)?.when.is_some()
+                && !self.made_by_reference(node)
+                && (self.rd().award_form(&self.ar, t, k)).is_ok_and(|f| f.when.is_some())
             {
                 awards += 1;
             } else if self.rd().inputs_in_cases(t, k) == Some(true) {

@@ -119,3 +119,42 @@ fn an_answer_with_its_input_in_a_case_adds_none() {
         assert_eq!(doc.rendered_text(p), "yellow", "{source}");
     }
 }
+
+/// An award made with `extend` is an error in its place, not one with a
+/// condition: the answer has its input (ANSWERS-2.2).
+#[test]
+fn an_award_made_by_reference_is_no_condition() {
+    for ty in ["", r#" type="text""#, r#" type="boolean""#] {
+        for (what, name) in [
+            (
+                r#"<setup><award name="w"><when>$u = 1</when></award></setup>"#,
+                "$w",
+            ),
+            (
+                r#"<repeatForSequence name="r" length="2" valueName="v"><award name="w"><when>$u = $v</when></award></repeatForSequence>"#,
+                "$r[1].w",
+            ),
+        ] {
+            let source = format!(
+                r#"<mathInput name="u"/>{what}<answer{ty}><award extend="{name}"/></answer>"#
+            );
+            let doc = load(&source).unwrap();
+            let codes: Vec<_> = doc
+                .diagnostics()
+                .iter()
+                .map(|d| d.code.to_string())
+                .collect();
+            // One with a `type` is refused whole, for now.
+            assert!(
+                codes
+                    .iter()
+                    .any(|c| c == "doenet-e0078" || (!ty.is_empty() && c == "cells-unsupported")),
+                "{source}: {codes:?}"
+            );
+            assert!(
+                codes.iter().all(|c| c != "cells-internal"),
+                "{source}: {codes:?}"
+            );
+        }
+    }
+}
