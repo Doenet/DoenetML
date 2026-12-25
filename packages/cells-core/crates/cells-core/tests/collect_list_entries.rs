@@ -284,3 +284,59 @@ fn a_typed_list_s_tag_in_another_case_is_applied() {
     assert_eq!(shown(&doc, "p"), "4, x");
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0197"));
 }
+
+/// What a collect gathers from a property's copy is one item, which a
+/// literal index names (`$g[1]`), in content and on a tag.
+#[test]
+fn an_index_names_what_is_gathered_from_a_property() {
+    for (tag, value) in [
+        ("number", "3"),
+        ("math", "x"),
+        ("text", "a"),
+        ("boolean", "true"),
+    ] {
+        let doc = load(&format!(
+            r#"<{tag} name="n">{value}</{tag}><p name="q">$n.value</p>
+            <collect name="g" componentType="{tag}" from="$q"/>
+            <p name="p">$g[1]|<{tag} extend="$g[1]"/>|<{tag}>$g[1]</{tag}></p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), format!("{value}|{value}|{value}"));
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code != "cells-no-entry"),
+            "{tag}"
+        );
+    }
+    // Past what a whole reference gives is still an error.
+    let doc = load(
+        r#"<number name="n">3</number><p name="q">$n</p><collect name="g" componentType="number" from="$q"/><p>$g[2]</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "cells-no-entry"));
+}
+
+/// A math gathered straight from a repeat, a conditional or a collect is
+/// read as one by a math of it alone.
+#[test]
+fn a_math_gathered_from_a_collection_is_a_math() {
+    for (from, first) in [
+        (
+            r#"<repeat name="q" for="1 2" valueName="v"><math>$v x</math></repeat>"#,
+            "1 x",
+        ),
+        (
+            r#"<booleanInput name="b" prefill="true"/><conditionalContent name="q"><case condition="$b"><math>y</math></case><else><math>z</math></else></conditionalContent>"#,
+            "y",
+        ),
+        (
+            r#"<p name="r"><math>x</math></p><collect name="q" componentType="math" from="$r"/>"#,
+            "x",
+        ),
+    ] {
+        let doc = clean(&format!(
+            r#"{from}<collect name="g" componentType="math" from="$q"/><p name="p">$g[1]|<math>$g[1]</math></p>"#
+        ));
+        assert_eq!(shown(&doc, "p"), format!("{first}|{first}"), "{from}");
+    }
+}
