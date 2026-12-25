@@ -52,11 +52,14 @@ pub(crate) fn has(e: &Expr) -> bool {
 }
 
 /// `e` as it shows: a function with a formula applied is its formula at the
-/// input, and one with none (an ODE system's solution too) makes the whole
-/// the blank.
+/// input, and one with none makes the whole the blank. An ODE system's
+/// solution alone is 0, as the current core's numerical function shows.
 pub(crate) fn shown(engine: &mut Engine, h: Handle) -> Handle {
     let e = engine.expr(h);
-    if !has(e) && super::ode::of(e).is_none() {
+    if super::ode::of(e).is_some() {
+        return engine.store(Expr::Num(me::Number::Int(0)));
+    }
+    if !has(e) {
         return h;
     }
     match formula(&e.clone()) {
