@@ -8,7 +8,6 @@ import {
     STARTUP_BUDGET_MS,
     TEST_CORE,
 } from "./utils/run-through-core";
-import { failsOnCells } from "./knownFailures";
 
 const origLog = console.log;
 console.log = (...args) => {
@@ -1647,10 +1646,7 @@ describe("Pretext export", async () => {
 
     // A chart exports as a graph does, through PreFigure, with its short
     // description as the image's `<shortdescription>`.
-    failsOnCells(
-        "#2925",
-        "the cells core's view of a chart sends no short description from its <shortDescription> child",
-    )("exports a chart as PreFigure, with its short description", async () => {
+    it("exports a chart as PreFigure, with its short description", async () => {
         source = `<chart type="bar" categories="A B"><shortDescription>sales by region</shortDescription>4 9</chart>`;
         const out = await coreRunner.processToFlatDastAsFragment(source);
         expect(out).toMatch(

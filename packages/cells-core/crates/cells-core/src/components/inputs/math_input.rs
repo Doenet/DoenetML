@@ -84,13 +84,20 @@ component! {
         padZeros: display,
         avoidScientificNotation: display,
         displayBlanks: display,
+        // Its `text` writes scripts as they are typed (`x^2`); a text of
+        // the input itself shows them raised (`x²`), as of any math.
         text: computed(
-            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: true }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
+        shownText: computed(
+            OpSpec::Sym(SymKind::MathText { latex: false, number: false, rounded: false, plain: false }),
+            [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+                avoidScientificNotation, displayBlanks]
+        ) { private, text, derived },
         latex: computed(
-            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false }),
+            OpSpec::Sym(SymKind::MathText { latex: true, number: false, rounded: false, plain: false }),
             [expr, value, displayDigits, displayDecimals, displaySmallAsZero, padZeros,
                 avoidScientificNotation, displayBlanks]
         ) { text, derived },
@@ -1237,6 +1244,7 @@ fn raw_renderer_value(wiring: &mut ElemWiring, texts: &Texts, current: Port, bla
             latex: true,
             number: false,
             rounded: false,
+            plain: false,
         }),
         vec![
             at.expr,

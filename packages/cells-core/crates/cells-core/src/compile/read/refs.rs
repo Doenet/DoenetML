@@ -33,6 +33,7 @@ enum WrittenEntry {
 }
 
 /// What [`SourceReader::spatial_read`] finds a reference to read.
+#[derive(Clone)]
 struct SpatialRead {
     /// Whether the DoenetML fixes the shape in space; else its dimension is
     /// its points'.
@@ -49,6 +50,17 @@ impl SpatialRead {
     /// Whether it is the list of all the shape's points.
     fn is_the_points(&self) -> bool {
         matches!(&self.path[..], [list] if list.constant_value() == Some(1))
+    }
+
+    /// The third coordinate of the point, and the shape's count of
+    /// coordinates, as `plan` names the shape.
+    fn third_and_dims(&self, ar: &mut Arenas, plan: RefPlan) -> Option<[RefId; 2]> {
+        let of = self.held.of;
+        let (mut z, mut dims) = (plan.clone(), plan);
+        self.point_at(&mut z, true);
+        dims.entries.clear();
+        dims.prop = Some(RefProp::of(of, of.resolve_prop("numDimensions")?));
+        Some([ar.push_ref(z), ar.push_ref(dims)])
     }
 
     /// Make `plan` read the entry, or its `third` coordinate.
@@ -298,6 +310,33 @@ impl<'a> SourceReader<'a> {
             }
         }
         last.map(|e| (self.template_up(t, plan.hops), e))
+    }
+
+    /// The element reference `p` of template `t` names, through elements
+    /// and the iterations of repeats (`$r[$i].P`): in the template of the
+    /// innermost's body. Its entries are not followed.
+    pub(super) fn target_in_iterations(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        let mut target = None;
+        let mut up = self.template_up(t, plan.hops);
+        for step in &plan.steps {
+            match step {
+                Step::Elem(e) => target = Some(*e),
+                Step::Iter(_) => {
+                    let Body::Repeat { template } = self.elem(up, target.take()?).body else {
+                        return None;
+                    };
+                    up = template;
+                }
+                _ => return None,
+            }
+        }
+        Some((up, target?))
     }
 
     /// Whether element `e` of template `t` is a choice input that selects
@@ -1347,7 +1386,17 @@ impl<'a> SourceReader<'a> {
             return;
         };
         let read_as_math = read.third || self.read_in_text_or_math(m);
-        if !read_as_math && !read.always {
+        // A repeat over its points reads each with its third (#2989).
+        let d = self.dast;
+        let repeated = || {
+            (0..d.len()).map(NodeId::from_index).any(|n| {
+                d.kind(n) == NodeKind::Element
+                    && d.str(n) == "repeat"
+                    && d.attr_peek(n, "for")
+                        .is_some_and(|a| self.single_macro(a) == Some(m))
+            })
+        };
+        if !read_as_math && (!read.always || (read.is_the_points() && repeated())) {
             return;
         }
         if !read_as_math {
@@ -1401,16 +1450,7 @@ impl<'a> SourceReader<'a> {
         if !whole && !third {
             return None;
         }
-        // The shape, through elements alone.
-        let mut target = None;
-        for step in &plan.steps {
-            match step {
-                Step::Elem(e) => target = Some(*e),
-                _ => return None,
-            }
-        }
-        let e = target?;
-        let up = self.template_up(t, plan.hops);
+        let (up, e) = self.target_in_iterations(ar, t, r)?;
         let always = self.written_spatial(ar, up, e, depth)?;
         // Entry 1 of what it holds is its points, and entry 2 its center.
         let plan = &ar.refs[r.index()];
@@ -1452,6 +1492,59 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// Whether reference `p` of template `t` names whole a point, or the
+    /// points, of a shape in space, or of one whose dimension is a value's
+    /// points' (ADR 0137).
+    pub(in crate::compile) fn names_live_shape(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.spatial_read(ar, t, p, 0)
+            .is_some_and(|read| !read.always && !read.third)
+    }
+
+    /// Whether reference `p` of template `t` names a point, or the points,
+    /// of a shape in space, always or as a value's points are.
+    pub(super) fn is_in_space(&self, ar: &mut Arenas, t: TemplateId, p: RefId) -> bool {
+        self.spatial_read(ar, t, p, 0).is_some()
+    }
+
+    /// The points reference `p` of template `t` names, a shape's of a
+    /// value's dimension (`names_live_shape`), as math, each a reference:
+    /// `n` where it names them all.
+    pub(in crate::compile) fn live_shape_points(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        n: usize,
+    ) -> Option<Vec<RefId>> {
+        let read = self.spatial_read(ar, t, p, 0)?;
+        if read.always || read.third {
+            return None;
+        }
+        let paths = if read.is_the_points() {
+            (1..=n)
+                .map(|k| vec![IndexPlan::constant(1), IndexPlan::constant(k as i64)])
+                .collect()
+        } else {
+            vec![read.path.clone()]
+        };
+        let plan = ar.refs[p.index()].clone();
+        Some(
+            paths
+                .into_iter()
+                .map(|path| {
+                    let mut point = plan.clone();
+                    SpatialRead { path, ..read }.point_at(&mut point, false);
+                    ar.push_ref(point)
+                })
+                .collect(),
+        )
+    }
+
     /// The third coordinate and the count of coordinates of the point of a
     /// shape reference `p` of template `t` names whole (`$pg.vertices[2]`),
     /// where the shape has as many dimensions as a value's points
@@ -1468,13 +1561,27 @@ impl<'a> SourceReader<'a> {
         if read.always || read.third || read.is_the_points() {
             return None;
         }
-        let of = read.held.of;
-        let mut z = ar.refs[p.index()].clone();
-        read.point_at(&mut z, true);
-        let mut dims = ar.refs[p.index()].clone();
-        dims.entries.clear();
-        dims.prop = Some(RefProp::of(of, of.resolve_prop("numDimensions")?));
-        Some([ar.push_ref(z), ar.push_ref(dims)])
+        read.third_and_dims(ar, ar.refs[p.index()].clone())
+    }
+
+    /// The same of point `at` of the points `p` names whole, of a shape in
+    /// space or of a value's dimension, read from the body of a repeat
+    /// over them: in the template `at` is of, one below `t`.
+    pub(in crate::compile) fn vertex_in_space(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        at: IndexPlan,
+    ) -> Option<[RefId; 2]> {
+        let mut read = self.spatial_read(ar, t, p, 0)?;
+        if !read.is_the_points() {
+            return None;
+        }
+        read.path.push(at);
+        let mut plan = ar.refs[p.index()].clone();
+        plan.hops += 1;
+        read.third_and_dims(ar, plan)
     }
 
     /// Whether reference `m` is written in the content of an element that
@@ -1526,6 +1633,31 @@ impl<'a> SourceReader<'a> {
     /// has as many coordinates as a value's entry
     /// ([`names_live_entry`](Self::names_live_entry)).
     fn written_spatial(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: u8,
+    ) -> Option<bool> {
+        // One question (`depth` 0) asks of each shape once: shapes that
+        // name points of one another, or of themselves, would be asked of
+        // twice as often at each step, and without end.
+        if depth == 0 {
+            ar.spatial_asked.clear();
+        }
+        if let Some(&known) = ar.spatial_asked.get(&(t, e)) {
+            return known;
+        }
+        // While it is being answered it adds nothing to its own answer.
+        ar.spatial_asked.insert((t, e), None);
+        let answer = self.written_spatial_of(ar, t, e, depth);
+        ar.spatial_asked.insert((t, e), answer);
+        answer
+    }
+
+    /// [`written_spatial`](Self::written_spatial), asked of a shape for the
+    /// first time.
+    fn written_spatial_of(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -1599,11 +1731,9 @@ impl<'a> SourceReader<'a> {
             return Some(true);
         }
         let mut live = None;
-        let nodes = written.iter().flat_map(|&a| d.attr_children(a));
-        for &n in nodes.chain(midpoint) {
-            if d.kind(n) == NodeKind::Macro
-                && let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n)
-            {
+        let of_each = written.iter().map(|&a| d.attr_children(a));
+        for n in of_each.chain([midpoint]).flat_map(|c| self.lone_macros(c)) {
+            if let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n) {
                 if self.names_three(ar, t, q, 0) {
                     return Some(true);
                 }
@@ -1613,6 +1743,50 @@ impl<'a> SourceReader<'a> {
             }
         }
         live
+    }
+
+    /// The references among `nodes`, a list of points as written, each of
+    /// which is a piece of its own: outside brackets, and beside nothing
+    /// but space, a comma, a bracketed piece or another reference (the
+    /// space between two of which is no text): `$n (1,2)`, not `($n,2)` or
+    /// `$n+(1,2)`.
+    pub(super) fn lone_macros(&self, nodes: &[NodeId]) -> Vec<NodeId> {
+        let d = self.dast;
+        let text = |k: Option<usize>| {
+            k.and_then(|k| nodes.get(k))
+                .map(|&n| (d.kind(n) == NodeKind::Text).then(|| d.str(n)))
+        };
+        let mut depth = 0i32;
+        let mut lone = Vec::new();
+        for (k, &n) in nodes.iter().enumerate() {
+            match d.kind(n) {
+                NodeKind::Text => {
+                    for c in d.str(n).chars() {
+                        depth += match c {
+                            '(' | '[' | '{' => 1,
+                            ')' | ']' | '}' => -1,
+                            _ => 0,
+                        };
+                    }
+                }
+                NodeKind::Macro if depth == 0 => {
+                    let apart = |c: char| c.is_whitespace() || c == ',';
+                    let before = match text(k.checked_sub(1)) {
+                        None | Some(None) => true,
+                        Some(Some(s)) => s.ends_with(|c: char| apart(c) || c == ')'),
+                    };
+                    let after = match text(Some(k + 1)) {
+                        None | Some(None) => true,
+                        Some(Some(s)) => s.starts_with(|c: char| apart(c) || c == '('),
+                    };
+                    if before && after {
+                        lone.push(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        lone
     }
 
     /// What a name after a point (`$l.points[1].x`, `$c.nextControls[2].xs`)

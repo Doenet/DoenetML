@@ -3149,7 +3149,7 @@ mod tests {
         // (ADR 0141).
         // `names_booleans` and `ref_written`, for a math input bound to a
         // boolean, which it doesn't edit (#4317).
-        const PLAN_CTX_METHODS: usize = 234;
+        const PLAN_CTX_METHODS: usize = 236;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
