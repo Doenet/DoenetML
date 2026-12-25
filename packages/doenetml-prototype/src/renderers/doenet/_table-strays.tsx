@@ -47,7 +47,9 @@ export function InTable({
     // anonymous table of its own); only the markup is a table's.
     const row = needs === "tr" ? <tr style={BOXLESS}>{part}</tr> : part;
     return (
-        <table style={BOXLESS}>
+        // A tabular's table, so tabular.css's rules for an author's own
+        // HTML table (its cells top-aligned) leave it alone.
+        <table data-tabular="" style={BOXLESS}>
             <tbody style={BOXLESS}>{row}</tbody>
         </table>
     );
