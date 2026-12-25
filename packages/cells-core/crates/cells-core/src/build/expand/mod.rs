@@ -2783,6 +2783,7 @@ impl<'c> Builder<'c> {
         let mut kids = Vec::new();
         match (plan.from, plan.extend) {
             (Some(from), _) => {
+                let of = self.compiled.plans.refs[from.index()].prop.map(|rp| rp.of);
                 let items = self.resolve_items(from, inst.scope)?;
                 for [x, y] in items {
                     let n = Role::ListPoint.ty().prop_defs().len();
@@ -2795,8 +2796,9 @@ impl<'c> Builder<'c> {
                         n,
                     );
                     self.made_point(pt, &[x, y]);
-                    let of = self.components.component_type[comp.index()];
-                    self.count_coords(pt, [x, y], of, inst.scope);
+                    if let Some(of) = of {
+                        self.count_coords(pt, [x, y], of, inst.scope);
+                    }
                     kids.push(ChildEntry::comp(pt));
                 }
             }

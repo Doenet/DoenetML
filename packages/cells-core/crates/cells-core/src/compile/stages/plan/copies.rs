@@ -572,7 +572,7 @@ impl<'a> Planning<'a> {
                 }
                 let mut props = wire(Source::coord(p, 0), Source::coord(p, 1));
                 // None while what it names has none.
-                if self.rd.may_have_no_coords(&self.ar, t, p)
+                if self.rd.may_have_no_coords(&mut self.ar, t, p)
                     && let Some(n) = component_type.prop_index("numDimensions")
                     && let (Some(x), Some(y)) = (
                         component_type.prop_index("x"),

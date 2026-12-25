@@ -1210,7 +1210,9 @@ impl<'c> Stamp<'c> {
                     let ty = Role::ListPoint.ty();
                     let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
                     self.made_point(pt, &[x, y], &label);
-                    self.count_coords(pt, self.component_type(Comp::Elem(t, e)), t);
+                    if let Some(rp) = self.c.plans.refs[from.index()].prop {
+                        self.count_coords(pt, rp.of, t);
+                    }
                     kids.push(Comp::Made(pt));
                 }
             }

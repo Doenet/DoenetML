@@ -5904,8 +5904,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// As the reader's: whether what `p` gives coordinates of may have none.
-    pub(crate) fn may_have_no_coords(&self, p: RefId) -> bool {
-        self.p.rd.may_have_no_coords(&self.p.ar, self.t, p)
+    pub(crate) fn may_have_no_coords(&mut self, p: RefId) -> bool {
+        self.p.rd.may_have_no_coords(&mut self.p.ar, self.t, p)
     }
 
     /// The element, a point or a vector, reads coordinates from what
