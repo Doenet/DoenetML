@@ -209,12 +209,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Named::Attr("displacement"),
         )
     } else if has_xs {
-        let n = attrs.xs.len();
+        let xs = ctx.coords_of_items(attrs.xs)?;
+        let n = xs.len();
         if n > MAX_POINT_DIMS {
             return Err(Error::Unsupported(format!("a vector with {n} coordinates")));
         }
         (
-            Some(super::point::given_coords(attrs.xs, |j| {
+            Some(super::point::given_coords(xs, |j| {
                 GivenId::Attr(attr::xs, j as u32)
             })),
             Named::Attr("xs"),
@@ -591,16 +592,15 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(live) => {
             let num_dims = num_dimensions(&mut wiring, MAX_POINT_DIMS, Some(live.blank));
             let [tail_z, head_z] = axis_pair(&mut wiring, Wire::constant(0.0), at.z);
-            // The length of a vector of other than two coordinates is not
-            // computed yet.
-            let [none, two] = [
-                Source::constant(crate::program::MISSING),
+            let [one, two, three] = [
+                length(&mut wiring, &[at.x]),
                 Source::own(circle[2]),
+                length(&mut wiring, &[at.x, at.y, at.z]),
             ]
             .map(|source| wiring.hidden(source));
             let magnitude = Source::computed(
                 OpSpec::Vec(VecOp::Choose { n: 3 }),
-                vec![at.numDimensions, none, two, none],
+                vec![at.numDimensions, one, two, three],
             );
             (
                 num_dims,
@@ -634,6 +634,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numDimensions: num_dims,
     });
     Ok(wiring)
+}
+
+/// The length of the displacement `coords`, of one coordinate or three; a
+/// request on it changes nothing.
+fn length(wiring: &mut ElemWiring, coords: &[Port]) -> Source {
+    let mut squares = coords
+        .iter()
+        .map(|&c| Source::computed(OpSpec::Mul, vec![c, c]));
+    let mut sum = squares.next().expect("a coordinate");
+    for square in squares {
+        let args = [sum, square].map(|s| wiring.hidden(s));
+        sum = Source::computed(OpSpec::Add, args.to_vec());
+    }
+    let sum = wiring.hidden(sum);
+    Source::computed(OpSpec::Sqrt, vec![sum])
 }
 
 /// One coordinate of a vector's tail and head: the tail as `start` gives
@@ -887,6 +902,7 @@ fn plan_dims(
     let [x, y, z] = coords(&offset);
     let (draggable, head_draggable, tail_draggable) = draggable_flags(&mut wiring);
     let num_dims = num_dimensions(&mut wiring, n, blank);
+    let magnitude = length(&mut wiring, &offset_ports[..n]);
     let angle_brackets = angle_brackets(ctx);
     wiring.set_planned(Planned {
         displayWithAngleBrackets: angle_brackets,
@@ -896,9 +912,7 @@ fn plan_dims(
         headY: hy,
         x,
         y,
-        // The length of a vector of other than two coordinates is not
-        // computed yet.
-        magnitude: Wire::missing(),
+        magnitude: magnitude.into(),
         draggable,
         headDraggable: head_draggable,
         tailDraggable: tail_draggable,

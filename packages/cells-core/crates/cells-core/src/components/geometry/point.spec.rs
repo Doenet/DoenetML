@@ -625,4 +625,25 @@ spec! {
                   <text name="t">$P</text>"#;
         expect { "P.x" = 1, "Q.x" = 4, "Q.y" = 2.5, "t.value" = "(1, x)" }
     }
+
+    // point.coordinates: coordinates are one value, a tuple, so a list is a
+    // blank, whatever its count; its items in brackets or in `xs`.
+    case "a list in place of coordinates is a blank, with a warning; in xs, its items" {
+        doenet r#"<list name="l">4 5</list><list name="m" type="math">a b 3</list><sequence name="s" to="4"/>
+                  <mathInput name="n" prefill="4"><label>n</label></mathInput><sequence name="sn" to="$n"/><polygon name="pg" vertices="(1,1) (2,3) (4,5)"/>
+                  <point name="A">$l</point><point name="B" coords="$s"/><point name="C">$sn</point><point name="D">$pg.vertices</point>
+                  <vector name="v">$m</vector>
+                  <point name="E" xs="$l"/><point name="F" xs="$l 7"/><point name="G" xs="$m"/><vector name="H" xs="$l"/><point name="I" xs="$F.xs"/>
+                  <math name="t">($A, $B, $C, $D, $v)</math>"#;
+        diagnostics["doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203", "doenet-w0203"]
+        expect { "t.expr" = "(＿, ＿, ＿, ＿, ＿)", "A.numDimensions" = 1, "B.numDimensions" = 1, "v.numDimensions" = 1,
+                 "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
+        request { "E.x" = 9 }
+        expect { "E.coords" = (9, 5), "F.coords" = (9, 5, 7) }
+    }
+
+    case "refused: a list in xs whose count follows a value" {
+        doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" to="$n"/><point name="P" xs="$s"/>"#;
+        diagnostics["cells-unsupported"]
+    }
 }

@@ -419,7 +419,7 @@ pub(crate) fn row_props(
 fn row_header(r: &mut super::read::Reader<'_>, row: CompIdx) -> bool {
     match r.doc.attr_through(row, "header") {
         Some(h) => !h.trim().eq_ignore_ascii_case("false"),
-        None => r.prop_cell(row, "headerFlag").is_some() && r.bool(row, "headerFlag"),
+        None => r.kept_prop(row, "headerFlag") == Some(1.0),
     }
 }
 
@@ -855,8 +855,8 @@ pub(crate) fn spreadsheet_props(
             .into();
         fixed[row][col] = (held_in_sheet(doc, cell, s)
             || all_fixed
-            || r.bool(cell, "fixed")
-            || r.bool(cell, "disabled"))
+            || r.kept_prop(cell, "fixed") == Some(1.0)
+            || r.kept_prop(cell, "disabled") == Some(1.0))
         .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole

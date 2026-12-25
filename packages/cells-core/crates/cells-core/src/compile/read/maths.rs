@@ -2220,7 +2220,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
 
 /// A reference's display as written: `$display`, or an element in a value
 /// position (`<boolean>`, ADR 0113) as it is.
-fn written(display: &str) -> String {
+pub(super) fn written(display: &str) -> String {
     if display.starts_with('<') {
         display.to_string()
     } else {
