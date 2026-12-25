@@ -1978,7 +1978,7 @@ SAVING-2.1.
 
 **Status.** Known violations: #4120 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
 error: the JavaScript core's only when clicked; the cells core's at load for a sort or a sequence,
-and for a shuffle or a fixed list only when clicked, #4108), #4112 (on both cores, a count or a
+and for a shuffle or a fixed list only when clicked, #4108), #4112 (the JavaScript core: a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
 collection in a target is a warning, `w0200`, with no error box).
 

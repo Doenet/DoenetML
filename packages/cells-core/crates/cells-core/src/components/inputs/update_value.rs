@@ -159,6 +159,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                     .map(|takes| {
                         let mut why =
                             format!("`{list}` takes {takes}, one for each it reads from elsewhere");
+                        let refs = ctx.ref_written_refs(*p);
+                        if !refs.is_empty() {
+                            let refs: Vec<String> = refs.iter().map(|r| format!("`{r}`")).collect();
+                            why.push_str(&format!(" ({})", refs.join(", ")));
+                        }
                         if given > takes {
                             why.push_str(". To add entries, write a list of its own in it, `<list name=\"more\"/>`, and set that one");
                         }
@@ -167,7 +172,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             };
             if let Some(why) = why {
                 return Err(crate::error::Error::ActionCannotAct(format!(
-                    "this <updateValue> can never act: its newValue has {given} entries, and {why}."
+                    "this <updateValue> can never act: its newValue has {given} {}, and {why}.",
+                    if given == 1 { "entry" } else { "entries" }
                 )));
             }
         }

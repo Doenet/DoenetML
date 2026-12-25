@@ -3579,6 +3579,38 @@ impl<'a> PlanCtx<'_, 'a> {
         (elsewhere > 0).then_some(elsewhere + own)
     }
 
+    /// The references written among the content of the element reference `p`
+    /// names, as [`Self::ref_written_pieces`] counts them, or of the one it
+    /// extends, for a message: `$a`, `$P.x`.
+    pub(crate) fn ref_written_refs(&self, p: RefId) -> Vec<String> {
+        let d = self.p.rd.dast;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(last)) = r.steps.last() else {
+            return Vec::new();
+        };
+        let mut t = self.p.rd.template_up(self.t, r.hops);
+        let mut row = self.p.rd.referent_row(t, last);
+        // An extend's content is its source's, its own where it has some.
+        for _ in 0..64 {
+            let Some(x) = row.extend.filter(|_| d.children(row.node).is_empty()) else {
+                break;
+            };
+            let of = &self.p.ar.refs[x.index()];
+            let Some(&Step::Elem(last)) = of.steps.last() else {
+                break;
+            };
+            t = self.p.rd.template_up(t, of.hops);
+            row = self.p.rd.referent_row(t, last);
+        }
+        if row.node == NodeId::NONE {
+            return Vec::new();
+        }
+        (d.children(row.node).iter())
+            .filter(|&&k| d.kind(k) == NodeKind::Macro)
+            .map(|&k| format!("${}", d.macro_written(k)))
+            .collect()
+    }
+
     fn ref_written_row(&self, p: RefId) -> Option<&Elem> {
         let r = &self.p.ar.refs[p.index()];
         if r.prop.is_some()
