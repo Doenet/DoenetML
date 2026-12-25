@@ -3,6 +3,7 @@
 //! (`contracts.ts`), ported type by type (ADR 0120, step 5); a type with
 //! no contract here is sent by its tag with no props.
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -576,11 +577,18 @@ fn contracts() -> &'static [(&'static str, Contract)] {
     })
 }
 
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
+/// Props from name and value pairs.
+pub(crate) fn props<const N: usize>(mut entries: [(&str, Value); N]) -> Props {
+    props_from(&mut entries)
+}
+
+/// [`props`] of a slice, so compiled once and not for each count.
+fn props_from(entries: &mut [(&str, Value)]) -> Props {
+    let mut out = Props::new();
+    for (k, v) in entries {
+        out.insert(k.to_string(), std::mem::take(v));
+    }
+    out
 }
 
 /// A section's tag and the word its title shows, by its `label` cell: the
@@ -1016,11 +1024,8 @@ fn table_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
 }
 
 /// Props from name and value pairs.
-fn props_of(entries: Vec<(&'static str, Value)>) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
+fn props_of(mut entries: Vec<(&'static str, Value)>) -> Props {
+    props_from(&mut entries)
 }
 
 fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
@@ -1054,7 +1059,7 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     ])
     .into_iter()
     .chain(props_of(layout::list_item_lead(r.doc, c).into()))
-    .collect()
+    .gathered()
 }
 
 /// A list's props (#3350): its depth among the lists around it, its

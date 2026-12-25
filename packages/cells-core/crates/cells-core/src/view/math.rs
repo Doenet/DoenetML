@@ -8,17 +8,10 @@ use serde_json::Value;
 use crate::document::{CellIdx, Child, CompIdx, Document};
 use crate::program::ValueType;
 
-use super::elements::{Contract, Props, atom_prop_name};
+use super::elements::{Contract, Props, atom_prop_name, props};
 use super::graph::insert_text_style;
 use super::read::{BLANK, Reader, prop_cell};
 use super::values::{embedded_input, format_number_decimals, md_rows, number_latex};
-
-fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
-    entries
-        .into_iter()
-        .map(|(k, v)| (k.to_string(), v))
-        .collect()
-}
 
 /// Whether the cell of `c`'s prop `name` holds text (the bridge's
 /// `cell_holds(cell) === "text"`).

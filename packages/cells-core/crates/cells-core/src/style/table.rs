@@ -4,6 +4,7 @@
 //! from a value) and the contrast checks over the result
 //! (`styleContrastAccessibility.ts`).
 
+use crate::order::Gather;
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value as Json};
@@ -269,7 +270,7 @@ impl Style {
                         },
                     )
                 })
-                .collect(),
+                .gathered(),
         )
     }
 
