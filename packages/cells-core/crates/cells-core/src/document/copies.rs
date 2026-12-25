@@ -13,8 +13,8 @@ use crate::build::ScopeId;
 use crate::compile::ir::ElemKey;
 use crate::tick::TickOutcome;
 
-/// How many times one make may rebuild the document and make the copies
-/// the rebuild shows: a bound, not a count any document reaches.
+/// How many times one make may go on to the copies the last ones show, or
+/// that copy them: a bound, not a count any document reaches.
 const MAX_MAKES: u32 = 8;
 
 /// A copy with state as one build made it.
@@ -70,43 +70,52 @@ impl Document {
     /// cell takes its source's value as it is now, written directly as a
     /// restore writes, and the copy is made (ADR 0056, decision 5). One
     /// follow-up, whatever it makes, folded into `out`; nothing when no
-    /// copy is to be made. A rebuild it causes makes the copies that
-    /// rebuild shows.
+    /// copy is to be made. It goes on with the copies those show, and with
+    /// those that copy them.
     pub(super) fn make_shown_copies(&mut self, out: &mut TickOutcome) {
         if self.structure.copy_seeds.is_empty() {
             return;
         }
         let mut followed = false;
         for _ in 0..MAX_MAKES {
-            let writes = self.copy_writes(|_, _| false);
-            if writes.is_none() {
+            let Some((writes, _)) = self.copy_writes(|_, _| false) else {
                 return;
-            }
+            };
             if !followed {
                 out.follow_ups += 1;
                 followed = true;
             }
-            let rebuilt = self.write_seeds(writes.unwrap_or_default(), out);
-            if !rebuilt {
-                return;
-            }
+            self.write_seeds(writes, out);
         }
     }
 
     /// The writes that make every shown copy not yet made, which are now
-    /// made, and of a made copy those `reseed` allows; `None` when no copy
-    /// is to be made.
+    /// made, and of a made copy those `reseed` allows, and whether any was
+    /// not yet made; `None` when no copy is to be made. A copy of one that
+    /// is itself to be made waits for it.
     fn copy_writes(
         &mut self,
         mut reseed: impl FnMut(&Self, CellIdx) -> bool,
-    ) -> Option<Vec<(CellIdx, f64)>> {
+    ) -> Option<(Vec<(CellIdx, f64)>, bool)> {
         let mut writes = Vec::new();
-        let mut any = false;
         let made = self.session.made.clone();
         let mut newly = Vec::new();
-        for copy in self.copies_made() {
-            let is_made = made.contains(&copy.key);
-            if !is_made && !self.shown(copy.comp) {
+        let copies = self.copies_made();
+        let unmade: Vec<bool> = copies
+            .iter()
+            .map(|c| !made.contains(&c.key) && self.shown(c.comp))
+            .collect();
+        let pending: HashSet<CellIdx> = copies
+            .iter()
+            .zip(&unmade)
+            .filter(|(_, unmade)| **unmade)
+            .flat_map(|(c, _)| c.seeds.iter().map(|&(cell, _)| cell))
+            .collect();
+        for (copy, unmade) in copies.into_iter().zip(unmade) {
+            let is_made = !unmade;
+            if is_made && !made.contains(&copy.key)
+                || unmade && copy.seeds.iter().any(|(_, from)| pending.contains(from))
+            {
                 continue;
             }
             for &(cell, source) in &copy.seeds {
@@ -116,19 +125,20 @@ impl Document {
             }
             if !is_made {
                 newly.push(copy.key);
-                any = true;
             }
         }
         if newly.is_empty() && writes.is_empty() {
             return None;
         }
-        let made = Arc::make_mut(&mut self.session.made);
-        made.extend(newly);
-        (any || !writes.is_empty()).then_some(writes)
+        let any = !newly.is_empty();
+        if any {
+            Arc::make_mut(&mut self.session.made).extend(newly);
+        }
+        Some((writes, any))
     }
 
     /// Write `writes` to their essential cells, recompute, and rebuild if
-    /// the structure moved: whether it rebuilt.
+    /// the structure moved: whether any value changed.
     fn write_seeds(&mut self, mut writes: Vec<(CellIdx, f64)>, out: &mut TickOutcome) -> bool {
         // A copy of typed text holds it interned (`program::Typed`).
         let essentials = self.essentials();
@@ -149,7 +159,7 @@ impl Document {
             .extend(changed.iter().copied().filter(|c| !seen.contains(c)));
         self.recompute();
         if self.structure_settled() {
-            return false;
+            return true;
         }
         match self.rebuild() {
             Ok(passes) => {
@@ -179,9 +189,9 @@ impl Document {
                 let at = doc.structure.essential_slots[cell.index() - doc.n_const];
                 !touched.contains(&at)
             });
-            let Some(writes) = writes else { return };
+            let Some((writes, any)) = writes else { return };
             let mut out = TickOutcome::default();
-            if !self.write_seeds(writes, &mut out) {
+            if !self.write_seeds(writes, &mut out) && !any {
                 return;
             }
         }

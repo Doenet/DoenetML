@@ -2181,3 +2181,31 @@ fn a_boolean_response_is_recorded_once_and_written_as_one() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "false, false");
 }
+
+/// An answer that extends or copies a component of another type is an error
+/// at it, whatever is written in it: the input outlining made for it was
+/// planned by no one, and the load panicked.
+#[test]
+fn an_answer_made_from_another_type_is_an_error() {
+    for from in [
+        "<text name=\"t\">7</text>",
+        "<number name=\"t\">7</number>",
+        "<p name=\"t\">7</p>",
+    ] {
+        for how in ["extend", "copyWithState"] {
+            for inside in ["", "x", "<award>x</award>", "<math>x</math>"] {
+                let src = format!(r#"{from}<answer name="b" {how}="$t">{inside}</answer>"#);
+                let doc = cells_core::testing::test_utils::load(&src).unwrap();
+                let codes: Vec<&str> = (doc.diagnostics().iter())
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes.len(), 1, "{src}: {codes:?}");
+                assert!(
+                    ["doenet-e0063", "doenet-e0065"].contains(&codes[0]),
+                    "{src}: {codes:?}"
+                );
+            }
+        }
+    }
+}

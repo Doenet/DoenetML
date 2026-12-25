@@ -617,70 +617,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         // input's, an entry of a math list's; ADR 0041): one math leaf,
         // the referent's math cell itself, so typing writes an expression
         // there. Bound to a number, it has none and stays numeric.
-        let expr = match &value {
-            // A point's coordinate is a math, so it takes an entry that
-            // is no number as that math, a symbolic number (ADR 0139,
-            // INTERACTION-1.1, #3441): the coordinate as math.
-            Source::Flow(Flow::Alias(arg)) if point_coordinate(ctx, arg) => Source::op(
-                OpSpec::Sym(SymKind::NumberAsMath {
-                    writes: true,
-                    symbolic: true,
-                }),
-                vec![*arg],
-            )
-            .into(),
-            Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(&value) {
-                // A `<math simplify>` lowered to numbers (ADR 0005), whose
-                // expression is its number: that number as math, which an
-                // entry writes as its number, an exact one kept beside it
-                // (ADR 0141, INTERACTION-1.3). One not simplified shows its
-                // formula and writes through its leaves (row 77).
-                Some(id)
-                    if ctx.expr_is_numeric(id)
-                        && matches!(*arg, Arg::Ref(p, _)
-                            // Read off what is written: a type read is recorded, and
-                            // would make the input an error where the math is one.
-                            if ctx.ref_written_tag(p) == Some("math")
-                                && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
-                                // One number, not a tuple of them or a math of
-                                // symbols.
-                                && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Exact)) =>
-                {
-                    // What a reference in it names may be symbolic
-                    // (`<math simplify>$k+1</math>`, `$k` being `3x`), which
-                    // the type pass tells: its expression then.
-                    // Shown as the math is, simplified (`5/2`).
-                    let shown = match arg {
-                        Arg::Ref(p, _) => ctx.lowered_math(*p),
-                        _ => None,
-                    };
-                    let number = wiring.hidden(shown.unwrap_or_else(|| {
-                        Source::op(
-                            OpSpec::Sym(SymKind::NumberAsMath {
-                                writes: true,
-                                symbolic: false,
-                            }),
-                            vec![*arg],
-                        )
-                    }));
-                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-                    Source::held_of(expr, number).into()
-                }
-                // A math the build lowers, a number written or a chain of
-                // them (`2$n`, `$n/2`): as written, taking an entry that
-                // runs back through the chain's scalar inverses to its one
-                // changeable number (`2$n` set to 50 gives `n` 25), as the
-                // current core does.
-                Some(id) => match arg {
-                    Arg::Ref(p, _) => ctx.lowered_math(*p),
-                    _ => None,
-                }
-                .unwrap_or(Source::Flow(Flow::MathHandle(id, Post::None)))
-                .into(),
-                None => Wire::absent(),
-            },
-            _ => Wire::absent(),
-        };
+        let expr = bound_expr(ctx, &mut wiring, &value);
         planned(&mut wiring, min_width, value.into(), expr, defaults);
         return Ok(wiring);
     }
@@ -757,6 +694,80 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         defaults,
     );
     Ok(wiring)
+}
+
+/// The expression of what `value`, one reference, names, which a request
+/// writes: what an entry in an input bound to it sets, and an
+/// `<updateValue>` of it (ACTIONS-1.3, #4147). Absent where it has none.
+pub(super) fn bound_expr(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    value: &Source,
+) -> Wire {
+    match value {
+        // A point's coordinate is a math, so it takes an entry that
+        // is no number as that math, a symbolic number (ADR 0139,
+        // INTERACTION-1.1, #3441): the coordinate as math.
+        Source::Flow(Flow::Alias(arg)) if point_coordinate(ctx, arg) => Source::op(
+            OpSpec::Sym(SymKind::NumberAsMath {
+                writes: true,
+                symbolic: true,
+            }),
+            vec![*arg],
+        )
+        .into(),
+        Source::Flow(Flow::Alias(arg)) => match ctx.operand_expr(value) {
+            // A `<math simplify>` lowered to numbers (ADR 0005), whose
+            // expression is its number: that number as math, which an
+            // entry writes as its number, an exact one kept beside it
+            // (ADR 0141, INTERACTION-1.3). One not simplified shows its
+            // formula and writes through its leaves (row 77).
+            Some(id)
+                if ctx.expr_is_numeric(id)
+                    && matches!(*arg, Arg::Ref(p, _)
+                        // Read off what is written: a type read is recorded, and
+                        // would make the input an error where the math is one.
+                        if ctx.ref_written_tag(p) == Some("math")
+                            && ctx.ref_written_text(p, "simplify").is_some_and(|t| !t.eq_ignore_ascii_case("false") && !t.eq_ignore_ascii_case("none"))
+                            // One number, not a tuple of them or a math of
+                            // symbols.
+                            && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Exact)) =>
+            {
+                // What a reference in it names may be symbolic
+                // (`<math simplify>$k+1</math>`, `$k` being `3x`), which
+                // the type pass tells: its expression then.
+                // Shown as the math is, simplified (`5/2`).
+                let shown = match arg {
+                    Arg::Ref(p, _) => ctx.lowered_math(*p),
+                    _ => None,
+                };
+                let number = wiring.hidden(shown.unwrap_or_else(|| {
+                    Source::op(
+                        OpSpec::Sym(SymKind::NumberAsMath {
+                            writes: true,
+                            symbolic: false,
+                        }),
+                        vec![*arg],
+                    )
+                }));
+                let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                Source::held_of(expr, number).into()
+            }
+            // A math the build lowers, a number written or a chain of
+            // them (`2$n`, `$n/2`): as written, taking an entry that
+            // runs back through the chain's scalar inverses to its one
+            // changeable number (`2$n` set to 50 gives `n` 25), as the
+            // current core does.
+            Some(id) => match arg {
+                Arg::Ref(p, _) => ctx.lowered_math(*p),
+                _ => None,
+            }
+            .unwrap_or(Source::Flow(Flow::MathHandle(id, Post::None)))
+            .into(),
+            None => Wire::absent(),
+        },
+        _ => Wire::absent(),
+    }
 }
 
 /// The `value` and `expr` of an input whose value is the formula `id`,

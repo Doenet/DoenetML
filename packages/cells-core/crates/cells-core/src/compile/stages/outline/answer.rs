@@ -20,6 +20,9 @@ impl Outlining<'_> {
                 el.component_type.def().machinery == Some(Machinery::Answer)
                     && !el.cloned
                     && el.written() != NodeId::NONE
+                    // One boxed already (an extend of a `<text>`) is planned
+                    // as nothing, as is what would be made under it.
+                    && !self.tables[t.index()].is_box(e)
             })
             .collect();
         self.collect_for_answer();
