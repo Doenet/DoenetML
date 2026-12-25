@@ -1147,6 +1147,7 @@ impl<'a> Planning<'a> {
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
+        self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
