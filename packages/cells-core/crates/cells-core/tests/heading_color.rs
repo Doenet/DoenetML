@@ -22,7 +22,7 @@ fn color(source: &str) -> String {
             .unwrap()
             .values()
             .map(|e| &e["data"])
-            .find(|data| data["id"] == Value::from(id))
+            .find(|data| data["id"] == id)
             .unwrap();
         props["props"]["titleColor"].as_str().unwrap().to_string()
     });
