@@ -2558,6 +2558,51 @@ impl<'a> PlanCtx<'_, 'a> {
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
     }
 
+    /// The function reference `p`, an evaluation's, reads by its props
+    /// alone, and its type: where `p` names a group of one or a conditional
+    /// whose cases each hold one, that one; of any choice (`$s`, `$s.f`), the
+    /// type its options or cases share. None for the type of anything that is
+    /// no function named through a choice.
+    pub(crate) fn function_chosen(&mut self, p: RefId) -> Result<(RefId, Option<ComponentType>)> {
+        let rd = self.p.rd;
+        let p = rd
+            .stand_in_plan_each_case(&mut self.p.ar, self.t, p)
+            .unwrap_or(p);
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok((p, None));
+        }
+        let types = rd.chosen_types(&self.p.ar, self.t, p);
+        let function = |ty: &ComponentType| ty.prop_index("evalExpr").is_some();
+        let Some(&first) = types.first().filter(|_| types.iter().any(function)) else {
+            return Ok((p, None));
+        };
+        if types.iter().any(|&ty| ty != first) {
+            // Each is evaluated by props of its own type.
+            let tags: std::collections::BTreeSet<_> = types.iter().map(|ty| ty.tag()).collect();
+            let tags: Vec<String> = tags.into_iter().map(|t| format!("<{t}>")).collect();
+            return Err(Error::Unsupported(format!(
+                "an evaluation of a function that is {} by the choice made",
+                tags.join(" or ")
+            )));
+        }
+        self.p.ar.evaluated_refs.insert(p);
+        Ok((p, Some(first)))
+    }
+
+    /// The conditional with no else whose shown case reference `p`'s path
+    /// ends in: while it shows none, `p` names nothing. None for any other.
+    pub(crate) fn may_show_none(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let Some(Step::Iface(cid, _)) = plan.steps.pop() else {
+            return None;
+        };
+        let def = self.p.rd.choice(cid);
+        let no_else = def.reactive && def.conditions.iter().all(Option::is_some);
+        (no_else && matches!(plan.steps.last(), Some(Step::Elem(_))))
+            .then(|| self.p.ar.push_ref(plan))
+    }
+
     /// How many inputs the function reference `p` names takes, where its
     /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
     /// `<derivative>` written with no extend, copy or `derivVariables` and

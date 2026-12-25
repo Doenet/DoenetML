@@ -388,12 +388,6 @@ expect:
         m: { shortDescription: A }
         c: { shortDescription: C }
         n: { shortDescription: A }
-expectedFailures:
-    cells:
-        ref: "#2927"
-        reason: "an input's own short description is sent empty"
-        fails:
-            - "after the load: renders n: shortDescription"
 ```
 
 ```yaml case

@@ -469,7 +469,8 @@ impl ElemWiring {
     /// `fixed` written takes, which its hold decides (#3892). Three given
     /// leaves per entry hold the value written, missing while none is,
     /// and the planned value it was written over; a reload keeps them.
-    pub(crate) fn written_over_entries(&mut self) {
+    /// `none` is the leaf of the entries' type that holds nothing.
+    pub(crate) fn written_over_entries(&mut self, none: Leaf) {
         for k in 0..self.n_points {
             let port = self.entry(k);
             let planned = self.props[port.index()]
@@ -494,9 +495,12 @@ impl ElemWiring {
                 }
             }
             let k = k as u32;
-            let mut given =
-                |j: u32| self.hidden_wire(Wire::given(GivenId::Children(3 * k + j), NO_VALUE));
-            let (written, at, none) = (given(0), given(1), given(2));
+            let mut given = |j: u32, leaf: &Leaf| {
+                let id = GivenId::Children(3 * k + j);
+                self.hidden_wire(Wire::given_as(id, Source::Leaf(leaf.clone())))
+            };
+            let number = Leaf::Given(NO_VALUE, StrId::NONE);
+            let (written, at, none) = (given(0, &none), given(1, &none), given(2, &number));
             let zero = self.hidden(Source::constant(0.0));
             self.props[port.index()] = Some(Source::computed(
                 OpSpec::Vec(VecOp::SequenceWritten),

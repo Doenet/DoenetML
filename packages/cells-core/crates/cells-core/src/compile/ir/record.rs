@@ -2243,7 +2243,10 @@ impl Reader<'_> {
                     attr: decl.name.into(),
                     text: self.attr_text(a).unwrap_or_default(),
                 })?;
-                let p = self.plan_ref(ar, t, scope, m)?;
+                ar.evaluated = decl.name == "function" && d.str(node) == "evaluate";
+                let p = self.plan_ref(ar, t, scope, m);
+                ar.evaluated = false;
+                let p = p?;
                 if decl.name == "bindValueTo" {
                     self.name_chosen(ar, t, p);
                 }
