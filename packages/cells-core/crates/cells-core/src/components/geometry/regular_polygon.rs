@@ -60,7 +60,7 @@ component! {
         // A drag keeps its shape, scaled: always (the current core's).
         preserveSimilarity: computed(OpSpec::Copy, [(1.0)]) { boolean },
         allowDilation: echo("true"),
-        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true", "false"]),
+        addControls: echo_choice(&["centerandradius=centerAndRadius", "center", "radius", "none", "true=centerAndRadius", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, as its points' are here (#2989).
@@ -79,7 +79,7 @@ component! {
         inRadius: inradius,
     }
     // Its style overrides (ADR 0084), over its style's.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     attributes {
         vertices: Points,
         center: Point,

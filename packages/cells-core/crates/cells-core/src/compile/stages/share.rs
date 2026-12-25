@@ -112,9 +112,26 @@ impl Carried {
     }
 }
 
-/// What a reference plan's class is told by: its hops, steps, port and
-/// entries.
-type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex]);
+/// What a reference plan's class is told by: its hops, steps, port,
+/// entries, and what it reads after them (a text, an entry's hide or
+/// hidden: `$s[1].hide` and `$s[1].hidden` name different cells).
+type RefKey<'c> = (u32, &'c [Step], Option<RefProp>, &'c [EntryIndex], u8);
+
+/// What a plan reads after its port, as one byte of its class's key
+/// (a key's bytes are counted at load).
+fn then_code(then: Option<ValueText>) -> u8 {
+    then.map_or(0, |t| {
+        1 | u8::from(t.latex) << 1
+            | u8::from(t.boolean) << 2
+            | u8::from(t.number) << 3
+            | u8::from(t.hide) << 4
+            | match t.entry_hide {
+                None => 0,
+                Some(EntryHide::Own) => 1 << 5,
+                Some(EntryHide::Hidden) => 2 << 5,
+            }
+    })
+}
 
 /// Reference plans by class: two plans are one class when they walk the
 /// same steps to the same port, so from one template they name the same
@@ -134,7 +151,13 @@ impl<'c> RefClasses<'c> {
         let n = self.by_plan.len() as u32;
         let k = *self
             .by_plan
-            .entry((p.hops, &p.steps[..], p.prop, &p.entries[..]))
+            .entry((
+                p.hops,
+                &p.steps[..],
+                p.prop,
+                &p.entries[..],
+                then_code(p.then),
+            ))
             .or_insert(n);
         self.of.insert(r, k);
         k

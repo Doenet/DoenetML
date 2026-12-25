@@ -18,6 +18,7 @@ import "./parsons.css";
 import { useT } from "../../i18n";
 import { useElementId } from "../utils";
 import { useCoreAction } from "./_core-action";
+import { asArray, asText } from "./_view-values";
 
 const INDENT_PX = 32;
 const DRAG_THRESHOLD_PX = 4;
@@ -89,6 +90,8 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     const onServer = useAppSelector(renderingOnServerSelector);
     const send = useCoreAction("parsons", node.data.id);
     const props = node.data.props;
+    const blocks = asArray<number>(props.blocks);
+    const initialOrder = asArray<number>(props.initialOrder);
     const id = useElementId(htmlId);
 
     // The arrangement shown, ahead of the core's (optimistic); replaced
@@ -159,7 +162,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
         }
     });
 
-    const numBlocks = props.blocks.length;
+    const numBlocks = blocks.length;
     const disabled = props.disabled;
     const horizontal = props.layout === "horizontal";
     const { order, indents } = arrangement;
@@ -172,7 +175,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     };
 
     function block(blockIdx: number) {
-        const elementId = props.blocks[blockIdx - 1];
+        const elementId = blocks[blockIdx - 1];
         return elementId === undefined ? null : (
             <Element id={elementId} ancestors={ancestors} />
         );
@@ -183,7 +186,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
         // starts, in a list.
         return (
             <ul className="parsons-column" id={id}>
-                {props.initialOrder.map((blockIdx) => (
+                {initialOrder.map((blockIdx) => (
                     <li key={blockIdx} className="parsons-block">
                         {block(blockIdx)}
                     </li>
@@ -393,7 +396,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
             key: e.key,
             blockIdx,
             arrangement,
-            initialOrder: props.initialOrder,
+            initialOrder,
             options,
         });
         if (!result.handled) {
@@ -429,7 +432,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
     const instructionsId = `${id}-instructions`;
     // Named by its label, if it has one, else by its short description;
     // with both, the short description describes it.
-    const hasLabel = !!props.label?.trim();
+    const hasLabel = !!asText(props.label)?.trim();
     const labelId = `${id}-label`;
     const shortDescription = props.shortDescription || undefined;
 
@@ -553,7 +556,7 @@ export const Parsons: BasicComponent<ParsonsData> = ({
                         className="parsons-column"
                         aria-labelledby={`${id}-source-heading`}
                     >
-                        {props.initialOrder.map((blockIdx) =>
+                        {initialOrder.map((blockIdx) =>
                             order.includes(blockIdx)
                                 ? renderGap(blockIdx)
                                 : renderBlock(blockIdx, 0),

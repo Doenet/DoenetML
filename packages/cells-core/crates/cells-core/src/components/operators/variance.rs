@@ -7,7 +7,7 @@ use super::{MAX_REDUCED, PieceKind, operands_up_to, reduce};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::Reduction;
+use crate::program::{Post, Reduction};
 
 component! {
     /// The variance of its operands, or a measure of it, each tag with its own.
@@ -63,6 +63,10 @@ component! {
         expand: On,
         // What a full simplify of its value assumes (ADR 0102).
         assumptions: Math,
+        // Its value's tuples made vectors, its pairs intervals, after the
+        // operator, as the current core's (#2866).
+        createVectors: On,
+        createIntervals: On,
     }
     children: List,
     planner: Plan(plan),
@@ -137,7 +141,26 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &reduction: &Reduction) -> Result<ElemWiring>
         _ => None,
     };
     let expr = match symbolic {
-        Some((id, post)) => kind.expr(Some(id), post),
+        // Its shapes after, where its value may hold a tuple: not a
+        // number over numbers, nor a reduction of one value's entries,
+        // where they are refused over a reference that may hold one.
+        Some((id, post @ (Post::NumberOverNumbers { .. } | Post::Reduce { .. }))) => {
+            if !pieces.iter().all(|p| matches!(p, ListEntry::Text(..))) {
+                over_math::refuse_shapes(ctx);
+            }
+            kind.expr(Some(id), post)
+        }
+        Some((id, post)) => {
+            let expr = kind.expr(Some(id), post);
+            over_math::done_after(
+                ctx,
+                &mut wiring,
+                expr,
+                None,
+                false,
+                (attrs.createVectors, attrs.createIntervals),
+            )
+        }
         None => Wire::absent(),
     };
     let (expr, assumptions) = over_math::assuming(

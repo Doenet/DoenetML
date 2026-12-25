@@ -17,6 +17,9 @@ import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 it("keeps the label of an input in an m's slot for a screen reader only", async () => {
     (process.env as any).browser = "1";
     await import("../src/index");
+    // The input renderers load when first drawn (`lazy-renderers.ts`);
+    // this test draws at once, so it loads them first.
+    await (await import("../src/renderers")).loadAllLazyRenderers();
     const { createDoenetStore } = await import("../src/state/store");
     const { _dastReducerActions } =
         await import("../src/state/redux-slices/dast");

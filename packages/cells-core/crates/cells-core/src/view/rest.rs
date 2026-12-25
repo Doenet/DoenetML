@@ -955,11 +955,15 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                             r.cell(cell);
                         }
                         let n = own.unwrap_or(chart_style + i as f64);
-                        let style: Map<String, Value> =
-                            match serde_json::from_str(&r.doc.selected_style_numbered(k, n)) {
-                                Ok(Value::Object(m)) => m,
-                                _ => Map::new(),
-                            };
+                        let mut reads = Vec::new();
+                        let json = r.doc.selected_style_numbered(k, n, &mut reads);
+                        for cell in reads {
+                            r.cell(cell);
+                        }
+                        let style: Map<String, Value> = match serde_json::from_str(&json) {
+                            Ok(Value::Object(m)) => m,
+                            _ => Map::new(),
+                        };
                         let values: Vec<Value> = list_cells(r.doc, k)
                             .to_vec()
                             .into_iter()

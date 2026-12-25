@@ -171,24 +171,26 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
     )
 }
 
-/// Plans a line from its equation, or its `through` points and a
-/// `slope`, `parallelTo` or `perpendicularTo`.
-pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
-    let draggable = Attrs::of(ctx.record()).draggable;
-    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
+/// Its variables at `port`, a list of two symbols: `variables`'s, else
+/// `x` and `y`. A line's, and an equilibrium line's.
+pub(crate) fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, port: Port) {
     let (vx, vy) = variables(&Attrs::of(ctx.record()));
-    let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
-    wiring.set_prop(Props::PORTS.draggable, draggable);
-    // Its variables, a list of two symbols.
     let mut args = Vec::with_capacity(4);
     for name in [vx, vy] {
         args.push(wiring.hidden(ctx.symbol(&name)));
         args.push(wiring.hidden(Source::constant(NO_VALUE)));
     }
-    wiring.set_prop(
-        Props::PORTS.variables,
-        Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args),
-    );
+    wiring.set_prop(port, Wire::computed(OpSpec::Sym(SymKind::ListOfMath), args));
+}
+
+/// Plans a line from its equation, or its `through` points and a
+/// `slope`, `parallelTo` or `perpendicularTo`.
+pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+    let draggable = Attrs::of(ctx.record()).draggable;
+    let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
+    let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
+    wiring.set_prop(Props::PORTS.draggable, draggable);
+    plan_variables(ctx, &mut wiring, Props::PORTS.variables);
     // In space (ADR 0137): three coordinates, the third a tuple of its own.
     let zs: Vec<Option<Source>> = Attrs::of(ctx.record())
         .through

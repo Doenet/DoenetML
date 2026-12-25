@@ -438,9 +438,19 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     // choices are sent, so a place's text is its choice's and the order
     // written is not told (#3307).
     let shown = shown_items(r.doc, c, |cell| r.cell(cell)).unwrap_or(choices);
+    // A choice's own text where it has one: math notation in it as its
+    // text (`f(ξ) = sin(ξ)`, #3723).
     let texts: Vec<String> = shown
         .iter()
-        .map(|&k| r.doc.rendered_text(k).trim().to_string())
+        .map(|&k| {
+            let own = r
+                .prop_cell(k, "text")
+                .filter(|_| !r.missing(k, "text") && !r.num(k, "text").is_nan())
+                .map(|_| r.text(k, "text"));
+            own.unwrap_or_else(|| r.doc.rendered_text(k))
+                .trim()
+                .to_string()
+        })
         .collect();
     out.insert("choiceTexts".into(), texts.into());
     out.insert(

@@ -172,12 +172,6 @@ doenetML: <textInput><label name="l"><m name="m">x^2</m></label></textInput><tex
 expect: { showsOf: [{ name: p, shows: x^2 }] }
 steps:
     - { do: typeText, name: v, value: y+1, expect: { showsOf: [{ name: p, shows: y + 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#4375"
-        reason: "an m's LaTeX takes no change, so a label of one m takes none"
-        fails:
-            - "after step 1 (typeText): p shows"
 ```
 
 ```yaml case
@@ -241,19 +235,6 @@ steps:
     - { do: click, name: uw, expect: { showsOf: [{ name: p, shows: "\\frac{R}{3}|\\frac{R}{4}" }] } }
     - { do: typeText, name: ti, value: "\\(\\frac{S}{3}\\)", expect: { showsOf: [{ name: p, shows: "\\frac{S}{3}|\\frac{R}{4}" }] } }
     - { do: typeText, name: tj, value: "\\(\\frac{S}{4}\\)", expect: { showsOf: [{ name: p, shows: "\\frac{S}{3}|\\frac{S}{4}" }] } }
-expectedFailures:
-    cells:
-        ref: "#4375"
-        reason: "the label of one m takes no change: an m's LaTeX takes none"
-        fails:
-            - "after step 2 (typeText): p shows"
-            - "after step 3 (click): p shows"
-            - "after step 4 (click): p shows"
-            - "after step 5 (typeText): p shows"
-            - "after step 6 (typeText): p shows"
-            - "after step 4 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 5 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
-            - "after step 6 (typeText): unexpected info doenet-w0223 at \"<updateValue name=\\\"uw\\\" target=\\\"$Q.label\\\" newValue=\\\"\\\\frac{R}{4}\\\" type=\\\"text\\\"/>\""
 ```
 
 ```yaml case

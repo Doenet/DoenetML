@@ -27,6 +27,6 @@
     "reference/mathInput.mdx#d84fe8031c": {
         "ref": "#3610",
         "reason": "a <mathInput list> bound by its content keeps the list's count",
-        "fails": ["after the load: shows", "after step 2 (typeMath): shows"]
+        "fails": ["after the load: shows"]
     }
 }

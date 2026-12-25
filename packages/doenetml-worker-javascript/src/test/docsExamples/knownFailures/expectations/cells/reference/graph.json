@@ -3,14 +3,5 @@
         "ref": "#3616, #3320, #4078",
         "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
         "fails": ["after the load: shows"]
-    },
-    "reference/graph.mdx#f804fe76fa": {
-        "ref": "#3347",
-        "reason": "anchor is an unsupported attribute on an image, an input and a button in a graph: error boxes after the graph",
-        "fails": [
-            "after the load: shows",
-            "after step 1 (typeText): shows",
-            "unexpected error cells-unsupported-attribute at \"anchor=\\\"(5,-3)\\\"\""
-        ]
     }
 }

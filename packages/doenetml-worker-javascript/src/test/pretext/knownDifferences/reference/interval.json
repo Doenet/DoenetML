@@ -1,5 +1,6 @@
 {
     "reference/interval.mdx#d449342f83": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/interval.mdx:68): xml: <graph> attributes"
     }
 }

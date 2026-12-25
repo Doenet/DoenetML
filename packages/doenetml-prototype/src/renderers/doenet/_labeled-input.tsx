@@ -7,6 +7,7 @@ import { _ServerSafeMath } from "./_server-safe-math";
 import { AnswerSubmitContext, useDelegatedCheckWork } from "./_input-credit";
 import { suffixedId } from "../utils";
 import { useMathJaxOutOfTabOrder } from "@doenet/doenetml/mathjax-tab-order.js";
+import { asText } from "./_view-values";
 
 /** The fields every input renderer takes for its label and Aria state. */
 export type InputLabelProps = {
@@ -45,14 +46,14 @@ export function accessibleName({
     InputLabelProps,
     "label" | "shortDescription" | "externalLabel" | "externalLabelElementId"
 >) {
-    const hasLabel = !!label?.trim();
+    const hasLabel = !!asText(label)?.trim();
     // A `<label for>` drawn as an element names the control natively, as
     // DoenetViewer's does; only a label not drawn needs its text here.
     const external =
         externalLabelElementId != null
             ? undefined
-            : externalLabel?.trim() || undefined;
-    const description = shortDescription?.trim() || undefined;
+            : asText(externalLabel)?.trim() || undefined;
+    const description = asText(shortDescription)?.trim() || undefined;
     // As `DoenetViewer`'s inputs: with no label of its own, the short
     // description names the control, and with one it describes it. A
     // `<label for>` written apart names it natively there; one the view
@@ -185,7 +186,7 @@ export function ownLabel(
         "label" | "labelHasLatex" | "labelElementId"
     >,
 ): React.ReactNode {
-    if (!labelProps.label?.trim()) {
+    if (!asText(labelProps.label)?.trim()) {
         return null;
     }
     return labelProps.labelElementId != null ? (
@@ -203,7 +204,7 @@ function inputLabel(
     labelProps: InputLabelProps,
     inMathSlot: boolean,
 ) {
-    if (!labelProps.label?.trim()) {
+    if (!asText(labelProps.label)?.trim()) {
         return null;
     }
     return (
@@ -273,7 +274,7 @@ export function controlAriaProps(
 ) {
     return {
         ...ariaProps({ ...labelProps, externalLabel: undefined }),
-        "aria-labelledby": labelProps.label?.trim()
+        "aria-labelledby": asText(labelProps.label)?.trim()
             ? inputLabelId(htmlId)
             : undefined,
     };
@@ -346,7 +347,7 @@ export function processLabelWithMath(
     label: string | undefined,
     labelHasLatex: boolean,
 ): React.ReactNode {
-    label = label?.trim() || "";
+    label = asText(label)?.trim() || "";
     if (!label) {
         return null;
     }

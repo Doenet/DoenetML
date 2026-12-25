@@ -14,6 +14,7 @@ import {
 import { look } from "./jsxgraph/look";
 import type { StyleProps } from "./jsxgraph/style";
 import { useCoreAction } from "./_core-action";
+import { asArray } from "./_view-values";
 
 type CobwebData = {
     props: StyleProps & {
@@ -119,8 +120,8 @@ export const CobwebPolylineInGraph: BasicComponent<CobwebData> = ({
             vertices.forEach((vertex, i) => {
                 const [x, y] = numericalVertices[i];
                 const last = i === vertices.length - 1;
-                setVisible(vertex, last && draggable && finite(x, y));
-                const name = vertexLabels[i] ?? "";
+                setVisible(vertex, last && draggable === true && finite(x, y));
+                const name = asArray<string>(vertexLabels)[i] ?? "";
                 if (vertex.name !== name) {
                     vertex.setAttribute({ name });
                 }

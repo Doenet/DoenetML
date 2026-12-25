@@ -143,6 +143,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         ctx,
         &mut wiring,
         wires.spline.take(),
+        None,
         [
             at.xCriticalPoints,
             at.numXCriticalPoints,

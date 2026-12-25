@@ -1802,6 +1802,25 @@ impl<'c> Stamp<'c> {
         (self.or_missing(node), label)
     }
 
+    /// Place made component `m` now, where it is a `$ref` child still to
+    /// be placed whose turn may come before what it waits on is: one
+    /// with no index, waiting for no collect.
+    fn place_early(&mut self, m: u32) {
+        let Some(at) = self.pending.iter().position(|&(t, id, has_index)| {
+            !has_index && self.ref_children.get(&(t, id)) == Some(&m)
+        }) else {
+            return;
+        };
+        let (t, id, _) = self.pending[at];
+        if self.waits_for_collects(t, id) {
+            return;
+        }
+        self.pending.remove(at);
+        let context = self.context;
+        self.place(t, id);
+        self.context = context;
+    }
+
     /// The component an `extend` plan `p` of element `e` of template `t`
     /// names, of the element's own type: None for an index past the count,
     /// and for what fails, as the build's check of it fails.
@@ -1816,13 +1835,19 @@ impl<'c> Stamp<'c> {
             return None;
         }
         let referent = self.single_component(at)?;
+        // An iteration holding one `$ref` (`<repeat>$m</repeat>`): that
+        // component, placed now if its turn is still to come, so it has
+        // the type it names, not the root's that stands in (#3811).
+        if let Comp::Made(m) = referent {
+            self.place_early(m);
+        }
         let (rk, own) = (
             self.component_type(referent),
             self.c.plans.templates[t.index()].row(e).component_type,
         );
         if rk != own {
             self.fail(Error::ExtendTypeMismatch {
-                referent: self.c.ref_display(p),
+                referent: self.c.ref_written(p),
                 referent_type: rk.tag().into(),
                 component_type: own.tag().into(),
             });

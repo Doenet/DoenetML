@@ -23,7 +23,7 @@ mod headings;
 mod names;
 mod palettes;
 mod reader;
-mod table;
+pub(crate) mod table;
 
 pub(crate) use reader::ReaderOverrides;
 
@@ -621,7 +621,9 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                 (_, Some(Err(()))) => None,
                 (_, Some(Ok(t))) => match t.trim().parse::<f64>().ok().map(f64::round) {
                     // A 0 on what draws is read as not written.
-                    Some(v) if v != 0.0 || !ty.is_some_and(|t| t.is_graphical()) => Some(Some(v)),
+                    Some(v) if v != 0.0 || !ty.is_some_and(|t| t.draws_in_style_colors()) => {
+                        Some(Some(v))
+                    }
                     _ => at.number,
                 },
                 (Some(k), None) => Some(k),

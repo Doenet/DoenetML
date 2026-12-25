@@ -1,10 +1,1 @@
-{
-    "reference/latex.mdx#8b281ac5a2": {
-        "ref": "#3163",
-        "reason": "cells-no-default-prop: 'formula' has no default prop, so a bare reference to it cannot supply a value"
-    },
-    "reference/latex.mdx#c2a2ab82fb": {
-        "ref": "#3163",
-        "reason": "cells-unknown-prop: component 'm' has no prop 'latex'"
-    }
-}
+{}

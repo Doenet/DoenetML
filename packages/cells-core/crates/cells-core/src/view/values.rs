@@ -216,8 +216,11 @@ impl Reader<'_> {
         let display = self.display(c);
         let missing = self.missing(c, "value");
         let value = self.num(c, "value");
-        // The exact number a reader typed, beside its number (ADR 0141).
-        if let Some(cell) = prop_cell(self.doc, c, "value")
+        // The exact number a reader typed, beside its number (ADR 0141),
+        // where the math shows no formula of its own (`2 * 25`, #3471).
+        let formula = prop_cell(self.doc, c, "written").is_some_and(|w| !self.cell(w).is_nan());
+        if !formula
+            && let Some(cell) = prop_cell(self.doc, c, "value")
             && let Some(&h) = self.doc.exact.get(&cell)
         {
             return self
@@ -374,6 +377,11 @@ impl Reader<'_> {
             }
             let display = self.display(c);
             return doc.display_latex(cell, &display);
+        }
+        // A point goes in as its coordinates, a tuple, as it is drawn on
+        // its own (`<m>$P</m>`, `<m>$P.coords</m>`, CORE-REQUESTS row 205).
+        if tag == "point" {
+            return super::graph::point_latex(self, c);
         }
         // A text goes into the LaTeX raw, as if its characters were
         // written there, nothing escaped (VALUES-2.7, #4048).

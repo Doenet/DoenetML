@@ -660,6 +660,23 @@ impl Emit<'_> {
             }
             self.x.components.echo_cells = echo_cells;
         }
+        // The style overrides written as a reference, which the document
+        // reads by component (#3010).
+        let overrides = &self.x.compiled.plans.style_overrides;
+        if !overrides.is_empty() {
+            let slots = self.x.slots();
+            let mut style_cells = crate::fx::HashMap::default();
+            for c in CompIdx::below(n_comps) {
+                let node = self.x.components.dast_node[c.index()];
+                for k in 0..crate::style::OVERRIDES.len() as u8 {
+                    if let Some(&port) = overrides.get(&(node, k)) {
+                        let cell = slot_to_cell[slots.slot(c, port.index()).index()];
+                        style_cells.insert((c, k), cell);
+                    }
+                }
+            }
+            self.x.components.style_cells = style_cells;
+        }
         // The next session: this build's scopes and what is still parked;
         // the value store is shared, since the build only read it.
         let session = Session {

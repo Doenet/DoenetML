@@ -161,10 +161,13 @@ spec! {
         expect { "r.numItems" = 1, "r[1].m.value" = 4 }
     }
 
-    case "a written type every item must be of" {
+    // A written type types every item: one of another value type
+    // converts, as on a `<list>` (repeat.type, #3826).
+    case "a written type converts every item to it" {
         doenet r#"<number name="n">3</number>
-                  <p><repeat for="2 $n" type="text" valueName="v">$v</repeat></p>"#;
-        diagnostics["doenet-e0081"]
+                  <p><repeat name="r" for="2 $n" type="text" valueName="v"><text name="x">[$v]</text></repeat></p>"#;
+        expect { "r[1].x.value" = "[2]", "r[2].x.value" = "[3]" }
+        diagnostics[]
     }
 
     case "items of several types are an error at for" {

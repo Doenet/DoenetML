@@ -199,6 +199,13 @@ pub(crate) enum EntryOf {
     /// settings where neither it nor the list writes one (LISTS-1.5,
     /// #4658).
     StyleOf(RefId),
+    /// A made row, one of the entries the component the reference (or
+    /// the element written there) names whole gives (`$h`, a list written
+    /// in the list): hidden while that component is, or while its own row
+    /// at the place is, the place counted along the run of rows the same
+    /// reference gives (#4278). A hidden list's entries are hidden in a
+    /// list it is written in, as in a reference to it.
+    HiddenWith(RefId),
 }
 
 /// What planning makes of one element, indexed by [`ElemId`] in its

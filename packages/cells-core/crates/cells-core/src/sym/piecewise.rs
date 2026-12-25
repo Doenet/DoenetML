@@ -49,6 +49,11 @@ pub(crate) fn cases(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
         if taken.intervals().is_empty() {
             continue;
         }
+        // An interpolated piece (its pieces, a list) has no formula to
+        // write, so the whole has none, as the current core's.
+        if handle(piece[0]).is_some_and(|h| matches!(engine.expr(h), Expr::Seq(SeqKind::List, _))) {
+            return engine.blank();
+        }
         let Some(formula) = formula(engine, piece[0], piece[1], var) else {
             continue;
         };
@@ -112,6 +117,33 @@ fn formula(engine: &mut Engine, expr: f64, piece_var: f64, var: Option<Handle>) 
         _ => h,
     };
     Some(engine.expr(h).clone())
+}
+
+/// A piecewise function's pieces as [`crate::program::eval_function`]
+/// reads an interpolated function's as one piece (`spline_pieces`): a
+/// list of a tuple per piece, its expression in the variable the math
+/// cell `var` holds (its pieces, when it is an interpolated function's)
+/// and its domain's endpoints and closedness. The blank without a
+/// variable.
+pub(crate) fn pieces(engine: &mut Engine, var: f64, pieces: &[f64]) -> Handle {
+    let Some(var) = handle(var) else {
+        return engine.blank();
+    };
+    let mut list = Vec::new();
+    for piece in pieces.as_chunks::<PIECE_CELLS>().0 {
+        let Some(h) = handle(piece[0]) else {
+            continue;
+        };
+        let name = handle(piece[1]).and_then(|v| engine.symbol(v));
+        let h = match name {
+            Some(name) => engine.substitute(h, &name, var),
+            None => h,
+        };
+        let mut tuple = vec![engine.expr(h).clone()];
+        tuple.extend(piece[2..].iter().map(|&v| super::engine::number(v)));
+        list.push(Expr::Seq(SeqKind::Tuple, tuple));
+    }
+    engine.store(Expr::Seq(SeqKind::List, list))
 }
 
 fn handle(v: f64) -> Option<Handle> {

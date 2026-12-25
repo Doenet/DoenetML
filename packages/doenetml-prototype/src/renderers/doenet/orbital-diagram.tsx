@@ -136,7 +136,7 @@ export const OrbitalDiagram: BasicComponent<OrbitalDiagramData> = ({
 }) => {
     const value = node.data.props.value;
     const name = useElementId(htmlId);
-    if (!value) return null;
+    if (!Array.isArray(value)) return null;
     const rows = [...value].reverse();
     return (
         <div

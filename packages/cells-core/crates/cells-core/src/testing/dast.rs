@@ -209,7 +209,10 @@ pub fn document<const N: usize>(nodes: [Element; N]) -> Dast {
 pub fn build(nodes: impl IntoIterator<Item = Node>) -> Dast {
     let mut w = DastWriter::new();
     let kids: Vec<NodeId> = nodes.into_iter().map(|n| write(&mut w, n)).collect();
-    w.finish(&kids)
+    let mut dast = w.finish(&kids);
+    // As every loader does (`Dast::from_json`).
+    dast.hide_empty_values(crate::components::attr_takes_one_value);
+    dast
 }
 
 /// Writes `node` after its contents, interning strings in the order the

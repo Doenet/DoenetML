@@ -23,7 +23,7 @@ a list that is one list again passes the write to it: cells 22 · essential 1 ·
 a sort takes no write as a whole, an error at load: cells 16 · essential 0 · constant 16 · instrs 0 · components 6
 a sum of two changeable values can't be an action's target: cells 9 · essential 0 · constant 9 · instrs 0 · components 5
 a newValue of another dimension than the target's written one is an error at load: cells 24 · essential 6 · constant 13 · instrs 2 · components 6
-a choice input target chooses by text, and a literal naming no choice is an error at load: cells 32 · essential 6 · constant 18 · instrs 8 · components 6
+a choice input target chooses by text, and a literal naming no choice is an error at load: cells 30 · essential 5 · constant 18 · instrs 7 · components 6
 a repeat's index and a repeatForSequence's value can't be an action's target: cells 65 · essential 3 · constant 56 · instrs 6 · components 37
 a target never shown as written is an error at load: cells 22 · essential 4 · constant 15 · instrs 3 · components 10
 a repeatForSequence's value an input is bound to can't be an action's target: cells 48 · essential 12 · constant 30 · instrs 6 · components 9

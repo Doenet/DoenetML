@@ -77,7 +77,7 @@ component! {
         yGridSpacing: by_planner { rendered },
         // Attributes read back as the current core shows them (ADR 0124).
         identicalAxisScales: echo("false"),
-        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true", "false"]),
+        addControls: echo_choice(&["none", "all", "slidersonly=slidersOnly", "inputsonly=inputsOnly", "true=all", "false=none"]),
         controlsPosition: echo_choice(&["left", "bottom", "right", "top"]),
         hideOffGraphIndicators: echo("false"),
         renderer: echo_choice(&["doenet", "prefigure"]),
@@ -89,9 +89,11 @@ component! {
         yMin: ymin,
         yMax: ymax,
     }
-    // Which renderer draws it (`doenet`, `prefigure`): presentation, as
+    // Which renderer draws it (`doenet`, `prefigure`), and its panel of
+    // controls for what a reader may move in it (`addControls`, where it
+    // sits, `controlsPosition`, CORE-REQUESTS row 198): presentation, as
     // written (ADR 0089).
-    presentation { renderer }
+    presentation { renderer, addControls, controlsPosition }
     // How it is laid out and what it shows, which the renderer reads.
     attributes {
         xmin: Value,

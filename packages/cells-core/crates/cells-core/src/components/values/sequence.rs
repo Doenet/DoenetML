@@ -3,8 +3,8 @@
 
 use super::typed_sequence::{LetterRun, SeqKind, TypedParams, letter_run, math_port, math_values};
 use crate::compile::api::*;
-use crate::components::EntryKind;
 use crate::components::define::*;
+use crate::components::{ComponentType, EntryKind};
 use crate::error::{Error, Result};
 use crate::program::{MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values_to};
 
@@ -189,6 +189,12 @@ fn count(record: &Record) -> Option<usize> {
 /// Its entries: constants the planner counts from its literal parameters,
 /// numbers, or strings or expressions shown, which no request passes;
 /// numbers given, which a request writes, with `fixed="false"`.
+/// Whether `ty` is a static sequence, every parameter written as a
+/// literal, so its count is known from what is written.
+pub(crate) fn is_static_sequence(ty: ComponentType) -> bool {
+    ty == ComponentType::Sequence
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let hide = Wire::scalar(attrs.hide.clone(), GivenId::Attr(attr::hide, 0));

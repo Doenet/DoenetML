@@ -45,7 +45,7 @@ impl Linking<'_, '_> {
         // the number the text writes, as a `<number>` of it reads it (#4346).
         for (t, e, pi, p) in converts {
             self.tables[t.index()].plans[e.index()].props[pi] = Source::op(
-                crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber),
+                crate::program::OpSpec::Sym(crate::program::SymKind::TextAsNumber { nan: false }),
                 vec![Arg::Ref(p, Sel::Whole)],
             );
         }

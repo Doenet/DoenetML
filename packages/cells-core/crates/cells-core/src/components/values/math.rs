@@ -507,6 +507,7 @@ fn planned_math(
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
         ParsedMath::Expr(id) => {
+            ctx.blank_valueless_leaf(id);
             // Tuples made vectors and pairs made intervals before the rest
             // (ADR 0041, decision 8).
             let shapes = (attrs.createVectors || coords, attrs.createIntervals);

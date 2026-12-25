@@ -846,8 +846,30 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
             }
         }
+        // A point's `xs` is a list of its coordinates where it is compared:
+        // among other values (`$P.xs = $l`), or as an answer's content
+        // (ANSWERS-1.8). Elsewhere it is read as the point, which a new
+        // value writes coordinate by coordinate (ACTIONS-1.1).
+        let compared = !matches!(self.seal.ar.arena.get(id), Expr::Cell(_))
+            || self.row(t, e).component_type.def().machinery
+                == Some(crate::components::Machinery::Answer);
         for p in leaves {
             let shape = if shaped { self.shaped_leaf(t, p) } else { None };
+            // So read, it is a list, not its tuple (#2989, #3668).
+            let shape = match shape {
+                Some(LeafShape::Tuple { .. })
+                    if compared
+                        && self.seal.ar.refs[p.index()]
+                            .prop
+                            .is_some_and(|rp| rp.sel.is_list_parts()) =>
+                {
+                    Some(LeafShape::List {
+                        width: 1,
+                        bracket: Bracketed::None,
+                    })
+                }
+                shape => shape,
+            };
             let text = match shape {
                 Some(shape) => {
                     let cells = self.ref_cells(t, e, p, true)?;
@@ -1079,6 +1101,32 @@ impl<'s, 'a> Types<'s, 'a> {
             Walk::Elems(cands) => cands,
             Walk::Scope(templates) => {
                 let singles = self.single_components(&templates);
+                // A branch of one `$ref` to an element in error is the
+                // missing value there (DIAGNOSTICS-2.5, #3668).
+                for &bt in &templates {
+                    let view = self.seal.view(bt);
+                    let mut refs = view
+                        .children
+                        .iter()
+                        .filter(|c| !matches!(c, Child::Text(_)));
+                    let (Some(Child::Macro(id)), None) = (refs.next(), refs.next()) else {
+                        continue;
+                    };
+                    let missing = match view.tables.ref_child_plans[id.index()] {
+                        RefChildPlan::Boxed => true,
+                        RefChildPlan::Ref(q) => match self.walk(bt, q).at {
+                            Walk::Missing => true,
+                            Walk::Elems(es) => {
+                                es.iter().any(|&(xt, xe)| self.seal.view(xt).is_box(xe))
+                            }
+                            _ => false,
+                        },
+                        RefChildPlan::Unplanned => false,
+                    };
+                    if missing {
+                        cells.lands = false;
+                    }
+                }
                 // A whole pick of a select stands for every option's one
                 // component, which must hold one kind of value.
                 if check
@@ -1127,6 +1175,13 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 _ => ce,
             };
+            // An element in error is the missing value where it is read
+            // (DIAGNOSTICS-2.5): its own error is reported.
+            if self.seal.view(ct).is_box(ce) {
+                cells.lands = false;
+                cells.join_shape(None, k == 0);
+                continue;
+            }
             let ty = self.row(ct, ce).component_type;
             let sel = match plan.prop {
                 Some(rp) => rp.sel_on(ty),
@@ -1244,13 +1299,11 @@ impl<'s, 'a> Types<'s, 'a> {
     /// The one component each of `templates` holds at its root: what
     /// `$r[k]` or `$s[k]` names as a whole; none where a template holds
     /// several, which the build refuses as ambiguous.
-    fn single_components(&self, templates: &[TemplateId]) -> Vec<(TemplateId, ElemId)> {
+    fn single_components(&mut self, templates: &[TemplateId]) -> Vec<(TemplateId, ElemId)> {
         let mut out = Vec::new();
         for &bt in templates {
-            let roots: Vec<ElemId> = self
-                .seal
-                .view(bt)
-                .children
+            let children = self.seal.view(bt).children.clone();
+            let roots: Vec<ElemId> = children
                 .iter()
                 .filter_map(|c| match c {
                     Child::Elem(e) => Some(*e),
@@ -1259,6 +1312,20 @@ impl<'s, 'a> Types<'s, 'a> {
                 .collect();
             if let [one] = roots[..] {
                 out.push((bt, one));
+                continue;
+            }
+            // A branch of one `$ref` (`<option>$m</option>`) holds a copy
+            // of the one component it names, whole (#3668).
+            let mut refs = children.iter().filter(|c| !matches!(c, Child::Text(_)));
+            if roots.is_empty()
+                && let (Some(Child::Macro(id)), None) = (refs.next(), refs.next())
+                && let RefChildPlan::Ref(p) = self.seal.view(bt).tables.ref_child_plans[id.index()]
+                && self.seal.ar.refs[p.index()].prop.is_none()
+                && self.seal.ar.refs[p.index()].entries.is_empty()
+                && let Walk::Elems(es) = self.walk(bt, p).at
+                && let [one] = es[..]
+            {
+                out.push(one);
             }
         }
         out

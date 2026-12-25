@@ -923,6 +923,9 @@ pub(crate) enum Settle {
             &[ComponentType],
         ) -> crate::error::Result<crate::components::values::list::Settled>,
     ),
+    /// The type it is from its written choices, if not its own (a
+    /// `<choiceInput>` whose every choice holds one math, #3731).
+    MathChoices(fn(&crate::dast::Dast, crate::dast::NodeId) -> Option<ComponentType>),
 }
 
 /// What `extend="$x.prop"` makes of the value for an element of a type
@@ -1253,6 +1256,11 @@ pub struct ListProp {
     /// cobweb's `iterateValues` counts `numIterateValues`, not its
     /// vertices; a `<repeat for>` over it iterates that many times.
     pub sequence_lives: &'static [(&'static str, &'static str)],
+    /// A capped list whose entries are its operands in an order the run
+    /// decides (a `<sort>`'s, a `<shuffle>`'s): one more cell an entry,
+    /// after the hide sequence and unnamed as it is, holding the `hide`
+    /// of the component the entry shows, its own (`$s[2].hide`, #2982).
+    pub own_hides: bool,
 }
 
 /// Where a component of a type is drawn, and so whether the props a renderer
@@ -1507,6 +1515,10 @@ pub struct Flags {
     /// `<shuffle>`'s: ACTIONS-1.4), though an entry's write passes to the
     /// operand it shows: an `<updateValue>` of it whole can never act.
     pub takes_no_whole_write: bool,
+    /// Its value is a list of its own, kept as one entry where a list
+    /// holds it (a `<convertSetToList>`'s): no one coordinate of a point
+    /// whose brackets splice that list (#4315).
+    pub value_is_list: bool,
     /// An extend of it with no children that writes only how it is drawn
     /// (`placeHolder`, `inline="false"`) is its source again, its own
     /// `inline` kept: a `<choiceInput>`'s, sharing its choices (#3692).
@@ -1520,6 +1532,10 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
+    /// Its planner reads a `hide` written as a condition (`hide="not
+    /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
+    /// passes it on, where any other flag's expression is refused.
+    pub hide_condition: bool,
     /// A repeat whose body is written in its DoenetML (`<repeat>`,
     /// `<repeatForSequence>`): a copy of it, `copy="$r"` or a bare `$r`,
     /// is the repeat rebuilt from that DoenetML where the copy stands

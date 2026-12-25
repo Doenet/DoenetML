@@ -41,7 +41,7 @@ export const M: BasicComponentWithPassthroughChildren<MData> = ({
         node.data.props.renderMode === "numbered"
             ? { numbered: node.data.props.equationTag ?? "" }
             : node.data.props.renderMode;
-    if (latexTemplate != null && embeddedInputs?.length) {
+    if (typeof latexTemplate === "string" && embeddedInputs?.length) {
         return (
             <MathWithEmbeddedInputs
                 htmlId={id}

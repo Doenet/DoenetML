@@ -63,6 +63,10 @@ pub(crate) struct ChoiceDef {
     /// case is that choice's, held at load for a copy (`copy`, COPIES-1.1)
     /// and kept in step for an extend.
     pub(crate) follow_held: bool,
+    /// The item of a repeat over content (ADR 0144): a reactive choice
+    /// whose case is its iteration's position, branch `k` holding item
+    /// `k`'s components, never a condition.
+    pub(crate) by_iteration: bool,
 }
 
 /// What sealing finds of a choice: its branch interface and the interface

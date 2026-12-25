@@ -54,8 +54,9 @@ fn a_number_in_a_list_takes_no_symbol() {
     )
     .unwrap();
     type_into(&mut doc, "m", "x, y");
-    // The number refuses the entry that is no number; the math takes its.
-    assert_eq!((text(&doc, "a"), text(&doc, "b")), ("x".into(), "2".into()));
+    // The number takes no symbol, and a list written whole takes all of an
+    // entry or none of it (ACTIONS-1.4), so the math keeps its value too.
+    assert_eq!((text(&doc, "a"), text(&doc, "b")), ("1".into(), "2".into()));
 }
 
 /// A list of points read whole shows a coordinate that is no number as its
@@ -74,5 +75,53 @@ fn a_list_of_points_read_whole_shows_a_symbolic_coordinate() {
     ] {
         let doc = load(doenet).unwrap();
         assert_eq!(text(&doc, "p"), shown, "{doenet}");
+    }
+}
+
+/// A math input bound to a math the build lowers to numbers (`2$n`, a
+/// number or such a math each reference names) solves an entry for its one
+/// changeable number, as the current core does; the math keeps showing its
+/// formula. An entry that is no number changes nothing.
+#[test]
+fn a_math_input_bound_to_a_lowered_formula_solves_for_its_number() {
+    for (doenet, entry, n, m) in [
+        (
+            r#"<number name="n">1</number><math name="m">2$n</math><mathInput name="i" bindValueTo="$m"/>"#,
+            "50",
+            "25",
+            "2 * 25",
+        ),
+        (
+            r#"<math name="n">1</math><math name="m">2$n</math><mathInput name="i">$m</mathInput>"#,
+            "50",
+            "25",
+            "2 * 25",
+        ),
+        (
+            r#"<number name="n">1</number><math name="m">2$n+3</math><mathInput name="i" bindValueTo="$m"/>"#,
+            "53",
+            "25",
+            "2 * 25 + 3",
+        ),
+        (
+            r#"<number name="n">1</number><math name="m">$n/2</math><mathInput name="i" bindValueTo="$m"/>"#,
+            "50",
+            "100",
+            "100/2",
+        ),
+        (
+            r#"<number name="n">1</number><math name="m">$n+1</math><mathInput name="i" bindValueTo="$m"/>"#,
+            "x",
+            "1",
+            "1 + 1",
+        ),
+    ] {
+        let mut doc = load(doenet).unwrap();
+        type_into(&mut doc, "i", entry);
+        assert_eq!(
+            (text(&doc, "n"), text(&doc, "m")),
+            (n.into(), m.into()),
+            "{doenet}"
+        );
     }
 }

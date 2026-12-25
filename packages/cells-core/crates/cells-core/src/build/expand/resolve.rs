@@ -421,13 +421,21 @@ impl<'c> Builder<'c> {
         // The port as the plan resolved it (ADR 0032, decision 5), or the
         // type's default when the plan names none.
         let sel = match prop {
-            Some(p) => {
-                debug_assert_eq!(
-                    p.of, component_type,
-                    "a path reaches the type it was planned to"
-                );
-                Some(p.sel)
-            }
+            // A name of one type in one case and of another, its like, in
+            // another (an `<integer>` and a `<number>`, CHOICES-1.5) is
+            // planned as one of them: on the other, the prop of that name
+            // (#4599). One it lacks is refused, never another slot.
+            Some(p) => match p.sel_on(component_type) {
+                Some(sel) => Some(sel),
+                None => {
+                    return Err(crate::error::Error::Unsupported(format!(
+                        "`.{}` of a name that is a <{}> in one case and a <{}> in another, which has no such property",
+                        p.name(),
+                        p.of.tag(),
+                        component_type.tag()
+                    )));
+                }
+            },
             // A collection read as a value is the list of its items' values
             // (`ComponentType::value_sel`).
             None => match component_type.value_sel() {
@@ -571,6 +579,27 @@ impl<'c> Builder<'c> {
         // makes it.
         if then.hide {
             return Ok(vec![self.const_slot(0.0)]);
+        }
+        // An ordered entry's own hide or hidden: its cell of the list's
+        // own-hide or hide sequence (#2982), as the template graph reads it.
+        if let Some(which) = then.entry_hide {
+            let c = self.single_component(target, plan)?;
+            let k = self.compiled.plans.refs[plan.index()]
+                .entries
+                .first()
+                .and_then(|e| e.index.constant_value())
+                .and_then(|k| usize::try_from(k).ok());
+            let (shape, n) = (self.components.shape(c), self.slots().n_public(c));
+            let pi = k.and_then(|k| match which {
+                EntryHide::Hidden => shape.row_hide_slot(n, k),
+                EntryHide::Own => k
+                    .checked_sub(1)
+                    .and_then(|i| shape.own_hide_slots(n).nth(i)),
+            });
+            return Ok(vec![match pi {
+                Some(pi) => self.slot(c, pi),
+                None => self.missing_slot(),
+            }]);
         }
         // A math's text or LaTeX after its prop (#4417), as the template
         // graph makes it.

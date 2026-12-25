@@ -1,6 +1,7 @@
 import React from "react";
 import "./_input-credit.css";
 import type { Translator } from "../../i18n";
+import { asText } from "./_view-values";
 
 /**
  * Whether the answer an input sits in was just submitted: it has been
@@ -108,7 +109,7 @@ export function withValidationState(
     t: Translator,
 ): string | undefined {
     const suffix = validationSuffix(state, t);
-    const written = shortDescription?.trim() || undefined;
+    const written = asText(shortDescription)?.trim() || undefined;
     if (suffix === undefined) {
         return written;
     }

@@ -347,6 +347,7 @@ impl<'a> Remap<'a> {
             .filter_map(|(k, x)| match x {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
+                EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
             })
             .collect();
         for by in &mut plan.hold.0 {

@@ -143,4 +143,13 @@ spec! {
                   <text name="p">$f.variables|$f.numInputs|$f.numOutputs|$f.symbolic|$g.variables[1]|$g.numOutputs|$g.symbolic|$g.label|$e.numOutputs</text>"#;
         expect { "p.value" = "t|1|1|true|x|2|false|G|1" }
     }
+
+    // A piece interpolated through points is evaluated on its domain, as
+    // the current core's; its formula, which can't write the piece, is
+    // the blank, and it has no extrema (#3163).
+    case "a piece interpolated through points is evaluated on its domain" {
+        doenet r#"<piecewiseFunction name="h"><function through="(0,0) (1,1) (2,0)" domain="(-2,2)"/><function>x^2</function></piecewiseFunction>
+                  <text name="o">$$h(-1.5) $$h(0.5) $$h(3) $$h(-2)|<evaluate function="$h" input="1.5"/>|$h.formula|$h.numMaxima</text>"#;
+        expect { "o.value" = "-3 0.75 9 4|0.75|＿|0" }
+    }
 }

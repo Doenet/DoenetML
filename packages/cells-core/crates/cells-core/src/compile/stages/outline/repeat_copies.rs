@@ -73,7 +73,7 @@ impl Outlining<'_> {
             owner,
             has_index,
         } = self.outlined(t).ref_children[id.index()];
-        if site || has_index || self.boxes.prior.contains(&m) {
+        if site || self.boxes.prior.contains(&m) {
             return None;
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
@@ -89,7 +89,13 @@ impl Outlining<'_> {
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
                 return None;
             }
-            let (rt, re) = self.rd().static_target(&self.ar, t, p)?;
+            // An index only on the way to a select's one option, whose
+            // element is the same in every pick (`$o[2].r`, #3901).
+            let (rt, re) = if has_index {
+                self.rd().one_option_target(&self.ar, p)?
+            } else {
+                self.rd().static_target(&self.ar, t, p)?
+            };
             (self.rebuilds(rt, re) || self.derived(rt, re)).then(|| {
                 (
                     p,
@@ -300,6 +306,19 @@ impl Outlining<'_> {
     /// outlined into a template of its own, with the iteration names it or
     /// the referent gives, then the children written inside the copy.
     pub(super) fn rebuild_repeat(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        self.rebuild_repeat_of(t, e, None)
+    }
+
+    /// [`Self::rebuild_repeat`], of repeat `known` when the caller knows
+    /// which its extend names: a case's element through the path a copy
+    /// of a conditional's interface name takes (ADR 0143, decision 3),
+    /// which names no one repeat by itself.
+    pub(super) fn rebuild_repeat_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        known: Option<(TemplateId, ElemId)>,
+    ) -> Result<()> {
         let d = self.dast;
         let not_a_repeat = || {
             Error::Banned(
@@ -333,14 +352,51 @@ impl Outlining<'_> {
         };
         let plan = &self.ar.refs[p.index()];
         let target = (plan.prop.is_none() && plan.entries.is_empty())
-            .then(|| self.rd().static_target(&self.ar, t, p))
+            .then(|| {
+                known
+                    .or_else(|| self.rd().static_target(&self.ar, t, p))
+                    // A bare `$o[2].r` shows the repeat in a select's one
+                    // option; a `<repeat extend>` of one branch stays an
+                    // error (#3901).
+                    .or_else(|| {
+                        let own = self.outlined(t).elems[e.index()].node;
+                        (own != NodeId::NONE && d.kind(own) == NodeKind::Macro)
+                            .then(|| self.rd().one_option_target(&self.ar, p))
+                            .flatten()
+                    })
+            })
             .flatten()
             .filter(|&(rt, re)| self.rebuilds(rt, re));
         let Some((rt, re)) = target else {
             // What it planned is no read: a path through a choice, for
             // one, binds nothing of its interface.
+            // Through what a choice shows: no repeat written in the source
+            // (`doenet-e0071`).
+            // A reference already in error (an index past a select's
+            // picks, DIAGNOSTICS-2.7) keeps that error alone.
+            let node = self.ar.refs[p.index()].node;
+            let through_choice = self.ar.refs[p.index()]
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iface(..)))
+                && !self
+                    .ar
+                    .warnings
+                    .iter()
+                    .any(|w| w.node == Some(node) && w.kind == crate::diagnostics::Kind::Error);
+            let written = if node != NodeId::NONE && d.kind(node) == NodeKind::Macro {
+                format!("${}", d.macro_written(node))
+            } else {
+                format!("${}", self.ar.ref_display(d, p))
+            };
             self.ar.truncate_refs(planned);
             self.outlined_mut(t).elems[e.index()].extend = None;
+            if through_choice {
+                return Err(Error::OnlyFromItsTag {
+                    tag: "repeat".into(),
+                    written,
+                });
+            }
             return Err(not_a_repeat());
         };
         self.outlined_mut(t).elems[e.index()].extend = Some(p);

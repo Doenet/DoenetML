@@ -198,3 +198,22 @@ fn a_content_tag_is_no_type_of_list() {
         []
     );
 }
+
+/// A list's `type` on its extend would change how the same entries are
+/// read: `doenet-e0056` at the attribute, even naming the source's type
+/// (LISTS-2.8, #3075); more entries as content are taken.
+#[test]
+fn a_type_on_a_lists_extend_is_an_error_at_it() {
+    let ml = r#"<list name="ml" type="math"><math>1</math></list>"#;
+    assert_eq!(
+        marked(&format!(
+            r#"{ml}<list name="e" extend="$ml" type="math">3</list>"#
+        )),
+        at("doenet-e0056", "type")
+    );
+    assert_eq!(
+        marked(&format!(r#"{ml}<list name="e" extend="$ml" type="math"/>"#)),
+        at("doenet-e0056", "type")
+    );
+    assert!(marked(&format!(r#"{ml}<list name="e" extend="$ml">3</list>"#)).is_empty());
+}

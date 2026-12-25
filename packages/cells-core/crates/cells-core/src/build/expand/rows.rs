@@ -37,15 +37,47 @@ impl<'c> Builder<'c> {
                 .iter()
                 .filter_map(|&(k, x)| match x {
                     EntryOf::Elem(x) => Some((k, self.scope_comps[inst.scope.index()][x.index()])),
-                    EntryOf::StyleOf(_) => None,
+                    EntryOf::StyleOf(_) | EntryOf::HiddenWith(_) => None,
                 })
                 .collect();
             self.rows_of(comp, &rows);
+            // The place of a row among the entries its reference gives:
+            // how many rows before it the same reference gave in a run.
+            let mut run: Option<(RefId, u32, u32)> = None;
             for &(k, x) in &elems {
-                if let EntryOf::StyleOf(p) = x {
-                    self.row_style(comp, k as usize, p, inst.scope);
+                match x {
+                    EntryOf::StyleOf(p) => self.row_style(comp, k as usize, p, inst.scope),
+                    EntryOf::HiddenWith(p) => {
+                        let j = match run {
+                            Some((q, last, j)) if q == p && last + 1 == k => j + 1,
+                            _ => 0,
+                        };
+                        run = Some((p, k, j));
+                        self.row_hidden_with(comp, k as usize, j, p, inst.scope);
+                    }
+                    EntryOf::Elem(_) => {}
                 }
             }
+        }
+    }
+
+    /// Row `k` (0-based) of list `comp`, made, is hidden while the
+    /// component reference `p` names is, or while that component's own
+    /// row `j` is (`EntryOf::HiddenWith`, #4278).
+    fn row_hidden_with(&mut self, comp: CompIdx, k: usize, j: u32, p: RefId, scope: ScopeId) {
+        let s = self.components.child_start[comp.index()] as usize;
+        let n = self.components.child_count[comp.index()] as usize;
+        let Some(row) = self.components.child_list[s..s + n]
+            .get(k)
+            .and_then(|e| e.as_comp())
+        else {
+            return;
+        };
+        let Ok((Resolved::Comp(of), None)) = self.resolve(p, scope) else {
+            return;
+        };
+        if row != of {
+            self.components.hidden_with.insert(row, (of, j));
         }
     }
 

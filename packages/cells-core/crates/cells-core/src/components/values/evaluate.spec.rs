@@ -163,6 +163,30 @@ spec! {
                   <evaluate name="m" function="$h" input="t"/>
                   <evaluate name="g"/>
                   <text name="t">$e.formula|$n.formula|$m.formula|$g.formula</text>"#;
-        expect { "t.value" = "a + 9|y^2 + a|t^2|＿" }
+        expect { "t.value" = "a + 9|y² + a|t²|＿" }
+    }
+
+    // A math's `createVectors` and `createIntervals`, which the current
+    // core's `<evaluate>` does not apply: accepted and read back (#2866).
+    case "createVectors and createIntervals change nothing" {
+        doenet r#"<function name="f">(x, 2x)</function>
+                  <evaluate name="v" function="$f" input="1" createVectors/>
+                  <evaluate name="i" function="$f" input="1" createIntervals/>
+                  <number name="d" extend="$i.numDimensions"/>
+                  <text name="t">$v.createVectors $i.createIntervals</text>"#;
+        expect { "v.expr" = "(1, 2)", "i.expr" = "(1, 2)", "d.value" = 2, "t.value" = "true true" }
+    }
+
+    // The text of its `input` read as a `<math>`'s, by its
+    // `splitSymbols`, `functionSymbols` and `parseScientificNotation`, as
+    // the current core's (#2866).
+    case "its input's text is read as a math's" {
+        doenet r#"<function name="g">x^2</function><function name="f" variables="x y">x+y</function>
+                  <evaluate name="e" function="$g" input="1.2E1" parseScientificNotation/>
+                  <evaluate name="s" function="$g" input="xy" splitSymbols="false"/>
+                  <evaluate name="h" function="$g" input="h(2)" functionSymbols="h"/>
+                  <evaluate name="t" function="$f" input="1E1, 2E1" parseScientificNotation/>
+                  <evaluate name="p" function="$g" input="xy"/>"#;
+        expect { "e.value" = 144, "s.expr" = "xy^2", "h.expr" = "h(2)^2", "t.value" = 30, "p.expr" = "x^2 y^2" }
     }
 }

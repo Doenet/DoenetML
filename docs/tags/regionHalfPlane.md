@@ -195,13 +195,6 @@ expectedFailures:
             - "after the load: renders P: coords"
             - "after the load: $r.horizontal is"
             - 'after the load: no error at "horizontal=\"maybe\""'
-    cells:
-        ref: "#3072"
-        reason: "the text is read as false, with no diagnostic"
-        fails:
-            - "after the load: renders P: coords"
-            - "after the load: $r.horizontal is"
-            - 'after the load: no error at "horizontal=\"maybe\""'
 ```
 
 ```yaml case

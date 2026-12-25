@@ -43,7 +43,13 @@ pub(crate) fn check_cycles(
     g: &TemplateGraph,
     c: CompiledRef<'_>,
 ) -> std::result::Result<CycleFindings, Failure> {
-    let findings = check_counts(g, c)?;
+    // A loop through a section's number is marked where its reference is
+    // written, even where the repeats' loop closes too (a count inside a
+    // repeat of sections, #4346).
+    let findings = check_counts(g, c).or_else(|failure| {
+        check_number_counts(g, c)?;
+        Err(failure)
+    })?;
     check_loops(g, c)?;
     check_number_counts(g, c)?;
     Ok(findings)

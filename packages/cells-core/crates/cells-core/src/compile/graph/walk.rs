@@ -488,6 +488,26 @@ impl<'c> Stamp<'c> {
         if then.hide {
             return (vec![Some(self.constant(0.0))], Label::new());
         }
+        // An ordered entry's own hide or hidden: its cell of the list's
+        // own-hide or hide sequence (#2982).
+        if let Some(which) = then.entry_hide {
+            let k = self.c.plans.refs[p.index()]
+                .entries
+                .first()
+                .and_then(|e| e.index.constant_value())
+                .and_then(|k| usize::try_from(k).ok());
+            let node = self.single_component(at).and_then(|c| {
+                let (shape, n) = (self.shape(c), self.n_public(c));
+                let pi = k.and_then(|k| match which {
+                    EntryHide::Hidden => shape.row_hide_slot(n, k),
+                    EntryHide::Own => k
+                        .checked_sub(1)
+                        .and_then(|i| shape.own_hide_slots(n).nth(i)),
+                })?;
+                Some(self.slot(c, pi))
+            });
+            return (vec![node], label);
+        }
         // A math's text or LaTeX after its prop (#4417): the text of the
         // one value the plan reaches, as a `<math>`'s with no display
         // settings of its own.

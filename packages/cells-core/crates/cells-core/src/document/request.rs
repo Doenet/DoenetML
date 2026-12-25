@@ -296,7 +296,25 @@ impl Document {
                 }
             }
         }
-        for (cell, value) in writes {
+        for (cell, mut value) in writes {
+            // An emptied entry (the plain NaN) into a number or a text that
+            // starts as the blank is the blank again, as a reload restores
+            // it (#4604): an image's `aspectRatio` cleared (#4555).
+            let types = &self.built.value_types;
+            let defaults = &self.built.structure.essential_defaults;
+            if value.is_nan()
+                && crate::program::symbolic_handle(value).is_none()
+                && matches!(
+                    types.get(cell.index()),
+                    Some(crate::program::ValueType::Number | crate::program::ValueType::Text)
+                )
+                && (cell.index().checked_sub(essentials.start))
+                    .filter(|_| essentials.contains(&cell.index()))
+                    .and_then(|k| defaults.get(k))
+                    .is_some_and(|&d| crate::program::is_missing(d))
+            {
+                value = crate::program::MISSING;
+            }
             let old = cell_value(&self.built.cells, cell);
             // Two symbolic numbers differ by their maths (ADR 0139, 6).
             if crate::program::differs(value, old) {

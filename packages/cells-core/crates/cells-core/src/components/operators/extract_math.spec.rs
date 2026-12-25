@@ -23,4 +23,24 @@ spec! {
         request { "k.value" = 1 }
         expect { "ak.expr" = "y" }
     }
+
+    // Read as a `<math>`'s text, as the current core's (#2866): by its
+    // `format`, `splitSymbols` and `functionSymbols`.
+    case "its text is read as a math's" {
+        doenet r#"<extractMath name="l" type="numOperands" format="latex">\frac{1}{x}+y</extractMath>
+                  <extractMath name="f" type="function" functionSymbols="h">h(x)</extractMath>
+                  <extractMath name="s" type="numOperands" splitSymbols="false">xyz</extractMath>"#;
+        expect { "l.value" = 2, "f.expr" = "h", "s.value" = 1 }
+    }
+
+    // `simplify`, `expand` and the shapes are done to the part extracted,
+    // as the current core's (#2866): the count of operands is after.
+    case "simplify, expand and the shapes are done after" {
+        doenet r#"<extractMath name="o" type="operand" operandNumber="1" simplify>(x+x)*y</extractMath>
+                  <extractMath name="n" type="numOperands" simplify>x+x+y</extractMath>
+                  <extractMath name="e" type="numOperands" expand>(x+1)^2</extractMath>
+                  <extractMath name="i" type="operand" operandNumber="2" createIntervals>x+(1,2)</extractMath>
+                  <number name="d" extend="$i.numDimensions"/>"#;
+        expect { "o.expr" = "2 x", "n.value" = 3, "e.value" = 2, "i.expr" = "(1, 2)", "d.value" = 1 }
+    }
 }

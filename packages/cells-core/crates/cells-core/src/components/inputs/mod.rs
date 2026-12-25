@@ -420,7 +420,15 @@ pub mod choice {
                     .parent_record()
                     .is_some_and(super::choice_input::binds_multiple)
                     .then(|| {
-                        ctx.ancestor_prop(|ty| ty == ComponentType::ChoiceInput, "boundChosen")
+                        ctx.ancestor_prop(
+                            |ty| {
+                                matches!(
+                                    ty,
+                                    ComponentType::ChoiceInput | ComponentType::MathChoiceInput
+                                )
+                            },
+                            "boundChosen",
+                        )
                     })
                     .flatten()
                     .flatten();

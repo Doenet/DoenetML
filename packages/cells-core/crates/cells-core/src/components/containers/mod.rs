@@ -474,6 +474,7 @@ pub(crate) mod inline_math {
 
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> crate::error::Result<ElemWiring> {
         let mut wiring = ElemWiring::of(ctx.component_type());
+        super::notation::given_latex(ctx, &mut wiring);
         let (latex, text) = super::notation::latex_and_text(ctx, &mut wiring, None)?;
         let math = super::notation::math_of_latex(ctx, &mut wiring)?;
         wiring.set_planned(Planned { latex, text, math });

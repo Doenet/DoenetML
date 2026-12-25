@@ -122,7 +122,9 @@ createServer((req, res) => {
         const immutable =
             url.startsWith("/rust/assets/") ||
             (url.startsWith("/standalone/") &&
-                /-[A-Za-z0-9_-]{8}\.(js|css|woff2?)$/.test(url));
+                /-[A-Za-z0-9_-]{8}\.(js|css|woff2?)$|\/doenetml-worker\/[A-Za-z0-9_-]{8}\//.test(
+                    url,
+                ));
         const headers = {
             "content-type": TYPES[extname(file)] ?? "application/octet-stream",
             "cache-control": immutable

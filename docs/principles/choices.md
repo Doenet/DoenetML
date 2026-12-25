@@ -1220,12 +1220,6 @@ expect:
     diagnostics:
         - { level: warning, marks: '$b' }
         - { level: error, marks: 'to="$b + 2"' }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the error marks the whole tag, not the attribute, and there is no warning at the boolean"
-        fails:
-            - 'after the load: no warning at "$b"'
 ```
 
 ### CHOICES-2.7: selections that read each other form an order, with no cycle
@@ -1820,6 +1814,21 @@ steps:
       expect: { shows: "[true] [graph: line] (6, 2)" }
     - do: reload
       expect: { shows: "[true] [graph: line] (6, 2)" }
+expectedFailures:
+    cells:
+        ref: "#3448, #4786"
+        reason: "the case reads an entry name, which the cells core warns about (PROPERTIES-1.5), and doesn't expect the warning"
+        fails:
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1"'
+            - 'after the load: unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 1 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 2 (drag): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 3 (setBoolean): unexpected warning cells-entry-name at "$l.point1.x"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1"'
+            - 'after step 4 (reload): unexpected warning cells-entry-name at "$l.point1.x"'
 ```
 
 ```yaml case
@@ -2361,12 +2370,14 @@ expect:
 expectedFailures:
   cells:
     ref: "#3840"
-    reason: "a <select> or <conditionalContent> in a branch is not compared as the one component it shows: doenet-e0094 at the reference"
+    reason: "a <select> in a branch is not followed as the list it shows: refused (cells-unsupported) at each reference that reads it whole"
     fails:
       - 'after the load (variant 1): shows'
-      - 'after the load (variant 1): unexpected error doenet-e0094 at "$cc.x"'
       - 'after the load (variant 2): shows'
-      - 'after the load (variant 2): unexpected error doenet-e0094 at "$cc.x"'
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<list>$cc.x</list>"'
+      - 'after the load (variant 1): unexpected error cells-unsupported at "<list extend=\"$cc.x\"/>"'
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<list>$cc.x</list>"'
+      - 'after the load (variant 2): unexpected error cells-unsupported at "<list extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -2566,19 +2577,6 @@ steps:
       value: true
       expect:
           showsOf: [{ name: p1, shows: "1, 2" }, { name: p2, shows: "2" }]
-expectedFailures:
-    cells:
-        ref: "#3901, #4584"
-        reason: "a repeat named in a branch is refused (cells-unsupported, \"a <repeat> in a branch interface\"), and an index after the name is refused (cells-banned), so with a repeat in both branches the name and the index are error boxes"
-        fails:
-            - 'after step 3 (load): p1 shows'
-            - 'after step 3 (load): p2 shows'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 3 (load): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 4 (setBoolean): p1 shows'
-            - 'after step 4 (setBoolean): p2 shows'
-            - "after step 4 (setBoolean): unexpected error cells-unsupported at \"$cc.x\": unsupported: a <repeat> in a branch interface ('x')"
-            - "after step 4 (setBoolean): unexpected error cells-banned at \"$cc.x[2]\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case
@@ -2875,12 +2873,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840"
-        reason: "a repeat in one case and a select in the other are refused (cells-not-in-interface)"
+        reason: "a repeat in one case and a select in the other are not followed as one list: refused (cells-unsupported) at each reference that reads them whole"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list>$cc.x</list>"'
+            - 'after the load: unexpected error cells-unsupported at "<list>$cc.x 5/4</list>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list>$cc.x</list>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list>$cc.x 5/4</list>"'
 ```
 
 ```yaml case
@@ -2927,18 +2929,18 @@ expectedFailures:
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
     cells:
         ref: "#3840"
-        reason: "a repeat or a select named in the branches is refused, and the lists made from them are empty"
+        reason: "a select named in the branches is refused (cells-unsupported) at a list made from it, which is empty"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc3.z"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no info at "$paras[2].text"'
             - 'after step 1 (setBoolean): no info at "$atoms[2].symbol"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"pts\" extend=\"$cc.x\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"paras\" extend=\"$cc2.y\"/>"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc3.z"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"atoms\" extend=\"$cc3.z\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"atoms\" extend=\"$cc3.z\"/>"'
 ```
 
 ```yaml case
@@ -2973,7 +2975,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #4378"
-        reason: "a name in a conditional with no else is refused (cells-not-in-interface), and a property after an index into the list is refused as too deep"
+        reason: "a group named in the case is refused (cells-unsupported) at a list made from it"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
@@ -2987,12 +2989,11 @@ expectedFailures:
             - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
             - 'after step 5 (load): shows'
             - 'after step 5 (load): unexpected error cells-unsupported at "<list name=\"l\" extend=\"$cc.r\"/>"'
-            - 'after step 5 (load): unexpected error cells-path-too-deep at "$l[2].name"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$c\"><list name=\"z\"><atom symbol=\"C\"/>'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$c\"><list name=\"z\"><atom symbol=\"C\"/>'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$c\"><list name=\"z\"><atom symbol=\"C\"/>'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$c\"><list name=\"z\"><atom symbol=\"C\"/>'
-            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$c\"><list name=\"z\"><atom symbol=\"C\"/>'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
+            - 'after step 4 (setBoolean): unexpected error cells-unsupported at "<list name=\"l2\" extend=\"$cc2.z\"/>"'
 ```
 
 ```yaml case
@@ -3175,17 +3176,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "<mathList extend=\"$cc.x\"/>", code: doenet-w0267 }
               - { level: warning, marks: "<mathList>$cc.x</mathList>", code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "the branches' lists of numbers and of maths are compared as two tags: the every-branch error at each reference, and the lists are boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
 ```
 
 ```yaml case
@@ -3267,16 +3257,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #4581"
-        reason: "the branches' lists of numbers and of maths are compared as two tags, the every-branch error, and a function given a name of lists of circles is refused"
+        reason: "a function given a name of lists of circles held in groups is refused (cells-unsupported) at the reference"
         fails:
             - 'after the load: shows'
             - 'after the load: no warning at "$cc2.z" quoting ["$cc2.z"]'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no warning at "$cc2.z" quoting ["$cc2.z"]'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$b\"><list name=\"z\"><circle/><circle/>'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc2\">\n  <case condition=\"$b\"><list name=\"z\"><circle/><circle/>'
+            - 'after the load: unexpected error cells-unsupported at "$$f($cc2.z)"'
+            - 'after the load: unexpected error cells-unsupported at "<evaluate function=\"$f\" input=\"$cc2.z\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$$f($cc2.z)"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<evaluate function=\"$f\" input=\"$cc2.z\"/>"'
 ```
 
 ```yaml case
@@ -3472,18 +3462,6 @@ expectedFailures:
             - 'after step 3 (reload): shows'
             - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
             - 'after step 3 (reload): unexpected error doenet-e0095 at "<math extend=\"$cc[2]\"/>"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is its own error, cells-not-indexable, whose message does not quote the reference"
-        fails:
-            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (load): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 1 (load): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 3 (reload): no error at "$cc[2]" quoting ["$cc[2]","<math>","<text>"]'
-            - 'after step 3 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -3574,13 +3552,6 @@ expect:
         - { level: error, marks: "$r[1].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$t[2].s.cc[1]", code: doenet-e0095 }
         - { level: error, marks: "$outer2.cc[1]", code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3894, #3893"
-        reason: "$ok.s.cc[1], through a select's pick, is an unknown property; an extend of a <module> holding a select is refused (cells-uncopyable-type), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unknown-prop at "$ok.s.cc[1]"'
 ```
 
 ```yaml case
@@ -3590,15 +3561,6 @@ expect:
     shows: "1 2 ( 5, 6 ) 1 2 ( 5, 6 ) ⟦e0095⟧ | 5 | | 5 |"
     diagnostics:
         - { level: error, marks: "$cc[1]", quotes: ["$cc[1]", "<else>"], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#3836, #4584"
-        reason: "copy on an <else> is not read, and an index after a <conditionalContent> is cells-not-indexable, whose message doesn't quote the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc2[1]"'
 ```
 
 ```yaml case
@@ -3660,13 +3622,6 @@ principle: CHOICES-1.8
 name: a name inside cases of one type, and an index into one type, work
 doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">(1,2)</math></case><else><math name="x">(3,4)</math></else></conditionalContent><p>$cc.x $cc[1]</p>
 expect: { shows: "[false] ( 3, 4 ) ( 3, 4 ) 3" }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[1] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -3711,12 +3666,14 @@ expectedFailures:
             - 'after step 3 (load): unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
     cells:
         ref: "#3840"
-        reason: "a <select> inside a section in an option is refused (cells-unsupported, a <select> in a branch interface): an error box, and every reference through it is a blank, with no error at the indices past the end"
+        reason: "a whole <select> inside a section in an option is refused where read ($s2.s1.cc, cells-banned), and a path through the inner select is held to the every-branch rule (e0093)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<select name=\"s2\"><option><section name=\"s1\">'
             - 'after step 1 (load): shows'
-            - 'after step 1 (load): unexpected error cells-unsupported at "<select name=\"s2\"><option><section name=\"s1\">'
+            - 'after the load: unexpected error cells-banned at "$s2.s1.cc"'
+            - 'after the load: unexpected error doenet-e0093 at "$s2.s1.s.s0.cc"'
+            - 'after step 1 (load): unexpected error cells-banned at "$s2.s1.cc"'
+            - 'after step 1 (load): unexpected error doenet-e0093 at "$s2.s1.s.s0.cc"'
 ```
 
 ```yaml case
@@ -3743,20 +3700,17 @@ steps:
 expectedFailures:
     cells:
         ref: "#3840, #3894"
-        reason: "a <repeat> and a <select> of one name are e0094 (compared by tag), and the index after $cc.x is refused (cells-banned)"
+        reason: "a <repeat> and a <select> of one name are not followed as one list: refused (cells-unsupported) at each reference that reads them whole or by index"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error cells-banned at "$cc.x[2]"'
-            - 'after the load: unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "$cc.x[2]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
             - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (reload): unexpected error cells-banned at "$cc.x[2]"'
-            - 'after step 2 (reload): unexpected error cells-banned at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
+            - 'after the load: unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<list name=\"ml\" extend=\"$cc.x\"/>"'
+            - 'after step 2 (reload): unexpected error cells-unsupported at "<math extend=\"$cc.x[2]\"/>"'
 ```
 
 ```yaml case
@@ -3766,13 +3720,6 @@ expect:
     shows: "[false] «a», «b» ⟦e0094⟧"
     diagnostics:
         - { level: error, marks: $cc.x, quotes: ["$cc.x", "<math>", "<text>"], code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840, #3045"
-        reason: "the name is compared by tag, so its message names the <repeat> and the <select>, not the item types (<math>, <text>)"
-        fails:
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
 ```
 
 ```yaml case
@@ -3807,19 +3754,6 @@ steps:
           diagnostics:
               - { level: error, marks: $cc.x, code: doenet-e0094 }
               - { level: error, marks: "$cc.x[1]", code: doenet-e0094 }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a <repeat> or a <select> named in the branches is refused (cells-unsupported, in a branch interface): $cc.x.numItems is an error box, and with selects the conditional is"
-        fails:
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x"'
-            - 'after step 2 (load): no error at "$cc.x[1]"'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): no error at "$cc.x"'
-            - 'after step 3 (setBoolean): no error at "$cc.x[1]"'
-            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<conditionalContent name=\"cc\"><case condition=\"$b\">'
 ```
 
 ```yaml case
@@ -3866,22 +3800,6 @@ expectedFailures:
             - 'after step 3 (load): no error at "$cc.x.value"'
             - 'after step 3 (load): unexpected warning doenet-w0200 at "$cc.x.value"'
             - 'after step 3 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x[1].value\"/>"'
-    cells:
-        ref: "#3840, #3894"
-        reason: "the index after $cc.x is refused (cells-banned), $cc.x.numItems is refused (a <repeat> in a branch interface), a repeat and a select of one name are e0094, and $cc.x.value is cells-unknown-prop; none of their messages quotes the reference"
-        fails:
-            - 'after the load: no error at "$cc.x[1].value"'
-            - 'after the load: unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error cells-banned at "$cc.x[1].value"'
-            - 'after step 1 (load): unexpected error doenet-e0094 at "$cc.x.numItems"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x[1].value"'
-            - 'after step 2 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): no error at "$cc.x[1].value"'
-            - 'after step 3 (load): unexpected error cells-banned at "<math extend=\"$cc.x[1].value\"/>"'
 ```
 
 ```yaml case
@@ -4248,19 +4166,15 @@ expectedFailures:
             - 'after step 6 (setBoolean): shows'
     cells:
         ref: "#4600, #4017, #4776"
-        reason: "with a select in the case, $s.x is cells-unknown-prop and $x an unknown reference: error boxes; and the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
+        reason: "with a select in the case, $x is an unknown reference, an error box; and the case lists no info for a tag made from a name in a conditionalContent with no else, which the cells core gives (doenet-i0055, VALUES-1.2)"
         fails:
             - "after step 4 (load): shows"
-            - 'after step 4 (load): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 4 (load): unexpected error doenet-w0104 at "$x"'
             - "after step 5 (setBoolean): shows"
-            - 'after step 5 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 5 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - "after step 6 (setBoolean): shows"
-            - 'after step 6 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 6 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - "after step 7 (setBoolean): shows"
-            - 'after step 7 (setBoolean): unexpected error cells-unknown-prop at "$s.x"'
             - 'after step 7 (setBoolean): unexpected error doenet-w0104 at "$x"'
             - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
             - 'after the load: unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
@@ -4274,6 +4188,10 @@ expectedFailures:
             - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$x\"/>"'
             - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.x\"/>"'
             - 'after step 3 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$x\"/>"'
+            - 'after step 4 (load): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
+            - 'after step 5 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
+            - 'after step 6 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
+            - 'after step 7 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$s.x\"/>"'
 ```
 
 ```yaml case
@@ -4514,30 +4432,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1, 2 [1, 2] [1, 2] [1, 2] [1] [2^{2}]" }
-expectedFailures:
-    cells:
-        ref: "#3840, #4603, #3894"
-        reason: "a list of numbers and one of maths named alike are compared by tag, so each reference to the name is e0094; of maths in both, a list made from $x or $cc.x, and $cc.x[1], show numbers in place of the entries; the index after $x is refused (cells-banned)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error doenet-e0094 at "$x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after the load: unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "$cc.x[1]"'
-            - 'after step 2 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 3 (load): shows'
-            - 'after step 3 (load): unexpected error cells-banned at "<math>$x[2]^2</math>"'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): unexpected error cells-banned at "<math>$x[2]^2</math>"'
 ```
 
 ```yaml case
@@ -4708,13 +4602,6 @@ expectedFailures:
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$cc.x"'
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4594, #4584, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $cc[1].x is cells-not-indexable"
-        fails:
-            - "after step 1 (load): shows"
-            - 'after step 2 (load): no error at "$cc[1].x"'
-            - 'after step 2 (load): unexpected error cells-not-indexable at "$cc[1].x"'
 ```
 
 ```yaml case
@@ -4769,11 +4656,10 @@ expectedFailures:
             - 'after step 3 (load): unexpected error doenet-e0093 at "<math extend=\"$h.x\"/>"'
     cells:
         ref: "#4594, #4600, #3045"
-        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is cells-unknown-prop"
+        reason: "a tag made from a reference that is an error by the branch rule is an error box, not the tag as ＿ with its box after it; $t.x, a name in a select's options in a case, is doenet-e0093"
         fails:
-            - "after step 3 (load): shows"
             - 'after step 4 (load): no error at "$t.x"'
-            - 'after step 4 (load): unexpected error cells-unknown-prop at "$t.x"'
+            - 'after step 4 (load): unexpected error doenet-e0093 at "$t.x"'
 ```
 
 ```yaml case
@@ -5019,12 +4905,12 @@ expectedFailures:
             - 'after step 1 (load): unexpected error doenet-e0094 at "<math extend=\"$h.x\"/>"'
     cells:
         ref: "#4600"
-        reason: "a name in the options of a <select> in a case is cells-unknown-prop, whose message doesn't quote the reference"
+        reason: "a name in the options of a <select> in a case is doenet-e0093"
         fails:
             - 'after the load: no error at "$h.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
             - 'after step 1 (load): no error at "$h.x"'
-            - 'after step 1 (load): unexpected error cells-unknown-prop at "$h.x"'
+            - 'after the load: unexpected error doenet-e0093 at "$h.x"'
+            - 'after step 1 (load): unexpected error doenet-e0093 at "$h.x"'
 ```
 
 ```yaml case
@@ -5043,12 +4929,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$s[3].x"'
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
-    cells:
-        ref: "#3075"
-        reason: "a silent blank, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -5228,18 +5108,6 @@ steps:
     - do: load
       doenetML: <booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><integer name="x">1</integer></case><case condition="true"><number name="x">2.5</number></case></conditionalContent><p><number extend="$x.value"/></p>
       expect: { shows: "[false] 2.5 2.5" }
-expectedFailures:
-    cells:
-        ref: "#4599"
-        reason: "a property after the name is NaN while the number is shown and a blank while the integer is"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 3 (load): shows'
-            - 'after step 4 (setBoolean): shows'
-            - 'after step 5 (setBoolean): shows'
-            - 'after step 6 (load): shows'
 ```
 
 ```yaml case
@@ -5329,9 +5197,8 @@ expectedFailures:
             - 'after step 1 (reload): unexpected warning doenet-w0104 at "<repeat extend=\"$cx.x.y\"/>"'
     cells:
         ref: "#3075, #4742, #4745"
-        reason: "each repeat is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
+        reason: "each repeat but the one past the picks is refused (cells-banned) at the tag, not an error at the reference; a copy of a section holding a select is refused"
         fails:
-            - 'after the load: no error at "$s[3].r"'
             - 'after the load: no error at "$sec2.ss[3].rq"'
             - 'after the load: no error at "$cx.x.y"'
             - 'after the load: no error at "$cr.rr.x.y"'
@@ -5343,7 +5210,6 @@ expectedFailures:
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cr.rr.x.y\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$cl.rl\"/>"'
             - 'after the load: unexpected error cells-banned at "<repeat extend=\"$su.rr\"/>"'
-            - 'after step 1 (reload): no error at "$s[3].r"'
             - 'after step 1 (reload): no error at "$sec2.ss[3].rq"'
             - 'after step 1 (reload): no error at "$cx.x.y"'
             - 'after step 1 (reload): no error at "$cr.rr.x.y"'
@@ -5480,9 +5346,7 @@ expectedFailures:
             - 'after step 5 (load): unexpected error cells-not-indexable at "$cc.x[1]": ''$cc.x'' is'
             - 'after step 6 (load): shows'
             - 'after step 7 (load): shows'
-            - 'after step 7 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
             - 'after step 8 (load): shows'
-            - 'after step 8 (load): unexpected error cells-unsupported at "<shuffle name=\"x\">$P.xs</shuffle>": unsupported: a whole list as one operand of a <shuffle>: its entries are not spliced'
             - 'after step 9 (load): shows'
             - 'after step 9 (load): unexpected error cells-banned at "$cc.x[1].y": not allowed: ''$cc.x.y'': an index after an interface name'
             - 'after the load: unexpected error doenet-e0094 at "$cc.x"'
@@ -5590,14 +5454,6 @@ expectedFailures:
             - 'after step 11 (load): shows'
             - 'after step 11 (load): no error at "$cc.x"'
             - "after step 11 (load): unexpected warning doenet-w0224 at \"$cc.x\": `$cc.x`: the type of the items of `x` in case 1 of `cc` can't be read when the document loads, so it can't be checked to be the same in every case. Give the `<repeat>` items whose type is known: write `componentType` on a `<collect>` it reads, or name components of one type."
-    cells:
-        ref: "#3015, #4672, #3825"
-        reason: "a reference to a whole conditional, a sort of a list property and a repeat over a group of a math and a text are refused, each an error box of its own"
-        fails:
-            - 'after step 5 (load): shows'
-            - 'after step 5 (load): unexpected error cells-unsupported at "<sort name=\"x\">$P.xs</sort>": unsupported: a whole list as one operand of a <sort>: its entries are not spliced'
-            - 'after step 11 (load): shows'
-            - 'after step 11 (load): unexpected error cells-unsupported at "<repeat name=\"x\" for=\"$mt\" valueName=\"v\">$v</repeat>": unsupported: <repeat for> over a <group> whose items are no values of one type'
 ```
 
 ```yaml case
@@ -5645,10 +5501,6 @@ expectedFailures:
             - 'after the load: shows'
             - 'after the load: no error at "$cc.x[1]"'
             - "after the load: unexpected error cells-banned at \"<math name=\\\"m\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
-            - 'after step 1 (load): shows'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): no error at "$cc.x[1]"'
-            - "after step 2 (load): unexpected error cells-banned at \"<text name=\\\"t\\\" extend=\\\"$cc.x[1]\\\"/>\": not allowed: '$cc.x': an index after an interface name"
 ```
 
 ```yaml case
@@ -5728,23 +5580,6 @@ steps:
           shows: "[true] (1, 2) [⟦⟧]"
           diagnostics:
               - { level: error, marks: '$cc[2]', quotes: ['$cc[2]', '<else>'], code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a conditional is cells-not-indexable, and one after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
-        fails:
-            - 'after the load: no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after the load: unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 1 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 2 (reload): no error at "$cc[2]" quoting ["$cc[2]","case 1","<else>"]'
-            - "after step 2 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 7 (load): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 7 (load): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 8 (setBoolean): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 8 (setBoolean): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
-            - 'after step 9 (reload): no error at "$cc[2]" quoting ["$cc[2]","<else>"]'
-            - "after step 9 (reload): unexpected error cells-not-indexable at \"$cc[2]\": '$cc' is"
 ```
 
 ```yaml case
@@ -5961,39 +5796,6 @@ steps:
               - { name: p, shows: "[⟦⟧]" }
           diagnostics:
               - { level: error, marks: '$cc[2]', code: doenet-e0095 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "an index after a one-pick select whose options hold several is cells-unsupported, its message quoting the select, not the reference"
-        fails:
-            - 'after the load: no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after the load: unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 1 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 1 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 2 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 2 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 3 (load): no error at "$s[2]" quoting ["$s[2]","option 2"]'
-            - "after step 3 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 4 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 4 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 5 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 5 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 6 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 6 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 7 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 7 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 8 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 8 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 9 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 9 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 10 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 10 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 11 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g1"]'
-            - "after step 11 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 12 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 12 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
-            - 'after step 13 (load): no error at "$s[2]" quoting ["$s[2]","option 2","$g2"]'
-            - "after step 13 (load): unexpected error cells-unsupported at \"$s[2]\": unsupported: '$s' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name"
 ```
 
 ```yaml case
@@ -6079,23 +5881,23 @@ steps:
 expectedFailures:
     cells:
         ref: "#3811, #3794"
-        reason: "an extend of an iteration is refused, and an index after an iteration holding a list is cells-not-indexable"
+        reason: "lists of different lengths named alike in the branches, read in the iteration, are refused (cells-unsupported)"
         fails:
             - 'after the load: p shows'
             - "after the load: unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - "after the load: unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
             - 'after step 1 (setBoolean): p shows'
             - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - "after step 1 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
             - 'after step 2 (setBoolean): p shows'
             - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - "after step 2 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
             - 'after step 3 (setBoolean): p shows'
             - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - "after step 3 (setBoolean): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
             - 'after step 4 (reload): p shows'
             - "after step 4 (reload): unexpected error cells-not-indexable at \"$e[2]\": '$e' is"
-            - "after step 4 (reload): unexpected error cells-not-indexable at \"$r[1][2]\": '$r' is"
+            - 'after the load: unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
+            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
+            - 'after step 3 (setBoolean): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
+            - 'after step 4 (reload): unexpected error cells-unsupported at "<repeat name=\"r\" for=\"1\" valueName=\"v\">$cc.x</repeat>"'
 ```
 
 ```yaml case
@@ -6183,11 +5985,7 @@ expectedFailures:
         ref: "#3163"
         reason: "an index after a <conditionalContent> is an error (cells-not-indexable)"
         fails:
-            - "after the load: shows"
             - 'after the load: no info at "$cc[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6378,16 +6176,6 @@ expect:
     diagnostics:
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
         - { level: warning, marks: "$cc", quotes: ["$cc"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4581"
-        reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: no warning at "$cc" quoting ["$cc"]'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($cc, 1)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f\" input=\"$cc 1\"/>"'
 ```
 
 ```yaml case
@@ -6559,42 +6347,22 @@ expectedFailures:
         reason: "a function given a conditionalContent is refused (cells-no-default-prop)"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$mix" quoting ["$mix"]'
-            - 'after the load: no warning at "$mix" quoting ["$mix"]'
             - 'after the load: unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after the load: unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 1 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 1 (setBoolean): no info at "$$f2($cc)"'
             - 'after step 1 (setBoolean): no info at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 2 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 2 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 3 (reload): shows'
-            - 'after step 3 (reload): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 3 (reload): no warning at "$mix" quoting ["$mix"]'
             - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 3 (reload): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
             - 'after step 4 (setBoolean): shows'
-            - 'after step 4 (setBoolean): no warning at "$mix" quoting ["$mix"]'
-            - 'after step 4 (setBoolean): no warning at "$mix" quoting ["$mix"]'
             - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f2($cc)"'
             - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f2\" input=\"$cc\"/>"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "$$f3($mix)"'
-            - 'after step 4 (setBoolean): unexpected error cells-no-default-prop at "<evaluate function=\"$f3\" input=\"$mix\"/>"'
 ```
 
 ```yaml case
@@ -6628,18 +6396,10 @@ expectedFailures:
         reason: "a function given a conditionalContent, a group or a select is refused, and a conditionalContent with only an else is refused"
         fails:
             - 'after the load: shows'
-            - 'after the load: no warning at "$two" quoting ["$two"]'
-            - 'after the load: no warning at "$gtwo" quoting ["$gtwo"]'
-            - 'after the load: no warning at "$para" quoting ["$para"]'
             - 'after the load: no warning at "$$f($none, 4)"'
             - 'after the load: no warning at "<evaluate function=\"$f\" input=\"$none 4\"/>"'
             - 'after the load: no warning at "$$h($gr)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($two)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($two)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($gtwo)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$h($gtwo)"'
-            - 'after the load: unexpected error cells-no-default-prop at "$$f($para, 1)"'
-            - 'after the load: unexpected error cells-bad-math at "$$f($cc2)"'
+            - 'after the load: unexpected error cells-unsupported at "$$f($cc2)"'
 ```
 
 ```yaml case
@@ -6683,19 +6443,6 @@ expectedFailures:
             - 'after step 4 (setBoolean): no error at "$cc[3]"'
             - 'after step 5 (reload): shows'
             - 'after step 5 (reload): no error at "$cc[3]"'
-    cells:
-        ref: "#4584"
-        reason: "an index after a <conditionalContent> is refused (cells-not-indexable): error boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after step 2 (reload): shows'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6722,16 +6469,6 @@ principle: LISTS-2.4
 name: an index after a group holding a reference to a conditional or a one-pick select reaches into what it shows
 doenetML: <conditionalContent name="cc"><case condition="true"><math>(1,2)</math></case></conditionalContent><select name="s"><option><math>(3,4)</math></option></select><group name="g">$cc</group><group name="h">$s</group><p>$g[1] $g[2] $h[1] $h[2]</p>
 expect: { shows: "( 1, 2 ) ( 3, 4 ) ( 1, 2 ) ( 3, 4 ) 1 2 3 4" }
-expectedFailures:
-    cells:
-        ref: "#3015, #4584"
-        reason: "$cc in a group is refused, and an index after a group holding a reference is cells-not-indexable"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$g[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[1]"'
-            - 'after the load: unexpected error cells-not-indexable at "$h[2]"'
 ```
 
 ```yaml case
@@ -6742,15 +6479,6 @@ expect:
     shows: "5, 6 6 ⟦e0071⟧"
     diagnostics:
         - { level: error, marks: '<repeat name="e" extend="$cc[1]"/>', quotes: ["$cc[1]", "<repeat>"], code: doenet-e0071 }
-expectedFailures:
-    cells:
-        ref: "#4584, #3045"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box; the repeat made from $cc[1] is its own error, cells-banned, whose message doesn't quote the reference or the tag"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
-            - 'after the load: unexpected error cells-banned at "<repeat name=\"e\" extend=\"$cc[1]\"/>"'
 ```
 
 ```yaml case
@@ -6761,13 +6489,6 @@ expect:
     shows: "1, 2 ⟦e0064⟧ 2"
     diagnostics:
         - { level: error, marks: <math extend="$cc"/>, quotes: ["$cc", "<math>"], code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#4584"
-        reason: "$cc[2] is refused (cells-not-indexable): an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[2]"'
 ```
 
 ```yaml case
@@ -6800,13 +6521,10 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after the load: unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 1 (setBoolean): shows'
             - 'after step 1 (setBoolean): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$cc[1]"'
             - 'after step 2 (reload): shows'
             - 'after step 2 (reload): no error at "<boolean extend=\"$cc[1]\"/>"'
-            - 'after step 2 (reload): unexpected error cells-not-indexable at "$cc[1]"'
 ```
 
 ```yaml case
@@ -6834,12 +6552,6 @@ expectedFailures:
             - 'after the load: no error at "$s.numItems"'
             - 'after the load: unexpected warning doenet-w0100 at "$s[1]"'
             - 'after the load: unexpected warning doenet-w0104 at "$s.numItems"'
-    cells:
-        ref: "#4547"
-        reason: "$s[1] of the number is the number itself, with no diagnostic"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no error at "$s[1]"'
 ```
 
 ```yaml case
@@ -6978,13 +6690,6 @@ expectedFailures:
             - 'after step 1 (load): no error at "$a3[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a2[1]"'
             - 'after step 1 (load): unexpected warning doenet-w0100 at "$a3[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index after the number is the number itself, with no diagnostic"
-        fails:
-            - 'after step 1 (load): shows'
-            - 'after step 1 (load): no error at "$a2[1]"'
-            - 'after step 1 (load): no error at "$a3[1]"'
 ```
 
 ```yaml case
@@ -7028,15 +6733,10 @@ expectedFailures:
         reason: "an extend or a copy of a <select> is refused (cells-banned), and an index after it is cells-not-indexable, whose message doesn't quote the reference"
         fails:
             - 'after the load: no error at "$s2[1]"'
-            - 'after the load: no error at "$s3[1]"'
             - 'after step 1 (load): shows'
             - 'after step 1 (load): no error at "$s2[1]"'
-            - 'after step 2 (load): no error at "$s2[1]"'
             - 'after the load: unexpected error cells-unsupported at "$s2[1]"'
-            - 'after the load: unexpected error cells-unsupported at "$s3[1]"'
             - 'after step 1 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
-            - 'after step 2 (load): shows'
-            - 'after step 2 (load): unexpected error cells-unsupported at "<math extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -7070,14 +6770,9 @@ expectedFailures:
         reason: "an extend of a <select> is refused (cells-banned), $s in a group is refused, and names after the groups are unknown"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$g.x"'
-            - 'after the load: no error at "$g.y"'
             - 'after the load: no error at "$h.x"'
             - 'after the load: unexpected error cells-unsupported at "$s"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.x"'
-            - 'after the load: unexpected error cells-unknown-prop at "$g.y"'
             - 'after the load: unexpected error cells-unknown-prop at "$h.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$s2\"/>"'
 ```
 
 ```yaml case
@@ -7121,14 +6816,6 @@ expectedFailures:
             - 'after the load: unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
             - 'after step 1 (reload): no error at "$s2[1]"'
             - 'after step 1 (reload): unexpected error doenet-e0095 at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-    cells:
-        ref: "#3893"
-        reason: "a copy of a <select> is refused (cells-banned), an error of its own beside the two at $s2[1]"
-        fails:
-            - 'after the load: no error at "$s2[1]'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
-            - 'after step 1 (reload): no error at "$s2[1]'
-            - 'after step 1 (reload): unexpected error cells-unsupported at "<point name=\"P\" extend=\"$s2[1]\"/>"'
 ```
 
 ```yaml case
@@ -7157,13 +6844,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0181 at "<math extend=\"$s[3].x\"/>"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3]"'
             - 'after the load: unexpected warning doenet-w0181 at "$s[3].x"'
-    cells:
-        ref: "#3075"
-        reason: "nothing is reported, and a blank"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "$s[3]"'
-            - 'after the load: no error at "$s[3].x"'
 ```
 
 ```yaml case
@@ -7229,29 +6909,6 @@ expectedFailures:
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s4[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s5[1]"'
             - 'after step 2 (typeMath): unexpected warning doenet-w0100 at "$s6[1]"'
-    cells:
-        ref: "#4547"
-        reason: "an index into one number or text gives it, with no diagnostic"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: no error at "$s1[1]"'
-            - 'after the load: no error at "$s2[1]"'
-            - 'after the load: no error at "$s3[1]"'
-            - 'after the load: no error at "$s4[1]"'
-            - 'after the load: no error at "$s5[1]"'
-            - 'after the load: no error at "$s6[1]"'
-            - 'after step 1 (typeMath): no error at "$s1[1]"'
-            - 'after step 1 (typeMath): no error at "$s2[1]"'
-            - 'after step 1 (typeMath): no error at "$s3[1]"'
-            - 'after step 1 (typeMath): no error at "$s4[1]"'
-            - 'after step 1 (typeMath): no error at "$s5[1]"'
-            - 'after step 1 (typeMath): no error at "$s6[1]"'
-            - 'after step 2 (typeMath): no error at "$s1[1]"'
-            - 'after step 2 (typeMath): no error at "$s2[1]"'
-            - 'after step 2 (typeMath): no error at "$s3[1]"'
-            - 'after step 2 (typeMath): no error at "$s4[1]"'
-            - 'after step 2 (typeMath): no error at "$s5[1]"'
-            - 'after step 2 (typeMath): no error at "$s6[1]"'
 ```
 
 ```yaml case
@@ -7276,15 +6933,6 @@ steps:
           shows: "1 1, 1 1 1 1 ⟦⟧"
           diagnostics:
               - { level: error, marks: '<math name="m" extend="$t"/>', code: doenet-e0064 }
-expectedFailures:
-    cells:
-        ref: "#3893"
-        reason: "a copy of a select is refused (cells-banned), and a math made from it cells-boxed-referent"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
-            - 'after the load: unexpected error cells-banned at "<math name=\"m\" extend=\"$t\"/>"'
-            - 'after step 1 (load): no error at "<math name=\"m\" extend=\"$t\"/>'
 ```
 
 ```yaml case

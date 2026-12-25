@@ -13,6 +13,7 @@ import {
     type CreativeCommonsVersion,
     toNumberOrNaN,
 } from "@doenet/utils";
+import { asArray } from "./_view-values";
 
 /** A license resolved into the pieces the attribution sentence needs. */
 type AttributionLicense = {
@@ -157,8 +158,8 @@ export function renderImageAttribution({
             }
         }
     } else {
-        const names = licenseNames ?? [];
-        const urls = licenseUrls ?? [];
+        const names = asArray<string>(licenseNames);
+        const urls = asArray<string | null>(licenseUrls);
         licenses = names.map((name, i) => ({
             kind: "generic" as const,
             label: name,

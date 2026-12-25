@@ -241,3 +241,9 @@ test("a nested document's root class is no difference", () => {
     );
     assert.deepEqual(dom, []);
 });
+
+test("a cascade is one renderer: JS's cascade and the cells view's div", async () => {
+    const { canonicalComp } = await import("./compare.mjs");
+    assert.equal(canonicalComp("cascade"), "div");
+    assert.equal(canonicalComp("cascadeMessage"), "p");
+});

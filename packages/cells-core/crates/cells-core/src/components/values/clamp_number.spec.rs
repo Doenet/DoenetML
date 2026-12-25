@@ -62,4 +62,20 @@ spec! {
             "m.expr" = "[[5]]", "v.expr" = "2", "ci.value" = 1, "wi.value" = 0,
         }
     }
+
+    // A `<math>`'s attributes, as the current core's (a math there,
+    // #2866): `parseScientificNotation` reads `1.2E2` as one number; the
+    // rest change no number, and are read back as written.
+    case "a math's attributes: scientific notation read, the rest no change" {
+        doenet r#"<clampNumber name="c" upperValue="1000" parseScientificNotation>1.2E2</clampNumber>
+                  <clampNumber name="d" upperValue="1000">1.2E2</clampNumber>
+                  <clampNumber name="e" upperValue="10" simplify expand>(1+2)^2</clampNumber>
+                  <clampNumber name="f" upperValue="10" splitSymbols="false" functionSymbols="g">g(2)</clampNumber>
+                  <wrapNumberPeriodic name="w" upperValue="10" createIntervals createVectors>(1,2)</wrapNumberPeriodic>
+                  <text name="t">$c.parseScientificNotation $w.createIntervals $w.createVectors $e.simplify $f.splitSymbols</text>"#;
+        expect {
+            "c.value" = 120, "d.value" = f64::NAN, "e.value" = 9, "f.value" = f64::NAN, "w.value" = f64::NAN,
+            "t.value" = "true true true full false",
+        }
+    }
 }

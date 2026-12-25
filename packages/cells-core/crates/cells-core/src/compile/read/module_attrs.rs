@@ -259,7 +259,12 @@ impl Reader<'_> {
 
     /// Whether element `e` is a named child of a `<moduleAttributes>`
     /// directly in a `<module>`, or a clone of one.
-    fn declares_module_attr(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+    pub(in crate::compile) fn declares_module_attr(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> bool {
         let elems = &self.outlined(t).elems;
         let el = &elems[e.index()];
         if el.node != NodeId::NONE {

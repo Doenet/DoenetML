@@ -70,7 +70,7 @@ spec! {
 
     case "a bare copy has the referent's entries" {
         doenet r#"<list type="number" name="l">1 2 3</list>
-                  <list type="number" name="c" extend="$l"/>
+                  <list name="c" extend="$l"/>
                   <number name="x">$c[3]</number>"#;
         expect { "c.numbers" = [1, 2, 3], "x.value" = 3 }
     }

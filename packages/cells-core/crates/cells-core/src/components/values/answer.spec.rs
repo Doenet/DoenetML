@@ -781,7 +781,7 @@ spec! {
         doenet r#"<answer name="a" type="text"><textInput name="ti" prefill="hello"/><award>yes</award></answer>
                   <number name="n">$a.response + 1</number>
                   <boolean name="b">$a.response > 3</boolean>"#;
-        expect { "n.value" = crate::program::MISSING, "b.value" = 0 }
+        expect { "n.value" = f64::NAN, "b.value" = 0 }
         diagnostics["doenet-w0204"]
     }
 
@@ -951,10 +951,12 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
-    case "refused: referencesAreResponses naming an index into a group" {
+    // An index after a group of one reads into its component (LISTS-2.4,
+    // #4584): `$g[1]` is the point's first coordinate, a response.
+    case "referencesAreResponses naming an index into a group of one" {
         doenet r#"<group name="g"><point/></group><mathInput name="mi"/>
                   <answer><award referencesAreResponses="$g[1]"><when>$mi = 1</when></award></answer>"#;
-        diagnostics["cells-not-indexable", "cells-unsupported"]
+        diagnostics[]
     }
 
     // A hand-graded answer (ADR 0098) records what is submitted and earns
@@ -1320,6 +1322,25 @@ spec! {
         expect { "a.credit" = 1, "b.credit" = 1, "c.credit" = 1, "d.credit" = 0 }
     }
 
+    // As written, a simplification that folds numbers makes each number
+    // its float first, `π` included, as the current core's
+    // `checkEquality`: a response of decimals matches within the allowed
+    // error (#3712); keeping the order, it must keep the order.
+    case "simplifyOnCompare with an allowed error folds pi into numbers" {
+        doenet r#"<answer name="p" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare="numbersPreserveOrder"><mathInput name="mp"/>(2pi+1x+4x+pi+6)^3</answer>
+                  <answer name="n" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare="numbers"><mathInput name="mn"/>(2pi+1x+4x+pi+6)^3</answer>
+                  <answer name="f" symbolicEquality allowedErrorInNumbers="0.001" simplifyOnCompare><mathInput name="mf"/>(2pi+1x+4x+pi+6)^3</answer>"#;
+        request { "mp.expr" = "(6.28318+x+4x+9.14159)^3", "mn.expr" = "(6.28318+x+4x+9.13)^3", "mf.expr" = "(x+15.42478+4x)^3" }
+        act("p", "submitAnswer")
+        act("n", "submitAnswer")
+        act("f", "submitAnswer")
+        expect { "p.credit" = 1, "n.credit" = 1, "f.credit" = 1 }
+        request { "mp.expr" = "(x+15.42478+4x)^3", "mn.expr" = "(x+15.4+4x)^3" }
+        act("p", "submitAnswer")
+        act("n", "submitAnswer")
+        expect { "p.credit" = 0, "n.credit" = 0 }
+    }
+
     // `caseInsensitiveMatch` on an answer of no `type` compares the texts
     // of its conditions without regard to case (#3640).
     case "caseInsensitiveMatch on an answer holding a text input" {
@@ -1474,5 +1495,17 @@ spec! {
         request { "m.expr" = "(x,y)" }
         act("a", "submitAnswer")
         expect { "a.credit" = 1, "v.value" = 1, "f.value" = 1 }
+    }
+
+    // `conditionSatisfied`, the current core's name of a `<when>`'s value.
+    case "a when's conditionSatisfied is its value" {
+        doenet r#"<answer name="a"><mathInput name="m"/><award><when name="w" matchPartial>$m = (x,y)</when></award></answer>
+                  <p><boolean name="c">$w.conditionSatisfied</boolean></p>"#;
+        request { "m.expr" = "(x,z)" }
+        act("a", "submitAnswer")
+        expect { "c.value" = 0 }
+        request { "m.expr" = "(x,y)" }
+        act("a", "submitAnswer")
+        expect { "c.value" = 1 }
     }
 }

@@ -34,5 +34,10 @@ component! {
         matchBlanks: echo("false"),
         matchPartial: echo("false"),
     }
+    // The current core's name of whether its condition holds, its value
+    // (`When.js`: `fractionSatisfied === 1`).
+    alternate_names {
+        conditionSatisfied: value,
+    }
     owner: Award,
 }

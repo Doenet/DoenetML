@@ -58,3 +58,24 @@ fn a_line_equation_inlines_maths_written_after_it() {
     assert_close!(v(&doc, "l", "slope"), 2.0);
     assert_close!(v(&doc, "l", "yIntercept"), 1.0);
 }
+
+/// An equilibrium line is a line (the current core's `EquilibriumLine`
+/// extends `Line`): its equation's variables, and its equation as text
+/// and as LaTeX in them, as the current core's.
+#[test]
+fn an_equilibrium_lines_equation_reads_as_a_lines() {
+    let d = cells_core::testing::test_utils::load(
+        r#"<graph><equilibriumLine name="e" through="(1,2) (3,7)"/>
+           <equilibriumLine name="v" variables="s t" through="(1,2) (3,7)" displayDigits="2"/></graph>
+           <p name="p">$e.variables|$e.text|$e.latex</p><p name="q">$v.variables|$v.text|$v.latex</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        common::text(&d, "p"),
+        "x, y|0 = -5 x + 2 y + 1|0 = -5 x + 2 y + 1"
+    );
+    assert_eq!(
+        common::text(&d, "q"),
+        "s, t|0 = -5 s + 2 t + 1|0 = -5 s + 2 t + 1"
+    );
+}

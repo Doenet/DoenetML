@@ -130,6 +130,10 @@ pub(in crate::compile) struct Settled {
     /// actionName="addChildren">` with a static target) has to the count
     /// of the children it adds, its target's `_addedChildren` (ADR 0138).
     pub(in crate::compile) added: HashMap<(TemplateId, ElemId), RefId>,
+    /// By (template, list), the node of the list of its own pieces a bare
+    /// `copy` copies, which outlining settled as a list of its own of those
+    /// pieces, its `extend` dropped (#4106).
+    pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the
@@ -152,6 +156,16 @@ pub(in crate::compile) struct Settled {
     /// of texts marked isResponse that the response records, one entry
     /// each (#3668).
     pub(in crate::compile) entry_responses: HashMap<(TemplateId, ElemId), Vec<RefId>>,
+    /// By (template, answer), each `<collect isResponse>` in its whens
+    /// (#3668): one response of what it collects, counted as a response
+    /// per component it collects.
+    pub(in crate::compile) collect_responses: HashMap<(TemplateId, ElemId), Vec<ElemId>>,
+    /// The answers, by (template, answer), whose responses are of more than
+    /// one type in places known only as the document runs (TYPES-2.3,
+    /// #3680): a `<conditionalContent>` with no else among its considered
+    /// responses, beside one of another type. A reference that reads them
+    /// all is `doenet-e0091`.
+    pub(in crate::compile) undecided_responses: HashMap<(TemplateId, ElemId), ()>,
     /// By (template, answer), the inputs outside it that name it with
     /// `forAnswer` (ADR 0094), in document order, each with a reference to
     /// it from the answer: its inputs, a response each.

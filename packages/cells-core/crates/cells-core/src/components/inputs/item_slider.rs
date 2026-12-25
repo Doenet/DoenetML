@@ -86,18 +86,18 @@ impl ComponentType {
 
     /// The type of an element of this type that extends one of type
     /// `referent`: a `<slider>` extending a slider of values written in
-    /// it is one too.
-    pub(crate) fn extending(self, referent: ComponentType) -> ComponentType {
-        if self == ComponentType::Slider
+    /// it is one too, and a choice input writing no children of its own
+    /// one of the values its referent's choices settled (#3731).
+    pub(crate) fn extending(self, referent: ComponentType, writes_children: bool) -> ComponentType {
+        let slider = self == ComponentType::Slider
             && matches!(
                 referent,
                 ComponentType::ItemSlider | ComponentType::TextSlider
-            )
-        {
-            referent
-        } else {
-            self
-        }
+            );
+        let choices = !writes_children
+            && super::super::is_choice_input(self)
+            && super::super::is_choice_input(referent);
+        if slider || choices { referent } else { self }
     }
 
     /// The tag of the children whose count is the entries of this type's

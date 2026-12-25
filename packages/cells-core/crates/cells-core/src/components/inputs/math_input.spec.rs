@@ -82,6 +82,19 @@ spec! {
         expect { "u.value" = "0.0000000007000000000" }
     }
 
+    // Its own defaults: 10 significant digits, and no small number shown
+    // as zero; one written as zero there is. A math holding it takes
+    // none of its defaults, only what it writes (#3630).
+    case "a small number shows, not as zero, unless written so" {
+        doenet r#"<mathInput name="mi"/><mathInput name="mz" displaySmallAsZero="false"/>
+                  <text name="t" extend="$mi.text"/>
+                  <math name="m">$mi</math><text name="u" extend="$m.text"/>
+                  <math name="n">$mz</math><text name="v" extend="$n.text"/>"#;
+        request { "mi.expr" = "0.00000000000000004736286523434185" }
+        request { "mz.expr" = "0.00000000000000004736286523434185" }
+        expect { "t.value" = "4.736286523 * 10⁻¹⁷", "u.value" = "0", "v.value" = "4.74 * 10⁻¹⁷" }
+    }
+
     case "unbound: what is typed, its value the number it is" {
         doenet r#"<mathInput name="mi" prefill="x+1"><label>m</label></mathInput>
                   <math name="m" simplify>$mi + $mi</math>"#;
@@ -140,10 +153,10 @@ spec! {
                   <mathInput name="mj">$ml[2]<label>m</label></mathInput>"#;
         expect { "mi.expr" = "x", "mj.expr" = "y + 1" }
         request { "mi.expr" = "z^2" }
-        expect { "mi.expr" = "z^2", "ml.text" = "z^2, y + 1" }
+        expect { "mi.expr" = "z^2", "ml.text" = "z², y + 1" }
         // A number typed is an expression too.
         request { "mj.expr" = "5" }
-        expect { "mj.expr" = "5", "ml.text" = "z^2, 5" }
+        expect { "mj.expr" = "5", "ml.text" = "z², 5" }
     }
 
     case "bound to a symbolic math, it shows and writes its expression" {

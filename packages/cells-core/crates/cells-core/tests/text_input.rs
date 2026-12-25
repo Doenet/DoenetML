@@ -272,3 +272,24 @@ fn bound_to_a_number_or_a_math_it_is_bound_to_its_text() {
         assert_eq!(doc.rendered_text(p), shown, "{name} {typed:?}");
     }
 }
+
+/// Typing over a missing value, an entry past those a choice input has
+/// chosen, shows the edit and enters it: the edit's base is the missing
+/// value, whatever its bits after a request (#3695).
+#[test]
+fn typing_over_a_missing_value_enters_it() {
+    let mut doc = load(
+        r#"<choiceInput name="ci" selectMultiple><choice>yes</choice><choice>no</choice><choice>maybe</choice></choiceInput>
+        <textInput name="a">$ci.selectedValues[1]</textInput>"#,
+    )
+    .unwrap();
+    let a = doc.resolve_path("a").unwrap();
+    let id = doc.typed_text("maybe");
+    doc.act(a, "updateImmediateValue", &[id]);
+    // The edit shows while it is typed.
+    let edit = doc.cell("a", "immediateValue").unwrap();
+    assert_eq!(doc.text_value(edit), "maybe");
+    doc.act(a, "updateValue", &[]);
+    assert_eq!(doc.value("ci", "selectedIndex"), Some(3.0));
+    assert_eq!(text(&doc, "a"), "maybe");
+}

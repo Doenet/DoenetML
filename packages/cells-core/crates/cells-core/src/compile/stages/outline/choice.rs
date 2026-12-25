@@ -263,7 +263,21 @@ impl Outlining<'_> {
                     );
                 }
             }
-            let num = match d.attr(el, "numToSelect") {
+            // A copy or an extend that writes its own count (`<select
+            // copy="$s" numToSelect="2"/>`) picks as many; else the
+            // source's (#3893).
+            let own_count = |name: &str| {
+                self.choice_own
+                    .filter(|&o| {
+                        o != NodeId::NONE
+                            && d.kind(o) == NodeKind::Element
+                            && d.attr_peek(o, name).is_some()
+                    })
+                    .unwrap_or(el)
+            };
+            let count_node = own_count("numToSelect");
+            let replacement_node = own_count("withReplacement");
+            let num = match d.attr(count_node, "numToSelect") {
                 Some(a) if self.rd().attr_text(a).is_some() => {
                     Some(self.rd().literal_attr(a, "numToSelect")?)
                 }
@@ -280,7 +294,7 @@ impl Outlining<'_> {
             }
             (
                 num.map(|n| n as u32),
-                self.rd().attr_flag(el, "withReplacement"),
+                self.rd().attr_flag(replacement_node, "withReplacement"),
             )
         };
         let mut templates = Vec::with_capacity(branches.len());
@@ -399,6 +413,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -563,7 +578,7 @@ impl Outlining<'_> {
             self.rebuild_choice_extend(t, e, None, &pending, &mut done, 0);
         }
         for (t, id) in std::mem::take(&mut self.work.macros) {
-            match self.choice_ref(t, id) {
+            match self.choice_ref(t, id, false) {
                 Some((e, p)) => {
                     self.replace_ref_child(t, id, e);
                     self.rebuild_choice_extend(t, e, Some(p), &pending, &mut done, 0);
@@ -573,11 +588,32 @@ impl Outlining<'_> {
         }
     }
 
+    /// Each bare `$ref` child that waited for the container copies it
+    /// reads through (`$g.s`, `g` a group made from a pick), once they are
+    /// made: an extend of the select of several it names, rebuilt as
+    /// `rebuild_choice_extends` rebuilds one (ADR 0140, #3894). A reactive
+    /// choice or a select of one so named stays as it was.
+    pub(super) fn rebuild_awaiting_choice_refs(&mut self) {
+        let mut done: HashSet<(TemplateId, ElemId)> = HashSet::default();
+        for (t, id) in std::mem::take(&mut self.awaiting_choice_refs) {
+            if !self.work.macros.contains(&(t, id)) {
+                continue;
+            }
+            if let Some((e, p)) = self.choice_ref(t, id, true) {
+                self.work.macros.retain(|&k| k != (t, id));
+                self.replace_ref_child(t, id, e);
+                self.rebuild_choice_extend(t, e, Some(p), &[], &mut done, 0);
+            }
+        }
+    }
+
     /// The extend a bare `$ref` child `id` makes when it names a reactive
     /// choice or a select of several (no prop, no index): an element of
     /// the choice's type where
     /// the reference stands, its node the reference's, with the plan.
-    fn choice_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(ElemId, RefId)> {
+    /// `late`, once the container copies are made, a select of several
+    /// alone.
+    fn choice_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<(ElemId, RefId)> {
         let site = self
             .outlined(t)
             .sites
@@ -595,10 +631,12 @@ impl Outlining<'_> {
         let n = self.ar.refs.len();
         // A select of several named bare is shown again whole (ADR 0140).
         self.ar.whole_select = true;
-        let p = Reader::new(self.dast, &self.settled)
-            .plan_ref_naming(&mut self.ar, t, scope, m)
-            .ok();
+        let p = Reader::new(self.dast, &self.settled).plan_ref_naming(&mut self.ar, t, scope, m);
         self.ar.whole_select = false;
+        if !late && matches!(p, Err(Error::AwaitsClones { .. })) {
+            self.awaiting_choice_refs.push((t, id));
+        }
+        let p = p.ok();
         let target = p.and_then(|p| {
             let plan = &self.ar.refs[p.index()];
             if plan.prop.is_some() || !plan.entries.is_empty() || plan.names_nothing() {
@@ -613,9 +651,12 @@ impl Outlining<'_> {
             // several is shown again with its picks (ADR 0140); one of one
             // stands in as its pick.
             let def = &self.settled.choices[cid.index()];
-            ((def.reactive || def.num_to_select != Some(1))
-                && !el.component_type.plays(Role::Group))
-            .then_some((p, el.component_type))
+            let kind = if late {
+                !def.reactive && def.num_to_select != Some(1)
+            } else {
+                def.reactive || def.num_to_select != Some(1)
+            };
+            (kind && !el.component_type.plays(Role::Group)).then_some((p, el.component_type))
         });
         let Some((p, component_type)) = target else {
             self.ar.truncate_refs(n);
@@ -669,6 +710,7 @@ impl Outlining<'_> {
             follows: None,
             follow_pick: None,
             follow_held: false,
+            by_iteration: false,
         });
         self.outlined_mut(t).elems[e.index()].body = Body::Choice(ChoiceId::from_index(id));
         Ok(())
@@ -728,9 +770,9 @@ impl Outlining<'_> {
                 }
                 _ => p,
             };
-            let (rt, re) = self
-                .rd()
-                .static_target(&self.ar, t, p)
+            let known = self.choice_extend_target.take();
+            let (rt, re) = known
+                .or_else(|| self.rd().static_target(&self.ar, t, p))
                 .ok_or_else(refused)?;
             if pending.contains(&(rt, re)) && depth < 16 {
                 self.rebuild_choice_extend(rt, re, None, pending, done, depth + 1);
@@ -776,6 +818,27 @@ impl Outlining<'_> {
             let r = self.add_choice(t, e, source);
             self.no_branch_names = was;
             self.choice_own = was_own;
+            // Writing no count of its own, it picks as many as its referent
+            // (a copy of a copy, `<select copy="$s2"/>` of `<select
+            // copy="$s" numToSelect="2"/>`, #3893).
+            if r.is_ok()
+                && !reactive
+                && let Body::Choice(mine) = self.outlined(t).elems[e.index()].body
+            {
+                let d = self.dast;
+                let writes = |name: &str| {
+                    own != NodeId::NONE
+                        && d.kind(own) == NodeKind::Element
+                        && d.attr_peek(own, name).is_some()
+                };
+                let theirs = self.settled.choices[cid.index()].clone();
+                if !writes("numToSelect") {
+                    self.settled.choices[mine.index()].num_to_select = theirs.num_to_select;
+                }
+                if !writes("withReplacement") {
+                    self.settled.choices[mine.index()].with_replacement = theirs.with_replacement;
+                }
+            }
             // A select made again takes its referent's picks, as one in an
             // extended container does (ADR 0140); a `copy` draws its own
             // (COPIES-1.1).

@@ -50,6 +50,11 @@ impl SourceReader<'_> {
         if owner.plays(crate::components::Role::BooleanValue) && self.is_list_element(n) {
             return true;
         }
+        // In a `<math>`, a `<list>` is its value written there: a blank
+        // outside brackets, its items in them (LISTS-1.7, LISTS-2.9, #4315).
+        if def.children.kind == ChildrenKind::Math && self.is_list_element(n) {
+            return true;
+        }
         self.is_value_element_in(&def.children, n)
     }
 
@@ -340,7 +345,8 @@ impl SourceReader<'_> {
     /// 0088, amended): its attributes only `function` and `input`, its
     /// function one name with no prop or index, and every element of that
     /// name a `<function>` with none of the attributes that make one other
-    /// than a plain formula, symbolic, its variables written out. Any other evaluation in a value position is
+    /// than a plain formula, symbolic, its variables written out, none a
+    /// module's attribute. Any other evaluation in a value position is
     /// built as an `<evaluate>`, its value read as a leaf: right for any
     /// function, so a plain one judged otherwise costs only a component.
     pub(in crate::compile) fn evaluation_inlines(&self, n: NodeId) -> bool {
@@ -390,9 +396,25 @@ impl SourceReader<'_> {
             if !symbolic || !literal_variables {
                 return false;
             }
+            if self.declared_by_module(k) {
+                return false;
+            }
             found = true;
         }
         found
+    }
+
+    /// Whether element node `k` is a child of a `<moduleAttributes>`: a
+    /// module's attribute (ADR 0117), which a copy of the module may give
+    /// other content, so a function's formula as written there is not its
+    /// value and is never inlined (CORE-REQUESTS row 214).
+    pub(in crate::compile) fn declared_by_module(&self, k: NodeId) -> bool {
+        let d = self.dast;
+        NodeId::below(d.len()).any(|p| {
+            d.kind(p) == NodeKind::Element
+                && d.str(p) == "moduleAttributes"
+                && d.children(p).contains(&k)
+        })
     }
 
     /// The element outlining built for node `n`, an element in a value

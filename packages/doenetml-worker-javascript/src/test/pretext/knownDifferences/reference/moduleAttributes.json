@@ -1,5 +1,6 @@
 {
     "reference/moduleAttributes.mdx#54c6c269a3": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/moduleAttributes.mdx:28): xml: <circle> attributes"
     }
 }

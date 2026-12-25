@@ -77,3 +77,29 @@ Implemented for `<polygon>`, `<polyline>`, `<line>` and `<lineSegment>`
   three-coordinate variant or a refusal: the cost of the change, and why
   it is planned only where three dimensions are written.
 - Perf: none for a 2-D document. A 3-D shape costs one cell per point more.
+
+## Amendment: a list of points holds each entry's own dimension (2026-12-24)
+
+Accepted by the orchestrator (#2989), settling decision 6's follow-up.
+A list of points of mixed dimension keeps each entry's own: `(1, 2),
+(3, 4, 5)`, never a third coordinate padded onto a point of two, and a
+point of two never shows a blank third anywhere a reader sees it.
+
+- **A list over a value of points** (`<list type="point">` bound to a
+  list input, or set as a whole) already holds the math value. Each of
+  its points reads its entry's third coordinate as `z` and counts its
+  entries as `numDimensions` (`over_value.rs`, `point_item`). So the
+  item is a point of two or of three as the value is, and changes when
+  the value does.
+- **A list of points written as its own pieces** with a piece of other
+  than two entries (`(1,2,3) (4,5,6)`, or `(1,2) 2`) is settled as a list
+  over a value of its own pieces (`settle_spatial_point_lists`), as one an
+  element writes whole is. A list written with pairs alone keeps two
+  cells per point, so no 2-D document's cells, ops or perf counts move.
+- **A `<sort>` of points with one of other than two coordinates**
+  orders them as points (by their coordinates, or `sortByComponent`) but
+  holds each entry as its point's value, a math, so `(3, 4, 5)` stays a
+  point of three. A sort of points of two keeps its pairs.
+- **Not yet:** a `<list type="vector">` of mixed dimension, and a write
+  to one entry of a list of points that would change its dimension (an
+  error at load, ACTIONS-1.3).

@@ -222,6 +222,13 @@ export function setCoords(p: JSG.Point, x: number, y: number) {
  * next redraw. */
 export function setTextCoords(t: JSG.Text, x: number, y: number) {
     t.coords.setCoordinates(JSG.COORDS_BY_USER, [1, x, y]);
+    // A drag of a text starts from its `actualCoords` (the board takes the
+    // pointer's offset from them), which JSXGraph keeps only when it moves
+    // the text itself: left at where it was made, a drag jumps the text
+    // by that much.
+    (
+        t as JSG.Text & { actualCoords?: JSG.Coords }
+    ).actualCoords?.setCoordinates(JSG.COORDS_BY_USER, [1, x, y]);
     refresh(t);
 }
 

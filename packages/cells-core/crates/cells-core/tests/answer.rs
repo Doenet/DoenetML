@@ -1813,3 +1813,261 @@ fn a_boolean_made_from_a_text_response_is_still_a_type_mismatch() {
         doc.diagnostics()
     );
 }
+
+/// A point's coordinates as a list (`$P.xs`, #2989) are a list where an
+/// answer reads them as its content (ANSWERS-1.8, #3668), and in a
+/// comparison: entry by entry, not as the point's tuple. A write to them,
+/// or to a list of them, still goes to the point (ACTIONS-1.1).
+#[test]
+fn a_point_s_xs_is_a_list_an_answer_compares_entry_by_entry() {
+    for body in ["$P.xs"] {
+        let src = format!(
+            r#"<setup><point name="P">(1,2)</point></setup><answer name="q">{body}</answer>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let a = doc.resolve_path("q").unwrap();
+        let input = doc.answer_inputs(a)[0];
+        for (typed, credit) in [("1,2", 1.0), ("2,1", 0.0)] {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(a);
+            assert_eq!(
+                doc.value("q", "creditAchieved"),
+                Some(credit),
+                "{body} {typed}"
+            );
+        }
+    }
+    let doc = load(
+        r#"<setup><point name="P">(1,2)</point><list name="l">1 2</list></setup>
+        <p name="p"><boolean>$P.xs = $l</boolean> <boolean>$P.xs = 1, 2</boolean> <boolean>$P.xs = (1, 2)</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "true true false"
+    );
+    for target in ["$P.xs", "$l"] {
+        let src = format!(
+            r#"<point name="P">(1,2)</point><list name="l">$P.xs</list><updateValue name="u" target="{target}" newValue="(5,6)"/>"#
+        );
+        let doc = load(&src).unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code != "doenet-w0223"),
+            "{target}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A `<math>` made by `copy` or `extend` in an award, holding nothing of
+/// its own, is the award's content: its value, compared with the input
+/// (#3668). A copy of a math in error is missing, which earns nothing.
+#[test]
+fn a_copy_of_a_math_in_an_award_is_its_content() {
+    for (src, credits) in [
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">x+1</math><answer name="b"><award><math extend="$m"/></award></answer>"#,
+            [1.0, 0.0],
+        ),
+        (
+            r#"<math name="m">1, 4</math><answer name="b"><award><math copy="$m"/></award></answer>"#,
+            [0.0, 0.0],
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.code != "cells-unsupported"),
+            "{src}: {:?}",
+            doc.diagnostics()
+        );
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for (typed, credit) in ["x+1", "x"].into_iter().zip(credits) {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(credit),
+                "{src} {typed}"
+            );
+        }
+    }
+}
+
+/// A collection of texts or booleans in an award of a math answer can
+/// never earn credit, and as a collection is no warning: compared with
+/// nothing (#3668). A `<list>` of texts written in a group or a select
+/// there is the warning a list of texts written alone is, at the list. A
+/// `<collect>` with no `componentType` is its own error, nothing more.
+#[test]
+fn a_collection_of_texts_in_an_award_of_a_math_answer_earns_nothing() {
+    let setup = r#"<setup>
+        <group name="g"><text>a</text><text>b</text></group>
+        <group name="gm"><math>1</math><math>2</math></group>
+        <collect name="c" from="$g" componentType="text"/>
+        <group name="gr">$c</group>
+        <repeat name="r" for="a b" valueName="v"><text>$v</text></repeat>
+        <select name="s1"><option><list type="text">a b</list></option></select>
+    </setup>"#;
+    for (award, codes) in [
+        (r#"<collect from="$g" componentType="text"/>"#, &[][..]),
+        ("$c", &[]),
+        ("$r", &[]),
+        ("$gr", &[]),
+        ("$s1", &[]),
+        (r#"<sequence type="letters" length="2"/>"#, &[]),
+        (
+            r#"<group><group><collect from="$g" componentType="text"/></group></group>"#,
+            &[],
+        ),
+        (
+            r#"<group><list type="text">a b</list></group>"#,
+            &["doenet-w0205"],
+        ),
+        (
+            r#"<select><option><list type="text">c d</list></option></select>"#,
+            &["doenet-w0205"],
+        ),
+        (r#"<collect from="$gm"/>"#, &["cells-bad-collect"]),
+        (
+            r#"<group><collect from="$gm"/></group>"#,
+            &["cells-bad-collect"],
+        ),
+    ] {
+        let src = format!(
+            r#"{setup}<answer name="b"><mathInput><label>x</label></mathInput><award>{award}</award></answer>"#
+        );
+        let mut doc = load(&src).unwrap();
+        let got: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(got, codes, "{award}");
+        let b = doc.resolve_path("b").unwrap();
+        let input = doc.answer_inputs(b)[0];
+        for typed in ["a", "b"] {
+            let cell = doc.prop_cells(input, "expr").unwrap()[0];
+            let value = doc.parse_math_for(input, typed).unwrap();
+            doc.request(&[cells_core::Request { cell, value }]);
+            doc.submit(b);
+            assert_eq!(
+                doc.value("b", "creditAchieved"),
+                Some(0.0),
+                "{award} {typed}"
+            );
+        }
+    }
+}
+
+/// A select whose options are each one bare reference (`<option>$m</option>`)
+/// is read in math as the copy of what its pick names (#3668): `$s + 1`, and
+/// an answer of `$s`. A reference to a math in error is the missing value
+/// there: its own error is the one reported (DIAGNOSTICS-2.5).
+#[test]
+fn a_pick_of_bare_references_is_read_in_math() {
+    let doc = load(
+        r#"<math name="m">x</math><math name="n">y</math>
+        <select name="s"><option>$m</option><option>$n</option></select>
+        <math name="q">$s + 1</math><p name="p">$s</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let p = doc.rendered_text(doc.resolve_path("p").unwrap());
+    let q = doc.rendered_text(doc.resolve_path("q").unwrap());
+    assert_eq!(q, format!("{p} + 1"));
+    let doc = load(
+        r#"<math name="m">1, 2</math>
+        <select name="s"><option>$m</option><option>$m</option></select>
+        <answer name="b"><label>x</label>$s</answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0098"]);
+}
+
+/// A `<collect isResponse>` in a when makes what it collects responses, a
+/// response each (#3668): beside a text marked so, a collect of one math is
+/// two responses; a collect of two maths, two.
+#[test]
+fn a_collect_marked_is_response_records_a_response_per_component() {
+    for (src, after) in [
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><textInput name="ti" prefill="t"><label>t</label></textInput><group name="g"><math>$mi</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x and <text isResponse>$ti</text> = t</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+        (
+            r#"<mathInput name="mi" prefill="x"><label>m</label></mathInput><mathInput name="mj" prefill="y"><label>n</label></mathInput><group name="g"><math>$mi</math><math>$mj</math></group>
+            <answer name="a"><award><when><collect from="$g" componentType="math" isResponse/> = x, y</when></award></answer>
+            <p name="p">$a.numSubmittedResponses $a.creditAchieved</p>"#,
+            "2 1",
+        ),
+    ] {
+        let mut doc = load(src).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let a = doc.resolve_path("a").unwrap();
+        doc.submit(a);
+        assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), after);
+    }
+}
+
+/// A list input in a case not shown is a list of none as a response, not
+/// the blank (ANSWERS-1.2, #3681): a `<mathInput list>`'s an empty list, a
+/// `<choiceInput selectMultiple>`'s the empty text, current and, once
+/// submitted, submitted.
+#[test]
+fn a_list_input_in_a_case_not_shown_is_an_empty_response() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><mathInput name="ml" list/><choiceInput name="cl" selectMultiple><choice>p</choice><choice>q</choice></choiceInput></case></conditionalContent>
+        <answer name="a"><mathInput name="m"/><considerAsResponses>$ml $cl</considerAsResponses><award><when>$m = 1</when></award></answer>
+        <p name="p">[$a.currentResponses.ml] [$a.currentResponses.cl] [$a.submittedResponses.ml] [$a.submittedResponses.cl]</p>"#,
+    )
+    .unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "[] [] [＿] [＿]");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(doc.rendered_text(p), "[] [] [] []");
+}
+
+/// A `<conditionalContent>` with no else in a `<considerAsResponses>`
+/// (#3680, row 211): its one case is a response, the blank while not shown.
+/// Beside a response of another type, their places are known only as the
+/// document runs, so a reference that reads them all is `doenet-e0091`
+/// at it (TYPES-2.3).
+#[test]
+fn a_conditional_with_no_else_considered_a_response() {
+    for (c, shows) in [("false", "＿"), ("true", "x")] {
+        let doc = load(&format!(
+            r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="{c}"><math>x</math></case></conditionalContent></considerAsResponses><award><when>true</when></award></answer><p name="p">$ans.numResponses $ans.currentResponse</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            format!("1 {shows}")
+        );
+    }
+    let doc = load(
+        r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="true"><math>x</math></case></conditionalContent><text>a</text></considerAsResponses><award><when>true</when></award></answer><p name="p">$ans</p><p name="q">$ans.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0091"]);
+    assert_eq!(doc.rendered_text(doc.resolve_path("q").unwrap()), "0");
+    // Cases of two types: e0082 at the conditional, the answer the box.
+    let doc = load(
+        r#"<answer name="ans"><considerAsResponses><conditionalContent><case condition="true"><math>x</math></case><else><text>y</text></else></conditionalContent></considerAsResponses><award><when>true</when></award></answer>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-e0082"]);
+}

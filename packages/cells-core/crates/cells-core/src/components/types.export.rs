@@ -157,6 +157,22 @@ const COMPARE_SETTINGS: &[&str] = &[
     "matchBlanks",
 ];
 
+/// Attributes of a table that some of its tags alone take, the others
+/// refusing them (`values::curve::plan`, `operators::index_of::plan`).
+pub(crate) const ONE_TAGS_ATTRS: &[(&[ComponentType], &[&str])] = &[
+    (
+        &[ComponentType::Derivative],
+        &["derivVariables", "derivVariable"],
+    ),
+    // A `<math>`'s, which an `<argMin>` and an `<argMax>` take, as the
+    // current core's (they are maths), and an `<indexOf>` and a
+    // `<searchSorted>` refuse.
+    (
+        &[ComponentType::ArgMax, ComponentType::ArgMin],
+        &["simplify", "expand", "createVectors", "createIntervals"],
+    ),
+];
+
 const READ_BY_NAME: &[(&str, &[&str])] = &[
     // An answer's kind, its hand grading, how it reads the maths in it,
     // and the choices it is sugar for (compile/read/answer.rs, variants).
@@ -359,6 +375,15 @@ pub fn accepted_attributes(t: ComponentType) -> Vec<(&'static str, Option<AttrKi
         add(name, Some(kind));
     }
     for a in def.attributes {
+        // One that another tag of its table alone takes (a
+        // `<derivative>`'s `derivVariables`) is refused here.
+        if ONE_TAGS_ATTRS.iter().any(|(only, names)| {
+            !only.contains(&t)
+                && std::ptr::eq(def.attributes, only[0].def().attributes)
+                && names.contains(&a.name)
+        }) {
+            continue;
+        }
         add(a.name, Some(a.kind));
     }
     for p in t.prop_defs() {
@@ -485,7 +510,10 @@ pub fn prop_names(t: ComponentType) -> Vec<&'static str> {
         seen.push(n);
         keep
     });
-    for &n in records {
+    // Its iterations' items by name (`vertices`, ADR 0091), which a
+    // reference reaches as a list of them, not props of its table.
+    let items: &[&'static str] = def.items_named.map_or(&[], |named| named.names);
+    for &n in records.iter().chain(items) {
         if !names.contains(&n) {
             names.push(n);
         }

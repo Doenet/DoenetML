@@ -11,8 +11,8 @@ one through point and a radius: cells 26 · essential 7 · constant 17 · instrs
 two through points: cells 30 · essential 8 · constant 19 · instrs 1 · components 5
 two through points and a radius: the center on the left of p1 to p2: cells 31 · essential 9 · constant 19 · instrs 2 · components 5
 three through points: dragged rigidly, scaled about the center: cells 44 · essential 16 · constant 22 · instrs 4 · components 7
-three through points, one on a grid: the shape moves with the snap: cells 36 · essential 10 · constant 20 · instrs 2 · components 6
-a center on a grid carries the through point: cells 34 · essential 8 · constant 20 · instrs 2 · components 5
+three through points, one on a grid: the shape moves with the snap: cells 39 · essential 10 · constant 20 · instrs 3 · components 6
+a center on a grid carries the through point: cells 37 · essential 8 · constant 20 · instrs 3 · components 5
 through a triangle's vertices: cells 33 · essential 10 · constant 18 · instrs 2 · components 4
 a point on a fixed number: half its drag is refused: cells 35 · essential 10 · constant 20 · instrs 2 · components 6
 a copy that overrides the radius shares the center: cells 27 · essential 8 · constant 17 · instrs 2 · components 4

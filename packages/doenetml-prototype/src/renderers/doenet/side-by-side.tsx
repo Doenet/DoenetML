@@ -1,5 +1,6 @@
 import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
+import { asArray } from "./_view-values";
 
 type SideBySideData = {
     props: {
@@ -40,10 +41,12 @@ const ALIGN_SELF: Record<string, string> = {
 export const SideBySide: BasicComponentWithPassthroughChildren<
     SideBySideData
 > = ({ node, children, htmlId }) => {
-    const widths = node.data.props.widths ?? [];
-    const [marginStart, marginEnd] = node.data.props.margins ?? [0, 0];
+    const widths = asArray<number | null>(node.data.props.widths);
+    const [marginStart = 0, marginEnd = 0] = asArray<number>(
+        node.data.props.margins,
+    );
     const gapWidth = node.data.props.gapWidth ?? 0;
-    const valigns = node.data.props.valigns ?? [];
+    const valigns = asArray<string>(node.data.props.valigns);
     const leadsListItem =
         !!node.data.props.listItemInlineAlignment &&
         node.data.props.listItemInlineAlignment !== "none";

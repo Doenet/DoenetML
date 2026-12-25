@@ -896,15 +896,6 @@ steps:
               - { name: p, shows: "2" }
           references:
               - { ref: $mi, value: y }
-expectedFailures:
-    cells:
-        ref: "#3693"
-        reason: "a choice holding an <m> has no text and no math, so no math names it, and choosing it writes nothing"
-        fails:
-            - "after the load: shows"
-            - "after step 5 (choose): ci shows"
-            - "after step 5 (choose): p shows"
-            - "after step 5 (choose): $mi is"
 ```
 
 ```yaml case
@@ -1004,7 +995,7 @@ expectedFailures:
             - "after step 4 (typeMath): shows"
     cells:
         ref: "#3695"
-        reason: "a text written to the selected value is taken as it is, and the input chooses nothing; a list math input bound to selectedIndices is an error; nothing chosen is an empty text (#3722)"
+        reason: "a list math input bound to selectedIndices is an error, so what it shows is an error box; nothing chosen is an empty text (#3722)"
         fails:
             - "after the load: shows"
             - 'after the load: unexpected error cells-arity-mismatch at "<mathInput name=\"d\" list>'
@@ -1092,17 +1083,6 @@ steps:
       name: d
       value: "4"
       expect: { shows: "[yes, no] [yes] [no] [2] yes, no" }
-expectedFailures:
-    cells:
-        ref: "#3695"
-        reason: "a write to an entry of selectedValues or selectedIndices changes nothing; an empty selectedValues shows a blank (#3691)"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (typeText): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeMath): shows"
-            - "after step 6 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1126,15 +1106,6 @@ steps:
       name: n
       value: a
       expect: { shows: "[y] [y] [y]" }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's value is a text: a math input bound to it is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"m\">$ci</mathInput>"'
-            - 'after the load: unexpected error cells-value-does-not-fit at "<mathInput name=\"n\">'
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
 ```
 
 ## Properties
@@ -1387,13 +1358,6 @@ steps:
           shows: "[y] cat x²|y|＿|false true"
           references:
               - { ref: $ci.selectedValue, value: y }
-expectedFailures:
-    cells:
-        ref: "#3582"
-        reason: "the math in a choice's text is written in plain notation (x^2); a choice holding an <m> has no math (#3723)"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (choose): shows"
 ```
 
 ```yaml case
@@ -1429,13 +1393,6 @@ steps:
           {
               shows: "[The sequence is 1, 2, 3, 4, 5.] The sequence is 1, 2, 3, 4, 5.",
           }
-expectedFailures:
-    cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> has no value, and its text is the LaTeX; a math in a choice's text is written in plain notation (#3582)"
-        fails:
-            - "after step 1 (choose): shows"
-            - "after step 2 (choose): shows"
 ```
 
 ```yaml case

@@ -86,7 +86,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Some(ValueKind::Text) => {
                 let held = wiring.hidden(s);
                 Some(Source::computed(
-                    OpSpec::Sym(SymKind::TextAsNumber),
+                    OpSpec::Sym(SymKind::TextAsNumber { nan: false }),
                     vec![held],
                 ))
             }

@@ -40,7 +40,7 @@ impl Document {
         let mut graphical = false;
         let mut at = Some(c);
         while let Some(p) = at {
-            graphical |= self.component_type(p).is_graphical();
+            graphical |= self.component_type(p).draws_in_style_colors();
             let mut k = Some(p);
             while let Some(r) = k {
                 if let Some(v) = self.own_style_number(r, &mut reads) {
@@ -185,8 +185,9 @@ impl Document {
     /// it, or the nearest of its referents, writes over it. Also the cells
     /// read.
     pub fn selected_style(&self, c: CompIdx) -> (String, Vec<CellIdx>) {
-        let (n, reads) = self.style_number(c);
-        (self.selected_style_numbered(c, n), reads)
+        let (n, mut reads) = self.style_number(c);
+        let style = self.selected_style_numbered(c, n, &mut reads);
+        (style, reads)
     }
 
     /// The style number `c` writes itself, a literal or a reference's
@@ -204,12 +205,29 @@ impl Document {
     /// [`selected_style`](Self::selected_style) in style number `n`: a
     /// chart's series takes its own, or the chart's and one more for each
     /// series before it (CORE-REQUESTS row 199).
-    pub(crate) fn selected_style_numbered(&self, c: CompIdx, n: f64) -> String {
+    pub(crate) fn selected_style_numbered(
+        &self,
+        c: CompIdx,
+        n: f64,
+        reads: &mut Vec<CellIdx>,
+    ) -> String {
         let mut style: Style = self.style_scope(c).style(n);
         let mut over = Style::default();
-        for key in OVERRIDES {
+        for (i, key) in OVERRIDES.into_iter().enumerate() {
             let mut k = Some(c);
             while let Some(r) = k {
+                // Written as a reference: its value, read as the text a
+                // literal would be (#3010); one the key can't take, or
+                // none, is read as not written.
+                if let Some(&cell) = self.components.style_cells.get(&(r, i as u8)) {
+                    reads.push(cell);
+                    if let Some(text) = self.style_cell_text(key, cell)
+                        && let Ok(val) = checked_value(key, &text, false)
+                    {
+                        over.set(key, val, None);
+                    }
+                    break;
+                }
                 if let Some(text) = self.attr_text(r, key.name()) {
                     // A value it can't take is an error at load, and the
                     // style keeps its own (DIAGNOSTICS-2.8); one written
@@ -227,6 +245,20 @@ impl Document {
         over.derive_missing_words();
         style.assign(&over);
         style.resolved_json().to_string()
+    }
+
+    /// The value of style override `key`'s cell as the text a literal
+    /// would be; none for no value.
+    fn style_cell_text(&self, key: crate::style::Key, cell: CellIdx) -> Option<String> {
+        let v = self.cells[cell.index()];
+        if crate::program::is_missing(v) || v.is_nan() {
+            return None;
+        }
+        Some(match key.kind() {
+            crate::style::table::Kind::Text => self.text_value(cell),
+            crate::style::table::Kind::Boolean => (v != 0.0).to_string(),
+            crate::style::table::Kind::Number => v.to_string(),
+        })
     }
 }
 

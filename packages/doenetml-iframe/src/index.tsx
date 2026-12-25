@@ -449,6 +449,11 @@ export function DoenetViewer({
     }
 
     const [height, setHeight] = React.useState("500px");
+    // The keyboard keys protocol the iframe's bundle speaks, once it is
+    // ready (`ExternalVirtualKeyboard`'s `iframeKeysProtocol`).
+    const [iframeKeysProtocol, setIframeKeysProtocol] = React.useState<
+        number | undefined
+    >(undefined);
     // The error the iframe last reported, with the standalone bundle URL it
     // was loading at the time, so a later render can tell whether the error
     // belongs to the bundle it currently selects.
@@ -802,6 +807,11 @@ export function DoenetViewer({
                 // and a bundle too old to report them yields null.
                 onStylePalettesRef.current?.(
                     (data.stylePalettes as StylePaletteInfo[] | null) ?? null,
+                );
+                setIframeKeysProtocol(
+                    typeof data.keyboardKeys === "number"
+                        ? data.keyboardKeys
+                        : 0,
                 );
 
                 if (ref.current) {
@@ -1318,7 +1328,17 @@ export function DoenetViewer({
     ) : (
         <React.Fragment>
             {addVirtualKeyboard ? (
-                <ExternalVirtualKeyboard ownerRef={ref} theme={resolvedTheme} />
+                // Its keys, and the MathJax that typesets them, wait for the
+                // iframe's bundle: one that speaks the keys protocol (the
+                // prototype) has them drawn only once its document has a
+                // math input or the reader opens the tray; any other, as
+                // soon as it has loaded, before its document renders.
+                <ExternalVirtualKeyboard
+                    ownerRef={ref}
+                    theme={resolvedTheme}
+                    holdKeysForIframe
+                    iframeKeysProtocol={iframeKeysProtocol}
+                />
             ) : null}
             <iframe
                 title="Doenet document"

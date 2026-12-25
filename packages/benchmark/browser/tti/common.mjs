@@ -26,7 +26,9 @@ export const outDir = resolve(packageRoot, ".bench/tti");
  * render. `settle`: how long to wait after TTI for MathJax.
  */
 export const DOCS = {
-    "sample-headed-text": {},
+    // Its innermost sections, there only once the document is drawn: the
+    // JS viewer's `initializedCallback` can come before its first draw.
+    "sample-headed-text": { arm: "section section section" },
     "sample-quadratic-inputs": {
         arm: '[id="a_input"]',
         interact: { type: "key", key: "2" },

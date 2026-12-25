@@ -845,7 +845,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "$s[3]"'
             - 'unexpected info doenet-i0012 at "<sequence name=\"s\" length=\"$n\" fixed=\"false\"/>"'
     cells:
-        ref: "#3799, #3798, #3949"
+        ref: "#3799, #3798, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a written value isn't taken, there is no info for the length, and the info at an index whose list may be shorter is decided at load and stays"
         fails:
             - 'after step 2 (typeMath): no info at "length=\"$n\""'

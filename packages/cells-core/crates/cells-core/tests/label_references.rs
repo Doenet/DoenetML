@@ -346,3 +346,54 @@ fn a_label_of_one_math_takes_a_change_in_the_math() {
     let _ = doc.trigger(uv);
     assert!(plain(&doc, "p").ends_with("|R/3|\\(\\frac{R}{3}\\)"));
 }
+
+/// A label of one `<m>` is its LaTeX in `\(` and `\)`; a change to it,
+/// typed or from an `<updateValue>`, with its delimiters or not, sets the
+/// `<m>`'s LaTeX, which it and a reference to it draw (#4375).
+#[test]
+fn a_label_of_one_m_takes_a_change_in_the_m() {
+    let mut doc = load(
+        r#"<textInput><label name="l"><m name="m">x^2</m></label></textInput><textInput name="v" bindValueTo="$l.value"/>
+           <graph><point name="Q">(3,4)<label><m name="k">\frac{P}{4}</m></label></point></graph><updateValue name="uw" target="$Q.label" newValue="\frac{R}{4}" type="text"/>
+           <p name="p">$m.latex|$l.value|$k.latex|$Q.label</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        plain(&doc, "p"),
+        "x^2|\\(x^2\\)|\\frac{P}{4}|\\(\\frac{P}{4}\\)"
+    );
+    type_text(&mut doc, "v", "y+1");
+    assert!(plain(&doc, "p").starts_with("y+1|\\(y+1\\)|"));
+    let uw = doc.resolve_path("uw").unwrap();
+    let _ = doc.trigger(uw);
+    assert!(plain(&doc, "p").ends_with("|\\frac{R}{4}|\\(\\frac{R}{4}\\)"));
+    type_text(&mut doc, "v", "\\(z\\)");
+    assert!(plain(&doc, "p").starts_with("z|\\(z\\)|"));
+}
+
+/// A point in an `<m>` is its coordinates, a tuple, in a paragraph and in
+/// a point's own label, as the current core typesets it (CORE-REQUESTS
+/// row 205, #3320).
+#[test]
+fn a_point_in_an_m_is_its_coordinates() {
+    for (src, latex) in [
+        (
+            r#"<p><m>$P.coords</m></p><graph><point name="P" x="-2" y="4"/></graph>"#,
+            r#""latex":"\\left( -2, 4 \\right)""#,
+        ),
+        (
+            r#"<setup><point name="P">(1,2)</point><function name="f">x^2+1</function></setup><m>A = $P, f = $f</m>"#,
+            r#""latex":"A = \\left( 1, 2 \\right), f = x^{2} + 1""#,
+        ),
+        (
+            r#"<graph><point name="P">(-2,4)<label><m>$P</m></label></point></graph>"#,
+            r#""labelForGraph":"\\(\\left( -2, 4 \\right)\\)""#,
+        ),
+    ] {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        let view = cells_core::view::View::new(&doc, Default::default(), Default::default())
+            .flat_dast(&doc);
+        let json = serde_json::to_string(&view).unwrap();
+        assert!(json.contains(latex), "{src}: {json}");
+    }
+}

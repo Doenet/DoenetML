@@ -6,7 +6,8 @@
         "first": "<text>"
     },
     "reference/choiceInput.mdx#bec8664973": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "the graph's short description: the cells core leaves out a blank (＿) that the JS core writes (CORE-REQUESTS row 181)"
     },
     "reference/choiceInput.mdx#cc7932e804": {
         "first": "<p>"

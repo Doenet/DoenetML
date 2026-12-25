@@ -42,6 +42,9 @@ pub(in crate::compile) struct Boxes<'a> {
     /// nothing now, and the tag is made with the blank (DIAGNOSTICS-2.7,
     /// #4594). Outlining hands them to the arenas.
     pub(in crate::compile) naming_nothing: Option<&'a HashSet<NodeId>>,
+    /// Where a box's error is marked apart from the box, on what it holds
+    /// (a conditional in a boxed answer, TYPES-2.3): kept, though under it.
+    marked: HashSet<NodeId>,
 }
 
 /// What boxing records: the boxes' errors, and the failure to compile again
@@ -55,6 +58,7 @@ impl<'a> Boxes<'a> {
             restart: None,
             stage: Stage::Outline,
             naming_nothing: None,
+            marked: HashSet::default(),
         }
     }
 
@@ -76,6 +80,7 @@ impl<'a> Boxes<'a> {
             restart: self.restart,
             stage: self.stage,
             naming_nothing: None,
+            marked: self.marked,
         }
     }
 
@@ -92,6 +97,13 @@ impl<'a> Boxes<'a> {
             // nothing: the referent's error was reported, where its
             // cause is written (DIAGNOSTICS-2.4, ADR 0027 as amended).
             Error::BoxedReferent(_) => {}
+            // A reference that reads responses of undecided types is the
+            // error, marked where it is written (TYPES-2.3).
+            Error::ResponseTypesUndecided { mark, .. }
+            | Error::ResponseTypesInCases { mark, .. } => {
+                self.errors.push(Diagnostic::error(Some(*mark), error));
+                self.marked.insert(*mark);
+            }
             _ => self.errors.push(Diagnostic::error(Some(node), error)),
         }
         self.here.insert(node);
@@ -280,6 +292,7 @@ impl Boxes<'_> {
         if boxes.is_empty() && dead.is_empty() {
             return;
         }
+        dead.retain(|n| !self.marked.contains(n));
         self.drop_errors_on(&dead);
         // A variants info is the document's, not the element's: kept here,
         // and dropped by the compile's loop from a box no cycle made

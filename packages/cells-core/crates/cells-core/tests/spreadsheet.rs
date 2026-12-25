@@ -280,20 +280,20 @@ const PREFILLED: &str = r#"<text name="t1">hello</text><number name="n1">5</numb
 #[test]
 fn a_prefill_from_a_reference_is_followed_until_typed_over() {
     let mut doc = load(PREFILLED).unwrap();
-    assert_eq!(text(&doc, "x", "value"), "hello 5 true x^2");
+    assert_eq!(text(&doc, "x", "value"), "hello 5 true x²");
     assert_eq!(type_at(&mut doc, "s", 0, 1, "ab"), 0);
-    assert_eq!(text(&doc, "x", "value"), "hello ab true x^2");
+    assert_eq!(text(&doc, "x", "value"), "hello ab true x²");
     // What it references is as it was.
     assert_eq!(text(&doc, "y", "value"), "hello 5 true");
     // Typed over, a cell no longer follows its prefill; one not typed
     // over does.
     assert_eq!(type_at(&mut doc, "s", 0, 0, ""), 0);
-    assert_eq!(text(&doc, "x", "value"), " ab true x^2");
+    assert_eq!(text(&doc, "x", "value"), " ab true x²");
     // A reload keeps what was typed (SAVING-2.1).
     let saved = doc.save_state();
     let mut fresh = load(PREFILLED).unwrap();
     fresh.restore_state(&saved).unwrap();
-    assert_eq!(text(&fresh, "x", "value"), " ab true x^2");
+    assert_eq!(text(&fresh, "x", "value"), " ab true x²");
 }
 
 /// A cell read as a point (`pointsInCells`, #2970): a tuple of two its

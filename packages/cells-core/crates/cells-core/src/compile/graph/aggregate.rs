@@ -411,6 +411,12 @@ impl AggregateTree for Stamp<'_> {
             .collect()
     }
 
+    fn any_component(&self, pred: &dyn Fn(ComponentType) -> bool) -> bool {
+        self.instances
+            .iter()
+            .any(|&(t, e)| pred(self.component_type(Comp::Elem(t, e))))
+    }
+
     fn plan_props(&self, c: Comp) -> Option<&[Source]> {
         let Comp::Elem(t, e) = c else { return None };
         Some(&self.c.plans.templates[t.index()].plan(e).props)
@@ -440,6 +446,10 @@ impl AggregateTree for Stamp<'_> {
 
     fn picks_at_load(&self, c: Comp) -> bool {
         Stamp::picks_at_load(self, c)
+    }
+
+    fn is_iteration_item(&self, c: Comp) -> bool {
+        matches!(c, Comp::Elem(t, e) if self.c.plans.is_iteration_item(t, e))
     }
 
     fn port(&self, c: Comp, prop: usize) -> GraphNode {

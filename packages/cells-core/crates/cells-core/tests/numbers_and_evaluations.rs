@@ -101,7 +101,8 @@ fn a_math_read_where_a_number_is_is_its_number_not_its_handle() {
 }
 
 /// A text of a math, or of a number's math, shows it with the display
-/// settings written on it, and a math of a number's math keeps them
+/// settings written on it, else its default digits (`1.23`, #3582), and a
+/// math of a number's math keeps them
 /// (INHERITANCE-1.8, PROPERTIES-1.1); a text of a number's math is a text,
 /// not the math it holds.
 #[test]
@@ -113,7 +114,7 @@ fn a_text_or_a_math_of_a_value_keeps_its_display_settings() {
         <p name="g"><math>$n.math</math>|<math simplify>$n.math</math>|<math extend="$n.math"/></p>"#,
     )
     .unwrap();
-    assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23456");
+    assert_eq!(text(&doc, "t"), "1.2|a 1.2|1.2|1000|1.23");
     assert_eq!(text(&doc, "g"), "1000|1000|1000");
 }
 
@@ -149,6 +150,22 @@ fn mod_written_in_math_text_is_evaluated() {
     assert_eq!(text(&doc, "q"), "mod(17, 3)|1|false");
     // So with elements inside it: as written, a number where one is read.
     assert_eq!(text(&doc, "r"), "mod(17, 3)|false|2|2");
+}
+
+/// A `<math>` keeps `min` and `max` as written too, as the current core
+/// does, with numbers, elements or references in them; simplified, or
+/// in a `<number>`, they are evaluated (#4740).
+#[test]
+fn a_math_keeps_min_and_max_as_written() {
+    let doc = load(
+        r#"<setup><number name="a">3</number><number name="b">17</number></setup>
+        <p name="p"><math name="m0">min(3,17)</math>|<math simplify>min(3,17)</math>|<math name="m2">min(<number>3</number>,<number>17</number>)</math>|<math name="m3" simplify>max(<number>3</number><number>17</number>)</math>|<math name="m4">max($a,$b)</math>|<number>min(3,17)</number></p>
+        <p name="q">$m0.isNumber $m2.isNumber $m3.isNumber $m4.isNumber</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "min(3, 17)|3|min(3, 17)|51|max(3, 17)|3");
+    assert_eq!(text(&doc, "q"), "false false true false");
 }
 
 /// CORE-REQUESTS row 195: a `<number>` evaluates the engine's functions of

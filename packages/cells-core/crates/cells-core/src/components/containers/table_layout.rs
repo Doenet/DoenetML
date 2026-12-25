@@ -172,6 +172,46 @@ pub(crate) fn margins_written(margins: Option<&str>) -> Option<Vec<Option<f64>>>
     })
 }
 
+/// A side-by-side's layout for `n` panels from the texts it writes and its
+/// `<sbsGroup>`'s, each `[widths, width, margins, valigns, valign]` (none
+/// where not written): each panel's width, the two margins, the gap
+/// between panels and each panel's alignment, as the view resolves them
+/// (`view/layout.rs`). A text that can't be read is read as not written,
+/// whole (DIAGNOSTICS-2.8).
+pub(crate) fn panel_layout(
+    n: usize,
+    own: [Option<&str>; 5],
+    group: [Option<&str>; 5],
+) -> (Vec<f64>, Vec<f64>, f64, Vec<&'static str>) {
+    let group_widths = widths_written(group[0], group[1], n);
+    let specified_widths: Vec<Option<f64>> = widths_written(own[0], own[1], n)
+        .into_iter()
+        .enumerate()
+        .map(|(i, w)| match w {
+            Some(w) => w,
+            None => group_widths.get(i).copied().flatten().flatten(),
+        })
+        .collect();
+    let specified_margins = margins_written(own[2])
+        .or_else(|| margins_written(group[2]))
+        .unwrap_or_else(|| vec![None, None]);
+    let group_valigns = valigns_written(group[3], group[4], n);
+    let valigns = valigns_written(own[3], own[4], n)
+        .into_iter()
+        .enumerate()
+        .map(|(i, v)| {
+            let v = v.or_else(|| group_valigns.get(i).cloned().flatten());
+            VALIGNS
+                .iter()
+                .copied()
+                .find(|&a| v.as_deref() == Some(a))
+                .unwrap_or("top")
+        })
+        .collect();
+    let (widths, margins, gap) = fit_panels(n, &specified_widths, &specified_margins);
+    (widths, margins, gap, valigns)
+}
+
 /// The alignments an element writes for `n` panels from its `valigns` and
 /// `valign`, as [`widths_written`]; one that is no alignment is read as
 /// not written, whole.

@@ -83,13 +83,9 @@ describe(
                 });
         }
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "supports addControls modes on default graph renderer",
-            () => {
-                loadGraphTest(
-                    `
+        it("supports addControls modes on default graph renderer", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph name="gAll" addControls="all" controlsPosition="left" width="640px">
   <point name="P" labelIsName>(3,4)</point>
@@ -107,50 +103,45 @@ describe(
   <point name="T" labelIsName draggable="false">(3,4)</point>
 </graph>
 `,
-                    { viewport: [1400, 900] },
-                );
+                { viewport: [1400, 900] },
+            );
 
-                cy.get("#gAll-controls").within(() => {
-                    cy.get('input[type="range"]').should("have.length", 2);
-                    cy.get('input[type="text"]').should("have.length", 2);
-                });
-                cy.get('[id^="gAll-controls_control_"][id$="-points"]').should(
-                    "exist",
-                );
+            cy.get("#gAll-controls").within(() => {
+                cy.get('input[type="range"]').should("have.length", 2);
+                cy.get('input[type="text"]').should("have.length", 2);
+            });
+            cy.get('[id^="gAll-controls_control_"][id$="-points"]').should(
+                "exist",
+            );
 
-                cy.get("#gSliders-controls").within(() => {
-                    cy.get('input[type="range"]').should("have.length", 2);
-                    cy.get('input[type="text"]').should("have.length", 0);
-                });
+            cy.get("#gSliders-controls").within(() => {
+                cy.get('input[type="range"]').should("have.length", 2);
+                cy.get('input[type="text"]').should("have.length", 0);
+            });
 
-                cy.get("#gInputs-controls").within(() => {
-                    cy.get('input[type="range"]').should("have.length", 0);
-                    cy.get('input[type="text"]').should("have.length", 1);
-                });
+            cy.get("#gInputs-controls").within(() => {
+                cy.get('input[type="range"]').should("have.length", 0);
+                cy.get('input[type="text"]').should("have.length", 1);
+            });
 
-                cy.get("#gNone-controls").should("not.exist");
-                cy.get("#gNoEligible-controls").should("not.exist");
+            cy.get("#gNone-controls").should("not.exist");
+            cy.get("#gNoEligible-controls").should("not.exist");
 
-                cy.get("#gNone").should(($graph) => {
-                    expect(
-                        $graph[0].getBoundingClientRect().width,
-                    ).to.be.greaterThan(500);
-                });
+            cy.get("#gNone").should(($graph) => {
+                expect(
+                    $graph[0].getBoundingClientRect().width,
+                ).to.be.greaterThan(500);
+            });
 
-                cy.get("#gNoEligible").should(($graph) => {
-                    expect(
-                        $graph[0].getBoundingClientRect().width,
-                    ).to.be.greaterThan(500);
-                });
-            },
-        );
+            cy.get("#gNoEligible").should(($graph) => {
+                expect(
+                    $graph[0].getBoundingClientRect().width,
+                ).to.be.greaterThan(500);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "collapses long control lists with first two cards expanded by default",
-            () => {
-                loadGraphTest(`
+        it("collapses long control lists with first two cards expanded by default", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left" width="640px">
   <point name="A" labelIsName>(1,1)</point>
@@ -163,32 +154,31 @@ describe(
 </graph>
 `);
 
-                cy.get("#g-controls h3 button[aria-expanded]").should(
-                    "have.length",
-                    7,
-                );
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(0)
-                    .should("have.attr", "aria-expanded", "true");
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(1)
-                    .should("have.attr", "aria-expanded", "true");
-                cy.get("#g-controls h3 button[aria-expanded]")
-                    .eq(2)
-                    .should("have.attr", "aria-expanded", "false");
+            cy.get("#g-controls h3 button[aria-expanded]").should(
+                "have.length",
+                7,
+            );
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(0)
+                .should("have.attr", "aria-expanded", "true");
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(1)
+                .should("have.attr", "aria-expanded", "true");
+            cy.get("#g-controls h3 button[aria-expanded]")
+                .eq(2)
+                .should("have.attr", "aria-expanded", "false");
 
-                cy.get('[aria-label="x coordinate for A"]').should("exist");
-                cy.get('[aria-label="x coordinate for C"]').should("not.exist");
+            cy.get('[aria-label="x coordinate for A"]').should("exist");
+            cy.get('[aria-label="x coordinate for C"]').should("not.exist");
 
-                cy.contains("#g-controls h3", "C")
-                    .find("button[aria-expanded]")
-                    .should("have.attr", "aria-expanded", "false")
-                    .click()
-                    .should("have.attr", "aria-expanded", "true");
+            cy.contains("#g-controls h3", "C")
+                .find("button[aria-expanded]")
+                .should("have.attr", "aria-expanded", "false")
+                .click()
+                .should("have.attr", "aria-expanded", "true");
 
-                cy.get('[aria-label="x coordinate for C"]').should("exist");
-            },
-        );
+            cy.get('[aria-label="x coordinate for C"]').should("exist");
+        });
 
         knownFailure(
             "#2985",
@@ -231,12 +221,8 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "updates from sliders and inline inputs on default graph renderer",
-            () => {
-                loadGraphTest(`
+        it("updates from sliders and inline inputs on default graph renderer", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all">
   <point name="P" labelIsName>(3,4)</point>
@@ -244,40 +230,31 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 `);
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "5")
-                    .trigger("input");
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown");
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "5")
+                .trigger("input");
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup");
 
-                cy.get("#Px").scrollIntoView().should("have.text", "5");
-                cy.get('input[aria-label="x value input for P"]').should(
-                    "have.value",
-                    "5",
-                );
+            cy.get("#Px").scrollIntoView().should("have.text", "5");
+            cy.get('input[aria-label="x value input for P"]').should(
+                "have.value",
+                "5",
+            );
 
-                cy.get('input[aria-label="x value input for P"]')
-                    .clear()
-                    .type("8{enter}");
+            cy.get('input[aria-label="x value input for P"]')
+                .clear()
+                .type("8{enter}");
 
-                cy.get("#Px").scrollIntoView().should("have.text", "8");
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "8",
-                );
-            },
-        );
+            cy.get("#Px").scrollIntoView().should("have.text", "8");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "8",
+            );
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "validates inputsOnly controls on default graph renderer",
-            () => {
-                loadGraphTest(`
+        it("validates inputsOnly controls on default graph renderer", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="inputsOnly">
   <point name="P" labelIsName>(3,4)</point>
@@ -289,50 +266,37 @@ describe(
 <p>Qy: <number name="Qy">$Q.y</number></p>
 `);
 
-                cy.get('#g-controls input[type="range"]').should(
-                    "have.length",
-                    0,
-                );
-                cy.get('[aria-label="coordinates for P"]').should(
-                    "have.value",
-                    "(3,4)",
-                );
-                cy.get('[aria-label="x input for Q"]').should(
-                    "have.value",
-                    "1",
-                );
+            cy.get('#g-controls input[type="range"]').should("have.length", 0);
+            cy.get('[aria-label="coordinates for P"]').should(
+                "have.value",
+                "(3,4)",
+            );
+            cy.get('[aria-label="x input for Q"]').should("have.value", "1");
 
-                cy.get('[aria-label="coordinates for P"]')
-                    .clear()
-                    .type("(6,7){enter}");
-                cy.get("#Px").scrollIntoView().should("have.text", "6");
-                cy.get("#Py").scrollIntoView().should("have.text", "7");
+            cy.get('[aria-label="coordinates for P"]')
+                .clear()
+                .type("(6,7){enter}");
+            cy.get("#Px").scrollIntoView().should("have.text", "6");
+            cy.get("#Py").scrollIntoView().should("have.text", "7");
 
-                cy.get('[aria-label="coordinates for P"]')
-                    .clear()
-                    .type("not-a-pair{enter}");
-                cy.get('[aria-label="coordinates for P"]').should(
-                    "have.attr",
-                    "aria-invalid",
-                    "true",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "6");
-                cy.get("#Py").scrollIntoView().should("have.text", "7");
+            cy.get('[aria-label="coordinates for P"]')
+                .clear()
+                .type("not-a-pair{enter}");
+            cy.get('[aria-label="coordinates for P"]').should(
+                "have.attr",
+                "aria-invalid",
+                "true",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "6");
+            cy.get("#Py").scrollIntoView().should("have.text", "7");
 
-                cy.get('[aria-label="x input for Q"]')
-                    .clear()
-                    .type("2+3{enter}");
-                cy.get("#Qx").scrollIntoView().should("have.text", "5");
-                cy.get("#Qy").scrollIntoView().should("have.text", "2");
-            },
-        );
+            cy.get('[aria-label="x input for Q"]').clear().type("2+3{enter}");
+            cy.get("#Qx").scrollIntoView().should("have.text", "5");
+            cy.get("#Qy").scrollIntoView().should("have.text", "2");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "propagates avoidScientificNotation to controls input formatting",
-            () => {
-                loadGraphTest(`
+        it("propagates avoidScientificNotation to controls input formatting", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="inputsOnly">
   <point name="A" labelIsName addControls="xOnly">(0.000000000007, 1)</point>
@@ -340,23 +304,18 @@ describe(
 </graph>
 `);
 
-                cy.get('[aria-label="x input for A"]')
-                    .invoke("val")
-                    .should("match", /10\^\(-12\)/);
-                cy.get('[aria-label="x input for B"]').should(
-                    "have.value",
-                    "0.000000000007",
-                );
-            },
-        );
+            cy.get('[aria-label="x input for A"]')
+                .invoke("val")
+                .should("match", /10\^\(-12\)/);
+            cy.get('[aria-label="x input for B"]').should(
+                "have.value",
+                "0.000000000007",
+            );
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "applies controlsPosition fallback on default graph renderer",
-            () => {
-                loadGraphTest(
-                    `
+        it("applies controlsPosition fallback on default graph renderer", () => {
+            loadGraphTest(
+                `
 <text name="ready">ready</text>
 <graph name="gLeft" addControls controlsPosition="left" width="640px">
   <point name="P" labelIsName>(2,3)</point>
@@ -365,37 +324,36 @@ describe(
   <point name="Q" labelIsName>(2,3)</point>
 </graph>
 `,
-                    { viewport: [1400, 900] },
-                );
+                { viewport: [1400, 900] },
+            );
 
-                cy.get("#gLeft-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "row",
-                );
-                cy.get("#gRight-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "row",
-                );
+            cy.get("#gLeft-description > div").should(
+                "have.css",
+                "flex-direction",
+                "row",
+            );
+            cy.get("#gRight-description > div").should(
+                "have.css",
+                "flex-direction",
+                "row",
+            );
 
-                cy.viewport(420, 900);
+            cy.viewport(420, 900);
 
-                cy.get("#gLeft-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "column",
-                );
-                cy.get("#gRight-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "column",
-                );
+            cy.get("#gLeft-description > div").should(
+                "have.css",
+                "flex-direction",
+                "column",
+            );
+            cy.get("#gRight-description > div").should(
+                "have.css",
+                "flex-direction",
+                "column",
+            );
 
-                cy.get("#gLeft").parent().should("have.css", "order", "2");
-                cy.get("#gRight").parent().should("have.css", "order", "1");
-            },
-        );
+            cy.get("#gLeft").parent().should("have.css", "order", "2");
+            cy.get("#gRight").parent().should("have.css", "order", "1");
+        });
 
         knownFailure(
             "#2985",
@@ -540,12 +498,8 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders regular polygon control modes and preserves fallback numbering",
-            () => {
-                loadGraphTest(`
+        it("renders regular polygon control modes and preserves fallback numbering", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <booleanInput name="middleDraggable" prefill="true" />
 <graph name="g" addControls="all" controlsPosition="left">
@@ -555,60 +509,55 @@ describe(
   <regularPolygon center="(6,0)" circumRadius="5" numSides="5" addControls="none" />
 </graph>
 `);
-                expandControlCardIfCollapsed("Regular polygon 3");
+            expandControlCardIfCollapsed("Regular polygon 3");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 1"]',
-                ).should("exist");
-                cy.get('[aria-label="radius for Regular polygon 1"]').should(
-                    "not.exist",
-                );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 1"]',
+            ).should("exist");
+            cy.get('[aria-label="radius for Regular polygon 1"]').should(
+                "not.exist",
+            );
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 2"]',
-                ).should("exist");
-                cy.get('[aria-label="radius for Regular polygon 2"]').should(
-                    "exist",
-                );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 2"]',
+            ).should("exist");
+            cy.get('[aria-label="radius for Regular polygon 2"]').should(
+                "exist",
+            );
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 3"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 3"]').should(
-                    "exist",
-                );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 3"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 3"]').should(
+                "exist",
+            );
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 4"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 4"]').should(
-                    "not.exist",
-                );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 4"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 4"]').should(
+                "not.exist",
+            );
 
-                cy.get("#middleDraggable").click();
-                expandControlCardIfCollapsed("Regular polygon 3");
+            cy.get("#middleDraggable").click();
+            expandControlCardIfCollapsed("Regular polygon 3");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 2"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 2"]').should(
-                    "not.exist",
-                );
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 3"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 3"]').should(
-                    "exist",
-                );
-            },
-        );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 2"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 2"]').should(
+                "not.exist",
+            );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 3"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 3"]').should(
+                "exist",
+            );
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "downgrades composite controls when center or size dragging is disabled",
-            () => {
-                loadGraphTest(`
+        it("downgrades composite controls when center or size dragging is disabled", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <booleanInput name="allowCenter" prefill="true" />
 <booleanInput name="allowSize" prefill="true" />
@@ -632,81 +581,68 @@ describe(
 </graph>
 `);
 
-                // both draggable and verticesDraggable => full composite controls
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 1"]',
-                ).should("exist");
-                cy.get('[aria-label="radius for Regular polygon 1"]').should(
-                    "exist",
-                );
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 1"]',
-                ).should("exist");
-                cy.get('[aria-label="width for Rectangle 1"]').should("exist");
-                cy.get('[aria-label="height for Rectangle 1"]').should("exist");
+            // both draggable and verticesDraggable => full composite controls
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 1"]',
+            ).should("exist");
+            cy.get('[aria-label="radius for Regular polygon 1"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="center x coordinate for Rectangle 1"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="width for Rectangle 1"]').should("exist");
+            cy.get('[aria-label="height for Rectangle 1"]').should("exist");
 
-                // center dragging disabled => keep only size controls
-                cy.get("#allowCenter").click();
+            // center dragging disabled => keep only size controls
+            cy.get("#allowCenter").click();
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 1"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 1"]').should(
-                    "exist",
-                );
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 1"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 1"]').should("exist");
-                cy.get('[aria-label="height for Rectangle 1"]').should("exist");
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 1"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 1"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="center x coordinate for Rectangle 1"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 1"]').should("exist");
+            cy.get('[aria-label="height for Rectangle 1"]').should("exist");
 
-                // enable center dragging, disable size dragging => keep only center controls
-                cy.get("#allowCenter").click();
-                cy.get("#allowSize").click();
+            // enable center dragging, disable size dragging => keep only center controls
+            cy.get("#allowCenter").click();
+            cy.get("#allowSize").click();
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 1"]',
-                ).should("exist");
-                cy.get('[aria-label="radius for Regular polygon 1"]').should(
-                    "not.exist",
-                );
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 1"]',
-                ).should("exist");
-                cy.get('[aria-label="width for Rectangle 1"]').should(
-                    "not.exist",
-                );
-                cy.get('[aria-label="height for Rectangle 1"]').should(
-                    "not.exist",
-                );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 1"]',
+            ).should("exist");
+            cy.get('[aria-label="radius for Regular polygon 1"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="center x coordinate for Rectangle 1"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="width for Rectangle 1"]').should("not.exist");
+            cy.get('[aria-label="height for Rectangle 1"]').should("not.exist");
 
-                // both disabled => no controls
-                cy.get("#allowCenter").click();
+            // both disabled => no controls
+            cy.get("#allowCenter").click();
 
-                cy.get(
-                    '[aria-label="center x coordinate for Regular polygon 1"]',
-                ).should("not.exist");
-                cy.get('[aria-label="radius for Regular polygon 1"]').should(
-                    "not.exist",
-                );
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 1"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 1"]').should(
-                    "not.exist",
-                );
-                cy.get('[aria-label="height for Rectangle 1"]').should(
-                    "not.exist",
-                );
-            },
-        );
+            cy.get(
+                '[aria-label="center x coordinate for Regular polygon 1"]',
+            ).should("not.exist");
+            cy.get('[aria-label="radius for Regular polygon 1"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="center x coordinate for Rectangle 1"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 1"]').should("not.exist");
+            cy.get('[aria-label="height for Rectangle 1"]').should("not.exist");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders and updates polygon and triangle center controls",
-            () => {
-                loadGraphTest(`
+        it("renders and updates polygon and triangle center controls", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <polygon name="PG" labelIsName vertices="(0,0) (4,0) (4,2) (0,2)" addControls="center" />
@@ -716,50 +652,43 @@ describe(
 <number name="TRVertex1X">$TR.vertices[1].x</number>
 `);
 
-                cy.get("#PGVertex1X").scrollIntoView().should("have.text", "0");
-                cy.get("#TRVertex1X").scrollIntoView().should("have.text", "2");
+            cy.get("#PGVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#TRVertex1X").scrollIntoView().should("have.text", "2");
 
-                cy.get('[aria-label="x coordinate for center of PG"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="x coordinate for center of TR"]').should(
-                    "exist",
-                );
-                cy.get('[id^="g-controls_control_"][id$="-polygons"]').should(
-                    "exist",
-                );
-                cy.get('[id^="g-controls_control_"][id$="-triangles"]').should(
-                    "exist",
-                );
+            cy.get('[aria-label="x coordinate for center of PG"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="x coordinate for center of TR"]').should(
+                "exist",
+            );
+            cy.get('[id^="g-controls_control_"][id$="-polygons"]').should(
+                "exist",
+            );
+            cy.get('[id^="g-controls_control_"][id$="-triangles"]').should(
+                "exist",
+            );
 
-                cy.get('[aria-label="x coordinate for center of PG"]').trigger(
-                    "pointerdown",
-                    { pointerId: 1, buttons: 1, force: true },
-                );
-                cy.get('[aria-label="x coordinate for center of PG"]')
-                    .invoke("val", "5")
-                    .trigger("input", { force: true });
-                cy.get('[aria-label="x coordinate for center of PG"]').trigger(
-                    "pointerup",
-                    { pointerId: 1, force: true },
-                );
+            cy.get('[aria-label="x coordinate for center of PG"]').trigger(
+                "pointerdown",
+                { pointerId: 1, buttons: 1, force: true },
+            );
+            cy.get('[aria-label="x coordinate for center of PG"]')
+                .invoke("val", "5")
+                .trigger("input", { force: true });
+            cy.get('[aria-label="x coordinate for center of PG"]').trigger(
+                "pointerup",
+                { pointerId: 1, force: true },
+            );
 
-                cy.get('[aria-label="center x input for TR"]')
-                    .clear()
-                    .type("6");
-                cy.get('[aria-label="center x input for TR"]').blur();
+            cy.get('[aria-label="center x input for TR"]').clear().type("6");
+            cy.get('[aria-label="center x input for TR"]').blur();
 
-                cy.get("#PGVertex1X").scrollIntoView().should("have.text", "3");
-                cy.get("#TRVertex1X").scrollIntoView().should("have.text", "5");
-            },
-        );
+            cy.get("#PGVertex1X").scrollIntoView().should("have.text", "3");
+            cy.get("#TRVertex1X").scrollIntoView().should("have.text", "5");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders polygon and triangle center modes with stable fallback numbering",
-            () => {
-                loadGraphTest(`
+        it("renders polygon and triangle center modes with stable fallback numbering", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <booleanInput name="middleDraggable" prefill="true" />
 <graph name="g" addControls="all" controlsPosition="left">
@@ -771,46 +700,41 @@ describe(
   <triangle vertices="(6,3) (8,3) (7,5)" addControls="none" />
 </graph>
 `);
-                expandControlCardIfCollapsed("Triangle 1");
-                expandControlCardIfCollapsed("Triangle 2");
+            expandControlCardIfCollapsed("Triangle 1");
+            expandControlCardIfCollapsed("Triangle 2");
 
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 1"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 2"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 3"]',
-                ).should("not.exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 1"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 2"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 3"]',
+            ).should("not.exist");
 
-                cy.get(
-                    '[aria-label="x coordinate for center of Triangle 1"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Triangle 2"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Triangle 3"]',
-                ).should("not.exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Triangle 1"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Triangle 2"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Triangle 3"]',
+            ).should("not.exist");
 
-                cy.get("#middleDraggable").click();
+            cy.get("#middleDraggable").click();
 
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 2"]',
-                ).should("not.exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Triangle 2"]',
-                ).should("not.exist");
-            },
-        );
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 2"]',
+            ).should("not.exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Triangle 2"]',
+            ).should("not.exist");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "keeps polygon fallback numbering stable when polygon descendants are interleaved",
-            () => {
-                loadGraphTest(`
+        it("keeps polygon fallback numbering stable when polygon descendants are interleaved", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <triangle vertices="(0,3) (2,3) (1,5)" addControls="center" />
@@ -821,30 +745,25 @@ describe(
   <polygon vertices="(6,0) (8,0) (8,2) (6,2)" addControls="center" />
 </graph>
 `);
-                expandControlCardIfCollapsed("Polygon 1");
-                expandControlCardIfCollapsed("Polygon 3");
+            expandControlCardIfCollapsed("Polygon 1");
+            expandControlCardIfCollapsed("Polygon 3");
 
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 1"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 2"]',
-                ).should("not.exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 3"]',
-                ).should("exist");
-                cy.get(
-                    '[aria-label="x coordinate for center of Polygon 4"]',
-                ).should("not.exist");
-            },
-        );
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 1"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 2"]',
+            ).should("not.exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 3"]',
+            ).should("exist");
+            cy.get(
+                '[aria-label="x coordinate for center of Polygon 4"]',
+            ).should("not.exist");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders and updates rectangle center and dimensions controls",
-            () => {
-                loadGraphTest(`
+        it("renders and updates rectangle center and dimensions controls", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <rectangle name="R" labelIsName center="(1,1)" width="2" height="4" addControls="centerWidthAndHeight" />
@@ -854,45 +773,38 @@ describe(
 <number name="RHeight" extend="$R.height" />
 `);
 
-                cy.get('[aria-label="center x coordinate for R"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="width for R"]').should("exist");
-                cy.get('[aria-label="height for R"]').should("exist");
+            cy.get('[aria-label="center x coordinate for R"]').should("exist");
+            cy.get('[aria-label="width for R"]').should("exist");
+            cy.get('[aria-label="height for R"]').should("exist");
 
-                cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
-                cy.get("#RWidth").scrollIntoView().should("have.text", "2");
-                cy.get("#RHeight").scrollIntoView().should("have.text", "4");
+            cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "2");
+            cy.get("#RHeight").scrollIntoView().should("have.text", "4");
 
-                cy.get('[aria-label="center x coordinate for R"]').trigger(
-                    "pointerdown",
-                    { pointerId: 1, buttons: 1, force: true },
-                );
-                cy.get('[aria-label="center x coordinate for R"]')
-                    .invoke("val", "3")
-                    .trigger("input", { force: true });
-                cy.get('[aria-label="center x coordinate for R"]').trigger(
-                    "pointerup",
-                    { pointerId: 1, force: true },
-                );
+            cy.get('[aria-label="center x coordinate for R"]').trigger(
+                "pointerdown",
+                { pointerId: 1, buttons: 1, force: true },
+            );
+            cy.get('[aria-label="center x coordinate for R"]')
+                .invoke("val", "3")
+                .trigger("input", { force: true });
+            cy.get('[aria-label="center x coordinate for R"]').trigger(
+                "pointerup",
+                { pointerId: 1, force: true },
+            );
 
-                cy.get('[aria-label="width input for R"]').clear().type("6");
-                cy.get('[aria-label="width input for R"]').blur();
-                cy.get('[aria-label="height input for R"]').clear().type("5");
-                cy.get('[aria-label="height input for R"]').blur();
+            cy.get('[aria-label="width input for R"]').clear().type("6");
+            cy.get('[aria-label="width input for R"]').blur();
+            cy.get('[aria-label="height input for R"]').clear().type("5");
+            cy.get('[aria-label="height input for R"]').blur();
 
-                cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
-                cy.get("#RWidth").scrollIntoView().should("have.text", "6");
-                cy.get("#RHeight").scrollIntoView().should("have.text", "5");
-            },
-        );
+            cy.get("#RVertex1X").scrollIntoView().should("have.text", "0");
+            cy.get("#RWidth").scrollIntoView().should("have.text", "6");
+            cy.get("#RHeight").scrollIntoView().should("have.text", "5");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders rectangle control modes and preserves fallback numbering",
-            () => {
-                loadGraphTest(`
+        it("renders rectangle control modes and preserves fallback numbering", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <booleanInput name="middleDraggable" prefill="false" />
 <booleanInput name="middleVerticesDraggable" prefill="false" />
@@ -904,55 +816,42 @@ describe(
 </graph>
 `);
 
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 1"]',
-                ).should("exist");
-                cy.get('[aria-label="width for Rectangle 1"]').should(
-                    "not.exist",
-                );
+            cy.get('[aria-label="center x coordinate for Rectangle 1"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="width for Rectangle 1"]').should("not.exist");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 2"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 2"]').should(
-                    "not.exist",
-                );
-                cy.get('[aria-label="height for Rectangle 2"]').should(
-                    "not.exist",
-                );
+            cy.get('[aria-label="center x coordinate for Rectangle 2"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 2"]').should("not.exist");
+            cy.get('[aria-label="height for Rectangle 2"]').should("not.exist");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 3"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 3"]').should(
-                    "not.exist",
-                );
-                cy.get('[aria-label="height for Rectangle 3"]').should(
-                    "not.exist",
-                );
+            cy.get('[aria-label="center x coordinate for Rectangle 3"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 3"]').should("not.exist");
+            cy.get('[aria-label="height for Rectangle 3"]').should("not.exist");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 4"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 4"]').should(
-                    "not.exist",
-                );
+            cy.get('[aria-label="center x coordinate for Rectangle 4"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 4"]').should("not.exist");
 
-                cy.get("#middleDraggable").click();
-                cy.get("#middleVerticesDraggable").click();
-                expandControlCardIfCollapsed("Rectangle 3");
+            cy.get("#middleDraggable").click();
+            cy.get("#middleVerticesDraggable").click();
+            expandControlCardIfCollapsed("Rectangle 3");
 
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 2"]',
-                ).should("exist");
-                cy.get('[aria-label="width for Rectangle 2"]').should("exist");
-                cy.get('[aria-label="height for Rectangle 2"]').should("exist");
-                cy.get(
-                    '[aria-label="center x coordinate for Rectangle 3"]',
-                ).should("not.exist");
-                cy.get('[aria-label="width for Rectangle 3"]').should("exist");
-            },
-        );
+            cy.get('[aria-label="center x coordinate for Rectangle 2"]').should(
+                "exist",
+            );
+            cy.get('[aria-label="width for Rectangle 2"]').should("exist");
+            cy.get('[aria-label="height for Rectangle 2"]').should("exist");
+            cy.get('[aria-label="center x coordinate for Rectangle 3"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="width for Rectangle 3"]').should("exist");
+        });
 
         knownFailure(
             "#2985",
@@ -1043,15 +942,11 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders headOnly and tailOnly vector controls",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("renders headOnly and tailOnly vector controls", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly">
   <vector name="Vh" labelIsName tail="(0,0)" head="(2,3)" addControls="headOnly" />
@@ -1063,121 +958,99 @@ describe(
 <number name="VtTailY" extend="$VtTail.y" />
 `);
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get("#VhHeadX").scrollIntoView().should("have.text", "2");
-                cy.get("#VtTailY").scrollIntoView().should("have.text", "1");
+            cy.get("#ready").should("have.text", "ready");
+            cy.get("#VhHeadX").scrollIntoView().should("have.text", "2");
+            cy.get("#VtTailY").scrollIntoView().should("have.text", "1");
 
-                // headOnly vector: head x and head y sliders present, no tail sliders
-                cy.get('[aria-label="head x for Vh"]').should("exist");
-                cy.get('[aria-label="head y for Vh"]').should("exist");
-                cy.get('[aria-label="tail x for Vh"]').should("not.exist");
-                cy.get('[aria-label="tail y for Vh"]').should("not.exist");
+            // headOnly vector: head x and head y sliders present, no tail sliders
+            cy.get('[aria-label="head x for Vh"]').should("exist");
+            cy.get('[aria-label="head y for Vh"]').should("exist");
+            cy.get('[aria-label="tail x for Vh"]').should("not.exist");
+            cy.get('[aria-label="tail y for Vh"]').should("not.exist");
 
-                // tailOnly vector: tail x and tail y sliders present, no head sliders
-                cy.get('[aria-label="tail x for Vt"]').should("exist");
-                cy.get('[aria-label="tail y for Vt"]').should("exist");
-                cy.get('[aria-label="head x for Vt"]').should("not.exist");
-                cy.get('[aria-label="head y for Vt"]').should("not.exist");
+            // tailOnly vector: tail x and tail y sliders present, no head sliders
+            cy.get('[aria-label="tail x for Vt"]').should("exist");
+            cy.get('[aria-label="tail y for Vt"]').should("exist");
+            cy.get('[aria-label="head x for Vt"]').should("not.exist");
+            cy.get('[aria-label="head y for Vt"]').should("not.exist");
 
-                // Interact with head x slider
-                cy.get('[aria-label="head x for Vh"]').trigger("pointerdown");
-                cy.get('[aria-label="head x for Vh"]')
-                    .invoke("val", "5")
-                    .trigger("input");
-                cy.get('[aria-label="head x for Vh"]').trigger("pointerup");
-                cy.get("#VhHeadX").scrollIntoView().should("have.text", "5");
-                cy.get('[aria-label="head x for Vh"]').should(
-                    "have.value",
-                    "5",
-                );
+            // Interact with head x slider
+            cy.get('[aria-label="head x for Vh"]').trigger("pointerdown");
+            cy.get('[aria-label="head x for Vh"]')
+                .invoke("val", "5")
+                .trigger("input");
+            cy.get('[aria-label="head x for Vh"]').trigger("pointerup");
+            cy.get("#VhHeadX").scrollIntoView().should("have.text", "5");
+            cy.get('[aria-label="head x for Vh"]').should("have.value", "5");
 
-                // Interact with tail y slider
-                cy.get('[aria-label="tail y for Vt"]').trigger("pointerdown");
-                cy.get('[aria-label="tail y for Vt"]')
-                    .invoke("val", "-2")
-                    .trigger("input");
-                cy.get('[aria-label="tail y for Vt"]').trigger("pointerup");
-                cy.get("#VtTailY").scrollIntoView().should("have.text", "-2");
-                cy.get('[aria-label="tail y for Vt"]').should(
-                    "have.value",
-                    "-2",
-                );
-            },
-        );
+            // Interact with tail y slider
+            cy.get('[aria-label="tail y for Vt"]').trigger("pointerdown");
+            cy.get('[aria-label="tail y for Vt"]')
+                .invoke("val", "-2")
+                .trigger("input");
+            cy.get('[aria-label="tail y for Vt"]').trigger("pointerup");
+            cy.get("#VtTailY").scrollIntoView().should("have.text", "-2");
+            cy.get('[aria-label="tail y for Vt"]').should("have.value", "-2");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders headAndTail vector controls with all four sliders",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("renders headAndTail vector controls with all four sliders", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly">
   <vector name="V" labelIsName tail="(0,0)" head="(2,3)" addControls="headAndTail" />
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="head x for V"]').should("exist");
-                cy.get('[aria-label="head y for V"]').should("exist");
-                cy.get('[aria-label="tail x for V"]').should("exist");
-                cy.get('[aria-label="tail y for V"]').should("exist");
-            },
-        );
+            cy.get('[aria-label="head x for V"]').should("exist");
+            cy.get('[aria-label="head y for V"]').should("exist");
+            cy.get('[aria-label="tail x for V"]').should("exist");
+            cy.get('[aria-label="tail y for V"]').should("exist");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "headAndTail with only head draggable shows headOnly controls",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("headAndTail with only head draggable shows headOnly controls", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly">
   <vector name="V" labelIsName tail="(0,0)" head="(2,3)" addControls="headAndTail" tailDraggable="false" />
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                // Only head controls should appear
-                cy.get('[aria-label="head x for V"]').should("exist");
-                cy.get('[aria-label="head y for V"]').should("exist");
-                cy.get('[aria-label="tail x for V"]').should("not.exist");
-                cy.get('[aria-label="tail y for V"]').should("not.exist");
-            },
-        );
+            // Only head controls should appear
+            cy.get('[aria-label="head x for V"]').should("exist");
+            cy.get('[aria-label="head y for V"]').should("exist");
+            cy.get('[aria-label="tail x for V"]').should("not.exist");
+            cy.get('[aria-label="tail y for V"]').should("not.exist");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "headAndTail with only tail draggable shows tailOnly controls",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("headAndTail with only tail draggable shows tailOnly controls", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly">
   <vector name="V" labelIsName tail="(0,0)" head="(2,3)" addControls="headAndTail" headDraggable="false" />
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                // Only tail controls should appear
-                cy.get('[aria-label="tail x for V"]').should("exist");
-                cy.get('[aria-label="tail y for V"]').should("exist");
-                cy.get('[aria-label="head x for V"]').should("not.exist");
-                cy.get('[aria-label="head y for V"]').should("not.exist");
-            },
-        );
+            // Only tail controls should appear
+            cy.get('[aria-label="tail x for V"]').should("exist");
+            cy.get('[aria-label="tail y for V"]').should("exist");
+            cy.get('[aria-label="head x for V"]').should("not.exist");
+            cy.get('[aria-label="head y for V"]').should("not.exist");
+        });
 
         it("headAndTail with neither head nor tail draggable shows no controls", () => {
             cy.clearIndexedDB();
@@ -1217,15 +1090,11 @@ describe(
             cy.get("#g-controls").should("not.exist");
         });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "normalizes slider min and max for reversed graph bounds",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("normalizes slider min and max for reversed graph bounds", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls xMin="10" xMax="-10" yMin="5" yMax="-5">
   <point name="P" labelIsName>(1,2)</point>
@@ -1233,37 +1102,28 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]')
-                    .should("have.attr", "min", "-10")
-                    .and("have.attr", "max", "10");
-                cy.get('[aria-label="y coordinate for P"]')
-                    .should("have.attr", "min", "-5")
-                    .and("have.attr", "max", "5");
+            cy.get('[aria-label="x coordinate for P"]')
+                .should("have.attr", "min", "-10")
+                .and("have.attr", "max", "10");
+            cy.get('[aria-label="y coordinate for P"]')
+                .should("have.attr", "min", "-5")
+                .and("have.attr", "max", "5");
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "7")
-                    .trigger("input");
-                cy.get("#Px").scrollIntoView().should("have.text", "7");
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                );
-            },
-        );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown");
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "7")
+                .trigger("input");
+            cy.get("#Px").scrollIntoView().should("have.text", "7");
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "keeps fallback numbering stable when a point becomes non-draggable",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("keeps fallback numbering stable when a point becomes non-draggable", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <booleanInput name="middleDraggable" prefill="true" />
 <graph name="g" addControls>
@@ -1272,44 +1132,29 @@ describe(
     <point>(3,3)</point>
 </graph>
 `);
-                expandControlCardIfCollapsed("Point 3");
+            expandControlCardIfCollapsed("Point 3");
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for Point 1"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="x coordinate for Point 2"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="x coordinate for Point 3"]').should(
-                    "exist",
-                );
+            cy.get('[aria-label="x coordinate for Point 1"]').should("exist");
+            cy.get('[aria-label="x coordinate for Point 2"]').should("exist");
+            cy.get('[aria-label="x coordinate for Point 3"]').should("exist");
 
-                cy.get("#middleDraggable").click();
+            cy.get("#middleDraggable").click();
 
-                cy.get('[aria-label="x coordinate for Point 2"]').should(
-                    "not.exist",
-                );
-                cy.get('[aria-label="x coordinate for Point 1"]').should(
-                    "exist",
-                );
-                cy.get('[aria-label="x coordinate for Point 3"]').should(
-                    "exist",
-                );
-                cy.get('input[type="range"]').should("have.length", 4);
-            },
-        );
+            cy.get('[aria-label="x coordinate for Point 2"]').should(
+                "not.exist",
+            );
+            cy.get('[aria-label="x coordinate for Point 1"]').should("exist");
+            cy.get('[aria-label="x coordinate for Point 3"]').should("exist");
+            cy.get('input[type="range"]').should("have.length", 4);
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "displays slider values with point display rounding rules",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("displays slider values with point display rounding rules", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly">
     <point name="P" labelIsName displayDecimals="1">(1.555, 2.777)</point>
@@ -1320,60 +1165,55 @@ describe(
 <p>Q.x: <number name="refQx" displayDigits="2">$Q.x</number></p>
 <p>R.x: <number name="refRx" displayDecimals="2" padZeros="true">$R.x</number></p>
 `);
-                expandControlCardIfCollapsed("R");
+            expandControlCardIfCollapsed("R");
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#refPx").then(($ref) => {
-                    cy.get('input[aria-label="x coordinate for P"]')
-                        .parent()
-                        .parent()
-                        .contains(`x: ${$ref.text()}`)
-                        .should("exist");
-                    cy.get('input[aria-label="x coordinate for P"]').should(
-                        "have.attr",
-                        "aria-valuetext",
-                        $ref.text(),
-                    );
-                });
+            cy.get("#refPx").then(($ref) => {
+                cy.get('input[aria-label="x coordinate for P"]')
+                    .parent()
+                    .parent()
+                    .contains(`x: ${$ref.text()}`)
+                    .should("exist");
+                cy.get('input[aria-label="x coordinate for P"]').should(
+                    "have.attr",
+                    "aria-valuetext",
+                    $ref.text(),
+                );
+            });
 
-                cy.get("#refQx").then(($ref) => {
-                    cy.get('input[aria-label="x coordinate for Q"]')
-                        .parent()
-                        .parent()
-                        .contains(`x: ${$ref.text()}`)
-                        .should("exist");
-                    cy.get('input[aria-label="x coordinate for Q"]').should(
-                        "have.attr",
-                        "aria-valuetext",
-                        $ref.text(),
-                    );
-                });
+            cy.get("#refQx").then(($ref) => {
+                cy.get('input[aria-label="x coordinate for Q"]')
+                    .parent()
+                    .parent()
+                    .contains(`x: ${$ref.text()}`)
+                    .should("exist");
+                cy.get('input[aria-label="x coordinate for Q"]').should(
+                    "have.attr",
+                    "aria-valuetext",
+                    $ref.text(),
+                );
+            });
 
-                cy.get("#refRx").then(($ref) => {
-                    cy.get('input[aria-label="x coordinate for R"]')
-                        .parent()
-                        .parent()
-                        .contains(`x: ${$ref.text()}`)
-                        .should("exist");
-                    cy.get('input[aria-label="x coordinate for R"]').should(
-                        "have.attr",
-                        "aria-valuetext",
-                        $ref.text(),
-                    );
-                });
-            },
-        );
+            cy.get("#refRx").then(($ref) => {
+                cy.get('input[aria-label="x coordinate for R"]')
+                    .parent()
+                    .parent()
+                    .contains(`x: ${$ref.text()}`)
+                    .should("exist");
+                cy.get('input[aria-label="x coordinate for R"]').should(
+                    "have.attr",
+                    "aria-valuetext",
+                    $ref.text(),
+                );
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "per-point addControls none and yOnly suppress expected sliders",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("per-point addControls none and yOnly suppress expected sliders", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls>
     <point name="P" labelIsName addControls="none">(1,1)</point>
@@ -1383,37 +1223,28 @@ describe(
 <p>Qy: <number name="Qy">$Q.y</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should("not.exist");
-                cy.get('[aria-label="y coordinate for P"]').should("not.exist");
-                cy.get('[aria-label="x coordinate for Q"]').should("not.exist");
-                cy.get('[aria-label="y coordinate for Q"]').should("exist");
-                cy.get('[aria-label="x coordinate for R"]').should("exist");
-                cy.get('[aria-label="y coordinate for R"]').should("exist");
+            cy.get('[aria-label="x coordinate for P"]').should("not.exist");
+            cy.get('[aria-label="y coordinate for P"]').should("not.exist");
+            cy.get('[aria-label="x coordinate for Q"]').should("not.exist");
+            cy.get('[aria-label="y coordinate for Q"]').should("exist");
+            cy.get('[aria-label="x coordinate for R"]').should("exist");
+            cy.get('[aria-label="y coordinate for R"]').should("exist");
 
-                cy.get('[aria-label="y coordinate for Q"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="y coordinate for Q"]')
-                    .invoke("val", "7")
-                    .trigger("input");
-                cy.get("#Qy").scrollIntoView().should("have.text", "7");
-                cy.get('[aria-label="y coordinate for Q"]').trigger(
-                    "pointerup",
-                );
-            },
-        );
+            cy.get('[aria-label="y coordinate for Q"]').trigger("pointerdown");
+            cy.get('[aria-label="y coordinate for Q"]')
+                .invoke("val", "7")
+                .trigger("input");
+            cy.get("#Qy").scrollIntoView().should("have.text", "7");
+            cy.get('[aria-label="y coordinate for Q"]').trigger("pointerup");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "addControls=false string on point is equivalent to none",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("addControls=false string on point is equivalent to none", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls>
     <point name="P" labelIsName addControls="false">(3,4)</point>
@@ -1421,25 +1252,20 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should("not.exist");
-                cy.get('[aria-label="y coordinate for P"]').should("not.exist");
-                cy.get('[aria-label="x coordinate for Q"]').should("exist");
-                cy.get('[aria-label="y coordinate for Q"]').should("exist");
-                cy.get('input[type="range"]').should("have.length", 2);
-            },
-        );
+            cy.get('[aria-label="x coordinate for P"]').should("not.exist");
+            cy.get('[aria-label="y coordinate for P"]').should("not.exist");
+            cy.get('[aria-label="x coordinate for Q"]').should("exist");
+            cy.get('[aria-label="y coordinate for Q"]').should("exist");
+            cy.get('input[type="range"]').should("have.length", 2);
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "renders controls in 1-indexed controlOrder slot order",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("renders controls in 1-indexed controlOrder slot order", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName controlOrder="3">(1,1)</point>
@@ -1456,26 +1282,21 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-controls h3").then(($headings) => {
-                    const headings = [...$headings].map((el) =>
-                        (el.textContent ?? "").trim(),
-                    );
-                    expect(headings).to.eql(["B", "D", "A", "C"]);
-                });
-            },
-        );
+            cy.get("#g-controls h3").then(($headings) => {
+                const headings = [...$headings].map((el) =>
+                    (el.textContent ?? "").trim(),
+                );
+                expect(headings).to.eql(["B", "D", "A", "C"]);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "falls back to next higher controlOrder when current slot has no candidates",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("falls back to next higher controlOrder when current slot has no candidates", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName controlOrder="3">(1,1)</point>
@@ -1484,26 +1305,21 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-controls h3").then(($headings) => {
-                    const headings = [...$headings].map((el) =>
-                        (el.textContent ?? "").trim(),
-                    );
-                    expect(headings).to.eql(["B", "A", "C"]);
-                });
-            },
-        );
+            cy.get("#g-controls h3").then(($headings) => {
+                const headings = [...$headings].map((el) =>
+                    (el.textContent ?? "").trim(),
+                );
+                expect(headings).to.eql(["B", "A", "C"]);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "uses controlOrder 0 to fill early slot gaps before controlOrder >= 2",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("uses controlOrder 0 to fill early slot gaps before controlOrder >= 2", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName controlOrder="3">(1,1)</point>
@@ -1513,26 +1329,21 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-controls h3").then(($headings) => {
-                    const headings = [...$headings].map((el) =>
-                        (el.textContent ?? "").trim(),
-                    );
-                    expect(headings).to.eql(["C", "B", "A", "D"]);
-                });
-            },
-        );
+            cy.get("#g-controls h3").then(($headings) => {
+                const headings = [...$headings].map((el) =>
+                    (el.textContent ?? "").trim(),
+                );
+                expect(headings).to.eql(["C", "B", "A", "D"]);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "uses descendant order as tie-breaker for controlOrder ties",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("uses descendant order as tie-breaker for controlOrder ties", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName controlOrder="2">(1,1)</point>
@@ -1542,26 +1353,21 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-controls h3").then(($headings) => {
-                    const headings = [...$headings].map((el) =>
-                        (el.textContent ?? "").trim(),
-                    );
-                    expect(headings).to.eql(["B", "A", "C", "D"]);
-                });
-            },
-        );
+            cy.get("#g-controls h3").then(($headings) => {
+                const headings = [...$headings].map((el) =>
+                    (el.textContent ?? "").trim(),
+                );
+                expect(headings).to.eql(["B", "A", "C", "D"]);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "places controls with very large controlOrder at the end",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("places controls with very large controlOrder at the end", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls="slidersOnly" controlsPosition="left">
   <point name="A" labelIsName controlOrder="99">(1,1)</point>
@@ -1570,65 +1376,55 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-controls h3").then(($headings) => {
-                    const headings = [...$headings].map((el) =>
-                        (el.textContent ?? "").trim(),
-                    );
-                    expect(headings).to.eql(["C", "B", "A"]);
-                });
-            },
-        );
+            cy.get("#g-controls h3").then(($headings) => {
+                const headings = [...$headings].map((el) =>
+                    (el.textContent ?? "").trim(),
+                );
+                expect(headings).to.eql(["C", "B", "A"]);
+            });
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "controls layout restores to side-by-side after narrow viewport widens",
-            () => {
-                cy.clearIndexedDB();
-                cy.viewport(1400, 900);
-                cy.visit("/");
+        it("controls layout restores to side-by-side after narrow viewport widens", () => {
+            cy.clearIndexedDB();
+            cy.viewport(1400, 900);
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls controlsPosition="left" width="640px">
   <point name="P" labelIsName>(2,3)</point>
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
-                cy.get("#g-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "row",
-                );
+            cy.get("#ready").should("have.text", "ready");
+            cy.get("#g-description > div").should(
+                "have.css",
+                "flex-direction",
+                "row",
+            );
 
-                cy.viewport(420, 900);
-                cy.get("#g-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "column",
-                );
+            cy.viewport(420, 900);
+            cy.get("#g-description > div").should(
+                "have.css",
+                "flex-direction",
+                "column",
+            );
 
-                cy.viewport(1400, 900);
-                cy.get("#g-description > div").should(
-                    "have.css",
-                    "flex-direction",
-                    "row",
-                );
-            },
-        );
+            cy.viewport(1400, 900);
+            cy.get("#g-description > div").should(
+                "have.css",
+                "flex-direction",
+                "row",
+            );
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "keeps graph first in DOM order even when controls are visually on top",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("keeps graph first in DOM order even when controls are visually on top", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph name="g" addControls controlsPosition="top">
   <shortDescription>Semantic order test graph</shortDescription>
@@ -1636,21 +1432,20 @@ describe(
 </graph>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get("#g-description > div").then(($layout) => {
-                    const children = $layout.children();
-                    expect(children.length).to.eq(2);
-                    expect(children.eq(0).find("#g").length).to.eq(1);
-                    expect(
-                        children.eq(1).find('input[type="range"]').length,
-                    ).to.be.greaterThan(0);
-                });
+            cy.get("#g-description > div").then(($layout) => {
+                const children = $layout.children();
+                expect(children.length).to.eq(2);
+                expect(children.eq(0).find("#g").length).to.eq(1);
+                expect(
+                    children.eq(1).find('input[type="range"]').length,
+                ).to.be.greaterThan(0);
+            });
 
-                cy.get("#g-controls").parent().should("have.css", "order", "1");
-                cy.get("#g").parent().should("have.css", "order", "2");
-            },
-        );
+            cy.get("#g-controls").parent().should("have.css", "order", "1");
+            cy.get("#g").parent().should("have.css", "order", "2");
+        });
 
         knownFailure(
             "#2985",
@@ -1717,15 +1512,11 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "snaps a constrained point slider to the core value on mouseup",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("snaps a constrained point slider to the core value on mouseup", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph addControls="slidersOnly">
   <point name="Q">(3,4)</point>
@@ -1738,49 +1529,40 @@ describe(
 <p>Py: <number name="Py">$P.y</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "3",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "3");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "3",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "3");
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                );
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "3.6")
-                    .trigger("input");
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown");
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "3.6")
+                .trigger("input");
 
-                cy.get("#Px").scrollIntoView().should("have.text", "4");
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "3.6",
-                );
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "3.6",
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup");
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "4",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "4");
-                cy.get("#Py").scrollIntoView().should("have.text", "4");
-            },
-        );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "4",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
+            cy.get("#Py").scrollIntoView().should("have.text", "4");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "keeps transient local value on first pointer drag input, then snaps on pointerup",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("keeps transient local value on first pointer drag input, then snaps on pointerup", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph addControls="slidersOnly">
   <point name="P" labelIsName>
@@ -1791,50 +1573,43 @@ describe(
 <p>Px: <number name="Px">$P.x</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "3",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "3");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "3",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "3");
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        buttons: 1,
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
 
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "3.6")
-                    .trigger("input", { force: true });
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "3.6")
+                .trigger("input", { force: true });
 
-                cy.get("#Px").scrollIntoView().should("have.text", "4");
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "3.6",
-                );
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "3.6",
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "4",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "4");
-            },
-        );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "4",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "4");
+        });
 
         knownFailure(
             "#2985",
@@ -1904,15 +1679,11 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "syncs non-dragged axis while constrained drag is still transient",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("syncs non-dragged axis while constrained drag is still transient", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph addControls size="small">
   <line name="l">y=x</line>
@@ -1922,63 +1693,56 @@ describe(
 <p>Py: <number name="Py">$P.y</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "0",
-                );
-                cy.get('[aria-label="y coordinate for P"]').should(
-                    "have.value",
-                    "0",
-                );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "0",
+            );
+            cy.get('[aria-label="y coordinate for P"]').should(
+                "have.value",
+                "0",
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerdown",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        buttons: 1,
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
 
-                cy.get('[aria-label="x coordinate for P"]')
-                    .invoke("val", "4")
-                    .trigger("input", { force: true });
+            cy.get('[aria-label="x coordinate for P"]')
+                .invoke("val", "4")
+                .trigger("input", { force: true });
 
-                cy.get("#Px").scrollIntoView().should("have.text", "2");
-                cy.get("#Py").scrollIntoView().should("have.text", "2");
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "4",
-                );
-                cy.get('[aria-label="y coordinate for P"]').should(
-                    "have.value",
-                    "2",
-                );
+            cy.get("#Px").scrollIntoView().should("have.text", "2");
+            cy.get("#Py").scrollIntoView().should("have.text", "2");
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "4",
+            );
+            cy.get('[aria-label="y coordinate for P"]').should(
+                "have.value",
+                "2",
+            );
 
-                cy.get('[aria-label="x coordinate for P"]').trigger(
-                    "pointerup",
-                    {
-                        pointerId: 1,
-                        pointerType: "mouse",
-                        force: true,
-                    },
-                );
+            cy.get('[aria-label="x coordinate for P"]').trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "2",
-                );
-                cy.get('[aria-label="y coordinate for P"]').should(
-                    "have.value",
-                    "2",
-                );
-                cy.get("#Px").scrollIntoView().should("have.text", "2");
-                cy.get("#Py").scrollIntoView().should("have.text", "2");
-            },
-        );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "2",
+            );
+            cy.get('[aria-label="y coordinate for P"]').should(
+                "have.value",
+                "2",
+            );
+            cy.get("#Px").scrollIntoView().should("have.text", "2");
+            cy.get("#Py").scrollIntoView().should("have.text", "2");
+        });
 
         knownFailure(
             "#2985",
@@ -2053,15 +1817,11 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "keyboard blur on constrained point does not send another movePoint",
-            () => {
-                cy.clearIndexedDB();
-                cy.visit("/");
+        it("keyboard blur on constrained point does not send another movePoint", () => {
+            cy.clearIndexedDB();
+            cy.visit("/");
 
-                postDoenetML(`
+            postDoenetML(`
 <text name="ready">ready</text>
 <graph addControls size="small">
   <line name="l">y=x</line>
@@ -2071,68 +1831,61 @@ describe(
 <p>Py: <number name="Py">$P.y</number></p>
 `);
 
-                cy.get("#ready").should("have.text", "ready");
+            cy.get("#ready").should("have.text", "ready");
 
-                cy.get('[aria-label="x coordinate for P"]').should(
-                    "have.value",
-                    "0",
-                );
-                cy.get('[aria-label="y coordinate for P"]').should(
-                    "have.value",
-                    "0",
-                );
+            cy.get('[aria-label="x coordinate for P"]').should(
+                "have.value",
+                "0",
+            );
+            cy.get('[aria-label="y coordinate for P"]').should(
+                "have.value",
+                "0",
+            );
 
-                const xSlider = '[aria-label="x coordinate for P"]';
-                const ySlider = '[aria-label="y coordinate for P"]';
+            const xSlider = '[aria-label="x coordinate for P"]';
+            const ySlider = '[aria-label="y coordinate for P"]';
 
-                cy.get(xSlider).focus();
-                keyboardStepRangeRight(xSlider);
+            cy.get(xSlider).focus();
+            keyboardStepRangeRight(xSlider);
 
-                cy.get(xSlider)
-                    .invoke("val")
-                    .then((xBeforeBlurRaw) => {
-                        const xBeforeBlur = Number(xBeforeBlurRaw);
+            cy.get(xSlider)
+                .invoke("val")
+                .then((xBeforeBlurRaw) => {
+                    const xBeforeBlur = Number(xBeforeBlurRaw);
 
-                        cy.get("#Px")
-                            .invoke("text")
-                            .then((pxBeforeBlurRaw) => {
-                                const pxBeforeBlur = Number(
-                                    pxBeforeBlurRaw.trim(),
-                                );
-                                expect(pxBeforeBlur).to.be.at.least(0);
-                                expect(xBeforeBlur).to.be.at.least(
-                                    pxBeforeBlur,
-                                );
+                    cy.get("#Px")
+                        .invoke("text")
+                        .then((pxBeforeBlurRaw) => {
+                            const pxBeforeBlur = Number(pxBeforeBlurRaw.trim());
+                            expect(pxBeforeBlur).to.be.at.least(0);
+                            expect(xBeforeBlur).to.be.at.least(pxBeforeBlur);
 
-                                cy.get("#Py")
-                                    .invoke("text")
-                                    .then((pyBeforeBlurRaw) => {
-                                        const pyBeforeBlur = Number(
-                                            pyBeforeBlurRaw.trim(),
+                            cy.get("#Py")
+                                .invoke("text")
+                                .then((pyBeforeBlurRaw) => {
+                                    const pyBeforeBlur = Number(
+                                        pyBeforeBlurRaw.trim(),
+                                    );
+                                    expect(pyBeforeBlur).to.equal(pxBeforeBlur);
+
+                                    cy.get(ySlider).focus();
+
+                                    cy.get("#Px")
+                                        .scrollIntoView()
+                                        .should(
+                                            "have.text",
+                                            String(pxBeforeBlur),
                                         );
-                                        expect(pyBeforeBlur).to.equal(
-                                            pxBeforeBlur,
+                                    cy.get("#Py")
+                                        .scrollIntoView()
+                                        .should(
+                                            "have.text",
+                                            String(pyBeforeBlur),
                                         );
-
-                                        cy.get(ySlider).focus();
-
-                                        cy.get("#Px")
-                                            .scrollIntoView()
-                                            .should(
-                                                "have.text",
-                                                String(pxBeforeBlur),
-                                            );
-                                        cy.get("#Py")
-                                            .scrollIntoView()
-                                            .should(
-                                                "have.text",
-                                                String(pyBeforeBlur),
-                                            );
-                                    });
-                            });
-                    });
-            },
-        );
+                                });
+                        });
+                });
+        });
 
         knownFailure(
             "#2985",
@@ -2242,12 +1995,8 @@ describe(
             },
         );
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "clears transient constrained circle radius slider value on blur",
-            () => {
-                loadGraphTest(`
+        it("clears transient constrained circle radius slider value on blur", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="(1,2)" radius="$P.x" addControls="centerAndRadius" />
@@ -2256,31 +2005,25 @@ describe(
 <number name="Cr" extend="$C.radius" />
 `);
 
-                const radiusSlider = '[aria-label="radius for C"]';
-                const centerXSlider =
-                    '[aria-label="center x coordinate for C"]';
+            const radiusSlider = '[aria-label="radius for C"]';
+            const centerXSlider = '[aria-label="center x coordinate for C"]';
 
-                cy.get(radiusSlider).focus();
-                keyboardStepRangeRight(radiusSlider);
-                keyboardStepRangeRight(radiusSlider);
-                keyboardStepRangeRight(radiusSlider);
+            cy.get(radiusSlider).focus();
+            keyboardStepRangeRight(radiusSlider);
+            keyboardStepRangeRight(radiusSlider);
+            keyboardStepRangeRight(radiusSlider);
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3.6");
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
+            cy.get(radiusSlider).should("have.attr", "value", "3.6");
 
-                cy.get(centerXSlider).focus();
+            cy.get(centerXSlider).focus();
 
-                cy.get("#Cr").scrollIntoView().should("have.text", "3");
-                cy.get(radiusSlider).should("have.attr", "value", "3");
-            },
-        );
+            cy.get("#Cr").scrollIntoView().should("have.text", "3");
+            cy.get(radiusSlider).should("have.attr", "value", "3");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "snaps constrained circle center slider and input to grid-constrained value",
-            () => {
-                loadGraphTest(`
+        it("snaps constrained circle center slider and input to grid-constrained value", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <circle name="C" labelIsName center="$P" radius="3" addControls="centerAndRadius" />
@@ -2289,49 +2032,43 @@ describe(
 <number name="Cx" extend="$C.center.x" />
 `);
 
-                const centerXSlider =
-                    '[aria-label="center x coordinate for C"]';
-                const centerXInput = '[aria-label="center x input for C"]';
+            const centerXSlider = '[aria-label="center x coordinate for C"]';
+            const centerXInput = '[aria-label="center x input for C"]';
 
-                cy.get("#Cx").scrollIntoView().should("have.text", "3");
-                cy.get(centerXSlider).should("have.attr", "value", "3");
+            cy.get("#Cx").scrollIntoView().should("have.text", "3");
+            cy.get(centerXSlider).should("have.attr", "value", "3");
 
-                cy.get(centerXSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(centerXSlider)
-                    .invoke("val", "3.6")
-                    .trigger("input", { force: true });
+            cy.get(centerXSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(centerXSlider)
+                .invoke("val", "3.6")
+                .trigger("input", { force: true });
 
-                cy.get("#Cx").scrollIntoView().should("have.text", "4");
-                cy.get(centerXSlider).should("have.attr", "value", "3.6");
+            cy.get("#Cx").scrollIntoView().should("have.text", "4");
+            cy.get(centerXSlider).should("have.attr", "value", "3.6");
 
-                cy.get(centerXSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(centerXSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Cx").scrollIntoView().should("have.text", "4");
-                cy.get(centerXSlider).should("have.attr", "value", "4");
-                cy.get(centerXInput).should("have.attr", "value", "4");
+            cy.get("#Cx").scrollIntoView().should("have.text", "4");
+            cy.get(centerXSlider).should("have.attr", "value", "4");
+            cy.get(centerXInput).should("have.attr", "value", "4");
 
-                cy.get(centerXInput).clear().type("5.6").blur();
-                cy.get("#Cx").scrollIntoView().should("have.text", "6");
-                cy.get(centerXSlider).should("have.attr", "value", "6");
-                cy.get(centerXInput).should("have.attr", "value", "6");
-            },
-        );
+            cy.get(centerXInput).clear().type("5.6").blur();
+            cy.get("#Cx").scrollIntoView().should("have.text", "6");
+            cy.get(centerXSlider).should("have.attr", "value", "6");
+            cy.get(centerXInput).should("have.attr", "value", "6");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "snaps constrained line-segment endpoint slider and input to grid-constrained value",
-            () => {
-                loadGraphTest(`
+        it("snaps constrained line-segment endpoint slider and input to grid-constrained value", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <lineSegment name="L" labelIsName endpoints="$P (2,2)" addControls="endpoints" />
@@ -2340,50 +2077,44 @@ describe(
 <number name="Lx" extend="$L.endpoint1.x" />
 `);
 
-                const endpointXSlider =
-                    '[aria-label="endpoint 1 x coordinate for L"]';
-                const endpointXInput =
-                    '[aria-label="endpoint 1 x input for L"]';
+            const endpointXSlider =
+                '[aria-label="endpoint 1 x coordinate for L"]';
+            const endpointXInput = '[aria-label="endpoint 1 x input for L"]';
 
-                cy.get("#Lx").scrollIntoView().should("have.text", "3");
-                cy.get(endpointXSlider).should("have.attr", "value", "3");
+            cy.get("#Lx").scrollIntoView().should("have.text", "3");
+            cy.get(endpointXSlider).should("have.attr", "value", "3");
 
-                cy.get(endpointXSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(endpointXSlider)
-                    .invoke("val", "3.6")
-                    .trigger("input", { force: true });
+            cy.get(endpointXSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(endpointXSlider)
+                .invoke("val", "3.6")
+                .trigger("input", { force: true });
 
-                cy.get("#Lx").scrollIntoView().should("have.text", "4");
-                cy.get(endpointXSlider).should("have.attr", "value", "3.6");
+            cy.get("#Lx").scrollIntoView().should("have.text", "4");
+            cy.get(endpointXSlider).should("have.attr", "value", "3.6");
 
-                cy.get(endpointXSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(endpointXSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Lx").scrollIntoView().should("have.text", "4");
-                cy.get(endpointXSlider).should("have.attr", "value", "4");
-                cy.get(endpointXInput).should("have.attr", "value", "4");
+            cy.get("#Lx").scrollIntoView().should("have.text", "4");
+            cy.get(endpointXSlider).should("have.attr", "value", "4");
+            cy.get(endpointXInput).should("have.attr", "value", "4");
 
-                cy.get(endpointXInput).clear().type("5.6").blur();
-                cy.get("#Lx").scrollIntoView().should("have.text", "6");
-                cy.get(endpointXSlider).should("have.attr", "value", "6");
-                cy.get(endpointXInput).should("have.attr", "value", "6");
-            },
-        );
+            cy.get(endpointXInput).clear().type("5.6").blur();
+            cy.get("#Lx").scrollIntoView().should("have.text", "6");
+            cy.get(endpointXSlider).should("have.attr", "value", "6");
+            cy.get(endpointXInput).should("have.attr", "value", "6");
+        });
 
-        knownFailure(
-            "#2985",
-            "the cells core refuses addControls and controlsPosition",
-            "snaps constrained vector displacement slider and input to grid-constrained value",
-            () => {
-                loadGraphTest(`
+        it("snaps constrained vector displacement slider and input to grid-constrained value", () => {
+            loadGraphTest(`
 <text name="ready">ready</text>
 <graph name="g" addControls="all" controlsPosition="left">
   <vector name="V" labelIsName tail="(0,0)" displacement="$P" addControls="displacement" />
@@ -2392,42 +2123,40 @@ describe(
 <number name="Vdx" extend="$V.displacement.x" />
 `);
 
-                const displacementXSlider =
-                    '[aria-label="displacement x for V"]';
-                const displacementXInput =
-                    '[aria-label="displacement x for V input"]';
+            const displacementXSlider = '[aria-label="displacement x for V"]';
+            const displacementXInput =
+                '[aria-label="displacement x for V input"]';
 
-                cy.get("#Vdx").scrollIntoView().should("have.text", "3");
-                cy.get(displacementXSlider).should("have.attr", "value", "3");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "3");
+            cy.get(displacementXSlider).should("have.attr", "value", "3");
 
-                cy.get(displacementXSlider).trigger("pointerdown", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    buttons: 1,
-                    force: true,
-                });
-                cy.get(displacementXSlider)
-                    .invoke("val", "3.6")
-                    .trigger("input", { force: true });
+            cy.get(displacementXSlider).trigger("pointerdown", {
+                pointerId: 1,
+                pointerType: "mouse",
+                buttons: 1,
+                force: true,
+            });
+            cy.get(displacementXSlider)
+                .invoke("val", "3.6")
+                .trigger("input", { force: true });
 
-                cy.get("#Vdx").scrollIntoView().should("have.text", "4");
-                cy.get(displacementXSlider).should("have.attr", "value", "3.6");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "4");
+            cy.get(displacementXSlider).should("have.attr", "value", "3.6");
 
-                cy.get(displacementXSlider).trigger("pointerup", {
-                    pointerId: 1,
-                    pointerType: "mouse",
-                    force: true,
-                });
+            cy.get(displacementXSlider).trigger("pointerup", {
+                pointerId: 1,
+                pointerType: "mouse",
+                force: true,
+            });
 
-                cy.get("#Vdx").scrollIntoView().should("have.text", "4");
-                cy.get(displacementXSlider).should("have.attr", "value", "4");
-                cy.get(displacementXInput).should("have.attr", "value", "4");
+            cy.get("#Vdx").scrollIntoView().should("have.text", "4");
+            cy.get(displacementXSlider).should("have.attr", "value", "4");
+            cy.get(displacementXInput).should("have.attr", "value", "4");
 
-                cy.get(displacementXInput).clear().type("5.6").blur();
-                cy.get("#Vdx").scrollIntoView().should("have.text", "6");
-                cy.get(displacementXSlider).should("have.attr", "value", "6");
-                cy.get(displacementXInput).should("have.attr", "value", "6");
-            },
-        );
+            cy.get(displacementXInput).clear().type("5.6").blur();
+            cy.get("#Vdx").scrollIntoView().should("have.text", "6");
+            cy.get(displacementXSlider).should("have.attr", "value", "6");
+            cy.get(displacementXInput).should("have.attr", "value", "6");
+        });
     },
 );

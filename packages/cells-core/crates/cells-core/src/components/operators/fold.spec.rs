@@ -280,4 +280,19 @@ spec! {
                   <text name="p">$a.text; $b.text; $c.text; $d.text; $e.text</text>"#;
         expect { "p.value" = "xy + 2; x y + 2; h(x) * 2; xy + |ab|; max(c d, z)" }
     }
+
+    // `createVectors` and `createIntervals` shape its value after the
+    // operator, as the current core's (#2866): a tuple written in it
+    // made a vector or an interval, a number unchanged. Over a reference,
+    // which may hold a number, they are refused.
+    case "the shapes are made after, refused over a reference" {
+        doenet r#"<math name="t">(1,2)</math>
+                  <sum name="v" createVectors>(1,2)</sum>
+                  <sum name="i" createIntervals>(1,2)</sum>
+                  <sum name="n" createVectors>1 2</sum>
+                  <sum name="r" createVectors>$t</sum>
+                  <number name="di" extend="$i.numDimensions"/><number name="dv" extend="$v.numDimensions"/>"#;
+        diagnostics ["cells-unsupported-attribute"]
+        expect { "v.expr" = "(1, 2)", "n.value" = 3, "r.expr" = "(1, 2)", "di.value" = 1, "dv.value" = 2 }
+    }
 }

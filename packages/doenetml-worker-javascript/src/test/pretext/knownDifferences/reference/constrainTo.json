@@ -1,8 +1,12 @@
 {
+    "reference/constrainTo.mdx#6c8caea6ca": {
+        "first": "<image>",
+        "cause": "PreFigure: handle numbering (and rounding) only (oracle reference/constrainTo.mdx:44)"
+    },
     "reference/constrainTo.mdx#77ff239bc9": {
         "first": "<text>"
     },
     "reference/constrainTo.mdx#df24e9b5f9": {
-        "first": "<p>"
+        "first": "<image>"
     }
 }

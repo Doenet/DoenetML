@@ -36,7 +36,9 @@ impl Document {
                 .filter(|&k| self.component_type(k).plays(Role::Function))
                 .collect();
             for k in pieces {
-                f.push(Some(cell(k, "expr")?));
+                // As the piecewise function reads it: an interpolated
+                // piece's pieces (`evalExpr`).
+                f.push(Some(cell(k, "evalExpr")?));
                 f.push(Some(cell(k, FUNCTION_PROPS[0])?));
                 f.extend(domain(k)?);
             }

@@ -189,12 +189,6 @@ expect:
 name: a point puts its coordinates in, and a function its formula
 doenetML: <setup><point name="P">(1,2)</point><function name="f">x^2+1</function></setup><m>A = $P, f = $f</m>
 expect: { shows: "A = ( 1, 2 ), f = x^{2} + 1" }
-expectedFailures:
-    cells:
-        ref: "#3320"
-        reason: "a point in an m shows nothing"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

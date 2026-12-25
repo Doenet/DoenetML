@@ -23,6 +23,11 @@ import {
 import { initMathWasm } from "math-expressions";
 import { loadGraphRenderers } from "../../../renderers/load-graph-renderers";
 import {
+    preloadRenderersFor,
+    preloadRenderersForDast,
+} from "../../../renderers/lazy-renderers";
+import { preloadMathJaxForDast } from "../../../lazy-mathjax";
+import {
     loadPrefigureRenderers,
     mayDrawWithPrefigure,
 } from "../../../renderers/load-prefigure-renderers";
@@ -69,6 +74,9 @@ export const dastThunks = {
             if (mayDrawWithPrefigure(source)) {
                 loadPrefigureRenderers().catch(() => {});
             }
+            // And the renderers of `lazy-renderers.ts` the source may draw:
+            // the core's first view waits for them (`retrieveDast`).
+            preloadRenderersFor(source);
 
             // We parse the source string to get the DAST tree.
             // This will get sent to the webworker
@@ -83,6 +91,12 @@ export const dastThunks = {
                 : parsed;
             if (isStaleLoad(instance, generation)) return;
             const newDast = normalizeDocumentDast(expanded);
+            // An external document put in may draw others.
+            if (expanded !== parsed) {
+                preloadRenderersForDast(newDast);
+                // And MathJax, for math the source itself doesn't name.
+                preloadMathJaxForDast(newDast);
+            }
             dispatch(_dastReducerActions._setDastFromSource(newDast));
 
             // Only an error stops the document: a warning or a note from
@@ -183,7 +197,7 @@ export const dastThunks = {
                         `The core's worker hung starting (attempt ${tries + 1} of ${maxAttempts})`,
                         e,
                     );
-                    killWedgedWorker(instance);
+                    killWedgedWorker(instance, !e.contended);
                     if (tries + 1 >= maxAttempts) {
                         failLoad(
                             dispatch,

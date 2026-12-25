@@ -24,6 +24,8 @@ spec! {
         doenet r#"<graph><rectangle name="r" width="3" height="-3"/>
                   <point name="v1" extend="$r.vertex1"/><point name="v2" extend="$r.vertex2"/>
                   <point name="v4" extend="$r.vertex4"/></graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name", "cells-entry-name"]
         expect { "r.vertex3" = (3, -3), "r.height" = 3 }
         // The first vertex alone: the opposite one holds, the size
         // following (#3369).
@@ -39,6 +41,8 @@ spec! {
     case "a center and a size" {
         doenet r#"<graph><rectangle name="r" center="(-1,5)" width="4" height="2"/>
                   <point name="v1" extend="$r.vertex1"/></graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name"]
         expect { "r.vertices" = [-3, 4, 1, 4, 1, 6, -3, 6] }
         // A vertex alone moves, its opposite holds.
         request { "v1.coords" = (-5, 2) }
@@ -53,6 +57,8 @@ spec! {
     case "a vertex and a center: a point on a vertex holds the opposite vertex" {
         doenet r#"<graph><rectangle name="r" vertices="(1,2)" center="(3,3)"/>
                   <point name="v1" extend="$r.vertex1"/><point name="v3" extend="$r.vertex3"/></graph>"#;
+        // An entry read by its deprecated name (PROPERTIES-1.5, #3448).
+        diagnostics["cells-entry-name", "cells-entry-name"]
         expect { "r.vertex3" = (5, 4), "r.width" = 4, "r.height" = 2 }
         request { "v1.coords" = (0, 0) }
         expect { "r.vertex3" = (5, 4), "r.center" = (2.5, 2) }

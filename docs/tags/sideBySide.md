@@ -352,17 +352,10 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
     cells:
-        ref: "#3010"
-        reason: "a reference in width is refused (cells-banned), and the side by side isn't drawn"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the width follows the input and is read as not written while it can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
         fails:
-            - "after the load: shows"
-            - "after the load: renders s: it is not drawn"
-            - "after the load: unexpected error cells-banned"
-            - "after step 1 (typeMath): renders s: it is not drawn"
             - 'after step 1 (typeMath): no info at "width=\"$(w)%\""'
-            - "after step 1 (typeMath): unexpected error cells-banned"
-            - "after step 2 (typeMath): renders s: it is not drawn"
-            - "after step 2 (typeMath): unexpected error cells-banned"
 ```
 
 ```yaml case
@@ -418,17 +411,10 @@ expectedFailures:
             - "after step 1 (typeMath): renders s: widths"
             - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
     cells:
-        ref: "#3010"
-        reason: "a reference in widths is refused (cells-banned), and the side by side isn't drawn"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the widths follow the input and are read whole as not written while one can't be read, but no info is given: one while it can't be read is no compile-time diagnostic (ADR 0013)"
         fails:
-            - "after the load: shows"
-            - "after the load: renders s: it is not drawn"
-            - "after the load: unexpected error cells-banned"
-            - "after step 1 (typeMath): renders s: it is not drawn"
             - 'after step 1 (typeMath): no info at "widths=\"30% $(w)%\""'
-            - "after step 1 (typeMath): unexpected error cells-banned"
-            - "after step 2 (typeMath): renders s: it is not drawn"
-            - "after step 2 (typeMath): unexpected error cells-banned"
 ```
 
 ```yaml case
@@ -473,22 +459,6 @@ steps:
       name: w2
       value: "90"
       expect: { renders: { s: { widths: [21.428571428571427, 64.28571428571429], margins: [3.5714285714285716, 3.5714285714285716], gapWidth: 0 } } }
-expectedFailures:
-    cells:
-        ref: "#3010"
-        reason: "a reference in widths is refused (cells-banned), and the side by side isn't drawn"
-        fails:
-            - "after the load: shows"
-            - "after the load: renders s: it is not drawn"
-            - "after the load: unexpected error cells-banned"
-            - "after step 1 (typeMath): renders s: it is not drawn"
-            - "after step 1 (typeMath): unexpected error cells-banned"
-            - "after step 2 (typeMath): renders s: it is not drawn"
-            - "after step 2 (typeMath): unexpected error cells-banned"
-            - "after step 3 (typeText): renders s: it is not drawn"
-            - "after step 3 (typeText): unexpected error cells-banned"
-            - "after step 4 (typeMath): renders s: it is not drawn"
-            - "after step 4 (typeMath): unexpected error cells-banned"
 ```
 
 ```yaml case

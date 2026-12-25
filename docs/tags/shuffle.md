@@ -190,12 +190,6 @@ principle: LISTS-1.5
 name: a hidden item isn't drawn
 doenetML: <p><shuffle><number hide>3</number></shuffle>|<sort><shuffle><number hide>3</number><number>1</number><number>2</number></shuffle></sort></p>
 expect: { shows: "|1, 2" }
-expectedFailures:
-    cells:
-        ref: "#4178"
-        reason: "a hidden item is drawn"
-        fails:
-            - "after the load: shows"
 ```
 
 ### shuffle.follows: a shuffle holds every item when it has more or fewer

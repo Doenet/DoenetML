@@ -37,11 +37,29 @@ spec! {
         diagnostics["doenet-w0018"]
     }
 
-    case "a reference in a layout attribute is refused" {
-        doenet r#"<text name="w">40%</text><sideBySide name="s" widths="$w"><p>a</p></sideBySide>
-                  <number name="n">1</number>"#;
-        expect { "n.value" = 1 }
-        diagnostics["cells-banned"]
+    // Written with a reference, its layout follows it (ATTRIBUTES-1.3,
+    // #3010), its own over its group's; one that can't be read is read as
+    // not written, whole, and a reader's change to it is refused.
+    case "its layout written with a reference follows it" {
+        doenet r#"<mathInput name="w1" prefill="20"/><mathInput name="m" prefill="10"/><textInput name="v" prefill="middle"/>
+                  <sideBySide name="s" widths="$(w1)% 10%" margins="$(m)%" vAligns="$v bottom"><p>l</p><p>r</p></sideBySide>
+                  <sbsGroup margins="7%"><sideBySide name="g" widths="$(w1)%"><p>a</p><p>b</p></sideBySide></sbsGroup>
+                  <number name="sw">$s.widths[1]</number><number name="sm">$s.margins[1]</number><number name="sg">$s.gapWidth</number>
+                  <text name="sv">$s.vAligns[1]</text><text name="sv2">$s.vAligns[2]</text>
+                  <number name="gw">$g.widths[2]</number><number name="gm">$g.margins[1]</number>
+                  <textInput name="b" bindValueTo="$s.vAligns[1]"/>"#;
+        expect {
+            "sw.value" = 20, "sm.value" = 10, "sg.value" = 30, "sv.value" = "middle", "sv2.value" = "bottom",
+            "gw.value" = 52, "gm.value" = 7,
+        }
+        diagnostics []
+        request { "w1.value" = 30 }
+        expect { "sw.value" = 30, "sg.value" = 20, "gw.value" = 42 }
+        request { "v.value" = "up" }
+        expect { "sv.value" = "top", "sv2.value" = "top" }
+        request { "b.value" = "middle" }
+        dropped(1)
+        expect { "sv.value" = "top" }
     }
 
     case "an attribute nothing reads is an error, and the tag is made without it" {

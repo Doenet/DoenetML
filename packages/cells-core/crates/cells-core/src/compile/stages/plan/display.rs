@@ -402,7 +402,17 @@ impl Planning<'_> {
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
+        let n = self.ar.refs.len();
         let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // An index into what every case of a conditional declares is each
+        // case's, copied case by case when outlining (ADR 0143): no entry
+        // of one owner.
+        if !self.ar.refs[p.index()].entries.is_empty()
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+        {
+            self.ar.truncate_refs(n);
+            return Ok(None);
+        }
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and
             // shows them by settings it writes but has no prop of (a
@@ -539,6 +549,25 @@ impl Planning<'_> {
         if !has_setting {
             return Ok(None);
         }
+        // A math input's own defaults (10 digits, no small number as zero)
+        // are no setting it writes: a reader takes none, and goes on to
+        // its own default, as the current core's sole child passes on no
+        // default (#3630). An extend may write its settings elsewhere.
+        if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+            && crate::components::has_own_display_defaults(ty)
+        {
+            let node = self.rd.outlined_elem(rt, re)?.node;
+            let written = |n: &str| d.attr(node, n).is_some();
+            let written = match name {
+                "displayDigits" | "displayDecimals" => {
+                    written("displayDigits") || written("displayDecimals")
+                }
+                _ => written(name),
+            };
+            if !written && !written_extend(d, node) {
+                return Ok(None);
+            }
+        }
         let named = self.rd.prop_named(&self.ar, t, p, name)?;
         // A plan the compile spells: the reader takes the setting not
         // given, not the default an author's `$m.displayDigits` reads
@@ -639,7 +668,7 @@ impl Planning<'_> {
     /// a text one to the text a `true` or `false` shows; a number or a
     /// boolean written as an expression as the value it computes. Anything
     /// else is refused.
-    fn echo_reference(
+    pub(super) fn echo_reference(
         &mut self,
         t: TemplateId,
         e: ElemId,
@@ -706,6 +735,18 @@ impl Planning<'_> {
         self.ar.intern_literal(self.rd.dast, text).to_value()
     }
 
+    /// Setting `error` at `node`, a tag of `ty`, its message naming the
+    /// tag it is made without (DIAGNOSTICS-2.8): `so the <graph> is made`.
+    fn setting_error(&mut self, node: NodeId, ty: ComponentType, error: &Error) {
+        let mut d = crate::Diagnostic::error(Some(node), error);
+        d.message = d.message.replacen(
+            "so the tag is made",
+            &format!("so the <{}> is made", ty.tag()),
+            1,
+        );
+        self.ar.report(d);
+    }
+
     fn choice_text(&mut self, text: &str) -> Source {
         let id = self.ar.intern_literal(self.rd.dast, text);
         Source::Leaf(Leaf::GivenText(Some(id)))
@@ -729,6 +770,7 @@ impl Planning<'_> {
         let Elem {
             node,
             name_scope: scope,
+            component_type,
             ..
         } = *self.rd.own_row(t, e);
         let default = choice_value(choices[0]);
@@ -753,14 +795,12 @@ impl Planning<'_> {
                 None => {
                     // An error at the attribute, read as not written
                     // (DIAGNOSTICS-2.8, #3072).
-                    self.ar.error_at(
-                        node,
-                        &Error::BadKeyword {
-                            attr: self.rd.dast.attr_name(a).to_string(),
-                            text: text.trim().to_string(),
-                            allowed: choices_allowed(choices),
-                        },
-                    );
+                    let error = Error::BadKeyword {
+                        attr: self.rd.dast.attr_name(a).to_string(),
+                        text: text.trim().to_string(),
+                        allowed: choices_allowed(choices),
+                    };
+                    self.setting_error(node, component_type, &error);
                     default
                 }
             };
@@ -825,6 +865,29 @@ impl Planning<'_> {
                 let yes = self.choice_text("true");
                 let yes = self.hide(t, e, yes);
                 Source::computed(OpSpec::Vec(VecOp::Choose { n: 2 }), vec![pick, no, yes])
+            }
+            // A point is no setting: an error at the attribute, and the tag
+            // is made as if it were not written (DIAGNOSTICS-2.8, #3072), as
+            // the current core reports a child the attribute can't hold.
+            Some(ValueKind::Point) => {
+                let attr = self.rd.dast.attr_name(a).to_string();
+                let tag = component_type.tag().to_string();
+                self.ar.report(crate::Diagnostic {
+                    kind: crate::diagnostics::Kind::Error,
+                    level: None,
+                    code: "doenet-w0106",
+                    message: format!(
+                        "Invalid format for attribute {attr} of `<{tag}>`: `${}` is a point, so the tag is made as if {attr} were not written.",
+                        self.rd.dast.macro_display(m)
+                    ),
+                    node: Some(node),
+                    args: crate::diagnostics::texts([
+                        ("attribute", attr.clone()),
+                        ("componentType", tag),
+                    ]),
+                    attribute: Some(attr),
+                });
+                return Ok(self.choice_text(default));
             }
             _ => {
                 return Err(Error::Unsupported(format!(
@@ -1010,17 +1073,15 @@ impl Planning<'_> {
                 None => {
                     // An error at the attribute, and no grid is drawn
                     // (DIAGNOSTICS-2.8, #3072).
-                    self.ar.error_at(
-                        node,
-                        &Error::BadKeyword {
-                            attr: self.rd.dast.attr_name(a).to_string(),
-                            text: text.trim().to_string(),
-                            allowed: format!(
-                                "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
-                                choices_allowed(choices)
-                            ),
-                        },
-                    );
+                    let error = Error::BadKeyword {
+                        attr: self.rd.dast.attr_name(a).to_string(),
+                        text: text.trim().to_string(),
+                        allowed: format!(
+                            "{}, or two positive numbers separated by a space, such as {name}=\"1 0.5\"",
+                            choices_allowed(choices)
+                        ),
+                    };
+                    self.setting_error(node, component_type, &error);
                     none(self)
                 }
             }));
@@ -1038,6 +1099,7 @@ impl Planning<'_> {
         }
         let mut usable = Vec::with_capacity(groups.len());
         let mut values = Vec::with_capacity(2);
+        let mut from_input = false;
         for group in &groups {
             let mut toks = Vec::new();
             for piece in group {
@@ -1058,6 +1120,20 @@ impl Planning<'_> {
                                 )));
                             }
                         }
+                        // An input a reader enters (a math input).
+                        if !from_input && self.rd.plan_elem_target(&self.ar, t, p).is_some() {
+                            from_input = self
+                                .rd
+                                .referent_type(
+                                    &self.ar,
+                                    self.boxes.visible(&self.tables),
+                                    &mut self.planned.reads,
+                                    t,
+                                    e,
+                                    p,
+                                )?
+                                .is_some_and(|ty| ty.response().is_some());
+                        }
                         toks.push(Token::Cell(p));
                     }
                 }
@@ -1076,6 +1152,22 @@ impl Planning<'_> {
                 e,
                 Source::op(OpSpec::Lt, vec![Arg::Const(0.0), Arg::Own(value)]),
             ));
+        }
+        // Spacings read from what a reader enters: the default while they
+        // are not positive numbers, an info at the attribute, decided at
+        // compile and there for good (DIAGNOSTICS-2.2, #3072, #3949), as
+        // for a setting read from typed text.
+        if from_input {
+            let attr = d.attr_name(a).to_string();
+            let mut info = crate::Diagnostic::info(
+                "cells-setting-default",
+                Some(node),
+                format!(
+                    "`{attr}` is read from what a reader enters: while its spacings are not two positive numbers, `{default}` is used"
+                ),
+            );
+            info.attribute = Some(attr);
+            self.ar.report(info);
         }
         let mut all = usable[0];
         for &u in &usable[1..] {
@@ -1106,4 +1198,10 @@ fn echo_kind(echo: crate::components::derived::Echo) -> Option<ValueKind> {
     } else {
         Some(ValueKind::Number)
     }
+}
+
+/// Whether the element at `node` extends or copies another, whose
+/// settings it may take.
+fn written_extend(d: &crate::dast::Dast, node: NodeId) -> bool {
+    d.attr(node, "extend").is_some() || d.attr(node, "copy").is_some()
 }

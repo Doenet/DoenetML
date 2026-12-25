@@ -23,11 +23,27 @@ import { DoenetML } from "../src/DoenetML";
 import type { EditorViewer as EagerEditorViewer } from "../src/editor/editor-viewer";
 import type { DoenetEditorHandle } from "../src/doenet-editor";
 import type { DiagnosticsTabId } from "@doenet/doenetml";
-import { doenetGlobalConfig } from "../src/global-config";
+import { doenetGlobalConfig, recordCellsWasmUrl } from "../src/global-config";
 import { ResizeWatcher } from "../../standalone/src/resize-watcher";
+import { KEYBOARD_KEYS_PROTOCOL } from "@doenet/virtual-keyboard";
 
 // Injected by vite.
 declare const DOENETML_VERSION: string;
+declare const CELLS_WORKER_FILE: string;
+declare const CELLS_WASM_FILE: string;
+
+/** The cells core's worker and wasm in the bundle's `doenetml-worker/`:
+ * in the directory the build names by their content
+ * (`vite.standalone.config.ts`), so a host can serve them `immutable`;
+ * at its top outside the build. */
+const WORKER_FILE =
+    typeof CELLS_WORKER_FILE === "string"
+        ? CELLS_WORKER_FILE
+        : "cells-worker.js";
+const WASM_FILE =
+    typeof CELLS_WASM_FILE === "string"
+        ? CELLS_WASM_FILE
+        : "cells_wasm_bg.wasm";
 
 export { React, ReactDOM, DoenetML };
 
@@ -59,12 +75,15 @@ export const version: string = DOENETML_VERSION;
  * stylesheet reaches nothing outside an element that has it. */
 export const CONTAINER_CLASS = "doenet-standalone";
 
-/** The cells core's worker beside this script; `null` where the script's
- * own URL is unknown. */
-export function cellsWorkerUrlBeside(scriptUrl: string | undefined) {
+/** The cells core's worker beside this script (`file`, in its
+ * `doenetml-worker/`); `null` where the script's own URL is unknown. */
+export function cellsWorkerUrlBeside(
+    scriptUrl: string | undefined,
+    file: string = WORKER_FILE,
+) {
     if (!scriptUrl) return null;
     try {
-        return new URL("./doenetml-worker/cells-worker.js", scriptUrl).href;
+        return new URL(`./doenetml-worker/${file}`, scriptUrl).href;
     } catch {
         return null;
     }
@@ -110,10 +129,13 @@ const scriptUrl =
     typeof document !== "undefined" ? bundleScriptUrl(document) : undefined;
 const besideScript = cellsWorkerUrlBeside(scriptUrl);
 if (besideScript && typeof window !== "undefined") {
-    doenetGlobalConfig.doenetCellsWorkerUrl = workerUrlForPage(
-        besideScript,
-        window.location.href,
-    );
+    const workerUrl = workerUrlForPage(besideScript, window.location.href);
+    doenetGlobalConfig.doenetCellsWorkerUrl = workerUrl;
+    // The wasm the page compiles for its documents (`doenetCellsWasmUrl`),
+    // beside the worker, where a worker left to fetch its own fetches it,
+    // also behind a cross-origin bootstrap.
+    const wasmUrl = cellsWorkerUrlBeside(scriptUrl, WASM_FILE);
+    if (wasmUrl) recordCellsWasmUrl(workerUrl, wasmUrl);
 }
 
 /** The DoenetML of `container`: `source`, or its
@@ -366,4 +388,9 @@ if (typeof window !== "undefined") {
     target.renderDoenetEditorToContainer = renderDoenetEditorToContainer;
     target.getDoenetStylePalettes = getStylePalettes;
     target.getDoenetStylePalette = getStylePalette;
+    // The keyboard keys protocol this bundle's viewer speaks: embedded by
+    // doenetml-iframe, it tells the page's tray whether its document wants
+    // the keys (`IframeKeysMessage`), so the page loads MathJax for them
+    // only when they are needed.
+    target.doenetKeyboardKeys = KEYBOARD_KEYS_PROTOCOL;
 }

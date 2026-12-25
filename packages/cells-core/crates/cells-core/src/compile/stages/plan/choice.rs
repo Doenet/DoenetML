@@ -31,25 +31,34 @@ impl<'a> Planning<'a> {
             ..
         } = *self.rd.own_row(t, e);
         // A conditional following another (a copy of an interface name,
-        // #3840): its case is that one's, held at load for a copy.
-        if let Some(f) = self.rd.choice(cid).follows
-            && self.rd.choice(cid).reactive
-        {
-            let held = self.rd.choice(cid).follow_held;
-            let prop = self
-                .rd
-                .prop_named(&self.ar, t, f, "choice")?
-                .expect("a conditional has its choice");
-            let mut plan = self.ar.refs[f.index()].clone();
-            plan.prop = Some(prop);
-            let q = self.ar.push_ref(plan);
-            let choice = if held {
-                Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))))
-            } else {
-                Source::reference(q)
+        // #3840): its case is that one's, held at load for a copy. The item
+        // of a repeat over content (ADR 0144): its case is the iteration's
+        // position.
+        let by_iteration = self.rd.choice(cid).by_iteration;
+        if by_iteration || (self.rd.choice(cid).follows.is_some() && self.rd.choice(cid).reactive) {
+            let choice = match self.rd.choice(cid).follows {
+                _ if by_iteration => Source::Leaf(Leaf::Scope(ScopeConst::IterIndex)),
+                Some(f) => {
+                    let held = self.rd.choice(cid).follow_held;
+                    let prop = self
+                        .rd
+                        .prop_named(&self.ar, t, f, "choice")?
+                        .expect("a conditional has its choice");
+                    let mut plan = self.ar.refs[f.index()].clone();
+                    plan.prop = Some(prop);
+                    let q = self.ar.push_ref(plan);
+                    if held {
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))))
+                    } else {
+                        Source::reference(q)
+                    }
+                }
+                None => unreachable!("a follower follows"),
             };
             let mut wiring = ElemWiring::of(own_type);
-            let hide = Source::constant(0.0);
+            // The item of a repeat over content is never drawn itself
+            // (ADR 0144).
+            let hide = Source::constant(if by_iteration { 1.0 } else { 0.0 });
             let at = conditional_content::Props::PORTS;
             let zero = wiring.hidden(Source::constant(0.0));
             wiring.set_public_sources(conditional_content::Props {
@@ -94,7 +103,15 @@ impl<'a> Planning<'a> {
             // `numToSelect` after `hide`: a document constant the check
             // evaluates (ADR 0037).
             // A literal is a constant, as a literal `hide` is: never state.
+            // A select made again from another (#3893) that writes no
+            // count of its own picks as many as outlining settled from its
+            // referent.
+            let made_again = self.rd.own_row(t, e).source != NodeId::NONE
+                && d.attr_peek(node, "numToSelect").is_none();
             let num = match d.attr(node, "numToSelect") {
+                None if made_again && let Some(n) = self.rd.choice(cid).num_to_select => {
+                    Source::constant(f64::from(n))
+                }
                 Some(a) => {
                     match self
                         .rd

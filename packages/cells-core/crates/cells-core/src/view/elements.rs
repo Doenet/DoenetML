@@ -174,6 +174,11 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                                 let k = r.num(ci, "selectedIndex");
                                 value.is_empty() && (k.is_nan() || k == 0.0)
                             });
+                            // So is a bare `$a` of an answer not yet
+                            // submitted (answers.md, CORE-REQUESTS row 201);
+                            // a `$t` of an empty text input is empty.
+                            let answer = unsubmitted_answer_of(r, c);
+                            let blank = blank || (answer.is_some() && value.is_empty());
                             let value = if blank {
                                 super::read::BLANK.to_string()
                             } else {
@@ -185,7 +190,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
                             ]);
                             // Drawn as the JS viewer's `_blank`, announced as a blank;
                             // sent either way, since an update merges its props.
-                            if input.is_some() {
+                            if input.is_some() || answer_of(r, c).is_some() {
                                 out.insert("blank".to_string(), blank.into());
                             }
                             super::graph::insert_text_style(r, c, &mut out);
@@ -470,7 +475,7 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "sideBySide",
                 Contract {
-                    props: Some(|r, c| props_of(layout::side_by_side_props(r.doc, c))),
+                    props: Some(|r, c| props_of(layout::side_by_side_props(r, c))),
                     ..Contract::default()
                 },
             ),
@@ -712,13 +717,14 @@ fn division_props(
 ) -> Props {
     let title = title_child(r.doc, c).and_then(|t| r.id_of(t));
     let level = division_level(r, c);
-    let prefix = title_prefix(r, c, number, &label, title.is_some());
+    let rename_to = renamed(r.doc, c, division_type);
+    let prefix = title_prefix(r, c, number, &label, rename_to.clone(), title.is_some());
     // An untitled division that is no list item is headed by its automatic
     // title, `{label} {codeNumber}` (section.heading): its name and its
     // number only as its title attributes ask. A list item's number is its
     // marker, whatever they say.
     let (label, number) = if title.is_none() && !r.doc.is_list_item(c) {
-        untitled_heading(r, c, number, label)
+        untitled_heading(r, c, number, rename_to.unwrap_or(label))
     } else {
         (label, number.to_string())
     };
@@ -750,8 +756,8 @@ fn division_props(
 }
 
 /// The name and the number an untitled division's heading shows, as its
-/// `title` composes them (section.title): its name (its `renameTo`, else
-/// `word`) unless `includeAutoNameIfNoTitle="false"` or `noAutoTitle`
+/// `title` composes them (section.title): its name, `word` (its
+/// `renameTo` where it takes one, [`renamed`]), unless `includeAutoNameIfNoTitle="false"` or `noAutoTitle`
 /// leaves it out, and its number the same by `includeAutoNumberIfNoTitle`;
 /// `includeAutoName` and `includeAutoNumber` put each back.
 fn untitled_heading(
@@ -770,10 +776,7 @@ fn untitled_heading(
         flag(doc, c, "includeAutoName") || (!written_off("includeAutoNameIfNoTitle") && !no_auto);
     let with_number = flag(doc, c, "includeAutoNumber")
         || (!written_off("includeAutoNumberIfNoTitle") && !no_auto);
-    let name = doc
-        .attr_text(c, "renameTo")
-        .map(|n| n.trim().to_string())
-        .unwrap_or(word);
+    let name = word;
     (
         if with_name { name } else { String::new() },
         if with_number {
@@ -784,21 +787,34 @@ fn untitled_heading(
     )
 }
 
+/// A division's `renameTo`, trimmed, where its tag takes one: on any
+/// other it is an error at the attribute, and the division is drawn as if
+/// it weren't written (CORE-REQUESTS row 207).
+fn renamed(doc: &Document, c: CompIdx, division_type: &str) -> Option<String> {
+    crate::components::containers::section::takes_rename_to(division_type)
+        .then(|| doc.attr_text(c, "renameTo"))
+        .flatten()
+        .map(|n| n.trim().to_string())
+}
+
 /// What a titled division's heading shows before its title
 /// (`titlePrefix`, section.heading): its number with `includeAutoNumber`
 /// ("1. "), its name with `includeAutoName` ("Section: "), both with both
 /// ("Section 2: "); else nothing. Its name is its `renameTo`, else the
 /// word for its kind. An untitled division is headed by its automatic
 /// title instead, so it has none.
-fn title_prefix(r: &mut Reader<'_>, c: CompIdx, number: &str, word: &str, titled: bool) -> String {
+fn title_prefix(
+    r: &mut Reader<'_>,
+    c: CompIdx,
+    number: &str,
+    word: &str,
+    rename_to: Option<String>,
+    titled: bool,
+) -> String {
     if !titled {
         return String::new();
     }
-    let name = r
-        .doc
-        .attr_text(c, "renameTo")
-        .map(|n| n.trim().to_string())
-        .unwrap_or_else(|| word.to_string());
+    let name = rename_to.unwrap_or_else(|| word.to_string());
     let with_number = flag(r.doc, c, "includeAutoNumber") && !number.is_empty();
     let with_name = flag(r.doc, c, "includeAutoName") && !name.is_empty();
     match (with_name, with_number) {
@@ -1250,6 +1266,25 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
 
 /// The choice input whose `selectedValue` text `c` is a bare reference to
 /// (no element of its own): it shares that cell.
+/// The answer text `c` is a bare reference to (`$a`): a text made for
+/// the reference, whose referent is an answer.
+fn answer_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let doc = r.doc;
+    if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {
+        return None;
+    }
+    doc.components
+        .referent(c)
+        .filter(|&a| doc.component_type(a).tag() == "answer")
+}
+
+/// [`answer_of`], while that answer has never been submitted.
+fn unsubmitted_answer_of(r: &mut Reader<'_>, c: CompIdx) -> Option<CompIdx> {
+    let a = answer_of(r, c)?;
+    let n = r.num(a, "numSubmissions");
+    (n.is_nan() || n == 0.0).then_some(a)
+}
+
 fn selected_value_of(r: &Reader<'_>, c: CompIdx) -> Option<CompIdx> {
     let doc = r.doc;
     if doc.components.dast_node[c.index()] != crate::dast::NodeId::NONE {

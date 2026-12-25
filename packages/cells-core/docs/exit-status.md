@@ -90,7 +90,7 @@ Re-measured 2026-12-24 at 00:30–01:30 UTC on the tip `2f7401d7c`. Source: benc
 
 - **Within tolerance:** homework `p12.ti` Enter 25 → 26 ms and `p3.mi` Enter 31 → 33 ms, inside the 8 ms tolerance. Each Enter is a median of 7 presses.
 - **Bundle:** the cells prototype viewer page is 3.75 MB brotli, against the 4.00 MB budget (raised from 3.76 MB by the orchestrator, 40300e8653).
-- **measures-of-spread** did not load on cells in this run ("core start failed": a `<median>` and a `<standardDeviation>` of a capped list, after 24fba700b, then a panic in 0ef35db6f's reference quoting). Fixed in 37d4a2703; it loads again, though its dot plots are still empty on cells, an older bug (a `<count>` of a module attribute's list reads 0).
+- **measures-of-spread** did not load on cells in this run ("core start failed": a `<median>` and a `<standardDeviation>` of a capped list, after 24fba700b, then a panic in 0ef35db6f's reference quoting). Fixed in 37d4a2703. Its dot plots, empty from a `<count>` of a module attribute's list reading 0, are fixed in 51681cb4a (a module's list attribute is a capped list), and its one error box, a `<searchSorted>` of a capped list, in fbd55c72d. On `227a80329` (run `2026-12-24-claude-cloud-227a80329`, one round) it is comparable: no error box, 2319 of the JS viewer's 2563 elements (90.5%), first render 2.7 s on cells against 11 s on JS (0.26×).
 - **Caveats:** one shared-host run, one round. dot-plot-4 and venn aren't comparable: the cells viewer draws fewer elements or an error box the JS page lacks.
 
 ## The core's own checks

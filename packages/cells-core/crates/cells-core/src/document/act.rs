@@ -445,7 +445,12 @@ impl Document {
             .diagnostics()
             .iter()
             .any(|d| d.code == "doenet-w0223" && d.node == Some(node));
-        if warns && !self.read_only && !out.dropped.is_empty() && !said_at_load {
+        if warns
+            && !self.read_only
+            && !out.dropped.is_empty()
+            && !said_at_load
+            && !self.error_within(node)
+        {
             out.warnings.push(crate::Diagnostic::info(
                 "doenet-w0223",
                 (node != NodeId::NONE).then_some(node),
@@ -453,6 +458,18 @@ impl Document {
             ));
         }
         out
+    }
+
+    /// Whether a load error sits at `node` or inside it (its target, a
+    /// path naming nothing): what the click can't do was said at load,
+    /// and a click adds nothing (ADR 0013, #3854).
+    fn error_within(&self, node: NodeId) -> bool {
+        node != NodeId::NONE
+            && self
+                .loaded
+                .error_chains
+                .iter()
+                .any(|(_, chain, _)| chain.contains(&node))
     }
 
     /// A tick, and its follow-ups (ADR 0042): each button the tick

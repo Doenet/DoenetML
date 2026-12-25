@@ -271,7 +271,7 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
             .and_then(|t| t.parse::<f64>().ok())
             .is_some_and(|v| v.is_finite() && v.round() == 0.0);
         // A `<styleDefinition>`'s number is the style's own (`doenet-e0107`).
-        let mut diag = if ty.is_graphical() && zero && tag != "styleDefinition" {
+        let mut diag = if ty.draws_in_style_colors() && zero && tag != "styleDefinition" {
             Diagnostic {
                 kind: crate::diagnostics::Kind::Error,
                 ..Diagnostic::warning(

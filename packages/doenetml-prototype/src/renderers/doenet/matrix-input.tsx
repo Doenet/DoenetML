@@ -11,6 +11,7 @@ import "@doenet/ui-components/style.css";
 import "../../../../doenetml/src/Viewer/renderers/matrixInput.css";
 import { useT } from "../../i18n";
 import { useCoreAction } from "./_core-action";
+import { asText } from "./_view-values";
 
 type MatrixInputData = {
     props: InputLabelProps & {
@@ -58,7 +59,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
     // A `<label for>` written apart from it, as the element it is drawn as,
     // names its table, as in `DoenetViewer` (#2927).
     const externalLabelHtmlId = useElementHtmlId(externalLabelElementId);
-    const hasLabel = labelElementId != null || !!label?.trim();
+    const hasLabel = labelElementId != null || !!asText(label)?.trim();
     const end = labelPosition === "end";
     const labelComponent = hasLabel ? (
         <span
@@ -141,7 +142,7 @@ export const MatrixInput: BasicComponentWithPassthroughChildren<
         </span>
     );
 
-    const shortDescriptionText = shortDescription?.trim() || undefined;
+    const shortDescriptionText = asText(shortDescription)?.trim() || undefined;
     // As `DoenetViewer`'s: its own label, then the `<label for>`.
     const labelledBy =
         [hasLabel ? labelId : null, externalLabelHtmlId]

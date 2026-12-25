@@ -65,9 +65,17 @@ export type VirtualKeyboardHub = {
 function createHub(available: boolean): VirtualKeyboardHub & {
     send: (keys: KeyCommand[]) => void;
     setSystemKeyboardRequested: (requested: boolean) => void;
+    /** Whether anything (a math input) listens for keys, and the
+     * subscription that tells of a change. */
+    hasKeyListeners: () => boolean;
+    subscribeKeyListeners: (listener: () => void) => () => void;
 } {
     const listeners = new Set<KeyListener>();
     const systemListeners = new Set<() => void>();
+    const listenerCountListeners = new Set<() => void>();
+    const listenersChanged = () => {
+        for (const listener of [...listenerCountListeners]) listener();
+    };
     let systemKeyboardRequested = false;
     return {
         available,
@@ -75,7 +83,16 @@ function createHub(available: boolean): VirtualKeyboardHub & {
         legacy: { current: { announced: false, release: null } },
         subscribe(listener) {
             listeners.add(listener);
-            return () => listeners.delete(listener);
+            listenersChanged();
+            return () => {
+                listeners.delete(listener);
+                listenersChanged();
+            };
+        },
+        hasKeyListeners: () => listeners.size > 0,
+        subscribeKeyListeners(listener) {
+            listenerCountListeners.add(listener);
+            return () => listenerCountListeners.delete(listener);
         },
         send(keys) {
             for (const listener of [...listeners]) listener(keys);
@@ -114,10 +131,14 @@ export function WithVirtualKeyboard({
     theme,
     translate,
     direction,
+    sourceHasMathInput = false,
     children,
 }: React.PropsWithChildren<{
     addVirtualKeyboard: boolean;
     externalVirtualKeyboardProvided: boolean;
+    /** Whether the document's source writes a math input, known before the
+     * core renders one. */
+    sourceHasMathInput?: boolean;
     theme?: "dark" | "light";
     translate?: Translator;
     direction?: Direction;
@@ -145,6 +166,13 @@ export function WithVirtualKeyboard({
         },
         [hub],
     );
+    // Whether the document has a math input: each subscribes for the keys
+    // as it mounts.
+    const hasMathInput = React.useSyncExternalStore(
+        hub.subscribeKeyListeners,
+        hub.hasKeyListeners,
+        () => false,
+    );
     return (
         <VirtualKeyboardContext.Provider value={hub}>
             {children}
@@ -163,6 +191,16 @@ export function WithVirtualKeyboard({
                         translate={translate}
                         direction={direction}
                         onClick={onClick}
+                        // In a document without a math input, the keys are
+                        // drawn only if the reader opens the tray, by its
+                        // tab: a closed tray is inert and off the screen, so
+                        // no reader meets them sooner, and their typesetting
+                        // is ~10 MB the document otherwise needn't hold. A
+                        // math input's focus opens the tray, so a document
+                        // with one draws them as before.
+                        deferKeysUntilOpened={
+                            !(hasMathInput || sourceHasMathInput)
+                        }
                     />
                 </>
             ) : null}

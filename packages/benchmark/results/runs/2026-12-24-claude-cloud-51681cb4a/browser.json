@@ -1,0 +1,4 @@
+[
+{"core":"javascript","fixture":"measures-of-spread","status":"ok","load_ms":8808.759999997914,"settled_ms":9025.59999999404,"dom_nodes":2563,"error_boxes":0},
+{"core":"cells-prototype","fixture":"measures-of-spread","status":"ok","load_ms":1766.280000001192,"settled_ms":2147.640000000596,"dom_nodes":2326,"error_boxes":1,"load_breakdown":{"encode":5.560000002384186,"core":782.5499999970198,"bridge":51.78999999910593}}
+]

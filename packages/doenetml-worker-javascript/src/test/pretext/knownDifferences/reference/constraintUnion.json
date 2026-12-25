@@ -1,8 +1,10 @@
 {
     "reference/constraintUnion.mdx#a8de6215b5": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure converter (oracle reference/constraintUnion.mdx:22): xml: <line> missing"
     },
     "reference/constraintUnion.mdx#cd9fb615aa": {
-        "first": "<image>"
+        "first": "<image>",
+        "cause": "PreFigure: the JS core draws a constraint's target again (oracle reference/constraintUnion.mdx:67: JS extra shapes, a known JS difference)"
     }
 }

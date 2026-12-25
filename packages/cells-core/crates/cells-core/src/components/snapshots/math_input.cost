@@ -6,6 +6,7 @@ an index on its matrix is a row: cells 27 · essential 7 · constant 13 · instr
 a prefillLatex naming an element reads its LaTeX: cells 36 · essential 14 · constant 14 · instrs 8 · components 5
 matrix and matrixSize read its value as a matrix: cells 33 · essential 7 · constant 14 · instrs 12 · components 6
 text and latex are the value, rounded by the input's settings: cells 37 · essential 14 · constant 12 · instrs 11 · components 6
+a small number shows, not as zero, unless written so: cells 39 · essential 14 · constant 12 · instrs 13 · components 8
 unbound: what is typed, its value the number it is: cells 25 · essential 7 · constant 12 · instrs 6 · components 4
 a numeric prefill is its value: cells 22 · essential 7 · constant 11 · instrs 4 · components 3
 a prefill reference seeds it without binding it: cells 29 · essential 8 · constant 16 · instrs 5 · components 7

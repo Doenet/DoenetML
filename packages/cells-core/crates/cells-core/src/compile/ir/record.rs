@@ -410,6 +410,15 @@ impl Record {
         }
     }
 
+    /// Every `Ref` or `Component` attribute's reference, in declaration
+    /// order.
+    pub(crate) fn attr_references(&self) -> impl Iterator<Item = RefId> + '_ {
+        self.values.iter().filter_map(|v| match v {
+            AttrValue::Ref(p) => Some(*p),
+            _ => None,
+        })
+    }
+
     /// A `Ref` or a `Component`: the reference, none when absent.
     #[allow(dead_code)]
     pub(crate) fn reference(&self, attr: Attr) -> Option<RefId> {
@@ -980,21 +989,31 @@ impl Reader<'_> {
             ))
         };
         let m = self.single_macro(a).ok_or_else(refused)?;
-        let target = self.literal_target(t, scope, m).ok_or_else(refused)?;
-        let text = self.count_text(ar, t, target).ok_or_else(refused)?;
+        let (tt, target) = self.literal_target(t, scope, m).ok_or_else(refused)?;
+        let text = self.count_text(ar, tt, target).ok_or_else(refused)?;
         text.trim().parse::<f64>().map_err(|_| refused())
     }
 
-    /// The component the reference `m` names, read from `scope`: each
-    /// part of its path a name, looked up in turn.
-    fn literal_target(&self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<ElemId> {
+    /// The component the reference `m` names, read from `scope`, and the
+    /// template it is in (one around `t`, for a name outside a branch or
+    /// an iteration): each part of its path a name, looked up in turn.
+    fn literal_target(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
         let path = self.dast.macro_path(m);
         let (&first, rest) = path.split_first()?;
-        let mut at = self.lookup(t, scope, first).ok()??.1;
+        let (hops, mut at) = self.lookup(t, scope, first).ok()??;
+        let t = self.template_up(t, hops);
         for &part in rest {
-            at = self.lookup(t, at, part).ok()??.1;
+            let (0, next) = self.lookup(t, at, part).ok()?? else {
+                return None;
+            };
+            at = next;
         }
-        Some(at)
+        Some((t, at))
     }
 
     /// The text of component `at`, which a literal attribute reads as a
@@ -1038,9 +1057,12 @@ impl Reader<'_> {
             let Some(m) = self.single_macro(a) else {
                 continue;
             };
-            let Some(at) = self.literal_target(t, el.name_scope, m) else {
+            let Some((at_t, at)) = self.literal_target(t, el.name_scope, m) else {
                 continue;
             };
+            if at_t != t {
+                continue;
+            }
             if let Some((module, given)) = self.module_attr(ar, t, at)
                 && elems[module.index()].copy == CopyKind::CopyWithState
                 && !held.contains(&(module, given))
@@ -1150,6 +1172,15 @@ impl Reader<'_> {
             tag: self.dast.str(node).to_string(),
         };
         for decl in decls {
+            // A `hide` written as a condition, which the type's planner
+            // reads (`hide="not $b"`, ATTRIBUTES-1.3).
+            if def.flags.hide_condition
+                && decl.name == "hide"
+                && self.condition_attr(node, decl.name)
+            {
+                record.values.push(AttrValue::Absent);
+                continue;
+            }
             let value = self.parse_attr(ar, t, scope, node, decl)?;
             record.values.push(value);
         }
@@ -1703,6 +1734,45 @@ impl Reader<'_> {
         ar.error_at(node, &error);
     }
 
+    /// Whether attribute `a` of `node`, written as text, is a boolean:
+    /// blank (a bare attribute), `true` or `false` in any case. Other
+    /// text is an error at it, and the tag is made as if it were not
+    /// written (DIAGNOSTICS-2.8, #3072). Text with a reference in it is
+    /// not read here.
+    fn literal_boolean(&self, ar: &mut Arenas, node: NodeId, a: AttrId) -> bool {
+        let Some(text) = self.attr_text(a) else {
+            return true;
+        };
+        let text = text.trim();
+        let boolean = text.is_empty()
+            || text.eq_ignore_ascii_case("true")
+            || text.eq_ignore_ascii_case("false");
+        if !boolean {
+            self.invalid_value(ar, node, a, InvalidKind::Keyword(&["true", "false"]));
+        }
+        boolean
+    }
+
+    /// Whether attribute `name` of `node` is written as a condition: a
+    /// reference among text that reads as logic or a comparison (`not
+    /// $b`, `$n > 2`). Marks it read, for the planner reads it.
+    fn condition_attr(&self, node: NodeId, name: &str) -> bool {
+        let d = self.dast;
+        let Some(a) = d.attr_peek(node, name) else {
+            return false;
+        };
+        let nodes = d.attr_children(a);
+        let condition = nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
+            && nodes.iter().any(|&n| {
+                d.kind(n) == NodeKind::Text
+                    && crate::compile::stages::plan::reads_as_condition(d.str(n))
+            });
+        if condition {
+            d.attr(node, name);
+        }
+        condition
+    }
+
     /// Attribute `decl` of `node`, planned from `scope`.
     fn parse_attr(
         &self,
@@ -1871,13 +1941,17 @@ impl Reader<'_> {
                     let source = self.plan_scalar(ar, t, scope, d.attr_children(a))?;
                     self.fitted(ar, t, decl, source)
                 }
-                // A literal: a bare attribute is true.
+                // A literal: a bare attribute is true; text that is no
+                // boolean is an error at it, read as not written
+                // (DIAGNOSTICS-2.8, #3072).
+                None if !self.literal_boolean(ar, node, a) => return Ok(AttrValue::Absent),
                 None => Source::given(if self.attr_flag(node, decl.name) {
                     1.0
                 } else {
                     0.0
                 }),
             }),
+            AttrKind::Bool { .. } if !self.literal_boolean(ar, node, a) => AttrValue::Absent,
             AttrKind::Bool { .. } => AttrValue::Bool(self.attr_flag(node, decl.name)),
             AttrKind::On => AttrValue::Bool(self.attr_on(node, decl.name)),
             AttrKind::Written => AttrValue::Bool(true),

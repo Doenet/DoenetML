@@ -231,13 +231,26 @@ pub(crate) struct ValueText {
     /// text or values, which has no `hide` attribute, so false
     /// (`$s[1].hide`, #4378).
     pub(crate) hide: bool,
+    /// Not its value: entry `k`'s cell of the list's hide or own-hide
+    /// sequence, of a list that orders components the run decides (a
+    /// `<sort>`'s, a `<shuffle>`'s: `$s[k].hidden`, `$s[k].hide`, #2982).
+    pub(crate) entry_hide: Option<EntryHide>,
+}
+
+/// Which of an ordered list's per-entry hides a reference reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum EntryHide {
+    /// The component's own `hide`.
+    Own,
+    /// Whether it is hidden: by its path or with the list.
+    Hidden,
 }
 
 impl ValueText {
     /// The type of what it reads: a boolean for a hide, a math for a
     /// number, else a text.
     pub(crate) fn role(&self) -> crate::components::Role {
-        if self.hide {
+        if self.hide || self.entry_hide.is_some() {
             crate::components::Role::BooleanValue
         } else if self.number {
             crate::components::Role::MathValue

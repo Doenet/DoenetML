@@ -185,6 +185,13 @@ spec! {
         expect { "g.grid" = "none", "g.xGridSpacing" = f64::NAN }
     }
 
+    // #3072: a point is no grid; the graph is made as if it weren't written.
+    case "a grid from a reference to a point is an error at it, and none" {
+        doenet r#"<point name="P"/><graph name="g" grid="$P"/>"#;
+        expect { "g.grid" = "none" }
+        diagnostics["doenet-w0106"]
+    }
+
     case "a grid of references follows them, none while one is not positive" {
         doenet r#"<mathInput name="gx"/><mathInput name="gy" prefill="1.5"/>
                   <graph name="g" grid="$gx $gy"/><graph name="h" grid="2$gx 3$gy"/>"#;
@@ -195,5 +202,6 @@ spec! {
         request { "gx.value" = -1 }
         expect { "g.grid" = "none", "g.xGridSpacing" = crate::program::MISSING,
                  "g.yGridSpacing" = crate::program::MISSING }
+        diagnostics["cells-setting-default", "cells-setting-default"]
     }
 }

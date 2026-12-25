@@ -47,6 +47,9 @@ component! {
     props {
         size: by_planner,
         width: by_planner { rendered },
+        // Its player's width over its height: as written, 1 where that is
+        // no finite number, else 16/9, as the current core's.
+        aspectRatio: by_planner { rendered },
         horizontalAlign: choice(&["center", "left", "right"]) { rendered },
         displayMode: choice(&["block", "inline"]) { rendered },
         youtube: by_planner { rendered },
@@ -61,6 +64,7 @@ component! {
     attributes {
         size: Choice(FULL),
         width: Length,
+        aspectRatio: Scalar,
         youtube: Text,
         source: Text,
     }
@@ -110,9 +114,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         }),
         args,
     );
+    let aspect_ratio = match Wire::attr(attr::aspectRatio, attrs.aspectRatio) {
+        Some(written) => {
+            let a = wiring.hidden_wire(written);
+            let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![a]));
+            let kept = wiring.hidden(Source::computed(OpSpec::Mul, vec![a, finite]));
+            Wire::from(Source::computed_k(OpSpec::NanTo, kept, 1.0))
+        }
+        None => Wire::constant(16.0 / 9.0),
+    };
     wiring.set_planned(Planned {
         size: l.size,
         width: l.width,
+        aspectRatio: aspect_ratio,
         youtube: Wire::given_text(GivenId::Attr(attr::youtube, 0), youtube),
         source: Wire::given_text(GivenId::Attr(attr::source, 0), source),
         stateCode: given(0, 0.0),

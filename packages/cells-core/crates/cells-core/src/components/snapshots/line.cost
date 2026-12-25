@@ -27,7 +27,7 @@ fixed: drags are refused: cells 24 · essential 4 · constant 20 · instrs 0 · 
 two points from points, and a point list of them: an entry's drag moves its point: cells 39 · essential 8 · constant 31 · instrs 0 · components 8
 a point and a slope from an input: a drag of the second point writes the slope: cells 42 · essential 14 · constant 22 · instrs 5 · components 5
 a point and a slope, the second point dragged onto the first: the slope undefined: cells 42 · essential 14 · constant 22 · instrs 5 · components 5
-two points, one on a grid: a whole drag moves both by the snapped shift: cells 31 · essential 8 · constant 20 · instrs 1 · components 5
+two points, one on a grid: a whole drag moves both by the snapped shift: cells 34 · essential 8 · constant 20 · instrs 2 · components 5
 a second point from the line's own first: cells 25 · essential 6 · constant 19 · instrs 0 · components 4
 an equation: its coefficients, and a translation moves only the constant: cells 28 · essential 7 · constant 17 · instrs 1 · components 3
 an equation over inputs: a translation writes the intercept's input: cells 53 · essential 19 · constant 20 · instrs 11 · components 5

@@ -71,8 +71,10 @@ no planner could write an equation over its own props.
   `grid="$gx $gy"`): refused (`cells-unsupported`), see Migration. A
   legend's `position`.
 - A legend's elements (its graph's styles, grouped, with swatches) and
-  `displayClosedSwatches`, `layer`; `graphicalDescendants` and
-  `addControls`.
+  `displayClosedSwatches`, `layer`; `graphicalDescendants`. (A graph's
+  `addControls` is done: its `controlsPosition` and a payload per object a
+  reader may move, `graphicalDescendantsForControls`, as the current
+  core's `utils/graphControls.js`, CORE-REQUESTS row 198.)
 - `<attractTo>` and `<constrainTo>` written with elements instead of
   references: owned constraints have no elements of their own.
 

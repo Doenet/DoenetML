@@ -14,6 +14,7 @@ import "../../../../doenetml/src/Viewer/renderers/booleanInput.css";
 import { suffixedId } from "../utils";
 import { useCoreAction } from "./_core-action";
 import { OnBoardContext } from "./on-board";
+import { asText } from "./_view-values";
 
 type BooleanInputData = {
     props: {
@@ -88,7 +89,7 @@ export const BooleanInput: BasicComponent<BooleanInputData> = ({
     // the view sends, with its markup and the author's ids, else its text
     // in a span.
     const label = ownLabel(labelProps);
-    const hasLabel = !!labelProps.label?.trim();
+    const hasLabel = !!asText(labelProps.label)?.trim();
     const aria = controlAriaProps(htmlId, labelProps);
     const labelId = suffixedId(htmlId, "-label");
 

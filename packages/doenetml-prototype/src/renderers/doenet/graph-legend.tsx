@@ -7,6 +7,7 @@ import { darkModeSelector } from "../../state/redux-slices/global";
 import { LINE_COLOR } from "./jsxgraph/look";
 import { dashOf, type SelectedStyle } from "./jsxgraph/style";
 import { useRedrawOnBoxChange } from "./jsxgraph/off-graph";
+import { asText } from "./_view-values";
 
 /** One row of the legend: a label and the look of what it stands for, as
  * the JS worker's `legendElements` (a core may send only the label). */
@@ -53,9 +54,9 @@ export const LegendInGraph: BasicComponent<LegendData> = ({ node, htmlId }) => {
     const elements = Array.isArray(props.legendElements)
         ? props.legendElements
         : [];
-    const position = (props.position ?? "upperright").toLowerCase();
+    const position = (asText(props.position) ?? "upperright").toLowerCase();
     const boxed = props.boxed === true;
-    const layer = 10 * (props.layer ?? 0);
+    const layer = 10 * (Number.isFinite(props.layer) ? props.layer! : 0);
     // What its rows are built from; a label's text alone is given to the
     // text object already showing the old one (below), so MathJax typesets
     // the new label in place, as DoenetViewer's legend does.

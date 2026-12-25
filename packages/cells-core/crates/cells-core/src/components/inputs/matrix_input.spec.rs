@@ -30,6 +30,16 @@ spec! {
         expect { "mi.expr" = "[[a, ＿], [＿, d]]" }
     }
 
+    // Its rows and columns, of the matrix it holds, as a `<matrix>`'s and
+    // the current core's (#2866): `$mi.rows[2]` a matrix of one row.
+    case "its rows and columns follow what is typed" {
+        doenet r#"<matrixInput name="mi" numRows="2" numColumns="2" defaultEntry="0"/>
+                  <math name="r" extend="$mi.rows[2]"/><math name="c" extend="$mi.columns[1]"/>"#;
+        expect { "r.expr" = "[[0, 0]]", "c.expr" = "[[0], [0]]" }
+        request { "mi[2][1][1].expr" = "b" }
+        expect { "r.expr" = "[[b, 0]]", "c.expr" = "[[0], [b]]" }
+    }
+
     // As the current core's `accumulatedComponents` does.
     case "a resize keeps what was typed by row and column" {
         doenet r#"<matrixInput name="mi"/>"#;

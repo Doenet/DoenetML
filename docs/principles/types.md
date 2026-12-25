@@ -160,12 +160,6 @@ name: a choice input whose choices are all maths has math values
 doenetML: <choiceInput name="c"><choice><math>(1,2)</math></choice><choice><math>(3,4)</math></choice></choiceInput><point extend="$c.selectedValue"/>
 expect:
     diagnostics: []
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's values are texts, so a point made from them is an error (e0065)"
-        fails:
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$c.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -201,14 +195,6 @@ steps:
       name: ci
       index: 1
       expect: { showsOf: [{ name: p, shows: "x + x|2 x" }] }
-expectedFailures:
-    cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> or <me> has no value, and the math made from a choice input isn't simplified"
-        fails:
-            - "after step 1 (choose): p shows"
-            - "after step 2 (choose): p shows"
-            - "after step 3 (choose): p shows"
 ```
 
 ```yaml case
@@ -278,12 +264,6 @@ doenetML: |
 expect:
     diagnostics:
         - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "the choice input's values are texts: a point made from them is an error (e0065)"
-        fails:
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$a.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -310,13 +290,6 @@ doenetML: |
     <booleanInput name="b"/><choiceInput name="words"><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="maths" preselectChoice="1"><choice><math>(1,2)</math></choice><choice><m>y</m></choice></choiceInput>
     <conditionalContent><case condition="$b"><point extend="$words"/><point extend="$words.selectedValues[1]"/></case></conditionalContent><p name="p"><point extend="$maths"/></p>
 expect: { showsOf: [{ name: p, shows: "(1, 2)" }], diagnostics: [{ level: error, marks: '<point extend="$words"/>' }, { level: error, marks: '<point extend="$words.selectedValues[1]"/>' }] }
-expectedFailures:
-    cells:
-        ref: "#3731"
-        reason: "a math choice input's value is a text, so no point is made from it"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$maths\"/>"'
 ```
 
 ```yaml case
@@ -353,11 +326,11 @@ steps:
     - { do: choose, name: ci2, index: 2, expect: { showsOf: [{ name: p3, shows: dog }], diagnostics: *d } }
 expectedFailures:
     cells:
-        ref: "#4426, #3731"
-        reason: "the choice written on the copy isn't added, and a math choice input's value is a text"
+        ref: "#4426"
+        reason: "a choice input of texts made from one of maths, with a choice added, isn't made yet"
         fails:
             - 'after the load: no info at "<point extend=\"$ci\"/>"'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$ci\"/>"'
+            - 'after the load: unexpected error doenet-e0065 at "<choiceInput name=\"ci2\" copy=\"$ci\"><choice>dog</choice></choiceInput>"'
             - "after step 1 (choose): Error"
 ```
 
@@ -384,12 +357,6 @@ name: a choice of math whose LaTeX doesn't parse is a math, a blank
 doenetML: |
     <choiceInput name="ci" preselectChoice="1"><choice><m>\frac{</m></choice><choice><math>x</math></choice></choiceInput><p name="p">$ci</p><p name="q"><math extend="$ci"/></p>
 expect: { showsOf: [{ name: p, shows: "＿" }, { name: q, shows: "＿" }] }
-expectedFailures:
-    cells:
-        ref: "#3723"
-        reason: "a choice holding an <m> is a text"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -612,12 +579,6 @@ expect:
         - level: error
           marks: <conditionalContent><case condition="$b"><math>x</math></case><else><text>y</text></else></conditionalContent>
           code: doenet-e0082
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "the error is at the conditional, but the answer is still drawn beside a box that names no code, where the current core draws the box alone"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -1054,14 +1015,6 @@ expect:
     shows: "[false] [answer] ⟦e0091⟧"
     diagnostics:
         - { level: error, marks: $ans, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3680"
-        reason: "a considerAsResponses naming a conditionalContent is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$ans'
-            - 'unexpected error cells-unsupported at "<answer name=\"ans\"><considerAsResponses><'
 ```
 
 ```yaml case
@@ -1510,15 +1463,6 @@ steps:
           shows: "«a» «b» «c» (1, 2), (3, 4) | 9, 10, x | apple, banana «d» ⟦e0076⟧"
           diagnostics:
               - { level: error, marks: <list>$sh <text>c</text></list>, code: doenet-e0076 }
-expectedFailures:
-    cells:
-        ref: "#4185, #3855"
-        reason: "a sort of a shuffle reads the wrong values, and a text beside a shuffle's items is no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<list>$sh <text>c</text></list>"'
-            - "after step 1 (reload): shows"
-            - 'after step 1 (reload): no error at "<list>$sh <text>c</text></list>"'
 ```
 
 ```yaml case

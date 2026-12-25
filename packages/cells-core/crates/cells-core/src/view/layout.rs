@@ -488,8 +488,12 @@ fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'s
 
 /// A side-by-side's widths, margins, gap and alignments, and how it leads
 /// a list item.
-pub(crate) fn side_by_side_props(doc: &Document, c: CompIdx) -> Vec<(&'static str, Value)> {
-    let l = side_by_side_layout(doc, c);
+pub(crate) fn side_by_side_props(
+    r: &mut super::read::Reader<'_>,
+    c: CompIdx,
+) -> Vec<(&'static str, Value)> {
+    let doc = r.doc;
+    let l = planned_layout(r, c).unwrap_or_else(|| side_by_side_layout(doc, c));
     let mut props = vec![
         ("widths", l.widths.into()),
         ("margins", l.margins.into()),
@@ -498,6 +502,46 @@ pub(crate) fn side_by_side_props(doc: &Document, c: CompIdx) -> Vec<(&'static st
     ];
     props.extend(list_item_lead(doc, c));
     props
+}
+
+/// A side-by-side's layout as its planner made it, one width a panel: the
+/// layout written with a reference follows it there (ATTRIBUTES-1.3,
+/// #3010), and one written as literal text is the same as
+/// [`side_by_side_layout`] resolves. None where it planned none (its panels
+/// not counted at compile).
+fn planned_layout(r: &mut super::read::Reader<'_>, c: CompIdx) -> Option<PanelLayout> {
+    let doc = r.doc;
+    let n = num_panels(doc, c);
+    let width_cells = doc.prop_cells(c, "widths")?;
+    if n == 0 || width_cells.len() != n {
+        return None;
+    }
+    let widths: Vec<f64> = width_cells.into_iter().map(|cell| r.cell(cell)).collect();
+    if widths.iter().any(|w| w.is_nan()) {
+        return None;
+    }
+    let margins: Vec<f64> = doc
+        .prop_cells(c, "margins")?
+        .into_iter()
+        .map(|cell| r.cell(cell))
+        .collect();
+    let gap_width = r.cell(prop_cell(doc, c, "gapWidth")?);
+    let valigns = doc
+        .prop_cells(c, "vAligns")?
+        .into_iter()
+        .map(|cell| {
+            r.cell(cell);
+            doc.text_value(cell)
+        })
+        .collect();
+    Some(PanelLayout {
+        specified_widths: Vec::new(),
+        specified_margins: Vec::new(),
+        widths,
+        margins,
+        gap_width,
+        valigns,
+    })
 }
 
 /// Whether a block leads a list item, drawn beside the item's number

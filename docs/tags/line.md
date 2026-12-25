@@ -958,13 +958,6 @@ doenetML: |
     <p><math name="m">$l</math></p>
 expect:
     shows: "[graph: line] 0 = -3 x + 2 y - 1"
-expectedFailures:
-    cells:
-        ref: "#4166"
-        reason: "a bare reference to a line where a math is read is an error: the line has no default prop"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<math name=\"m\">$l</math>"'
 ```
 
 ```yaml case

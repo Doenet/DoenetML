@@ -138,6 +138,38 @@ pub(crate) fn entries_op(
     Ok(Wire::computed(OpSpec::Sym(kind), ports))
 }
 
+/// A list input's binding to the entries `entries` (INTERACTION-1.7): the
+/// list of them, an entry that holds a list (another list input,
+/// `<list>1 $mi</list>`) its items, which an entry of as many as they
+/// hold writes each, and each list its items (#4106).
+pub(crate) fn entries_joined_op(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    entries: &[ListEntry],
+) -> Result<Wire> {
+    let n = u8::try_from(entries.len())
+        .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
+    let mut lists = 0u64;
+    for (k, entry) in entries.iter().enumerate() {
+        if k < 64
+            && matches!(entry, ListEntry::Ref(_))
+            && ctx.entry_kind(entry) == Some(ValueKind::Math)
+        {
+            lists |= 1 << k;
+        }
+    }
+    let ports = entry_ports(ctx, wiring, entries)?;
+    Ok(Wire::computed(
+        OpSpec::Sym(SymKind::ListJoin {
+            n,
+            lists,
+            kinds: 0,
+            writes: true,
+        }),
+        ports,
+    ))
+}
+
 /// A part of a list joined as [`joined_op`] joins them.
 pub(crate) enum Joined {
     /// One entry.
@@ -148,11 +180,13 @@ pub(crate) enum Joined {
 
 /// The list of `parts`, a list among them its items (ADR 0041 decision
 /// 5's `mergeMathLists`): a list target's new value of text and
-/// references, `$l 4`, whose count follows `$l`'s (ACTIONS-1.4). One-way.
+/// references, `$l 4`, whose count follows `$l`'s (ACTIONS-1.4). With
+/// `writes`, run backward at the count it holds (#4106).
 pub(crate) fn joined_op(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     parts: Vec<Joined>,
+    writes: bool,
 ) -> Result<Wire> {
     let n = u8::try_from(parts.len())
         .map_err(|_| Error::Unsupported("a list of more than 255 entries set as a whole".into()))?;
@@ -173,7 +207,12 @@ pub(crate) fn joined_op(
         }
     }
     Ok(Wire::computed(
-        OpSpec::Sym(SymKind::ListJoin { n, lists, kinds: 0 }),
+        OpSpec::Sym(SymKind::ListJoin {
+            n,
+            lists,
+            kinds: 0,
+            writes,
+        }),
         ports,
     ))
 }
@@ -201,7 +240,10 @@ fn entry_ports(
                     // number, or a symbolic number (ADR 0139, amended).
                     Some(_)
                         if ctx.ref_written_tag(*q) == Some("math")
-                            && ctx.ref_content_one_number(*q, true) =>
+                            && ctx.ref_content_one_number(
+                                *q,
+                                crate::compile::api::Numbers::Literal,
+                            ) =>
                     {
                         Source::op(
                             OpSpec::Sym(SymKind::NumberAsMath {
@@ -369,6 +411,14 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
         return None;
     }
+    // An object or notation with no value (an `<atom>`, an `<m>`, a
+    // `<line>`) among points, vectors or intervals is a blank with a
+    // warning, as the type's tag makes it (#3263).
+    if matches!(*t, "point" | "vector" | "interval")
+        && crate::components::values::boolean::valueless(item.tag())
+    {
+        return None;
+    }
     // A component whose value is a text (a `<label>`) among texts is that
     // text, as a `<text>` reads it (#3163).
     if *t == "text"
@@ -387,6 +437,18 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
     })
+}
+
+/// The tag of the object list `own` holds where it reads an object or
+/// notation with no value (a `<line>`, an `<atom>`, an `<m>`) as a blank
+/// with a warning, as that tag does (#3263): `point`, `vector` or
+/// `interval`.
+pub(crate) fn blanks_valueless(own: ComponentType) -> Option<&'static str> {
+    let crate::components::TypeDecl::ListOf(entry) = own.type_decl() else {
+        return None;
+    };
+    let tag = entry.tag();
+    matches!(tag, "point" | "vector" | "interval").then_some(tag)
 }
 
 /// The type `written`, a list's literal `type` in any letter case, names,

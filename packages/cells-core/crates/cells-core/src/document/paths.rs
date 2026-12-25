@@ -25,10 +25,15 @@ struct Lookup<'a> {
     /// they are in, for a search that looks up many (`root_names`): an
     /// iteration found without scanning its repeat's children.
     iterations: Option<&'a HashMap<(CompIdx, ScopeId), Vec<CompIdx>>>,
+    /// The source document each component came from (NAMES-1.6), for a
+    /// root name, which steps into another document's content only from
+    /// its edge; none for any other search.
+    doc_of: &'a dyn Fn(CompIdx) -> Option<u32>,
 }
 
 /// What a path as a test or a reference writes it is looked up with.
 const PLAIN: Lookup<'static> = Lookup {
+    doc_of: &|_| None,
     keep: &|_| true,
     gates: true,
     index: None,
@@ -120,7 +125,11 @@ impl Built {
     /// names alone. Only components `keep` keeps are named, or count when
     /// a name is unique. A case that is not the active one hides nothing,
     /// so the names are those of the build, whatever a tick switches.
-    pub fn root_names(&self, keep: &dyn Fn(CompIdx) -> bool) -> Vec<Option<String>> {
+    pub fn root_names(
+        &self,
+        keep: &dyn Fn(CompIdx) -> bool,
+        doc_of: &dyn Fn(CompIdx) -> Option<u32>,
+    ) -> Vec<Option<String>> {
         // Many names are looked up: an index of them, for this search only.
         let mut index: HashMap<&str, Vec<CompIdx>> = HashMap::default();
         for c in CompIdx::below(self.components.len()) {
@@ -145,6 +154,7 @@ impl Built {
             }
         }
         let look = Lookup {
+            doc_of,
             keep,
             gates: false,
             index: Some(&index),
@@ -272,7 +282,22 @@ impl Built {
             {
                 out.push(n.to_string());
             }
-            let mut kids = self.component_children(c);
+            // A choice's content is named through the choice, as the
+            // current core's root names reach it: `m2.cc.a`, not `m2.a`
+            // (CORE-REQUESTS row 213).
+            if self.component_type(c).def().machinery == Some(crate::components::Machinery::Choice)
+            {
+                continue;
+            }
+            // Content another document gave is named only from the
+            // element holding it, its edge (NAMES-1.6):
+            // `gradedApplet.cc.a`, not `cc.a`.
+            let doc = (look.doc_of)(c).unwrap_or(0);
+            let mut kids: Vec<CompIdx> = self
+                .component_children(c)
+                .into_iter()
+                .filter(|&k| (look.doc_of)(k).is_none_or(|d| d == doc))
+                .collect();
             kids.reverse();
             stack.extend(kids);
         }

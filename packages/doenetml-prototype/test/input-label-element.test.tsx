@@ -16,6 +16,9 @@ import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 it("draws an input's own label with its markup, in DoenetViewer's span", async () => {
     (process.env as any).browser = "1";
     await import("../src/index");
+    // The input renderers load when first drawn (`lazy-renderers.ts`);
+    // this test draws at once, so it loads them first.
+    await (await import("../src/renderers")).loadAllLazyRenderers();
     const { createDoenetStore } = await import("../src/state/store");
     const { _dastReducerActions } =
         await import("../src/state/redux-slices/dast");
@@ -67,6 +70,9 @@ it("draws an input's own label with its markup, in DoenetViewer's span", async (
 it("draws a <label for> written apart as DoenetViewer's, naming a math input's textarea", async () => {
     (process.env as any).browser = "1";
     await import("../src/index");
+    // The input renderers load when first drawn (`lazy-renderers.ts`);
+    // this test draws at once, so it loads them first.
+    await (await import("../src/renderers")).loadAllLazyRenderers();
     const { createDoenetStore } = await import("../src/state/store");
     const { _dastReducerActions } =
         await import("../src/state/redux-slices/dast");
@@ -127,6 +133,9 @@ it("draws a <label for> written apart as DoenetViewer's, naming a math input's t
 it("names a text input in a slot by the expression it is a gap in, unless something else names it", async () => {
     (process.env as any).browser = "1";
     await import("../src/index");
+    // The input renderers load when first drawn (`lazy-renderers.ts`);
+    // this test draws at once, so it loads them first.
+    await (await import("../src/renderers")).loadAllLazyRenderers();
     const { createDoenetStore } = await import("../src/state/store");
     const { _dastReducerActions } =
         await import("../src/state/redux-slices/dast");

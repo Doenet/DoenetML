@@ -82,3 +82,60 @@ fn a_cycle_through_a_copy_of_a_group_is_marked_where_its_original_is_written() {
     let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
     assert_eq!(shown.as_deref(), Some("hi"));
 }
+
+/// A count inside a repeat over sections that reads a later section's
+/// number is the same loop, marked at the reference, not at the repeat
+/// whose iterations close it too (#4346).
+#[test]
+fn a_count_inside_a_repeat_of_sections_is_marked_at_the_reference() {
+    let doc = load(
+        r#"<section/><repeat for="$a" valueName="v"><repeatForSequence to="$s.sectionNumber">$v</repeatForSequence></repeat><section name="a"/>
+           <section name="s"><p name="p">hi</p></section>"#,
+    )
+    .unwrap();
+    let cycles: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| !d.code.starts_with("doenet-a"))
+        .collect();
+    assert_eq!(cycles.len(), 1, "{cycles:?}");
+    assert_eq!(cycles[0].code, "doenet-e0005");
+    assert!(
+        cycles[0].message.contains("$s.sectionNumber"),
+        "{}",
+        cycles[0].message
+    );
+    let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shown.as_deref(), Some("hi"));
+}
+
+/// A repeat over sections numbers what `$v` shows of each item, once per
+/// iteration, as the current core does; the item, never drawn, takes no
+/// place (ADR 0144, #4346).
+#[test]
+fn a_repeat_over_sections_numbers_each_iteration_once() {
+    let doc = load(
+        r#"<section name="a"><p>x</p></section><section name="c"/><repeat for="$a $c $a" valueName="v">$v</repeat><section name="b"/>
+           <p name="p">$a.sectionNumber $c.sectionNumber $b.sectionNumber</p>"#,
+    )
+    .unwrap();
+    let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shown.as_deref(), Some("1 2 6"));
+}
+
+/// The answers of a repeat over sections are scored once per iteration,
+/// as what `$v` shows; the hidden item adds no weight (ADR 0144, #4346).
+/// The current core gives 1/3 here: credit 1+1 of weight 1+3+1+1+3.
+#[test]
+fn a_repeat_over_sections_scores_each_iteration_once() {
+    let mut doc = load(
+        r#"<section name="a"><answer name="q"><mathInput prefill="x"/>x</answer></section>
+           <section name="c"><answer name="q2" weight="3"><mathInput prefill="y"/>x</answer></section>
+           <repeat for="$a $c $a" valueName="v">$v</repeat><p name="p">$_document1.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let q = doc.resolve_path("q").unwrap();
+    doc.act(q, "submitAnswer", &[]);
+    let shown = doc.resolve_path("p").map(|c| doc.rendered_text(c));
+    assert_eq!(shown.as_deref(), Some("0.333"));
+}

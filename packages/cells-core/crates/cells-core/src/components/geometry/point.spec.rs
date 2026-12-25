@@ -11,6 +11,15 @@ use crate::spec;
 spec! {
     point;
 
+    // CORE-REQUESTS row 175: a graph's bounds hold each coordinate apart,
+    // so a coordinate may read the other.
+    case "a coordinate that reads the other, held in a graph" {
+        doenet r#"<graph><point name="Q">(1, <number fixed>$Q.x</number>)<constrainToGraph/></point></graph>"#;
+        expect { "Q.coords" = (1, 1), "Q.constraintUsed" = 1 }
+        request { "Q.x" = 30 }
+        expect { "Q.coords" = (9.8, 9.8) }
+    }
+
     // A point in a repeat is attracted to one outside it, named up the
     // template nesting.
     case "a point in a repeat attracted to a point outside it" {
@@ -106,6 +115,22 @@ spec! {
         expect { "a.value" = 1, "b.value" = 2, "c.value" = 8 }
     }
 
+    // #3852: numItems after xs counts the coordinates.
+    case "numItems after xs counts the coordinates" {
+        doenet r#"<point name="P1" xs="5" y="3"/><point name="P2" xs="5 6" z="3"/>
+                  <number name="a">$P1.xs.numItems</number><number name="b">$P2.xs.numItems</number>"#;
+        expect { "a.value" = 2, "b.value" = 3 }
+    }
+
+    // ATTRIBUTES-1.3, #3010: a hide written as a condition follows it.
+    case "a hide written as a condition follows it" {
+        doenet r#"<booleanInput name="bi"/><graph><point name="P" hide="not $bi">(1,2)</point>
+                  <endpoint name="E" hide="$bi and true">(1,2)</endpoint></graph>"#;
+        expect { "P.hide" = 1, "E.hide" = 0 }
+        request { "bi.value" = 1 }
+        expect { "P.hide" = 0, "E.hide" = 1 }
+    }
+
     // A constraint in a case applies while its case is shown (ADR 0135).
     case "a constraint in a case applies while its case is shown" {
         doenet r#"<graph><point name="P">(1.2,2.9)<conditionalContent><case condition="$b"><constrainToGrid/></case></conditionalContent></point></graph>
@@ -115,6 +140,19 @@ spec! {
         expect { "P.x" = 1, "P.y" = 3 }
         request { "b.value" = 0 }
         expect { "P.x" = 1.2, "P.y" = 2.9 }
+    }
+
+    // An object written in a constraint in a case is built as the point's
+    // own, never drawn, as outside a case (ADR 0135): it was never
+    // outlined, an internal error.
+    case "an object written in a constraint in a case attracts while it is shown" {
+        doenet r#"<graph><point name="P">(2.5,2.5)<conditionalContent><case condition="$b"><attractTo threshold="2"><point>(3,3)</point></attractTo></case></conditionalContent></point></graph>
+                  <booleanInput name="b"/>"#;
+        expect { "P.x" = 2.5, "P.y" = 2.5 }
+        request { "b.value" = 1 }
+        expect { "P.x" = 3, "P.y" = 3 }
+        request { "P.x" = -3, "P.y" = -3 }
+        expect { "P.x" = -3, "P.y" = -3 }
     }
 
     // A constraint's objects in a case: those of the case shown, and
@@ -393,6 +431,27 @@ spec! {
         // Dragged back near the line, attracted again.
         request { "p.x" = -1, "p.y" = 0.4 }
         expect { "p.coords" = (-1, 0) }
+    }
+
+    case "a named attraction reads back its attributes, and still attracts (CORE-REQUESTS row 198)" {
+        doenet r#"<graph>
+                    <line name="ground">y = 0</line>
+                    <point name="p">(0, 5)<attractTo name="a" threshold="2">$ground</attractTo></point>
+                    <point name="q">(1, 2)<attractTo name="r" relativeToGraphScales>$ground</attractTo></point>
+                    <point name="g"><attractToGrid name="grid" xThreshold="0.1" dy="4" yOffset="1"/></point>
+                    <polygon name="tri" vertices="(0, 0) (4, 0) (2, 3)"/>
+                    <point name="s" coords="(6, -1)">
+                      <attractToConstraint name="snap" threshold="0.4"><constrainToInterior>$tri</constrainToInterior></attractToConstraint>
+                    </point>
+                  </graph>"#;
+        expect {
+            "a.threshold" = 2, "r.threshold" = 0.02, "r.relativeToGraphScales" = 1,
+            "grid.dx" = 1, "grid.dy" = 4, "grid.xOffset" = 0, "grid.yOffset" = 1,
+            "grid.xThreshold" = 0.1, "grid.yThreshold" = 0.2, "grid.includeGridlines" = 0,
+            "snap.threshold" = 0.4, "p.coords" = (0, 5), "s.coords" = (6, -1),
+        }
+        request { "p.x" = 3, "p.y" = 1.5 }
+        expect { "p.coords" = (3, 0) }
     }
 
     case "attracted to a point: lands on it only when near it" {

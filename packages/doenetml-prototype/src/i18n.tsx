@@ -27,7 +27,7 @@ import {
     resolveDocumentLocale,
     resolveUiLocale,
 } from "@doenet/doenetml/i18n.js";
-import type { Direction, Translator } from "@doenet/i18n";
+import type { DiagnosticFormatter, Direction, Translator } from "@doenet/i18n";
 
 export type { Translator };
 
@@ -92,6 +92,17 @@ export function useChromeLangDir(): { lang?: string; dir?: Direction } {
 /** The chrome translator in effect. */
 export function useT(): Translator {
     return React.useContext(I18nContext).translate;
+}
+
+/** A diagnostic's message in the chrome's language, by its code, as the
+ * host's diagnostics are (#3997, #1568); its English for one with no code
+ * or none the catalogs answer. */
+export function useFormatDiagnostic(): DiagnosticFormatter {
+    const { translate, locale } = React.useContext(I18nContext);
+    return React.useMemo(
+        () => createDiagnosticFormatter(translate, locale),
+        [translate, locale],
+    );
 }
 
 /** The chrome's resolved locale and writing direction. */

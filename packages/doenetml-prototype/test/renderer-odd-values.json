@@ -1,0 +1,442 @@
+[
+    {
+        "name": "tabular",
+        "doenetML": "<tabular><col hAlign=\"end\"/><row><cell>A</cell></row></tabular>",
+        "mutations": [
+            "columnSpecs=-Inf",
+            "columnSpecs=NaN",
+            "columnSpecs=empty",
+            "columnSpecs=huge",
+            "numColumns=huge"
+        ]
+    },
+    {
+        "name": "and",
+        "doenetML": "<setup><number name=\"n\">2</number></setup><p name=\"p\"><sum>$nothing 3</sum></p><p name=\"q\"><sum>$n.foo 3</sum></p><p name=\"r\"><and>$nothing true</and></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "aside",
+        "doenetML": "<aside>Stuff</aside>\n<hint>More stuff</hint>",
+        "mutations": [
+            "containerTag=-Inf",
+            "containerTag=NaN",
+            "containerTag=empty",
+            "containerTag=huge"
+        ]
+    },
+    {
+        "name": "boolean",
+        "doenetML": "<boolean>1</boolean>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "callAction",
+        "doenetML": "<answer name=\"ans\">x</answer><callAction name=\"sub\" target=\"$ans\" actionName=\"submitAnswer\"/><p name=\"c\">$ans.creditAchieved</p>",
+        "mutations": ["label=-Inf", "label=NaN", "label=huge"]
+    },
+    {
+        "name": "choiceInput",
+        "doenetML": "<m>y = <choiceInput inline name=\"ci\"><choice>2</choice><choice>3</choice></choiceInput> x + 1</m>",
+        "mutations": [
+            "choiceOrder=null",
+            "choiceOrder=undefined",
+            "choicesDisabled=null",
+            "choicesDisabled=undefined",
+            "choicesHidden=null",
+            "choicesHidden=undefined",
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "props={}",
+            "selectedIndices=-Inf",
+            "selectedIndices=NaN",
+            "selectedIndices=huge",
+            "selectedIndices=null",
+            "selectedIndices=undefined"
+        ]
+    },
+    {
+        "name": "circle",
+        "doenetML": "<graph><circle name=\"c\" radius=\"-2\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "slopeField",
+        "doenetML": "<graph size=\"small\" xMin=\"-5\" xMax=\"5\" yMin=\"-5\" yMax=\"5\" identicalAxisScales>\n  <shortDescription>The slope field of y' = y - x</shortDescription>\n  <slopeField>y - x</slopeField>\n</graph>",
+        "mutations": [
+            "fDefinitions=-Inf",
+            "fDefinitions=NaN",
+            "fDefinitions=empty",
+            "fDefinitions=huge"
+        ]
+    },
+    {
+        "name": "vectorField",
+        "doenetML": "<graph size=\"small\" xMin=\"-5\" xMax=\"5\" yMin=\"-5\" yMax=\"5\" identicalAxisScales>\n  <shortDescription>A rotational vector field drawn with long arrows</shortDescription>\n  <vectorField markLength=\"40\">(y, -x)</vectorField>\n</graph>",
+        "mutations": [
+            "fDefinitions=-Inf",
+            "fDefinitions=NaN",
+            "fDefinitions=empty",
+            "fDefinitions=huge"
+        ]
+    },
+    {
+        "name": "equilibriumCurve",
+        "doenetML": "<graph xMin=\"-6\" xMax=\"6\" yMin=\"-6\" yMax=\"6\">\n  <shortDescription>A clickable equilibrium curve whose stability the learner can toggle</shortDescription>\n  <equilibriumCurve name=\"C\" switchable through=\"(-4, -3) (0, 0) (4, 3)\" />\n</graph>\n<p>Click the curve to toggle. <c>C.stable</c> = $C.stable</p>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "fractionInput",
+        "doenetML": "<fractionInput\n  name=\"frac\"\n  prefillNumerator=\"x+1\"\n  prefillDenominator=\"2\"\n>\n  <label>Edit the fraction</label>\n</fractionInput>\n\n<p>value = $frac</p>",
+        "mutations": [
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "shortDescription=-Inf",
+            "shortDescription=NaN",
+            "shortDescription=huge"
+        ]
+    },
+    {
+        "name": "hasSameFactoring",
+        "doenetML": "<setup>\n  <math name=\"expr\">(x + 1)(x + 2)</math>\n</setup>\n\n<p><mathInput name=\"mi\"><label>Factor <math extend=\"$expr\" expand/></label></mathInput></p>\n\n<p>Same factoring: \n<hasSameFactoring>$mi $expr</hasSameFactoring></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "image",
+        "doenetML": "<image name=\"i\" source=\"a.png\" description=\"A tree\"/>",
+        "mutations": [
+            "licenseNames=-Inf",
+            "licenseNames=NaN",
+            "licenseNames=empty",
+            "licenseNames=huge"
+        ]
+    },
+    {
+        "name": "isBetween",
+        "doenetML": "<p><mathInput name=\"mi\" prefill=\"0\"><label>Enter a number</label></mathInput></p>\n<p>Your number is between <m>0</m> and <m>5</m>: </p>\n<isBetween limits=\"0 5\" >$mi</isBetween>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "isBlank",
+        "doenetML": "<p><mathInput name=\"mi\"><label>Enter an expression</label></mathInput></p>\n<p>The input is blank: <isBlank>$mi</isBlank></p>\n<p hide=\"not isblank($mi)\">Enter something above to continue.</p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "isInteger",
+        "doenetML": "<mathInput name=\"mi\" prefill=\"4\"/><setup><isInteger name=\"ii\">$mi/2</isInteger></setup><p>$ii <boolean>not $ii</boolean></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "isNumber",
+        "doenetML": "<isNumber name=\"a\">x-x</isNumber><isNumber name=\"b\">2+3</isNumber><p>$a.value $b.value</p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "legend",
+        "doenetML": "<graph><line through=\"(0,0) (1,1)\"/><legend name=\"lg\"><label>a</label></legend></graph>",
+        "mutations": [
+            "layer=-Inf",
+            "layer=NaN",
+            "position=-Inf",
+            "position=NaN",
+            "position=huge"
+        ]
+    },
+    {
+        "name": "line",
+        "doenetML": "<graph><line name=\"l\" through=\"A B\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "lineSegment",
+        "doenetML": "<graph><lineSegment name=\"s\" filled/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "m",
+        "doenetML": "<m>x = <textInput/> + 3</m>",
+        "mutations": [
+            "latexTemplate=-Inf",
+            "latexTemplate=NaN",
+            "latexTemplate=huge"
+        ]
+    },
+    {
+        "name": "matchesPattern",
+        "doenetML": "<mathInput name=\"mi\"/>\n<p name=\"p\"><isNumber>$mi</isNumber>|<isInteger>$mi</isInteger>|<isBetween limits=\"0 2\">$mi</isBetween></p>\n<p name=\"q\"><matchesPattern pattern=\"()^2\">$mi</matchesPattern>|<hasSameFactoring><math>$mi (x+1)</math><math>(x+2)(x+1)</math></hasSameFactoring></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "matching",
+        "doenetML": "<matching premisesLabel=\"Functions\" responsesLabel=\"Derivatives\">\n  <label>Match each function with its derivative.</label>\n  <match><premise><m>x^3-6x^2+5</m></premise><response><m>3x^2-12x</m></response></match>\n  <match><premise><m>x^{-3}</m></premise><response><m>-3x^{-4}</m></response></match>\n  <match><premise><m>(x+1)^2</m></premise><response><m>2x+2</m></response></match>\n</matching>",
+        "mutations": [
+            "activePremiseSlots=-Inf",
+            "activePremiseSlots=NaN",
+            "activePremiseSlots=empty",
+            "activePremiseSlots=huge",
+            "activeResponseSlots=-Inf",
+            "activeResponseSlots=NaN",
+            "activeResponseSlots=empty",
+            "activeResponseSlots=huge",
+            "itemFeedback=-Inf",
+            "itemFeedback=NaN",
+            "itemFeedback=huge",
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "shortDescription=-Inf",
+            "shortDescription=huge"
+        ]
+    },
+    {
+        "name": "mathInput",
+        "doenetML": "<mathInput name=\"mi\"/>",
+        "mutations": [
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "shortDescription=-Inf",
+            "shortDescription=NaN",
+            "shortDescription=huge"
+        ]
+    },
+    {
+        "name": "matrixInput",
+        "doenetML": "<matrixInput name=\"A\" numRows=\"2\" numColumns=\"3\">\n  <label>2x3 matrix <m>A</m></label>\n</matrixInput>\n<p><m>A = $A</m></p>",
+        "mutations": [
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "shortDescription=-Inf",
+            "shortDescription=NaN",
+            "shortDescription=huge"
+        ]
+    },
+    {
+        "name": "not",
+        "doenetML": "<setup><boolean name=\"b\">true</boolean><number name=\"n\">2</number></setup>\n<p><and>$n $b</and>|<or>$n $b</or>|<not>$n</not>|<boolean>$b and $n</boolean>|<boolean>$b and $n = 2</boolean>|<boolean><text>true</text> = true</boolean></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "ol",
+        "doenetML": "<ol><li>a</li><p>stray</p></ol>",
+        "mutations": ["marker=-Inf", "marker=NaN", "marker=huge"]
+    },
+    {
+        "name": "or",
+        "doenetML": "<setup><boolean name=\"b\">true</boolean><number name=\"n\">2</number></setup>\n<p><and>$n $b</and>|<or>$n $b</or>|<not>$n</not>|<boolean>$b and $n</boolean>|<boolean>$b and $n = 2</boolean>|<boolean><text>true</text> = true</boolean></p>",
+        "mutations": ["props={}", "value=null", "value=undefined"]
+    },
+    {
+        "name": "orbitalDiagram",
+        "doenetML": "<orbitalDiagram labels=\"1s 2s 2p\">\n  (ud) (ud) (u, u, )\n</orbitalDiagram>",
+        "mutations": ["value=-Inf", "value=huge"]
+    },
+    {
+        "name": "polygon",
+        "doenetML": "<graph><polygon name=\"pg\" vertices=\"(1,2) 3 (5,6)\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "polyline",
+        "doenetML": "<graph><polyline name=\"c\" vertices=\"(1,2) (3,4) (-5,6)\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "proof",
+        "doenetML": "<proof name=\"a\"><title>T</title><p>hi</p></proof><p name=\"p\">$a.open</p>",
+        "mutations": [
+            "containerTag=-Inf",
+            "containerTag=NaN",
+            "containerTag=empty",
+            "containerTag=huge"
+        ]
+    },
+    {
+        "name": "ray",
+        "doenetML": "<graph>\n  <ray name=\"r\" fixed endpoint=\"(1,2)\" through=\"(3,5)\"/>\n  <circle name=\"c\" fixed center=\"(1,2)\" radius=\"3\"/>\n  <circle name=\"free\" center=\"(0,0)\" radius=\"1\"/>\n</graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "rectangle",
+        "doenetML": "<graph><rectangle name=\"r\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "regularPolygon",
+        "doenetML": "<graph><shortDescription>A graph of some shapes</shortDescription>\n    <circle/>\n    <regularPolygon/>\n</graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "sideBySide",
+        "doenetML": "<sideBySide name=\"s\"><p>left</p><p>right</p></sideBySide>",
+        "mutations": ["margins=-Inf", "margins=NaN", "margins=huge"]
+    },
+    {
+        "name": "slider",
+        "doenetML": "<slider />",
+        "mutations": ["label=-Inf", "label=NaN", "label=huge"]
+    },
+    {
+        "name": "textInput",
+        "doenetML": "<m>x = <textInput/> + 3</m>",
+        "mutations": [
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "shortDescription=-Inf",
+            "shortDescription=NaN",
+            "shortDescription=huge"
+        ]
+    },
+    {
+        "name": "triangle",
+        "doenetML": "<graph><triangle name=\"t\" vertices=\"\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "triggerSet",
+        "doenetML": "<number name=\"n\">3</number><triggerSet name=\"ts\"><updateValue target=\"$n\" newValue=\"$n+10\"/><updateValue target=\"$n\" newValue=\"$n+100\"/></triggerSet>",
+        "mutations": ["label=-Inf", "label=NaN", "label=huge"]
+    },
+    {
+        "name": "ul",
+        "doenetML": "<ul><li name=\"a\">x</li><li name=\"b\">y</li></ul>",
+        "mutations": ["marker=-Inf", "marker=NaN", "marker=huge"]
+    },
+    {
+        "name": "updateValue",
+        "doenetML": "<updateValue name=\"uv\" target=\"$uv.label\" newValue=\"Hello!\"/>",
+        "mutations": ["label=-Inf", "label=NaN", "label=huge"]
+    },
+    {
+        "name": "vector",
+        "doenetML": "<graph><vector name=\"v\"/></graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "subsetOfRealsInput",
+        "doenetML": "<p>Edit the prefilled subset:</p>\n\n<subsetOfRealsInput name=\"S\" prefill=\"(-1, 3]\" />\n\n<p><m>S = $S</m></p>",
+        "mutations": [
+            "intervalsDisplayed=-Inf",
+            "intervalsDisplayed=NaN",
+            "intervalsDisplayed=huge",
+            "intervalsDisplayed=null",
+            "label=-Inf",
+            "label=NaN",
+            "label=huge",
+            "pointsDisplayed=-Inf",
+            "pointsDisplayed=NaN",
+            "pointsDisplayed=empty",
+            "pointsDisplayed=huge",
+            "pointsDisplayed=null"
+        ]
+    },
+    {
+        "name": "pretzel",
+        "doenetML": "<pretzel>\n  <problem>\n    <statement>What is <m>1+1</m>?</statement>\n    <answer><m>2</m></answer>\n  </problem>\n  <problem>\n    <statement>What is <m>1+2</m>?</statement>\n    <answer><m>3</m></answer>\n  </problem>\n  <problem>\n    <statement>What is <m>1+3</m>?</statement>\n    <answer><m>4</m></answer>\n  </problem>\n  <problem>\n    <statement>What is <m>1+4</m>?</statement>\n    <answer><m>5</m></answer>\n  </problem>\n</pretzel>",
+        "mutations": ["places=null", "places=undefined", "props={}"]
+    },
+    {
+        "name": "parsons",
+        "doenetML": "<parsons name=\"days\" shuffle=\"false\">\n  <shortDescription>Days of the week</shortDescription>\n  <block>Monday</block>\n  <block>Tuesday</block>\n  <block>Wednesday</block>\n</parsons>",
+        "mutations": [
+            "blocks=null",
+            "blocks=undefined",
+            "initialOrder=-Inf",
+            "initialOrder=NaN",
+            "initialOrder=empty",
+            "initialOrder=huge",
+            "initialOrder=null",
+            "initialOrder=undefined",
+            "props={}"
+        ]
+    },
+    {
+        "name": "cobwebPolyline",
+        "doenetML": "<setup>\n  <function name=\"f\" variables=\"z\">z^2 - 1</function>\n  <point name=\"P0\" x=\"0.8\" y=\"0\" />\n</setup>\n<graph xMin=\"-1.5\" xMax=\"1.5\" yMin=\"-1.5\" yMax=\"1.5\">\n  <shortDescription>A cobweb plot using the variable z</shortDescription>\n  $f\n  <cobwebPolyline name=\"cw\" function=\"$f\" initialPoint=\"$P0\" numPoints=\"6\" variable=\"z\" lockToSolution />\n</graph>\n<p>Iterate values: $cw.iterateValues</p>",
+        "mutations": [
+            "draggable=null",
+            "vertexLabels=null",
+            "vertexLabels=undefined"
+        ]
+    },
+    {
+        "name": "regionBetweenCurves",
+        "doenetML": "<graph size=\"small\">\n  <shortDescription>A graph of the region between two functions</shortDescription>\n  <function name=\"f\">x</function>\n  <function name=\"g\">\n    1/4(x - 4)^2 - 4\n  </function>\n  <regionBetweenCurves \n    boundaryValues=\"0 8\">\n    $f $g\n  </regionBetweenCurves>\n</graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "regionBetweenCurveXAxis",
+        "doenetML": "<graph size=\"small\">\n  <shortDescription>A graph of the region between a function and the x-axis</shortDescription>\n  <function name=\"f\">x</function>\n  <regionBetweenCurveXAxis \n    function=\"$f\" \n    boundaryValues=\"-3 8\"\n  />\n</graph>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    },
+    {
+        "name": "chart",
+        "doenetML": "<graph decorative/>\n<chart type=\"bar\" decorative><number>1</number></chart>",
+        "mutations": ["categories=null", "chartType=-Inf", "chartType=huge"]
+    },
+    {
+        "name": "equilibriumLine",
+        "doenetML": "<graph xMin=\"-6\" xMax=\"6\" yMin=\"-6\" yMax=\"6\">\n  <shortDescription>A clickable equilibrium line whose stability the learner can toggle</shortDescription>\n  <equilibriumLine name=\"L\" switchable through=\"(-5, 1) (5, 1)\" />\n</graph>\n<p>Click the line to toggle. <c>L.stable</c> = $L.stable</p>",
+        "mutations": [
+            "labelForGraph=-Inf",
+            "labelForGraph=NaN",
+            "labelForGraph=huge"
+        ]
+    }
+]

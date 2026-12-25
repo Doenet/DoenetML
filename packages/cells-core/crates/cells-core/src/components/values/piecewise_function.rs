@@ -69,6 +69,9 @@ component! {
         numOutputs: by_planner,
         // Its variable as one math cell, which `variables` lists.
         variablesExpr: by_planner,
+        // What a numeric evaluation reads as its one piece: its pieces
+        // (`SymKind::PiecewisePieces`), an interpolated one's too.
+        evalExpr: by_planner,
         // Its label as text (INHERITANCE-1.9), as a `<function>`'s.
         label: display { text },
         // Attributes read back as the current core shows them (ADR 0124).
@@ -122,9 +125,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         (None, Some(first)) => Wire::from(first.port(fp.variable)),
         (None, None) => Wire::from(ctx.symbol("x")),
     };
+    // Each piece as a numeric evaluation reads it: its formula, or an
+    // interpolated function's pieces (`evalExpr`), which an evaluation
+    // and the curve take on the piece's domain and the formula can't
+    // write (`sym::piecewise::cases`).
     for piece in children {
         for port in [
-            fp.expr,
+            fp.evalExpr,
             fp.variable,
             fp.domainMin,
             fp.domainMax,
@@ -137,6 +144,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let n = pieces.len() / crate::program::PIECE_CELLS;
     let mut cases = vec![at.variable];
     cases.extend(pieces.iter().copied());
+    let eval_expr = Wire::computed(OpSpec::Sym(SymKind::PiecewisePieces), cases.clone());
     let expr = Wire::computed(OpSpec::Sym(SymKind::PiecewiseCases), cases);
     let xscale = Wire::attr(attr::xscale, attrs.xscale).unwrap_or_else(|| Wire::constant(1.0));
     let mut f = vec![
@@ -214,6 +222,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numInputs: Wire::constant(1.0),
         numOutputs: num_outputs,
         variablesExpr: Wire::own(at.variable),
+        evalExpr: eval_expr,
     });
     Ok(wiring)
 }

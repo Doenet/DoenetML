@@ -77,6 +77,7 @@ component! {
         rendered: true,
         live: numComponents,
         sequences: [componentOrder],
+        own_hides: true,
     }
     // Whether a renderer shows the entries separated by commas, and
     // whether it hides them.
@@ -434,8 +435,21 @@ pub(crate) fn wire_order(
             }
         )));
     }
+    // Points of other than two coordinates among them (`(3,4,5)`, #2989,
+    // ADR 0137 amended): each entry is its point's value, a math, so it
+    // keeps its own dimension, ordered as points are.
+    let spatial = mode == Mode::Point
+        && ops.iter().any(|o| match o.entry {
+            ListEntry::Ref(p) => ctx
+                .reference_type(p)
+                .ok()
+                .flatten()
+                .is_some_and(|t| ctx.referent_dims(p, t).is_some_and(|d| d != 2)),
+            _ => false,
+        });
     let mut wiring = match (out, mode) {
         (Out::Indices, _) => ElemWiring::with_list(ty, n),
+        (_, Mode::Point) if spatial => ElemWiring::with_entries(ty, n, EntryKind::Math),
         (_, Mode::Point) => ElemWiring::with_entries(ty, n, EntryKind::Point),
         (_, Mode::Boolean) => ElemWiring::with_entries(ty, n, EntryKind::Boolean),
         // Texts and numbers are rows of their kind, as the current core
@@ -469,7 +483,16 @@ pub(crate) fn wire_order(
                         None => point_key(ctx, &mut wiring, p, &xy, &by_component, by_tail),
                     };
                     keys.push(key);
-                    cells.push(xy.to_vec());
+                    if spatial {
+                        let id = ctx
+                            .entry_math(&ListEntry::Ref(p))
+                            .expect("a reference is math");
+                        cells.push(vec![
+                            wiring.hidden(Source::sym_expr(id, crate::program::Post::None)),
+                        ]);
+                    } else {
+                        cells.push(xy.to_vec());
+                    }
                 }
                 (cells, keys)
             }
@@ -551,7 +574,7 @@ pub(crate) fn wire_order(
             }
         }
         match mode {
-            Mode::Point => wiring.set_entry_cells(chosen),
+            Mode::Point if !spatial => wiring.set_entry_cells(chosen),
             _ => wiring.set_entries(chosen),
         }
         // Each entry hidden while the operand it shows is, by the `hide`
@@ -559,13 +582,13 @@ pub(crate) fn wire_order(
         // itself; LISTS-2.4, #2982), and with the list: planned only where
         // an operand can hide (ADR 0127), else every row hides with the
         // list (`ElemWiring::finish`).
-        let paths: Vec<Vec<RefId>> = ops
+        let (paths, owns): (Vec<Vec<RefId>>, Vec<Option<RefId>>) = ops
             .iter()
             .map(|o| match &o.entry {
                 ListEntry::Ref(p) => ctx.path_hides(*p).unwrap_or_default(),
-                _ => Vec::new(),
+                _ => Default::default(),
             })
-            .collect();
+            .unzip();
         if counts.is_empty() && paths.iter().any(|p| !p.is_empty()) {
             let own = wiring
                 .own_hide()
@@ -598,6 +621,27 @@ pub(crate) fn wire_order(
                 })
                 .collect();
             wiring.set_hides(hides);
+            // Each entry's component's own `hide` (`$s[k].hide`, #2982):
+            // false where it writes none.
+            let owns: Vec<Port> = owns
+                .into_iter()
+                .map(|own| match own {
+                    Some(h) => {
+                        let raw = wiring.hidden(Source::reference(h));
+                        wiring.hidden(Source::computed(OpSpec::Truthy, vec![raw]))
+                    }
+                    None => wiring.hidden(Source::constant(0.0)),
+                })
+                .collect();
+            let own_hides = order
+                .iter()
+                .map(|&o| {
+                    let mut args = vec![o];
+                    args.extend(&owns);
+                    Source::computed(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_own_hides(own_hides);
         }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.

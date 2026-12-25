@@ -3,6 +3,6 @@ in a graph, its anchor is given or the origin, and a drag moves it: cells 24 · 
 an anchor given by a point follows it: cells 25 · essential 6 · constant 19 · instrs 0 · components 4
 outside a graph it has no anchor: cells 9 · essential 0 · constant 9 · instrs 0 · components 3
 an attribute nothing reads is an error, and the tag is made without it: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
-its latex is the LaTeX it draws, and its text that LaTeX's text (#4266): cells 23 · essential 0 · constant 23 · instrs 0 · components 13
+its latex is the LaTeX it draws, and its text that LaTeX's text (#4266): cells 21 · essential 0 · constant 21 · instrs 0 · components 13
 an input written in it is a blank until filled, then its value (#4266): cells 46 · essential 13 · constant 20 · instrs 13 · components 9
 with a block in it, its LaTeX is not made, with a warning: cells 14 · essential 0 · constant 14 · instrs 0 · components 5

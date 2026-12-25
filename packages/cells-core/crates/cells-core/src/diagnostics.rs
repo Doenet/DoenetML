@@ -335,6 +335,15 @@ impl Error {
                 ("componentType", tag.clone()),
                 ("part", part.clone()),
             ]),
+            Error::ExtendAttributeChangesContent {
+                attribute,
+                referent,
+                tag,
+            } => BTreeMap::from([
+                ("attribute", attribute.clone()),
+                ("componentType", tag.clone()),
+                ("source", referent.clone()),
+            ]),
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -438,7 +447,7 @@ impl Error {
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
             BadIndex(_) => "cells-bad-index",
-            NotIndexable(_) => "cells-not-indexable",
+            NotIndexable(_) | PastIteration(..) | IndexIntoGroup(..) => "cells-not-indexable",
             // reference-index-use-property
             IndexThroughProp(..) => "doenet-w0182",
             NoEntry { .. } => "cells-no-entry",
@@ -483,6 +492,10 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
+            IndexIntoBranches { .. } => "doenet-e0095",
+            // property-type-undecided
+            ResponseTypesUndecided { .. } => "doenet-e0091",
+            OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
             ChoiceDomain { .. } => "cells-choice-domain",

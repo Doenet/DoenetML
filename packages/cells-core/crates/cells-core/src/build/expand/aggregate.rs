@@ -551,6 +551,10 @@ impl AggregateTree for Builder<'_> {
         CompIdx::below(self.components.len()).collect()
     }
 
+    fn any_component(&self, pred: &dyn Fn(ComponentType) -> bool) -> bool {
+        self.components.component_type.iter().any(|&ty| pred(ty))
+    }
+
     fn plan_props(&self, c: CompIdx) -> Option<&[Source]> {
         let i = self.comp_instance[c.index()];
         if i.is_none() {
@@ -597,6 +601,17 @@ impl AggregateTree for Builder<'_> {
 
     fn follows_counts_of(&self, c: CompIdx) -> bool {
         self.follows_counts.contains(&c)
+    }
+
+    fn is_iteration_item(&self, c: CompIdx) -> bool {
+        let i = self.comp_instance[c.index()];
+        if i.is_none() {
+            return false;
+        }
+        let inst = self.instances[i.index()];
+        self.compiled
+            .plans
+            .is_iteration_item(inst.template, inst.elem)
     }
 
     /// A build sees each pick it made.

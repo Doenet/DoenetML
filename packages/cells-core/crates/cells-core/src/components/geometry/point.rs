@@ -14,7 +14,7 @@ use crate::tick::snap::Shape;
 component! {
     /// `<point>`. `coords` combines `x` and `y`.
     tags: ["point"],
-    flags: [copyable, located],
+    flags: [copyable, located, hide_condition],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
     text: Coords(numDimensions, x, y, z),
@@ -54,9 +54,11 @@ component! {
         x3: z,
         // Its value is its coordinates (#4544).
         value: coords,
+        // The current core's alias.
+        numDimensionsForConstraints: numDimensions,
     }
     // How the renderer draws it.
-    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator }
+    presentation { markerStyle, markerSize, markerFilled, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     // What gives its value besides its `(a, b)` content.
     value_attributes { coords, xs, x, y, z }
     sticky: Shape::Point,
@@ -138,6 +140,39 @@ fn wiring_of(x: Source, y: Source) -> ElemWiring {
 /// Plans a point: coordinates from `coords`, from `xs`, or from `(a, b)`
 /// children, each overridden by `x` or `y`; its constraints, applied in
 /// order, make what it shows of them (ADR 0080).
+/// Whether content `nodes` of a `component_type` (a point, a vector) is
+/// one reference to a component with no value it reads (a `<line>`, an
+/// `<atom>`): a type mix, warned at the reference, which the caller makes
+/// the blank (#3263).
+pub(super) fn warn_valueless_content(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    nodes: &[crate::dast::NodeId],
+) -> Result<bool> {
+    let Some((toks, _)) = ctx.math_tokens(nodes).ok() else {
+        return Ok(false);
+    };
+    let [Token::Cell(p)] = toks[..] else {
+        return Ok(false);
+    };
+    let Some(ty) = ctx
+        .reference_type(p)?
+        .filter(|&ty| crate::components::values::boolean::valueless_but_in_math(ty))
+    else {
+        return Ok(false);
+    };
+    let shown = ctx.ref_shown(p);
+    ctx.type_mix(
+        Some(p),
+        &format!(
+            "{shown} is a <{}>, which has no value a <{}> can read. To read one of its properties, name it, as {shown}.prop",
+            ty.tag(),
+            component_type.tag()
+        ),
+    );
+    Ok(true)
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     plan_as(ctx, ComponentType::Point, Vec::new())
 }
@@ -154,9 +189,10 @@ pub(super) fn plan_as(
 ) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(component_type);
     let attrs = Attrs::of(ctx.record());
-    // A type planned as this one without a third coordinate of its own (an
-    // endpoint, an equilibrium point) has two (#2989).
-    let any_dims = component_type.prop_index("z").is_some();
+    // A type planned as this one but a point (an endpoint, an equilibrium
+    // point) has two coordinates (#2989), its `z` the blank its planner
+    // gives it.
+    let any_dims = component_type == ComponentType::Point;
     // What gives every coordinate, as the current core reads them:
     // `coords`, else `xs`, else the content, which a copy then shares;
     // `x`, `y` and `z` override each. A point has as many coordinates as
@@ -210,6 +246,10 @@ pub(super) fn plan_as(
         Some(given_coords(attrs.xs, |j| {
             GivenId::Attr(attr::xs, j as u32)
         }))
+    } else if let Some(nodes) = &attrs.children
+        && warn_valueless_content(ctx, component_type, nodes)?
+    {
+        Some(vec![Wire::missing()])
     } else if let Some((kind, suggestion, text)) = attrs
         .children
         .as_ref()
@@ -369,7 +409,12 @@ pub(super) fn plan_as(
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
-    let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
+    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3), which the record
+    // passes on (`hide_condition`).
+    let hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => Wire::own(ctx.condition(&nodes, &mut wiring)?),
+        None => Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
+    };
     let draggable = Wire::scalar(
         ctx.draggable(attrs.draggable)?,
         GivenId::Attr(attr::draggable, 0),
@@ -577,7 +622,29 @@ pub(crate) fn constrain(
             crate::limits::MAX_WIDE_VEC_IN
         )));
     }
-    let op = VecOp::Constrain { n_in: n_in as u8 };
+    let n_in = n_in as u8;
+    // Constraints that each hold a coordinate apart (a grid, a graph's
+    // bounds): each coordinate constrained alone, the other missing, which
+    // they leave alone, so neither reads the other, as in the current
+    // core: `(1, $Q.x)` with `<constrainToGraph/>` (CORE-REQUESTS row 175).
+    let apart = constraints.iter().all(|c| {
+        c.cases.is_empty()
+            && matches!(
+                c.component_type,
+                ComponentType::ConstrainToGrid | ComponentType::ConstrainToGraph
+            )
+    });
+    if apart {
+        let mut xs = program.args.clone();
+        xs[1] = Arg::Const(NO_VALUE);
+        let mut ys = program.args;
+        ys[0] = Arg::Const(NO_VALUE);
+        let ox = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 1 }, xs);
+        let oy = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 2 }, ys);
+        let used = Wire::computed(OpSpec::Max, vec![ox[2], oy[2]]);
+        return Ok([Wire::own(ox[0]), Wire::own(oy[1]), used]);
+    }
+    let op = VecOp::Constrain { n_in, axis: 0 };
     let out = wiring.hidden_vector_args(op, program.args);
     Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
 }

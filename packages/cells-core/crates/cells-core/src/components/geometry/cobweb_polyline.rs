@@ -58,6 +58,17 @@ component! {
         xmin: by_planner { rendered },
         xmax: by_planner { rendered },
         samples: by_planner { rendered, sampled: curve },
+        // A polyline's, as the current core's (`CobwebPolyline` extends
+        // `Polyline`): a drag moves no vertex but the one dragged, so
+        // these are its defaults, its vertices as draggable as it is.
+        preserveSimilarity: by_planner { boolean },
+        allowDilation: by_planner { boolean },
+        verticesDraggable: by_planner { boolean },
+        // Its length, the sum over its edges, and its center, the mean of
+        // its vertices, each made only where read (ADR 0127).
+        length: by_planner { derived },
+        cx: by_planner { derived },
+        cy: by_planner { derived },
         // Its label as text (INHERITANCE-1.9): planned after its planner
         // (`plan_label`), a reference reading a `<label>` child first.
         label: display { text },
@@ -74,6 +85,7 @@ component! {
     }
     combined_props {
         initialPoint: [initialPointX1, initialPointX2],
+        center: [cx, cy],
     }
     list {
         names: [vertices],
@@ -91,6 +103,8 @@ component! {
     }
     alternate_names {
         numVertices: numPoints,
+        centerX1: cx,
+        centerX2: cy,
     }
     // Its style overrides (ADR 0084), over its style's.
     presentation { lineStyle, lineWidth, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
@@ -150,6 +164,75 @@ fn point_attr(ctx: &mut PlanCtx<'_, '_>, p: Option<PointAttr>) -> Result<Option<
         None => None,
     })
 }
+
+/// Its length, the sum over its edges of their lengths (its closed
+/// perimeter less the closing edge), and its center, the mean of its
+/// vertices, each only where read (ADR 0127). Over every vertex it holds,
+/// so for a literal `numPoints`, whose live length is its cap; for
+/// another, whose live length only a build knows, they are refused with a
+/// warning, as they would count the hidden ones.
+fn measures(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    attrs: &Attrs,
+    items: &[[Port; 2]],
+) -> [Wire; 3] {
+    let wanted = ["length", "cx", "cy"].map(|name| ctx.reads_prop(name));
+    if !wanted.contains(&true) {
+        return [(); 3].map(|_| Wire::absent());
+    }
+    match &attrs.numPoints {
+        // No vertex: a length of 0, and no center.
+        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if *v <= 0.0 => {
+            return [Wire::constant(0.0), Wire::absent(), Wire::absent()];
+        }
+        Some(Source::Leaf(Leaf::Given(v) | Leaf::Const(v))) if v.is_finite() => {}
+        None => {}
+        Some(_) => {
+            let w = ctx.warn(
+                MEASURES_UNSUPPORTED,
+                "the length and center of a cobweb whose numPoints is not a number written in it are not supported",
+            );
+            return [(); 3].map(|_| Wire::undefined(w));
+        }
+    }
+    let n = items.len();
+    let vertices: Vec<Port> = items.iter().flatten().copied().collect();
+    // Each coordinate's mean, which a request does not reach (a center
+    // that moves it would move vertices computed from the function).
+    let [cx, cy] = [0, 1].map(|j| {
+        if wanted[1 + j] {
+            Wire::from(Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::Mean,
+                    n: n as u8,
+                },
+                items.iter().map(|v| v[j]).collect(),
+            ))
+        } else {
+            Wire::absent()
+        }
+    });
+    let length = if !wanted[0] {
+        Wire::absent()
+    } else if n < 2 {
+        Wire::constant(0.0)
+    } else {
+        let perimeter = wiring.hidden_vector(VecOp::PolygonMeasures { n: n as u8 }, vertices)[0];
+        let ([x1, y1], [x2, y2]) = (items[0], items[n - 1]);
+        let dx = wiring.hidden(Source::computed(OpSpec::Sub, vec![x2, x1]));
+        let dy = wiring.hidden(Source::computed(OpSpec::Sub, vec![y2, y1]));
+        let dx2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![dx, dx]));
+        let dy2 = wiring.hidden(Source::computed(OpSpec::Mul, vec![dy, dy]));
+        let sq = wiring.hidden(Source::computed(OpSpec::Add, vec![dx2, dy2]));
+        let closing = wiring.hidden(Source::computed(OpSpec::Sqrt, vec![sq]));
+        Wire::computed(OpSpec::Sub, vec![perimeter, closing])
+    };
+    [length, cx, cy]
+}
+
+/// The warning for a length or center a build alone could give.
+const MEASURES_UNSUPPORTED: &str = "cells-cobweb-measures";
 
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
@@ -442,6 +525,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     let [variable, curve, xmin, xmax, samples] = function_curve;
+    let [length, cx, cy] = measures(ctx, &mut wiring, &attrs, &items);
+    let draggable = wiring.hidden_wire(Wire::scalar(
+        ctx.draggable(attrs.draggable)?,
+        GivenId::Attr(attr::draggable, 0),
+    ));
     wiring.set_planned(Planned {
         numPoints: Wire::own(live),
         attractThreshold: Wire::own(threshold),
@@ -455,10 +543,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numGradedVerticesAdjusted: Wire::own(adjusted),
         fractionCorrectVerticesAdjusted: fraction_adjusted,
         numIterateValues: n_iterates,
-        draggable: Wire::scalar(
-            ctx.draggable(attrs.draggable)?,
-            GivenId::Attr(attr::draggable, 0),
-        ),
+        draggable: Wire::own(draggable),
+        preserveSimilarity: Wire::constant(0.0),
+        allowDilation: Wire::constant(1.0),
+        verticesDraggable: Wire::own(draggable),
+        length,
+        cx,
+        cy,
         hide: Wire::own(author_hide),
         variable,
         curve,

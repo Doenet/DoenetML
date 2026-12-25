@@ -47,7 +47,7 @@ component! {
         rigid: echo("false"),
         allowRotation: echo("true"),
         allowTranslation: echo("true"),
-        addControls: echo_choice(&["center", "none", "true", "false"]),
+        addControls: echo_choice(&["center", "none", "true=center", "false=none"]),
         filled: echo("false"),
         controlOrder: echo("0"),
         // Its points' coordinates: two, or three where a vertex is written
@@ -82,7 +82,7 @@ component! {
         numSides: numVertices,
     }
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
     sticky: Shape::Closed,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true }

@@ -23,6 +23,7 @@
         "dev": "wireit",
         "build": "wireit",
         "build:standalone": "wireit",
+        "check:size": "node scripts/check-standalone-size.mjs",
         "preview": "vite preview",
         "test:before": "npm run build:test2",
         "build:test1": "wireit",

@@ -405,26 +405,58 @@ pub(crate) fn refuse_warnings(
                 }
             }
         }
+        // A value the DoenetML shows at load can never take a change, which
+        // an input bound to it is warned of (INTERACTION-1.1, #3178): a value
+        // drawn at load (a `<selectFromSequence>`'s pick, its index drawn as
+        // the document loads, of a sequence of constants), through scalar
+        // arithmetic. (A `<sequence>`'s entry is not yet: a copy of one, or a
+        // reference past a repeat over one, reads the same op.)
+        fn fixed_at_load(cells: &Cells<'_>, cell: GraphNode, depth: u32) -> bool {
+            let Some(p) = cells.producer(cell) else {
+                return false;
+            };
+            match *cells.def(cell) {
+                Def::Op(ref op)
+                    if matches!(**op, GraphOp::Spec(OpSpec::Vec(VecOp::SequencePick { .. }))) =>
+                {
+                    cells.inputs(p).skip(1).all(|c| from_constants(cells, c, 8))
+                }
+                // Scalar arithmetic over such a value and constants: one input
+                // at least fixed at load, not constants alone (a property a
+                // constant decides, `$r.fixed`, takes its own path).
+                _ => {
+                    depth > 0
+                        && matches!(cells.kind(p), RefuseKind::Scalar)
+                        && cells.inputs(p).any(|c| fixed_at_load(cells, c, depth - 1))
+                        && cells.inputs(p).all(|c| {
+                            from_constants(cells, c, 8) || fixed_at_load(cells, c, depth - 1)
+                        })
+                }
+            }
+        }
         // A reader bound to one (an input bound to a repeatForSequence's
         // value) is warned the same (INHERITANCE-2.3, #3178).
         for (cell, finding) in &mut findings {
             if matches!(finding, Finding::Unwritable { drops: false })
                 && let Some(at) = asked.iter().position(|c| c == cell)
-                && from_constants(&cells, *cell, 8)
-                && in_iteration(
-                    *cell,
-                    if at < n_reader_asked {
-                        usize::MAX
-                    } else {
-                        owner[at].0
-                    },
-                )
-                // A reader in an iteration. One outside, bound through an
-                // entry, may name past the repeat's end (`$r[3].x` of a
-                // repeat of two, values.md), which the analysis can't tell
-                // from an iteration there (`$r[2]`).
-                && (at >= n_reader_asked
-                    || g.comps[owner[at].0].elem.is_some_and(|(t, _)| t.index() != 0))
+                && if at < n_reader_asked {
+                    // A reader: bound to a value fixed at load, or, in an
+                    // iteration, to one a repeat generates from constants.
+                    // One outside, bound through an entry, may name past the
+                    // repeat's end (`$a[2]` of a repeat of one, values.md),
+                    // which the analysis can't tell from an iteration there
+                    // (`$r[2]`).
+                    // Bound through an index (`$s1[1]` of a value drawn):
+                    // what the index names is the reference's to say.
+                    (fixed_at_load(&cells, *cell, 8) && !bound_through_index(c, g, owner[at].0))
+                        || (from_constants(&cells, *cell, 8)
+                            && in_iteration(*cell, usize::MAX)
+                            && g.comps[owner[at].0]
+                                .elem
+                                .is_some_and(|(t, _)| t.index() != 0))
+                } else {
+                    from_constants(&cells, *cell, 8) && in_iteration(*cell, owner[at].0)
+                }
             {
                 *finding = Finding::Nowhere;
             }
@@ -695,6 +727,27 @@ pub(crate) fn refuse_warnings(
         });
     }
     Ok(warnings)
+}
+
+/// Whether component `ci` of `g` is bound, by its `bindValueTo` or the one
+/// reference that is its content, through a reference written with an index
+/// (`$s[1]`).
+fn bound_through_index(c: CompiledRef<'_>, g: &TemplateGraph, ci: usize) -> bool {
+    let Some((t, e)) = g.comps[ci].elem else {
+        return false;
+    };
+    let n = c.plans.templates[t.index()].row(e).node;
+    if n.is_none() {
+        return false;
+    }
+    let d = c.dast;
+    let nodes = match d.attr_peek(n, "bindValueTo") {
+        Some(a) => d.attr_children(a).to_vec(),
+        None => d.children(n).to_vec(),
+    };
+    nodes
+        .iter()
+        .any(|&k| d.kind(k) == crate::dast::NodeKind::Macro && d.macro_has_index(k))
 }
 
 /// Whether prop `pi` of `comp` is what an input binds: an input's value

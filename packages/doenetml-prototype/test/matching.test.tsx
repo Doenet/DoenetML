@@ -9,11 +9,19 @@ import "../src/index";
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Provider } from "react-redux";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from "vitest";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
 import { coreActions } from "../src/state/redux-slices/core";
-import { Element } from "../src/renderers";
+import { Element, loadAllLazyRenderers } from "../src/renderers";
 import { MATCHING_ID, matchingDocument } from "./matching-fixtures";
 import { I18nProvider } from "../src/i18n";
 
@@ -94,6 +102,10 @@ async function click(element: HTMLElement) {
     // The core's answer arrives after the click's dispatch.
     await act(async () => {});
 }
+
+// The matching renderer loads when first drawn (`lazy-renderers.ts`);
+// these tests draw at once, so they load it first.
+beforeAll(() => loadAllLazyRenderers());
 
 describe("matching and cardSort on hand-written flat DAST", () => {
     it("a matching's own words are in the reader's language", async () => {

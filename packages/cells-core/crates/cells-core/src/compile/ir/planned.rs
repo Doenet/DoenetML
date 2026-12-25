@@ -26,6 +26,11 @@ pub(in crate::compile) struct Planned {
     /// Each echo row's default, as a value (a text's string id), for the
     /// rows the document reads.
     pub(in crate::compile) echo_defaults: HashMap<u8, f64>,
+    /// The style overrides an element writes as a reference (ATTRIBUTES-1.3,
+    /// #3010), by its DAST node and the key's position in
+    /// `style::OVERRIDES`: the hidden port holding the value. One written
+    /// as literal text is read from the text by the document.
+    pub(in crate::compile) style_overrides: HashMap<(crate::dast::NodeId, u8), Port>,
 }
 
 /// A given leaf copy `e` shares with its referent: port `port` of the copy

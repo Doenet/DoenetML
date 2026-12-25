@@ -275,10 +275,18 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "m",
             Contract {
                 props: Some(|r, c| {
-                    let mut out = props([
-                        ("latex", r.children_latex(c, " ").into()),
-                        ("renderMode", "inline".into()),
-                    ]);
+                    // One of a literal LaTeX a change can set (#4375): its
+                    // `latex`, where planned.
+                    let given = r.prop_cell(c, "latex").is_some()
+                        && !r.missing(c, "latex")
+                        && !r.num(c, "latex").is_nan()
+                        && r.doc.children(c).all(|ch| matches!(ch, Child::Text(_)));
+                    let latex = if given {
+                        r.text(c, "latex")
+                    } else {
+                        r.children_latex(c, " ")
+                    };
+                    let mut out = props([("latex", latex.into()), ("renderMode", "inline".into())]);
                     insert_template(r.children_template(c), &mut out);
                     insert_text_style(r, c, &mut out);
                     out

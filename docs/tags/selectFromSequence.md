@@ -719,15 +719,6 @@ expectedFailures:
             - 'after step 2 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
             - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-    cells:
-        ref: "#3178"
-        reason: "no warning at a binding that can never write: the refuse analysis's graph lowers the input's math of one number leaf (`$a`) to the input's own given math, so it never sees the binding to the select's held value (the typed value does snap back)"
-        fails:
-            - 'after the load: no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - 'after step 1 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - 'after step 2 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - 'after step 3 (typeMath): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
-            - 'after step 4 (reload): no warning at "<mathInput name=\"ma\">$a</mathInput>"'
 ```
 
 ```yaml case

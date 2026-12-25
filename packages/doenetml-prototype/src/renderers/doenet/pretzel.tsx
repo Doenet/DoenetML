@@ -14,6 +14,7 @@ import "./pretzel.css";
 import { useChromeLangDir, useContentT, useT } from "../../i18n";
 import { AnswerResponseButton } from "./_answer-responses";
 import { useCoreAction } from "./_core-action";
+import { asArray } from "./_view-values";
 
 /** How many problems a grid holds, as the current viewer's. */
 const PROBLEMS_PER_GRID = 12;
@@ -72,7 +73,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
     const id = node.data.id;
     const send = useCoreAction("pretzel", id);
     const {
-        places,
+        places: placesSent,
         maxNumColumns,
         creditAchieved,
         numSubmissions,
@@ -82,6 +83,7 @@ export const Pretzel: BasicComponent<PretzelData> = ({
         delegateCheckWork,
         showCorrectness = true,
     } = node.data.props;
+    const places = asArray<PretzelPlace>(placesSent);
     const inner = extendAncestorChain(ancestors, id, annotation);
     const element = (elementId: number | null) =>
         elementId === null ? null : (

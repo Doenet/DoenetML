@@ -124,3 +124,24 @@ fn a_request_on_no_cell_is_dropped() {
     );
     assert!(realized[0].is_nan());
 }
+
+/// A dragged point whose y reads its own x under a constraint that holds
+/// each coordinate apart (`(1, $P.x)` with `<constrainToGraph/>`): the x
+/// asked wins over the x the y's inverse derives, so it lands at (3, 3),
+/// as the current core does, not (5, 5) (#3444).
+#[test]
+fn a_dragged_coordinate_keeps_its_value_against_one_derived_from_the_other() {
+    let mut doc = cells_core::testing::test_utils::load(
+        r#"<graph><point name="P">(1, $P.x)<constrainToGraph/></point></graph>"#,
+    )
+    .unwrap();
+    let cells = [doc.cell("P", "x").unwrap(), doc.cell("P", "y").unwrap()];
+    doc.request_points(&[cells_core::PointRequest {
+        cells,
+        values: [3.0, 5.0],
+    }]);
+    assert_eq!(
+        (doc.value("P", "x"), doc.value("P", "y")),
+        (Some(3.0), Some(3.0))
+    );
+}

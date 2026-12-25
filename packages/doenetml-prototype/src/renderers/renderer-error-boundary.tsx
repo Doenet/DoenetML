@@ -14,9 +14,7 @@ export class RendererErrorBoundary extends React.Component<
     state = { error: null as Error | null };
 
     static getDerivedStateFromError(error: unknown) {
-        return {
-            error: error instanceof Error ? error : new Error(String(error)),
-        };
+        return { error: new Error(messageOf(error)) };
     }
 
     componentDidCatch(error: unknown) {
@@ -34,10 +32,54 @@ export class RendererErrorBoundary extends React.Component<
         if (!error) {
             return this.props.children;
         }
-        const errorNode = {
-            type: "error",
-            message: `<${this.props.node.name}> could not be shown: ${error.message}`,
-        } as DastError;
-        return <DastErrorComponent errorNode={errorNode} />;
+        const message = `<${String(this.props.node.name)}> could not be shown: ${error.message}`;
+        const errorNode = { type: "error", message } as DastError;
+        return (
+            <ErrorBoxBoundary message={message}>
+                <DastErrorComponent errorNode={errorNode} />
+            </ErrorBoxBoundary>
+        );
+    }
+}
+
+/**
+ * What was thrown, as text. Whatever it is: a thrown value whose
+ * `toString` throws, or an error whose `message` does, must not make the
+ * boundary throw in turn, which would pass the error up to the element
+ * around this one and blank its siblings.
+ */
+function messageOf(thrown: unknown): string {
+    try {
+        if (thrown instanceof Error) {
+            return typeof thrown.message === "string"
+                ? thrown.message
+                : String(thrown.message);
+        }
+        return String(thrown);
+    } catch {
+        return "an error that cannot be shown";
+    }
+}
+
+/**
+ * The error box's own boundary: should drawing the box throw, its message
+ * is drawn as plain text in its place, so the error still stops here.
+ */
+class ErrorBoxBoundary extends React.Component<
+    React.PropsWithChildren<{ message: string }>,
+    { failed: boolean }
+> {
+    state = { failed: false };
+
+    static getDerivedStateFromError() {
+        return { failed: true };
+    }
+
+    render() {
+        return this.state.failed ? (
+            <span data-doenet-error="">Error: {this.props.message}</span>
+        ) : (
+            this.props.children
+        );
     }
 }

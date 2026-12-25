@@ -66,10 +66,7 @@ let handshakesInFlight = 0;
 export function handshakeBudgetMs(): number {
     const explicit = positive(config().coreHandshakeWatchdogMs);
     if (explicit !== undefined) return explicit;
-    const cores = Math.max(
-        1,
-        (globalThis as any).navigator?.hardwareConcurrency || 1,
-    );
+    const cores = pageCores();
     const pressure = Math.max(1, handshakesInFlight / cores);
     return Math.min(
         MAX_CORE_HANDSHAKE_WATCHDOG_MS,
@@ -102,12 +99,23 @@ export function bootHook(
     }
 }
 
-/** A handshake that ran out of its budget. */
+/** A handshake that ran out of its budget. `contended` when the page ran
+ * more handshakes than it has cores as it started or timed out: then the time is put down
+ * to the page being busy rather than to a wedged worker, as `DocViewer`
+ * does (#1711). */
 export class HandshakeTimeout extends Error {
-    constructor(ms: number) {
+    constructor(
+        ms: number,
+        readonly contended = false,
+    ) {
         super(`The core's worker did not start within ${ms} ms`);
         this.name = "HandshakeTimeout";
     }
+}
+
+/** The cores the page may use, as `handshakeBudgetMs` counts them. */
+function pageCores(): number {
+    return Math.max(1, (globalThis as any).navigator?.hardwareConcurrency || 1);
 }
 
 /**
@@ -120,12 +128,25 @@ export async function withHandshakeBudget<T>(
 ): Promise<T> {
     const ms = handshakeBudgetMs();
     handshakesInFlight++;
+    // Busy if more ran than the page has cores when it started, or when its
+    // budget ran out: of handshakes that time out together, the first to
+    // be ended leaves the rest fewer.
+    const busyAtStart = handshakesInFlight > pageCores();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
         return await Promise.race([
             handshake(),
             new Promise<never>((_, reject) => {
-                timer = setTimeout(() => reject(new HandshakeTimeout(ms)), ms);
+                timer = setTimeout(
+                    () =>
+                        reject(
+                            new HandshakeTimeout(
+                                ms,
+                                busyAtStart || handshakesInFlight > pageCores(),
+                            ),
+                        ),
+                    ms,
+                );
             }),
         ]);
     } finally {
@@ -137,11 +158,17 @@ export async function withHandshakeBudget<T>(
 /**
  * End a worker taken for wedged at once. A wedged worker serializes every
  * call behind the one that hung, so its own `terminate` would not answer:
- * its thread is ended without one, as `DocViewer` does on a timeout.
+ * its thread is ended without one, as `DocViewer` does on a timeout. Unless
+ * the page was busy (`suspectWedge` false, #1711), it is ended as wedged, so
+ * a worker shared with other documents takes no more cores, and a retry
+ * starts on another; a busy page's shared worker goes on taking them.
  */
-export function killWedgedWorker(instance: DoenetInstance) {
+export function killWedgedWorker(
+    instance: DoenetInstance,
+    suspectWedge = true,
+) {
     const { terminate } = instance;
     instance.worker = undefined;
     instance.terminate = undefined;
-    terminate?.();
+    terminate?.(suspectWedge);
 }

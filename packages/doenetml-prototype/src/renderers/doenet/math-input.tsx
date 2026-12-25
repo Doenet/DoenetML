@@ -12,7 +12,7 @@ import {
     useInputValidationState,
     withValidationState,
 } from "./_input-credit";
-import { useT } from "../../i18n";
+import { useContentT, useT } from "../../i18n";
 import {
     InputLabelProps,
     LabeledInput,
@@ -42,6 +42,7 @@ import {
     type MathInputPreviewState,
 } from "./_math-input-preview";
 import { useCoreAction } from "./_core-action";
+import { asText } from "./_view-values";
 
 /** The field's wrapper: the preview's anchor when it has one, else the
  * plain div `DoenetViewer` draws. */
@@ -402,6 +403,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
 
     const state = useInputValidationState(labelProps.creditAchieved);
     const t = useT();
+    // A verdict is the document's word, as `DoenetViewer`'s (`tContent`).
+    const tContent = useContentT();
     // A `<label for>` written apart from it, as the element it is drawn
     // as: MathQuill's textarea names it after its own label, as
     // `DoenetViewer`'s (#2927).
@@ -415,7 +418,7 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     // What names its textarea, before MathQuill's own math description:
     // its own label, then a `<label for>` written apart from it.
     const labelIds = [
-        labelProps.label?.trim() ? inputLabelId(htmlId) : undefined,
+        asText(labelProps.label)?.trim() ? inputLabelId(htmlId) : undefined,
         externalLabelHtmlId ?? undefined,
     ].filter((id): id is string => !!id);
     // As `DoenetViewer`'s: an input with neither a label nor a `<label for>`
@@ -433,11 +436,11 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
         node.data.props.includeValidationStateInShortDescription === false
             ? undefined
             : state,
-        t,
+        tContent,
     );
     const shortDescriptionId =
-        !labelProps.label?.trim() &&
-        !labelProps.externalLabel?.trim() &&
+        !asText(labelProps.label)?.trim() &&
+        !asText(labelProps.externalLabel)?.trim() &&
         shortDescription
             ? suffixedId(htmlId, "-short-description")
             : undefined;
@@ -542,8 +545,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     aria-description={
                         // Labelled, it is described by its short description
                         // and the credit it shows, as `DoenetViewer`'s.
-                        labelProps.label?.trim() ||
-                        labelProps.externalLabel?.trim()
+                        asText(labelProps.label)?.trim() ||
+                        asText(labelProps.externalLabel)?.trim()
                             ? shortDescription
                             : aria["aria-description"]
                     }

@@ -1,6 +1,6 @@
 {
     "reference/polygon.mdx#819587e7bd": {
-        "ref": "#4110",
-        "reason": "cells-unsupported-attribute: attribute 'anchor' is not supported on <callAction> in this core: nothing reads it, so the tag is made without it"
+        "ref": "#3847",
+        "reason": "cells-unsupported: a collect read as points (a polygon's vertices, a list of points) is refused at load: its count is known only when built"
     }
 }

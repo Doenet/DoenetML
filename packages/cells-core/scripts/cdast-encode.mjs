@@ -257,6 +257,13 @@ function encode(dast, refuseParserErrors) {
                 const parts = pathParts(n);
                 const args = (n.input ?? []).map((arg) => arg.map(node));
                 const m = writeMacro(parts);
+                // In content another document gave, the macro and the
+                // element are that document's, as a `$x` is (NAMES-1.6).
+                const doc =
+                    typeof n.source_doc === "number" && n.source_doc > 0
+                        ? n.source_doc
+                        : 0;
+                if (doc > 0) sourceDocs.push(m, doc);
                 const input = [];
                 args.forEach((arg, k) => {
                     if (k > 0) input.push(pushNode(1, str(",")));
@@ -265,7 +272,9 @@ function encode(dast, refuseParserErrors) {
                 const name = str("evaluate");
                 const attrs = [[str("function"), [m]]];
                 if (args.length > 0) attrs.push([str("input"), input]);
-                return writeElement(name, attrs, []);
+                const e = writeElement(name, attrs, []);
+                if (doc > 0) sourceDocs.push(e, doc);
+                return e;
             }
             default: {
                 if (refuseParserErrors && n.type === "error") {

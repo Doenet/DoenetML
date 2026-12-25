@@ -70,7 +70,19 @@ impl<'c> Stamp<'c> {
     fn math_ref(&mut self, p: RefId, t: TemplateId) -> (GraphNode, Label) {
         let (target, label) = self.one_ref(p, t);
         if self.value_type(target) == PortType::Text {
-            let number = self.op(t, OpSpec::Sym(SymKind::TextAsNumber), vec![target]);
+            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // it writes evaluates to.
+            let number = if self.c.plans.latex_texts.contains(&p) {
+                let math = self.op(t, OpSpec::Sym(SymKind::LatexAsMath), vec![target]);
+                self.label(math, target, &label);
+                self.op(t, OpSpec::Sym(SymKind::Evaluate), vec![math])
+            } else {
+                self.op(
+                    t,
+                    OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                    vec![target],
+                )
+            };
             self.label(number, target, &label);
             return (number, Label::new());
         }
@@ -89,6 +101,21 @@ impl<'c> Stamp<'c> {
         let (nodes, label) = self.resolve_ref(p, t, Some(1));
         let target = match nodes[..] {
             [one] => self.or_missing(one),
+            // Several values where one is read: no math that fails to
+            // parse (#4273), but a list, or a choice showing one, written
+            // as one value (an item of a list, which reads it as math).
+            [_, _, ..] => {
+                let shown = self.c.ref_display(p);
+                let shown = if shown.starts_with('<') {
+                    shown
+                } else {
+                    format!("${shown}")
+                };
+                self.fail(Error::Unsupported(format!(
+                    "`{shown}` names several values (a point's coordinates, or the items of a list, or of a choice or a select showing one) where one is read: a value in math, or an item of a list"
+                )));
+                self.or_missing(None)
+            }
             _ => {
                 self.fail(Error::BadMath {
                     text: self.c.ref_display(p),
