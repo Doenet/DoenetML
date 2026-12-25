@@ -49,7 +49,7 @@ pub(crate) mod repeat_for_sequence {
         ///
         /// ```text
         /// lengthFromTo = floor((to - from) / step + 1 + 1e-10)
-        /// count        = min(max(floor(length or lengthFromTo), 0), maxNumber)
+        /// count        = min(max(round(length or lengthFromTo), 0), maxNumber)
         /// ```
         ///
         /// Of a parameter that is no number, no iterations: a count of 0.
@@ -60,8 +60,12 @@ pub(crate) mod repeat_for_sequence {
         props {
             // Its attributes and what they make, not properties (LISTS-2.3).
             from: attr(1.0) { unnamed },
-            to: attr(NO_VALUE) { unnamed },
+            to: attr_or(tenth) { unnamed },
             step: attr(1.0) { unnamed },
+            // With no `to` and no `length`, ten values, as a `<sequence>`
+            // has (`repeatForSequence.sequence`, #3793).
+            nineSteps: computed(OpSpec::Mul, [step, (9.0)]) { unnamed },
+            tenth: computed(OpSpec::Add, [from, nineSteps]) { unnamed },
             maxNumber: attr(f64::INFINITY) { unnamed },
             span: computed(OpSpec::Sub, [to, from]) { unnamed },
             spanSteps: computed(OpSpec::Div, [span, step]) { unnamed },
@@ -71,9 +75,9 @@ pub(crate) mod repeat_for_sequence {
             // Given `to` and `length` and no `step`, they give the step,
             // as a `<sequence>`'s do (`sequence_parameters`): the item
             // reads the span and this.
-            lengthLess1: computed(OpSpec::Sub, [length, (1.0)]) { unnamed },
-            lengthFloor: computed(OpSpec::Floor, [length]) { unnamed },
-            lengthNonNeg: computed(OpSpec::Max, [lengthFloor, (0.0)]) { unnamed },
+            lengthWhole: computed(OpSpec::Round, [length]) { unnamed },
+            lengthLess1: computed(OpSpec::Sub, [lengthWhole, (1.0)]) { unnamed },
+            lengthNonNeg: computed(OpSpec::Max, [lengthWhole, (0.0)]) { unnamed },
             lengthUpToMax: computed(OpSpec::Min, [lengthNonNeg, maxNumber]) { unnamed },
             count: computed(OpSpec::NanTo, [lengthUpToMax, (0.0)]),
             // Hides it and what it holds: a literal or a reference a
@@ -111,8 +115,20 @@ pub(crate) mod repeat_for_sequence {
         // `to` and `length` give the step when no `step` is written:
         // `k (to - from) / (length - 1)`, the first `from` whatever the
         // length (a length of 1 has no step).
-        let from_length =
-            ctx.owner_writes("to") && ctx.owner_writes("length") && !ctx.owner_writes("step");
+        let to_and_length = ctx.owner_writes("to") && ctx.owner_writes("length");
+        // With no `from` written either they count back from `to`:
+        // `to - (length - 1 - k) step`, `step` 1 unless written.
+        if to_and_length && !ctx.owner_writes("from") {
+            let less1 = ctx.owner(at.lengthLess1);
+            let left = ctx.computed(OpSpec::Sub, vec![less1, k]);
+            let step = ctx.owner(at.step);
+            let back = ctx.computed(OpSpec::Mul, vec![left, step]);
+            let to = ctx.owner(at.to);
+            return prop::number::Planned {
+                value: Wire::computed(OpSpec::Sub, vec![to, back]),
+            };
+        }
+        let from_length = to_and_length && !ctx.owner_writes("step");
         let scaled = if from_length {
             let span = ctx.owner(at.span);
             let less1 = ctx.owner(at.lengthLess1);

@@ -1974,10 +1974,11 @@ pub struct Lit(u8);
 
 /// The literals a computed prop's inputs name. A declaration naming any
 /// other fails to compile: add it here.
-const LITS: [f64; 10] = [
+const LITS: [f64; 11] = [
     0.0,
     1.0,
     2.0,
+    9.0,
     10.0,
     10000.0,
     1e-10,

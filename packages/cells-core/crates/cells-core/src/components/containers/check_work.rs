@@ -333,6 +333,25 @@ macro_rules! sectioning_scoring {
 }
 pub(crate) use sectioning_scoring;
 
+/// The bullets a `<ul>`'s `marker` names, in the order lists nest.
+pub(crate) const BULLETS: [&str; 3] = ["disc", "circle", "square"];
+
+/// A bulleted list's `marker` that names no bullet is an error at it, and
+/// the list keeps its level's (`ul.marker`, ATTRIBUTES-1.1).
+fn check_marker(ctx: &mut PlanCtx<'_, '_>) {
+    if ctx.component_type().tag() == "ul"
+        && let Some(text) = ctx.written_attr_text("marker")
+        && !text.trim().is_empty()
+        && !BULLETS.iter().any(|b| text.trim().eq_ignore_ascii_case(b))
+    {
+        ctx.error_not_boxing(&Error::BadKeyword {
+            attr: "marker".into(),
+            text: text.trim().into(),
+            allowed: BULLETS.join(", "),
+        });
+    }
+}
+
 /// A paragraph, block or list's own: its scoring and check work.
 macro_rules! scored_container {
     ($(#[$doc:meta])* $module:ident: { $($rows:tt)* } $({ $($props:tt)* })? $(text: $text:ident)?) => {
@@ -406,6 +425,7 @@ macro_rules! scored_container {
                 let attrs = Attrs::of(ctx.record());
                 let at = Props::PORTS;
                 let mut wiring = ElemWiring::of(ctx.component_type());
+                super::check_marker(ctx);
                 let w = super::plan(
                     ctx,
                     &mut wiring,

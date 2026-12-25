@@ -247,14 +247,14 @@ fn contracts() -> &'static [(&'static str, Contract)] {
             (
                 "ul",
                 Contract {
-                    props: Some(|r, c| list_props(r, c, "Ul")),
+                    props: Some(list_props),
                     ..Contract::default()
                 },
             ),
             (
                 "ol",
                 Contract {
-                    props: Some(|r, c| list_props(r, c, "Ol")),
+                    props: Some(list_props),
                     ..Contract::default()
                 },
             ),
@@ -1062,45 +1062,21 @@ fn figure_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     .gathered()
 }
 
-/// A list's props (#3350): its depth among the lists around it, its
-/// `level` (written, else its depth, as the current core's), and its
-/// `marker` as written, which picks the marker over the level's.
-fn list_props(r: &mut Reader<'_>, c: CompIdx, kind: &str) -> Props {
-    let depth = list_depth(r, c);
-    let level = r
-        .doc
-        .attr_through(c, "level")
-        .and_then(|t| t.trim().parse::<f64>().ok())
-        .filter(|v| *v > 0.0)
-        .map_or(depth, |v| v.round() as usize);
-    let marker = r
-        .doc
-        .attr_through(c, "marker")
-        .map(|m| m.trim().to_string())
-        .unwrap_or_default();
+/// A list's props (#3350): its `level`, and its `marker` as written, which
+/// picks the marker over the level's.
+fn list_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     props([
-        ("listDepth", json!({ kind: depth })),
-        ("level", level.into()),
-        ("marker", marker.into()),
+        ("level", list_level(r.doc, c).into()),
+        ("marker", list_marker(r.doc, c).into()),
     ])
 }
 
-/// How deep a list is among the lists around it: itself, each `<ol>` or
-/// `<ul>` around it, and each division around it shown as a list
-/// (`asList`), as the current core counts its `level`.
-fn list_depth(r: &mut Reader<'_>, c: CompIdx) -> usize {
-    let mut depth = 1;
-    let mut p = r.doc.parent(c);
-    while let Some(at) = p {
-        if is_tag(r.doc, at, "ol")
-            || is_tag(r.doc, at, "ul")
-            || (is_tag(r.doc, at, "section") && r.num(at, "asList") == 1.0)
-        {
-            depth += 1;
-        }
-        p = r.doc.parent(at);
-    }
-    depth
+/// A list's `marker` as written or as the value it follows gives it, `""`
+/// where it has none.
+fn list_marker(doc: &Document, list: CompIdx) -> String {
+    doc.attr_through(list, "marker")
+        .map(|m| m.trim().to_string())
+        .unwrap_or_default()
 }
 
 /// How an item's number lines up with what leads it
@@ -1117,9 +1093,11 @@ fn first_child_list_item_alignment(doc: &Document, li: CompIdx) -> &'static str 
 
 /// An item's marker, as the current core's `list.tsx` draws it: in an
 /// `<ol>`, its place among the list's items shown (a hidden one takes no
-/// number; those a repeat makes are the list's own), in the style of the
-/// list's level, `1.`, `a.`, `i.`, `A.`, `I.` and around again; in a
-/// `<ul>`, the level's bullet, `•`, `◦`, `▪` and around again (#4126).
+/// number; those a repeat makes are the list's own), in the style the
+/// list's `marker` picks by its first character, else that of its level,
+/// `1.`, `a.`, `i.`, `A.`, `I.` and around again; in a `<ul>`, the bullet
+/// its `marker` names, else its level's, `•`, `◦`, `▪` and around again
+/// (#4123, #4126).
 fn li_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     const NUMBERED: [fn(usize) -> String; 5] = [
         |n| n.to_string(),
@@ -1133,14 +1111,23 @@ fn li_label(r: &mut Reader<'_>, c: CompIdx) -> String {
     let Some(list) = item_list(doc, c) else {
         return "•".into();
     };
-    let level = list_level(doc, list);
+    let by_level = list_level(doc, list) - 1;
+    let marker = list_marker(doc, list);
     if !is_tag(doc, list, "ol") {
-        return BULLETS[(level - 1) % BULLETS.len()].into();
+        let named = crate::components::containers::check_work::BULLETS
+            .iter()
+            .position(|b| marker.eq_ignore_ascii_case(b));
+        return BULLETS[named.unwrap_or(by_level % BULLETS.len())].into();
     }
+    let named = marker
+        .chars()
+        .next()
+        .and_then(|m| ['1', 'a', 'i', 'A', 'I'].iter().position(|&x| x == m));
+    let style = NUMBERED[named.unwrap_or(by_level % NUMBERED.len())];
     let mut place = 0;
     for k in super::layout::child_components(doc, list) {
         if k == c {
-            return format!("{}.", NUMBERED[(level - 1) % NUMBERED.len()](place + 1));
+            return format!("{}.", style(place + 1));
         }
         if is_tag(doc, k, "li") && !hidden_by_hide(r, k) {
             place += 1;
@@ -1166,10 +1153,18 @@ fn item_list(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     None
 }
 
-/// A list's level, as the current core counts it: one past the list
-/// around it; with none, 2 in a division that is a list's item (a
+/// A list's level, as the current core counts it: its `level` as written,
+/// where that is above 0; else one past the list around it; with none, 2 in a division that is a list's item (a
 /// `<part>`), else 1.
 fn list_level(doc: &Document, list: CompIdx) -> usize {
+    if let Some(level) = doc
+        .attr_through(list, "level")
+        .and_then(|t| t.trim().parse::<f64>().ok())
+        .map(f64::round)
+        .filter(|v| *v >= 1.0)
+    {
+        return level as usize;
+    }
     let mut p = doc.parent(list);
     let mut division = None;
     while let Some(at) = p {

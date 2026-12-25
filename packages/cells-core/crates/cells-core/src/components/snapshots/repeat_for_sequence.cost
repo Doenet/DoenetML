@@ -3,11 +3,12 @@ a property of its items after it names nothing: cells 34 · essential 2 · const
 from 1 by 1 by default: cells 30 · essential 0 · constant 30 · instrs 0 · components 8
 a length counts the iterations from from by step: cells 30 · essential 0 · constant 30 · instrs 0 · components 10
 from, to and length give the step: cells 35 · essential 1 · constant 20 · instrs 14 · components 9
+to and length with no from count back from to: cells 48 · essential 1 · constant 22 · instrs 25 · components 16
 an extend takes the length it is given: cells 59 · essential 1 · constant 21 · instrs 37 · components 16
-no to and no length: no iterations: cells 16 · essential 0 · constant 16 · instrs 0 · components 2
+no to and no length: ten iterations, as a sequence has ten values: cells 72 · essential 1 · constant 52 · instrs 19 · components 34
 a length that is no number counts none, and is a number again: cells 253 · essential 7 · constant 42 · instrs 204 · components 5
 the index counts from 1, whatever the values: cells 29 · essential 0 · constant 29 · instrs 0 · components 14
-the length is floored, at least zero, and at most maxNumber: cells 21 · essential 5 · constant 12 · instrs 4 · components 5
+the length is rounded, at least zero, and at most maxNumber: cells 23 · essential 7 · constant 12 · instrs 4 · components 6
 the count follows its inputs, a new iteration from the template: cells 44 · essential 8 · constant 32 · instrs 4 · components 10
 a coordinate that is the value reads only constants: a drag of it is dropped: cells 44 · essential 7 · constant 37 · instrs 0 · components 9
 a sequence of letters, less what it excludes: cells 20 · essential 0 · constant 18 · instrs 2 · components 6

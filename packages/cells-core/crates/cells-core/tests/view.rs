@@ -1415,6 +1415,39 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
 }
 
+/// An item's marker is of the style its list's `marker` picks, else of its
+/// `level`, which a list in a `<part>` starts at 2, the same level the list
+/// sends; a bullet no `<ul>` has is an error (#4123).
+#[test]
+fn an_items_marker_follows_its_lists_marker_and_level() {
+    let doc = load(
+        r#"<ol marker="a)"><li>x</li><li name="d">y</li></ol>
+<ol marker="I"><li>x</li><li name="i">y<ol><li name="in">z</li></ol></li></ol>
+<ol level="6"><li name="l6">x</li></ol>
+<ul marker="SQUARE"><li name="s">x</li></ul>
+<ul marker="lower-greek"><li name="g">x</li></ul>
+<problem><part><ol name="p"><li name="pi">x</li></ol></part></problem>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name)).get(p).cloned();
+    for (name, label) in [
+        ("d", "b."),
+        ("i", "II."),
+        ("in", "a."),
+        ("l6", "1."),
+        ("s", "▪"),
+        ("g", "•"),
+        ("pi", "a."),
+    ] {
+        assert_eq!(prop(name, "label"), Some(label.into()), "{name}");
+    }
+    assert_eq!(prop("p", "level"), Some(2.into()));
+    let said: Vec<_> = doc.diagnostics().iter().map(|d| &d.message).collect();
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].contains("lower-greek"), "{said:?}");
+}
+
 /// A `<label for>` in a `<setup>` is never drawn, so it names no input
 /// (#4649).
 #[test]
