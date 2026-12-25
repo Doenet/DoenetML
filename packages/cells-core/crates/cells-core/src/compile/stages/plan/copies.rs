@@ -790,6 +790,20 @@ impl<'a> Planning<'a> {
                 // prop aliases by position; each is the missing value
                 // (#4579).
                 _ if other_type => Source::constant(f64::NAN),
+                // Nor is what is picked, perhaps a letter, a boolean: refused
+                // there too.
+                _ if by_name.is_some()
+                    && component_type.prop_type(d.name)
+                        == Some(crate::components::PropType::Is(
+                            crate::components::Role::BooleanValue.ty(),
+                        ))
+                    && Some(d.name)
+                        == component_type
+                            .scalar_prop()
+                            .and_then(|v| Some(component_type.prop_defs().get(v)?.name)) =>
+                {
+                    Source::constant(f64::NAN)
+                }
                 _ if let Some(ty) = by_name => match ty.prop_index(d.name) {
                     Some(j) => Source::port_of(extend, j),
                     None => Source::constant(f64::NAN),

@@ -885,6 +885,16 @@ export type MessageKey =
     | "parsons-empty-block"
     | "parsons-duplicate-blocks"
     | "tabular-column-cells-ignored"
+    | "collect-missing-from-or-component-type"
+    | "select-from-sequence-coprime-ignored-for-one"
+    | "circle-through-points-in-a-line"
+    | "line-through-one-point-twice"
+    | "cobweb-polyline-point-invalid"
+    | "label-labels-nothing"
+    | "ref-no-text"
+    | "spreadsheet-cell-displaced"
+    | "style-definitions-not-needed"
+    | "cells-limit-reached"
     | "editor-update-viewer"
     | "editor-update-viewer-title"
     | "editor-variant"
@@ -1851,6 +1861,16 @@ export const MESSAGE_KEYS: readonly MessageKey[] = [
     "parsons-empty-block",
     "parsons-duplicate-blocks",
     "tabular-column-cells-ignored",
+    "collect-missing-from-or-component-type",
+    "select-from-sequence-coprime-ignored-for-one",
+    "circle-through-points-in-a-line",
+    "line-through-one-point-twice",
+    "cobweb-polyline-point-invalid",
+    "label-labels-nothing",
+    "ref-no-text",
+    "spreadsheet-cell-displaced",
+    "style-definitions-not-needed",
+    "cells-limit-reached",
     "editor-update-viewer",
     "editor-update-viewer-title",
     "editor-variant",

@@ -71,7 +71,7 @@ fn a_cobwebs_length_with_numpoints_from_an_input_is_refused() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-cobweb-measures"),
+            .any(|d| d.code == "cells-limit-reached"),
         "{:?}",
         doc.diagnostics()
     );

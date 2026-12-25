@@ -803,7 +803,7 @@ fn stray_children(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             found.push(Diagnostic::warning(
                 "cells-style-definitions-not-needed",
                 Some(n),
-                "`<styleDefinitions>` isn't needed: write its `<styleDefinition>`s without it"
+                "`<styleDefinitions>` is not needed. Write its `<styleDefinition>`s without it."
                     .to_string(),
             ));
             continue;
@@ -1990,7 +1990,7 @@ fn misplaced_tables_and_descriptions(
                 others.push(Diagnostic::warning(
                     "cells-label-labels-nothing",
                     Some(n),
-                    "this `<label>` labels nothing, so it is drawn as text: write it in what it labels, or say what that is with `for`"
+                    "This `<label>` labels nothing, so it is shown as text. Write it inside what it labels, or name that with `for`."
                         .to_string(),
                 ));
             }

@@ -3228,6 +3228,7 @@ mod tests {
         // boolean, which it doesn't edit (#4317).
         // `with_private_prop`: a curve reads a function's spline, which no
         // reference names.
+        // `answer_setting`: what an input takes from its answer (#3740).
         // `names_intervals`: a function's domain given as a reference to an
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
