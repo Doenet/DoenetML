@@ -787,6 +787,24 @@ impl RequestEngine<'_> {
         }
     }
 
+    /// Whether entry `cell` of a list written whole can hold `h`: a number
+    /// read as math (`NumberAsMath`) takes no math that is no number.
+    fn entry_takes(&mut self, cell: CellIdx, h: Handle) -> bool {
+        let number = (self.program.producer_of(cell))
+            .and_then(|p| self.program.instrs.get(p.index()))
+            .is_some_and(|ins| match ins.op {
+                Op::Sym(_, _, s, _) => matches!(
+                    self.program.syms.get(s.index()).map(|sym| sym.kind),
+                    Some(SymKind::NumberAsMath {
+                        writes: true,
+                        symbolic: false
+                    })
+                ),
+                _ => false,
+            });
+        !number || self.sym.engine.evaluate(h, None).is_finite()
+    }
+
     /// How many choices the place in `cell` is one of, where it is a place
     /// chosen (`VecOp::ChosenPlaces`): a list input's entries written there
     /// must each name one, or none is written (INTERACTION-1.7).
@@ -1465,6 +1483,11 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, n as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    // All of a list's entries take theirs, or none does.
+                    let want = want.filter(|want| {
+                        !list || (want.iter().zip(inputs)).all(|(&w, &c)| self.entry_takes(c, w))
+                    });
+                    let engine = &mut *self.sym.engine;
                     let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         Some(want) => {
@@ -1541,6 +1564,15 @@ impl RequestEngine<'_> {
                                 .filter(|_| engine.entry(d, total as f64 + 1.0).is_none())
                         })
                         .flatten();
+                    // All of the entries take theirs, or none does.
+                    let want = want.filter(|want| {
+                        let mut at = 0;
+                        inputs.iter().zip(&widths).all(|(&c, &w)| {
+                            at += w;
+                            w != 1 || self.entry_takes(c, want[at - 1])
+                        })
+                    });
+                    let engine = &mut *self.sym.engine;
                     let kinds = engine.kinds(kinds, inputs.len());
                     match want {
                         None => false,

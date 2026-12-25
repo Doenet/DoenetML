@@ -141,6 +141,42 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &attrs.target,
             Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p)
         );
+        // Entries from elsewhere take as many values as they are, and a
+        // list of its own at most a `maxNumber` written: a count the
+        // DoenetML fixes at another can never act (ACTIONS-1.4, #4112).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(given) = fixed_count(ctx, attrs.newValue.as_ref())?
+        {
+            let list = ctx.ref_written(*p);
+            let why = if whole {
+                (ctx.ref_written_text(*p, "maxNumber"))
+                    .and_then(|max| max.trim().parse::<f64>().ok())
+                    .filter(|&max| given as f64 > max.max(0.0).floor())
+                    .map(|max| format!("the `maxNumber` of `{list}` is {max}"))
+            } else {
+                (ctx.reference_entries(*p).map(|entries| entries.len()))
+                    .filter(|&takes| takes != given)
+                    .map(|takes| {
+                        let mut why =
+                            format!("`{list}` takes {takes}, one for each it reads from elsewhere");
+                        let refs = ctx.ref_written_refs(*p);
+                        if !refs.is_empty() {
+                            let refs: Vec<String> = refs.iter().map(|r| format!("`{r}`")).collect();
+                            why.push_str(&format!(" ({})", refs.join(", ")));
+                        }
+                        if given > takes {
+                            why.push_str(". To add entries, write a list of its own in it, `<list name=\"more\"/>`, and set that one");
+                        }
+                        why
+                    })
+            };
+            if let Some(why) = why {
+                return Err(crate::error::Error::ActionCannotAct(format!(
+                    "this <updateValue> can never act: its newValue has {given} {}, and {why}.",
+                    if given == 1 { "entry" } else { "entries" }
+                )));
+            }
+        }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
@@ -384,6 +420,50 @@ fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
         .ok()
         .flatten()
         .is_some_and(crate::components::values::over_value::is_over_value)
+}
+
+/// How many entries a list target's `newValue` has, where the DoenetML
+/// fixes it (ACTIONS-1.4): written ones, and those of lists whose entries
+/// come from elsewhere. None where a value decides it, as a list of its own
+/// entries or an input does.
+fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<Option<usize>> {
+    let Some(v) = v else { return Ok(None) };
+    let of = |ctx: &mut PlanCtx<'_, '_>, p: RefId, alone: bool| {
+        if over_value(ctx, p) || ctx.names_capped(p).is_some() {
+            return None;
+        }
+        match ctx.reference_entries(p) {
+            // Entries from elsewhere, one from each piece: a list of its own
+            // entries has as many as were last written to it.
+            Some(entries) => ctx.ref_written_pieces(p).filter(|&n| n == entries.len()),
+            // One value, but a math alone may hold a list.
+            None => (!alone
+                && ctx.reference_type(p).ok().flatten().is_some()
+                && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number))
+            .then_some(1),
+        }
+    };
+    Ok(match &v.value {
+        ChildValue::Reference(p) => of(ctx, *p, true),
+        ChildValue::Text { text, .. } => {
+            Some(crate::components::values::list::split_pieces(text).len())
+        }
+        ChildValue::Blank => None,
+        ChildValue::Math => {
+            let mut n = 0;
+            for piece in ctx.list_pieces(&v.nodes)? {
+                n += match piece {
+                    ListPiece::Reference(p) => match of(ctx, p, false) {
+                        Some(k) => k,
+                        None => return Ok(None),
+                    },
+                    ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                    _ => return Ok(None),
+                };
+            }
+            Some(n)
+        }
+    })
 }
 
 /// A list target's `newValue`, read as a list (ACTIONS-1.4): another

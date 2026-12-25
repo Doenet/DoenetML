@@ -98,16 +98,17 @@ fn a_typed_lists_tag_names_the_list_to_write() {
 }
 
 /// A press that would set a list whose entries come from elsewhere to
-/// another count, or one with `maxNumber` past it (ACTIONS-1.4),
-/// changes nothing and warns `doenet-w0223`, a tick's warning rather than
-/// a diagnostic. What the lists hold is in `over_value.spec.rs`.
+/// another count, or one with `maxNumber` past it (ACTIONS-1.4), where a
+/// value decides the count, changes nothing and warns `doenet-w0223`, a
+/// tick's warning rather than a diagnostic. What the lists hold is in `over_value.spec.rs`.
 #[test]
 fn a_whole_write_of_another_count_warns() {
     let mut doc = load(
         r#"<number name="a">1</number><list name="fromA" type="number">$a 2</list>
-           <updateValue name="ua" target="$fromA" newValue="7 8 9"/>
+           <list name="own" type="number">7 8 9</list>
+           <updateValue name="ua" target="$fromA" newValue="$own"/>
            <list name="l" type="number" maxNumber="3">1 2 3 4</list>
-           <updateValue name="four" target="$l" newValue="7 8 9 10"/>"#,
+           <updateValue name="four" target="$l" newValue="$l 9"/>"#,
     )
     .unwrap();
     for name in ["ua", "four"] {

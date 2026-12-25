@@ -1181,8 +1181,8 @@ impl<'a> Planning<'a> {
 
     /// A `<repeat>`'s `hide`, 1 when it hides it and what it holds: a
     /// literal one (bare, `true` or `false`), one reference a tick may
-    /// change (`hide="$h"`), else 0. Any other is not read, so it is
-    /// refused (ADR 0021).
+    /// change (`hide="$h"`), else 0: an expression is planned after
+    /// ([`Self::hide_condition`]).
     pub(super) fn repeat_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
         let row = self.rd.own_row(t, e);
         let scope = row.name_scope;
