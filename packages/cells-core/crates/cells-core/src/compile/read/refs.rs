@@ -220,6 +220,30 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from `t`, names whole what
+    /// [`holds_several`](Self::holds_several), by its own name or a path of
+    /// names (`$s.i` of a section's `<mathInput list>`).
+    pub(in crate::compile) fn names_what_holds_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        match plan.steps[..] {
+            [Step::Elem(x)] => self.holds_several(ar, self.template_up(t, plan.hops), x),
+            // Not a component an index or a pick chooses in a collect.
+            [.., Step::Elem(last)] => match self.ref_target(ar, t, p) {
+                Ok((_, Some((rt, x)))) => x == last && self.holds_several(ar, rt, x),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     /// The plan a `$ref` child reads where its path chooses a component by
     /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
     /// as its value, its type's default prop, where that is one value (a
@@ -3938,9 +3962,12 @@ impl<'a> SourceReader<'a> {
                         && unindexed
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
-                        return Err(Error::Unsupported(format!(
-                            "'${display}': a spreadsheet's whole row, column or range"
-                        )));
+                        return Err(Error::UnsupportedFor {
+                            reason: "cells",
+                            message: format!(
+                                "'${display}': a spreadsheet's whole row, column or range"
+                            ),
+                        });
                     }
                     // Its grid, or its referent's for a linked extend, which
                     // is the spreadsheet again (REFERENCES-1.9).

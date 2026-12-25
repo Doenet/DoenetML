@@ -1,3 +1,4 @@
 its values, by default and as given: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 a point constrained to x at least 2: cells 30 · essential 6 · constant 21 · instrs 1 · components 4
 a point constrained to y at most a bound value: cells 43 · essential 13 · constant 24 · instrs 4 · components 6
+a bare reference to one makes another, drawn nowhere, as to a pegboard: cells 35 · essential 10 · constant 22 · instrs 1 · components 9
