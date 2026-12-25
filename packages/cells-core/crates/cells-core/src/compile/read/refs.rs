@@ -1732,7 +1732,7 @@ impl<'a> SourceReader<'a> {
     /// Some(true) where the DoenetML fixes it, Some(false) where a point
     /// has as many coordinates as a value's entry
     /// ([`names_live_entry`](Self::names_live_entry)).
-    fn written_spatial(
+    pub(in crate::compile) fn written_spatial(
         &self,
         ar: &mut Arenas,
         t: TemplateId,

@@ -183,6 +183,10 @@ the spec is silent (#4803).
   count they share, and no value while they differ. A line's `through`, a
   segment's `endpoints` and a ray's points take one too. A circle and any
   other reader of one still refuse it: a gap to close.
+- `<sum>$l[2].xs</sum>`, a `<count>` and the like read each coordinate of
+  the point, as many as it has, wherever an index finds it: an entry of a
+  list, a vertex, a point in an iteration. The `xs` of a vertex of a shape
+  that may be in space is refused there: a gap to close.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,
