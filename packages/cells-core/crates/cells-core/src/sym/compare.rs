@@ -130,6 +130,9 @@ pub struct CompareOpts {
     /// equals the first, as the current core's `equalSpecifiedSignErrors`
     /// asks; 0 for none. Not with `syntactic`.
     pub sign_errors: u8,
+    /// How many items a list must show to match a periodic set
+    /// (`numPeriodicSetMatchesRequired`): 0 for the default, 3.
+    pub periodic_matches: u8,
 }
 
 impl CompareOpts {
@@ -199,6 +202,89 @@ fn lower_case_symbols(e: &Expr) -> Expr {
     }
 }
 
+/// How well a periodic set matches a list that shows it (`..., 1, 3, 5,
+/// ...`), or with `opts.partial` another set, as the current core's
+/// `periodicSetEquality`. None where neither is a set, or two are compared
+/// whole.
+fn periodic_match(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptions) -> Option<f64> {
+    let is_set =
+        |e: &Expr| matches!(e, Expr::OtherOp(name, _) if name.name() == "discrete_infinite_set");
+    match (is_set(a), is_set(b)) {
+        (true, true) => opts.partial.then(|| {
+            let (a, b) = (me::canonicalize(a), me::canonicalize(b));
+            me::match_discrete_infinite(&a, &b, eq, true, &eq.assumptions)
+        }),
+        (true, false) => Some(list_shows_set(a, b, opts)),
+        (false, true) => Some(list_shows_set(b, a, opts)),
+        (false, false) => None,
+    }
+}
+
+/// How well `list` shows `set`, a set of one offset without a first or a
+/// last item: dots at both ends, and between them enough items a period
+/// apart, in order, the first of them in the set. With `opts.partial`, the
+/// share of the items asked for that go on from the first, up to a tenth
+/// less without the dots.
+fn list_shows_set(set: &Expr, list: &Expr, opts: CompareOpts) -> f64 {
+    let (Expr::OtherOp(_, pieces), Expr::Seq(SeqKind::List, items)) = (set, list) else {
+        return 0.0;
+    };
+    let [Expr::Seq(SeqKind::Tuple, piece)] = pieces.as_slice() else {
+        return 0.0;
+    };
+    let [offset, period, min_index, max_index] = piece.as_slice() else {
+        return 0.0;
+    };
+    let value = |e: &Expr| match super::engine::evaluate_to_constant(e) {
+        Some(v) if v.im == 0.0 => v.re,
+        _ => f64::NAN,
+    };
+    if value(min_index) != f64::NEG_INFINITY || value(max_index) != f64::INFINITY {
+        return 0.0;
+    }
+    let (offset, period) = (value(offset), value(period).abs());
+    if !offset.is_finite() || !period.is_finite() {
+        return 0.0;
+    }
+    let mut shown = items.as_slice();
+    let mut dots = 0u8;
+    if let [Expr::Ldots, rest @ ..] = shown {
+        shown = rest;
+        dots += 1;
+    }
+    if let [rest @ .., Expr::Ldots] = shown {
+        shown = rest;
+        dots += 1;
+    }
+    let required = match opts.periodic_matches {
+        0 => 3,
+        n => usize::from(n),
+    };
+    let whole = dots == 2 && shown.len() >= required;
+    if shown.is_empty() || !(opts.partial || whole) {
+        return 0.0;
+    }
+    let shown: Vec<f64> = shown.iter().map(value).collect();
+    let within = 1e-10 * period;
+    let from_set = (shown[0] - offset).rem_euclid(period);
+    // Not a number is no match.
+    if !(from_set.min(period - from_set) < within) {
+        return 0.0;
+    }
+    let matched = 1 + shown
+        .windows(2)
+        .take_while(|w| (w[1] - w[0] - period).abs() < within)
+        .count();
+    if whole && matched == shown.len() {
+        return 1.0;
+    }
+    if !opts.partial {
+        return 0.0;
+    }
+    let share = matched as f64 / shown.len().max(required) as f64;
+    share * (9.0 + f64::from(dots) / 2.0) / 10.0
+}
+
 /// How equal `a` and `b` are, from 0 to 1: 1 when equal, a fraction only
 /// when `opts.partial`.
 pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptions) -> f64 {
@@ -259,6 +345,9 @@ pub(crate) fn check_equality(a: &Expr, b: &Expr, opts: CompareOpts, eq: &EqOptio
     } else {
         (a, b)
     };
+    if let Some(matched) = periodic_match(&a, &b, opts, eq) {
+        return matched;
+    }
     let (ka, kb) = (kind(&a), kind(&b));
     let mut unordered = opts.unordered;
     let mut exact = opts.exact_positions;

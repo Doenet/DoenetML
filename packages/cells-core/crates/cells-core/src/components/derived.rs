@@ -1408,6 +1408,14 @@ pub(crate) const DERIVED: &[Derived] = &[
         echo: None,
         up: None,
     },
+    // The codes of an award's or a choice's feedback, and the credit of
+    // each attempt, as written (#2866).
+    echo_words(
+        &[ComponentType::Award, ComponentType::Choice],
+        "feedbackCodes",
+        "",
+    ),
+    echo_words(&[ComponentType::Answer], "creditByAttempt", ""),
     // Attributes read back as the current core shows them (ADR 0124), on
     // the types whose planner does not plan them: each row on every type
     // it lists. A list, a size or a math (`functionSymbols`,
