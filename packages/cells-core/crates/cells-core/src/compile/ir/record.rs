@@ -500,11 +500,6 @@ impl Record {
         self.children.groups.get(i).cloned().unwrap_or_default()
     }
 
-    /// The record with every absent value taken from `referent`'s: the
-    /// element's own values over the referent's. Children merge the same
-    /// way, each part on its own: the referent's math text or value when
-    /// the element has none, and the referent's members of a group of which
-    /// the element has none.
     /// [`Self::merged_over`], where a list's entries this record writes
     /// replace the referent's instead of following them: what a module's
     /// attribute gives (ADR 0117, #4206).
@@ -516,6 +511,23 @@ impl Record {
         self.merged_over(&theirs)
     }
 
+    /// [`Self::merged_over`] for a copy that holds its referent's children
+    /// and then its own (a choice input's choices, #4426): the referent's
+    /// members come before those written in it.
+    pub(crate) fn adding_to(mut self, referent: &Record) -> Record {
+        for (own, theirs) in (self.children.groups.iter_mut()).zip(&referent.children.groups) {
+            if !own.is_empty() {
+                own.splice(0..0, theirs.iter().cloned());
+            }
+        }
+        self.merged_over(referent)
+    }
+
+    /// The record with every absent value taken from `referent`'s: the
+    /// element's own values over the referent's. Children merge the same
+    /// way, each part on its own: the referent's math text or value when
+    /// the element has none, and the referent's members of a group of which
+    /// the element has none.
     pub(crate) fn merged_over(mut self, referent: &Record) -> Record {
         let n = self.values.len().max(referent.values.len());
         self.values.resize(n, AttrValue::Absent);

@@ -543,8 +543,19 @@ impl Document {
         {
             return Some(text);
         }
+        let written_to = self
+            .settings_written_to()
+            .any(|given| crate::dast::same_attr(given, name));
         let mut k = Some(comp);
         while let Some(at) = k {
+            // A copy of one whose echo no port of its type's table holds
+            // has none of its own: its referent's.
+            if written_to
+                && at != comp
+                && let Some(text) = self.setting_text(at, name)
+            {
+                return Some(text);
+            }
             if let Some(text) = self.attr_text(at, name) {
                 return Some(text);
             }
@@ -552,7 +563,7 @@ impl Document {
                 .settings_given(at)
                 .find(|given| crate::dast::same_attr(given, name))
             {
-                return self.setting_text(comp, name);
+                return (self.setting_text(comp, name)).or_else(|| self.setting_text(at, name));
             }
             k = self.components.referent(at);
         }
@@ -648,7 +659,11 @@ impl Document {
         while let Some(at) = k {
             cells.extend(
                 self.settings_given(at)
-                    .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
+                    .chain(self.settings_written_to().filter(|_| at != comp))
+                    .filter_map(|name| {
+                        let held = self.setting_cell(comp, name);
+                        Some(held.or_else(|| self.setting_cell(at, name))?.0)
+                    })
                     .filter(|&cell| self.keeps(cell)),
             );
             k = self.components.referent(at);

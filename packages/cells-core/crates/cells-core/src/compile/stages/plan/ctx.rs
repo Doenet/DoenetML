@@ -167,6 +167,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Plain)
     }
 
+    /// The text an attribute's `nodes` write, text and references
+    /// together, a number as it shows: a hidden port of `wiring`.
+    pub(crate) fn text_of_nodes(
+        &mut self,
+        wiring: &mut ElemWiring,
+        nodes: &[NodeId],
+    ) -> Result<Port> {
+        let (t, e) = (self.t, self.e);
+        let scope = self.p.rd.own_row(t, e).name_scope;
+        self.p.plan_text_of(t, e, scope, wiring, nodes, true)
+    }
+
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
@@ -1880,12 +1892,11 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let is_choice = |k: NodeId| d.kind(k) == NodeKind::Element && d.str(k) == "choice";
         let mut runs = Vec::new();
-        // An input an answer makes has no node of its own.
-        if self.node() == NodeId::NONE {
-            return runs;
-        }
         let mut at = 0;
-        for &k in d.children(self.node()) {
+        // Of a copy, its source's come first (#4426); an input an answer
+        // makes has no node of its own.
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
+        for &k in nodes.iter().flat_map(|&n| d.children(n)) {
             if d.kind(k) != NodeKind::Element {
                 continue;
             }
@@ -7235,6 +7246,16 @@ impl PlanCtx<'_, '_> {
             return None;
         }
         self.p.parsed.record_ref(at, ae)
+    }
+
+    /// The record of the choice input this `<choice>` is in, with what it
+    /// takes from the one it is a copy or an extend of (#4426).
+    pub(crate) fn choice_input_record(&self) -> Option<record::Record> {
+        let (at, ae, _) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if at != self.t {
+            return None;
+        }
+        self.p.choice_input_record(at, ae)
     }
 
     /// The type of the element's nearest ancestor that is no structure (a
