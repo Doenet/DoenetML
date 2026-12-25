@@ -2737,8 +2737,6 @@ expectedFailures:
         ref: "#4106"
         reason: "warnings at load, not errors, none quoting the target, so nothing is written, and a list of points as a target is an arity error"
         fails:
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
             - "after the load: btn shows"
             - 'after the load: no error at "<updateValue name=\"ub\"'
             - 'after the load: no error at "<updateValue name=\"us\"'
@@ -2750,13 +2748,11 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "<updateValue name=\"ulit\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"upl\"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - "after step 2 (click): v shows"
             - 'after step 2 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 2 (click): no error at "<updateValue name=\"us\"'
             - 'after step 2 (click): no error at "<updateValue name=\"ulit\"'
             - 'after step 2 (click): no error at "<updateValue name=\"upl\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - "after step 3 (click): v shows"
             - 'after step 3 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 3 (click): no error at "<updateValue name=\"us\"'
             - 'after step 3 (click): no error at "<updateValue name=\"ulit\"'
