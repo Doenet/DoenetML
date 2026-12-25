@@ -673,10 +673,10 @@ sites (and 24 `it.skip`); the ports have 925 `it` and `knownFailure` sites.
 |---|---|---|
 | `tagSpecific/list.cy.js` | 20 | **ported**: `prototype/listTag.cy.js`, all 37 tests pass |
 | `tagSpecific/textinput.cy.js`, `mathinput.cy.js`, `codeeditor.cy.js`: "keeps every key when core replies before the renderer update" and two textinput cases on held-back updates | 6 | to port as behaviour: no key lost when typing at speed (batch 2) |
-| `tagSpecific/slider.cy.js` "computes values from its current from, step, and items" | 1 | partial: the port checks from and step, not items (batch 3) |
-| `tagSpecific/slider.cy.js` "snaps to core-constrained on mouseup" | 1 | renamed in the port ("snaps to core-constrained"); to check it is whole (batch 3) |
-| `accessibility/listItemParagraphRoles.cy.js` "content pulled in by a composite claims the lead of its list item" | 1 | to port (batch 3) |
-| `DocViewer/offscreenUpdates.cy.js` "a keystroke updates what is on screen before what is far away" | 1 | to port or decide (batch 3); the port's header sets it aside |
+| `tagSpecific/slider.cy.js` "computes values from its current from, step, and items" | 1 | settled: split in the port, the items half its own case, "a text slider takes its current items", a known failure (#3348) |
+| `tagSpecific/slider.cy.js` "snaps to core-constrained on mouseup" | 1 | **ported whole**: the port now has the original's title and its checks while the drag is held (the dragged handle stays at 5, the other slider shows 6) |
+| `accessibility/listItemParagraphRoles.cy.js` "content pulled in by a composite claims the lead of its list item" | 1 | settled: ported as "content pulled in by a copy leads its list item like its own", a decided difference (a copy has no wrapper of its own, #4042) |
+| `DocViewer/offscreenUpdates.cy.js` "a keystroke updates what is on screen before what is far away" | 1 | settled: named in the port's header (it checks the JS viewer's update order; the cells core sends every update at once) |
 | `DocViewer/documentStopped.cy.js` "with no retry", `documentBuildFailure.cy.js` "the seam does not fail" | 2 | settled: named in the ports' headers |
 | `DocViewer/actionResults.cy.js` | 1 | settled: covered, see 5.1 |
 | `tagSpecific/vennMeasure.cy.js` | 1 | settled: not a port, see 5.1 |
