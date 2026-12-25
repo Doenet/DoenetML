@@ -865,3 +865,36 @@ fn a_type_read_as_an_expression_has_one() {
         .collect();
     assert!(without.is_empty(), "{without:?}");
 }
+
+/// What is found once for each type is what its definition says, however
+/// many props its element has.
+#[test]
+fn what_is_found_once_agrees_with_the_definitions() {
+    for &t in ComponentType::ALL {
+        assert_eq!(
+            PropType::Is(t).value_kind(),
+            PropType::Is(t).finds_value_kind(),
+            "{t:?}'s value"
+        );
+        let table = t.prop_defs().len();
+        for n in [table, table + 1, table + 7] {
+            for pi in 0..n {
+                assert_eq!(
+                    t.is_input_prop(n, pi),
+                    t.finds_input_prop(n, pi),
+                    "{t:?}'s prop {pi} of {n}, as an input"
+                );
+                assert_eq!(
+                    t.is_root_prop(n, pi),
+                    t.finds_root_prop(n, pi),
+                    "{t:?}'s prop {pi} of {n}, as a root"
+                );
+            }
+        }
+        for d in t.prop_defs() {
+            if let crate::components::PropFrom::Aggregate(a) = d.from {
+                assert!(t.aggregate_prop(a.op, a.over).is_some(), "{t:?}: {a:?}");
+            }
+        }
+    }
+}
