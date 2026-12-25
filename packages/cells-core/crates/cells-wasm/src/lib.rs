@@ -797,7 +797,7 @@ impl Core {
 
     /// The submitted entries of an answer's own list response (a
     /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
-    /// missing value past its length; ADR 0077, amended): its first
+    /// missing value past its length; ADR 0077, amended): its own
     /// response in `answer_submitted`. Empty when its response is one
     /// value.
     pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {

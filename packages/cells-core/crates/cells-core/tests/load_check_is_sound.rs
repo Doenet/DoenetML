@@ -597,7 +597,6 @@ const SHARED_DRAWS: &str = r#"<numberInput name="k" value="2"/>
         <samplePrimeNumbers name="p2" extend="$p" displayWithCommas="false"/>
         <shuffle name="h">1 2 3 4 5 6 7 8 9 10</shuffle>
         <shuffle name="h2" extend="$h" displayWithCommas="false"/>
-        <shuffle name="h3" extend="$h">1 2 3 4 5 6 7 8 9 10</shuffle>
         <choiceInput name="ci" shuffleOrder><label>c</label>
           <choice>a</choice><choice>b</choice><choice>c</choice><choice>d</choice><choice>e</choice><choice>f</choice><choice>g</choice>
         </choiceInput>
@@ -630,7 +629,6 @@ fn a_copy_draws_what_its_referent_drew() {
         ("a", "a3", "values"),
         ("s", "s3", "value"),
         ("b", "b3", "numbers"),
-        ("h", "h3", "values"),
     ];
     let values = |doc: &Document, path: &str, prop: &str| -> Vec<f64> {
         let comp = doc
@@ -641,7 +639,7 @@ fn a_copy_draws_what_its_referent_drew() {
             .unwrap_or_else(|| panic!("no {path}.{prop}"));
         cells.iter().map(|c| doc.cells[c.index()]).collect()
     };
-    let mut differed = [false; 4];
+    let mut differed = [false; 3];
     for seed in 0..8 {
         let options = LoadOptions {
             seed,

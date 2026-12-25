@@ -116,6 +116,17 @@ pub(in crate::compile) struct BranchProp {
     pub(in crate::compile) lacked: Option<Box<str>>,
 }
 
+/// The lists made in the branches of a choice for a name that is a list in
+/// one and a sort, or a group of one of these, in another.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::compile) struct OrderedList {
+    /// The name of the list in each branch.
+    pub(in crate::compile) list: NameId,
+    /// Whether a branch names a sort or a shuffle, so that only the lists
+    /// are of one type.
+    pub(in crate::compile) of_sorts: bool,
+}
+
 /// What an index after a name every case of a conditional declares reads
 /// (`$cc.x[2]`, `$cc.x[$k].y`, `$cc[1]`), where each case's is a repeat or
 /// a select of several (ADR 0143, decision 3, #4584): each case has an
@@ -178,6 +189,10 @@ pub(in crate::compile) struct Settled {
     /// branch of the collection the path names there, which a list reading
     /// it whole reads (`<list extend="$cc.x"/>`, LISTS-1.8, #3840).
     pub(in crate::compile) case_lists: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
+    /// By (choice, name), the name of the list made in each branch where
+    /// the name is a list in one and a sort, a shuffle or a group of one of
+    /// these in another: what references through it read (ADR 0143).
+    pub(in crate::compile) ordered_lists: HashMap<(ChoiceId, NameId), OrderedList>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
