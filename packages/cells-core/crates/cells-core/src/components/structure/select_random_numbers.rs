@@ -147,16 +147,20 @@ pub(crate) const MAX_PICKS: usize = 32;
 /// How many a selection draws from its count attribute `n`, a literal
 /// or a reference to a document constant (`Literal`): its count; or, for
 /// a reference the record refuses (to a selection, say), [`MAX_PICKS`]
+/// (for a sampler, whose count may change after the load, as many as the
+/// document has had to read of a list, [`PlanCtx::live_cap`])
 /// and the attribute read as a value, the live length of a capped list,
 /// which the check makes sure is a constant of its scope (ADR 0129).
 pub(super) fn picks(
     ctx: &mut PlanCtx<'_, '_>,
     attr: &str,
     n: Result<f64>,
+    sampler: bool,
 ) -> Result<(usize, Option<Source>)> {
     match n {
         Err(error @ (Error::Banned(_) | Error::BannedFor { .. })) => {
             match ctx.written_attr_nodes(attr) {
+                Some(nodes) if sampler => Ok((ctx.live_cap(), Some(ctx.scalar_of(&nodes)?))),
                 Some(nodes) => Ok((MAX_PICKS, Some(ctx.scalar_of(&nodes)?))),
                 None => Err(error),
             }
@@ -598,10 +602,23 @@ pub(super) fn plan_draws_avoiding(
     // A count read from a math (a math input's) is the number it holds.
     let live = live.map(|source| {
         let source = ctx.as_number(&mut wiring, source);
-        wiring.hidden(source)
+        let count = wiring.hidden(source);
+        if on.resample.is_none() {
+            return count;
+        }
+        // A sampler's is rounded as a written one is (`draw_count`), and
+        // none where it is no number.
+        let whole = wiring.hidden(Source::computed(OpSpec::Round, vec![count]));
+        let some = wiring.hidden(Source::computed_k(OpSpec::Max, whole, 0.0));
+        wiring.hidden(Source::computed_k(OpSpec::FiniteTo, some, 0.0))
     });
     if let Some(live) = live {
         wiring.set_live(live);
+        // More samples than it holds, and it is compiled to hold them, or
+        // the change that asked for them is refused.
+        if on.resample.is_some() {
+            wiring.caps(live, n, crate::components::operators::sort::MAX_READ_ITEMS);
+        }
     }
     if let Some(draw) = draw {
         let mut inputs = inputs.clone();
@@ -839,7 +856,7 @@ pub(super) use plan_random_sampler;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n)?;
+    let (n, live) = picks(ctx, "numToSelect", n, false)?;
     plan_random_sampler!(ctx, attrs, n, live, numToSelect, None)
 }
 
