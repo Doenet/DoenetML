@@ -163,9 +163,15 @@ the spec is silent (#4803).
   `$L.vertices` of such a shape, read whole, is still refused.
 - A list of maths where points are read (`vertices="$l"`, `<list
   type="point">$l</list>`) is a point from each when each is written as a
-  pair. Any other (a triple among them, a `<mathInput list>`, a function's
-  `maxima`) is refused at load, a gap to close: it was read as one point,
-  or lost a coordinate, with nothing said.
+  pair. A polyline or a polygon whose `vertices` are one math that lists
+  points (a function's `maxima`, a `<mathInput list>`) is a shape over
+  iterations, a vertex for each entry the math holds, of its dimension.
+  Any other (a triple among the written ones, such a math beside other
+  points or in a line) is refused at load, a gap to close: it was read as
+  one point, or lost a coordinate, with nothing said.
+- A point or a vector whose content, `extend` or attribute is a math has as
+  many coordinates as the math has entries, up to three; a circle's
+  `center` its first two, with the warning of a dropped coordinate.
 - A point or a vector made from one vertex of a shape in space (its
   content, `extend`, `copy`, `coords`, a vector's `tail` or `head`), and a
   polygon or a polyline with one among its `vertices`, has all its

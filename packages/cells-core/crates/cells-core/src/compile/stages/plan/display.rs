@@ -5,6 +5,7 @@
 use super::Planning;
 use super::copies::AttrSite;
 use crate::compile::*;
+use crate::components::Collection;
 use crate::components::values::over_value::is_over_value;
 use crate::fmath;
 
@@ -616,7 +617,10 @@ impl Planning<'_> {
     /// by its `extend` or its one child, when it names one.
     fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
         let d = self.rd.dast;
-        let m = match d.attr_peek(node, "extend") {
+        let from = d
+            .attrs(node)
+            .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)));
+        let m = match from {
             Some(a) => self.rd.single_macro(a),
             None => {
                 // Beside other items it is some of the entries, not the list.
@@ -698,6 +702,94 @@ impl Planning<'_> {
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
         self.setting_of(t, q, name, false)
+    }
+
+    /// A copy's own `hide`, where it writes none. A copy of an entry of a
+    /// list holds the one the entry had when the copy was made (COPIES-1.2,
+    /// COPIES-1.5, #4444, #4498). A copy of a component whole has what its
+    /// source writes: a reference stays live (COPIES-1.6); a literal, or
+    /// nothing, is a value of its own, which one with state starts at its
+    /// source's (COPIES-1.2).
+    pub(super) fn hide_as_copied(&mut self, t: TemplateId, e: ElemId) {
+        if !self.hide_written && !self.hide_named {
+            return;
+        }
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (node, component_type, copy) = (row.node, row.component_type, row.copy);
+        if row.cloned || node == NodeId::NONE || d.attr_peek(node, "hide").is_some() {
+            return;
+        }
+        let (Some(p), Some(pi)) = (row.extend, component_type.prop_index("hide")) else {
+            return;
+        };
+        let plan = &self.ar.refs[p.index()];
+        // An index into a list, a sort or a collect; one that reaches what
+        // a repeat's iteration or a select's pick holds names a component.
+        let entry = !plan.entries.is_empty()
+            || match plan.steps[..] {
+                [.., Step::Item(over, _)] => over != Collection::Picks,
+                [.., Step::Iter(_) | Step::InOption(_), Step::Elem(_)] => false,
+                _ => plan.node != NodeId::NONE && d.macro_ends_in_index(plan.node),
+            };
+        // An extend is hidden as its referent is; of an entry of a list's
+        // values no component is the referent, so `$x.hide` reads it here.
+        if !copy.unlinked() && (plan.entries.is_empty() || !self.hide_named) {
+            return;
+        }
+        // A type that plans its own `hide` (a point's) takes what its source
+        // writes: only an entry's is held here.
+        match self.tables[t.index()].plans[e.index()].props.get(pi) {
+            Some(planned) if is_absent(planned) => {}
+            Some(Source::Flow(_)) if entry => {}
+            _ => return,
+        }
+        let Some(q) = self.rd.own_hide_of(&mut self.ar, t, p) else {
+            return;
+        };
+        let with_state = copy == CopyKind::CopyWithState;
+        let written = if entry { None } else { self.written_hide(t, q) };
+        let source = match written {
+            _ if !copy.unlinked() => Source::reference(q),
+            Some(WrittenHide::Reference) => Source::reference(q),
+            None if !entry && !with_state => Source::reference(q),
+            Some(WrittenHide::Literal(on)) if !self.hide_named => Source::constant(on),
+            Some(WrittenHide::Literal(on)) if !with_state => Source::given(on),
+            _ => {
+                // Read as true or false: one not given is false.
+                if let Some(prop) = self.ar.refs[q.index()].prop
+                    && let Some(own) = RefProp::named(prop.of, crate::components::derived::OWN_HIDE)
+                {
+                    self.ar.ref_mut(q).prop = Some(own);
+                }
+                Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(q, Sel::Whole))))
+            }
+        };
+        self.tables[t.index()].plans[e.index()].props[pi] = source;
+    }
+
+    /// The `hide` that what `q` names writes, through what it extends; None
+    /// where that isn't known until the document is built.
+    fn written_hide(&self, t: TemplateId, q: RefId) -> Option<WrittenHide> {
+        let (mut t, mut q) = (t, q);
+        for _ in 0..32 {
+            let (rt, re) = self.rd.target_in_iterations(&self.ar, t, q)?;
+            let row = self.rd.referent_row(rt, re);
+            if row.node == NodeId::NONE {
+                return None;
+            }
+            if let Some(a) = self.rd.dast.attr_peek(row.node, "hide") {
+                return Some(match self.rd.attr_text(a) {
+                    Some(text) => WrittenHide::Literal(literal_setting("hide", &text)),
+                    None => WrittenHide::Reference,
+                });
+            }
+            match row.extend {
+                None => return Some(WrittenHide::Literal(0.0)),
+                Some(p) => (t, q) = (rt, p),
+            }
+        }
+        None
     }
 
     fn sole_child_setting(
@@ -871,6 +963,14 @@ impl Planning<'_> {
         plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
     }
+}
+
+/// The `hide` a component writes ([`Planning::written_hide`]).
+enum WrittenHide {
+    /// A literal, or nothing: 1 or 0.
+    Literal(f64),
+    /// A reference or a condition.
+    Reference,
 }
 
 /// Whether type `ty` is a list over a value: maths', texts' or booleans'.

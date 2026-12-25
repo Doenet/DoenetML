@@ -2097,9 +2097,12 @@ impl<'c> Stamp<'c> {
     }
 
     /// Copy `referent`'s own entries, if it decides them, to `c`, which
-    /// takes its ports.
+    /// takes its ports. A stand-in of one value (of a selection of one)
+    /// has no entries to be of a kind.
     pub(super) fn copy_shape(&mut self, c: Comp, referent: Comp) {
-        if let Some(own) = self.shape(referent).own {
+        if let Some(own) = self.shape(referent).own
+            && crate::components::ListShape::decides(self.component_type(c))
+        {
             self.g.own_entries.insert(c, own);
         }
     }

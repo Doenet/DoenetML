@@ -9582,11 +9582,10 @@ expectedFailures:
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected warning doenet-w0200 at "$c.styleNumber"'
     cells:
-        ref: "#3850"
-        reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
+        ref: "#4809"
+        reason: "the expected text has a second b, which the collect of maths doesn't gather"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$c.styleNumber"'
 ```
 
 ```yaml case

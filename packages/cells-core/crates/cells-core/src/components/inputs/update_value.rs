@@ -6,7 +6,7 @@ use crate::components::define::*;
 use crate::components::values::list::Joined;
 use crate::document::ActionView;
 use crate::error::Result;
-use crate::program::Post;
+use crate::program::{Post, SymKind};
 use crate::tick::Request;
 
 component! {
@@ -169,9 +169,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => None,
     };
     let target_expr = match &attrs.target {
-        Some(source) if matches!(kind, Some(ValueKind::Math | ValueKind::Point)) => ctx
+        Some(source) if kind == Some(ValueKind::Point) => ctx
             .operand_expr(source)
-            .map(|id| Source::Flow(Flow::MathHandle(id, Post::None))),
+            .map(|id| Wire::from(Source::Flow(Flow::MathHandle(id, Post::None)))),
+        // As an entry in a math input bound to it is: a coordinate takes a
+        // math that is no number, and so does a `<math>3</math>`.
+        Some(source) if matches!(kind, Some(ValueKind::Math | ValueKind::Number)) => {
+            Some(super::math_input::bound_expr(ctx, &mut wiring, source))
+        }
         _ => None,
     };
     // True or false for a number target is no number it can take
@@ -353,6 +358,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // With no `type` written, `newValue` is read as the target's type
     // (ACTIONS-1.3): a text target's as a text, a choice input's the text
     // of the choice it chooses (#3770).
+    let text_ref = match attrs.newValue.as_ref().map(|v| &v.value) {
+        Some(ChildValue::Reference(p))
+            if matches!(
+                kind,
+                Some(ValueKind::Math | ValueKind::Number | ValueKind::Point)
+            ) && ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Text) =>
+        {
+            Some(*p)
+        }
+        _ => None,
+    };
     let new_value = new_value(
         ctx,
         attrs.newValue,
@@ -365,7 +381,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         kind == Some(ValueKind::Point),
         &mut wiring,
     )?;
-    let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
+    // A text a math or a number takes is the math it writes, as its content
+    // reads it (REFERENCES-2.2, #4147).
+    let new_value = match text_ref {
+        Some(p) => {
+            let text = wiring.hidden(Source::reference(p));
+            Wire::computed(OpSpec::Sym(SymKind::TextAsMath), vec![text])
+        }
+        None => new_value,
+    };
+    let target_expr = target_expr.unwrap_or_else(Wire::absent);
     wiring.set_planned(Planned {
         target,
         newValue: new_value,
@@ -503,6 +528,21 @@ fn new_value(
     let given = |x: f64| Wire::given(GivenId::Attr(attr::newValue, 0), x);
     Ok(match &v.value {
         ChildValue::Blank => Wire::absent(),
+        // A math's expression where it is one, else its number (#4147).
+        ChildValue::Reference(p)
+            if post.is_some() && ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Math) =>
+        {
+            let value = Source::reference(*p);
+            match ctx.operand_expr(&value) {
+                Some(id) => {
+                    let post = post.unwrap_or(Post::None);
+                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, post)));
+                    let number = wiring.hidden(value);
+                    Source::held_of(expr, number).into()
+                }
+                None => value.into(),
+            }
+        }
         ChildValue::Reference(p) => Source::reference(*p).into(),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("true") => given(1.0),
         ChildValue::Text { text, .. } if text.trim().eq_ignore_ascii_case("false") => given(0.0),
@@ -599,6 +639,12 @@ fn reads_as_condition(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) 
     }
 }
 
+/// The real number math `e` is, if it is one.
+fn real_number(e: &math_expressions::Expr) -> Option<f64> {
+    let v = crate::sym::engine::evaluate_to_constant(e)?;
+    (v.im == 0.0 && !v.re.is_nan()).then_some(v.re)
+}
+
 /// `trigger` (and the current core's `updateValue`): requests
 /// `newValue`'s current value on its target: an expression, or a number
 /// for a target that holds one, on the target's expression, anything
@@ -645,16 +691,15 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no
         // math: a number given is that coordinate.
-        (true, false) => match view.math(at.newValue) {
-            Some(math_expressions::Expr::Num(n))
-                if view
-                    .target()
-                    .is_some_and(|c| view.type_of(c) == ComponentType::Point) =>
-            {
-                return vec![view.request(at.target, n.to_f64())];
-            }
-            _ => return Vec::new(),
-        },
+        (true, false) => {
+            // Any other target that holds a number: the number the math is,
+            // `2/4` 0.5; a math that is none is refused (ACTIONS-1.3).
+            let number = view.math(at.newValue).and_then(real_number);
+            return vec![match number {
+                Some(x) => view.request(at.target, x),
+                None => view.refused(),
+            }];
+        }
         // A number for a target that holds an expression (a math list's
         // entry, `$l[2]`, whose value is its expression): that number as
         // the expression (#3163).
@@ -665,6 +710,8 @@ fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
             );
             return Vec::new();
         }
+        // No number (a blank, a math of a symbol) is refused.
+        (false, false) if view.value(at.newValue).is_nan() => return vec![view.refused()],
         (false, false) => at.target,
     };
     // A choice input's value: the choice shown whose text is the new one,

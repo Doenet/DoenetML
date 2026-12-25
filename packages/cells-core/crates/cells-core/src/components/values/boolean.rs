@@ -21,9 +21,9 @@ component! {
         value: children { rendered },
         // Shown neither drawn nor in its parent's text, as a `<text>`'s.
         hide: display,
-        // The word it is shown with, `true` or `false` (boolean.text,
-        // #3535).
-        text: computed(OpSpec::Sym(crate::program::SymKind::Join { n: 1, kinds: 0, booleans: true }), [value]) { text },
+        // The word it is shown with, `true` or `false`, in the document's
+        // language (boolean.text, #3535, #3537).
+        text: computed(OpSpec::Sym(crate::program::SymKind::BooleanWord { local: true }), [value]) { text },
         // Attributes read back as the current core shows them (ADR 0124).
         symbolicEquality: echo("false"),
         expandOnCompare: echo("false"),

@@ -47,11 +47,17 @@ impl EntryKind {
 }
 
 impl ListShape {
+    /// Whether an element of type `ty` decides what its entries are: its
+    /// operands', or its `type`'s.
+    pub fn decides(ty: ComponentType) -> bool {
+        ty.list_entry() == Some(EntryKind::Any) || ty.entries_by_type()
+    }
+
     /// The shape of an element of type `ty` whose entries are `own` when
     /// it decides them; None for the type's.
     pub fn new(ty: ComponentType, own: Option<EntryKind>) -> ListShape {
         debug_assert!(
-            own.is_none() || ty.list_entry() == Some(EntryKind::Any) || ty.entries_by_type(),
+            own.is_none() || Self::decides(ty),
             "only an element of a type whose entries are its operands', or follow its `type`, \
              decides its entries"
         );
