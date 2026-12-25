@@ -890,6 +890,15 @@ impl Document {
         }
     }
 
+    /// The text of each item of the list a math cell holds; none for any
+    /// other value.
+    pub(crate) fn math_item_texts(&self, cell: CellIdx) -> Option<Vec<String>> {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.item_texts(h),
+            _ => None,
+        }
+    }
+
     /// The expression a math cell holds as the JavaScript math tree, in
     /// JSON (`["interval", ["tuple", 1, 2], ["tuple", false, true]]`):
     /// what text cannot tell apart (an open interval from a tuple); empty

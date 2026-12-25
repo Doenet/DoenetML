@@ -5204,6 +5204,12 @@ impl<'a> SourceReader<'a> {
                             // (`$c.center.y`), which must end the path.
                             if i + 1 != parts.len() {
                                 if !point_parts {
+                                    if after_iface
+                                        && let Some(lacks) =
+                                            self.nearest_lacking(&steps, &names[i..], m)
+                                    {
+                                        return Err(lacks);
+                                    }
                                     return Err(Error::PathTooDeep(display.to_string()));
                                 }
                                 let coord = d.strings.get(names[i + 1]).trim();
@@ -5289,6 +5295,15 @@ impl<'a> SourceReader<'a> {
                                     && component_type.canonical_prop(name) == "styleNumber")
                             });
                             let Some(sel) = sel else {
+                                // What some branch lacks names nothing
+                                // there, whatever the component of another
+                                // branch has (#4602).
+                                if after_iface
+                                    && let Some(lacks) =
+                                        self.nearest_lacking(&steps, &names[i..], m)
+                                {
+                                    return Err(lacks);
+                                }
                                 let (name, tag, prop) = (
                                     self.written_or_label(m, first + i, cur_t, e),
                                     self.written_tag(cur_t, e),
@@ -8472,6 +8487,49 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// The error of reference `m`, whose walk took `steps` into the branches
+    /// of a choice and can't go on at the names `rest`: the name nearest the
+    /// start that a branch lacks and another has (`doenet-e0093`,
+    /// CHOICES-1.5, DIAGNOSTICS-2.3, #4602). None where there is none.
+    fn nearest_lacking(&self, steps: &[Step], rest: &[StrId], m: NodeId) -> Option<Error> {
+        let Some(Step::Iface(cid, path)) = steps.last() else {
+            return None;
+        };
+        if self.names().text(*path.first()?).starts_with('.') {
+            return None;
+        }
+        let branches = &self.choice(*cid).branches;
+        let mut path = path.to_vec();
+        let written = path.len();
+        path.extend(rest.iter().map_while(|&n| self.names().id_of(self.dast, n)));
+        for n in 1..=path.len() {
+            let has = |&b: &TemplateId| !matches!(self.iface_hit(b, &path[..n]), NameHit::None);
+            if n > written && !branches.iter().any(has) {
+                return None;
+            }
+            if let Some(k) = branches.iter().position(|b| !has(b)) {
+                return Some(self.branch_lacks(*cid, k, &path[..n], m));
+            }
+        }
+        None
+    }
+
+    /// Branch `k` of choice `cid` has nothing named `id`, which reference
+    /// `m` reads (`doenet-e0093`).
+    fn branch_lacks(&self, cid: ChoiceId, k: usize, id: &[NameId], m: NodeId) -> Error {
+        let written = format!("${}", self.dast.macro_written(m));
+        let (choice, reason, mut args) = self.lacks_name(cid, k, id, false);
+        args.push(("reference", written.clone()));
+        Error::NameMissingInBranch {
+            written,
+            choice,
+            name: self.names().path_text(id),
+            reason,
+            mark: m,
+            args: Box::new(args),
+        }
+    }
+
     /// The every-branch error of reference `m` to interface name `id` of
     /// choice `cid` on a group's tag, as sealing gives it where a value
     /// reads the name: a branch lacks the name (`doenet-e0093`), or its
@@ -8500,32 +8558,7 @@ impl<'a> SourceReader<'a> {
             match self.iface_hit(b, id) {
                 NameHit::One(x) => types.push(self.stand_type_of(b, x, 0)),
                 NameHit::Ambiguous => return None,
-                NameHit::None => {
-                    let else_branch = matches!(def.conditions.get(k), Some(None)) && def.reactive;
-                    let branch = if else_branch {
-                        format!("the `<else>` of `{choice}`")
-                    } else {
-                        format!("{what} {} of `{choice}`", k + 1)
-                    };
-                    let mut args = crate::diagnostics::missing_name_args(
-                        &name,
-                        else_branch,
-                        def.reactive,
-                        k,
-                        &choice,
-                    );
-                    args.push(("reference", written.clone()));
-                    return Some(Error::NameMissingInBranch {
-                        written,
-                        reason: format!(
-                            "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
-                        ),
-                        choice,
-                        name,
-                        mark: m,
-                        args: Box::new(args),
-                    });
-                }
+                NameHit::None => return Some(self.branch_lacks(cid, k, id, m)),
             }
         }
         let first = *types.first()?;

@@ -1003,36 +1003,6 @@ expectedFailures:
             - "after step 10 (navigate): renders free: yMin"
             - "after step 10 (navigate): renders free: yMax"
             - "after step 11 (reload): renders free: navigable"
-    cells:
-        ref: "#4076, #3320"
-        reason: "every on/off setting refuses the change; $g.displayXAxis is 1"
-        fails:
-            - "after step 1 (setBoolean): renders g: xAxis"
-            - "after step 2 (setBoolean): renders g: yAxis"
-            - "after step 3 (setBoolean): renders g: xTickLabels"
-            - "after step 4 (setBoolean): renders g: yTickLabels"
-            - "after step 5 (setBoolean): renders g: xTicks"
-            - "after step 6 (setBoolean): renders g: yTicks"
-            - "after step 7 (setBoolean): renders g: border"
-            - "after step 8 (setBoolean): renders g: navigationBar"
-            - "after step 9 (setBoolean): renders free: navigable"
-            - "after step 9 (setBoolean): renders free: navigationBar"
-            - "after step 9 (setBoolean): $free.fixAxes is"
-            - "after step 10 (navigate): renders free: xMin"
-            - "after step 10 (navigate): renders free: xMax"
-            - "after step 10 (navigate): renders free: yMin"
-            - "after step 10 (navigate): renders free: yMax"
-            - "after step 11 (reload): renders g: xAxis"
-            - "after step 11 (reload): renders g: yAxis"
-            - "after step 11 (reload): renders g: xTicks"
-            - "after step 11 (reload): renders g: yTicks"
-            - "after step 11 (reload): renders g: xTickLabels"
-            - "after step 11 (reload): renders g: yTickLabels"
-            - "after step 11 (reload): renders g: border"
-            - "after step 11 (reload): renders g: navigationBar"
-            - "after step 11 (reload): renders free: navigable"
-            - "after step 11 (reload): $g.displayXAxis is"
-            - "after step 11 (reload): $g.showBorder is"
 ```
 
 ```yaml case
@@ -1147,13 +1117,6 @@ steps:
       expect:
           renders:
               g: { xMin: -8, width: 425px, aspectRatio: 1 }
-expectedFailures:
-    cells:
-        ref: "#4076"
-        reason: "$g.size takes the change, though the graph isn't redrawn"
-        fails:
-            - "after step 1 (typeText): ts shows"
-            - "after step 1 (typeText): $g.size is"
 ```
 
 ```yaml case
@@ -3622,7 +3585,6 @@ expectedFailures:
         ref: "#4110, #4252"
         reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
         fails:
-            - "a1 shows"
             - "renders item1: anchor is"
             - "renders item2: anchor is"
             - "$item2.disabled is"
@@ -3840,12 +3802,11 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153"
-        reason: "a text input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
+        ref: "#4237"
+        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
+            - 'after step 9 (drag): renders ti: anchor is'
+            - 'after step 10 (drag): renders u: anchor is'
 ```
 
 ```yaml case
@@ -4060,12 +4021,11 @@ steps:
           references: [{ ref: $u.disabled, value: true }]
 expectedFailures:
     cells:
-        ref: "#2985, #4153"
-        reason: "a boolean input takes no anchor, positionFromAnchor or draggable, and has none of them as a property"
+        ref: "#4237"
+        reason: "a drag moves one whose draggable, given by an input or a bound input, is false: the bridge's drag of an anchor doesn't ask for it"
         fails:
-            - 'renders ti'
-            - 'renders u'
-            - 'after step 1 (drag): a shows'
+            - 'after step 9 (drag): renders ti: anchor is'
+            - 'after step 10 (drag): renders u: anchor is'
 ```
 
 ```yaml case
