@@ -3174,7 +3174,7 @@ expectedFailures:
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
-            - 'after step 3 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
+            - 'after step 3 (click): v shows "( 9, 2 ) | ( 9, 2 ) | ( 9, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 9, 2 ), ( 3, 4'
             - "after step 3 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
