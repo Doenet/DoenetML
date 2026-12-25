@@ -137,3 +137,156 @@ fn a_reference_to_a_copied_cell_loads() {
     .unwrap();
     assert_eq!(text(&d, "p"), "[2] [2]");
 }
+
+/// One in a repeat's iteration (`$r[2].c`) reads that iteration's value and
+/// components; a copy holds its own.
+#[test]
+fn one_in_an_iteration_is_shown_again() {
+    let r = r#"<repeatForSequence name="r" length="3" valueName="v"><mathInput name="z" prefill="4"><label>z</label></mathInput><conditionalContent name="c"><case condition="$z=5">y$v</case><else>n$v</else></conditionalContent></repeatForSequence>"#;
+    for (after, before, typed) in [
+        (r#"<p name="p">$r[1].c $r[2].c</p>"#, "n1 n2", "n1 y2"),
+        (
+            r#"<p name="p"><conditionalContent extend="$r[2].c"/></p>"#,
+            "n2",
+            "y2",
+        ),
+        (
+            r#"<group name="g">$r[2].c</group><p name="p">$g</p>"#,
+            "n2",
+            "y2",
+        ),
+        (
+            r#"<repeatForSequence name="q" length="3" valueName="k"><p name="w">$r[$k].c</p></repeatForSequence><p name="p">$q[1].w.text $q[2].w.text</p>"#,
+            "n1 n2",
+            "n1 y2",
+        ),
+    ] {
+        let source = format!("{r}{after}");
+        for load in [load, load_unpruned] {
+            let mut d = load(&source).unwrap();
+            assert!(d.diagnostics().is_empty(), "{:?}", d.diagnostics());
+            assert_eq!(text(&d, "p"), before, "{source}");
+            type_into(&mut d, "r[2].z", "5");
+            assert_eq!(text(&d, "p"), typed, "{source}");
+            assert_eq!(reference::check(&d), None);
+        }
+    }
+    // In a section and its copy: each reads its own repeat.
+    let mut d = load(&format!(
+        r#"<section name="s">{r}<p name="q">$r[2].c</p></section><section name="t" copy="$s"/><section name="u" extend="$s"/>"#
+    ))
+    .unwrap();
+    type_into(&mut d, "s.r[2].z", "5");
+    assert_eq!(
+        ["s.q", "t.q", "u.q"].map(|q| text(&d, q)),
+        ["y2", "n2", "y2"]
+    );
+    type_into(&mut d, "t.r[2].z", "5");
+    type_into(&mut d, "s.r[2].z", "1");
+    assert_eq!(
+        ["s.q", "t.q", "u.q"].map(|q| text(&d, q)),
+        ["n2", "y2", "n2"]
+    );
+}
+
+/// A copy that holds the repeat reads its own, wherever it stands in it,
+/// for a repeat in an iteration too.
+#[test]
+fn a_copy_of_the_repeat_reads_its_own_iteration() {
+    let z = r#"<mathInput name="z" prefill="4"><label>z</label></mathInput>"#;
+    for (held, four, five) in [
+        (
+            r#"<conditionalContent name="c"><case condition="$z=5">y$z</case><else>n$z</else></conditionalContent>"#,
+            "n4",
+            "y5",
+        ),
+        (
+            r#"<repeatForSequence name="c" length="2" valueName="w">$w:$z</repeatForSequence>"#,
+            "1:4, 2:4",
+            "1:5, 2:5",
+        ),
+    ] {
+        let r = format!(
+            r#"<repeatForSequence name="r" length="3" valueName="v">{z}{held}</repeatForSequence>"#
+        );
+        let q = r#"<p name="q">$r[2].c</p>"#;
+        for inside in [format!("{r}{q}"), format!("{q}{r}")] {
+            let mut d = load(&format!(
+                r#"<section name="s">{inside}</section><section name="t" copy="$s"/>"#
+            ))
+            .unwrap();
+            type_into(&mut d, "s.r[2].z", "5");
+            assert_eq!(
+                ["s.q", "t.q"].map(|q| text(&d, q)),
+                [five, four],
+                "{inside}"
+            );
+            type_into(&mut d, "t.r[2].z", "5");
+            type_into(&mut d, "s.r[2].z", "4");
+            assert_eq!(
+                ["s.q", "t.q"].map(|q| text(&d, q)),
+                [four, five],
+                "{inside}"
+            );
+        }
+    }
+}
+
+/// So is a repeat or a select in one, with the draws it has there; one
+/// whose iteration may be missing is refused, a conditional's shows
+/// nothing while it is.
+#[test]
+fn a_repeat_or_a_select_in_an_iteration_is_shown_again() {
+    let d = load(
+        r#"<p name="p">$r[2].c</p><repeatForSequence name="r" length="3" valueName="v"><repeatForSequence name="c" length="2" valueName="w">$v$w</repeatForSequence></repeatForSequence>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&d, "p"), "21, 22");
+    let d = load(
+        r#"<p name="p">$r[2].c</p><repeatForSequence name="r" length="3" valueName="v"><p name="q"><select name="c" numToSelect="2"><option>$v a</option><option>b</option><option>d</option></select></p></repeatForSequence>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&d, "p"), text(&d, "r[2].q"));
+    let live = |held: &str| {
+        load(&format!(
+            r#"<mathInput name="n" prefill="1"><label>n</label></mathInput><repeatForSequence name="r" length="$n" valueName="v">{held}</repeatForSequence><p name="p">$r[2].c</p>"#
+        ))
+        .unwrap()
+    };
+    let d = live(r#"<repeatForSequence name="c" length="2" valueName="w">w$w</repeatForSequence>"#);
+    assert!(!d.diagnostics().is_empty());
+    assert_eq!(text(&d, "p"), "");
+    let mut d = live(
+        r#"<conditionalContent name="c"><case condition="$v=2">y$v</case><else>n</else></conditionalContent>"#,
+    );
+    assert_eq!(text(&d, "p"), "");
+    type_into(&mut d, "n", "2");
+    assert_eq!(text(&d, "p"), "y2");
+}
+
+/// Nor does a copy that holds both a section and what shows its
+/// conditional again read the original's.
+#[test]
+fn a_copy_of_both_reads_its_own_names() {
+    let s = r#"<section name="s"><mathInput name="x" prefill="4"><label>x</label></mathInput><conditionalContent name="c"><case condition="$x=5">y$x</case><else>n$x</else></conditionalContent></section>"#;
+    let q = r#"<p name="q">$s.c</p>"#;
+    for inside in [format!("{s}{q}"), format!("{q}{s}")] {
+        let mut d = load(&format!(
+            r#"<section name="g">{inside}</section><section name="h" copy="$g"/><number name="x">9</number>"#
+        ))
+        .unwrap();
+        type_into(&mut d, "g.s.x", "5");
+        assert_eq!(
+            ["g.q", "h.q"].map(|q| text(&d, q)),
+            ["y5", "n4"],
+            "{inside}"
+        );
+        type_into(&mut d, "h.s.x", "5");
+        type_into(&mut d, "g.s.x", "4");
+        assert_eq!(
+            ["g.q", "h.q"].map(|q| text(&d, q)),
+            ["n4", "y5"],
+            "{inside}"
+        );
+    }
+}

@@ -59,5 +59,5 @@ pub(in crate::compile) use refs::{
 pub(in crate::compile) use types::Typed;
 pub(in crate::compile) use value_elems::shows_notation;
 pub(crate) use values::ValueKind;
-pub(in crate::compile) use values::literal_value;
 pub(in crate::compile) use values::{joined_kind, literals_kind};
+pub(in crate::compile) use values::{literal_value, scientific_literal};

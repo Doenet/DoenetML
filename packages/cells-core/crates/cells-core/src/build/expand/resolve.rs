@@ -251,6 +251,13 @@ impl<'c> Builder<'c> {
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
+                    // One in error, reached through a pick, holds nothing
+                    // to index.
+                    Resolved::Comp(c)
+                        if self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        return Ok(Resolved::Missing);
+                    }
                     Resolved::Comp(c) => c,
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
@@ -259,13 +266,6 @@ impl<'c> Builder<'c> {
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
                         let ri = self.comp_repeat[c.index()];
-                        // A repeat in error, reached through a pick, has no
-                        // iterations.
-                        if ri.is_none()
-                            && self.components.component_type[c.index()].plays(Role::Refused)
-                        {
-                            return Ok(Resolved::Missing);
-                        }
                         assert!(!ri.is_none(), "planning made an iteration step of a repeat");
                         let r = &self.repeats[ri.index()];
                         r.iter_scopes
