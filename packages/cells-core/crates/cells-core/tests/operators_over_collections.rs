@@ -330,3 +330,56 @@ fn the_text_of_a_repeat_of_a_written_count_is_every_item() {
         }
     }
 }
+
+/// A list of more entries than one kinds mask tells of shows each as what
+/// it holds, whatever it is beside: a text, a math or a number.
+#[test]
+fn a_long_list_of_texts_or_of_maths_shows_each_entry() {
+    let joined = |f: &dyn Fn(u32) -> String| (1..=200).map(f).collect::<Vec<_>>();
+    let texts = joined(&|k| format!("a{k}"));
+    let maths = joined(&|k| {
+        if k % 3 == 0 {
+            format!("{k}")
+        } else {
+            format!("x{k}")
+        }
+    });
+    for (ty, entries) in [("text", texts), ("math", maths)] {
+        let doc = load(&format!(
+            r#"<list type="{ty}" name="l">{}</list><p name="q"><text>$l</text>|$l[150]</p>"#,
+            entries.join(" ")
+        ))
+        .unwrap();
+        let of = |s: String| s.replace(['_', ' '], "");
+        assert_eq!(
+            of(shown(&doc)),
+            of(format!("{}|{}", entries.join(", "), entries[149])),
+            "{ty}"
+        );
+    }
+}
+
+/// A write to an entry past the 64th goes to what is written there.
+#[test]
+fn a_write_past_the_first_entries_of_a_long_list_is_sent_on() {
+    let entries: Vec<_> = (1..=100)
+        .map(|k| {
+            if k == 90 {
+                "$t".into()
+            } else {
+                format!("a{k}")
+            }
+        })
+        .collect();
+    let mut doc = load(&format!(
+        r#"<text name="t">first</text><list type="text" name="l">{}</list>
+        <updateValue name="u" target="$l[90]" newValue="second" type="text"/>
+        <p name="q">$l[90]|$l[91]|$t</p>"#,
+        entries.join(" ")
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "first|a91|first");
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(shown(&doc), "second|a91|second");
+}
