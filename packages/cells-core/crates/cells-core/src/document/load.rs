@@ -749,7 +749,7 @@ pub(super) fn settle(
                 let a = built.cells[cell.index()];
                 let b = built.cells[source.index()];
                 let b = built.interned_copy(b, &mut returned.runtime_strings, &returned.typed);
-                if a != b && !(a.is_nan() && b.is_nan()) {
+                if a != b && a.to_bits() != b.to_bits() {
                     built.cells[cell.index()] = b;
                     late = true;
                 }

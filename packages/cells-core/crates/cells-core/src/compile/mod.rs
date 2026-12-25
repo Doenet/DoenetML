@@ -1257,6 +1257,19 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     {
         read.push(name);
     }
+    // A `<latex>` with a name may be read as its math (#4516).
+    let named_latex = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && dast.attr_peek(n, "name").is_some()
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.def().default_prop == Some("math"))
+        });
+    // Its LaTeX is that of the values in it.
+    if named_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+        read.push(name);
+    }
     // A choice input whose choices each hold a math reads each choice's
     // math as its values (#3731).
     let math_choices = (0..dast.len())
@@ -1268,7 +1281,9 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                         if f(dast, n).is_some())
                 })
         });
-    if math_choices && let Some(&name) = all.iter().find(|&&a| a == "math") {
+    if (math_choices || named_latex)
+        && let Some(&name) = all.iter().find(|&&a| a == "math")
+    {
         read.push(name);
     }
     // A math as written, which a comparison as written reads of each
