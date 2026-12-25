@@ -690,7 +690,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A literal prefill a document reads (`$mi.prefill`) is one it may
     // write: followed until the reader enters a value (ADR 0012, amended).
     let followed = matches!(given, GivenId::Attr(..)) && crate::compile::name_read("prefill");
-    let tree = if text.is_empty() {
+    let tree = if text.is_empty() && matches!(attrs.list, Some(Some(true))) {
+        // Nothing entered in a list input: a list of no items, as an entry
+        // of nothing is (mathInput.list, #3250), not one blank.
+        Some(crate::sym::Tree::Shape(crate::sym::Shape::List, Vec::new()))
+    } else if text.is_empty() {
         None
     } else {
         // Build-time only, so a throwaway engine parses it, as the input

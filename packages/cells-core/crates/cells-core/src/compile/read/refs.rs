@@ -5788,7 +5788,11 @@ impl<'a> SourceReader<'a> {
                                 if self.group_of_an_error(ar, cur_t, e) {
                                     return Ok(ar.push_ref(RefPlan::nothing(m)));
                                 }
-                                return Err(if component_type.lists_items() {
+                                // An input that repeats its cells is one
+                                // component, not a collection of them.
+                                let collection =
+                                    component_type.lists_items() && !component_type.is_input();
+                                return Err(if collection {
                                     Error::CollectionHasNoProp { name, tag, prop }
                                 } else {
                                     Error::UnknownProp { name, tag, prop }
@@ -11161,6 +11165,30 @@ pub(in crate::compile) fn response_names(name: &str) -> Option<(bool, bool)> {
         "currentResponse" => Some((false, false)),
         _ => None,
     }
+}
+
+/// Whether node `n` is a reference through an answer's responses
+/// (`$a.submittedResponse`, `$a.currentResponses.mi`).
+pub(crate) fn names_responses(d: &Dast, n: NodeId) -> bool {
+    n != NodeId::NONE
+        && d.kind(n) == NodeKind::Macro
+        && (d.macro_path(n).iter().skip(1))
+            .any(|&name| response_names(d.strings.get(name).trim()).is_some())
+}
+
+/// Whether a request might reach an answer's responses through what names
+/// them: the document names some, and holds an action that writes a value,
+/// an input bound to one, or what a reader drags.
+pub(in crate::compile) fn writes_through_responses(d: &Dast) -> bool {
+    let nodes = || NodeId::below(d.len());
+    nodes().any(|n| names_responses(d, n))
+        && nodes().any(|n| {
+            d.kind(n) == NodeKind::Element
+                && (matches!(d.str(n), "updateValue" | "graph")
+                    || d.attr_peek(n, "bindValueTo").is_some()
+                    || ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+                        && (d.children(n).iter()).any(|&k| d.kind(k) == NodeKind::Macro))
+        })
 }
 
 /// A named sequence read whole whose length changes

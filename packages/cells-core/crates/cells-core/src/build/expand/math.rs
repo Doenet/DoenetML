@@ -570,8 +570,20 @@ impl<'c> Builder<'c> {
         let pi = self.slots().port_of(comp, slot);
         let [value, written, expr] = crate::components::values::math::form_ports(ty)?;
         let i = self.comp_instance[comp.index()];
-        if ![value, written, expr].contains(&pi) || i.is_none() || self.is_symbolic(comp) {
+        if ![value, written, expr].contains(&pi) || self.is_symbolic(comp) {
             return None;
+        }
+        if i.is_none() {
+            // What a conditional shows has one where a case's math does.
+            let members = self.stand_ins.get(&comp)?.clone();
+            let has = members.into_iter().any(|m| {
+                let ty = self.components.component_type[m.index()];
+                crate::components::values::math::form_ports(ty).is_some_and(|[value, ..]| {
+                    let value = self.slot(m, value);
+                    self.lowered_ports(value, depth - 1).is_some()
+                })
+            });
+            return has.then_some((comp, value, written, expr));
         }
         let inst = self.instances[i.index()];
         let plan = self.compiled.plans.templates[inst.template.index()].plan(inst.elem);

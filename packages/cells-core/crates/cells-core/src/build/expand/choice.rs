@@ -353,7 +353,8 @@ impl<'c> Builder<'c> {
                     let n_m = self.slots().n_public(m);
                     // A symbolic stand-in's expression, from a member whose
                     // value is a number (a lowered math, or a number): that
-                    // number as an expression, as the template graph has it.
+                    // number as an expression, as the template graph has it,
+                    // or its text as written (`$v + 1`, #3471).
                     if symbolic && Some(pi) == expr && !self.is_symbolic(m) {
                         return match mt
                             .default_prop()
@@ -362,6 +363,9 @@ impl<'c> Builder<'c> {
                         {
                             Some(q) => {
                                 let value = self.slot(m, q);
+                                if let Some(form) = self.lowered_form(value, scope) {
+                                    return form;
+                                }
                                 self.op_slot(
                                     OpSpec::Sym(SymKind::NumberAsMath {
                                         writes: false,

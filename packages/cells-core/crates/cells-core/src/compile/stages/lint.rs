@@ -2524,7 +2524,8 @@ fn shown_as_source(d: &Dast) -> crate::fx::HashSet<NodeId> {
 }
 
 /// Every node inside an element whose content is another document's
-/// source (`source_content`, a `<codeEditor>`'s, ADR 0118).
+/// source (`source_content`, a `<codeEditor>`'s, ADR 0118) or source to
+/// show (`shows_source`, a `<displayDoenetML>`'s, ADR 0119).
 pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     fn mark(d: &Dast, n: NodeId, set: &mut crate::fx::HashSet<NodeId>) {
         for &c in d.children(n) {
@@ -2540,7 +2541,10 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
     for n in NodeId::below(d.len()) {
         if d.kind(n) == NodeKind::Element
             && !set.contains(&n)
-            && ComponentType::from_tag(d.str(n)).is_some_and(|t| t.def().flags.source_content)
+            && ComponentType::from_tag(d.str(n)).is_some_and(|t| {
+                let flags = &t.def().flags;
+                flags.source_content || flags.shows_source
+            })
         {
             mark(d, n, &mut set);
         }

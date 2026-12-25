@@ -35,6 +35,8 @@ pub(in crate::compile) use points::{
 mod reader;
 mod rebase;
 mod refs;
+pub(crate) use refs::names_responses;
+pub(in crate::compile) use refs::writes_through_responses;
 pub(in crate::compile) use refs::{
     ItemMade, Written, is_names_nothing, response_names, same_index,
 };
