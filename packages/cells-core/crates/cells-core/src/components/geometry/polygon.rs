@@ -7,7 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
-use crate::program::{Pivot, RigidOpts, SymKind, VecOp};
+use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
 use crate::tick::snap::Shape;
 
 component! {
@@ -437,12 +437,12 @@ pub(super) fn only_in_the_plane<const N: usize>(
 /// The third coordinate, 0 while it has two, of a point whose dimension is
 /// a value's, by its `z` and its count of coordinates; and whether it has
 /// three, 1 or 0.
-pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [RefId; 2]) -> [Port; 2] {
-    let dims = wiring.hidden(Source::reference(dims));
+pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [Source; 2]) -> [Port; 2] {
+    let dims = wiring.hidden(dims);
     let three = wiring.hidden(Source::constant(3.0));
     let three = wiring.hidden(Source::computed(OpSpec::Eq, vec![dims, three]));
     // The number it is: a vertex of another shape holds it as math.
-    let held = wiring.hidden(Source::reference(z));
+    let held = wiring.hidden(z);
     let z = wiring.hidden(Source::value_of(held, held));
     let zero = wiring.hidden(Source::constant(0.0));
     let which = wiring.hidden(Source::computed_k(OpSpec::Add, three, 1.0));
@@ -525,11 +525,29 @@ pub(super) fn in_space(
             .expect("a point whose dimension is a value's: checked above");
         wiring.hidden(Source::computed_k(OpSpec::Add, any, 2.0))
     });
-    let held: Vec<Port> = xy
-        .iter()
-        .zip(&zs)
-        .map(|(&xy, &z)| held_point(wiring, count, xy, z))
-        .collect();
+    // A point that is one math is read whole, so a write of the points
+    // reaches the math once.
+    let mut held = Vec::with_capacity(xy.len());
+    for (k, (&xy, &z)) in xy.iter().zip(&zs).enumerate() {
+        let math = match points.get(k) {
+            Some(GivenPoint::Ref(p)) if ctx.live_point(*p)?.is_some() => ctx.point_math(*p),
+            _ => None,
+        };
+        held.push(match math {
+            Some(p) => {
+                let id = ctx
+                    .entry_math(&ListEntry::Ref(p))
+                    .expect("a reference is math");
+                let whole = wiring.hidden(Source::sym_expr(id, Post::None));
+                let dims = count.unwrap_or_else(|| wiring.hidden(Source::constant(3.0)));
+                wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::PointInSpace),
+                    vec![whole, dims],
+                ))
+            }
+            None => held_point(wiring, count, xy, z),
+        });
+    }
     let list = wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::ListOf {
             n: byte(held.len()),

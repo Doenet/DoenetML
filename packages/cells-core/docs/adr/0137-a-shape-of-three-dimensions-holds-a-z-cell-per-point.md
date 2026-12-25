@@ -140,9 +140,29 @@ the spec is silent (#4803).
 - **A point, a vector's content or another shape given one of its points or
   its center** follows it: its third coordinate is the one `inSpace` holds,
   read one-way, and its count of coordinates the shape's (2026-12-25).
-- **Not yet:** a list given its points reads their first two coordinates,
-  with nothing said, while its value has three. A vector given one as its
-  tail or head has no value then.
+- **A list given its points** (`<list extend="$pg.vertices"/>`, or as
+  pieces among others) is a list over their math, each entry with the
+  shape's count of coordinates (2026-12-25). A vertex that is one math is
+  read whole (`SymKind::PointInSpace`: padded with 0 to the shape's count,
+  and written back without the padding), so a change through the list
+  reaches the math once.
+- **One math is one point of as many coordinates as its value**: a plain
+  `<mathInput>`, or a `<math>` not written as a tuple of another count than
+  three, given as a point, a vertex, or a piece of a list of points. It was
+  read as a point of two, its third dropped with nothing said.
+- A `<repeat>` over a shape's points (`for="$pg.vertices"`, #2989) has a
+  point per vertex, its third coordinate and its `numDimensions` read from
+  `inSpace` and the shape. A shape made from such an item, or from a point
+  inside an iteration (`$r[2].A`), follows its dimension; one made from a
+  whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
+  gap to close.
+- **Gaps to close, not accepted differences** (the JavaScript core shows
+  each with three coordinates): a vector given such a vertex as its tail or
+  head has no value; a `copy` of a vertex is an error at load; an `extend`,
+  a `<vector>`, a `coords` of a circle's center or the like given a
+  `<math>` written `(1,2,3)` is blank, with an info (`doenet-i0053`); and a
+  vertex given a value of four coordinates shows its first two, with
+  nothing said (#4315).
 - **No cost in the plane:** `inSpace` is planned only for a shape with a
   point of three, or one given by an entry of a list over a value.
 
@@ -161,6 +181,5 @@ the spec is silent (#4803).
   coordinates, three, or no value while they disagree, when all of it is
   blank. Nothing can tell this at the load, so no diagnostic says so (ADR
   0013).
-- **Not yet:** a plain `<mathInput>`'s point, named by itself or as the one
-  piece of a list, counts as one of two coordinates, in a ray as in a
-  vector.
+- A plain `<mathInput>`'s point counts as many coordinates as its value
+  has in a ray too (2026-12-25).

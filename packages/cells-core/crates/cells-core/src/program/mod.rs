@@ -22,9 +22,9 @@ mod vector;
 
 pub use constrain::Target;
 pub use instr::{
-    BEZIER_POINT_CELLS, DOMAIN_CELLS, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx, ODE_FIXED,
-    OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry, SymIdx,
-    SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
+    ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
+    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
@@ -1073,6 +1073,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             out[0] = handle(v(0))
                 .and_then(|h| engine.list_item(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::PointInSpace => {
+            out[0] = match handle(v(0)) {
+                Some(h) => crate::sym::math_ops::point_in_space(engine, h, v(1)).to_value(),
+                None => v(0),
+            }
         }
         // The missing value has no entries; a NaN that is no handle is
         // one, as a number is (ADR 0063).
