@@ -837,6 +837,9 @@ pub enum SymKind {
     SubstituteFunction {
         /// How many inputs.
         k: u8,
+        /// Which are lists given whole (bit `i` for input `i`), whose items
+        /// are the inputs: a missing one is empty, and gives none.
+        lists: u64,
     },
     /// [`Self::SubstituteFunction`] at the `n` entries of input 10, a
     /// tuple, of a function with as many outputs: an iterate from the one
@@ -2450,7 +2453,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -2895,7 +2898,7 @@ mod arity {
                 count: false,
             }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
-            OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::SubstituteFunction { k: 2, lists: 0 }),
             OpSpec::Sym(SymKind::IterateFunction { n: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
