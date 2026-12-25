@@ -1284,12 +1284,12 @@ fn rarely_seen_messages_send_their_values() {
             ][..],
         ),
         (
-            r#"<matrixInput name="mi" /><matrixInput extend="$mi" />"#,
+            r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select><math extend="$s" />"#,
             "cells-banned",
             &[
-                ("componentType", "matrixInput"),
-                ("reason", "iterations"),
-                ("reference", "$mi"),
+                ("componentType", "math"),
+                ("reason", "needsIndex"),
+                ("reference", "$s"),
             ],
         ),
         (
