@@ -393,9 +393,10 @@ impl Document {
         }
     }
 
-    /// Whether an element reads the first items of a collection.
+    /// Whether an element reads the first items of a collection, or would
+    /// were it shorter.
     fn reads_first_items(&self) -> bool {
-        !self.built.structure.capped.is_empty()
+        !self.built.structure.capped.is_empty() || !self.loaded.overfull.is_empty()
     }
 
     /// How many items elements must be compiled to read, where one was

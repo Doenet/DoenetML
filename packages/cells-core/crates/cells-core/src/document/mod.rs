@@ -180,6 +180,9 @@ pub struct Loaded {
     /// How it was loaded, kept where an element reads the first items of a
     /// collection: a state restored may have it compiled again to read more.
     pub(crate) options: Option<Arc<LoadOptions>>,
+    /// The elements that are errors for a collection too long for them
+    /// (`Plans::overfull`), which a shorter one may bring back.
+    pub(crate) overfull: Arc<[NodeId]>,
     /// The elements' stable keys, by which saved state names cells.
     pub(crate) keys: Arc<crate::compile::keys::Keys>,
     /// The document's structural depth: zero without repeats.
@@ -336,6 +339,7 @@ impl Loaded {
     /// What a load settles from `compiled`, which a document with a
     /// repeat keeps to rebuild from.
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
+        let overfull = compiled.plans.overfull();
         Loaded {
             literal_attrs: Arc::default(),
             list_answers: compiled.plans.list_answers.clone(),
@@ -363,8 +367,10 @@ impl Loaded {
             // what reads it was compiled for (#3847).
             compiled: (compiled.plans.has_repeats()
                 || !compiled.plans.variants.free_draws.is_empty()
-                || compiled.plans.reads_first_items())
+                || compiled.plans.reads_first_items()
+                || !overfull.is_empty())
             .then_some(compiled),
+            overfull: overfull.into(),
         }
     }
 }
