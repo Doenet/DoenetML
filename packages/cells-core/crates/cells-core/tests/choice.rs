@@ -3766,3 +3766,37 @@ fn a_collect_of_what_shows_it_is_a_cycle() {
         assert_eq!(text(&doc, "q"), "a", "{src}");
     }
 }
+
+/// How many items a repeat has, asked through an entry of what it repeats
+/// over, is a cycle: it was asked without end.
+#[test]
+fn a_repeat_over_a_list_of_its_own_items_is_a_cycle() {
+    let doc = load(
+        r#"<list name="x">$y[2]</list><repeat name="y" for="$x" valueName="v">$v</repeat><p name="q">a</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0005"]);
+    assert_eq!(text(&doc, "q"), "a");
+}
+
+/// A copy of an answer on a tag that is no answer is refused at the tag, as
+/// an extend is: its awards were cloned without an answer around them. An
+/// award that reads an extend of its own answer loads.
+#[test]
+fn a_tag_made_from_an_answer_and_an_award_that_reads_its_extend() {
+    for link in ["copy", "extend"] {
+        for tag in ["group", "section"] {
+            let doc = load(&format!(
+                r#"<answer name="x"><mathInput name="i"/><award><when>$i=1</when></award></answer><{tag} name="y" {link}="$x"/><p name="q">$x.creditAchieved</p>"#
+            ))
+            .unwrap();
+            assert!(codes_of(&doc).contains(&"doenet-e0065"), "{tag} {link}");
+            assert_eq!(text(&doc, "q"), "0", "{tag} {link}");
+        }
+    }
+    let doc = load(
+        r#"<answer name="x"><award><when><math extend="$y"/>=1</when></award></answer><answer name="y" extend="$x"/><p name="q">$x|$y</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "\u{ff3f}|\u{ff3f}");
+}
