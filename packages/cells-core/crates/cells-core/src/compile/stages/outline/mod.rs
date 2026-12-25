@@ -84,6 +84,9 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// The bare `$ref` children that may name a container, and read
+    /// through a container copy whose clones were not made yet.
+    awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
     /// The names registered for a choice shown again
     /// (`register_shown_names`).
     shown_names: HashSet<(TemplateId, ElemId, NameId)>,
@@ -262,6 +265,7 @@ impl<'a> Outlining<'a> {
             choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            awaiting_container_refs: Vec::new(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
             items_of_nothing: HashSet::default(),
@@ -344,6 +348,7 @@ impl<'a> Outlining<'a> {
         self.wrap_indexed_refs();
         crate::trace::span("ordered refs").run(|| self.add_ordered_refs());
         crate::trace::span("branch props").run(|| {
+            self.make_inner_names(0);
             self.make_branch_props(0);
             self.make_branch_items(0);
         });
@@ -356,10 +361,12 @@ impl<'a> Outlining<'a> {
         }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
+        self.make_awaiting_container_refs();
         // The options a container copy was just made of (`<group
         // extend="$s"/>`), as those written.
         self.wrap_indexed_refs();
         // And the choices those made.
+        self.make_inner_names(with_props);
         self.make_branch_props(with_props);
         self.make_branch_items(with_props);
         // A repeat's item is typed before the extends are planned: an
@@ -424,6 +431,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.count_gathered();
+        self.settle_order_kinds();
     }
 
     /// How many each collect of points gathers, where its source says
@@ -1870,6 +1878,23 @@ impl<'a> Outlining<'a> {
         ty.is_some_and(|ty| ty.only_in_owner() && ty.def().owner != parent)
     }
 
+    /// The literal `type` of list element `n`, or, when it writes none, of
+    /// the list it is a copy or an extend of, by its names (COPIES-1.1).
+    fn list_type_written(&self, n: NodeId) -> Option<String> {
+        let d = self.dast;
+        let mut at = n;
+        for _ in 0..32 {
+            if let Some(a) = d.attr_peek(at, "type") {
+                return self.rd().attr_text(a);
+            }
+            let a = ["extend", "copy", "copyWithState"]
+                .iter()
+                .find_map(|name| d.attr_peek(at, name))?;
+            at = self.named_by(at, a, d.str(at)).ok()??;
+        }
+        None
+    }
+
     /// Whether `n` is written, with a name, in a child only `parent`
     /// reads ([`Self::named_in_members`]).
     fn in_a_member(&self, t: TemplateId, parent: ElemId, n: NodeId) -> bool {
@@ -1944,9 +1969,7 @@ impl<'a> Outlining<'a> {
             // A `<list>` settles later as the list of its literal `type`.
             if let Some(crate::components::Settle::ListByEntry(settle)) = holder.def().settle
                 && el.node != NodeId::NONE
-                && let Some(written) = d
-                    .attr_peek(el.node, "type")
-                    .and_then(|a| self.rd().attr_text(a))
+                && let Some(written) = self.list_type_written(el.node)
                 && let Ok(settled) = settle(Some(&written), &[])
             {
                 holder = settled.ty;

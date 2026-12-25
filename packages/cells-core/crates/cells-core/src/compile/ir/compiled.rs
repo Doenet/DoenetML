@@ -48,6 +48,8 @@ pub(crate) struct CollectFlag {
 #[derive(Debug)]
 pub(crate) struct Plans {
     pub(crate) templates: Vec<Template>,
+    /// How many items elements were compiled to read of a collection.
+    pub(crate) live_needs: crate::compile::LiveNeeds,
     /// The style table of each scope (ADR 0084), which a style's text
     /// props read where a reference to one is built (ADR 0126).
     pub(crate) styles: Arc<crate::style::StyleTables>,
@@ -86,6 +88,10 @@ pub(crate) struct Plans {
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
     pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so (a tally's `categories`), as
+    /// planning found them.
+    pub(crate) boolean_refs: crate::fx::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
@@ -402,5 +408,13 @@ impl Plans {
         };
         any(|b| matches!(b, Body::Repeat { .. }))
             || self.choices.iter().any(|c| c.reactive) && any(|b| matches!(b, Body::Collect { .. }))
+    }
+
+    /// Whether an element reads the first items of a collection, which a
+    /// compile for more may read (`ElemPlan::capped`).
+    pub(crate) fn reads_first_items(&self) -> bool {
+        self.templates
+            .iter()
+            .any(|t| t.tables.plans.iter().any(|p| !p.capped().is_empty()))
     }
 }

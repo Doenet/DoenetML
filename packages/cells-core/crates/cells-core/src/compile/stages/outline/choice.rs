@@ -420,7 +420,7 @@ impl Outlining<'_> {
         // a select that picks several keeps them private, as a repeat
         // does.
         if (reactive || num_to_select == Some(1)) && !self.no_branch_names {
-            self.register_branch_names(t, e, &templates);
+            self.register_branch_names(t, e, &templates, ROOT_SCOPE);
         }
         let id = self.settled.choices.len();
         self.settled.choices.push(ChoiceDef {
@@ -450,35 +450,76 @@ impl Outlining<'_> {
         Ok(())
     }
 
-    /// Register the names choice `e` of template `t` shows from its
-    /// branches at `e`'s ancestors: each name an element of one of
-    /// `branches` carries and the branch reaches from its root, so a bare
-    /// `$x` finds the choice and is read as `$cc.x` (CHOICES-1.5). Whether
-    /// every branch declares it, with one type, is the interface's to
-    /// check. A name beside the choice and one inside it are ambiguous
-    /// (NAMES-1.2).
-    pub(super) fn register_branch_names(
-        &mut self,
-        t: TemplateId,
-        e: ElemId,
-        branches: &[TemplateId],
-    ) {
-        let names = &mut self.settled.names;
-        let templates = &self.settled.templates;
-        let mut ids: Vec<NameId> = Vec::new();
-        for &b in branches {
-            for el in &templates[b.index()].elems {
-                if el.name != StrId::NONE
-                    && let Some(id) = names.id_of(self.dast, el.name)
-                    && names.entry(b, ROOT_SCOPE, id).is_some()
-                {
-                    ids.push(id);
+    /// The names of the elements of template `b`, and of those inside a
+    /// choice there that shows its names (CHOICES-1.5), each once.
+    pub(super) fn names_shown_in(&self, b: TemplateId) -> Vec<NameId> {
+        let mut ids = Vec::new();
+        let mut within = vec![b];
+        while let Some(t) = within.pop() {
+            for el in &self.outlined(t).elems {
+                if let Body::Choice(c) = el.body {
+                    let def = &self.settled.choices[c.index()];
+                    if def.reactive || def.num_to_select == Some(1) {
+                        within.extend(&def.branches);
+                    }
+                }
+                if el.name != StrId::NONE {
+                    ids.extend(self.settled.names.id_of(self.dast, el.name));
                 }
             }
         }
         ids.sort_unstable();
         ids.dedup();
-        let tpl = &templates[t.index()];
+        ids
+    }
+
+    /// Make the names inside `r`, the one element of branch `b`, made for a
+    /// copy, the branch's, as the interface of its choice reads them.
+    pub(super) fn lift_names(&mut self, b: TemplateId, r: ElemId) {
+        for id in self.names_shown_in(b) {
+            let names = &mut self.settled.names;
+            if let Some(x) = names.entry(b, r, id) {
+                names
+                    .by_scope
+                    .entry((b, ROOT_SCOPE, id))
+                    .and_modify(|o| {
+                        if *o != x {
+                            *o = AMBIGUOUS;
+                        }
+                    })
+                    .or_insert(x);
+            }
+        }
+    }
+
+    /// Register the names choice `e` of template `t` shows from its
+    /// branches at `e`'s ancestors, up to `stop`: each name an element of
+    /// one of `branches`, or of a choice in it, carries and the branch
+    /// reaches from its root, so a bare `$x` finds the choice and is read
+    /// as `$cc.x` (CHOICES-1.5). Whether every branch declares it, with one
+    /// type, is the interface's to check. A name beside the choice and one
+    /// inside it are ambiguous (NAMES-1.2).
+    pub(super) fn register_branch_names(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        branches: &[TemplateId],
+        stop: ElemId,
+    ) {
+        let mut ids: Vec<NameId> = Vec::new();
+        for &b in branches {
+            let shown = self.names_shown_in(b);
+            let names = &self.settled.names;
+            ids.extend(
+                shown
+                    .into_iter()
+                    .filter(|&id| names.entry(b, ROOT_SCOPE, id).is_some()),
+            );
+        }
+        ids.sort_unstable();
+        ids.dedup();
+        let names = &mut self.settled.names;
+        let tpl = &self.settled.templates[t.index()];
         let scope = tpl.elems[e.index()].name_scope;
         let doc = elem_doc(self.dast, tpl, e);
         for id in ids {
@@ -488,6 +529,9 @@ impl Outlining<'_> {
                     .entry((t, a, id))
                     .and_modify(|o| *o = AMBIGUOUS)
                     .or_insert(e);
+                if a == stop {
+                    break;
+                }
             }
         }
     }
@@ -563,6 +607,13 @@ impl Outlining<'_> {
         let Some(a) = d.attr(n, "extend").or_else(|| d.attr(n, "copy")) else {
             return Ok(None);
         };
+        self.named_by(n, a, tag)
+    }
+
+    /// The `<tag>` that `n`'s attribute `a` names by its names; an error
+    /// when it names no one such element.
+    pub(super) fn named_by(&self, n: NodeId, a: AttrId, tag: &str) -> Result<Option<NodeId>> {
+        let d = self.dast;
         let refused = || {
             Error::Unsupported(format!(
                 "<{tag} {}=\"{}\"> that names no one <{tag}> by its names",
@@ -1383,6 +1434,7 @@ impl Outlining<'_> {
                 attribute: attribute.to_string(),
                 referent,
                 tag,
+                source_is_list: None,
             });
         }
         if d.children(own).iter().any(|&k| match d.kind(k) {

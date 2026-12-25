@@ -134,6 +134,32 @@ pub(crate) struct HostSettings {
     /// The host's `showFeedback` flag (`LoadOptions`): false, no award,
     /// choice, choice input or answer gives feedback (#2993).
     pub(crate) show_feedback: bool,
+    /// How many items the elements that read the first of a collection must
+    /// read, where the document as it loads has more than they were
+    /// compiled for (#3847).
+    pub(crate) live_needs: LiveNeeds,
+}
+
+/// By element, how many items of a collection whose count only the run
+/// knows it reads, where that is more than
+/// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
+pub(crate) type LiveNeeds = crate::fx::HashMap<NodeId, u32>;
+
+/// Puts `found` into `needs`, each the most asked for: whether any is more
+/// than before.
+pub(crate) fn add_needs(
+    needs: &mut LiveNeeds,
+    found: impl IntoIterator<Item = (NodeId, u32)>,
+) -> bool {
+    let mut more = false;
+    for (node, n) in found {
+        let known = needs.entry(node).or_insert(0);
+        if n > *known {
+            *known = n;
+            more = true;
+        }
+    }
+    more
 }
 
 impl Default for HostSettings {
@@ -144,6 +170,7 @@ impl Default for HostSettings {
             words: Default::default(),
             show_correctness: true,
             show_feedback: true,
+            live_needs: Default::default(),
         }
     }
 }
@@ -273,6 +300,11 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
+        d.args = crate::diagnostics::texts([
+            ("value", "0".to_string()),
+            ("attribute", "styleNumber".to_string()),
+            ("default", "1".to_string()),
+        ]);
         if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
             list.push(d);
         }
@@ -434,7 +466,7 @@ fn plan_and_check<T>(
     dast: &Dast,
     errors: &mut Vec<Diagnostic>,
     share: bool,
-    host: HostSettings,
+    mut host: HostSettings,
     mut check: impl FnMut(&Dast, &mut Plans) -> std::result::Result<T, Failure>,
 ) -> Result<(Plans, T)> {
     let mut boxed: HashSet<NodeId> = HashSet::default();
@@ -605,6 +637,13 @@ fn plan_and_check<T>(
                 return Ok((plans, checked));
             }
             Err(f) => {
+                // Collections of more items than is read of them: compiled
+                // again, to read them all.
+                if let Error::MoreItems(found) = &f.error
+                    && add_needs(&mut host.live_needs, found.iter().copied())
+                {
+                    continue;
+                }
                 // A warning at a reference written in the attribute the
                 // error marks says why it fails (a boolean in a selection's
                 // `to`, VALUES-1.4): kept, as the element boxed next plans
@@ -648,6 +687,7 @@ impl Compiler {
         host: HostSettings,
     ) -> std::result::Result<Attempt, Vec<Failure>> {
         let one = |f: Failure| vec![f];
+        let live_needs = host.live_needs.clone();
         // What boxing records, handed to each stage that boxes.
         let (mut settled, tables, mut ar, mut boxes, mut work) = stages::outline::outline(
             dast,
@@ -742,6 +782,7 @@ impl Compiler {
             list_answers,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             style_zero,
             ..
         } = ar;
@@ -750,6 +791,7 @@ impl Compiler {
         } = settled;
         let mut plans = Plans {
             styles: Arc::default(),
+            live_needs,
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
@@ -771,6 +813,7 @@ impl Compiler {
             leaf_shapes,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),

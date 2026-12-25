@@ -220,7 +220,7 @@ steps:
               - { level: info, marks: <indexOf target="2">$mi</indexOf> }
 expectedFailures:
     cells:
-        ref: "#4179"
+        ref: "#4179, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "no info when the input's items are none"
         fails:
             - 'after step 1 (typeMath): no info at "<indexOf target=\"2\">$mi</indexOf>"'

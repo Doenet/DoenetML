@@ -528,7 +528,6 @@ impl ComponentType {
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | SbsGroup
             | Pretext
             | Article
             | Book
@@ -741,7 +740,7 @@ impl ComponentType {
             Title => &[("value", Is(Text))],
             Hint => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
-            SideBySide => &[
+            SideBySide | SbsGroup => &[
                 ("widths", ListOf(Number)),
                 ("vAligns", ListOf(Text)),
                 ("margins", ListOf(Number)),
@@ -909,6 +908,7 @@ impl ComponentType {
             Series => &[
                 ("values", ListOf(Number)),
                 ("numbers", ListOf(Number)),
+                ("x", ListOf(Number)),
                 ("minimum", Is(Number)),
                 ("quartile1", Is(Number)),
                 ("median", Is(Number)),
@@ -916,6 +916,7 @@ impl ComponentType {
                 ("maximum", Is(Number)),
             ],
             Evaluate => &[
+                ("applied", Code),
                 ("function", Is(Function)),
                 ("input", Is(Math)),
                 ("value", Is(Math)),
@@ -1313,6 +1314,7 @@ impl ComponentType {
                 ("domainMax2", Is(Number)),
                 ("domainMinClosed2", Is(Boolean)),
                 ("domainMaxClosed2", Is(Boolean)),
+                ("evalExpr", Code),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
                 // Its points' control directions, control vectors and
@@ -1854,12 +1856,29 @@ impl PropType {
     /// point or vector's coordinates, a number, a math, a list. `None` for
     /// an object, and for a type the element decides.
     pub(crate) fn value_kind(self) -> Option<crate::compile::api::ValueKind> {
+        // Asked of every reference, and a type's answer walks what it is
+        // a, so each type's is found once.
+        static OF_TYPE: std::sync::OnceLock<
+            [Option<crate::compile::api::ValueKind>; C::ALL.len()],
+        > = std::sync::OnceLock::new();
+        match self {
+            Is(t) => OF_TYPE
+                .get_or_init(|| std::array::from_fn(|i| Is(C::ALL[i]).finds_value_kind()))
+                [t as usize],
+            _ => self.finds_value_kind(),
+        }
+    }
+
+    /// [`Self::value_kind`], worked out from the types' declarations.
+    pub(super) fn finds_value_kind(self) -> Option<crate::compile::api::ValueKind> {
         use super::is_a;
         use crate::compile::api::ValueKind as K;
         match self {
             // What the core makes of an element the author named
             // otherwise (`mathValue`) is of the kind of what it presents.
-            Is(t) if let super::TypeDecl::Presents(other) = t.type_decl() => Is(other).value_kind(),
+            Is(t) if let super::TypeDecl::Presents(other) = t.type_decl() => {
+                Is(other).finds_value_kind()
+            }
             Is(t) if is_a(t, C::Text) => Some(K::Text),
             Is(t) if is_a(t, C::Boolean) => Some(K::Boolean),
             Is(t) if is_a(t, C::Point) || is_a(t, C::Vector) => Some(K::Point),

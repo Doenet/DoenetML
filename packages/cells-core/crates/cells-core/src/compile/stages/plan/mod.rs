@@ -331,7 +331,14 @@ impl<'a> Planning<'a> {
                 other => other,
             };
             let plan = match planned {
-                Ok(p) => RefChildPlan::Ref(p),
+                Ok(p) => {
+                    if self.ar.refs[p.index()].prop.is_some()
+                        && self.rd.ordered_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                    {
+                        self.ar.boolean_refs.insert(p);
+                    }
+                    RefChildPlan::Ref(p)
+                }
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
                 Err(error) => {
@@ -1120,6 +1127,18 @@ impl<'a> Planning<'a> {
         ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
     }
 
+    /// Whether reference `p` of template `t` names a `<list>` written as
+    /// one, no extend itself: one whose `type` could be written there
+    /// (`sourceIsList` of `doenet-e0056`).
+    fn names_a_written_list(&self, t: TemplateId, p: RefId) -> bool {
+        let Some(&Step::Elem(x)) = self.ar.refs[p.index()].steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, self.ar.refs[p.index()].hops);
+        let row = self.rd.referent_row(rt, x);
+        !row.node.is_none() && row.extend.is_none() && self.rd.dast.str(row.node) == "list"
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -1156,6 +1175,7 @@ impl<'a> Planning<'a> {
                     attribute,
                     referent: format!("${}", self.ar.ref_display(d, p)),
                     tag: d.str(row.node).to_string(),
+                    source_is_list: Some(self.names_a_written_list(t, p)),
                 }),
             });
         }
@@ -1163,7 +1183,7 @@ impl<'a> Planning<'a> {
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
                 || (ty.list().is_some() && kind != ChildrenKind::List));
-        if !makes_value || ty.is_input() {
+        if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
         // Text and references: an element child (a `<label>`) is read

@@ -158,6 +158,10 @@ pub(in crate::compile) struct Settled {
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
+    /// By (choice, interface path), the name of the element made in each
+    /// branch for a path that goes through a choice in some branch
+    /// (`$cc.dd.w`, CHOICES-1.5).
+    pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
@@ -182,6 +186,11 @@ pub(in crate::compile) struct Settled {
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.
     pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
+    /// What the entries of each sort, shuffle or tally's `categories` are,
+    /// by (template, element), where its record alone doesn't tell: a
+    /// reference among its operands, or an extend of another. Found once
+    /// every element is outlined.
+    pub(in crate::compile) order_kinds: HashMap<(TemplateId, ElemId), crate::compile::ValueKind>,
     /// The references in an answer's whens, by [`WhenRef`].
     pub(in crate::compile) when_refs: HashMap<WhenRef, RefId>,
     /// Each `$mi` in an answer's `<when>` that names an input, with the

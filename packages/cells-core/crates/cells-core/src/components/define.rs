@@ -550,6 +550,7 @@ pub(super) const fn definition(
             gathered_whole: false,
             value_in_text: false,
             read_by_view: false,
+            drawn_by_parent: false,
             warns_when_dropped: false,
             presses_in_turn: false,
             navigation: false,
@@ -558,6 +559,7 @@ pub(super) const fn definition(
             shows_rounded_digits: false,
             compares_nothing: false,
             evaluated_numerically: false,
+            reads_no_text: false,
             joins_elements: false,
             shows_source: false,
             source_content: false,
@@ -931,6 +933,11 @@ impl ComponentDef {
         self.flags.evaluated_numerically = true;
         self
     }
+    /// Text in it is read as nothing ([`super::Flags::reads_no_text`]).
+    pub(super) const fn reads_no_text(mut self) -> Self {
+        self.flags.reads_no_text = true;
+        self
+    }
     /// `numValues` does not name its `numComponents` ([`super::Flags::no_num_values`]).
     pub(super) const fn no_num_values(mut self) -> Self {
         self.flags.no_num_values = true;
@@ -1022,6 +1029,12 @@ impl ComponentDef {
     /// ([`super::Flags::read_by_view`]).
     pub(super) const fn read_by_view(mut self) -> Self {
         self.flags.read_by_view = true;
+        self
+    }
+    /// Drawn by its parent, with what it holds
+    /// ([`super::Flags::drawn_by_parent`]).
+    pub(super) const fn drawn_by_parent(mut self) -> Self {
+        self.flags.drawn_by_parent = true;
         self
     }
     /// A collect gathers it whole ([`super::Flags::gathered_whole`]).

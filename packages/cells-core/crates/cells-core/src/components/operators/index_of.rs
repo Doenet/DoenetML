@@ -498,7 +498,17 @@ fn target_port(
     if let Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) = target {
         let entry = ListEntry::Ref(p);
         let kind = ctx.entry_kind(&entry).unwrap_or(ValueKind::Number);
-        return Ok(operand_ports(ctx, wiring, &[Operand { entry, kind }], mode, false)?[0]);
+        return Ok(operand_ports(
+            ctx,
+            wiring,
+            &[Operand {
+                entry,
+                kind,
+                blank: false,
+            }],
+            mode,
+            false,
+        )?[0]);
     }
     let id = GivenId::Attr(attr::target, 0);
     // A boolean literal, which the attribute reads as a number.
@@ -736,6 +746,7 @@ pub(crate) mod list {
                     &[Operand {
                         entry: ListEntry::Ref(p),
                         kind,
+                        blank: false,
                     }],
                     mode,
                     false,
@@ -749,11 +760,19 @@ pub(crate) mod list {
                 find,
             ));
         }
+        // Operands past what it reads of them: no position, not that of
+        // some.
+        if !piece_counts.is_empty() {
+            let cap = ctx.live_cap();
+            let live = super::super::sort::live_count(&mut wiring, cap, 0, &piece_counts);
+            entries = super::super::sort::none_past_cap(&mut wiring, live, entries);
+        }
         let live = if counts.is_empty() {
             Wire::constant(n as f64)
         } else {
-            let others = n - counts.len() * super::super::sort::MAX_LIVE_ITEMS;
-            let live = super::super::sort::live_count(&mut wiring, others, &counts);
+            let cap = ctx.live_cap();
+            let others = n - counts.len() * cap;
+            let live = super::super::sort::live_count(&mut wiring, cap, others, &counts);
             wiring.set_live(live);
             // A position past the live count is missing, not where the
             // missing target would go (a `<searchSorted>` places it

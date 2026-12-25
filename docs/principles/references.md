@@ -990,9 +990,8 @@ expectedFailures:
             - 'after the load: p4 shows'
     cells:
         ref: "#4575"
-        reason: "a repeat of inputs is one blank among the items, not one each; an input in a case makes the list a type mix (e0076 at the list)"
+        reason: "an input in a case makes the list a type mix (e0076 at the list)"
         fails:
-            - 'after the load: p2 shows'
             - 'after the load: p3 shows'
             - 'after the load: no error at "<textInput/>"'
             - 'after the load: unexpected error doenet-e0076 at "<list><conditionalContent><case condition=\"true\"><textInput/></case></conditionalContent> <text>a</text></list>"'
@@ -2799,14 +2798,6 @@ expect:
         - { level: error, marks: <isBetween extend="$c">x</isBetween>, quotes: [$c] }
         - { level: error, marks: <matchesPattern extend="$d">y</matchesPattern>, quotes: [$d] }
         - { level: error, marks: <hasSameFactoring extend="$f">x</hasSameFactoring>, quotes: [$f] }
-expectedFailures:
-    cells:
-        ref: "#4518"
-        reason: "the extend of the slider and of the hasSameFactoring is no error"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<slider extend=\"$s\">x</slider>" quoting ["$s"]'
-            - 'after the load: no error at "<hasSameFactoring extend=\"$f\">x</hasSameFactoring>" quoting ["$f"]'
 ```
 
 ```yaml case
@@ -2816,13 +2807,6 @@ expect:
     diagnostics:
         - { level: error, marks: <codeEditor extend="$c">x</codeEditor>, quotes: [$c] }
         - { level: error, marks: <subsetOfRealsInput extend="$r">x</subsetOfRealsInput>, quotes: [$r] }
-expectedFailures:
-    cells:
-        ref: "#4518"
-        reason: "no error"
-        fails:
-            - 'after the load: no error at "<codeEditor extend=\"$c\">x</codeEditor>" quoting ["$c"]'
-            - 'after the load: no error at "<subsetOfRealsInput extend=\"$r\">x</subsetOfRealsInput>" quoting ["$r"]'
 ```
 
 ```yaml case
@@ -4405,9 +4389,7 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after step 1 (reload): q shows'
-            - 'after step 4 (load): p2 shows'
             - 'after step 4 (load): p4 shows'
-            - 'after step 4 (load): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\"/>"'
             - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
 ```
 
@@ -4506,8 +4488,8 @@ expectedFailures:
             - 'after step 2 (reload): no error at "$s[1]" quoting ["$s[1]","<math>"]'
             - 'after step 2 (reload): unexpected error doenet-e0095 at "<math extend=\"$s[1]\"/>"'
     cells:
-        ref: "#3853, #4584, #4713, #3893, #4733"
-        reason: "an index into a group holding a list, into a list in an iteration and into a list a case holds is refused (cells-not-indexable); a math from a select is refused; an iteration holding a list and a math is cells-ambiguous-iteration; a list made from iterations holding a list is an error; lists of different lengths named alike in the branches are refused (cells-unsupported) where read"
+        ref: "#3853"
+        reason: "a list made from iterations holding a list is an error"
         fails:
             - "after the load: q shows"
             - 'after the load: unexpected error doenet-e0065 at "<list name=\"e\" extend=\"$rr\"/>"'

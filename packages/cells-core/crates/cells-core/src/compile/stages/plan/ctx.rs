@@ -1489,6 +1489,8 @@ impl<'a> PlanCtx<'_, 'a> {
             return Ok(coords);
         }
         match self.p.rd.plan_tuple(&mut self.p.ar, self.t, scope, nodes) {
+            // A list in place of them is one blank coordinate.
+            Ok([blank, _]) if blank.is_blank_constant() => Ok(vec![blank]),
             Ok(xy) => Ok(xy.into()),
             Err(e @ Error::BadMath { .. }) => {
                 match self
@@ -1502,6 +1504,59 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             Err(e) => Err(e),
         }
+    }
+
+    /// The coordinates `xs` gives as planned, each list among them its
+    /// items (`xs="$l 7"`). One whose count follows a value is refused.
+    pub(crate) fn coords_of_items(&mut self, xs: Vec<Source>) -> Result<Vec<Source>> {
+        let mut out = Vec::with_capacity(xs.len());
+        for x in xs {
+            let named = match &x {
+                Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+                Source::Flow(Flow::Math(id) | Flow::MathHandle(id, _) | Flow::Symbol(id)) => {
+                    match self.p.ar.arena.get(*id) {
+                        Expr::Cell(p) => Some(*p),
+                        _ => None,
+                    }
+                }
+                // A coordinate that may be math: the reference as written
+                // is the last it reads (`plan_coord`).
+                Source::Flow(Flow::Op(_, args)) => match args[..] {
+                    [.., Arg::Ref(p, Sel::Whole)] => Some(p),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = named.filter(|&p| self.p.rd.names_a_whole_list(&self.p.ar, self.t, p))
+            else {
+                out.push(x);
+                continue;
+            };
+            let Some(entries) = self.fixed_entries(p)? else {
+                if !self.p.rd.names_a_list_of_no_values(&self.p.ar, self.t, p) {
+                    return Err(Error::Unsupported(
+                        "a list in `xs` whose count follows a value".into(),
+                    ));
+                }
+                // A list of components has no value to read: the build says
+                // so.
+                out.push(x);
+                continue;
+            };
+            for q in entries {
+                out.push(match self.p.rd.coord_may_be_math(&self.p.ar, self.t, q) {
+                    true => {
+                        let id = self.p.ar.arena.push(Expr::Cell(q));
+                        self.p.rd.plan_coord(&mut self.p.ar, self.t, id, &[])
+                    }
+                    false => Source::reference(q),
+                });
+            }
+        }
+        if out.is_empty() {
+            out.push(Source::constant(crate::program::MISSING));
+        }
+        Ok(out)
     }
 
     /// Whether the list reference `p` names holds, written as a child, a
@@ -1814,13 +1869,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// parameter (ADR 0049). Its text for the engine is spelled from the
     /// tokens.
     pub(crate) fn sym_tokens(&mut self, toks: &[Token]) -> Result<Source> {
+        let id = self.sym_tokens_id(toks)?;
+        Ok(Source::sym_expr(id, crate::program::Post::None))
+    }
+
+    /// [`Self::sym_tokens`]' expression.
+    pub(crate) fn sym_tokens_id(&mut self, toks: &[Token]) -> Result<ExprId> {
         let src = MathSrc(&[]);
         let id = self.p.rd.parse_tokens(&mut self.p.ar, toks, src)?;
         self.p
             .ar
             .sym_text
             .insert(id, SymText::Spelled(crate::compile::read::spelled(toks)));
-        Ok(Source::sym_expr(id, crate::program::Post::None))
+        Ok(id)
     }
 
     /// The objects `nodes` name, each a reference to it: an element
@@ -2121,6 +2182,27 @@ impl<'a> PlanCtx<'_, 'a> {
     /// component it stands for (ACTIONS-1.6, LISTS-2.4); None for any other.
     pub(crate) fn through_one(&mut self, p: RefId) -> Option<RefId> {
         self.p.target_through_one(self.t, p)
+    }
+
+    /// Whether `p` names whole what holds several maths, one value here: a
+    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let [Step::Elem(x)] = r.steps[..] else {
+            return false;
+        };
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && self
+                .p
+                .rd
+                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
+    }
+
+    /// Reference `p` to a select of one whose pick is one list written
+    /// whole, as that list; None for any other.
+    pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
+        self.p.one_pick_whole(self.t, p)
     }
 
     /// How a point is constrained to what `p` names: its type's
@@ -3084,6 +3166,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect();
     }
 
+    /// Record what each of a list's `pieces` names, whose display settings
+    /// the entries it gives take (#4658).
+    pub(crate) fn piece_rows(&mut self, pieces: &[ListPiece]) {
+        let rows = (0..).zip(pieces);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, piece)| match piece {
+                ListPiece::Reference(p) | ListPiece::Element(p) => Some((k, EntryOf::Piece(*p))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            })
+            .collect();
+    }
+
     /// A list of components' rows: its children as they stand, the
     /// components written in it and the copies its references make (LISTS-2.5).
     pub(crate) fn component_rows(&mut self) {
@@ -3114,10 +3208,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.names_group_of_several(self.t, p)
     }
 
-    /// How many components the `<group>` of several reference `p` names
-    /// holds, and the tag of the first; None for anything else.
+    /// How many components the `<group>` of several reference `p` names,
+    /// or each iteration of the repeat it names is, holds, and the tag of the first; None for anything else.
     pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
         self.p.held_by_group(self.t, p)
+    }
+
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
+    /// Whether reference `p` names a repeat whose iterations each hold a
+    /// component and text beside it, of which a reader of values would
+    /// leave the text out.
+    pub(crate) fn repeats_with_text(&self, p: RefId) -> bool {
+        self.p.repeats_with_text(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -3962,6 +4069,24 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// How many items the element reads of each collection whose count only
+    /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
+    /// (`LiveNeeds`), up to what an operator reads.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    pub(crate) fn live_cap(&self) -> usize {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
+        self.p
+            .host
+            .live_needs
+            .get(&self.node())
+            .map_or(MAX_LIVE_ITEMS, |&n| {
+                usize::try_from(n)
+                    .unwrap_or(usize::MAX)
+                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+            })
     }
 
     /// How many items the repeat `p` names whole makes, where the DoenetML
@@ -4829,6 +4954,11 @@ impl<'a> PlanCtx<'_, 'a> {
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
 
+    /// Whether reference `p` names nothing, as an item in error does.
+    pub(crate) fn is_nothing(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].names_nothing()
+    }
+
     /// Reference `p` made to name nothing: the blank wherever it is read.
     pub(crate) fn names_nothing(&mut self, p: RefId) {
         let plan = self.p.ar.ref_mut(p);
@@ -5101,6 +5231,20 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Whether math `id` is an expression around a reference that names
+    /// nothing (a type mix's, #4315), a blank it shows in its place.
+    pub(crate) fn around_nothing(&self, id: ExprId) -> bool {
+        let arena = &self.p.ar.arena;
+        if matches!(arena.get(id), Expr::Cell(_)) {
+            return false;
+        }
+        let mut leaves = Vec::new();
+        arena.cell_leaves(id, &mut leaves);
+        leaves
+            .iter()
+            .any(|p| self.p.ar.refs[p.index()].names_nothing())
+    }
+
     /// What math `id` is as written, for `valueOnBlank` (VALUES-2.5): a
     /// number (never blank), else whether it is one reference to a math
     /// value, whose cell may be the blank as a NaN.
@@ -5291,12 +5435,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        let mut n = 0;
+        self.child_count_of(self.e)
+    }
+
+    /// The most components a `held_by` among the element's children
+    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
+    /// children, or of such a one's, is one it can't count
+    /// ([`Self::child_count`]) or a reference.
+    pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
+        let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
             match c {
                 Child::Text(_) => {}
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty == held_by {
+                        most = most.max(self.child_count_of(k)?);
+                    } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(most)
+    }
+
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, e, k).component_type;
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }

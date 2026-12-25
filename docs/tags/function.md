@@ -168,11 +168,6 @@ expectedFailures:
         reason: "no diagnostic"
         fails:
             - 'after the load: no error at "variables=\"\""'
-    cells:
-        ref: "#4298"
-        reason: "no diagnostic"
-        fails:
-            - 'after the load: no error at "variables=\"\""'
 ```
 
 ### function.formula-follows: a formula written from a value follows it, and a reload keeps it

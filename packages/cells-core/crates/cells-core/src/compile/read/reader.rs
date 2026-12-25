@@ -125,6 +125,9 @@ pub(in crate::compile) struct Arenas {
     /// a path walked from another place than where it is written (an index
     /// each case of a conditional reads its own collection at, #4584).
     pub(in crate::compile) index_given: Option<(NodeId, IndexPlan)>,
+    /// Whether the element a walk is given to start at is a choice that
+    /// shows the first name from inside it, as a bare `$x` finds it.
+    pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
@@ -133,6 +136,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so: a sort's `values`, a tally's
+    /// `categories`.
+    pub(in crate::compile) boolean_refs: crate::fx::HashSet<RefId>,
     /// The references to the elements of a group of several read as its
     /// content in math text (PLACEMENT-1.1): that text is spelled from
     /// its tokens, not as written.
@@ -567,18 +574,8 @@ impl Arenas {
 
     /// A warning about the element at `node`, reported as a warning
     /// whatever its code: one the current core reports as an info in one
-    /// place and as a warning in another (`doenet-i0058`).
-    pub(in crate::compile) fn warn_as_warning(
-        &mut self,
-        node: NodeId,
-        code: &'static str,
-        message: &str,
-    ) {
-        self.warn_as_warning_with(node, code, message, BTreeMap::new());
-    }
-
-    /// [`Self::warn_as_warning`], with the values that fill the coded
-    /// message's blanks.
+    /// place and as a warning in another (`doenet-i0058`), with the values
+    /// that fill the coded message's blanks.
     pub(in crate::compile) fn warn_as_warning_with(
         &mut self,
         node: NodeId,

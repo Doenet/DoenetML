@@ -7,7 +7,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
-use crate::components::operators::sort::{MAX_LIVE_ITEMS, live_count};
+use crate::components::operators::sort::live_count;
 use crate::error::{Error, Result};
 use crate::program::OpSpec;
 
@@ -79,7 +79,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 .into(),
         ));
     };
-    let Some((count, items)) = ctx.capped_items(last, MAX_LIVE_ITEMS) else {
+    let cap = ctx.live_cap();
+    let Some((count, items)) = ctx.capped_items(last, cap) else {
         return Err(Error::Internal("a list of a live length has none".into()));
     };
     let mut points = ctx.point_entries(pieces, f64::INFINITY)?;
@@ -93,7 +94,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         list.push([x, y]);
     }
     wiring.set_list(list);
-    let mut live = live_count(&mut wiring, before, &[count]);
+    let mut live = live_count(&mut wiring, cap, before, &[count]);
     if max.is_finite() {
         live = wiring.hidden(Source::computed_k(OpSpec::Min, live, max.max(0.0).floor()));
     }

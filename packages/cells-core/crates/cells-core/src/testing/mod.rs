@@ -353,6 +353,57 @@ pub fn live_cells_agree(full: &crate::Document, pruned: &crate::Document) -> Res
     Ok(())
 }
 
+/// Whether a reader sees the same document whether or not the load left out
+/// what nothing reads ([`LoadOptions::prune`](crate::LoadOptions::prune)):
+/// the viewer's load does, and most tests' doesn't. The two views agree on
+/// every element, and the pruned one's reads no value its load didn't keep:
+/// the view reads one that may not be kept by `Reader::kept`, and says what
+/// stands for it. What the view sends of a drawn component is `rendered` in
+/// the component's table, or given ([`SentIfGiven`](crate::components::SentIfGiven)).
+#[cfg(feature = "testing")]
+pub fn views_agree(full: &crate::Document, pruned: &crate::Document) -> Result<(), String> {
+    use crate::view::{DisplayFlags, View, unkept};
+    let view = |doc: &crate::Document| {
+        let root = View::new(
+            doc,
+            DisplayFlags::default(),
+            std::collections::HashMap::new(),
+        )
+        .flat_dast(doc);
+        serde_json::to_value(root).expect("a view is JSON")
+    };
+    let shown = view(full);
+    unkept::take();
+    let shown_pruned = view(pruned);
+    if let Some(at) = unkept::take().first() {
+        return Err(format!(
+            "the view reads, at {at}, a value the pruned load doesn't keep"
+        ));
+    }
+    first_difference(&shown, &shown_pruned, "")
+        .map_or(Ok(()), |d| Err(format!("pruning changed the view: {d}")))
+}
+
+/// Where two JSON values first differ, and what each has there.
+#[cfg(feature = "testing")]
+fn first_difference(a: &serde_json::Value, b: &serde_json::Value, at: &str) -> Option<String> {
+    use serde_json::Value;
+    let null = Value::Null;
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => x
+            .keys()
+            .chain(y.keys().filter(|k| !x.contains_key(*k)))
+            .find_map(|k| {
+                let (p, q) = (x.get(k).unwrap_or(&null), y.get(k).unwrap_or(&null));
+                first_difference(p, q, &format!("{at}.{k}"))
+            }),
+        (Value::Array(x), Value::Array(y)) if x.len() == y.len() => (x.iter().zip(y).enumerate())
+            .find_map(|(i, (p, q))| first_difference(p, q, &format!("{at}.{i}"))),
+        _ if a == b => None,
+        _ => Some(format!("{at} is {a} unpruned, {b} pruned")),
+    }
+}
+
 #[cfg(feature = "testing")]
 #[cfg(test)]
 mod tests {

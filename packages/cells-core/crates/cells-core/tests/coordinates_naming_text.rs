@@ -70,8 +70,11 @@ fn a_drag_writes_the_text() {
     for given in [
         r#"<text name="t">b</text>"#,
         r#"<text name="t">3</text>"#,
+        r#"<text name="t" isLatex>\frac{b}{2}</text>"#,
         r#"<textInput name="t" prefill="b"/>"#,
         r#"<conditionalContent name="t"><text>b</text></conditionalContent>"#,
+        r#"<conditionalContent name="t"><math>b</math></conditionalContent>"#,
+        r#"<conditionalContent name="t"><case condition="1=1"><math>b</math></case><else><math>c</math></else></conditionalContent>"#,
     ] {
         for point in &points("$t")[..4] {
             let mut doc = load(&format!(
@@ -82,4 +85,78 @@ fn a_drag_writes_the_text() {
             assert_eq!(text(&doc, "p"), "(4, 5) 4", "{given} {point}");
         }
     }
+}
+
+#[test]
+fn a_conditional_s_math_is_the_case_shown() {
+    for cases in [
+        "<math>b</math>",
+        r#"<case condition="1=1"><math>b</math></case><else><math>c</math></else>"#,
+        r#"<case condition="1=1"><math>b</math></case><else><number>3</number></else>"#,
+    ] {
+        shows(
+            &format!(r#"<conditionalContent name="t">{cases}</conditionalContent>"#),
+            "$t",
+            "(b, 1)",
+        );
+    }
+}
+
+/// Wherever a tag takes points, a text's coordinate is its math, never the
+/// text's place in the table of texts.
+#[test]
+fn every_tag_that_takes_points_reads_it() {
+    let read = [
+        (
+            r#"<polyline name="g" vertices="($t,1) (2,5) (4,5)"/>"#,
+            "$g.vertices[1]",
+        ),
+        (
+            r#"<triangle name="g" vertices="($t,1) (2,5) (4,5)"/>"#,
+            "$g.vertices[1]",
+        ),
+        (r#"<line name="g" through="($t,1) (2,5)"/>"#, "$g.points[1]"),
+        (
+            r#"<lineSegment name="g" endpoints="($t,1) (2,5)"/>"#,
+            "$g.endpoints[1]",
+        ),
+        (
+            r#"<ray name="g" endpoint="($t,1)" through="(2,5)"/>"#,
+            "$g.endpoint",
+        ),
+        (
+            r#"<circle name="g" through="($t,1) (2,5)"/>"#,
+            "$g.throughPoints[1]",
+        ),
+        (
+            r#"<curve name="g" through="($t,1) (2,5) (4,5)"/>"#,
+            "$g.throughPoints[1]",
+        ),
+    ];
+    let digits = r#"<text name="t">3</text>"#;
+    let letters = r#"<text name="t">b</text>"#;
+    let drawn = r#"<selectFromSequence name="t" type="letters" from="b" to="b"/>"#;
+    let shown = |given: &str, object: &str, prop: &str| {
+        let doc = load(&format!(
+            r#"{given}<graph>{object}</graph><p name="p">{prop}</p>"#
+        ))
+        .unwrap();
+        text(&doc, "p")
+    };
+    for (given, at) in [(digits, "(3, 1)"), (letters, "(b, 1)"), (drawn, "(b, 1)")] {
+        for (object, prop) in read {
+            assert_eq!(shown(given, object, prop), at, "{given} {object}");
+        }
+        // A control vector has no prop to read: it loads.
+        shown(
+            given,
+            r#"<curve name="g" through="(1,1) (2,5) (4,5)"><bezierControls><controlVectors pointNum="1">($t,1) (1,2)</controlVectors></bezierControls></curve>"#,
+            "$g.numThroughPoints",
+        );
+    }
+    // A point with no number is no data.
+    let fit = r#"<bestFitLine name="g" data="($t,0) (1,5) (2,6)"/>"#;
+    assert_eq!(shown(digits, fit, "$g.slope"), "-2.5");
+    assert_eq!(shown(letters, fit, "$g.slope"), "1");
+    assert_eq!(shown(drawn, fit, "$g.slope"), "1");
 }

@@ -2362,3 +2362,260 @@ fn an_extend_s_display_setting_read_by_name_is_its_source_s() {
     assert_eq!(text(&doc, "p"), "1.2 2 1.2346 5");
     assert_eq!(reference::check(&doc), None);
 }
+
+/// What `p` shows as loaded, then with `b` checked, then with `d` too, the
+/// same whether or not unread slots are pruned; and the codes at load.
+fn through_two(body: &str) -> (Vec<String>, Vec<&'static str>) {
+    let src = format!(r#"<booleanInput name="b"/><booleanInput name="d"/>{body}"#);
+    let mut doc = load(&src).unwrap();
+    let mut full = cells_core::testing::test_utils::load_unpruned(&src).unwrap();
+    let p = doc.resolve_path("p").unwrap();
+    let mut shown = vec![doc.rendered_text(p)];
+    for name in ["b", "d"] {
+        for doc in [&mut doc, &mut full] {
+            set(doc, name, "value", 1.0);
+        }
+        let q = full.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), full.rendered_text(q), "{src}");
+        shown.push(doc.rendered_text(p));
+    }
+    // Beside what an input with no label is told.
+    let codes = doc
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .filter(|c| !c.starts_with("doenet-a"))
+        .collect();
+    (shown, codes)
+}
+
+/// Conditional `dd` holding several components, `w` among them, in each
+/// case of conditional `cc`.
+const NESTED: &str = r#"<conditionalContent name="cc"><case condition="$b"><conditionalContent name="dd"><case condition="$d"><text>t</text><math name="w">x</math></case><else><text>t</text><math name="w">y</math></else></conditionalContent></case><else><conditionalContent name="dd" ><case condition="$d"><text>t</text><math name="w">z</math></case><else><text>t</text><math name="w">u</math></else></conditionalContent></else></conditionalContent>"#;
+
+/// A name inside a conditional in a case of another, beside other content,
+/// is reached through both, through the outer alone, and bare
+/// (CHOICES-1.5).
+#[test]
+fn a_name_in_a_conditional_in_a_case_is_seen_outside_both() {
+    let (shown, codes) = through_two(&format!(
+        r#"{NESTED}<p name="p">$cc.dd.w|$dd.w|$cc.w|$w</p>"#
+    ));
+    assert_eq!(shown, ["u|u|u|u", "y|y|y|y", "x|x|x|x"]);
+    assert_eq!(codes, [""; 0]);
+    // Through a section or a repeat's iteration holding them, a property
+    // after the name, and a section between the two.
+    let (shown, codes) = through_two(&format!(
+        r#"<section name="s">{NESTED}</section><repeat name="r" for="1 2" valueName="v">{NESTED}</repeat><p name="p">$s.cc.dd.w|$s.w|$r[2].cc.w|$r[1].w</p>"#
+    ));
+    assert_eq!(shown, ["u|u|u|u", "y|y|y|y", "x|x|x|x"]);
+    assert_eq!(codes, [""; 0]);
+    let (shown, codes) = through_two(
+        r#"<conditionalContent name="cc" condition="$b"><section name="s"><conditionalContent condition="$d"><text>t</text><point name="w">(3,4)</point></conditionalContent></section></conditionalContent><p name="p">$cc.s.w.x|$s.w.y|$cc.w</p>"#,
+    );
+    assert_eq!(shown, ["＿|＿|＿", "＿|＿|＿", "3|4|(3, 4)"]);
+    assert_eq!(codes, [""; 0]);
+}
+
+/// A case of either conditional without the name, or giving it another
+/// type, is an error at the reference, never an empty box (CHOICES-1.5);
+/// one beside the outer conditional makes the bare name ambiguous.
+#[test]
+fn a_name_not_in_every_case_of_nested_conditionals_is_an_error() {
+    let two = |inner: &str, other: &str, read: &str| {
+        through_two(&format!(
+            r#"<conditionalContent name="cc"><case condition="$b"><conditionalContent name="dd"><case condition="$d"><text>t</text><math name="w">x</math></case><else>{inner}</else></conditionalContent></case><else>{other}</else></conditionalContent><p name="p">{read}</p>"#
+        ))
+        .1
+    };
+    let w = r#"<text>t</text><math name="w">y</math>"#;
+    assert_eq!(two("<text>t</text>", w, "$cc.w"), ["doenet-e0093"]);
+    assert_eq!(two(w, "<text>t</text>", "$w"), ["doenet-e0093"]);
+    assert_eq!(
+        two(w, r#"<text name="w">t</text>"#, "$cc.w"),
+        ["doenet-e0094"]
+    );
+    assert_eq!(two(w, w, "$cc.w"), [""; 0]);
+    let (_, codes) = through_two(&format!(
+        r#"<number name="w">4</number>{NESTED}<p name="p">$w</p>"#
+    ));
+    assert_eq!(codes, ["doenet-w0105"]);
+    // A component there that is itself an error.
+    let (_, codes) = through_two(
+        r#"<conditionalContent name="cc" condition="$b"><conditionalContent name="dd"><case condition="$d"><text>t</text><point name="w">(1,2)</point></case><else><text>t</text><point name="w">(1,2)(3,4)</point></else></conditionalContent></conditionalContent><p name="p">$cc.w.x</p>"#,
+    );
+    assert_eq!(codes, ["cells-bad-math", "doenet-e0094"]);
+}
+
+/// A module extending one in a case holds its names, and a paragraph named
+/// in a conditional of a copied module, or of an iteration, is shown.
+#[test]
+fn a_copy_of_a_container_with_a_conditional_keeps_its_names() {
+    for tag in ["module", "section", "group"] {
+        let (shown, codes) = through_two(&format!(
+            r#"<conditionalContent name="m" condition="true"><{tag} name="ga"><text name="t">a</text>{NESTED}</{tag}></conditionalContent><{tag} name="g2" extend="$m.ga"/><p name="p">$m.ga.cc.w|$g2.cc.w|$g2.t|$t</p>"#
+        ));
+        assert_eq!(shown, ["u|u|a|a", "y|y|a|a", "x|x|a|a"], "{tag}");
+        assert_eq!(codes, [""; 0], "{tag}");
+    }
+    let cc = r#"<conditionalContent name="cc"><case condition="$b"><p name="w">x</p></case><else><p name="w">y</p></else></conditionalContent>"#;
+    let (shown, codes) = through_two(&format!(
+        r#"<module name="m">{cc}</module><module name="m2" extend="$m"/><repeat name="r" for="1 2">{cc}</repeat><section name="p">$m2.cc.w$r[1].cc.w</section>"#
+    ));
+    assert_eq!(shown, ["yy", "xx", "xx"]);
+    assert_eq!(codes, [""; 0]);
+}
+
+/// What a reader types through a select of several options lands on the
+/// pick, whichever option it is (INTERACTION-1.7).
+#[test]
+fn a_write_through_a_select_lands_on_whichever_option_is_picked() {
+    let src = r#"<select name="s"><option><math name="m">a</math></option><option><math name="m">b</math></option></select>
+<p name="p">$s</p><mathInput name="i">$s</mathInput><mathInput name="j">$s.m</mathInput>"#;
+    let mut picked = std::collections::BTreeSet::new();
+    for seed in 0..8 {
+        let mut doc = load_seeded(src, seed);
+        picked.insert(text(&doc, "p"));
+        type_into(&mut doc, "i", "x");
+        assert_eq!(text(&doc, "p"), "x", "seed {seed}");
+        type_into(&mut doc, "j", "y");
+        assert_eq!(text(&doc, "p"), "y", "seed {seed}");
+    }
+    assert_eq!(picked.len(), 2, "both options are picked by some seed");
+}
+
+/// A list input bound to a select of one, or to a list holding one, writes
+/// the list it picks whole, any count (ACTIONS-1.4, #4531).
+#[test]
+fn a_list_input_writes_the_list_a_select_picks_whole() {
+    let options = r#"<option><list type="math">1 2</list></option><option><list type="math">1 2</list></option>"#;
+    for src in [
+        format!(
+            r#"<select name="s">{options}</select><mathInput list name="i">$s</mathInput><p name="p">$s</p>"#
+        ),
+        format!(
+            r#"<select name="s">{options}</select><list name="w">$s</list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+        format!(
+            r#"<list name="w"><select>{options}</select></list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+    ] {
+        for seed in 0..4 {
+            let mut doc = load_seeded(&src, seed);
+            assert_eq!(text(&doc, "p"), "1, 2", "{src}");
+            for typed in ["5, 6, 7", "8"] {
+                type_into(&mut doc, "i", typed);
+                assert_eq!(text(&doc, "p"), typed, "seed {seed}: {src}");
+            }
+        }
+    }
+}
+
+/// Where something reads the select's entries in a way a list written whole
+/// has none for, they stay written one by one (#4531).
+#[test]
+fn a_select_whose_entries_are_ordered_keeps_them() {
+    let doc = load(
+        r#"<select name="s"><option><list type="math">1 2</list></option></select>
+<mathInput list name="i">$s</mathInput><indexOf name="x" target="2">$s</indexOf><p name="p">$x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2");
+}
+
+/// A list whose only content is a list an input writes has that list's
+/// items, not one (LISTS-2.4).
+#[test]
+fn a_list_of_one_written_list_counts_its_items() {
+    let mut doc = load(
+        r#"<list name="w"><list name="e" type="math">1 2</list></list><mathInput list name="i">$w</mathInput>
+<p name="p">$w.numItems|$w[2]|<mean>$w 7</mean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p").split('|').next(), Some("2"));
+    assert_eq!(text(&doc, "p").split('|').nth(1), Some("2"));
+    type_into(&mut doc, "i", "4, 5, 6");
+    assert_eq!(text(&doc, "p"), "3|5|5.5");
+}
+
+/// A list of texts an input writes is drawn by a bare reference, and read
+/// by a list of another type as its items (REFERENCES-2.2).
+#[test]
+fn a_list_of_texts_written_whole_is_read_and_drawn() {
+    let mut doc = load(
+        r#"<list name="u" type="text">a b</list><mathInput list name="i">$u</mathInput>
+<p name="p">$u|<list name="w" type="math">$u</list>|$w.numItems</p>
+<list name="m" type="math">1 2</list><mathInput list name="j">$m</mathInput>
+<p name="q"><list name="v" type="text">$m</list>|$v|$v.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a, b|a, b|2");
+    assert_eq!(text(&doc, "q"), "1, 2|1, 2|2");
+    type_into(&mut doc, "i", "c, d, e");
+    type_into(&mut doc, "j", "3");
+    assert_eq!(text(&doc, "p"), "c, d, e|c, d, e|3");
+    assert_eq!(text(&doc, "q"), "3|3|1");
+}
+
+/// A list written whole among other items is its items there, of a count
+/// its writes give, and a write of the joined list's count reaches each
+/// (LISTS-2.4, ACTIONS-1.4).
+#[test]
+fn a_list_joins_the_list_an_input_writes() {
+    let mut doc = load(
+        r#"<list name="e" type="math">x y</list><mathInput list name="i">$e</mathInput><math name="m">z</math>
+<p name="p"><list name="w" type="math">$e $m 5</list>|$w.numItems|$w[3]</p><mathInput list name="k">$w</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x, y, z, 5|4|z");
+    type_into(&mut doc, "i", "a, b, c");
+    assert_eq!(text(&doc, "p"), "a, b, c, z, 5|5|c");
+    type_into(&mut doc, "k", "q, r, s, t, u");
+    assert_eq!(text(&doc, "p"), "q, r, s, t, u|5|s");
+    // Another count snaps back.
+    type_into(&mut doc, "k", "q, r");
+    assert_eq!(text(&doc, "p"), "q, r, s, t, u|5|s");
+}
+
+/// So of a list of texts, one of booleans, a repeat not last and a list
+/// input.
+#[test]
+fn a_list_of_any_type_joins_what_holds_several() {
+    let mut doc = load(
+        r#"<list name="e" type="text">a c</list><mathInput list name="i">$e</mathInput>
+<p name="p"><list name="w" type="text">$e d</list>|$w.numItems|$w[3]</p><mathInput list name="k">$w</mathInput>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a, c, d|3|d");
+    type_into(&mut doc, "i", "a, b, c");
+    assert_eq!(text(&doc, "p"), "a, b, c, d|4|c");
+    type_into(&mut doc, "k", "q, r, s, t");
+    assert_eq!(text(&doc, "p"), "q, r, s, t|4|s");
+    assert_eq!(text(&doc, "e"), "q, r, s");
+    let doc = load(
+        r#"<mathInput list name="i" prefill="x,y"/><repeat name="r" for="$i" valueName="v"><math>$v</math></repeat>
+<p name="p"><list name="w" type="math">$r $i z</list>|$w.numItems|$w[5]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "x, y, x, y, z|5|z");
+}
+
+/// A list that is again one written whole outside the repeat it is in has
+/// that list's count.
+#[test]
+fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
+    let mut doc = load(
+        r#"<list name="l" type="math">x y</list><mathInput list name="i">$l</mathInput>
+<p name="p"><repeat name="q" for="1 2" valueName="v"><list name="w" type="math">$l</list>;$w.numItems;<list name="u" type="math">$v $l</list>;$u.numItems </repeat></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p").split_whitespace().collect::<String>(),
+        "x,y;2;1,x,y;3,x,y;2;2,x,y;3"
+    );
+    type_into(&mut doc, "i", "a");
+    assert_eq!(
+        text(&doc, "p").split_whitespace().collect::<String>(),
+        "a;1;1,a;2,a;1;2,a;2"
+    );
+}

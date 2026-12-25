@@ -823,12 +823,6 @@ expectedFailures:
         fails:
             - 'no warning at "triggerWith=\"$a\""'
             - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
-    cells:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'no warning at "triggerWith=\"$a\""'
-            - 'no warning at "triggerWhenObjectsClicked=\"$P\""'
 ```
 
 ```yaml case
@@ -870,14 +864,6 @@ steps:
           diagnostics: *w
 expectedFailures:
     js:
-        ref: "#4114"
-        reason: "the ignored triggers are silent: no warning"
-        fails:
-            - 'after the load: no warning at "triggerWith=\"$a\""'
-            - 'after step 1 (click): no warning at "triggerWith=\"$a\""'
-            - 'after step 2 (setBoolean): no warning at "triggerWith=\"$a\""'
-            - 'after step 3 (click): no warning at "triggerWith=\"$a\""'
-    cells:
         ref: "#4114"
         reason: "the ignored triggers are silent: no warning"
         fails:
@@ -2201,14 +2187,6 @@ steps:
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z" }] } }
     - { do: click, name: addT, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: t, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list of texts reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $m.numItems is"
-            - "after step 2 (click): t shows"
-            - "after step 3 (reload): t shows"
 ```
 
 ```yaml case
@@ -2223,14 +2201,6 @@ steps:
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z" }] } }
     - { do: click, name: addU, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
     - { do: reload, expect: { showsOf: [{ name: u, shows: "x, y, z, z" }] } }
-expectedFailures:
-    cells:
-        ref: "#4107"
-        reason: "the list reads the list written in it as one entry, its text as written, not the entries it holds"
-        fails:
-            - "after the load: $l.numItems is"
-            - "after step 2 (click): u shows"
-            - "after step 3 (reload): u shows"
 ```
 
 ```yaml case
@@ -2418,20 +2388,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$s.n"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$s.n"'
-    cells:
-        ref: "#4333"
-        reason: "$s.n makes the whole updateValue an error box (cells-banned), and $s[2].n is refused (w0223)"
-        fails:
-            - 'after the load: no error at "$s.n" quoting'
-            - 'after the load: unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "$s.n" quoting'
-            - 'after step 1 (click): unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no error at "$s.n" quoting ["$s.n"]'
-            - "after step 2 (click): unexpected error cells-banned at \"<updateValue name=\\\"uv1\\\" target=\\\"$s.n\\\" newValue=\\\"7\\\"/>\""
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$s[2].n\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case

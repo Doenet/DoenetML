@@ -315,7 +315,9 @@ fn census() {
     // A coordinate that names a math in an attribute (`x="$m"`) is the math
     // where it gives no number, as in the content (#4070): 1 more
     // instruction, live, and the live cap to 251 (parity first, #4057).
-    assert!(golden[0] <= 251 && golden[1] == 535, "{golden:?}");
+    // An `<evaluate>` as a function's formula reads it (`applied`), which no
+    // formula in them does: 2 more, dead.
+    assert!(golden[0] <= 251 && golden[1] == 537, "{golden:?}");
 }
 
 /// At four seeds, and with every repeat at 0 to 4 iterations, the record

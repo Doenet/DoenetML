@@ -1829,12 +1829,56 @@ impl SourceReader<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return false;
         }
-        let Some((rt, x)) = self.static_target(ar, t, p) else {
-            return false;
-        };
+        self.static_target(ar, t, p)
+            .is_some_and(|(rt, x)| self.is_empty_list(rt, x, 0))
+    }
+
+    /// Whether element `x` of template `rt` is a list sure to have no
+    /// items ([`Self::names_empty_list`]), `depth` lists read from.
+    fn is_empty_list(&self, rt: TemplateId, x: ElemId, depth: u32) -> bool {
         let el = &self.outlined(rt).elems[x.index()];
-        if el.node == NodeId::NONE {
+        if el.node == NodeId::NONE || depth > 32 {
             return false;
+        }
+        let blank = |nodes: &[NodeId]| {
+            nodes
+                .iter()
+                .all(|&n| self.dast.kind(n) == NodeKind::Text && self.dast.str(n).trim().is_empty())
+        };
+        // The one element attribute `attr` names, whole, by a name.
+        let named = |attr: &str| {
+            let kids = self.dast.attr_children(self.dast.attr_peek(el.node, attr)?);
+            let [m] = kids else { return None };
+            let [name] = (self.dast.kind(*m) == NodeKind::Macro && !self.dast.macro_has_index(*m))
+                .then(|| self.dast.macro_path(*m))?
+            else {
+                return None;
+            };
+            let (hops, e) = self
+                .lookup_in_doc(rt, el.name_scope, *name, 0)
+                .ok()
+                .flatten()?;
+            Some((self.template_up(rt, hops), e))
+        };
+        // Made from what they read: a repeat of an empty list, a collect
+        // from a tag that holds nothing, an order of nothing (#4577, #3847).
+        match self.dast.str(el.node) {
+            "repeat" if el.extend.is_none() => {
+                return named("for").is_some_and(|(t, e)| self.is_empty_list(t, e, depth + 1));
+            }
+            "collect" if el.extend.is_none() => {
+                return named("from").is_some_and(|(t, e)| {
+                    let from = &self.outlined(t).elems[e.index()];
+                    from.node != NodeId::NONE
+                        && self.dast.str(from.node) == "group"
+                        && from.extend.is_none()
+                        && blank(self.dast.children(from.node))
+                });
+            }
+            "sort" | "shuffle" if el.extend.is_none() => {
+                return blank(self.dast.children(el.node));
+            }
+            _ => {}
         }
         let written = |attr: &str| {
             let a = self.dast.attr_peek(el.node, attr)?;
@@ -1863,11 +1907,7 @@ impl SourceReader<'_> {
                 crate::components::TypeDecl::ListOf(_)
             ))
             && el.extend.is_none()
-            && self
-                .dast
-                .children(el.node)
-                .iter()
-                .all(|&n| self.dast.kind(n) == NodeKind::Text && self.dast.str(n).trim().is_empty())
+            && blank(self.dast.children(el.node))
     }
 }
 
@@ -2180,7 +2220,7 @@ pub(in crate::compile) fn not_a_boolean(display: &str, kind: ValueKind) -> Strin
 
 /// A reference's display as written: `$display`, or an element in a value
 /// position (`<boolean>`, ADR 0113) as it is.
-fn written(display: &str) -> String {
+pub(super) fn written(display: &str) -> String {
     if display.starts_with('<') {
         display.to_string()
     } else {
