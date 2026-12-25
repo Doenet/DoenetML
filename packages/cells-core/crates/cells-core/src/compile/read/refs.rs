@@ -149,12 +149,24 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn plan_matrix_entry(
         &self,
         ar: &mut Arenas,
-        (p, ty): (RefId, ComponentType),
+        of: (RefId, ComponentType),
         (i, j): (i64, i64),
+    ) -> Option<RefId> {
+        self.plan_entry_inside(ar, of, &[i, j])
+    }
+
+    /// The entry at `path`, each index 1-based, inside the value of the
+    /// math plan `p` names, of type `ty`, as `$m[1]` reads one of a math
+    /// held whole (a vector in angle brackets, #4400).
+    pub(in crate::compile) fn plan_entry_inside(
+        &self,
+        ar: &mut Arenas,
+        (p, ty): (RefId, ComponentType),
+        path: &[i64],
     ) -> Option<RefId> {
         let mut plan = ar.refs[p.index()].clone();
         plan.prop = Some(RefProp::of(ty, ty.handle_sel()?));
-        for k in [i, j] {
+        for &k in path {
             plan.entries.push(EntryIndex {
                 index: IndexPlan::constant(k),
                 width: EntryIndex::IN_HANDLE,
@@ -2471,6 +2483,12 @@ impl<'a> SourceReader<'a> {
             },
             r => r,
         };
+        if depth == 0
+            && let Err(e) = &r
+            && !matches!(e, Error::Cycle(_) | Error::CycleAt { .. })
+        {
+            self.index_reads_its_reader(ar, t, scope, m);
+        }
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
@@ -4293,7 +4311,9 @@ impl<'a> SourceReader<'a> {
                     if let Some(error) = self.inner_name_refused(cid, &names[i..], &parts[i..], m) {
                         return Err(error);
                     }
-                    let (step, tpl, x) = match self.iface_step(cid, name, display) {
+                    let further = i + 1 < names.len() || d.part_indices(parts[i]).next().is_some();
+                    let found = self.iface_step(cid, name, display);
+                    let (step, tpl, x) = match found.map(|at| self.ordered_step(at, m, further)) {
                         Ok(found) => found,
                         Err(e) => {
                             return Err(self
@@ -7755,6 +7775,22 @@ impl<'a> SourceReader<'a> {
         Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
     }
 
+    /// Whether element `e` of template `t` is a `<math>` written as a
+    /// vector of two entries in angle brackets, `⟨1,2⟩`: one expression,
+    /// its entries read inside it (#4400).
+    pub(in crate::compile) fn writes_a_vector(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        el.node != NodeId::NONE
+            && el.component_type == el.planned_as
+            && el.component_type.resolve_prop("entries").is_some()
+            && self.math_text(self.dast.children(el.node)).is_ok_and(|mt| {
+                matches!(
+                    expr::bracket_parts(mt.tokens()),
+                    Some((crate::sym::Brackets::Angle, parts)) if parts.len() == 2
+                ) && !self.lists_an_entry(t, e, &mt)
+            })
+    }
+
     /// Whether element `e` of template `t` is a `<math>` written as a tuple
     /// with a list among its entries, `($l, 7)`: as many entries as the
     /// list gives it.
@@ -7980,6 +8016,38 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         self.settled.branch_props.get(&(cid, name.trim().into()))
+    }
+
+    /// `at`, the step to a name of a choice in reference `m`, or, where
+    /// some branches name a list by it and others a sort or a group of one
+    /// of these, the step to the lists made of them ([`Settled::ordered_lists`]).
+    /// A group is still read whole as it is, with its own `hide`; only what
+    /// follows its name (`further`) reads the list.
+    fn ordered_step(
+        &self,
+        at: (Step, TemplateId, ElemId),
+        m: NodeId,
+        further: bool,
+    ) -> (Step, TemplateId, ElemId) {
+        if self.settled.ordered_lists.is_empty() {
+            return at;
+        }
+        let Step::Iface(cid, path) = &at.0 else {
+            return at;
+        };
+        let [id] = path[..] else { return at };
+        let Some(made) = self.settled.ordered_lists.get(&(*cid, id)) else {
+            return at;
+        };
+        let copied = || (self.dast.case_lists()).is_some_and(|lists| lists.copied.contains(&m));
+        if !further && (!made.of_sorts || copied()) {
+            return at;
+        }
+        let first = self.choice(*cid).branches.first();
+        match first.and_then(|&b| Some((b, self.names().entry(b, ROOT_SCOPE, made.list)?))) {
+            Some((b, x)) => (Step::Iface(*cid, Box::new([made.list])), b, x),
+            None => at,
+        }
     }
 
     pub(in crate::compile) fn iface_step(
@@ -8407,6 +8475,45 @@ impl<'a> SourceReader<'a> {
         match self.iface_hit(b, path) {
             NameHit::One(x) => Some((b, x)),
             _ => None,
+        }
+    }
+
+    /// Report each index of `m`, a reference in error, that reads
+    /// the value `m` is written in (`<number name="j">$g[$j]</number>`): a
+    /// cycle of its own, which only a reference that reads is found on
+    /// (NAMES-1.7).
+    fn index_reads_its_reader(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) {
+        let d = self.dast;
+        // A component with a value, with `m` in its content.
+        let holds = |x: ElemId| {
+            let el = &self.outlined(t).elems[x.index()];
+            let of = crate::components::PropType::Is(el.component_type);
+            if el.node == NodeId::NONE || of.value_kind().is_none() {
+                return false;
+            }
+            let mut inside = d.children(el.node).to_vec();
+            while let Some(n) = inside.pop() {
+                if n == m {
+                    return true;
+                }
+                if d.kind(n) == NodeKind::Element {
+                    inside.extend(d.children(n));
+                }
+            }
+            false
+        };
+        let mut read: Vec<NodeId> = (d.macro_parts(m))
+            .flat_map(|part| d.part_indices(part))
+            .flatten()
+            .copied()
+            .collect();
+        read.retain(|&n| d.kind(n) == NodeKind::Macro);
+        for n in read {
+            if let &[name] = d.macro_path(n)
+                && matches!(self.lookup(t, scope, name), Ok(Some((0, x))) if holds(x))
+            {
+                ar.error_at(n, &Error::Cycle(format!("${}", d.macro_display(n))));
+            }
         }
     }
 
@@ -9238,6 +9345,24 @@ impl<'a> SourceReader<'a> {
             }
             _ => None,
         }
+    }
+
+    /// What element `x` of template `t` stands for through groups of one
+    /// reference (`<group>$g</group>`, `g` one of `$ml`): its template and
+    /// element, with the name the last of them names it by.
+    pub(in crate::compile) fn named_through_groups(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+    ) -> (TemplateId, ElemId, Option<StrId>) {
+        let mut at = (t, x, None);
+        for _ in 0..8 {
+            let Some((rt, r)) = self.lone_ref_elem(at.0, at.1) else {
+                break;
+            };
+            at = (rt, r, Some(self.outlined(rt).elems[r.index()].name));
+        }
+        at
     }
 
     /// What a plain `<group>` `x` of template `t` holding one `$ref` by a

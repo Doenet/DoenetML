@@ -2860,14 +2860,6 @@ expect:
         - { level: error, marks: <function extend="$f">x^3</function>, code: doenet-e0057 }
         - { level: error, marks: <mathInput extend="$mi">x</mathInput>, code: doenet-e0057 }
         - { level: error, marks: <booleanInput extend="$bi">true</booleanInput>, code: doenet-e0057 }
-expectedFailures:
-    cells:
-        ref: "#4754"
-        reason: "the extend of the substitute with a replacement, and of the math input with content, are no error; the boolean input's is unsupported"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: no error at "<substitute extend=\"$s\" replacement=\"z\"/>"'
-            - 'after the load: no error at "<mathInput extend=\"$mi\">x</mathInput>"'
 ```
 
 ```yaml case

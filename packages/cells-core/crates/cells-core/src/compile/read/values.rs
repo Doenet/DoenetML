@@ -968,7 +968,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
-    /// One that is no number and reads nothing, `a`, keeps its text,
+    /// One that is no real number and reads nothing, `a`, keeps its text,
     /// which its symbolic number shows (#3441).
     pub(in crate::compile) fn plan_coord(
         &self,
@@ -977,7 +977,13 @@ impl<'a> SourceReader<'a> {
         id: ExprId,
         toks: &[Token],
     ) -> Source {
-        if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
+        // A number that is no real one, `sqrt(-1)`, is its math too, `i`
+        // (#3373).
+        let not_real = || {
+            use crate::compile::stages::plan::display::constant_expr;
+            !toks.is_empty() && constant_expr(&ar.arena, id).is_some_and(f64::is_nan)
+        };
+        if ar.arena.no_cells(id) && (!ar.arena.is_numeric(id) || not_real()) {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
@@ -1122,8 +1128,7 @@ impl<'a> SourceReader<'a> {
         let Some(entries) = expr::tuple_entries(&toks) else {
             // Arithmetic over pairs and points (ADR 0083).
             if let Some([x, y]) = self.vector_point(ar, t, &toks)? {
-                // An entry of a math written there may be math (`(2e, x)`).
-                return Ok([x, y].map(|id| self.plan_coord(ar, t, id, &[])));
+                return Ok([x, y].map(|id| self.plan_vector_coord(ar, t, id)));
             }
             return Err(Error::BadMath {
                 text: src.text(self.dast),

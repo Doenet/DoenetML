@@ -346,57 +346,84 @@ pub(crate) enum Lowered {
 }
 
 impl Func {
+    /// The names math text calls each by, the first the one it is spelled
+    /// by ([`Func::name`]).
+    const NAMES: &[(&str, Func)] = &[
+        ("round", Func::Round),
+        ("floor", Func::Floor),
+        ("min", Func::Min),
+        ("max", Func::Max),
+        ("clamp", Func::Clamp),
+        ("mod", Func::Mod),
+        ("sqrt", Func::Sqrt),
+        ("cbrt", Func::Cbrt),
+        ("abs", Func::Abs),
+        ("sign", Func::Sign),
+        ("ceil", Func::Ceil),
+        ("exp", Func::Exp),
+        ("log", Func::Ln),
+        ("ln", Func::Ln),
+        ("log10", Func::Log10),
+        ("sin", Func::Sin),
+        ("cos", Func::Cos),
+        ("tan", Func::Tan),
+        ("sec", Func::Sec),
+        ("csc", Func::Csc),
+        ("cot", Func::Cot),
+        ("asin", Func::Asin),
+        ("arcsin", Func::Asin),
+        ("acos", Func::Acos),
+        ("arccos", Func::Acos),
+        ("atan", Func::Atan),
+        ("arctan", Func::Atan),
+        ("asec", Func::Asec),
+        ("arcsec", Func::Asec),
+        ("acsc", Func::Acsc),
+        ("arccsc", Func::Acsc),
+        ("acot", Func::Acot),
+        ("arccot", Func::Acot),
+        ("sinh", Func::Sinh),
+        ("cosh", Func::Cosh),
+        ("tanh", Func::Tanh),
+        ("sech", Func::Sech),
+        ("csch", Func::Csch),
+        ("coth", Func::Coth),
+        ("asinh", Func::Asinh),
+        ("arcsinh", Func::Asinh),
+        ("acosh", Func::Acosh),
+        ("arccosh", Func::Acosh),
+        ("atanh", Func::Atanh),
+        ("arctanh", Func::Atanh),
+        ("acoth", Func::Acoth),
+        ("arccoth", Func::Acoth),
+        ("acsch", Func::Acsch),
+        ("arccsch", Func::Acsch),
+        ("asech", Func::Asech),
+        ("arcsech", Func::Asech),
+        ("erf", Func::Erf),
+        ("factorial", Func::Factorial),
+        ("arg", Func::Arg),
+        ("re", Func::Re),
+        ("im", Func::Im),
+        ("atan2", Func::Atan2),
+        ("nPr", Func::NPr),
+        ("nCr", Func::NCr),
+        ("nthroot", Func::NthRoot),
+    ];
+
     pub(crate) fn named(name: &str) -> Option<Func> {
-        Some(match name {
-            "round" => Func::Round,
-            "floor" => Func::Floor,
-            "min" => Func::Min,
-            "max" => Func::Max,
-            "clamp" => Func::Clamp,
-            "mod" => Func::Mod,
-            "sqrt" => Func::Sqrt,
-            "cbrt" => Func::Cbrt,
-            "abs" => Func::Abs,
-            "sign" => Func::Sign,
-            "ceil" => Func::Ceil,
-            "exp" => Func::Exp,
-            "log" | "ln" => Func::Ln,
-            "log10" => Func::Log10,
-            "sin" => Func::Sin,
-            "cos" => Func::Cos,
-            "tan" => Func::Tan,
-            "sec" => Func::Sec,
-            "csc" => Func::Csc,
-            "cot" => Func::Cot,
-            "asin" | "arcsin" => Func::Asin,
-            "acos" | "arccos" => Func::Acos,
-            "atan" | "arctan" => Func::Atan,
-            "asec" | "arcsec" => Func::Asec,
-            "acsc" | "arccsc" => Func::Acsc,
-            "acot" | "arccot" => Func::Acot,
-            "sinh" => Func::Sinh,
-            "cosh" => Func::Cosh,
-            "tanh" => Func::Tanh,
-            "sech" => Func::Sech,
-            "csch" => Func::Csch,
-            "coth" => Func::Coth,
-            "asinh" | "arcsinh" => Func::Asinh,
-            "acosh" | "arccosh" => Func::Acosh,
-            "atanh" | "arctanh" => Func::Atanh,
-            "acoth" | "arccoth" => Func::Acoth,
-            "acsch" | "arccsch" => Func::Acsch,
-            "asech" | "arcsech" => Func::Asech,
-            "erf" => Func::Erf,
-            "factorial" => Func::Factorial,
-            "arg" => Func::Arg,
-            "re" => Func::Re,
-            "im" => Func::Im,
-            "atan2" => Func::Atan2,
-            "nPr" => Func::NPr,
-            "nCr" => Func::NCr,
-            "nthroot" => Func::NthRoot,
-            _ => return None,
-        })
+        Self::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|&(_, f)| f)
+    }
+
+    /// A name [`Func::named`] reads it by.
+    pub(crate) fn name(self) -> &'static str {
+        Self::NAMES
+            .iter()
+            .find(|(_, f)| *f == self)
+            .map_or("", |&(n, _)| n)
     }
 
     /// Whether the symbolic engine reads and prints a call to it, so a
