@@ -8318,12 +8318,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4532"
-        reason: "no error for displayDigits on a list of atoms"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "displayDigits=\"3\""'
 ```
 
 ### LISTS-2.9: a list in brackets is its items written there

@@ -96,7 +96,16 @@ impl<'a> Planning<'a> {
                 continue;
             }
             let message = "Invalid value `0` for attribute `styleNumber`, using value `1`";
-            self.ar.warn_as_warning(node, "doenet-i0048", message);
+            self.ar.warn_as_warning_with(
+                node,
+                "doenet-i0048",
+                message,
+                std::collections::BTreeMap::from([
+                    ("value", "0".to_string()),
+                    ("attribute", "styleNumber".to_string()),
+                    ("default", "1".to_string()),
+                ]),
+            );
             if let Some(d) =
                 self.ar.warnings.iter_mut().rev().find(|w| {
                     w.node == Some(node) && w.code == "doenet-i0048" && w.message == message

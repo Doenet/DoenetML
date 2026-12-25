@@ -2406,18 +2406,14 @@ expectedFailures:
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$s.n"'
     cells:
         ref: "#4333"
-        reason: "$s.n makes the whole updateValue an error box (cells-banned), and $s[2].n is refused (w0223)"
+        reason: "$s.n makes the whole updateValue an error box (cells-banned)"
         fails:
             - 'after the load: no error at "$s.n" quoting'
             - 'after the load: unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "$s.n" quoting'
             - 'after step 1 (click): unexpected error cells-banned at "<updateValue name=\"uv1\"'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
-            - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$s.n" quoting ["$s.n"]'
             - "after step 2 (click): unexpected error cells-banned at \"<updateValue name=\\\"uv1\\\" target=\\\"$s.n\\\" newValue=\\\"7\\\"/>\""
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"uv2\\\" target=\\\"$s[2].n\\\" newValue=\\\"7\\\"/>\""
 ```
 
 ```yaml case

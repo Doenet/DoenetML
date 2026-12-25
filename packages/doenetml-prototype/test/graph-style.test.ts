@@ -10,6 +10,7 @@ import JXG from "jsxgraph";
 import type * as JSG from "jsxgraph";
 import {
     applyStyle,
+    boardLayer,
     dashOf,
     fillAttributes,
     labelColor,
@@ -271,6 +272,20 @@ describe("a style drawn on a board", () => {
         const off = board.create("point", [0, 0]);
         applyStyle({ marker: off, offSides: [1, 0] }, {}, false);
         expect(info(off)).toBe(false);
+    });
+
+    test("draws an object on a layer JSXGraph has, whatever layer the author writes", () => {
+        // `layer="-1"` threw in JSXGraph's setLayer (the crash audit).
+        for (const layer of [-1, NaN, 1e308, 0.5]) {
+            const circle = board.create("circle", [[0, 0], 1], { layer: 3 });
+            applyStyle({ stroke: [circle] }, { layer }, false);
+            const drawn = circle.getAttribute("layer") as number;
+            // Above its last, JSXGraph draws on its last.
+            expect(drawn >= 0, `layer ${layer}`).toBe(true);
+        }
+        expect(boardLayer(-7)).toBe(0);
+        expect(boardLayer(NaN)).toBe(0);
+        expect(boardLayer(33)).toBe(33);
     });
 
     test("places a point off the board at its edge, and keeps a drag inside", () => {
