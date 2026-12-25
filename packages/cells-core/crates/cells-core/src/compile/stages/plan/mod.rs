@@ -352,6 +352,17 @@ impl<'a> Planning<'a> {
                 },
                 other => other,
             };
+            // A when is shown as its value, the boolean whether its
+            // condition holds (answer.when-condition).
+            if let Ok(p) = planned
+                && self.ar.refs[p.index()].prop.is_none()
+                && self.ar.refs[p.index()].entries.is_empty()
+                && let Ok(Some(ty)) = self.rd.ref_target_type(&self.ar, t, p)
+                && ty.plays(Role::When)
+                && let Ok(value) = self.rd.prop_named(&self.ar, t, p, "value")
+            {
+                self.ar.ref_mut(p).prop = value;
+            }
             let plan = match planned {
                 Ok(p) => {
                     if self.ar.refs[p.index()].prop.is_some()

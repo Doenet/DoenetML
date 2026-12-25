@@ -2284,3 +2284,64 @@ fn an_infinite_value_is_submitted() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), "∞ 1");
 }
+
+// `$w` is whether the when's condition holds of what it names now, a
+// boolean (answer.when-condition); the award's `fractionSatisfied` is of
+// the last submission (answer.awards-credited).
+#[test]
+fn a_when_named_is_whether_it_holds_now() {
+    let mut doc = load(
+        r#"<mathInput name="i"/><mathInput name="j"/>
+           <answer name="a"><award name="aw"><when name="w" matchPartial>$i=1 and $j=2</when></award></answer>
+           <p name="p">[$w] $w.conditionSatisfied $w.fractionSatisfied $aw.fractionSatisfied $a.creditAchieved</p>"#,
+    )
+    .unwrap();
+    let (a, p) = (
+        doc.resolve_path("a").unwrap(),
+        doc.resolve_path("p").unwrap(),
+    );
+    assert_eq!(doc.rendered_text(p), "[false] false 0 0 0");
+    for (input, typed, now, sent) in [
+        (
+            "i",
+            "1",
+            "[false] false 0.5 0 0",
+            "[false] false 0.5 0.5 0.5",
+        ),
+        ("j", "2", "[true] true 1 0.5 0.5", "[true] true 1 1 1"),
+        (
+            "i",
+            "3",
+            "[false] false 0.5 1 1",
+            "[false] false 0.5 0.5 0.5",
+        ),
+    ] {
+        let id = doc.parse_math(typed).unwrap();
+        common::set(&mut doc, input, "expr", id);
+        assert_eq!(doc.rendered_text(p), now, "{input} {typed}");
+        doc.submit(a);
+        assert_eq!(doc.rendered_text(p), sent, "{input} {typed}, submitted");
+    }
+    assert_eq!(reference::check(&doc), None);
+}
+
+// A host is told a choice's math as it records it, and may ask for it as
+// it is shown.
+#[test]
+fn a_choice_of_a_math_is_told_as_recorded_and_as_shown() {
+    let doc = load(
+        r#"<answer name="a"><choiceInput name="c"><choice credit="1"><math>x^2</math></choice><choice><math>y</math></choice></choiceInput></answer>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    let told = |place| {
+        (
+            doc.choice_recorded_text(c, place),
+            doc.choice_shown_text(c, place),
+        )
+    };
+    let some = |s: &str| Some(s.to_string());
+    assert_eq!(told(1.0), (some("x^2"), some("x²")));
+    assert_eq!(told(2.0), (some("y"), some("y")));
+    assert_eq!(told(3.0), (None, None));
+}

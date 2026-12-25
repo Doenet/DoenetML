@@ -271,6 +271,13 @@ pub(in crate::compile) struct Settled {
     /// The references in whens that stand for a value's response (ADR
     /// 0098): the response's own value, whatever prop they name.
     pub(in crate::compile) value_reads: HashSet<WhenRef>,
+    /// The name of a component marked `isResponse` that is made from one
+    /// reference, by that reference (`<math isResponse name="k"
+    /// extend="$m"/>`): what a host is told it recorded.
+    pub(in crate::compile) marked_names: HashMap<NodeId, StrId>,
+    /// The same, of one made from an input: by the answer and the input's
+    /// key.
+    pub(in crate::compile) marked_inputs: HashMap<(TemplateId, ElemId, (u32, ElemId)), StrId>,
     /// The references in a text answer's whens that name its input: each
     /// stands for the answer's submitted text (ADR 0067), with the answer.
     pub(in crate::compile) text_reads: HashMap<WhenRef, ElemId>,

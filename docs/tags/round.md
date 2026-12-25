@@ -82,12 +82,6 @@ expect:
         - { ref: $er, value: 3.43 }
         - { ref: $e1, value: 55 }
         - { ref: $e9, value: 62.7 }
-expectedFailures:
-    cells:
-        ref: "#4677"
-        reason: "a round whose value is an expression reads NaN through a reference to it"
-        fails:
-            - "after the load: $r11 is"
 ```
 
 ```yaml case

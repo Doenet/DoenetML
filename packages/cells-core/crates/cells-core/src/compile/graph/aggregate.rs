@@ -202,7 +202,7 @@ impl<'c> Stamp<'c> {
                         {
                             vec![Comp::Elem(template, ElemId::from_index(0))]
                         }
-                        Body::Repeat { template } => self.root_children(template),
+                        Body::Repeat { template } => self.wrapped(template),
                         _ => Vec::new(),
                     },
                 };
