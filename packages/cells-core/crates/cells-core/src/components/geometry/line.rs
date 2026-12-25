@@ -280,7 +280,7 @@ pub(super) fn plan_as(
         ctx.warn_at_attribute(
             "through",
             "cells-line-one-point",
-            "a line through one point twice is no line",
+            "The two points this `<line>` goes through are the same point, so they do not make a line.",
             &[],
         );
     }

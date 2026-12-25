@@ -337,7 +337,17 @@ impl Document {
                 .flatten();
         }
         let list = self.parent(c)?;
-        let pieces = self.components.pieces.get(&list)?;
+        let Some(pieces) = self.components.pieces.get(&list) else {
+            // An item of a list that is a joined one again: as that one's.
+            let ty = self.component_type(list);
+            let of = self
+                .components
+                .referent(list)
+                .or_else(|| self.components.settings_from.get(&list).copied())
+                .filter(|&of| is_over_value(ty) && self.component_type(of) == ty)?;
+            let at = self.component_children(list).position(|k| k == c)?;
+            return self.entry_source(self.component_children(of).nth(at)?);
+        };
         let mut j = self.component_children(list).position(|k| k == c)? as u32;
         for piece in pieces {
             match piece {
@@ -380,6 +390,14 @@ impl Document {
     /// entries passed.
     fn entry_component(&self, c: CompIdx, j: &mut u32) -> Option<CompIdx> {
         let ty = self.component_type(c);
+        if let Some(cell) = self.input_items(c) {
+            let n = self.cells[cell.index()].max(0.0) as u32;
+            if *j < n {
+                return Some(c);
+            }
+            *j -= n;
+            return None;
+        }
         if ty.entry_row().is_some() || ty.plays(Role::Group) || ty.lists_items() {
             // A capped list's rows past its live length are no entries.
             let live = ty
@@ -398,6 +416,20 @@ impl Document {
         }
         *j -= 1;
         None
+    }
+
+    /// How many items a `<mathInput list>` gives a list it is among the
+    /// items of; None for any other component.
+    pub(crate) fn input_items(&self, c: CompIdx) -> Option<CellIdx> {
+        let ty = self.component_type(c);
+        if ty.tag() != "mathInput"
+            || self
+                .attr_text(c, "list")
+                .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
+        {
+            return None;
+        }
+        self.comp_cells(c).get(ty.prop_index("numItems")?).copied()
     }
 
     /// The list `c` is an entry of: its parent, when that is a list whose

@@ -260,7 +260,7 @@ impl Planning<'_> {
         // A list over a value that is another such list again (`<list
         // extend="$l"/>`), read through the value: by that list's settings
         // where it writes none (INHERITANCE-1.8).
-        if is_over_value(component_type)
+        if is_list_whole(component_type)
             && let Some(from) = self.list_again(t, scope, node)?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
@@ -591,12 +591,15 @@ impl Planning<'_> {
         let m = match d.attr_peek(node, "extend") {
             Some(a) => self.rd.single_macro(a),
             None => {
-                let mut macros = d
+                // Beside other items it is some of the entries, not the list.
+                let mut items = d
                     .children(node)
                     .iter()
                     .copied()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro);
-                macros.next().filter(|_| macros.next().is_none())
+                    .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+                items
+                    .next()
+                    .filter(|&n| d.kind(n) == NodeKind::Macro && items.next().is_none())
             }
         };
         let Some(m) = m else {
@@ -607,7 +610,7 @@ impl Planning<'_> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_none() && plan.entries.is_empty() {
             let ty = self.rd.ref_target_type(&self.ar, t, p)?;
-            if ty.is_some_and(is_over_value) {
+            if ty.is_some_and(is_list_whole) {
                 return Ok(Some(p));
             }
         }
@@ -840,6 +843,11 @@ impl Planning<'_> {
         plan.display = RefDisplay::Spelled(spelled.into());
         Ok(Some(Source::reference(p)))
     }
+}
+
+/// Whether type `ty` is a list over a value: maths', texts' or booleans'.
+fn is_list_whole(ty: ComponentType) -> bool {
+    is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
 }
 
 /// A display setting `name` written as the literal `text`: a number as

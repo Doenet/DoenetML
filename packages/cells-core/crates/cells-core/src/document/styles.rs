@@ -4,6 +4,10 @@
 
 use super::*;
 use crate::style::{OVERRIDES, Scope, Style, StyleTables, checked_value};
+use std::borrow::Cow;
+
+/// A style, every key and its value.
+type StyleMap = serde_json::Map<String, serde_json::Value>;
 
 /// Styles, as a reader resolves them.
 impl Document {
@@ -170,7 +174,7 @@ impl Document {
 
     /// The scope whose table styles `c`: that of its nearest ancestor that
     /// is one.
-    fn style_scope(&self, c: CompIdx) -> Scope {
+    fn style_scope(&self, c: CompIdx) -> Cow<'_, Scope> {
         let tables: &StyleTables = self.style_tables();
         let mut at = self.parent(c);
         while let Some(p) = at {
@@ -178,14 +182,13 @@ impl Document {
             if node != crate::dast::NodeId::NONE
                 && let Some(scope) = tables.scope(node)
             {
-                return scope.clone();
+                return Cow::Borrowed(scope);
             }
             at = self.parent(p);
         }
         tables
             .scope(crate::dast::Dast::ROOT)
-            .cloned()
-            .unwrap_or_else(StyleTables::fallback)
+            .map_or_else(|| Cow::Owned(StyleTables::fallback()), Cow::Borrowed)
     }
 
     /// The heading colors of section `c` (ADR 0084), as JSON: `light`
@@ -211,6 +214,13 @@ impl Document {
     /// it, or the nearest of its referents, writes over it. Also the cells
     /// read.
     pub fn selected_style(&self, c: CompIdx) -> (String, Vec<CellIdx>) {
+        let (style, reads) = self.selected_style_map(c);
+        (serde_json::Value::Object(style).to_string(), reads)
+    }
+
+    /// [`selected_style`](Self::selected_style) as a value, which the view
+    /// reads for each element it describes, at every tick that moves one.
+    pub(crate) fn selected_style_map(&self, c: CompIdx) -> (StyleMap, Vec<CellIdx>) {
         let (n, mut reads) = self.style_number(c);
         let style = self.selected_style_numbered(c, n, &mut reads);
         (style, reads)
@@ -236,7 +246,7 @@ impl Document {
         c: CompIdx,
         n: f64,
         reads: &mut Vec<CellIdx>,
-    ) -> String {
+    ) -> StyleMap {
         let mut style: Style = self.style_scope(c).style(n);
         let mut over = Style::default();
         for (i, key) in OVERRIDES.into_iter().enumerate() {
@@ -270,7 +280,7 @@ impl Document {
         }
         over.derive_missing_words();
         style.assign(&over);
-        style.resolved_json().to_string()
+        style.resolved_map()
     }
 
     /// The value of style override `key`'s cell as the text a literal

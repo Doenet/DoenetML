@@ -31,3 +31,4 @@ a repeatForSequence's value an input is bound to can't be an action's target: ce
 a new value reads points and a vector's props: cells 31 · essential 7 · constant 13 · instrs 11 · components 9
 a new value of points that its target can't hold is an error at load: cells 17 · essential 3 · constant 11 · instrs 3 · components 9
 a value of another type written into a text is its text: cells 19 · essential 1 · constant 18 · instrs 0 · components 9
+an input's immediateValue is set, and its value stays: cells 49 · essential 18 · constant 21 · instrs 10 · components 11

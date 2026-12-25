@@ -405,4 +405,23 @@ spec! {
         act("uj", "updateValue")
         expect { "t.value" = "x + 1 and 3" }
     }
+
+    // What is typed, not entered (ACTIONS-1.3, #3592); the next entry is
+    // the value again.
+    case "an input's immediateValue is set, and its value stays" {
+        doenet r#"<textInput name="ti" prefill="hi"><label>a</label></textInput><updateValue name="u" target="$ti.immediateValue" newValue="bye now"/>
+                  <mathInput name="mi" prefill="x"><label>b</label></mathInput><updateValue name="v" target="$mi.immediateValue" newValue="y+1"/>
+                  <updateValue name="w" target="$mi.immediateValue" newValue="3"/><codeEditor name="ce" prefill="hi"><label>c</label></codeEditor>
+                  <updateValue name="c" target="$ce.immediateValue" newValue="bye"/>"#;
+        act("u", "updateValue")
+        expect { "ti.value" = "hi", "ti.immediateValue" = "bye now" }
+        act("v", "updateValue")
+        expect { "mi.expr" = "x", "mi.immediateValue" = "y + 1" }
+        act("w", "updateValue")
+        expect { "mi.expr" = "x", "mi.immediateValue" = "3" }
+        act("c", "updateValue")
+        expect { "ce.value" = "hi", "ce.immediateValue" = "bye" }
+        act("mi", "updateValue")
+        expect { "mi.expr" = "3" }
+    }
 }

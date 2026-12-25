@@ -518,7 +518,11 @@ impl Dast {
     /// its old name too, the new one first ([`RENAMED_ATTRS`]). `extend` finds the attribute an
     /// element is made from by any of its spellings ([`EXTEND_ATTRS`]):
     /// `copy` and `copyWithState` are extends of their own kinds (ADR 0056).
+    /// A component the core made (`n` none) writes no attribute.
     pub fn attr_peek(&self, n: NodeId, name: &str) -> Option<AttrId> {
+        if n == NodeId::NONE {
+            return None;
+        }
         if name.eq_ignore_ascii_case("extend") {
             return self.attrs(n).find(|&a| is_extend_attr(self.attr_name(a)));
         }

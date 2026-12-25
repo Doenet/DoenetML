@@ -2715,6 +2715,16 @@ impl VecOp {
         matches!(self, VecOp::Choose { .. } | VecOp::ChooseY { .. })
     }
 
+    /// The input a `Choose` picks while its choice cell holds `choice`, by
+    /// position among its inputs; none for any other operator, or a
+    /// choice that picks no branch.
+    pub fn picked(&self, choice: f64) -> Option<usize> {
+        match *self {
+            VecOp::Choose { n } | VecOp::ChooseY { n } => active_branch(choice, n),
+            _ => None,
+        }
+    }
+
     /// Whether a missing input makes every output missing (ADR 0046): a
     /// shape, a projection, a fit or a numeric or boolean reduction made
     /// from a missing value is missing. A choice, a selection, a reorder

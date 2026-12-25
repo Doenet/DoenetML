@@ -609,6 +609,38 @@ const CHOICE_TEXTS: usize = 3;
 
 fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
+    // An input's `immediateValue`: what is typed in it, not yet entered
+    // (#3592), as the reader's typing sets it.
+    let typed = [
+        (
+            ComponentType::TextInput,
+            super::text_input::Props::AT.immediateValue,
+        ),
+        (
+            ComponentType::MathInput,
+            super::math_input::Props::AT.immediateValue,
+        ),
+        (
+            ComponentType::CodeEditor,
+            super::code_editor::Props::AT.immediateValue,
+        ),
+    ];
+    if let Some(input) = typed
+        .into_iter()
+        .find_map(|(ty, of)| view.owner_of(at.target, ty, of))
+    {
+        let new = view.value(at.newValue);
+        let mut requests = view.act_with(input, "updateImmediateValue", &[new]);
+        // A math input's edit is an expression: a number, as math.
+        if view.type_of(input) == ComponentType::MathInput
+            && !view.holds_math(at.newValue)
+            && new.is_finite()
+        {
+            let edit = super::math_input::Props::AT.immediateEdit;
+            view.instead_as_math(input, edit, crate::sym::engine::number(new), &mut requests);
+        }
+        return requests;
+    }
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no

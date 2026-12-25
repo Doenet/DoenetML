@@ -1314,9 +1314,10 @@ impl SourceReader<'_> {
                 .attributes
                 .iter()
                 .any(|k| k.name == "isLatex")
-            && let Some(a) = self
-                .dast
-                .attr_peek(self.outlined(ct).elems[e.index()].node, "isLatex")
+            && let Some(a) = self.dast.attr_peek(
+                self.outlined(ct).elems[e.index()].attr_node(self.dast, "isLatex"),
+                "isLatex",
+            )
         {
             let written = self.attr_text(a).unwrap_or_default();
             return !written.trim().eq_ignore_ascii_case("false");
