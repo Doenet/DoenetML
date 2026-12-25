@@ -259,6 +259,15 @@ impl<'a> SourceReader<'a> {
                 _ => return p,
             }
         }
+        let mut read = plan.clone();
+        // An iteration itself (`$r[$n]`) is the one component it holds
+        // (REPEATS-1.2, #3794).
+        if last.is_none()
+            && let Some(x) = self.one_elem(cur_t)
+        {
+            read.steps.push(Step::Elem(x));
+            last = Some(x);
+        }
         let Some(e) = last else { return p };
         let ty = self.outlined(cur_t).elems[e.index()].component_type;
         let Some(prop) = ty
@@ -268,7 +277,6 @@ impl<'a> SourceReader<'a> {
         else {
             return p;
         };
-        let mut read = plan.clone();
         read.prop = Some(prop);
         ar.push_ref(read)
     }

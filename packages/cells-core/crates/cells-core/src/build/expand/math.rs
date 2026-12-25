@@ -472,6 +472,10 @@ impl<'c> Builder<'c> {
         slot: SlotId,
         scope: ScopeId,
     ) -> Option<SlotId> {
+        // One a cell chooses is the expression chosen (`chosen_targets`).
+        if let Some(&chosen) = self.chosen_exprs.get(&slot) {
+            return Some(chosen);
+        }
         let (comp, value, written, expr) = self.lowered_ports(slot, MAX_FORMS)?;
         let [value, written, expr] = [value, written, expr].map(|pi| self.slot(comp, pi));
         Some(self.op_slot(
@@ -524,7 +528,7 @@ impl<'c> Builder<'c> {
             WrittenForm::None => false,
             WrittenForm::Of(p) => {
                 let of = self.one_ref(p, inst.scope).ok()?;
-                self.lowered_ports(of, depth - 1).is_some()
+                self.chosen_exprs.contains_key(&of) || self.lowered_ports(of, depth - 1).is_some()
             }
         };
         has.then_some((comp, value, written, expr))

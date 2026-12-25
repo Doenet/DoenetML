@@ -418,15 +418,6 @@ steps:
       name: n
       value: "5"
       expect: { shows: "[5] 1, 2, 3, 4, 5 x = 5" }
-expectedFailures:
-    cells:
-        ref: "#3794"
-        reason: "$r[$n] outside a math is cells-unsupported: the m shows x = alone"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$r[$n]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$r[$n]"'
 ```
 
 ```yaml case
@@ -487,12 +478,6 @@ expectedFailures:
             - 'after step 2 (load): p shows'
             - 'after step 2 (load): no error at "$a[2][1][3]"'
             - 'after step 2 (load): unexpected warning doenet-w0100 at "$a[2][1][3]": Cannot reference index `$a[2][1][3]`'
-    cells:
-        ref: "#3794"
-        reason: "an index that stops at a repeat inside an iteration's repeat is refused (cells-uncopyable-type)"
-        fails:
-            - "after step 1 (load): p2 shows"
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][2]"'
 ```
 
 ```yaml case

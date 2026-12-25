@@ -1,9 +1,12 @@
 //! `<repeatForSequence>`, `<collect>`, indexed references and rebuilds.
 
+mod common;
+
 use cells_core::CellIdx;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error, load_via_binary};
 use cells_core::{Child, Document, Request};
+use common::{text, type_into};
 
 fn req(cell: CellIdx, value: f64) -> Request {
     Request { cell, value }
@@ -1128,4 +1131,49 @@ fn a_group_extends_the_iteration_a_cell_names() {
             .any(|d| d.code == "cells-uncopyable-type")
     );
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "[]");
+}
+
+/// `$r[$n]` is the one component iteration `n` holds, shown as `$r[2]` is
+/// (REPEATS-1.2, #3794): a formula as written, in a sentence and in math,
+/// and an input bound to it writes through it.
+#[test]
+fn an_iteration_a_cell_picks_shows_and_takes_writes_as_one_a_number_picks() {
+    for index in ["$n", "2"] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="n" prefill="2"/><math name="a">6</math>
+<repeat for="1 $a" valueName="v" name="r"><math>$v/3</math></repeat>
+<repeat for="1 2" name="w"><math>x</math></repeat>
+<repeat for="1 2" valueName="i" name="q"><repeat for="7 8" valueName="j"><math>$i$j</math></repeat></repeat>
+<p name="p">$r[{index}]|<math>$r[{index}]</math>|<m>$r[{index}]</m>|<number>$r[{index}]</number>|$q[2][{index}]|$q[{index}][1]</p><p name="p2">$w[1] $w[2]</p>
+<mathInput name="i">$w[{index}]</mathInput>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "6/3|6/3|6/3|2|2 * 8|2 * 7", "{index}");
+        type_into(&mut doc, "i", "9");
+        assert_eq!(text(&doc, "p2"), "x 9", "{index}");
+        if index == "$n" {
+            type_into(&mut doc, "n", "1");
+            assert_eq!(text(&doc, "p"), "1/3|1/3|1/3|0.333|2 * 7|1 * 7");
+        }
+    }
+}
+
+/// An iteration that holds a repeat, or a component with no value, is
+/// shown whole by its index (REPEATS-1.2, #3794); an index past what the
+/// repeats around it make is an error.
+#[test]
+fn an_iteration_holding_a_repeat_or_a_paragraph_is_shown_by_its_index() {
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat>
+<repeat for="1 2 3" valueName="i" name="s"><p>a$i</p></repeat>
+<p name="p">$r[2][1]</p><section name="q">$s[3]</section>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 * 7 * 4, 2 * 7 * 5");
+    assert_eq!(text(&doc, "q"), "a3");
+    let doc = load(
+        r#"<repeat for="1 2" valueName="i" name="r"><repeat for="7 8" valueName="j"><repeat for="4 5" valueName="k"><math>$i$j$k</math></repeat></repeat></repeat><p name="p">$r[3][1]</p>"#,
+    )
+    .unwrap();
+    assert!(!doc.diagnostics().is_empty());
 }
