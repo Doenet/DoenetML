@@ -2189,7 +2189,8 @@ impl Engine {
         if matches!(op, Reduction::Gcd | Reduction::Lcm) || op == Reduction::Mod && n == 2 {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
-            if xs.iter().all(is_number) && !v.is_nan() {
+            // Of a number that isn't whole a gcd is no number.
+            if xs.iter().all(is_number) && (!v.is_nan() || op != Reduction::Mod) {
                 return self.num(v);
             }
         }
