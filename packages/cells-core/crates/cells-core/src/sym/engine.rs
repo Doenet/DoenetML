@@ -2147,6 +2147,33 @@ impl Engine {
         self.push(as_vector(e))
     }
 
+    /// `h` as a function applied again and again takes it (a
+    /// `<functionIterates>`): an exact number of over
+    /// [`MAX_EXACT_BITS`] bits its decimal, as the current core's is once
+    /// it is that large, since `x(1-x)` doubles its digits each time; none
+    /// for an expression of over [`MAX_INPUT_NODES`] nodes, which `x(1-x)`
+    /// doubles too.
+    pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
+        use me::num::BigNumber;
+        fn nodes(e: &Expr, left: &mut usize) -> bool {
+            *left = left.saturating_sub(1);
+            *left > 0 && e.children().into_iter().all(|k| nodes(k, left))
+        }
+        let e = &self.exprs[h.index()];
+        if let Expr::Num(Number::Big(n)) = e {
+            let bits = match &**n {
+                BigNumber::Int(i) => i.bits(),
+                BigNumber::Rat(r, _) => r.numer().bits().max(r.denom().bits()),
+            };
+            if bits > MAX_EXACT_BITS {
+                let v = Number::Big(n.clone()).to_f64();
+                return Some(self.num(v));
+            }
+            return Some(h);
+        }
+        nodes(e, &mut { MAX_INPUT_NODES }).then_some(h)
+    }
+
     /// `h` evaluated with each symbol of `names` bound to the number at
     /// its place in `values` (ADR 0081): a number, or a vector of numbers
     /// when `h` is a tuple or vector, each entry evaluated; NaN where it
@@ -3139,6 +3166,12 @@ pub(crate) fn number_text(v: f64) -> String {
         format!("{v}")
     }
 }
+
+/// The most bits an exact number a function is evaluated at has.
+const MAX_EXACT_BITS: u64 = 128;
+
+/// The most nodes an expression a function is evaluated at has.
+const MAX_INPUT_NODES: usize = 4096;
 
 /// The symbol a cell leaf becomes: `cellN<i>` for a numeric cell, `cellM<i>`
 /// for a math cell.
