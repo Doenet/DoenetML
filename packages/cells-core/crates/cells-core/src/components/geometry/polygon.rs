@@ -83,7 +83,7 @@ component! {
         numSides: numVertices,
     }
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, addControls, controlOrder, rotationHandleVertices }
     sticky: Shape::Closed,
     // A point constrained to it is moved onto its nearest edge (ADR 0080).
     constrain_target { polygon: true }
@@ -434,6 +434,45 @@ pub(super) fn only_in_the_plane<const N: usize>(
     }
 }
 
+/// The third coordinate, 0 while it has two, of a point whose dimension is
+/// a value's, by its `z` and its count of coordinates; and whether it has
+/// three, 1 or 0.
+pub(super) fn live_third(wiring: &mut ElemWiring, [z, dims]: [RefId; 2]) -> [Port; 2] {
+    let dims = wiring.hidden(Source::reference(dims));
+    let three = wiring.hidden(Source::constant(3.0));
+    let three = wiring.hidden(Source::computed(OpSpec::Eq, vec![dims, three]));
+    let z = wiring.hidden(Source::reference(z));
+    let zero = wiring.hidden(Source::constant(0.0));
+    let which = wiring.hidden(Source::computed_k(OpSpec::Add, three, 1.0));
+    let z = wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![which, zero, z]));
+    [z, three]
+}
+
+/// A point as math, of three coordinates, or of as many as `count` holds.
+pub(super) fn held_point(
+    wiring: &mut ElemWiring,
+    count: Option<Port>,
+    [x, y]: [Port; 2],
+    z: Port,
+) -> Port {
+    let point = match count {
+        None => Source::computed(
+            OpSpec::Sym(SymKind::Tuple { n: 3, kinds: 0 }),
+            vec![x, y, z],
+        ),
+        Some(count) => Source::computed(
+            OpSpec::Sym(SymKind::LiveList {
+                n: 3,
+                width: 1,
+                bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
+                kinds: 0,
+            }),
+            vec![count, x, y, z],
+        ),
+    };
+    wiring.hidden(point)
+}
+
 /// The points of a shape in space: `points` as given, whose first two
 /// coordinates its ports `xy` hold (more than `points` when some are at
 /// their defaults, in the plane), and the ports of its `center`. None when
@@ -447,31 +486,29 @@ pub(super) fn in_space(
     xy: &[[Port; 2]],
     center: Option<[Port; 2]>,
 ) -> Result<Option<Space>> {
-    let mut spatial = false;
+    let spatial = points.iter().any(|p| p.z().is_some());
+    let mut follows = false;
+    for p in points {
+        if let GivenPoint::Ref(p) = p {
+            follows |= ctx.live_point(*p)?.is_some();
+        }
+    }
+    if !spatial && !follows {
+        return Ok(None);
+    }
     let mut live = Vec::new();
     let mut zs = Vec::with_capacity(xy.len());
     for k in 0..xy.len() {
         let z = match points.get(k) {
-            Some(p) if let Some(z) = p.z() => {
-                spatial = true;
-                wiring.hidden(z)
-            }
-            Some(GivenPoint::Ref(p)) if let Some([z, dims]) = ctx.live_point(*p)? => {
-                let dims = wiring.hidden(Source::reference(dims));
-                let three = wiring.hidden(Source::constant(3.0));
-                let three = wiring.hidden(Source::computed(OpSpec::Eq, vec![dims, three]));
+            Some(p) if let Some(z) = p.z() => wiring.hidden(z),
+            Some(GivenPoint::Ref(p)) if let Some(third) = ctx.live_point(*p)? => {
+                let [z, three] = live_third(wiring, third);
                 live.push(three);
-                let z = wiring.hidden(Source::reference(z));
-                let zero = wiring.hidden(Source::constant(0.0));
-                let which = wiring.hidden(Source::computed_k(OpSpec::Add, three, 1.0));
-                wiring.hidden(Source::vector(VecOp::Choose { n: 2 }, vec![which, zero, z]))
+                z
             }
             _ => wiring.hidden(Source::constant(0.0)),
         };
         zs.push(z);
-    }
-    if !spatial && live.is_empty() {
-        return Ok(None);
     }
     // A list's inputs' kinds take two bits each.
     if xy.len() > 64 {
@@ -486,25 +523,10 @@ pub(super) fn in_space(
             .expect("a point whose dimension is a value's: checked above");
         wiring.hidden(Source::computed_k(OpSpec::Add, any, 2.0))
     });
-    let held_point = |wiring: &mut ElemWiring, [x, y]: [Port; 2], z: Port| match count {
-        None => wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::Tuple { n: 3, kinds: 0 }),
-            vec![x, y, z],
-        )),
-        Some(count) => wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::LiveList {
-                n: 3,
-                width: 1,
-                bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
-                kinds: 0,
-            }),
-            vec![count, x, y, z],
-        )),
-    };
     let held: Vec<Port> = xy
         .iter()
         .zip(&zs)
-        .map(|(&xy, &z)| held_point(wiring, xy, z))
+        .map(|(&xy, &z)| held_point(wiring, count, xy, z))
         .collect();
     let list = wiring.hidden(Source::computed(
         OpSpec::Sym(SymKind::ListOf {
@@ -517,7 +539,7 @@ pub(super) fn in_space(
         Some(center) if 2 * zs.len() <= MAX_VEC_IN => {
             let pairs: Vec<Port> = zs.iter().flat_map(|&z| [z, z]).collect();
             let z = wiring.hidden_vector(VecOp::Centroid { n: byte(zs.len()) }, pairs)[0];
-            held_point(wiring, center, z)
+            held_point(wiring, count, center, z)
         }
         _ => wiring.hidden(Source::absent()),
     };

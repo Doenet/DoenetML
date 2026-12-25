@@ -211,3 +211,152 @@ fn a_long_chain_of_maths_loads() {
         );
     }
 }
+
+/// A tuple holds each entry as written (math.content), and a request
+/// writes those that run backward (INTERACTION-1.3).
+#[test]
+fn a_tuple_holds_its_entries_as_written() {
+    for (src, shows) in [
+        ("<math>($q, 1)</math>", "(2², 1)"),
+        ("<math>($n^2, $a+1)</math>", "(2², 3 + 1)"),
+        ("<math simplify>($n^2, $q)</math>", "(4, 4)"),
+        ("<math>($a, x)</math>", "(3, x)"),
+        ("<math>(6/2, $n)</math>", "(6/2, 2)"),
+        // What is math, no number: a constant, a group's content, an input.
+        ("<math>(e, 1)</math>", "(e, 1)"),
+        ("<math>(e^$n, 1)</math>", "(e², 1)"),
+        (
+            r#"<group name="g"><math>x</math> y</group> <math>(2$g, 1)</math>"#,
+            "x y (2 x, 1)",
+        ),
+        (
+            r#"<math>($M, 2$M)</math><mathInput name="M" prefill="x+1"/>"#,
+            "(x + 1, 2 (x + 1))x + 1",
+        ),
+    ] {
+        let doc = with(&format!(r#"<p name="p">{src}</p>"#));
+        assert_eq!(text(&doc, "p"), shows, "{src}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    let mut doc = with(
+        r#"<math name="t">($n^2, $a+1)</math><mathInput name="i" bindValueTo="$t"/><p name="p">$i|$n|$a</p>"#,
+    );
+    type_into(&mut doc, "i", "(5, 6)");
+    assert_eq!(text(&doc, "p"), "(2², 5 + 1)|2|5");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A math of one reference simplifies and expands what it names, as it
+/// does a formula (math.simplify), and what reads it holds that.
+#[test]
+fn a_reference_is_simplified_as_a_formula_is() {
+    for (src, shows) in [
+        ("<math>$y</math>", "1 + 3 + 3²"),
+        ("<math simplify>$y</math>", "13"),
+        (r#"<math simplify="numbers">$y</math>"#, "13"),
+        (r#"<math simplify="normalizeOrder">$y</math>"#, "1 + 3 + 3²"),
+        ("<math expand>$y</math>", "13"),
+        (r#"<math extend="$y" simplify/>"#, "13"),
+        (
+            r#"<math name="s" simplify>$y</math> <math>$s+1</math> <math>$s</math>"#,
+            "13 13 + 1 13",
+        ),
+        // Exact (ADR 0141).
+        ("<math simplify>$h</math>", "3/2"),
+        (
+            r#"<math name="s" simplify>$h</math> <mathInput bindValueTo="$s" name="i"/>"#,
+            "3/2 3/2",
+        ),
+    ] {
+        for unpruned in [false, true] {
+            let src = format!(
+                r#"<setup><math name="a">3</math><math name="y">1+$a+$a^2</math><math name="h">$a/2</math></setup><p name="p">{src}</p>"#
+            );
+            let doc = match unpruned {
+                true => cells_core::testing::test_utils::load_unpruned(&src).unwrap(),
+                false => load(&src).unwrap(),
+            };
+            assert_eq!(text(&doc, "p"), shows, "{src}");
+            assert_eq!(reference::check(&doc), None);
+        }
+    }
+}
+
+/// An input bound to a simplified math shows it as it is shown, and an
+/// entry runs back through its formula (INTERACTION-1.3).
+#[test]
+fn an_input_bound_to_a_simplified_math_shows_it() {
+    let mut doc = load(
+        r#"<number name="n">3</number><math name="m" simplify>$n/2+1</math><mathInput name="i" bindValueTo="$m"/><p name="p">$i|$m|$n</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "5/2|5/2|3");
+    type_into(&mut doc, "i", "4");
+    assert_eq!(text(&doc, "p"), "4|4|6");
+    type_into(&mut doc, "i", "7/2");
+    assert_eq!(text(&doc, "p"), "7/2|7/2|5");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A tuple of constants, a negative one or a fraction, is its numbers
+/// where a shape reads it, and a drag writes each back through it.
+#[test]
+fn a_shape_reads_and_writes_a_tuple_of_constants() {
+    let drag = |doc: &mut Document, name: &str, at: [&str; 2]| {
+        let c = doc.resolve_path(name).unwrap();
+        let cells = at.map(|prop| doc.prop_cells(c, prop).unwrap()[0]);
+        let values = [5.0, 6.0];
+        let t = doc.request_points(&[cells_core::PointRequest { cells, values }]);
+        assert!(t.dropped.is_empty(), "{name}: {:?}", t.dropped);
+        assert_eq!(reference::check(doc), None);
+    };
+    for (written, x, y) in [
+        ("(-4,2)", -4.0, 2.0),
+        ("(6/2,-1/2)", 3.0, -0.5),
+        ("(1/2,-3/4)", 0.5, -0.75),
+        ("(-1/2,$n/2)", -0.5, 1.5),
+    ] {
+        for (shape, at) in [
+            (
+                r#"<point name="e"><math name="m">T</math></point>"#,
+                ["x", "y"],
+            ),
+            (
+                r#"<point name="e" coords="$m"/><math name="m">T</math>"#,
+                ["x", "y"],
+            ),
+            (
+                r#"<point name="e"><coords name="m">T</coords></point>"#,
+                ["x", "y"],
+            ),
+            (
+                r#"<vector name="e"><math name="m">T</math></vector>"#,
+                ["headX", "headY"],
+            ),
+            (
+                r#"<vector name="e" displacement="$m"/><math name="m">T</math>"#,
+                ["headX", "headY"],
+            ),
+            (
+                r#"<vector name="e"><coords name="m">T</coords></vector>"#,
+                ["headX", "headY"],
+            ),
+            (
+                r#"<polygon name="e" vertices="$m (1,1) (0,3)"/><math name="m">T</math>"#,
+                ["x1", "y1"],
+            ),
+        ] {
+            let shape = shape.replace('T', written);
+            let mut doc = load(&format!(
+                r#"<number name="n">3</number><graph>{shape}</graph><p name="p">$m</p>"#
+            ))
+            .unwrap();
+            let read = |doc: &Document| at.map(|prop| common::v(doc, "e", prop));
+            assert_eq!(read(&doc), [x, y], "{shape}");
+            drag(&mut doc, "e", at);
+            assert_eq!(read(&doc), [5.0, 6.0], "{shape}");
+            let m = text(&doc, "p").replace(' ', "");
+            assert!(m == "(5,6)" || m == "(5,12/2)", "{shape}: {m}");
+        }
+    }
+}

@@ -674,6 +674,8 @@ pub(crate) const ANCHORED: &[ComponentType] = &[
     ComponentType::TriggerSet,
     ComponentType::InlineMath,
     ComponentType::DisplayMath,
+    ComponentType::MathRow,
+    ComponentType::AxisLabel,
     ComponentType::ClampNumber,
     ComponentType::Abs,
     ComponentType::Sign,
@@ -2040,7 +2042,11 @@ pub(crate) fn style_kind(ty: ComponentType) -> Option<(StyleKind, &'static str)>
         C::Ray => (StyleKind::Stroke, "ray"),
         C::Vector | C::VectorList => (StyleKind::Stroke, "vector"),
         C::Curve | C::EquilibriumCurve => (StyleKind::Stroke, "curve"),
-        C::Function => (StyleKind::Stroke, "function"),
+        C::Function
+        | C::Derivative
+        | C::PiecewiseFunction
+        | C::ClampFunction
+        | C::WrapFunctionPeriodic => (StyleKind::Stroke, "function"),
         C::SlopeField => (StyleKind::Stroke, "slope field"),
         C::VectorField => (StyleKind::Stroke, "vector field"),
         C::Parabola => (StyleKind::Stroke, "parabola"),
@@ -2070,6 +2076,10 @@ pub(crate) const DESCRIBED: &[ComponentType] = {
         C::Curve,
         C::EquilibriumCurve,
         C::Function,
+        C::Derivative,
+        C::PiecewiseFunction,
+        C::ClampFunction,
+        C::WrapFunctionPeriodic,
         C::SlopeField,
         C::VectorField,
         C::Parabola,

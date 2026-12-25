@@ -13,6 +13,19 @@ use crate::components::{AttrKind, ChildrenKind, HOLD_PROPS};
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
+/// What prop `pi` of an element made from one value holds, besides that
+/// value: what its table computes where read of its other props (a math's
+/// `text`, a boolean's), else nothing.
+fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
+    let def = &ty.prop_defs()[pi];
+    match def.from {
+        crate::components::PropFrom::Computed { .. } => {
+            Wire::from_table(ty, Port::table(pi)).source
+        }
+        _ => Source::absent(),
+    }
+}
+
 impl<'a> Planning<'a> {
     /// Whether reference `p` names an answer's boolean response record
     /// (`$a.submittedResponse`, `$a.currentResponses.bi`), the answer's own
@@ -247,15 +260,54 @@ impl<'a> Planning<'a> {
                     component_type.tag()
                 )));
             }
-            let props: Vec<Source> = (0..component_type.prop_defs().len())
+            // A text's words, characters and math are read of its value:
+            // planned as one holding the reference, its value a seed.
+            if text && component_type.def().children.kind == ChildrenKind::Value {
+                self.plan_extend_prop_as_children(t, e, p)?;
+                let held = &mut self.tables[t.index()].plans[e.index()].props[value];
+                if let Source::Flow(Flow::Alias(read @ Arg::Ref(_, Sel::Whole))) = *held {
+                    *held = Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)));
+                    return Ok(());
+                }
+                return Err(Error::Unsupported(format!(
+                    "a copy of '${}', whose text is made from it, as a <{}>",
+                    self.ar.ref_display(self.rd.dast, p),
+                    component_type.tag()
+                )));
+            }
+            // A number's seed from a math is the number the math is, its
+            // handle being none: read through hidden ports, as a linked
+            // one reads it.
+            let whole = Arg::Ref(p, Sel::Whole);
+            let mut hidden = Vec::new();
+            let read = match self.read_as_number(
+                t,
+                component_type,
+                value,
+                Source::reference(p),
+                &mut hidden,
+                false,
+            ) {
+                Source::Flow(Flow::Alias(_)) => whole,
+                read => {
+                    hidden.push(read);
+                    let n = component_type.prop_defs().len() + hidden.len();
+                    Arg::Own(Port::table(n - 1))
+                }
+            };
+            let mut props: Vec<Source> = (0..component_type.prop_defs().len())
                 .map(|pi| {
                     if pi == value {
-                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Ref(p, Sel::Whole))))
+                        Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(read)))
+                    } else if as_number && component_type.prop_defs()[pi].name == "numDimensions" {
+                        // Held in its value, a math of one entry.
+                        Source::constant(1.0)
                     } else {
-                        Source::absent()
+                        computed_or_absent(component_type, pi)
                     }
                 })
                 .collect();
+            props.extend(hidden);
             self.tables[t.index()].plans[e.index()].props = props;
             return Ok(());
         }
@@ -279,7 +331,7 @@ impl<'a> Planning<'a> {
                         } else {
                             // A mathInput bound to a cell is a numeric input:
                             // no expression of its own.
-                            Source::absent()
+                            computed_or_absent(component_type, pi)
                         }
                     })
                     .collect();
@@ -712,6 +764,47 @@ impl<'a> Planning<'a> {
             && self.rd.referent_row(rt, re).node != NodeId::NONE
             && (rt != t || true))
             .then_some(Referent::Path(p, rt, re))
+    }
+
+    /// What element `e` copies, when that is one value and no element
+    /// written in the source: an iteration's `valueName`, a sequence's
+    /// entry. Such a copy holds the value it has when the copy is made, as
+    /// a copy of a prop does (COPIES-1.5, #3803). None too for a copy whose
+    /// own attributes or children say more than how it is shown or held,
+    /// which its planner reads.
+    pub(super) fn copied_value(&mut self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        let row = self.rd.own_row(t, e);
+        if !row.copy.unlinked() || row.cloned || row.node == NodeId::NONE {
+            return None;
+        }
+        let (p, node, ty) = (row.extend?, row.node, row.component_type);
+        let d = self.rd.dast;
+        let shown_or_held = |name: &str| {
+            name == "name"
+                || crate::dast::is_extend_attr(name)
+                || ty.prop_defs().iter().any(|def| {
+                    def.name.eq_ignore_ascii_case(name)
+                        && matches!(
+                            def.from,
+                            PropFrom::Display | PropFrom::Hold | PropFrom::Style
+                        )
+                })
+        };
+        if self.ar.refs[p.index()].names_nothing()
+            || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
+            || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
+            || self.extend_referent(t, p).is_some()
+        {
+            return None;
+        }
+        let one_value = match ty.def().extend_value {
+            Some(ExtendValue::Scalar(_)) => true,
+            Some(ExtendValue::Expr(_)) => {
+                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+            }
+            _ => false,
+        };
+        one_value.then_some(p)
     }
 
     /// Runs a `Plan` type's planner `plan` with the copy rules around it: a

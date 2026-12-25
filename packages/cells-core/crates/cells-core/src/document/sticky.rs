@@ -8,15 +8,16 @@ use std::borrow::Cow;
 
 use super::*;
 use crate::components::{Encloses, StickyPoints};
-use crate::program::VecOp;
+use crate::program::{Pivot, RigidOpts, VecOp};
 use crate::tick::invert::PointRequest;
-use crate::tick::snap::{Member, Params, PointIdx, Pt, snap_group};
+use crate::tick::snap::{Member, Params, PointIdx, Pt, Turn, snap_group};
 
 /// One group as cells.
 #[derive(Debug, Clone)]
 pub(crate) struct StickyTable {
     threshold: CellIdx,
     relative: CellIdx,
+    angle: CellIdx,
     /// The enclosing graph's xmin, xmax, ymin, ymax.
     bounds: Option<[CellIdx; 4]>,
     members: Vec<Member>,
@@ -27,6 +28,8 @@ pub(crate) struct StickyTable {
     index: HashMap<CellIdx, (PointIdx, u8)>,
     /// Per member, the `active` cells of the cases it sits in.
     gates: Vec<Vec<CellIdx>>,
+    /// Per member, the point a rigid one turns about, where it names one.
+    centers: Vec<Option<[CellIdx; 2]>>,
 }
 
 /// Sticky groups: each group's members recorded after a build, and a request on
@@ -42,6 +45,7 @@ impl Built {
             let Some(Encloses::Sticky {
                 threshold,
                 relative,
+                angle,
             }) = self.component_type(g).encloses()
             else {
                 continue;
@@ -49,11 +53,13 @@ impl Built {
             let mut t = StickyTable {
                 threshold: self.comp_cells(g)[threshold],
                 relative: self.comp_cells(g)[relative],
+                angle: self.comp_cells(g)[angle],
                 bounds: None,
                 members: Vec::new(),
                 points: Vec::new(),
                 index: HashMap::default(),
                 gates: Vec::new(),
+                centers: Vec::new(),
             };
             if let Some(p) = self.parent(g)
                 && let Some(bounds) = self.component_type(p).graph_bounds()
@@ -72,7 +78,7 @@ impl Built {
                         component_type.list_len(cells.len()),
                     ),
                 };
-                let rigid = n > 0 && self.is_shape_output(cells[first]);
+                let shape_of = (n > 0).then(|| self.shape_of(cells[first])).flatten();
                 let mut ids = Vec::with_capacity(n);
                 for i in 0..n {
                     let (x, y) = (cells[first + 2 * i], cells[first + 2 * i + 1]);
@@ -90,9 +96,17 @@ impl Built {
                 }
                 t.members.push(Member {
                     shape,
-                    rigid,
+                    rigid: shape_of.is_some(),
+                    turn: shape_of.and_then(|(opts, _)| {
+                        opts.rotate.then_some(Turn {
+                            pivot: opts.pivot,
+                            center: None,
+                            dilate: opts.dilate,
+                        })
+                    }),
                     points: ids,
                 });
+                t.centers.push(shape_of.and_then(|(_, center)| center));
                 t.gates.push(gates);
             }
             let mut key: Vec<CellIdx> = t.points.iter().map(|p| p[0]).collect();
@@ -104,14 +118,20 @@ impl Built {
         out
     }
 
-    /// A rigid polygon's vertices are outputs of its `Shape` instruction.
-    fn is_shape_output(&self, cell: CellIdx) -> bool {
-        self.program.producer_of(cell).is_some_and(|p| {
-            matches!(
-                self.program.vec_op(&self.program.instrs[p.index()].op),
-                Some(VecOp::Shape { .. })
-            )
-        })
+    /// How a rigid polygon moves, whose vertices are outputs of its `Shape`
+    /// instruction, and the point it turns about where it names one.
+    fn shape_of(&self, cell: CellIdx) -> Option<(RigidOpts, Option<[CellIdx; 2]>)> {
+        let instr = &self.program.instrs[self.program.producer_of(cell)?.index()];
+        let Some(VecOp::Shape { n, opts }) = self.program.vec_op(&instr.op) else {
+            return None;
+        };
+        let at = 2 * usize::from(n);
+        let inputs: Vec<CellIdx> = self.program.needs(cell).inputs().collect();
+        let center = match opts.pivot {
+            Pivot::Point => Some([*inputs.get(at)?, *inputs.get(at + 1)?]),
+            _ => None,
+        };
+        Some((opts, center))
     }
 
     /// Snap the requests on member cells, in place. Points a snap moves
@@ -139,24 +159,38 @@ impl Built {
             }
             let current: Vec<Pt> = t.points.iter().map(|&[x, y]| [cur(x), cur(y)]).collect();
             let bounds = t.bounds.map(|b| b.map(cur)).unwrap_or([f64::NAN; 4]);
-            let params = Params::new(cur(t.threshold), cur(t.relative) != 0.0, bounds);
+            let params = Params::new(
+                cur(t.threshold),
+                cur(t.angle),
+                cur(t.relative) != 0.0,
+                bounds,
+            );
             // In the group's point order, so the requests appended below
             // come in the same order on every run.
             let mut snapped: Vec<(CellIdx, f64)> = Vec::new();
             let mut at: HashMap<CellIdx, usize> = HashMap::default();
             // Members in an inactive case are not there, in the current core.
-            let members: Cow<[Member]> = if t.gates.iter().all(Vec::is_empty) {
-                Cow::Borrowed(&t.members)
-            } else {
-                Cow::Owned(
-                    t.members
-                        .iter()
-                        .zip(&t.gates)
-                        .filter(|(_, g)| g.iter().all(|&c| cur(c) == 1.0))
-                        .map(|(m, _)| m.clone())
-                        .collect(),
-                )
-            };
+            // A named pivot is where it is now.
+            let members: Cow<[Member]> =
+                if t.gates.iter().all(Vec::is_empty) && t.centers.iter().all(Option::is_none) {
+                    Cow::Borrowed(&t.members)
+                } else {
+                    Cow::Owned(
+                        t.members
+                            .iter()
+                            .zip(&t.gates)
+                            .zip(&t.centers)
+                            .filter(|((_, g), _)| g.iter().all(|&c| cur(c) == 1.0))
+                            .map(|((m, _), center)| {
+                                let mut m = m.clone();
+                                if let (Some(turn), Some(c)) = (&mut m.turn, center) {
+                                    turn.center = Some(c.map(cur));
+                                }
+                                m
+                            })
+                            .collect(),
+                    )
+                };
             for (id, [x, y]) in snap_group(&members, &current, &requested, &params)
                 .into_iter()
                 .flatten()

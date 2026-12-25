@@ -1189,7 +1189,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::Extrema { max, of } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            use crate::sym::extrema::Pieces;
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            // A function of an interpolated or a piecewise one: its one
+            // piece is that function's pieces, searched as they are.
+            let mut of = of;
+            let one = 1 + DOMAIN_CELLS;
+            if of != Pieces::Numeric
+                && vals.len() == one + PIECE_CELLS
+                && let Some(h) = handle(vals[one])
+                && let Some(pieces) = spline_pieces(engine, h, vals[one + 1])
+            {
+                vals.truncate(one);
+                vals.extend(pieces);
+                if of == Pieces::One {
+                    of = Pieces::Spline;
+                }
+            }
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
             out[0] = engine.extrema_value(&found).to_value();
         }
@@ -1284,10 +1300,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::ClampFunction | SymKind::WrapFunctionPeriodic => {
             out[0] = match handle(v(0)) {
                 Some(h) if v(1).is_finite() && v(2).is_finite() => {
+                    let (lo, hi) = (v(1), v(2));
                     let h = if kind == SymKind::ClampFunction {
-                        engine.clamp(h, v(1), v(2))
+                        engine.over_pieces(h, &mut |engine, h| engine.clamp(h, lo, hi))
                     } else {
-                        engine.wrap_periodic(h, v(1), v(2))
+                        engine.over_pieces(h, &mut |engine, h| engine.wrap_periodic(h, lo, hi))
                     };
                     h.to_value()
                 }
@@ -1510,6 +1527,24 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = nearest_along(engine, &vals, flipped);
         }
+        SymKind::PackLists { lists, .. } => {
+            use crate::components::operators::sort::MAX_LIVE_ITEMS;
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let (of_lists, numbers) = vals.split_at(2 * lists as usize);
+            out.fill(MISSING);
+            if of_lists.iter().all(|v| v.is_finite()) {
+                let past = |i: usize| {
+                    of_lists.as_chunks::<2>().0.iter().any(|&[at, live]| {
+                        let at = at as usize;
+                        (at..at + MAX_LIVE_ITEMS).contains(&i) && i - at >= live as usize
+                    })
+                };
+                let kept = (0..numbers.len()).filter(|&i| !past(i));
+                for (o, i) in out.iter_mut().zip(kept) {
+                    *o = numbers[i];
+                }
+            }
+        }
         SymKind::SampleFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             let (lo, hi) = (vals[0], vals[1]);
@@ -1710,7 +1745,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
-                (Some(h), Some(var)) => engine.derivative(h, &var).to_value(),
+                (Some(h), Some(var)) => engine
+                    .over_pieces(h, &mut |engine, h| engine.derivative(h, &var))
+                    .to_value(),
                 _ => f64::NAN,
             }
         }

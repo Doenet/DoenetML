@@ -510,11 +510,13 @@ fn excludes_may_read_constants_and_must_leave_a_value() {
         "cells-choice-domain",
         "exclude can leave nothing",
     );
-    // A list is written with spaces, as every DoenetML list is.
+    // A list is written with spaces or with commas (LISTS-1.6), so this one
+    // leaves a value and the next, the whole of its domain, none.
+    accepted(r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#);
     refused(
-        r#"<selectFromSequence from="1" to="5" exclude="2, 4"/>"#,
-        "cells-bad-attribute-value",
-        "'exclude'",
+        r#"<selectFromSequence from="1" to="2" exclude="1, 2"/>"#,
+        "cells-choice-domain",
+        "exclude can leave nothing",
     );
 }
 
