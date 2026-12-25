@@ -319,6 +319,7 @@ impl<'a> Planning<'a> {
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
             self.settle_scored_flags(&to_plan);
+            self.settle_extended_answers(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
