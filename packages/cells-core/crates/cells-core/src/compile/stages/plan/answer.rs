@@ -372,8 +372,18 @@ impl<'a> Planning<'a> {
             }
             whens_read_choice = true;
         }
+        // So one with no input, whose awards are all conditions: outlining
+        // makes it none (`Outliner::conditions_alone`).
+        let conditions_alone = inputs.is_empty()
+            && !boxed_awards
+            && !self.rd.elem_children(t, e).into_iter().any(|k| {
+                let row = self.rd.owned_row(t, e, k);
+                row.written() == NodeId::NONE
+                    && (row.component_type.plays(Role::ImplicitTextInput)
+                        || row.component_type.plays(Role::ImplicitBooleanInput))
+            });
         // Then only its whens compare: it is no text or boolean answer.
-        let whens_read = whens_read_choice || in_cases;
+        let whens_read = whens_read_choice || in_cases || conditions_alone;
         let text_answer = text_answer && !whens_read;
         let boolean_answer = boolean_answer && !whens_read;
         // A math answer's content beside a `<considerAsResponses>`, with
