@@ -575,6 +575,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     let capped_row = doc
         .parent(c)
         .is_some_and(|p| doc.component_type(p).live_len().is_some());
+    if capped_row && own.is_some_and(|(_, v)| !v.is_nan() && v != 0.0) {
+        return true;
+    }
     let no_own = own.is_none_or(|(cell, v)| v.is_nan() || (v == 0.0 && cell.index() < doc.n_const));
     if !capped_row
         && no_own

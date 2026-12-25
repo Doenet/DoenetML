@@ -6872,3 +6872,25 @@ fn a_math_input_bound_to_a_number_rounds_what_it_shows() {
         "1.414213562 1.414213562 1.41 1.41"
     );
 }
+
+/// A copied or extended graph sends as many points of an intersection as
+/// there are, as its original does: not a row past the live length.
+#[test]
+fn an_intersection_in_a_copy_sends_only_the_points_there_are() {
+    for (line, points) in [("y=x", 2), ("y=2", 1), ("y=x+9", 0)] {
+        for how in ["extend", "copy"] {
+            let doc = load(&format!(
+                r#"<graph name="g"><line name="l">{line}</line><circle name="r" radius="2"/><intersection name="i">$l $r</intersection></graph><graph name="h" {how}="$g"/>"#
+            ))
+            .unwrap();
+            for graph in ["g", "h"] {
+                let sent = drawn_as(&doc, graph);
+                assert_eq!(
+                    sent.iter().filter(|(tag, _)| tag == "point").count(),
+                    points,
+                    "{graph} ({how}) of {line}: {sent:?}"
+                );
+            }
+        }
+    }
+}
