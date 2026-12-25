@@ -2870,9 +2870,9 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$outer[$k].inner\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s2.rs1\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-banned at "<repeat extend=\"$s4.rs3\"/>"'
-            - 'after the load: unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
-            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<shuffle>$cc.rr</shuffle>"'
+            - 'after the load: unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
+            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
+            - 'after step 2 (setBoolean): unexpected error cells-unsupported at "<sort><shuffle>$cc.rr</shuffle></sort>"'
 ```
 
 ```yaml case
