@@ -1436,6 +1436,14 @@ struct CondParser<'t> {
     counting: bool,
 }
 
+/// How a side of `=` that is a condition starts
+/// ([`CondParser::condition_side`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ConditionSide {
+    Not,
+    Parens { close: usize },
+}
+
 /// What a reference in a condition reads, and where it is written.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct RefKind {
@@ -1726,6 +1734,9 @@ impl<'t> CondParser<'t> {
     /// A parenthesized condition, or a comparison of two operands, or a
     /// lone operand.
     fn cmp(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        if let Some(held) = self.condition_first(cp, wiring)? {
+            return Ok(held);
+        }
         if let Some(Token::LParen) = self.peek(0) {
             let close = self.matching(self.pos)?;
             // Where booleans count, `($n > 1) + 1` is an operand.
@@ -1865,6 +1876,24 @@ impl<'t> CondParser<'t> {
             return Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![a])));
         };
         self.pos += width;
+        // A boolean compared with a condition, `$b = not $c` or
+        // `$b = ($n > 1)` (VALUES-1.3, #2992).
+        if matches!(rel, "=" | "!=")
+            && let Some(starts) = self.condition_side(self.pos)
+            && (self.is_boolean(&a.span) || starts == ConditionSide::Not)
+        {
+            let mix = self.not_boolean(&a);
+            if mix.is_none() && !self.is_boolean(&a.span) {
+                return Err(self.err("expected a value".into()));
+            }
+            let b = self.condition_operand(cp, wiring)?;
+            // What is not true or false equals no condition (VALUES-1.4).
+            if let Some((node, message)) = mix {
+                return Ok(two_valued(wiring, cp.ar.type_mix(node, &message)));
+            }
+            let a = self.number(cp, wiring, &a);
+            return Ok(same_truth(wiring, a, rel, b));
+        }
         let b = self.operand(cp, wiring)?;
         let mut held = self.relate(cp, wiring, a, rel, b.clone())?;
         // A chain, `-1 < $a <= 4`, holds when each link does, every middle
@@ -1885,6 +1914,95 @@ impl<'t> CondParser<'t> {
             a = b;
         }
         Ok(held)
+    }
+
+    /// Whether a side of `=` starting at token `at` is a condition: `not`
+    /// and what it negates, or one in parentheses that is the whole side.
+    fn condition_side(&self, at: usize) -> Option<ConditionSide> {
+        match self.toks.get(at)? {
+            Token::Ident(w) if w.eq_ignore_ascii_case("not") => Some(ConditionSide::Not),
+            Token::LParen if !self.counting => {
+                let close = self.matching(at).ok()?;
+                let whole = match self.toks.get(close + 1) {
+                    None | Some(Token::Eq | Token::Op('&' | '|' | '!')) => true,
+                    Some(Token::Ident(w)) => ["and", "or", "xor"]
+                        .iter()
+                        .any(|k| w.eq_ignore_ascii_case(k)),
+                    Some(next) => next.closes(),
+                };
+                // Commas make it a tuple, compared as a math.
+                (whole
+                    && self.toks[at + 1..close].iter().any(is_condition_token)
+                    && !self.toks[at + 1..close].contains(&Token::Comma))
+                .then_some(ConditionSide::Parens { close })
+            }
+            _ => None,
+        }
+    }
+
+    /// Whether the tokens in `span` are one boolean: a reference to one, or
+    /// `true` or `false`.
+    fn is_boolean(&self, span: &std::ops::Range<usize>) -> bool {
+        !matches!(self.lone(span), Lone::Other)
+    }
+
+    /// The condition that is the side of `=` at the cursor
+    /// ([`Self::condition_side`]): whether it holds, wholly.
+    fn condition_operand(&mut self, cp: &mut Planning, wiring: &mut ElemWiring) -> Result<Port> {
+        // A boolean equals one that holds, not the part of it that does.
+        let partial = std::mem::replace(&mut self.compare.partial, false);
+        let held = self.not(cp, wiring);
+        self.compare.partial = partial;
+        Ok(wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?])))
+    }
+
+    /// A condition in parentheses compared with a boolean after it,
+    /// `($n > 1) = $b`, or with another condition that starts with `not`;
+    /// None where the tokens at the cursor are no such comparison.
+    fn condition_first(
+        &mut self,
+        cp: &mut Planning,
+        wiring: &mut ElemWiring,
+    ) -> Result<Option<Port>> {
+        let Some(ConditionSide::Parens { close }) = self.condition_side(self.pos) else {
+            return Ok(None);
+        };
+        let start = std::mem::replace(&mut self.pos, close + 1);
+        let relation = self
+            .relation()
+            .filter(|(rel, _)| matches!(*rel, "=" | "!="));
+        self.pos = start;
+        let Some((rel, width)) = relation else {
+            return Ok(None);
+        };
+        let after = close + 1 + width;
+        let not = self.condition_side(after) == Some(ConditionSide::Not);
+        // One boolean, up to what ends the side.
+        let boolean = after < self.toks.len()
+            && self.is_boolean(&(after..after + 1))
+            && self
+                .toks
+                .get(after + 1)
+                .is_none_or(|t| t.closes() || is_condition_token(t));
+        if !not && !boolean {
+            return Ok(None);
+        }
+        self.pos += 1;
+        let partial = std::mem::replace(&mut self.compare.partial, false);
+        let held = self.or(cp, wiring);
+        self.compare.partial = partial;
+        let held = wiring.hidden(Source::computed(OpSpec::Truthy, vec![held?]));
+        if self.pos != close {
+            return Err(self.err("missing ')'".into()));
+        }
+        self.pos = after;
+        let other = if not {
+            self.condition_operand(cp, wiring)?
+        } else {
+            let b = self.operand(cp, wiring)?;
+            self.number(cp, wiring, &b)
+        };
+        Ok(Some(same_truth(wiring, held, rel, other)))
     }
 
     /// The relation the tokens at the cursor write, and how many tokens
@@ -2294,6 +2412,16 @@ impl<'t> CondParser<'t> {
             }
         }
         Err(self.err("missing ')'".into()))
+    }
+}
+
+/// Whether two sides that are each true or false are the same (`rel` is
+/// `=`) or not.
+fn same_truth(wiring: &mut ElemWiring, a: Port, rel: &str, b: Port) -> Port {
+    let same = wiring.hidden(Source::computed(OpSpec::Eq, vec![a, b]));
+    match rel {
+        "=" => same,
+        _ => wiring.hidden(Source::computed(OpSpec::Not, vec![same])),
     }
 }
 
