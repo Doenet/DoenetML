@@ -29,7 +29,12 @@ import { elementsArraySelector } from "../../state/redux-slices/dast/slice";
  */
 export const TablePlace = React.createContext<"tbody" | "tr" | null>(null);
 
-const BOXLESS: React.CSSProperties = { display: "contents" };
+// Its vertical alignment inherited too, past a body's own (`middle`), as
+// a bare cell inherits it from where it is drawn.
+const BOXLESS: React.CSSProperties = {
+    display: "contents",
+    verticalAlign: "inherit",
+};
 
 /** `part` (a `<tr>` or a cell's `<td>`) as it is where its place, `needs`,
  * is the one it is drawn in, else in a table of its own. */
