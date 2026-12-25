@@ -2616,11 +2616,11 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
-    // A style's number and its settings, on what they style: a style's own
-    // definition reads its own (#4229, #4199).
-    if !tag.to_ascii_lowercase().starts_with("style")
-        && (attr.eq_ignore_ascii_case("styleNumber")
-            || (ty.draws_in_style_colors() && crate::style::is_setting(attr)))
+    // A style's number and its settings, on what they style (#4229) and in
+    // the style's own definition (#4199). A palette's name reads its own.
+    if attr.eq_ignore_ascii_case("styleNumber")
+        || (ty.draws_in_style_colors() && crate::style::is_setting(attr))
+        || (ty.def().flags.style_definition && crate::style::is_setting(attr))
     {
         return true;
     }
@@ -3338,7 +3338,8 @@ mod tests {
         // `known_text`: a run of letters or maths takes its parameters from
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
-        const PLAN_CTX_METHODS: usize = 266;
+        // `panel_count`: a side by side's panels, text's among them (#4359).
+        const PLAN_CTX_METHODS: usize = 267;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
