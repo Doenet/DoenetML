@@ -423,7 +423,7 @@ impl<'c> Builder<'c> {
             if self.components.component_type[c.index()] == component_type {
                 self.copy_into(copy, c);
                 // One of a list has rows of its own over its entries.
-                self.rows_of(copy, &[]);
+                self.rows_of(copy, &[], &[]);
             } else {
                 self.math_of_row(copy, c, component_type);
             }
@@ -617,7 +617,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
-            self.rows_of(made, &[]);
+            self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }
@@ -645,7 +645,7 @@ impl<'c> Builder<'c> {
             let made =
                 self.new_component(Role::Root.ty(), StrId::NONE, copy, NodeId::NONE, scope, 0);
             self.copy_into(made, c);
-            self.rows_of(made, &[]);
+            self.rows_of(made, &[], &[]);
             self.copy_children(made, c, scope);
             entries.push(ChildEntry::comp(made));
         }

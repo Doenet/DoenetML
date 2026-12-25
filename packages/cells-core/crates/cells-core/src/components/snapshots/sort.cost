@@ -20,6 +20,6 @@ a point among other values is refused: cells 13 · essential 2 · constant 11 ·
 components sort by the prop sortByProp names: cells 46 · essential 12 · constant 20 · instrs 13 · components 7
 components given by reference, and a list of them, sort as written ones do: cells 70 · essential 20 · constant 24 · instrs 24 · components 16
 a sort of content by its text: cells 26 · essential 0 · constant 26 · instrs 0 · components 5
-an index into a sort of points is the point: cells 23 · essential 4 · constant 13 · instrs 5 · components 8
+an index into a sort of points is the point: cells 25 · essential 4 · constant 13 · instrs 7 · components 8
 a sort of components must name sortByProp: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a sort of a shuffle or a sort reads its entries as what they are: cells 95 · essential 0 · constant 95 · instrs 0 · components 36

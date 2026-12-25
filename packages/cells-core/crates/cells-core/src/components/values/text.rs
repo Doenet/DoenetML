@@ -656,7 +656,16 @@ pub(crate) fn shown(
         ValueKind::Point => {
             let id = ctx.operand_expr(&Source::reference(p))?;
             let math = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
-            Some(as_displayed(ctx, wiring, p, Some(math)))
+            let text = as_displayed(ctx, wiring, p, Some(math));
+            // One that may be none is the blank then (VALUES-1.3, #4592).
+            if !ctx.may_have_no_coords(p) {
+                return Some(text);
+            }
+            let text = wiring.hidden(text);
+            let [x, y] = [0, 1].map(|k| wiring.hidden(Source::coord(p, k)));
+            let either = wiring.hidden(Source::computed(OpSpec::BlankTo, vec![x, y]));
+            let pick = wiring.hidden(Source::computed_k(OpSpec::BlankWith, either, 1.0));
+            Some(Source::vector(VecOp::Choose { n: 1 }, vec![pick, text]))
         }
         ValueKind::Text | ValueKind::List => None,
     }

@@ -386,6 +386,7 @@ impl<'a> Remap<'a> {
                 EntryOf::Elem(x) => self.elem(ar, x).map(|y| (k, EntryOf::Elem(y))),
                 EntryOf::StyleOf(p) => Some((k, EntryOf::StyleOf(self.reference(ar, p)))),
                 EntryOf::HiddenWith(p) => Some((k, EntryOf::HiddenWith(self.reference(ar, p)))),
+                EntryOf::MayBeNone => Some((k, EntryOf::MayBeNone)),
                 EntryOf::Piece(p) => Some((k, EntryOf::Piece(self.reference(ar, p)))),
                 EntryOf::Operand(p) => Some((k, EntryOf::Operand(self.reference(ar, p)))),
             })

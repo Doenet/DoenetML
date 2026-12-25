@@ -521,6 +521,13 @@ scalar_ops! {
         exact |d| (!is_missing(d)).then_some((A, d)),
         range: a.hull(b),
     }
+    /// `b` where there is an `a`, and `＿` while `a` is `＿`: how many
+    /// coordinates a point has that is made from what may be none.
+    BlankWith(a, b) {
+        missing: reads,
+        eval: if is_missing(a) { a } else { b },
+        drops,
+    }
     /// `a` to the power `b`.
     Pow(a, b) {
         eval: math_pow(a, b),

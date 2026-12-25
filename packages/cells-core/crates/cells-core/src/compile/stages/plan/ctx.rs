@@ -5872,6 +5872,11 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.written_dims(rt, re)
     }
 
+    /// As the reader's: whether what `p` gives coordinates of may have none.
+    pub(crate) fn may_have_no_coords(&self, p: RefId) -> bool {
+        self.p.rd.may_have_no_coords(&self.p.ar, self.t, p)
+    }
+
     /// The element, a point or a vector, reads coordinates from what
     /// reference `p` names whole. Where that is a point or a vector of
     /// three, or of as many as a value gives, `how` says what the element

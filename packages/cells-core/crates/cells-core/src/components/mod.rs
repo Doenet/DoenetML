@@ -1818,6 +1818,13 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether a point its props give is a part of its shape (a circle's
+    /// center), whose blank coordinates show, and not an entry or a value
+    /// that may be no point, which is the blank then (VALUES-1.3, #4592).
+    pub(crate) fn gives_its_own_points(self) -> bool {
+        self.is_graphical() && !values::list::is_settled_list(self)
+    }
+
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.
@@ -3380,7 +3387,9 @@ mod tests {
         // `among_live_choices`: a choice whose place others move (#4447).
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
-        const PLAN_CTX_METHODS: usize = 273;
+        // `may_have_no_coords`: a point made of what may be missing is the
+        // blank then (#4592).
+        const PLAN_CTX_METHODS: usize = 274;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

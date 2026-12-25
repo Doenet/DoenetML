@@ -430,7 +430,7 @@ impl<'c> Stamp<'c> {
                         }
                     }
                 }
-                let rows = self.rows_of(Comp::Made(m), t, &[]);
+                let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                 if !rows.is_empty() {
                     self.g.made[m as usize].children = rows;
                 }
@@ -469,12 +469,14 @@ impl<'c> Stamp<'c> {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
+                self.count_coords(m, prop.of, t);
             }
             // An entry of a sort of points shows as that point (#4313).
             (at, Some(prop)) if point_entry => {
                 let (targets, label) = self.port_targets(p, at, Some(prop), label, t, Some(2));
                 self.place_value(m, Role::ListPoint.ty());
                 self.made_point(m, &targets, &label);
+                self.count_coords(m, prop.of, t);
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (at, Some(prop)) if !entries && prop.is_pair() => {
@@ -491,6 +493,9 @@ impl<'c> Stamp<'c> {
                 let ty = Role::ListPoint.ty();
                 self.place_value(m, ty);
                 self.made_point(m, &targets, &label);
+                if !counted && targets.len() == 2 {
+                    self.count_coords(m, prop.of, t);
+                }
                 if let Some(n) = ty.prop_index("numDimensions").filter(|_| counted) {
                     let s = self.slot(Comp::Made(m), n);
                     let live = self.or_missing(live);
@@ -671,7 +676,7 @@ impl<'c> Stamp<'c> {
                         }
                         // A copy of a list has rows of its own over its
                         // entries.
-                        let rows = self.rows_of(Comp::Made(m), t, &[]);
+                        let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
                         }
@@ -723,6 +728,30 @@ impl<'c> Stamp<'c> {
             let s = self.slot(Comp::Made(m), i);
             self.set(s, Def::Const(Known::of(crate::program::MISSING)));
         }
+    }
+
+    /// Gives made point `m`, whose two coordinates a component of type `of`
+    /// gives, no coordinates while both are missing, as the build's
+    /// `count_coords` does.
+    fn count_coords(&mut self, m: u32, of: ComponentType, t: TemplateId) {
+        let ty = Role::ListPoint.ty();
+        if of.gives_its_own_points() {
+            return;
+        }
+        if let ([x, y], Some(n)) = (&ty.entry_ports()[..], ty.prop_index("numDimensions")) {
+            let at = |b: &Self, pi| b.slot(Comp::Made(m), pi);
+            let (x, y, n) = (at(self, *x), at(self, *y), at(self, n));
+            let count = self.coord_count(x, y, t);
+            self.set(n, count);
+        }
+    }
+
+    /// How many coordinates a point of `x` and `y` that may be none has:
+    /// two, and none while both are missing.
+    pub(super) fn coord_count(&mut self, x: GraphNode, y: GraphNode, t: TemplateId) -> Def {
+        let either = self.op(t, OpSpec::BlankTo, vec![x, y]);
+        let two = self.constant(2.0);
+        Def::op(GraphOp::Spec(OpSpec::BlankWith), vec![either, two])
     }
 
     /// Made component `m`, placed: of `component_type`, with `n` new
@@ -929,7 +958,7 @@ impl<'c> Stamp<'c> {
                 true => {
                     let copy = self.copy_of(f, t);
                     // One of a list has rows of its own over its entries.
-                    let rows = self.rows_of(copy, t, &[]);
+                    let rows = self.rows_of(copy, t, &[], &[]);
                     if let (Comp::Made(m), false) = (copy, rows.is_empty()) {
                         self.g.made[m as usize].children = rows;
                     }
@@ -1181,6 +1210,7 @@ impl<'c> Stamp<'c> {
                     let ty = Role::ListPoint.ty();
                     let pt = self.make(ty, t, ty.prop_defs().len(), MadeKind::Alias);
                     self.made_point(pt, &[x, y], &label);
+                    self.count_coords(pt, self.component_type(Comp::Elem(t, e)), t);
                     kids.push(Comp::Made(pt));
                 }
             }
@@ -1425,7 +1455,7 @@ impl Stamp<'_> {
                 self.set(s, Def::Alias(past));
             }
         }
-        let rows = self.rows_of(Comp::Made(m), t, &[]);
+        let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
         if !rows.is_empty() {
             self.g.made[m as usize].children = rows;
         }

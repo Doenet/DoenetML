@@ -85,6 +85,9 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   around it to be capped too, its live entries compacted. In brackets
   among other entries (`($c, 7)`) it is spliced at its cap. Coprime
   with a computed count that is always one gives no warning.
+- A sampler's `numSamples` may change after the load, so its list grows:
+  it holds 32 entries, or as many as it was asked for, up to the 254 an
+  operator reads. A change past that is refused.
 - Not done: an index past every count the selection can take is still
   the missing value rather than an error at load, and an index past
   this variant's count gives no info. Both need the check to compare a

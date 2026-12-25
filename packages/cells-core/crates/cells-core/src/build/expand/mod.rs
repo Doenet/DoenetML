@@ -1069,6 +1069,35 @@ impl<'c> Builder<'c> {
         }
     }
 
+    /// Gives made point `pt`, of coordinates `x` and `y` that a component
+    /// of type `of` gives, no coordinates while both are missing, so it is
+    /// the blank (VALUES-1.3), as a point made of it is
+    /// (`Reader::may_have_no_coords`). A shape's point always has two, and
+    /// so has one of a coordinate written.
+    fn count_coords(
+        &mut self,
+        pt: CompIdx,
+        [x, y]: [SlotId; 2],
+        of: ComponentType,
+        scope: ScopeId,
+    ) {
+        let written = |s: SlotId| match self.sources[s.index()] {
+            BuiltSource::Const(v) | BuiltSource::Given(v) => !crate::program::is_missing(v),
+            _ => false,
+        };
+        if of.gives_its_own_points() || written(x) || written(y) {
+            return;
+        }
+        let Some(n) = Role::ListPoint.ty().prop_index("numDimensions") else {
+            return;
+        };
+        let either = self.op_slot(OpSpec::BlankTo, &[x, y], scope);
+        let two = self.const_slot(2.0);
+        let count = self.op_slot(OpSpec::BlankWith, &[either, two], scope);
+        let s = self.slot(pt, n);
+        self.set_source(s, BuiltSource::Alias(count));
+    }
+
     /// The slot of port `prop_index` of `comp`: the one place a port
     /// becomes a slot ([`Slots::slot`]).
     #[inline]
@@ -2104,6 +2133,9 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if let &[x, y] = &targets[..] {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
             }
             // An entry of a sort of points shows as that point (#4313).
             (target, Some(prop)) if point_entry => {
@@ -2112,6 +2144,9 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if let &[x, y] = &targets[..] {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
             }
             // Two cells that are a point (a circle's `center`) show as one.
             (target, Some(prop)) if !entries && prop.is_pair() => {
@@ -2130,6 +2165,11 @@ impl<'c> Builder<'c> {
                 self.components.component_type[idx.index()] = ty;
                 self.allocate_value_slots(idx, ty);
                 self.made_point(idx, &targets);
+                if live.is_none()
+                    && let &[x, y] = &targets[..]
+                {
+                    self.count_coords(idx, [x, y], prop.of, scope);
+                }
                 if let (Some(live), Some(n)) = (live, ty.prop_index("numDimensions")) {
                     let s = self.slot(idx, n);
                     self.set_source(s, BuiltSource::Alias(live));
@@ -2397,7 +2437,7 @@ impl<'c> Builder<'c> {
                     self.hidden_with_choice(idx, choice, scope);
                 }
                 // A copy of a list has rows of its own over its entries.
-                self.rows_of(idx, &[]);
+                self.rows_of(idx, &[], &[]);
             }
         }
         Ok(())
@@ -2520,7 +2560,7 @@ impl<'c> Builder<'c> {
                 }
             }
         }
-        self.rows_of(idx, &[]);
+        self.rows_of(idx, &[], &[]);
     }
 
     /// Whether `prop` of `target` is in a list whose entries are points,
@@ -2578,7 +2618,7 @@ impl<'c> Builder<'c> {
                 self.set_source(s, BuiltSource::Alias(past));
             }
         }
-        self.rows_of(idx, &[]);
+        self.rows_of(idx, &[], &[]);
     }
 
     /// The plan of the template element component `c` was stamped from;
@@ -2714,6 +2754,8 @@ impl<'c> Builder<'c> {
                         n,
                     );
                     self.made_point(pt, &[x, y]);
+                    let of = self.components.component_type[comp.index()];
+                    self.count_coords(pt, [x, y], of, inst.scope);
                     kids.push(ChildEntry::comp(pt));
                 }
             }

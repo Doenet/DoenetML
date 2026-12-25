@@ -489,6 +489,33 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether what reference `p` gives coordinates of may have none, and a
+    /// point made of it is then the blank (VALUES-1.3): a value or a list's
+    /// entry (a choice's, a spreadsheet's place), and not one point or
+    /// vector, nor a shape's point, whose blank coordinates show.
+    pub(in crate::compile) fn may_have_no_coords(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        match plan.prop {
+            Some(rp) => !rp.of.gives_its_own_points(),
+            None => {
+                !plan.entries.is_empty()
+                    || self.static_target(ar, t, p).is_none_or(|(rt, re)| {
+                        !matches!(
+                            self.outlined(rt).elems[re.index()]
+                                .component_type
+                                .text_kind(),
+                            Some(crate::components::TextKind::Coords(..))
+                        )
+                    })
+            }
+        }
+    }
+
     /// Whether reference `p`, planned from `t`, names one math whose value
     /// may be a point of any number of coordinates: a math input's, a
     /// math's that isn't written as one tuple of two (#2989).
