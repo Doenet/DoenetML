@@ -129,7 +129,7 @@ fn interned_ids_survive_a_rebuild() {
 fn text_in_arithmetic_or_beside_a_number_is_refused_by_what_it_is() {
     for src in [
         r#"<textInput name="ti"/><boolean>$ti + 1 = 2</boolean>"#,
-        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti = $n</boolean>"#,
+        r#"<textInput name="ti"/><number name="n">3</number><boolean>$ti != $n</boolean>"#,
     ] {
         let (code, what) = load_error(src);
         assert!(

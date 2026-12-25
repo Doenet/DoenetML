@@ -404,6 +404,12 @@ impl AggregateTree for Stamp<'_> {
         self.component_type(c)
     }
 
+    fn written_tag(&self, c: Comp) -> Option<&str> {
+        let Comp::Elem(t, e) = c else { return None };
+        let node = self.c.plans.templates[t.index()].row(e).node;
+        (!node.is_none()).then(|| self.c.dast.str(node))
+    }
+
     fn all_components(&self) -> Vec<Comp> {
         self.instances
             .iter()
