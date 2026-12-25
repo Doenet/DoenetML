@@ -290,13 +290,11 @@ impl<'a> SourceReader<'a> {
             Some(rp) if rp.of == ty => rp.sel,
             _ => return None,
         };
-        // The list of points of a type that shows as many as a count says
-        // is one too (a cobweb's `vertices`).
-        let points = sel == PropSel::At(PropAt::List)
-            && ty.lists_points()
-            && plan.entries.is_empty()
-            && plan.prop.is_some();
-        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !points {
+        // The list of a type that has as many as a count says is one too,
+        // by its name (a cobweb's `vertices`, a tally's `values`).
+        let list =
+            sel == PropSel::At(PropAt::List) && plan.entries.is_empty() && plan.prop.is_some();
+        if !matches!(sel, PropSel::At(PropAt::Sequence(_))) && !list {
             return None;
         }
         let shape = crate::components::ListShape::new(ty, None);
@@ -1346,7 +1344,7 @@ impl<'a> SourceReader<'a> {
             );
             return;
         }
-        // Entry 1 of what it holds is its points, entry 2 its center.
+        // Entry 1 of what it holds is its points, and entry 2 its center.
         let plan = &ar.refs[r.index()];
         let rest = &plan.entries[..plan.entries.len() - usize::from(third)];
         let mut path = match (rp.sel, rest) {
@@ -1361,7 +1359,20 @@ impl<'a> SourceReader<'a> {
             }
             (sel @ PropSel::Parts { list: false, .. }, []) => match pair(sel) {
                 Some(k) => vec![IndexPlan::constant(1), IndexPlan::constant(k as i64 + 1)],
-                None => vec![IndexPlan::constant(2)],
+                None => {
+                    // Its midpoint or its center, or a ray's points and
+                    // direction, in their order.
+                    let own = rp.of.def().combined_props.iter();
+                    let own = own.filter(|(name, _)| {
+                        rp.of
+                            .resolve_prop(name)
+                            .is_some_and(|sel| pair(sel).is_none())
+                    });
+                    let k = own
+                        .map(|&(name, _)| rp.of.resolve_prop(name))
+                        .position(|of| of.is_some_and(|of| of.parts()[..] == sel.parts()[..]));
+                    vec![IndexPlan::constant(2 + k.unwrap_or(0) as i64)]
+                }
             },
             _ => return,
         };
@@ -1440,17 +1451,31 @@ impl<'a> SourceReader<'a> {
         if el.node == NodeId::NONE {
             return None;
         }
-        let mut keeping = el.component_type.def().attributes.iter().filter(|decl| {
+        // The attributes that give its points: a list of them, or one each
+        // (a ray's).
+        let of = el.component_type;
+        let lists = of.def().attributes.iter().any(|decl| {
             matches!(
                 decl.kind,
                 crate::components::AttrKind::Points { spatial: true, .. }
             )
         });
-        let Some(a) = keeping.find_map(|decl| d.attr_peek(el.node, decl.name)) else {
+        let written: Vec<_> = of
+            .def()
+            .attributes
+            .iter()
+            .filter(|decl| match decl.kind {
+                crate::components::AttrKind::Points { spatial, .. } => spatial,
+                crate::components::AttrKind::Point => !lists,
+                _ => false,
+            })
+            .filter_map(|decl| d.attr_peek(el.node, decl.name))
+            .collect();
+        if written.is_empty() || of.prop_index("inSpace").is_none() {
             let (t, e) = self.static_target(ar, t, el.extend.filter(|_| depth < 32)?)?;
             return self.written_spatial(ar, t, e, depth + 1);
-        };
-        let tuple = (|| {
+        }
+        let has_three = |a: AttrId| {
             let Ok(mt) = self.math_text(d.attr_children(a)) else {
                 return false;
             };
@@ -1478,16 +1503,17 @@ impl<'a> SourceReader<'a> {
                 i += 1;
             }
             false
-        })();
+        };
         // A segment's midpoint beside its one endpoint gives it too.
         let midpoint = d
             .attr_peek(el.node, "midpoint")
             .map_or(&[][..], |a| d.attr_children(a));
-        if tuple {
+        if written.iter().any(|&a| has_three(a)) {
             return Some(true);
         }
         let mut live = None;
-        for &n in d.attr_children(a).iter().chain(midpoint) {
+        let nodes = written.iter().flat_map(|&a| d.attr_children(a));
+        for &n in nodes.chain(midpoint) {
             if d.kind(n) == NodeKind::Macro
                 && let Ok(q) = self.plan_ref_naming(ar, t, el.name_scope, n)
             {

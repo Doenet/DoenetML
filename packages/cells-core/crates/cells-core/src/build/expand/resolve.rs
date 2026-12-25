@@ -410,15 +410,22 @@ impl<'c> Builder<'c> {
         }
         // A group of one collection read as a value is that collection
         // (`<list><repeat>…</repeat></list>`, #3822).
-        let comp = match self.shown_child_comps(comp)[..] {
+        // Its children are read only then: a component of thousands, each
+        // naming a prop of it (a matrix input's rows), would list them all
+        // for each.
+        let may_stand = prop.is_none()
+            && self.components.component_type[comp.index()]
+                .value_sel()
+                .is_none();
+        let children = match may_stand {
+            true => self.shown_child_comps(comp),
+            false => Vec::new(),
+        };
+        let comp = match children[..] {
             [one]
-                if prop.is_none()
-                    && self.components.component_type[comp.index()]
-                        .value_sel()
-                        .is_none()
-                    && self.components.component_type[one.index()]
-                        .default_prop()
-                        .is_none()
+                if self.components.component_type[one.index()]
+                    .default_prop()
+                    .is_none()
                     && self.components.component_type[one.index()]
                         .value_sel()
                         .is_some() =>

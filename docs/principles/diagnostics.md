@@ -2856,11 +2856,6 @@ expectedFailures:
             - "after the load: r shows"
             - "after the load: c shows"
             - 'after the load: unexpected error doenet-e0091 at "$l7.categories"'
-    cells:
-        ref: "#4621"
-        reason: "a repeat over the tally reads three items, and its categories are 1"
-        fails:
-            - "after the load: r shows"
 ```
 
 ```yaml case

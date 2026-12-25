@@ -332,15 +332,15 @@ pub(crate) fn live_operands(
 }
 
 /// [`live_operands`], a capped list read whole among `entries` left as
-/// it is (one value of its live entries) unless `capped`; and where the
-/// last collection's items start.
+/// it is (one value of its live entries) unless `capped`; and where each
+/// collection's items start.
 pub(crate) fn live_operands_of(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
     capped: bool,
-) -> (Vec<ListEntry>, Vec<RefId>, bool, usize) {
+) -> (Vec<ListEntry>, Vec<RefId>, bool, Vec<usize>) {
     let mut out = Vec::with_capacity(entries.len());
-    let mut at = 0;
+    let mut at = Vec::new();
     let mut counts = Vec::new();
     let mut last = false;
     for entry in entries {
@@ -363,7 +363,7 @@ pub(crate) fn live_operands_of(
                 continue;
             }
             counts.push(q);
-            at = out.len();
+            at.push(out.len());
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else if let ListEntry::Ref(p) = entry
@@ -372,7 +372,7 @@ pub(crate) fn live_operands_of(
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
-            at = out.len();
+            at.push(out.len());
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else {
@@ -693,8 +693,8 @@ pub(crate) fn wire_order(
             wiring.set_own_hides(own_hides);
         }
         // Each entry shows by the display settings of the operand it is
-        // (LISTS-1.5, #3857).
-        if matches!(mode, Mode::Number | Mode::Math) {
+        // (LISTS-1.5, #3857), and hides with it.
+        if mode != Mode::Point {
             ctx.operand_rows(ops.iter().map(|o| match o.entry {
                 ListEntry::Ref(p) => Some(p),
                 _ => None,

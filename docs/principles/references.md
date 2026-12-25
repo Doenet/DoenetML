@@ -4808,29 +4808,6 @@ expect:
 steps:
     - { do: setBoolean, name: b, value: true, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
     - { do: reload, expect: { showsOf: [{ name: q, shows: "⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|⟦⟧|after" }], diagnostics: *c5 } }
-expectedFailures:
-    cells:
-        ref: "#3881, #4742, #4743"
-        reason: "a sort, a shuffle or a sequence made from lists of different lengths in the branches is refused (cells-unsupported), and a chooser made from what a branch shows is no error; a collect made so is cells-bad-collect, a conditional made so is refused, and a copy of a section holding a select is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after the load: no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after the load: no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after the load: no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after step 1 (setBoolean): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
-            - 'after step 2 (reload): q shows'
-            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$cg.c\"/>" quoting ["$cg.c","<selectFromSequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$cf\"/>" quoting ["$cf","<sequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$outer[1].cc\"/>" quoting ["$outer[1].cc","<sequence>"]'
-            - 'after step 2 (reload): no error at "<sequence extend=\"$sec2.s\"/>" quoting ["$sec2.s","<sequence>"]'
-            - 'after step 2 (reload): no error at "<selectFromSequence extend=\"$o3[1].s\"/>" quoting ["$o3[1].s","<selectFromSequence>"]'
 ```
 
 ```yaml case

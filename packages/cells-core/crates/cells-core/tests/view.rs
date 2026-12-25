@@ -6101,3 +6101,64 @@ fn a_graph_sends_its_last_annotations_and_what_each_ref_names() {
         .unwrap();
     assert_eq!(info.kind, cells_core::DiagnosticKind::Info);
 }
+
+/// An item a repeat, a collect or a select gives a list of values is shown
+/// as the component that writes it is, hidden with it or with what is
+/// around it, and counts either way; so are its copies, an index into the
+/// list and a sort of it (LISTS-1.5, INHERITANCE-2.4).
+#[test]
+fn a_hidden_item_given_to_a_list_is_not_drawn() {
+    let r = r#"<repeat for="1 2 3" valueName="v"><number hide="$v = 2">$v</number></repeat>"#;
+    let l = format!(r#"<setup><list type="number" name="l">{r}</list></setup>"#);
+    let s = r#"<select numToSelect="2"><option><number hide>1</number></option><option><number hide>1</number></option></select>"#;
+    for (source, n) in [
+        (format!(r#"<p><list type="number">{r}</list></p>"#), 2),
+        (format!(r#"<p><list type="number">{r}<number hide>4</number><number>5</number></list></p>"#), 3),
+        (format!("{l}<p>$l</p>"), 2),
+        (format!(r#"{l}<p><list extend="$l"/></p>"#), 2),
+        (format!(r#"{l}<p><list type="number">$l[1] $l[2]</list></p>"#), 1),
+        (format!("{l}<p>$l[2]</p>"), 0),
+        (format!("<p><sort>{r}</sort></p>"), 2),
+        (
+            r#"<p><list type="number"><repeat hide for="1 2" valueName="v">$v</repeat><number>3</number></list></p>"#.into(),
+            1,
+        ),
+        (format!(r#"<p><list type="number">{s}<number>3</number></list></p>"#), 1),
+        (
+            r#"<setup><number name="k">2</number><number name="n" hide="$k = 2">1</number></setup><p><list type="number">$n 7</list></p>"#.into(),
+            1,
+        ),
+    ] {
+        let doc = load(&source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let numbers = names.iter().filter(|n| *n == "number").count();
+        assert_eq!(numbers, n, "{source}: {names:?}");
+    }
+}
+
+/// The text of a repeat or a sequence whose count is an input's is its
+/// items, drawn alike in a pruned load and an unpruned one (#3847).
+#[test]
+fn a_text_of_a_live_repeat_is_drawn() {
+    let src = r#"<mathInput name="n" prefill="2"/><setup><sequence name="s" length="$n"/><repeatForSequence name="r" length="$n" valueName="v"><text hide="$v = 2">t$v</text></repeatForSequence></setup><p name="p"><text>$s</text>|<text>$r</text></p>"#;
+    for unpruned in [false, true] {
+        let mut doc = if unpruned {
+            cells_core::testing::test_utils::load_unpruned(src).unwrap()
+        } else {
+            load(src).unwrap()
+        };
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), "1, 2|t1", "unpruned: {unpruned}");
+        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+        let _ = view.flat_dast(&doc);
+        let input = doc.resolve_path("n").unwrap();
+        let h = doc.parse_math_for(input, "3").unwrap();
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let tick = doc.request(&[Request { cell, value: h }]);
+        view.after_tick(&doc, &tick);
+        assert_eq!(doc.rendered_text(p), "1, 2, 3|t1, t3");
+        let root = view.flat_dast(&doc);
+        assert!(!shown(&root).contains(&"error".to_string()));
+    }
+}

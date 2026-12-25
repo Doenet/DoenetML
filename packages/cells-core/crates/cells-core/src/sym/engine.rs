@@ -2546,6 +2546,31 @@ impl Engine {
         self.push(e)
     }
 
+    /// `f` of the expression `h`, or, when `h` is an interpolated or a
+    /// piecewise function's pieces (`evalExpr`, a list of a tuple per
+    /// piece), the pieces with `f` of the expression of each: an operator
+    /// on a function that has no formula is one on each of its pieces.
+    pub(crate) fn over_pieces(
+        &mut self,
+        h: Handle,
+        f: &mut dyn FnMut(&mut Self, Handle) -> Handle,
+    ) -> Handle {
+        use me::expr::SeqKind;
+        let Some(pieces) = super::piecewise::rows_of_pieces(&self.exprs[h.index()]) else {
+            return f(self, h);
+        };
+        let pieces = pieces
+            .into_iter()
+            .map(|mut piece| {
+                let of = self.push(piece[0].clone());
+                let of = self.over_pieces(of, f);
+                piece[0] = self.exprs[of.index()].clone();
+                Expr::Seq(SeqKind::Tuple, piece)
+            })
+            .collect();
+        self.push(Expr::Seq(SeqKind::List, pieces))
+    }
+
     /// `h` with its values held between `lo` and `hi`, as `max(lo, min(hi,
     /// h))`, spelled with `abs` so it stays a tree (a template, a curve's
     /// tape): `(|h - lo| - |h - hi| + lo + hi) / 2`. Bounds out of order

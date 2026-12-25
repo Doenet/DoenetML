@@ -141,6 +141,20 @@ impl Outlining<'_> {
                 self.settled.point_orders.insert((t, e));
             }
         }
+        // The lists an earlier compile found need a live length (ADR 0143),
+        // first: what reads one is capped too.
+        if let Some(live) = self.boxes.live_lists.filter(|l| !l.is_empty()) {
+            for &(t, e, _) in &lists {
+                let el = &mut self.outlined_mut(t).elems[e.index()];
+                if live.contains(&el.node)
+                    && let Some(capped) =
+                        crate::components::values::list::capped_of(el.component_type)
+                {
+                    el.component_type = capped;
+                    el.planned_as = capped;
+                }
+            }
+        }
         for (k, &(t, e, settle)) in lists.iter().enumerate() {
             let node = self.outlined(t).elems[e.index()].node;
             match results[k].take().expect("each list settled") {
@@ -164,6 +178,7 @@ impl Outlining<'_> {
                         // it writes, so what reads it reads its live ones.
                         if self.holds_live_collection(t, e, &refs[k])
                             || self.rd().declares_module_attr(&self.ar, t, e)
+                            || self.boxes.live_lists.is_some_and(|l| l.contains(&node))
                         {
                             let el = &mut self.outlined_mut(t).elems[e.index()];
                             el.component_type = capped;
@@ -304,6 +319,22 @@ impl Outlining<'_> {
             // So is a choice input's values chosen, of several (#3691).
             if self.names_live_iterates(t, p) || self.rd().live_sequence(&self.ar, t, p).is_some() {
                 capped = true;
+                continue;
+            }
+            // A capped list every branch of a choice declares, read whole
+            // by its name: what stands for them is one (ADR 0143).
+            if let Some(Step::Iface(cid, path)) = plan.steps.last()
+                && plan.prop.is_none()
+                && plan.entries.is_empty()
+            {
+                let names = self.rd().names();
+                capped |= self.settled.choices[cid.index()].branches.iter().all(|&b| {
+                    matches!(names.at_path(b, path), NameHit::One(x)
+                        if self.outlined(b).elems[x.index()]
+                            .component_type
+                            .live_len()
+                            .is_some())
+                });
                 continue;
             }
             if plan.prop.is_some()

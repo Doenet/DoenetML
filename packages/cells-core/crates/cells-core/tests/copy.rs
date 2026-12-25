@@ -1304,3 +1304,121 @@ fn a_write_to_a_copy_in_an_iteration_added_later_survives_a_reload() {
     assert_eq!(common::text(&again, "p"), "(1, 1) (3, 2) (7, 3)");
     assert_eq!(again.save_state(), saved);
 }
+
+/// COPIES-1.5, INHERITANCE-2.3 (#3803): a copy of a value a tag generates
+/// holds the value it had when it was made, isn't fixed, takes a change,
+/// and keeps it through a reload.
+#[test]
+fn a_copy_of_a_generated_value_holds_its_own() {
+    let source = r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+        <sequence name="s" from="$n" length="3"/><number name="c" copy="$s[1]"/>
+        <repeatForSequence name="r" from="$n" length="2" valueName="v"><number name="d" copyWithState="$v"/></repeatForSequence>
+        <mathInput name="ic" bindValueTo="$c"><label>c</label></mathInput>
+        <mathInput name="id" bindValueTo="$r[2].d"><label>d</label></mathInput>
+        <number name="held" copy="$s[1]" fixed/><number name="linked" extend="$s[1]"/>
+        <p name="p">$c|$r[1].d|$r[2].d|$held|$linked|$c.fixed|$held.fixed</p>"#;
+    let mut doc = load(source).unwrap();
+    assert_eq!(common::text(&doc, "p"), "1|1|2|1|1|false|true");
+    common::type_into(&mut doc, "n", "4");
+    assert_eq!(common::text(&doc, "p"), "1|1|2|1|4|false|true");
+    common::set(&mut doc, "ic", "value", 9.0);
+    common::set(&mut doc, "id", "value", 8.0);
+    assert_eq!(common::text(&doc, "p"), "9|1|8|1|4|false|true");
+    let saved = doc.save_state();
+    let mut again = load(source).unwrap();
+    again.restore_state(&saved).unwrap();
+    assert_eq!(common::text(&again, "p"), "9|1|8|1|4|false|true");
+}
+
+/// A number copied from a math is the number the math is, never the handle
+/// its cell holds.
+#[test]
+fn a_number_copied_from_a_math_is_its_number() {
+    let doc = load(
+        r#"<number name="q">4</number><math name="m">$q+1</math>
+        <repeat name="r" for="1 $q" valueName="v"><number name="c" copy="$v"/></repeat>
+        <number name="d" copy="$m.value"/><p name="p">$r[1].c|$r[2].c|$d</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "1|4|5");
+}
+
+/// What is typed into a copy of a repeat's value is kept through a reload,
+/// in an iteration added after the load too (#3803, #3800).
+#[test]
+fn a_copy_typed_into_in_an_iteration_added_later_survives_a_reload() {
+    for copy in ["copy", "copyWithState"] {
+        let source = format!(
+            r#"<mathInput name="n" prefill="1"><label>n</label></mathInput>
+            <repeatForSequence name="r" length="$n" valueName="v"><number name="d" {copy}="$v"/><mathInput name="a" bindValueTo="$d"><label>a</label></mathInput></repeatForSequence>
+            <p name="q">$r[1].d|$r[2].d|$r[3].d</p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        common::type_into(&mut doc, "n", "3");
+        assert_eq!(common::text(&doc, "q"), "1|2|3", "{copy}");
+        common::set(&mut doc, "r[3].a", "value", 7.0);
+        assert_eq!(common::text(&doc, "q"), "1|2|7", "{copy}");
+        let saved = doc.save_state();
+        let mut again = load(&source).unwrap();
+        again.restore_state(&saved).unwrap();
+        assert_eq!(common::text(&again, "q"), "1|2|7", "{copy}");
+        common::type_into(&mut again, "n", "1");
+        common::type_into(&mut again, "n", "3");
+        assert_eq!(common::text(&again, "q"), "1|2|7", "{copy}");
+    }
+}
+
+/// The other props of a copy or an extend of one value (a sequence's entry,
+/// a value prop) are read from that value, loaded as the viewer loads,
+/// pruned to what is shown.
+#[test]
+fn the_props_of_a_copied_value_are_its_own() {
+    for link in ["copy", "copyWithState", "extend"] {
+        for (source, tag, of, reads, shows) in [
+            (
+                r#"<sequence name="s" type="letters" from="a" to="c"/>"#,
+                "text",
+                "$s[2]",
+                "$c.text|$c.numCharacters|$c.numWords|$c.numListItems|$c.math",
+                "b|1|1|1|b",
+            ),
+            (
+                r#"<text name="t">4 5</text>"#,
+                "text",
+                "$t.value",
+                "$c|$c.numCharacters|$c.numWords|$c.number",
+                "4 5|3|2|20",
+            ),
+            (
+                r#"<sequence name="s" from="3" length="2"/>"#,
+                "number",
+                "$s[1]",
+                "$c.value|$c.text|$c.latex|$c.math",
+                "3|3|3|3",
+            ),
+            (
+                r#"<sequence name="s" from="3" length="2"/>"#,
+                "math",
+                "$s[1]",
+                "$c.value|$c.text|$c.latex|$c.number|$c.isNumber|$c.numDimensions",
+                "3|3|3|3|true|1",
+            ),
+            (
+                r#"<boolean name="b">true</boolean>"#,
+                "boolean",
+                "$b.value",
+                "$c|$c.text",
+                "true|true",
+            ),
+        ] {
+            // Each read alone too, so that nothing else keeps its cells.
+            let alone = reads.split('|').zip(shows.split('|'));
+            for (read, show) in alone.chain([(reads, shows)]) {
+                let src =
+                    format!(r#"{source}<p name="p">{read}</p><{tag} name="c" {link}="{of}"/>"#);
+                let doc = load(&src).unwrap();
+                assert_eq!(common::text(&doc, "p"), show, "{src}");
+            }
+        }
+    }
+}
