@@ -783,9 +783,11 @@ impl<'c> Builder<'c> {
         let nan = self.const_slot(f64::NAN);
         let (expr, node) = match slots[..] {
             [one] if one != missing => {
-                // Its expression where it is a math cell, else its number.
+                // Its expression where it is a math cell, a blank where the
+                // cell holds none (VALUES-1.3), else its number.
                 match self.value_type(one) {
-                    crate::program::ValueType::Math => (one, one),
+                    crate::program::ValueType::Math if then.number => (one, one),
+                    crate::program::ValueType::Math => (one, missing),
                     _ => (nan, one),
                 }
             }
