@@ -159,6 +159,20 @@ spec! {
         expect { "c.value" = 1 }
     }
 
+    // COPIES-1.5 (#3477, #4444): a copy of a math-valued prop, or of an
+    // entry of a list of maths, holds the math it had, and takes a write.
+    case "a math copy of a math prop or entry" {
+        doenet r#"<math name="m" simplify>x+x</math><math name="c" copy="$m.value"/>
+                  <list name="l" type="math">y^2 3.5</list><math name="d" copy="$l[1]"/><math name="e" copy="$l[2]"/>
+                  <mathInput name="mi" bindValueTo="$m"><label>m</label></mathInput>
+                  <mathInput name="ci" bindValueTo="$c"><label>c</label></mathInput>"#;
+        expect { "c.expr" = "2 x", "d.expr" = "y^2", "e.value" = 3.5 }
+        request { "mi.expr" = "z" }
+        expect { "m.expr" = "z", "c.expr" = "2 x" }
+        request { "ci.expr" = "w + 1" }
+        expect { "c.expr" = "w + 1", "m.expr" = "z" }
+    }
+
     // LISTS-1.7: a list in brackets is its items, beside other entries.
     case "a list in a tuple is its items" {
         doenet r#"<list name="l">1 2</list><math name="a">($l, 7)</math>

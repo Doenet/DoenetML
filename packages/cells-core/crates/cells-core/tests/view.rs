@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot, SolutionDisplayMode};
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, Request};
 use serde_json::Value;
@@ -6285,5 +6285,90 @@ fn a_collect_gathers_containers_whole() {
         let cell = doc.prop_cells(x, "expr").unwrap()[0];
         doc.request(&[Request { cell, value }]);
         assert_eq!(text(&doc), shown.replacen('2', "3", 1), "{tag}");
+    }
+}
+
+#[test]
+fn what_a_collect_gathers_from_a_setup_is_drawn_as_unpruned() {
+    // What a gathered container holds is read by its copy alone.
+    for (tag, content) in [
+        (
+            "p",
+            r#"<p><mathInput name="i" prefill="2"/> <number>$i+1</number> <text styleNumber="$i">t</text></p>"#,
+        ),
+        (
+            "graph",
+            r#"<numberInput name="n" prefill="2"/><graph xMax="$n"><point>($n,1)</point><line labelIsName through="(1,$n) (3,4)"><label>l</label></line></graph>"#,
+        ),
+        (
+            "p",
+            r#"<p><group name="h"><em>a</em></group><collect from="$h" componentType="em"/></p>"#,
+        ),
+    ] {
+        let src = format!(
+            r#"<setup><group name="g">{content}</group></setup><div><collect from="$g" componentType="{tag}"/></div>"#
+        );
+        let sent = |doc: Document| serde_json::to_value(view(&doc, DisplayFlags::default()).1);
+        assert_eq!(
+            sent(load(&src).unwrap()).unwrap(),
+            sent(load_unpruned(&src).unwrap()).unwrap(),
+            "{content}"
+        );
+    }
+}
+
+/// A curve of any kind of function sends the PreFigure conversion its
+/// formula, which its samples don't read where the function is evaluated by
+/// its pieces: kept when the document is pruned. One with no formula at all
+/// has none, and is drawn by its samples.
+#[test]
+fn a_curve_of_each_kind_of_function_sends_its_formula() {
+    let src = r#"<piecewiseFunction name="f"><function domain="(-2,2)">x^3</function><function>x^2</function></piecewiseFunction>
+        <function name="g" maxima="(2,5)" minima="(-2,-3)"/><function name="h">x^3</function>
+        <graph><curve name="written"><piecewiseFunction><function domain="(-2,2)">x^3</function><function>x^2</function></piecewiseFunction></curve>
+        <curve name="named">$f</curve><curve name="flipped" flipFunction>$f</curve>
+        <equilibriumCurve name="equilibrium">$f</equilibriumCurve>
+        <curve name="pair">($f, $f)</curve>
+        <curve name="domain"><function domain="(-2,2]">x^2</function></curve>
+        <curve name="derivative"><derivative>$h</derivative></curve>
+        <curve name="interpolated">$g</curve>
+        <curve name="slope"><derivative>$g</derivative></curve></graph>"#;
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+        for (name, n) in [
+            ("written", 1),
+            ("named", 1),
+            ("flipped", 1),
+            ("equilibrium", 1),
+            ("pair", 2),
+        ] {
+            let p = sent(name);
+            let defs = p["fDefinitions"].as_array().unwrap();
+            assert_eq!(defs.len(), n, "{name}");
+            for d in defs {
+                assert_eq!(d["formula"][0], "piecewise", "{name}");
+                assert_eq!(d["formula"].as_array().unwrap().len(), 3, "{name}");
+            }
+        }
+        let d = &sent("domain")["fDefinitions"][0];
+        assert_eq!(d["formula"], serde_json::json!(["^", "x", 2]));
+        assert_eq!(
+            d["domain"],
+            serde_json::json!([["interval", ["tuple", -2.0, 2.0], ["tuple", false, true]]])
+        );
+        assert_eq!(
+            sent("derivative")["fDefinitions"][0]["formula"],
+            serde_json::json!(["*", 3, ["^", "x", 2]])
+        );
+        for name in ["interpolated", "slope"] {
+            let p = sent(name);
+            assert_eq!(p["curveType"], "function", "{name}");
+            let vertices = p["numericalVertices"].as_array().unwrap();
+            assert!(
+                vertices.iter().any(|v| v[1].is_number()),
+                "{name}: no sample has a value"
+            );
+        }
     }
 }

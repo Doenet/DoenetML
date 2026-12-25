@@ -679,6 +679,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         collected: FxMap::default(),
         collects_done: false,
         waiting: Vec::new(),
+        picked: Vec::new(),
         row_of: FxMap::default(),
         copy_origin: FxMap::default(),
         entry_flags: Vec::new(),
@@ -761,6 +762,9 @@ pub(super) struct Stamp<'c> {
     /// The copies of a type with a list that wait for the collects: of an
     /// item a collect gathers, or of such a copy (`copies_gathered`).
     pub(super) waiting: Vec<(TemplateId, ElemId)>,
+    /// The choices whose pick a `$ref` child names (`$s` of a select): the
+    /// build hides the copy with the choice, so it reads its `hide`.
+    pub(super) picked: Vec<Comp>,
     /// The list each made row is an entry of, and which (1-based).
     pub(super) row_of: FxMap<Comp, (Comp, usize)>,
     /// What each copy a collect made is a copy of.
@@ -991,7 +995,7 @@ impl<'c> Stamp<'c> {
                     placed.insert(c, (true, sticky));
                     continue;
                 }
-                Renders::Never => continue,
+                Renders::Never if !ty.def().flags.drawn_by_parent => continue,
                 Renders::InGraph | Renders::InGraphAlone if !in_graph => {
                     if ty.def().flags.value_in_text {
                         as_value.insert(c, true);
@@ -1013,8 +1017,33 @@ impl<'c> Stamp<'c> {
             for k in self.children(c) {
                 stack.push((k, in_graph, sticky));
             }
+            // A collect's copy of a container holds copies of what its
+            // original does, which the build makes: they are drawn, reading
+            // the original's, though it may be in a `<setup>`.
+            if ty.def().flags.gathered_whole
+                && let Some(&of) = self.copy_origin.get(&c)
+            {
+                for k in self.children(of) {
+                    stack.push((k, in_graph, sticky));
+                }
+            }
         }
         let order = std::mem::take(&mut self.order);
+        // One its parent holds apart from its children (a chart's
+        // `<shortDescription>`) is read there too, as `placement` has it.
+        for &c in &order {
+            let Comp::Elem(t, e) = c else { continue };
+            let tpl = &self.c.plans.templates[t.index()];
+            for k in &tpl.row(e).children {
+                if let Child::Elem(x) = *k
+                    && tpl.row(x).component_type.def().flags.read_by_view
+                    && !self.children(c).contains(&Comp::Elem(t, x))
+                {
+                    placed.insert(Comp::Elem(t, x), (true, false));
+                }
+            }
+        }
+        self.view_reads_echoes(&placed, &as_value);
         let mut parent: FxMap<Comp, u32> = FxMap::default();
         if self.parents {
             let at: FxMap<Comp, u32> = order
@@ -1076,6 +1105,38 @@ impl<'c> Stamp<'c> {
             })
             .collect();
         self.g.comps = comps;
+    }
+
+    /// The view reads the echoes of what is drawn that are given
+    /// (`ComponentType::echoes_sent_if_given`).
+    fn view_reads_echoes(
+        &mut self,
+        placed: &FxMap<Comp, (bool, bool)>,
+        as_value: &FxMap<Comp, bool>,
+    ) {
+        let plans = self.c.plans;
+        if plans.echoes.is_empty() {
+            return;
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let c = Comp::Elem(t, e);
+            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
+                continue;
+            }
+            let node = plans.templates[t.index()].row(e).node;
+            for (op, when) in self.component_type(c).echoes_sent_if_given() {
+                if let Some(&port) = plans.echoes.get(&(node, op)) {
+                    let echo = self.g.port(t, e, port.index());
+                    if when.is_output(match &self.g.defs[echo.index()] {
+                        Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
+                        _ => None,
+                    }) {
+                        self.g.view_reads.push(echo);
+                    }
+                }
+            }
+        }
     }
 
     /// Ports for element `e` of template `t`: `n` new nodes.
@@ -1472,6 +1533,7 @@ impl<'c> Stamp<'c> {
         self.aggregates();
         self.holds();
         self.view_reads_givers();
+        self.view_reads_style_overrides();
     }
 
     /// The sources of the stand-ins of every choice: a conditional

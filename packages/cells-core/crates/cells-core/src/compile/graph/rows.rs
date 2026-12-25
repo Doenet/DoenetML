@@ -103,12 +103,32 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The view reads the style overrides written as a reference
+    /// (`lineWidth="$w"`, `Document::selected_style`), of an element that
+    /// is not drawn too: a copy that is takes its source's.
+    pub(super) fn view_reads_style_overrides(&mut self) {
+        let plans = self.c.plans;
+        if plans.style_overrides.is_empty() {
+            return;
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            let node = plans.templates[t.index()].row(e).node;
+            for k in 0..crate::style::OVERRIDES.len() as u8 {
+                if let Some(&port) = plans.style_overrides.get(&(node, k)) {
+                    let read = self.g.port(t, e, port.index());
+                    self.g.view_reads.push(read);
+                }
+            }
+        }
+    }
+
     /// The view reads the hides of what gives a list of values its entries
     /// (`EntryOf`): the component named or written there, what it holds and
     /// extends, and the repeat or select it is an item of, as the build
     /// keeps them live (`Components::givers`).
     pub(super) fn view_reads_givers(&mut self) {
-        let mut givers = Vec::new();
+        let mut givers = std::mem::take(&mut self.picked);
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let plans = self.c.plans;

@@ -17,13 +17,13 @@ component! {
     tags: ["sideBySide"],
     flags: [container, gathered_whole],
     list_item: Panels,
-    sequence: [widths, vAligns] quiet [widths, vAligns],
+    sequence: [widths, vAligns],
     props {
         // Each margin, left and right, and the gap between panels, in
         // percent of the row.
-        margin1: by_planner,
-        margin2: by_planner,
-        gapWidth: by_planner,
+        margin1: by_planner { rendered },
+        margin2: by_planner { rendered },
+        gapWidth: by_planner { rendered },
         // Sizes are percents here, as the current core's always are.
         absoluteMeasurements: echo("false"),
     }
