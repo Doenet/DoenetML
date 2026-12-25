@@ -3765,9 +3765,9 @@ describe("values, chemistry, markup and math operators", () => {
             await load(`<chart type=" Bar " categories="A B C" shortDescription="Counts">4 9 2</chart>
 <chart>4 9</chart>`);
         const root = bridge.flatDast();
-        const props = (byName(root, "chart") as any[]).map((c) => c.data.props);
-        expect(props).toHaveLength(2);
-        expect(props).toMatchObject([
+        expect(
+            (byName(root, "chart") as any[]).map((c) => c.data.props),
+        ).toEqual([
             // A chart sends its values for its PreFigure drawing (#2925),
             // and its decorative flag, as a graph does (#4220).
             {
@@ -3794,17 +3794,6 @@ describe("values, chemistry, markup and math operators", () => {
                 values: [4, 9],
             },
         ]);
-        // A chart of a type also sends its frame, as the current core sends
-        // its renderer: a border unless `showBorder="false"`, a block,
-        // centered, at its aspect ratio (8246a5ce7, dac4ce31f); one of no
-        // type is not drawn, and sends none.
-        expect(props[0]).toMatchObject({
-            showBorder: true,
-            displayMode: "block",
-            horizontalAlign: "center",
-            aspectRatio: 1.5,
-        });
-        expect(props[1]).not.toHaveProperty("showBorder");
         expect(shown(root)[0]).toEqual([
             "<chart>",
             "<number>4",
