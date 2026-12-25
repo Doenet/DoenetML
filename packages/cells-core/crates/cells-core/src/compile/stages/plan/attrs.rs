@@ -642,7 +642,7 @@ impl<'a> Planning<'a> {
             el.component_type.text_kind(),
             Some(crate::components::TextKind::Number(_))
         );
-        let convert_boolean = shows_number && self.counts_booleans(el.node);
+        let convert_boolean = shows_number && self.counts_booleans(t, e);
         Ok(match &v.value {
             // Nor is it a number a test of one (an `<isNumber>`) finds.
             ChildValue::Reference(p)
@@ -748,12 +748,24 @@ impl<'a> Planning<'a> {
         })
     }
 
-    /// Whether the element at `node` is written to count booleans as 1 or 0
-    /// (`convertBoolean`, VALUES-1.4).
-    fn counts_booleans(&self, node: NodeId) -> bool {
-        node != NodeId::NONE
-            && self.rd.dast.attr(node, "convertBoolean").is_some()
-            && self.rd.attr_on(node, "convertBoolean")
+    /// Whether element `e` is written to count booleans as 1 or 0
+    /// (`convertBoolean`, VALUES-1.4), itself or, in one that extends or
+    /// copies another, by the nearest that writes it (#4543).
+    fn counts_booleans(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let row = self.rd.own_row(t, e);
+        let (node, extend) = (row.node, row.extend);
+        if node == NodeId::NONE {
+            return false;
+        }
+        if self.rd.dast.attr(node, "convertBoolean").is_some() {
+            return self.rd.attr_on(node, "convertBoolean");
+        }
+        let named = |p: &RefId| self.ar.refs[p.index()].prop.is_none();
+        let Some(sites) = extend.filter(named).and_then(|p| self.copy_sites(t, e, p)) else {
+            return false;
+        };
+        site_attr(self.rd.dast, &sites, "convertBoolean")
+            .is_some_and(|(i, _)| self.rd.attr_on(sites[i].node, "convertBoolean"))
     }
 
     /// The value of a number whose content, at `site`, writes booleans it
@@ -771,7 +783,7 @@ impl<'a> Planning<'a> {
                 component_type.text_kind(),
                 Some(crate::components::TextKind::Number(_))
             )
-            || !self.counts_booleans(node)
+            || !self.counts_booleans(site.t, site.e)
         {
             return Ok(None);
         }

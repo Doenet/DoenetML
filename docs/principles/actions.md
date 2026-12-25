@@ -1802,15 +1802,6 @@ expect: { showsOf: [ { name: p, shows: "1 a" } ] }
 steps:
     - { do: click, name: u1, expect: { showsOf: [ { name: p, shows: "x + 1 a" } ] } }
     - { do: click, name: u2, expect: { showsOf: [ { name: p, shows: "x + 1 b c" } ] } }
-expectedFailures:
-    cells:
-        ref: "#4100"
-        reason: "the math item doesn't take a math that is no number, with an info"
-        fails:
-            - "after step 1 (click): p shows"
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$cm[1]\" newValue=\"x+1\"/>"'
-            - "after step 2 (click): p shows"
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$cm[1]\" newValue=\"x+1\"/>"'
 ```
 
 ```yaml case
