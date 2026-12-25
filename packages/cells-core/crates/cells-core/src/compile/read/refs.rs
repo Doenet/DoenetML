@@ -2449,6 +2449,12 @@ impl<'a> SourceReader<'a> {
             },
             r => r,
         };
+        if depth == 0
+            && let Err(e) = &r
+            && !matches!(e, Error::Cycle(_) | Error::CycleAt { .. })
+        {
+            self.index_reads_its_reader(ar, t, scope, m);
+        }
         if ar.walks.is_some() {
             let walked = match &r {
                 Ok(p) => {
@@ -8306,6 +8312,45 @@ impl<'a> SourceReader<'a> {
         match self.iface_hit(b, path) {
             NameHit::One(x) => Some((b, x)),
             _ => None,
+        }
+    }
+
+    /// Report each index of `m`, a reference in error, that reads
+    /// the value `m` is written in (`<number name="j">$g[$j]</number>`): a
+    /// cycle of its own, which only a reference that reads is found on
+    /// (NAMES-1.7).
+    fn index_reads_its_reader(&self, ar: &mut Arenas, t: TemplateId, scope: ElemId, m: NodeId) {
+        let d = self.dast;
+        // A component with a value, with `m` in its content.
+        let holds = |x: ElemId| {
+            let el = &self.outlined(t).elems[x.index()];
+            let of = crate::components::PropType::Is(el.component_type);
+            if el.node == NodeId::NONE || of.value_kind().is_none() {
+                return false;
+            }
+            let mut inside = d.children(el.node).to_vec();
+            while let Some(n) = inside.pop() {
+                if n == m {
+                    return true;
+                }
+                if d.kind(n) == NodeKind::Element {
+                    inside.extend(d.children(n));
+                }
+            }
+            false
+        };
+        let mut read: Vec<NodeId> = (d.macro_parts(m))
+            .flat_map(|part| d.part_indices(part))
+            .flatten()
+            .copied()
+            .collect();
+        read.retain(|&n| d.kind(n) == NodeKind::Macro);
+        for n in read {
+            if let &[name] = d.macro_path(n)
+                && matches!(self.lookup(t, scope, name), Ok(Some((0, x))) if holds(x))
+            {
+                ar.error_at(n, &Error::Cycle(format!("${}", d.macro_display(n))));
+            }
         }
     }
 

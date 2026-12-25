@@ -3208,3 +3208,29 @@ fn an_index_past_a_group_of_a_sort_and_a_list_does_not_panic() {
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
 }
+
+/// An index that reads the value holding the reference is a cycle reported at
+/// the index, though the reference is in error for what it indexes (#3075).
+#[test]
+fn an_index_reading_its_own_value_is_a_cycle_beside_the_reference_s_error() {
+    let cycles = |body: &str| {
+        load(&format!(
+            r#"<setup><group name="g"><number>1</number><number>2</number></group></setup><number name="k">1</number>{body}"#
+        ))
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .map(|d| d.code)
+        .collect::<Vec<_>>()
+    };
+    for (body, n) in [
+        (r#"<number name="j">$g[$j]</number>"#, 1),
+        (r#"<math name="j">1+$g[$j+1]</math>"#, 1),
+        (r#"<number name="j">$g[$k]</number>"#, 0),
+        (r#"<p name="j">$g[$j]</p>"#, 0),
+    ] {
+        let codes = cycles(body);
+        let is = |code: &str| codes.iter().filter(|c| **c == code).count();
+        assert_eq!((is("doenet-w0188"), is("doenet-e0005")), (1, n), "{body}");
+    }
+}
