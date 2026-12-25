@@ -287,6 +287,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 None,
                 OUTSIDE,
                 "Some values matched none of the declared categories, so they were not counted.",
+                &[],
             );
         }
     }

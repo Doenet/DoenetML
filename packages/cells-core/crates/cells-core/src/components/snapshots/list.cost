@@ -28,9 +28,9 @@ a type naming no object or content is an error, ignored: cells 6 · essential 0 
 items not of the type named are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a list's unordered: cells 14 · essential 0 · constant 14 · instrs 0 · components 7
 a label in a list of texts is its text: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
-a name inside a copy of a copy of a list, and from an iteration: cells 43 · essential 0 · constant 43 · instrs 0 · components 30
-a name inside a copy in an iteration an index names is not the original's: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
-a name inside a copy in an iteration the repeat never makes: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
+a name inside a copy of a copy of a list, and from an iteration: cells 44 · essential 0 · constant 44 · instrs 0 · components 30
+a name inside a copy in an iteration an index names is not the original's: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
+a name inside a copy in an iteration the repeat never makes: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
 only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 an index that is an entry of a list, and a product: cells 38 · essential 0 · constant 34 · instrs 4 · components 27
 a digits attribute on a list of no numbers is an error: cells 26 · essential 0 · constant 26 · instrs 0 · components 14
@@ -38,4 +38,4 @@ an object tag or content in another letter case: cells 11 · essential 0 · cons
 what a list of content or of objects doesn't take: cells 6 · essential 0 · constant 6 · instrs 0 · components 5
 a list of objects read in another has its type: cells 24 · essential 12 · constant 8 · instrs 2 · components 13
 a list of objects read in one of another type: cells 15 · essential 6 · constant 7 · instrs 1 · components 9
-a text of a list read as a number in a repeat over it: cells 39 · essential 0 · constant 35 · instrs 4 · components 23
+a text of a list read as a number in a repeat over it: cells 40 · essential 0 · constant 36 · instrs 4 · components 23

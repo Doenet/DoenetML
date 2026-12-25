@@ -118,10 +118,7 @@ fn corpus() -> Vec<(String, String)> {
 
 /// Documents whose load is known to panic, by how their names start, until
 /// what makes them panic is fixed. One that no longer does is to be taken out.
-const KNOWN_PANICS: &[&str] = &[
-    // A debug assertion: a prop that is a boolean is held as the text.
-    r#"<odeSystem hideInitialCondition="$zt">"#,
-];
+const KNOWN_PANICS: &[&str] = &[];
 
 /// How the two views of each document differ, one line for each that does.
 /// One that loads neither way shows nothing to compare; one whose load or

@@ -308,12 +308,10 @@ mod col {
         let written = ctx.written_attr_text("colNum");
         if col_num(written.as_deref()) == ColNum::Bad {
             let text = written.unwrap_or_default();
-            ctx.error_not_boxing(&crate::error::Error::AttributeIgnored {
+            ctx.error_not_boxing(&crate::error::Error::BadParameter {
                 attr: "colNum".into(),
-                message: format!(
-                    "colNum=\"{}\" names no column: write a whole number from 1, or letters (A is column 1); this column is placed one past the column before it",
-                    text.trim()
-                ),
+                text: text.trim().into(),
+                wanted: crate::error::Wanted::Place,
             });
         }
         let mut wiring = ElemWiring::of(ctx.component_type());

@@ -694,7 +694,10 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
     // Every control's attributes are read, wherever it sits.
     for tpl in &settled.templates {
         for el in &tpl.elems {
-            if el.component_type.creates_variants() == Some(VariantDecl::Control) {
+            // A clone's are the attributes of what it copies.
+            if el.component_type.creates_variants() == Some(VariantDecl::Control)
+                && el.node != NodeId::NONE
+            {
                 let _ = a.control(el.node);
                 let found = a.control_diagnostics(el.node);
                 a.out.diagnostics.extend(found);

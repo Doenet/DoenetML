@@ -1171,11 +1171,12 @@ impl Reader<'_> {
             tag: self.dast.str(node).to_string(),
         };
         for decl in decls {
-            // A `hide` written as a condition, which the type's planner
-            // reads (`hide="not $b"`, ATTRIBUTES-1.3).
+            // A `hide` written as a condition (`hide="not $b"`,
+            // ATTRIBUTES-1.3), which the type's planner reads, or planning
+            // after it (`Planning::hide_condition`).
             // So is a `prefill` its planner reads as one (#3649).
             let by_planner = match decl.name {
-                "hide" => def.flags.hide_condition,
+                "hide" => true,
                 "prefill" => def.flags.prefill_condition,
                 _ => false,
             };

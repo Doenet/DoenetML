@@ -1,5 +1,5 @@
 a coordinate that reads the other, held in a graph: cells 33 · essential 5 · constant 21 · instrs 3 · components 4
-a point in a repeat attracted to a point outside it: cells 46 · essential 10 · constant 30 · instrs 2 · components 8
+a point in a repeat attracted to a point outside it: cells 47 · essential 10 · constant 31 · instrs 2 · components 8
 angles leave a point of three alone, and warn at the constraint: cells 34 · essential 9 · constant 22 · instrs 1 · components 4
 constraints on a point of three: cells 90 · essential 22 · constant 26 · instrs 15 · components 8
 a point of three attracted to a grid: cells 85 · essential 19 · constant 24 · instrs 14 · components 8
@@ -9,8 +9,8 @@ a constrained point written whole is constrained: cells 45 · essential 12 · co
 a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
 an object in a group in the constraint: cells 45 · essential 16 · constant 23 · instrs 2 · components 12
 a constraint in a group applies: cells 31 · essential 6 · constant 19 · instrs 2 · components 4
-constrained to the lines of a repeat: cells 53 · essential 10 · constant 40 · instrs 1 · components 8
-a repeat in a constraint whose count follows a value is refused: cells 62 · essential 17 · constant 34 · instrs 11 · components 9
+constrained to the lines of a repeat: cells 54 · essential 10 · constant 41 · instrs 1 · components 8
+a repeat in a constraint whose count follows a value is refused: cells 63 · essential 17 · constant 34 · instrs 12 · components 9
 a coordinate read from a math list's entry is its number: cells 33 · essential 7 · constant 24 · instrs 2 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 numItems after xs counts the coordinates: cells 17 · essential 5 · constant 12 · instrs 0 · components 5
@@ -18,9 +18,9 @@ a hide written as a condition follows it: cells 39 · essential 12 · constant 2
 a constraint in a case applies while its case is shown: cells 36 · essential 9 · constant 22 · instrs 3 · components 6
 an object written in a constraint in a case attracts while it is shown: cells 40 · essential 11 · constant 24 · instrs 3 · components 7
 a constraint's objects in a case are those of the case shown: cells 55 · essential 19 · constant 27 · instrs 5 · components 15
-constrained to the points of a repeat, the nearest of them: cells 55 · essential 9 · constant 43 · instrs 1 · components 10
+constrained to the points of a repeat, the nearest of them: cells 56 · essential 9 · constant 44 · instrs 1 · components 10
 constrained to a line or the points of a repeat over a sequence: cells 66 · essential 9 · constant 50 · instrs 2 · components 35
-on a circle, attracted to the points of a long repeat: cells 197 · essential 39 · constant 154 · instrs 2 · components 65
+on a circle, attracted to the points of a long repeat: cells 198 · essential 39 · constant 155 · instrs 2 · components 65
 no attributes: the origin, free to drag: cells 25 · essential 6 · constant 19 · instrs 0 · components 3
 children, coords, xs, and x and y: cells 33 · essential 14 · constant 19 · instrs 0 · components 7
 x and y override coords and children: cells 27 · essential 8 · constant 19 · instrs 0 · components 4
@@ -56,8 +56,8 @@ one and three coordinates: cells 37 · essential 17 · constant 20 · instrs 0 �
 a graphical object's layer reads back: cells 64 · essential 28 · constant 29 · instrs 7 · components 18
 a coordinate given a list is the blank, with a warning: cells 33 · essential 7 · constant 24 · instrs 2 · components 9
 a point of a text reads the tuple it writes: cells 21 · essential 3 · constant 11 · instrs 7 · components 5
-a point's coordinates from a text are the math it writes: cells 73 · essential 11 · constant 30 · instrs 32 · components 11
-a point extended from a text-valued prop is refused: cells 31 · essential 5 · constant 20 · instrs 6 · components 7
+a point's coordinates from a text are the math it writes: cells 71 · essential 11 · constant 28 · instrs 32 · components 11
+a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7
 coordinates that are entries of lists of numbers and maths: cells 24 · essential 4 · constant 15 · instrs 5 · components 10
 a list in place of coordinates is a blank, with a warning; in xs, its items: cells 82 · essential 22 · constant 33 · instrs 20 · components 32
 refused: a list in xs whose count follows a value: cells 30 · essential 7 · constant 13 · instrs 8 · components 7

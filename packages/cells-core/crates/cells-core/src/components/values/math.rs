@@ -396,7 +396,7 @@ pub(crate) fn level_post(simplify: Option<&str>, expand: bool) -> Result<Post> {
         Some(text) => crate::program::simplify_level(text).ok_or_else(|| Error::BadKeyword {
             attr: "simplify".into(),
             text: text.trim().into(),
-            allowed: "none, full, numbers, numbersPreserveOrder or normalizeOrder".into(),
+            allowed: "none, full, numbers, numbersPreserveOrder, normalizeOrder".into(),
         })?,
     };
     Ok(match level {
@@ -678,7 +678,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &kind: &MathKind) -> Result<ElemWiring> {
         ctx.error_not_boxing(&Error::BadKeyword {
             attr: "renderMode".into(),
             text: mode.trim().into(),
-            allowed: "inline or display".into(),
+            allowed: "inline, display".into(),
         });
     }
     // A keyword simplify does not take is an error at it, and the math is

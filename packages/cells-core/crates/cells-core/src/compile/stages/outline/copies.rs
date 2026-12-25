@@ -354,6 +354,7 @@ impl Outlining<'_> {
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
         let map = self.work.clones.maps.entry((t, e)).or_default();
         map.from = rt;
+        map.to = t;
         map.path = (rt != t).then_some(p);
         map.unlinked = unlinked;
         map.elems.insert(r, e);

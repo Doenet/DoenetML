@@ -13,6 +13,7 @@ use std::collections::BTreeMap;
 use crate::components::{ComponentType, Needs};
 use crate::dast::{Dast, NodeId, NodeKind};
 use crate::diagnostics::Diagnostic;
+use crate::diagnostics::{IGNORED, ignored_beside, texts};
 
 /// The lint's diagnostics for `dast`, in node order.
 pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
@@ -262,12 +263,12 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
                 Rejected::Negative => Error::BadParameter {
                     attr,
                     text,
-                    wanted: "a number 0 or more",
+                    wanted: crate::error::Wanted::NotNegative,
                 },
                 Rejected::Letters => Error::BadParameter {
                     attr,
                     text,
-                    wanted: "letters, such as `a` or `AB`",
+                    wanted: crate::error::Wanted::Letters,
                 },
                 Rejected::Type => Error::BadKeyword {
                     attr,
@@ -470,8 +471,9 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
         {
             continue;
         }
-        let mut ignored = |name: &str, message: String| {
-            let mut w = Diagnostic::warning("cells-attribute-ignored", Some(n), message);
+        let mut ignored = |name: &str, message: String, args: Vec<(&'static str, String)>| {
+            let mut w = Diagnostic::warning(IGNORED, Some(n), message);
+            w.args = texts(args);
             w.attribute = Some(name.to_string());
             out.push(w);
         };
@@ -480,6 +482,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 "width",
                 "the `width` attribute is ignored, because `size` gives the graph's width: write one of them"
                     .to_string(),
+                ignored_beside("width", "size"),
             );
         }
         if on(n, "fixed") && literal(n, "fixAxes").as_deref() == Some("false") {
@@ -487,6 +490,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                 "fixAxes",
                 "`fixAxes=\"false\"` is ignored, because the graph is `fixed`, which fixes its axes too"
                     .to_string(),
+                ignored_beside("fixAxes", "fixed"),
             );
         }
         // A bound written as a number, or its default where not written;
@@ -517,6 +521,7 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
                     format!(
                         "the `{name}` attribute is ignored: with `identicalAxisScales` and this `aspectRatio`, the range must be longer. Leave out one of the four bounds, or the `aspectRatio`"
                     ),
+                    crate::diagnostics::ignored(name, "ratio"),
                 );
             }
         }
@@ -526,14 +531,22 @@ fn graph_settings(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnosti
             .map(|(names, _)| names)
             .collect();
         if !crossed.is_empty() {
-            out.push(Diagnostic::warning(
-                "cells-graph-bounds-cross",
-                Some(n),
-                format!(
-                    "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
-                    crossed.join("`, `")
-                ),
-            ));
+            let axes = match crossed[..] {
+                [_, _] => "both",
+                [names] if names.starts_with('x') => "x",
+                _ => "y",
+            };
+            out.push(Diagnostic {
+                args: texts([("axes", axes.to_string())]),
+                ..Diagnostic::warning(
+                    "cells-graph-bounds-cross",
+                    Some(n),
+                    format!(
+                        "this `<graph>`'s `{}` cross: its minimum isn't less than its maximum",
+                        crossed.join("`, `")
+                    ),
+                )
+            });
         }
     }
     out
@@ -625,14 +638,16 @@ fn is_written(d: &Dast, n: NodeId, name: &str, text: &str) -> bool {
 /// answer has an award of its own (#3771).
 fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let mut out = Vec::new();
-    let mut ignored = |n: NodeId, name: &str, message: String| {
-        if let Some(a) = d.attr_peek(n, name) {
-            out.push(Diagnostic {
-                attribute: Some(d.attr_name(a).to_string()),
-                ..Diagnostic::warning("cells-attribute-ignored", Some(n), message)
-            });
-        }
-    };
+    let mut ignored =
+        |n: NodeId, name: &str, message: String, args: Vec<(&'static str, String)>| {
+            if let Some(a) = d.attr_peek(n, name) {
+                out.push(Diagnostic {
+                    attribute: Some(d.attr_name(a).to_string()),
+                    args: texts(args),
+                    ..Diagnostic::warning(IGNORED, Some(n), message)
+                });
+            }
+        };
     let mut in_mode = Vec::new();
     let mut graphs: Vec<NodeId> = Vec::new();
     for n in NodeId::below(d.len()) {
@@ -655,6 +670,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         format!(
                             "the `{name}` attribute is ignored: with `triggerWhen` written, it alone triggers this `<{tag}>`"
                         ),
+                        ignored_beside(name, "triggerWhen"),
                     );
                 }
             }
@@ -664,6 +680,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                 "numDecimals",
                 "the `numDecimals` attribute is ignored, because `numDigits` says how the value is rounded: write one of them"
                     .to_string(),
+                ignored_beside("numDecimals", "numDigits"),
             ),
             "selectFromSequence"
                 if is_written(d, n, "type", "math")
@@ -675,6 +692,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     "sort",
                     "the `sort` attribute is ignored: maths have no order to sort them by"
                         .to_string(),
+                    crate::diagnostics::ignored("sort", "maths"),
                 );
             }
             "answer" if d.copy_kind(n).is_none() => {
@@ -693,6 +711,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                         "credit",
                         "the `credit` attribute is ignored: this choice's `<answer>` has an `<award>`, which gives the credit"
                             .to_string(),
+                        crate::diagnostics::ignored("credit", "award"),
                     );
                 }
             }
@@ -749,6 +768,7 @@ fn ignored_attributes(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
                     format!(
                         "the `{name}` attribute is ignored: a graph in a graph is drawn on the outer graph's axes"
                     ),
+                    crate::diagnostics::ignored(name, "graphInGraph"),
                 );
             }
         }
@@ -1966,8 +1986,9 @@ fn misplaced_tables_and_descriptions(
                     if d.attr_peek(n, name).is_some() {
                         others.push(Diagnostic {
                             attribute: Some((*name).to_string()),
+                            args: texts(crate::diagnostics::ignored(name, "tabular")),
                             ..Diagnostic::warning(
-                                "cells-attribute-ignored",
+                                IGNORED,
                                 Some(n),
                                 format!(
                                     "the `{name}` attribute is ignored: a `<tabular>` is built row by row, each `<{t}>` where it is written"
