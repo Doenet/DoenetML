@@ -363,3 +363,14 @@ fn a_number_refuses_what_a_reader_empties() {
         assert_eq!(doc.value("i", "value"), Some(3.0), "{tag} {input}");
     }
 }
+
+#[test]
+fn a_numeric_function_at_a_blank_is_the_blank() {
+    let mut doc = load(
+        r#"<mathInput name="i"/><function name="f" variables="u" symbolic="false">1+u</function><p name="p"><math>$$f($i)</math>|<number>$$f($i)</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|＿");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(text(&doc, "p"), "3|3");
+}

@@ -1639,7 +1639,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
-            eval_function(engine, &vals[1..], &[vals[0]], out);
+            // At a blank a numeric function is one (VALUES-2.3).
+            if is_blank_number(vals[0]) {
+                out.fill(MISSING);
+            } else {
+                eval_function(engine, &vals[1..], &[vals[0]], out);
+            }
         }
         SymKind::NearestAlong { flipped } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();

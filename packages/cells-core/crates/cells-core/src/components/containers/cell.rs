@@ -6,7 +6,7 @@ use super::tabular::given_text;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::Result;
-use crate::program::{Post, SymKind};
+use crate::program::{MISSING, Post, SymKind};
 
 component! {
     /// `<cell>` of a row: its children, rendered. `text` is its content's
@@ -179,7 +179,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::from(Source::sym_expr(expr, Post::None)),
             Wire::from(Source::math(expr)),
         ),
-        None => (Wire::absent(), Wire::absent()),
+        // An empty cell's math is a blank.
+        None => (Wire::constant(MISSING), Wire::absent()),
     };
     // Its row's header flag: live where the row's `header` is a reference
     // (CORE-REQUESTS row 135), else the literal.
