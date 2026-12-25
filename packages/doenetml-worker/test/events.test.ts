@@ -515,6 +515,18 @@ const DOCS: Record<string, [string, any[]]> = {
         `<mathList name="s"/><answer><award><when>$s=<mathList>1 2</mathList></when></award></answer>`,
         [sub("answer")],
     ],
+    inNamedParagraph: [
+        `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+        [sub("answer")],
+    ],
+    inNamedParagraphTwice: [
+        `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer><p name="t"><math name="m">3</math></p>`,
+        [sub("answer")],
+    ],
+    inNamedSection: [
+        `<section name="t"><answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer></section>`,
+        [sub("answer")],
+    ],
     marked: [
         `<answer><award><when><math isResponse>x+1</math>=x and <number isResponse>7</number>=8 and <text isResponse>q</text>=r</when></award></answer>`,
         [sub("answer")],
@@ -780,6 +792,14 @@ const DIFFERS: Record<string, string> = {
     extended: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
+    ...Object.fromEntries(
+        ["inNamedParagraph", "inNamedParagraphTwice", "inNamedSection"].map(
+            (name) => [
+                name,
+                "an input in a `<p>` in its answer has a path; JavaScript says none",
+            ],
+        ),
+    ),
     repeatInAnswer:
         "an input in a repeat in its answer is a response of it; JavaScript records none",
     valuesLine:
