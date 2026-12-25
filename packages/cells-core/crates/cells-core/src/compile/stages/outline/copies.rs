@@ -1077,7 +1077,7 @@ impl Outlining<'_> {
             .iter()
             .filter_map(|&(t, e)| self.written_node(t, e))
             .collect();
-        marks.sort_unstable();
+        marks.order();
         marks.dedup();
         if marks.is_empty() {
             Error::Cycle(label)

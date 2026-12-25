@@ -590,8 +590,7 @@ fn lists_of_different_lengths_in_the_branches_follow_the_case_shown() {
 
 /// Its items are items of a list or an operator that holds it by that name,
 /// whether the branches' lists are as long or not (LISTS-2.4, #4584); two
-/// of changing lengths in a list of numbers are packed together, and in one of
-/// another type refused, not counted as one item each.
+/// of changing lengths in one list are packed together, whatever its type.
 #[test]
 fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     let cases = |ty: &str, one: &str| {
@@ -647,12 +646,16 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "1, 5, 1|3|\u{ff3f}|7");
     for ty in ["math", "text"] {
-        let doc = load(&format!(
-            r#"{}<p name="p"><list type="{ty}">$cc.x $cc.x</list></p>"#,
+        let mut doc = load(&format!(
+            r#"{}<p name="p"><list type="{ty}" name="w">$cc.x $cc.x</list>|$w.numItems|$w[3]</p>"#,
             cases(ty, "1")
         ))
         .unwrap();
-        assert_eq!(told(&doc), ["cells-unsupported"], "{ty}");
+        assert_eq!(told(&doc), Vec::<String>::new(), "{ty}");
+        assert_eq!(text(&doc, "p"), "2, 3, 2, 3|4|2", "{ty}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "1, 1|2|\u{ff3f}", "{ty}");
+        assert_eq!(reference::check(&doc), None);
     }
 }
 

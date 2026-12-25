@@ -1,6 +1,5 @@
 //! The aggregate walks a build and the template graph share (#3048): the
-//! document's and each section's credit, the steps' gates and a gated
-//! type's `completed`, `justSubmitted`, check work credit, and the
+//! document's and each section's credit, a gated type's `completed`, `justSubmitted`, check work credit, and the
 //! sections' and equations' numbers. A build materializes them from the
 //! tree it stamped (`build/expand/aggregate.rs`); the template graph makes
 //! them over its templates, one iteration standing for every iteration
@@ -19,9 +18,9 @@
 //! **Steps** (ADR 0062): a type with a [`StepGate`] (a `<cascade>`) gates
 //! each of its steps, found through the structure, by its place: the
 //! k-th (from 0) is there while k is at most the type's `completed`, how
-//! many leading steps' progress credit is 1, or its `all` is 1. Scoring
-//! through it multiplies each step's weight by that gate; the type's own
-//! progress, and a step's, count every step. Numbers count every step.
+//! many leading steps' progress credit is 1, or its `all` is 1. That says
+//! what is shown (`document/cascade.rs`) and no more: every credit, and
+//! the numbers, count every step (ANSWERS-1.5).
 //!
 //! **Numbers**: a section's `number` is 1 plus the gates of the sections
 //! before it among its siblings, counted through the containers expanded
@@ -69,19 +68,15 @@ pub(crate) enum Fill<N> {
 /// that type (ADR 0062).
 pub(crate) type GatedStep<C, N> = (C, Option<N>);
 
-/// A gated type and its steps, as [`AggregateTree::gate_steps`] finds them.
+/// A gated type and its steps, as [`AggregateTree::stepped`] finds them.
 pub(crate) type Stepped<C, N> = (C, Vec<GatedStep<C, N>>);
-
-/// A step as the walk finds it: with the cases around it, and whether a
-/// repeat or a load-time choice is passed on the way.
-type FoundStep<C, N> = (C, Option<N>, bool);
 
 /// A scored item for check work: its gate, its gated weight and its check
 /// work's credit.
 type CheckWorkItem<N> = (Option<N>, N, N);
 
 /// One scored item, as a scoring walk finds it: its weight, gated by the
-/// cases and steps around it, its credit, and its progress credit (ADR
+/// cases around it, its credit, and its progress credit (ADR
 /// 0062).
 #[derive(Clone, Copy)]
 pub(crate) struct ScoredItem<N> {
@@ -257,14 +252,9 @@ pub(crate) trait AggregateTree {
     /// Define `s`, a section's or an equation's `number`, as the next
     /// number `counter` gives.
     fn set_number(&mut self, s: Self::N, counter: &Counter<Self::N>);
-    /// The node of step place `known` (from 0) among a gated type's steps,
-    /// made where step `at` is; `varies` when a repeat or a load-time
+    /// The node of the count `known`, made where `at` is; `varies` when a repeat or a load-time
     /// choice is passed before it.
     fn place(&mut self, at: Self::C, known: f64, varies: bool) -> Self::N;
-    /// The step gate of `k`: the gated type it is a step of, and its gate.
-    fn step_gate(&self, k: Self::C) -> Option<(Self::C, Self::N)>;
-    /// Record the step gate of `k`.
-    fn set_step_gate(&mut self, k: Self::C, of: Self::C, gate: Self::N);
 
     // ---- counted values ----------------------------------------------
 
@@ -295,15 +285,6 @@ pub(crate) trait AggregateTree {
         };
         let active = self.port(k, active);
         Some(self.gate_by(gate, active, k))
-    }
-
-    /// The gate of child `k` in a walk under gate `gate` for `root`: a step
-    /// of a gated type other than `root` is behind its step's gate too.
-    fn step_gated(&mut self, gate: Option<Self::N>, k: Self::C, root: Self::C) -> Option<Self::N> {
-        match self.step_gate(k) {
-            Some((of, g)) if of != root => Some(self.gate_by(gate, g, k)),
-            _ => gate,
-        }
     }
 
     /// Whether `section` aggregates the credit of what it holds: its flag
@@ -342,7 +323,7 @@ pub(crate) trait AggregateTree {
     /// when its type declares one (a `<cascade>` declares only that).
     fn credit(&mut self, c: Self::C) {
         let mut items = Vec::new();
-        self.scored_items(c, None, c, &mut items);
+        self.scored_items(c, None, &mut items);
         let deeper = items.iter().any(|i| self.deeper(c, i.credit));
         let ty = self.type_of(c);
         let credit = ty.aggregate_prop(AggOp::Credit, Collection::ScoredItems);
@@ -422,7 +403,7 @@ pub(crate) trait AggregateTree {
         }
         let (s, p) = self.credit_slots(c);
         let mut items = Vec::new();
-        self.scored_items(c, None, c, &mut items);
+        self.scored_items(c, None, &mut items);
         let deeper = items.iter().any(|i| self.deeper(c, i.credit));
         if deeper {
             self.mark_counted(s);
@@ -557,14 +538,12 @@ pub(crate) trait AggregateTree {
 
     /// Each scored item under `c`, in document order, its weight gated:
     /// answers, and sections that aggregate; other sections and containers
-    /// are looked through, `<setup>` is not. A step of a type with a
-    /// [`StepGate`] is gated by its step's gate, unless that type is
-    /// `root`, the component whose credit is being made (ADR 0062).
+    /// are looked through, `<setup>` is not. A step a `<cascade>` holds
+    /// back is scored as any other (ANSWERS-1.5).
     fn scored_items(
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        root: Self::C,
         out: &mut Vec<ScoredItem<Self::N>>,
     ) {
         for k in self.children_of(c) {
@@ -573,7 +552,6 @@ pub(crate) trait AggregateTree {
             if self.is_iteration_item(k) {
                 continue;
             }
-            let gate = self.step_gated(gate, k, root);
             if self.is_refused_answer(k) {
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
@@ -607,7 +585,7 @@ pub(crate) trait AggregateTree {
                 }
                 _ => {
                     let g = self.gate_through(gate, k);
-                    self.scored_items(k, g, root, out);
+                    self.scored_items(k, g, out);
                     continue;
                 }
             };
@@ -661,7 +639,7 @@ pub(crate) trait AggregateTree {
         };
         let s = self.port(c, at);
         let mut items = Vec::new();
-        self.submitted_items(c, None, c, &mut items);
+        self.submitted_items(c, None, &mut items);
         if items.iter().any(|&(_, j)| self.deeper(c, j)) {
             self.mark_counted(s);
         }
@@ -679,14 +657,13 @@ pub(crate) trait AggregateTree {
     }
 
     /// Each scored item under `c`, as [`Self::scored_items`] finds them,
-    /// as its gate (the cases and steps around it) and its
+    /// as its gate (the cases around it) and its
     /// `justSubmitted`. An aggregating item that declares none is left
     /// out.
     fn submitted_items(
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        root: Self::C,
         out: &mut Vec<(Option<Self::N>, Self::N)>,
     ) {
         for k in self.children_of(c) {
@@ -694,7 +671,6 @@ pub(crate) trait AggregateTree {
             if self.is_iteration_item(k) {
                 continue;
             }
-            let gate = self.step_gated(gate, k, root);
             let ty = self.type_of(k);
             let just = match ty.scored() {
                 Some(Scored::Skip) => continue,
@@ -704,7 +680,7 @@ pub(crate) trait AggregateTree {
                     .map(|p| self.port(k, p)),
                 _ => {
                     let g = self.gate_through(gate, k);
-                    self.submitted_items(k, g, root, out);
+                    self.submitted_items(k, g, out);
                     continue;
                 }
             };
@@ -758,7 +734,7 @@ pub(crate) trait AggregateTree {
         }
         let mut items = Vec::new();
         let mut aggregating = false;
-        self.check_work_items(c, None, c, &mut items, &mut aggregating);
+        self.check_work_items(c, None, &mut items, &mut aggregating);
         if items.iter().any(|&(_, _, cr)| self.deeper(c, cr)) {
             self.mark_counted(s);
         }
@@ -802,7 +778,6 @@ pub(crate) trait AggregateTree {
         &mut self,
         c: Self::C,
         gate: Option<Self::N>,
-        root: Self::C,
         out: &mut Vec<CheckWorkItem<Self::N>>,
         aggregating: &mut bool,
     ) {
@@ -811,7 +786,6 @@ pub(crate) trait AggregateTree {
             if self.is_iteration_item(k) {
                 continue;
             }
-            let gate = self.step_gated(gate, k, root);
             if self.is_refused_answer(k) {
                 let one = self.constant_node(1.0);
                 let zero = self.constant_node(0.0);
@@ -839,7 +813,7 @@ pub(crate) trait AggregateTree {
                 }
                 _ => {
                     let g = self.gate_through(gate, k);
-                    self.check_work_items(k, g, root, out, aggregating);
+                    self.check_work_items(k, g, out, aggregating);
                     continue;
                 }
             };
@@ -848,51 +822,31 @@ pub(crate) trait AggregateTree {
         }
     }
 
-    /// Gate the steps of every type with a [`StepGate`] (ADR 0062): each
-    /// step's gate is 1 while its place (from 0, among the steps in the
-    /// active cases) is at most the type's `completed`, or its `all` is 1.
-    /// Returns each such component with its steps, each with the cases
-    /// around it.
-    fn gate_steps(&mut self) -> Vec<Stepped<Self::C, Self::N>> {
+    /// Every component of a type with a [`StepGate`] (ADR 0062), with its
+    /// steps, each with the cases around it.
+    fn stepped(&mut self) -> Vec<Stepped<Self::C, Self::N>> {
         let mut out = Vec::new();
         for c in self.all_components() {
             let Some(gate) = self.type_of(c).step_gate() else {
                 continue;
             };
             let mut steps = Vec::new();
-            self.steps_of(c, &gate, None, false, &mut steps);
-            let completed = self.port(c, gate.completed);
-            let all = self.port(c, gate.all);
-            let mut place: Counter<Self::N> = Counter::default();
-            for &(k, case, varies) in &steps {
-                place.varies |= varies;
-                let at = self.place(k, place.known, place.varies);
-                let at = match place.before {
-                    None => at,
-                    Some(b) => self.op_at(k, OpSpec::Add, vec![b, at]),
-                };
-                let reached = self.op_at(k, OpSpec::Le, vec![at, completed]);
-                let there = self.op_at(k, OpSpec::Max, vec![reached, all]);
-                self.set_step_gate(k, c, there);
-                self.advance(&mut place, case, k);
-            }
-            out.push((c, steps.into_iter().map(|(k, g, _)| (k, g)).collect()));
+            self.steps_of(c, &gate, None, &mut steps);
+            out.push((c, steps));
         }
         out
     }
 
     /// The steps under `c` of a type gated by `gate`, in document order,
-    /// each with the product of the cases between it and that type, and
-    /// whether a repeat or a load-time choice is passed on the way to it:
-    /// the component children, looked through the structure, but the
-    /// types that are no step and the messages.
+    /// each with the product of the cases between it and that type: the
+    /// component children, looked through the structure, but the types
+    /// that are no step and the messages.
     fn steps_of(
         &mut self,
         c: Self::C,
         gate: &StepGate,
         case: Option<Self::N>,
-        varies: bool,
-        out: &mut Vec<FoundStep<Self::C, Self::N>>,
+        out: &mut Vec<GatedStep<Self::C, Self::N>>,
     ) {
         for k in self.children_of(c) {
             let ty = self.type_of(k);
@@ -902,14 +856,12 @@ pub(crate) trait AggregateTree {
             match ty.structure_kind() {
                 Some(StructureKind::Gate { .. }) => {
                     let g = self.gate_through(case, k);
-                    self.steps_of(k, gate, g, varies, out);
+                    self.steps_of(k, gate, g, out);
                 }
-                Some(StructureKind::Repeat { .. }) => self.steps_of(k, gate, case, true, out),
-                Some(StructureKind::Transparent { .. }) => {
-                    let varies = varies || self.picks_at_load(k) || self.follows_counts_of(k);
-                    self.steps_of(k, gate, case, varies, out);
+                Some(StructureKind::Repeat { .. } | StructureKind::Transparent { .. }) => {
+                    self.steps_of(k, gate, case, out);
                 }
-                None => out.push((k, case, varies)),
+                None => out.push((k, case)),
             }
         }
     }
@@ -994,7 +946,7 @@ pub(crate) trait AggregateTree {
         // A step holding nothing scored is complete once reached, whatever
         // progress it shows (none, its heading not started).
         let mut items = Vec::new();
-        self.scored_items(k, None, k, &mut items);
+        self.scored_items(k, None, &mut items);
         if items.is_empty() {
             return None;
         }

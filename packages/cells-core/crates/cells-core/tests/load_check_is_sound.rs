@@ -565,7 +565,7 @@ const CONSTRUCTS: &[(&str, &str)] = &[
     ),
     (
         // A cascade's steps (ADR 0062): in a repeat, in a case, a nested
-        // cascade, each gated by its place in a section that scores them.
+        // cascade, in a section that scores them.
         "cascade-steps",
         r#"<numberInput name="k" value="1"/><booleanInput name="b"/>
         <section name="s" aggregateScores><cascade name="c">

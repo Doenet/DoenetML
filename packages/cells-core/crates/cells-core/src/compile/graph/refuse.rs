@@ -41,7 +41,7 @@ impl<'a> Cells<'a> {
         let vec_outs = outs
             .into_iter()
             .map(|(op, mut outs)| {
-                outs.sort_unstable();
+                outs.order();
                 (op, outs)
             })
             .collect();
@@ -551,7 +551,7 @@ pub(crate) fn refuse_warnings(
                         .expect("an action's cell is asked");
                 placed.push((at, cell, finding));
             }
-            placed.sort_by_key(|&(at, ..)| at);
+            placed.order_by_key(|&(at, ..)| at);
             findings = placed.into_iter().map(|(_, cell, f)| (cell, f)).collect();
         }
     }

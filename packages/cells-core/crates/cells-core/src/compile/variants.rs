@@ -1555,7 +1555,7 @@ impl<'a> Analysis<'a> {
                 .map(value)
                 .collect::<Option<_>>()
                 .ok_or_else(invalid)?;
-            xs.sort_by(f64::total_cmp);
+            xs.order_by(f64::total_cmp);
             xs.dedup();
             for x in xs {
                 if x < from {
@@ -1668,7 +1668,7 @@ impl<'a> Analysis<'a> {
 fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants {
     let specified_names = control.variant_names.clone().unwrap_or_default();
     let mut specified_unique = specified_names.clone();
-    specified_unique.sort_unstable();
+    specified_unique.order();
     specified_unique.dedup();
     let num_specified = control
         .num_variants
