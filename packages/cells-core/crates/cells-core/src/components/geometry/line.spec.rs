@@ -154,14 +154,15 @@ spec! {
         doenet r#"<graph><line name="l">y = x^2</line></graph>"#;
         diagnostics["doenet-w0004"]
         expect {
-            "l.slope" = crate::program::MISSING, "l.coeffvar1" = NAN, "l.coeffvar2" = NAN,
-            "l.coeff0" = NAN,
+            "l.slope" = crate::program::MISSING, "l.coeffvar1" = crate::program::MISSING,
+            "l.coeffvar2" = crate::program::MISSING, "l.coeff0" = crate::program::MISSING,
         }
     }
 
-    case "an equation without one '=' is refused" {
+    case "an equation without one '=' is a blank line, with a warning (#4170)" {
         doenet r#"<graph><line name="l">y + x</line></graph>"#;
-        diagnostics["cells-bad-math"]
+        diagnostics["doenet-w0004"]
+        expect { "l.slope" = crate::program::MISSING, "l.coeff0" = crate::program::MISSING }
     }
 
     case "points past the second are ignored, with a warning at through" {
@@ -273,7 +274,7 @@ spec! {
 
     case "two points, one on a grid: a whole drag moves both by the snapped shift" {
         doenet r#"<graph>
-                    <point name="a">(0,0)<constraints><constrainToGrid dx="2" dy="3"/></constraints></point>
+                    <point name="a">(0,0)<constrainToGrid dx="2" dy="3"/></point>
                     <point name="b">(5,5)</point>
                     <line name="l" through="$a $b"/>
                   </graph>"#;

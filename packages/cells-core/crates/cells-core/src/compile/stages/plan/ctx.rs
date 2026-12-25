@@ -801,6 +801,26 @@ impl<'a> PlanCtx<'_, 'a> {
                 return Ok(Some(show(self, wiring, p)));
             }
         }
+        // A list, a repeat of values or a select of one written here: its
+        // items' values, joined as a reference to it shows them.
+        if !matches!(row.body, Body::Plain)
+            || matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+            ));
+            let cap = self.live_cap();
+            if self.reference_entries(p).is_some()
+                || self.names_capped(p).is_some()
+                || self.collect_value_items(p, cap).is_some()
+                || self.entry_kind(&ListEntry::Ref(p)).is_some()
+            {
+                return Ok(Some(show(self, wiring, p)));
+            }
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),
@@ -2558,6 +2578,51 @@ impl<'a> PlanCtx<'_, 'a> {
         d.attr_peek(node, name).map(|a| d.attr_children(a).to_vec())
     }
 
+    /// The function reference `p`, an evaluation's, reads by its props
+    /// alone, and its type: where `p` names a group of one or a conditional
+    /// whose cases each hold one, that one; of any choice (`$s`, `$s.f`), the
+    /// type its options or cases share. None for the type of anything that is
+    /// no function named through a choice.
+    pub(crate) fn function_chosen(&mut self, p: RefId) -> Result<(RefId, Option<ComponentType>)> {
+        let rd = self.p.rd;
+        let p = rd
+            .stand_in_plan_each_case(&mut self.p.ar, self.t, p)
+            .unwrap_or(p);
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return Ok((p, None));
+        }
+        let types = rd.chosen_types(&self.p.ar, self.t, p);
+        let function = |ty: &ComponentType| ty.prop_index("evalExpr").is_some();
+        let Some(&first) = types.first().filter(|_| types.iter().any(function)) else {
+            return Ok((p, None));
+        };
+        if types.iter().any(|&ty| ty != first) {
+            // Each is evaluated by props of its own type.
+            let tags: std::collections::BTreeSet<_> = types.iter().map(|ty| ty.tag()).collect();
+            let tags: Vec<String> = tags.into_iter().map(|t| format!("<{t}>")).collect();
+            return Err(Error::Unsupported(format!(
+                "an evaluation of a function that is {} by the choice made",
+                tags.join(" or ")
+            )));
+        }
+        self.p.ar.evaluated_refs.insert(p);
+        Ok((p, Some(first)))
+    }
+
+    /// The conditional with no else whose shown case reference `p`'s path
+    /// ends in: while it shows none, `p` names nothing. None for any other.
+    pub(crate) fn may_show_none(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        let Some(Step::Iface(cid, _)) = plan.steps.pop() else {
+            return None;
+        };
+        let def = self.p.rd.choice(cid);
+        let no_else = def.reactive && def.conditions.iter().all(Option::is_some);
+        (no_else && matches!(plan.steps.last(), Some(Step::Elem(_))))
+            .then(|| self.p.ar.push_ref(plan))
+    }
+
     /// How many inputs the function reference `p` names takes, where its
     /// DoenetML fixes it (LISTS-1.7, #4759): a `<function>` or a
     /// `<derivative>` written with no extend, copy or `derivVariables` and
@@ -3175,11 +3240,45 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
+        self.chain_nodes_of(self.t, self.elem(), false)
+    }
+
+    /// Whether `fixed` is written on the element or on what it extends or
+    /// copies, whose attributes are its own too (COPIES-1.1).
+    pub(crate) fn fixed_written(&self) -> bool {
+        self.chain_nodes_of(self.t, self.elem(), true)
+            .iter()
+            .any(|&n| self.p.rd.dast.attr_peek(n, "fixed").is_some())
+    }
+
+    /// Whether the element reference `p` names, or the nearest it extends
+    /// that writes it, has attribute `name` written `false`. False where
+    /// which element it names depends on a value.
+    pub(crate) fn target_writes_false(&self, p: RefId, name: &str) -> bool {
         let rd = &self.p.rd;
-        let mut nodes = vec![self.node()];
-        let (mut t, mut row) = (self.t, self.elem());
+        let d = rd.dast;
+        rd.static_target(&self.p.ar, self.t, p)
+            .and_then(|(rt, re)| {
+                self.chain_nodes_of(rt, rd.referent_row(rt, re), false)
+                    .into_iter()
+                    .find_map(|n| d.attr_peek(n, name))
+            })
+            .and_then(|a| rd.attr_text(a))
+            .is_some_and(|text| text.trim().eq_ignore_ascii_case("false"))
+    }
+
+    /// [`Self::extend_chain_nodes`], of element `row` of template `t`,
+    /// through copies too with `copies`.
+    fn chain_nodes_of<'e>(
+        &'e self,
+        mut t: TemplateId,
+        mut row: &'e Elem,
+        copies: bool,
+    ) -> Vec<NodeId> {
+        let rd = &self.p.rd;
+        let mut nodes = vec![row.node];
         while nodes.len() < 32
-            && row.copy == crate::dast::CopyKind::Extend
+            && (copies || row.copy == crate::dast::CopyKind::Extend)
             && let Some(p) = row.extend
             && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
         {
@@ -4319,8 +4418,7 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans, or the repeat or sequence of
-    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// The `<collect>` of values, or the repeat or sequence of them, `p` names whole by a path of names alone, as a capped list's
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
@@ -4349,7 +4447,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
-            Some(ValueKind::Text | ValueKind::Boolean)
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
         ) {
             return None;
         }

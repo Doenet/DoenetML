@@ -231,12 +231,6 @@ expect:
         - { ref: $l.variables, value: [t, v] }
         - { ref: $l.slope, value: 2 }
         - { ref: $l.yIntercept, value: 1 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "the variables read as one math list, not a list of two"
-        fails:
-            - "after the load: $l.variables is"
 ```
 
 ### line.parallel-perpendicular: `parallelTo` and `perpendicularTo` give the direction
@@ -520,15 +514,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<line name=\"a\"'
             - 'after the load: no warning at "equation=\"/2\""'
-    cells:
-        ref: "#4170, #2999"
-        reason: "an error at the whole tag, and the line isn't made; the coefficients of the variables are unknown properties"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<line name=\"a\"'
-            - 'after the load: no warning at "equation=\"/2\""'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"a\"'
-            - 'after the load: unexpected error cells-bad-math at "<line name=\"b\"'
 ```
 
 ```yaml case
@@ -546,12 +531,6 @@ expect:
     diagnostics:
         - { level: error, marks: $nothing1 }
         - { level: error, marks: $nothing2 }
-expectedFailures:
-    cells:
-        ref: "#4409, #2999"
-        reason: "the constant of a blank equation is NaN, not blank, and the coefficients of the variables are unknown properties"
-        fails:
-            - "after the load: shows"
 ```
 
 ### line.empty-attribute: an empty `slope` or `equation` is as if not written; an empty `through` is no points
@@ -1320,10 +1299,9 @@ steps:
               - { ref: $g3.l.slope, value: -1 }
 expectedFailures:
     cells:
-        ref: "#4102, #2999"
-        reason: "the drag isn't written back to the input, the equation has no value, and variables and the intercepts are unknown properties"
+        ref: "#4102"
+        reason: "the drag isn't written back to the input"
         fails:
-            - "after the load: $g3.k.variables is"
             - "after step 1 (drag): $mi is"
             - "after step 1 (drag): $g1.l.yIntercept is"
             - "after step 1 (drag): $g2.l.yIntercept is"

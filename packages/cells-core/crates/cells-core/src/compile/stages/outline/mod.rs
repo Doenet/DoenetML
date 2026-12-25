@@ -106,6 +106,9 @@ struct Outlining<'a> {
     /// The extends of an answer: clones of their referent, made once the
     /// answers' own children are (`add_answer_children`).
     answer_extends: Vec<(TemplateId, ElemId)>,
+    /// Those of them that are clones, in a copy of what holds one: each
+    /// the extend it is of, and the copy.
+    answer_extend_clones: HashMap<(TemplateId, ElemId), ((TemplateId, ElemId), ElemId)>,
     /// Extends that name a response an answer records of a value
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
@@ -235,7 +238,9 @@ impl<'a> Outlining<'a> {
         settled.description_refs = description_refs(dast);
         for n in NodeId::below(dast.len()) {
             for &c in dast.children(n) {
-                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                if crate::components::values::math::left_out_of_number(dast, n, c)
+                    || unknown_beside_what_is_read(dast, n, c)
+                {
                     settled.left_out.insert(c);
                 }
             }
@@ -271,6 +276,7 @@ impl<'a> Outlining<'a> {
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
+            answer_extend_clones: HashMap::default(),
             response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
@@ -414,6 +420,7 @@ impl<'a> Outlining<'a> {
             }
         }
         for (t, e) in std::mem::take(&mut self.answer_extends) {
+            self.settle_answer_extend_clone(t, e);
             // A failure boxes the extend itself.
             let _ = self.expand_container_copy(t, e);
             if self.outlined(t).elems[e.index()].extend.is_some()
@@ -919,10 +926,12 @@ impl<'a> Outlining<'a> {
             return;
         }
         // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
+        // Only elements are gathered, so an element with none allocates nothing.
         let mut within: Vec<NodeId> = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
         while let Some(c) = within.pop() {
             if d.kind(c) != NodeKind::Element {
@@ -1428,20 +1437,13 @@ impl<'a> Outlining<'a> {
     }
 
     /// The element children of the members of `owner`'s groups under
-    /// `node` (through a group's wrapper, as `<constraints>`, and through a
-    /// member's own groups, as a `<constraintUnion>`'s) that the member
-    /// reads as its content, its value or the entries of its list, in
-    /// document order.
+    /// `node` (and through a member's own groups, as a
+    /// `<constraintUnion>`'s) that the member reads as its content, its
+    /// value or the entries of its list, in document order.
     fn member_value_elements(&self, owner: ComponentType, node: NodeId, out: &mut Vec<NodeId>) {
         let d = self.dast;
-        let groups = owner.def().children.groups;
         for &c in d.children(node) {
             if d.kind(c) != NodeKind::Element {
-                continue;
-            }
-            let tag = d.str(c);
-            if groups.iter().any(|g| g.name == tag) {
-                self.member_value_elements(owner, c, out);
                 continue;
             }
             // A choice of members (ADR 0135): its cases' members read
@@ -2240,4 +2242,20 @@ pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<No
                 && matches!(dast.macro_path(m), &[name] if names.contains(dast.strings.get(name)))
         })
         .collect()
+}
+
+/// Whether `c`, a child of node `n` of `d`, is a tag no type has in an
+/// element that reads members of its own beside its content (a point's
+/// constraints) or is drawn in a graph: its error is boxed and the element
+/// is what the rest makes it (DIAGNOSTICS-2.5). In a `<math>`, which reads
+/// only content, it is a blank where it is written.
+fn unknown_beside_what_is_read(d: &Dast, n: NodeId, c: NodeId) -> bool {
+    d.kind(c) == NodeKind::Element
+        && d.kind(n) == NodeKind::Element
+        && !d.str(c).starts_with('_')
+        && ComponentType::from_tag(d.str(c)).is_none()
+        && ComponentType::from_tag(d.str(n)).is_some_and(|ty| {
+            ty.child_type(d.str(c)).is_none()
+                && (!ty.def().children.groups.is_empty() || ty.is_graphical())
+        })
 }

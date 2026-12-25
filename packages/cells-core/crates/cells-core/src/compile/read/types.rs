@@ -140,6 +140,77 @@ impl SourceReader<'_> {
         t: TemplateId,
         p: RefId,
     ) -> Option<RefId> {
+        self.stand_in_plan_of(ar, t, p, Self::one_component_cases)
+    }
+
+    /// [`stand_in_plan`](Self::stand_in_plan), of a conditional with no
+    /// else too: its props are missing while no case is shown.
+    pub(in crate::compile) fn stand_in_plan_each_case(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<RefId> {
+        self.stand_in_plan_of(ar, t, p, Self::one_component_each_case)
+    }
+
+    /// The component types reference `p`, planned from template `t`, may
+    /// name through the choice its path ends at: each case's or option's.
+    /// Empty where it ends at none.
+    pub(in crate::compile) fn chosen_types(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Vec<ComponentType> {
+        let plan = &ar.refs[p.index()];
+        let member = |b: TemplateId, x: Option<ElemId>| {
+            x.map(|x| {
+                let x = self.stands_in_element(b, x).unwrap_or(x);
+                self.outlined(b).elems[x.index()].component_type
+            })
+        };
+        match &plan.steps[..] {
+            [.., Step::Iface(cid, path)] => (self.choice(*cid).branches.iter())
+                .filter_map(|&b| match path.is_empty() {
+                    true => member(b, self.one_elem(b)),
+                    false => member(b, self.iface_member(b, path)),
+                })
+                .collect(),
+            [
+                ..,
+                Step::Elem(x),
+                Step::Item(crate::components::Collection::Picks, _),
+            ] => {
+                let Ok((_, Some((rt, re)))) = self.ref_target(ar, t, p) else {
+                    return Vec::new();
+                };
+                // The path's last element: the select, or its pick's.
+                let at = match self.outlined(rt).elems.get(x.index()) {
+                    Some(el) if re == *x && matches!(el.body, Body::Choice(_)) => (rt, *x),
+                    _ => match self.outlined(rt).parent {
+                        Some(up) => up,
+                        None => return Vec::new(),
+                    },
+                };
+                match self.outlined(at.0).elems[at.1.index()].body {
+                    Body::Choice(cid) => (self.choice(cid).branches.iter())
+                        .filter_map(|&b| member(b, self.one_elem(b)))
+                        .collect(),
+                    _ => Vec::new(),
+                }
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    fn stand_in_plan_of(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        cases: impl Fn(&Self, ChoiceId) -> bool,
+    ) -> Option<RefId> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -154,7 +225,7 @@ impl SourceReader<'_> {
         if let Some(one) = self.stands_in_element(rt, re) {
             *stand_in.steps.last_mut().expect("a last step") = Step::Elem(one);
         } else if let Body::Choice(cid) = self.outlined(rt).elems[re.index()].body
-            && self.one_component_cases(cid)
+            && cases(self, cid)
         {
             stand_in.steps.push(Step::Iface(cid, Box::new([])));
         } else {
@@ -627,7 +698,7 @@ mod tests {
     #[test]
     fn an_iteration_a_gathered_item_and_a_pick() {
         let src = r#"<repeatForSequence name="r" length="3"><number name="x">1</number></repeatForSequence>
-            <repeatForSequence name="two" length="2"><number>1</number><text>a</text></repeatForSequence>
+            <repeatForSequence name="two" length="2" exclude="9"><number>1</number><text>a</text></repeatForSequence>
             <collect name="c" from="$r" componentType="number"/>
             <select name="s" numToSelect="2"><option><number>1</number></option><option><math>x</math></option></select>
             <select name="pv"><option><point>(1,2)</point></option><option><vector>(1,2)</vector></option></select>
@@ -637,7 +708,8 @@ mod tests {
             [
                 Typed::Is(Is(C::Number)),
                 Typed::Is(Is(C::Number)),
-                // An iteration of several components is no one value.
+                // An iteration of several components is no one value (one
+                // the repeat surely has is copied, #3794).
                 Typed::Unknown,
                 Typed::Is(Is(C::Number)),
                 // A collect's own prop.

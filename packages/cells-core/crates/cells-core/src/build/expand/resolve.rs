@@ -52,8 +52,8 @@ impl<'c> Builder<'c> {
                     let k = self.const_slot(f64::from(j) + 1.0);
                     let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
-                    // A coordinate is a number.
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                    // Its number, or the symbol that shows it (`(a, 2)`).
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
                 }
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first.
@@ -566,11 +566,14 @@ impl<'c> Builder<'c> {
     }
 
     /// The expression of each of `slots`, what a cell chooses among, when
-    /// one stands for an expression (a symbolic math's `value`): a number
-    /// is one. None when none does. As the template graph's
+    /// one stands for an expression (a symbolic math's `value`) or has a
+    /// text as written beside its number (`$v/3`): a number is one. None when none does. As the template graph's
     /// `as_expressions`.
     fn as_expressions(&mut self, slots: &[SlotId], scope: ScopeId) -> Option<Vec<SlotId>> {
-        let exprs: Vec<Option<SlotId>> = slots.iter().map(|&s| self.expr_target(s)).collect();
+        let exprs: Vec<Option<SlotId>> = slots
+            .iter()
+            .map(|&s| self.expr_target(s).or_else(|| self.lowered_form(s, scope)))
+            .collect();
         if exprs.iter().all(Option::is_none) {
             return None;
         }
