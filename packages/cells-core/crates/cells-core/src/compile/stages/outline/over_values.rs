@@ -336,8 +336,8 @@ impl Outlining<'_> {
     ) -> HashSet<(TemplateId, ElemId)> {
         let d = self.dast;
         let mut lists = Vec::new();
-        for (ti, tpl) in self.settled.templates.iter().enumerate() {
-            for (ei, _) in tpl.elems.iter().enumerate() {
+        for ti in 0..self.settled.templates.len() {
+            for ei in 0..self.outlined(TemplateId::from_index(ti)).elems.len() {
                 let (t, x) = (TemplateId::from_index(ti), ElemId::from_index(ei));
                 if made.contains(&(t, x)) || self.tables[t.index()].is_box(x) {
                     continue;
@@ -355,6 +355,7 @@ impl Outlining<'_> {
                 {
                     continue;
                 }
+                let scope = el.name_scope;
                 let kids = d.children(el.node);
                 if kids.is_empty()
                     || !kids
@@ -380,20 +381,37 @@ impl Outlining<'_> {
                     continue;
                 }
                 let pieces = crate::components::values::list::split_pieces(&text);
-                let written = |piece: &str| crate::compile::tuple_dims(piece) != Some(2);
-                let alone = pieces.iter().filter(|p| p.trim() == REF).count();
-                let refs: Vec<NodeId> = kids
+                let mut macros = kids
                     .iter()
                     .copied()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .filter(|&n| d.kind(n) == NodeKind::Macro);
+                let pieces: Vec<(String, Vec<NodeId>)> = pieces
+                    .into_iter()
+                    .map(|p| {
+                        let held = macros.by_ref().take(p.matches(REF).count()).collect();
+                        (p, held)
+                    })
                     .collect();
-                // Each reference a piece of its own.
-                if alone != refs.len() {
+                // The references that are pieces of their own; a piece that
+                // holds one inside brackets and is no pair is left to the
+                // list's planner, and one that holds it outside them is one
+                // coordinate (`$a+1`, #4389).
+                let (mut refs, mut planned, mut spatial) = (Vec::new(), false, false);
+                for (piece, held) in pieces {
+                    if piece.trim() == REF {
+                        refs.extend(held);
+                    } else if crate::compile::tuple_dims(&piece) == Some(2) {
+                        planned |= !held.is_empty();
+                    } else if !self.is_pair_arithmetic((t, scope), &piece, REF, &held) {
+                        planned |= !held.is_empty() && piece.contains(['(', ')']);
+                        spatial = true;
+                    }
+                }
+                if planned {
                     continue;
                 }
-                let spatial = pieces.iter().any(|p| p.trim() != REF && written(p));
                 if spatial || !refs.is_empty() {
-                    lists.push((t, x, over, el.name_scope, refs, spatial));
+                    lists.push((t, x, over, scope, refs, spatial));
                 }
             }
         }
@@ -420,6 +438,33 @@ impl Outlining<'_> {
                 return out;
             }
         }
+    }
+
+    /// Whether `piece` of a list of points in `scope` of template `t` is
+    /// arithmetic that gives a pair (`(1,2)+(1,1)`, `2$P`); each `mark` in it
+    /// stands for the next of the references `held`.
+    fn is_pair_arithmetic(
+        &mut self,
+        (t, scope): (TemplateId, ElemId),
+        piece: &str,
+        mark: &str,
+        held: &[NodeId],
+    ) -> bool {
+        use crate::compile::ir::expr::{Token, tokenize};
+        let rd = Reader::new(self.dast, &self.settled);
+        let mut toks = Vec::new();
+        for (k, text) in piece.split(mark).enumerate() {
+            if let Some(&m) = k.checked_sub(1).and_then(|k| held.get(k)) {
+                let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                    return false;
+                };
+                toks.push(Token::Cell(p));
+            }
+            if tokenize(text, &mut toks).is_err() {
+                return false;
+            }
+        }
+        matches!(rd.vector_point(&mut self.ar, t, &toks), Ok(Some(_)))
     }
 
     /// Whether reference `m`, written in `scope` of template `t`, names a
