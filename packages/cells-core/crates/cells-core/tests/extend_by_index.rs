@@ -9,7 +9,7 @@ mod common;
 use std::collections::{BTreeMap, HashMap};
 
 use cells_core::Document;
-use cells_core::api::FlatDastElement;
+use cells_core::api::{FlatDastContent, FlatDastElement};
 use cells_core::testing::test_utils::load;
 use cells_core::view::{DisplayFlags, View};
 use common::*;
@@ -168,4 +168,42 @@ fn what_it_holds_and_how_it_is_worked_follow_the_index() {
         shown.push(seen);
     }
     assert_eq!(shown[0], shown[1]);
+}
+
+/// While the index names nothing, content and an input are missing, a blank
+/// where they stand and nothing in a graph, whatever they add
+/// (REFERENCES-1.1).
+#[test]
+fn one_that_names_nothing_now_is_a_blank() {
+    let mut doc = loaded(
+        r#"<setup><mathInput name="i" prefill="1"/><repeat name="r" for="1 2" valueName="v"><p name="q">$v</p><mathInput name="mi" prefill="$v"/></repeat></setup>
+        <section name="s"><p extend="$r[$i].q">note</p>|<mathInput extend="$r[$i].mi"/></section><graph name="g"><mathInput extend="$r[$i].mi"/></graph>"#,
+    );
+    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    view.flat_dast(&doc);
+    let shown = |doc: &Document, view: &mut View, name: &str| -> Vec<String> {
+        let id = view.id_of(doc.resolve_path(name).unwrap()).unwrap();
+        let root = view.flat_dast(doc);
+        let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+            panic!("an error box")
+        };
+        (children.iter())
+            .map(|c| match c {
+                FlatDastContent::Text(t) => t.clone(),
+                FlatDastContent::Element(_) => "[]".into(),
+            })
+            .collect()
+    };
+    for (i, s, content, drawn) in [
+        ("2", "2note|2", ["[]", "|", "[]"], 1),
+        ("3", "＿|＿", ["＿", "|", "＿"], 0),
+        ("1", "1note|1", ["[]", "|", "[]"], 1),
+    ] {
+        let tick = type_into(&mut doc, "i", i);
+        let diff = view.after_tick(&doc, &tick);
+        assert!(!diff.elements.is_empty(), "{i}");
+        assert_eq!(text(&doc, "s"), s, "{i}");
+        assert_eq!(shown(&doc, &mut view, "s"), content, "{i}");
+        assert_eq!(shown(&doc, &mut view, "g").len(), drawn, "{i}");
+    }
 }

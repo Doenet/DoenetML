@@ -507,6 +507,15 @@ impl View {
         if hidden_by_hide(r, k) {
             return;
         }
+        if doc.extends_none(k) {
+            for cell in doc.setting_reads(k) {
+                r.follow(cell);
+            }
+            if !child_in_graph(doc, owner, r.in_graph) {
+                out.push(FlatDastContent::Text(super::read::BLANK.into()));
+            }
+            return;
+        }
         if self.withholds(doc, k) {
             return;
         }

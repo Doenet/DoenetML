@@ -327,6 +327,20 @@ impl Document {
         (self.components.referent(c)).or_else(|| self.chosen_now(self.components.chosen.get(&c)?))
     }
 
+    /// Whether `c`, content or an input, extends what an index from a value
+    /// names, which is nothing now: missing, whatever it adds
+    /// (REFERENCES-1.1). One that is a value is a blank of its own.
+    pub(crate) fn extends_none(&self, c: CompIdx) -> bool {
+        !self.components.chosen.is_empty()
+            && (self.components.referent(c))
+                .and_then(|r| self.components.chosen.get(&r))
+                .is_some_and(|chosen| {
+                    let ty = self.component_type(c);
+                    (ty.is_input() || !crate::components::types::chosen_by_index(ty))
+                        && self.chosen_now(chosen).is_none()
+                })
+    }
+
     /// Where entry `row` of a list is an item of a list or a sequence
     /// written in that list, the item and what holds it there, nearest
     /// first.

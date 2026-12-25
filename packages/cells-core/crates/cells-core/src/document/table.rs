@@ -809,6 +809,10 @@ impl Document {
     }
 
     fn push_text(&self, c: CompIdx, out: &mut String) {
+        if self.extends_none(c) {
+            out.push('＿');
+            return;
+        }
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
         let ty = self.component_type(c);
