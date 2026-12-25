@@ -3437,7 +3437,9 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 281;
+        // `is_a_list_given`: a list given to a function is its items, none
+        // for an empty one (#4581).
+        const PLAN_CTX_METHODS: usize = 282;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
