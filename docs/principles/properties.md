@@ -108,13 +108,6 @@ expectedFailures:
         reason: "$s.items is empty and $s.items[2] a blank"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3163"
-        reason: "a slider has no items or numItems property"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0106 at "$s.items"'
-            - 'after the load: unexpected error doenet-e0106 at "$s.items[2]"'
 ```
 
 ```yaml case

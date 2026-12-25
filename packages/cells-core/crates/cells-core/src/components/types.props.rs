@@ -1004,6 +1004,7 @@ impl ComponentType {
                 ("clampedIndex", Is(Integer)),
                 ("index", Is(Integer)),
                 ("scaled", Is(Number)),
+                ("items", ListOf(Number)),
                 ("value", Is(Number)),
                 // Its sizes, as written (slider.drawn).
                 ("width", Is(Text)),

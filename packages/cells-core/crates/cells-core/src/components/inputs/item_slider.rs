@@ -109,6 +109,26 @@ impl ComponentType {
         }
     }
 
+    /// Whether the named sequence of an element of this type is the values
+    /// it takes, as many as are written: a slider's `items`.
+    pub(crate) fn item_values(self) -> bool {
+        self == ComponentType::Slider || self.item_child().is_some()
+    }
+
+    /// How many entries property `prop` of an element of this type has by
+    /// what its attributes are `written` as: `Some(None)` where they give
+    /// it none to list, the `items` of a slider whose range isn't written
+    /// as numbers, whose values come and go; `None` for a property no
+    /// attribute decides.
+    pub(crate) fn entries_as_written(
+        self,
+        prop: &str,
+        written: impl Fn(&str) -> Option<String>,
+    ) -> Option<Option<usize>> {
+        (self == ComponentType::Slider && self.canonical_prop(prop) == "items")
+            .then(|| super::slider::range_items(written).map(|items| items.len()))
+    }
+
     /// What a slider of this type takes, as its renderer reads its
     /// `type`: `text` for a slider of texts, else `number`.
     pub(crate) fn slider_kind(self) -> &'static str {
@@ -181,6 +201,18 @@ pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
     Ok(())
 }
 
+/// The number a slider is bound to by `p`: a text's is the one it writes,
+/// and a move writes the number as its text (INTERACTION-1.1, #4262).
+pub(super) fn bound(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Source {
+    if ctx.ref_kind(p) == Some(ValueKind::Text) {
+        let text = wiring.hidden(Source::reference(p));
+        let number = crate::program::SymKind::TextAsNumber { nan: false };
+        Source::computed(OpSpec::Sym(number), vec![text])
+    } else {
+        ctx.entry_number(wiring, p)
+    }
+}
+
 /// Its items, sorted, and the one nearest `preliminaryValue`. `from`,
 /// `to` and `step` are each a warning at the attribute (DIAGNOSTICS-2.8).
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -242,7 +274,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Where it starts: its own cell, given its `initialValue`, or the
     // value it is bound to.
     let preliminary: Wire = match attrs.bindValueTo {
-        Some(p) => Source::reference(p).into(),
+        Some(p) => bound(ctx, &mut wiring, p).into(),
         None => super::slider::starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
     };
     let at = Props::PORTS;
