@@ -2823,7 +2823,10 @@ impl<'a> Planning<'a> {
                                 )?;
                                 spelled.push_str(text);
                             }
-                            PieceFrag::Ref(p) => toks.push(Token::Cell(*p)),
+                            PieceFrag::Ref(p) => {
+                                let p = self.blank_boolean(t, *p).unwrap_or(*p);
+                                toks.push(Token::Cell(p));
+                            }
                         }
                     }
                     out.push(GivenPoint::Tuple(self.piece_point(t, &toks, &spelled)?));
@@ -2929,6 +2932,18 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// Reference `p` of template `t` where it names a boolean, read as a
+    /// point or as a number in one: a type mix, warned at it, and a
+    /// reference naming nothing (VALUES-1.4, #4541). None for any other.
+    fn blank_boolean(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        if self.rd.ref_value_kind(&self.ar, t, p) != Some(ValueKind::Boolean) {
+            return None;
+        }
+        let shown = crate::compile::display_of(self.rd.dast, &self.ar.refs[p.index()]);
+        let message = crate::compile::read::boolean_as_number(&shown);
+        Some(self.ar.mix_ref(p, &message))
+    }
+
     /// Piece `piece`, reference `p`, of list `e` of template `t`, where
     /// the list holds points, vectors or intervals and it names an object
     /// or notation with no value (a `<line>`, an `<atom>`, an `<m>`): a
@@ -2943,6 +2958,9 @@ impl<'a> Planning<'a> {
     ) -> Option<RefId> {
         let own = self.rd.own_row(t, e).component_type;
         let what = crate::components::values::list::blanks_valueless(own)?;
+        if let Some(q) = self.blank_boolean(t, p) {
+            return Some(q);
+        }
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
