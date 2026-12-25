@@ -450,6 +450,15 @@ function setInfobox(o: JSG.GeometryElement, show: boolean) {
  * moved. */
 const unlit = new WeakSet<object>();
 
+/** `layer` as one JSXGraph can draw on: an author's layer can be
+ * negative or no number (`layer="-1"`), and JSXGraph's `setLayer`, which
+ * clamps a layer above its last itself, throws on one below 0 or one that
+ * is no number. */
+export function boardLayer(layer: number): number {
+    if (Number.isNaN(layer)) return 0;
+    return Math.max(layer, 0);
+}
+
 /** Draw every object of `targets` on `layer`, each keeping the offset its
  * kind is drawn at (`LAYER_OFFSETS`, under 10). */
 function setLayers(targets: StyleTargets, layer: number) {
@@ -466,7 +475,7 @@ function setLayers(targets: StyleTargets, layer: number) {
     for (const o of objects) {
         const current = o.getAttribute("layer");
         if (typeof current !== "number") continue;
-        const wanted = 10 * layer + (((current % 10) + 10) % 10);
+        const wanted = boardLayer(10 * layer + (((current % 10) + 10) % 10));
         if (current !== wanted) o.setAttribute({ layer: wanted });
     }
 }

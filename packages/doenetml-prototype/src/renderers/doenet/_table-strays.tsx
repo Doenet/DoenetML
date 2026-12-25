@@ -19,6 +19,46 @@ import { elementsArraySelector } from "../../state/redux-slices/dast/slice";
  * `place` draws a run of the rest, each with its tag (null for text or an
  * error).
  */
+/**
+ * The table element a table part's content is drawn in: `"tbody"` in a
+ * tabular's body, `"tr"` in a row, none elsewhere (a cell's content, the
+ * page). A `<row>` drawn where it isn't in a body, or a `<cell>` where it
+ * isn't in a row (warning w0107: one written alone, extended alone, or
+ * left in a `<table>` with no tabular), is drawn in the table elements it
+ * lacks (`InTable`), so the markup stays a table's.
+ */
+export const TablePlace = React.createContext<"tbody" | "tr" | null>(null);
+
+/** `part` (a `<tr>` or a cell's `<td>`) as it is where its place, `needs`,
+ * is the one it is drawn in, else in a table of its own. */
+export function InTable({
+    needs,
+    children: part,
+}: {
+    needs: "tbody" | "tr";
+    children: React.ReactNode;
+}) {
+    const place = React.useContext(TablePlace);
+    if (place === needs) return <>{part}</>;
+    const row = needs === "tr" ? <tr>{part}</tr> : part;
+    return (
+        <table>
+            <tbody>{row}</tbody>
+        </table>
+    );
+}
+
+/** `content` drawn in `place`: what a table part gives its children. */
+export function DrawnIn({
+    place,
+    children,
+}: {
+    place: "tbody" | "tr" | null;
+    children: React.ReactNode;
+}) {
+    return <TablePlace.Provider value={place}>{children}</TablePlace.Provider>;
+}
+
 /** A child a table part doesn't hold: drawn, and its tag. */
 export type Stray = { drawn: React.ReactNode; name: string | null };
 
@@ -72,7 +112,11 @@ export function inCells(strays: Stray[]): React.ReactNode[] {
     let run: React.ReactNode[] = [];
     const flush = () => {
         if (run.length > 0) {
-            out.push(<td key={`run-${out.length}`}>{run}</td>);
+            out.push(
+                <td key={`run-${out.length}`}>
+                    <DrawnIn place={null}>{run}</DrawnIn>
+                </td>,
+            );
             run = [];
         }
     };

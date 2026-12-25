@@ -174,6 +174,28 @@ describe("a slider", () => {
         expect(container.querySelector("label")).toBeNull();
     });
 
+    it("spans its ticks over a finite width, over a huge range too", async () => {
+        // `to="1e308"`: the width was Infinity (React: an invalid width; the
+        // crash audit).
+        const container = await draw([
+            {
+                name: "slider",
+                props: {
+                    from: 0,
+                    to: 1e308,
+                    step: 1,
+                    value: 0,
+                    label: "",
+                    labelHasLatex: false,
+                    showTicks: true,
+                },
+            },
+        ]);
+        const width =
+            container.querySelector<HTMLElement>("datalist")!.style.width;
+        expect(width).toMatch(/^\d+(\.\d+)?px$/);
+    });
+
     it("turns its tick labels with rotateTickLabels, fitting more of them, as DoenetViewer does", async () => {
         const text = (l: { label: string }[]) => l.map((x) => x.label);
         // Three characters at 13px each don't fit eleven labels on 300px,

@@ -2,6 +2,7 @@ import React from "react";
 import { BasicComponentWithPassthroughChildren } from "../types";
 import { BorderStyle, borderWidth } from "./tabular";
 import { cellInlinePadding } from "../../utils/tabular-cell-padding";
+import { DrawnIn, InTable } from "./_table-strays";
 
 type CellData = {
     props: {
@@ -30,7 +31,8 @@ function holdsNothing(children: readonly unknown[]): boolean {
  * width of the columns it covers (`utils/tabular-cell-padding.ts`). A
  * cell that holds nothing, or only white space, draws its `prefill`, which
  * the core gives as its `text` (tabular.cell-prefill; DoenetViewer draws
- * `SVs.text` for a cell with no children).
+ * `SVs.text` for a cell with no children). A cell drawn where no row
+ * holds it is drawn in a table of its own (`InTable`).
  */
 export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
     node,
@@ -57,14 +59,18 @@ export const Cell: BasicComponentWithPassthroughChildren<CellData> = ({
     }
     const Tag = header ? "th" : "td";
     return (
-        <Tag
-            id={htmlId}
-            style={style}
-            colSpan={colSpan !== 1 ? colSpan : undefined}
-        >
-            {holdsNothing(node.children)
-                ? (node.data.props.text ?? "")
-                : children}
-        </Tag>
+        <InTable needs="tr">
+            <Tag
+                id={htmlId}
+                style={style}
+                colSpan={colSpan !== 1 ? colSpan : undefined}
+            >
+                <DrawnIn place={null}>
+                    {holdsNothing(node.children)
+                        ? (node.data.props.text ?? "")
+                        : children}
+                </DrawnIn>
+            </Tag>
+        </InTable>
     );
 };
