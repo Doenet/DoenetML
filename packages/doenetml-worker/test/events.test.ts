@@ -828,36 +828,7 @@ const DIFFERS: Record<string, string> = {
 /** The documents whose `answered` and `selected` events differ from the
  * JavaScript core's, and why. Each is expected to differ: take it out of the
  * list when it stops. */
-const WORKING_DIFFERS: Record<string, string> = {
-    ...Object.fromEntries(
-        [
-            "mathList",
-            "listLater",
-            "listOne",
-            "listGap",
-            "listContent",
-            "extended",
-        ].map((name) => [
-            name,
-            "a list input is recorded as a `mathInput`; JavaScript names it `_mathListInput`, which the bridge can't tell yet",
-        ]),
-    ),
-    ...Object.fromEntries(
-        [
-            "choiceMathAll",
-            "choiceMathAllMany",
-            "choiceInputMathAll",
-            "choiceInputMathAllMany",
-            "choiceRef",
-            "choiceInputRef",
-            "choiceMath2",
-            "choiceEval",
-        ].map((name) => [
-            name,
-            "a math choice's text is `x^2` (`choice_recorded_text`, as its submission's); JavaScript's `selected` sends it as shown, `x²`",
-        ]),
-    ),
-};
+const WORKING_DIFFERS: Record<string, string> = {};
 describe("what a host receives of a submission", () => {
     it.each(Object.keys(DOCS))("%s", async (name) => {
         const [source, steps] = DOCS[name];
