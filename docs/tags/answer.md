@@ -6332,7 +6332,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3758"
-        reason: "the text 0.25 written to a choice's credit makes it 1, lost at a reload; a type that disagrees boxes the <updateValue> rather than being an error at its attribute"
+        reason: "the values written are right; the error box ACTIONS-1.3 puts in place of each <updateValue> whose type disagrees is shown, and the case's shows leave it out"
         fails:
             - "after step 3 (click): shows"
             - "after the load: shows"

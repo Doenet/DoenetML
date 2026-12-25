@@ -97,7 +97,7 @@ component! {
     // moves its first point (ADR 0125).
     drag { rule: drag_by_first_point }
     attributes {
-        through: SpatialPoints,
+        through: FirstPoints(2),
         slope: Scalar,
         parallelTo: Point,
         perpendicularTo: Point,
