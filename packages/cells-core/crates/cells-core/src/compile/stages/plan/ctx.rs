@@ -2735,6 +2735,22 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// Whether the brackets in the element's own text, or in that of its
+    /// attribute `name`, don't balance, so they are ignored: a piece they
+    /// leave unreadable is a blank, with nothing more said than the lint
+    /// does (LISTS-1.6, #4691).
+    pub(crate) fn brackets_ignored(&self, name: Option<&str>) -> bool {
+        use crate::components::values::list::brackets_ignored;
+        let node = self.node();
+        let d = self.p.rd.dast;
+        match name {
+            Some(name) => self
+                .written_attr_nodes(name)
+                .is_some_and(|nodes| brackets_ignored(d, &nodes)),
+            None => node != NodeId::NONE && brackets_ignored(d, d.children(node)),
+        }
+    }
+
     /// Whether attribute `name`, which takes a number, is written as
     /// literal text that is no number and no constant (`abc`): then it
     /// is an error at the attribute, boxing nothing, and the planner reads
@@ -3404,6 +3420,32 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let t = self.p.rd.template_up(self.t, r.hops);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// The plain text element child `p`, one the element holds itself,
+    /// writes as its content (`<number>1</number>` in a `<tally>`),
+    /// trimmed, for a tag that writes nothing else: None for a reference to
+    /// an element elsewhere, or content that is no text alone. Beside it,
+    /// whether it is a `<text>`, whose text is as written.
+    pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
+        let row = self.ref_written_row(p)?;
+        let d = self.p.rd.dast;
+        let node = row.node;
+        let own = self.node();
+        if own == NodeId::NONE
+            || !d.children(own).contains(&node)
+            || !matches!(d.str(node), "number" | "math" | "text")
+            || d.attrs(node).next().is_some()
+        {
+            return None;
+        }
+        let kids = d.children(node);
+        kids.iter()
+            .all(|&k| d.kind(k) == NodeKind::Text)
+            .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
+            .map(|text| text.trim().to_string())
+            .filter(|text| !text.is_empty())
+            .map(|text| (d.str(node) == "text", text))
     }
 
     /// Whether the element reference `p` names by a path of names alone

@@ -142,7 +142,9 @@ impl Parsing<'_> {
             // math is the blank (VALUES-1.2, DIAGNOSTICS-2.2).
             let math = match math {
                 Err(error @ Error::BadMath { .. }) if node != NodeId::NONE => {
-                    self.ar.warn(node, error.code(), &error.to_string());
+                    if !piece_of_unbalanced(self.rd.dast, node) {
+                        self.ar.warn(node, error.code(), &error.to_string());
+                    }
                     let blank = self
                         .ar
                         .arena
@@ -243,4 +245,28 @@ impl Parsing<'_> {
             parsed.records.insert((t, e), record);
         }
     }
+}
+
+/// Whether math `node`, which doesn't parse, is a piece of a list split
+/// ignoring its brackets (a `<select>`'s options written as text): the
+/// parser's warning of that at the list is the one thing said (LISTS-1.6,
+/// #4691).
+fn piece_of_unbalanced(d: &crate::dast::Dast, node: NodeId) -> bool {
+    fn holds(d: &crate::dast::Dast, n: NodeId, node: NodeId) -> bool {
+        n == node
+            || d.kind(n) == crate::dast::NodeKind::Element
+                && d.children(n).iter().any(|&c| holds(d, c, node))
+    }
+    d.kind(node) == crate::dast::NodeKind::Element
+        && crate::components::values::list::brackets_ignored(d, d.children(node))
+        && d.parse_errors()
+            .iter()
+            .filter(|e| e.code.as_deref() == Some("doenet-i0058"))
+            .any(|e| {
+                NodeId::below(d.len()).any(|list| {
+                    d.kind(list) == crate::dast::NodeKind::Element
+                        && d.children(list).contains(&e.node)
+                        && holds(d, list, node)
+                })
+            })
 }

@@ -1399,6 +1399,23 @@ pub(crate) fn plan_spline(
         let Some(nodes) = nodes else {
             continue;
         };
+        // Brackets that don't balance are ignored, which leaves no point to
+        // read: an error at the attribute, read as not written (LISTS-1.6,
+        // #4691).
+        let name = match kind {
+            Kind::Maximum => "maxima",
+            Kind::Minimum => "minima",
+            Kind::Extremum => "extrema",
+            Kind::Point => "through",
+        };
+        if ctx.brackets_ignored(Some(name)) {
+            let tag = ctx.component_type().tag();
+            let message = format!(
+                "the brackets in the `{name}` of `<{tag}>` don't all match, so it gives no points: write each in brackets of its own, as in `(1, 2) (3, 4)`"
+            );
+            ctx.unusable_parameters("cells-bad-attribute-value", Some(name), &message, &[]);
+            continue;
+        }
         let points = given_points(ctx, wiring, nodes)?;
         for (k, [x, y]) in points.into_iter().enumerate() {
             let slope = (kind == Kind::Point)
