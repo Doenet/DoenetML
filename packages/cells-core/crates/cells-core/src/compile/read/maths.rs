@@ -1,6 +1,7 @@
 //! Math text: tokenizing it, planning its `$ref`s and parsing it.
 
 use crate::compile::*;
+use crate::program::TextRead;
 use crate::sym::Shape;
 
 /// What a reference in a math's content may name, for
@@ -590,6 +591,20 @@ impl SourceReader<'_> {
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
+            // Several components given to a function are no value it takes:
+            // a blank in its place, with a warning at them (LISTS-1.7).
+            if self.dast.kind(m) == NodeKind::Macro
+                && placeholder_argument(around, k)
+                && let Some(what) = self
+                    .argument_not_a_value(ar, t, p)
+                    .filter(|what| what.item_type == "several")
+            {
+                let source = format!("${}", self.dast.macro_written(m));
+                let q = ar.mix_ref(p, &what.message(&source));
+                plans.push(q);
+                pieces.push(vec![Token::Cell(q)]);
+                continue;
+            }
             // A group of several is read as its content where it is read
             // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
             // is `2 3 + 4`.
@@ -1169,9 +1184,18 @@ impl SourceReader<'_> {
         // A text read as LaTeX (VALUES-2.7): a reference, or an element
         // written in it (a `<text isLatex>`, #4336).
         let latex = opts.as_ref().is_some_and(|o| o.latex);
+        // By the math's own settings, as if written there (#4049).
+        let settings = match &opts {
+            Some(o) => ar.text_read(self.dast, o),
+            None => TextRead::default(),
+        };
         for &p in &plans {
-            if self.reads_latex(ar, t, p, latex) {
-                ar.latex_texts.insert(p);
+            let read = TextRead {
+                latex: self.reads_latex(ar, t, p, latex),
+                ..settings
+            };
+            if read != TextRead::default() {
+                ar.text_reads.insert(p, read);
             }
         }
         // Text holding an evaluation is its inlined tokens (ADR 0088),
@@ -1354,11 +1378,10 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop
             && let PropSel::At(PropAt::Position(i)) = rp.sel
-            && rp
-                .of
-                .prop_defs()
-                .get(i)
-                .is_some_and(|def| def.name == "latex")
+            && rp.of.prop_defs().get(i).is_some_and(|def| {
+                def.name == "latex"
+                    || def.name == "value" && crate::components::values::text::holds_latex(rp.of)
+            })
         {
             return true;
         }
@@ -2132,7 +2155,10 @@ impl<'a> Around<'a> {
     /// Whether `f(` is a function's arguments, not a product.
     fn is_function(&self, f: &str) -> bool {
         expr::Func::named(f).is_some()
-            || matches!(f, "sum" | "prod")
+            || matches!(
+                f,
+                "sum" | "prod" | "mean" | "median" | "variance" | "std" | "count" | "gcd" | "lcm"
+            )
             || match self.functions {
                 Some(names) => names.iter().any(|n| n == f),
                 None => matches!(f, "f" | "g"),
@@ -2282,6 +2308,30 @@ fn placeholder_bracket(around: Around<'_>, k: usize) -> Option<Bracketed> {
     let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
     let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
     (before && after).then_some(Bracketed::Entry)
+}
+
+/// Whether placeholder `k` (0-based, in order) of the math tokens of
+/// `around` is an argument by itself of a function of several values:
+/// `sum($g)`, `mean(5, $g)`. One of one value (`sin($g)`) reads a group's
+/// content, as any brackets do (math.content).
+fn placeholder_argument(around: Around<'_>, k: usize) -> bool {
+    let toks = around.toks;
+    let hole = |t: &Token| matches!(t, Token::Cell(p) if *p == RefId::NONE);
+    let Some(i) = (0..toks.len()).filter(|&i| hole(&toks[i])).nth(k) else {
+        return false;
+    };
+    let Some((open, close)) = enclosing(toks, i) else {
+        return false;
+    };
+    open > 0
+        && toks[open] == Token::LParen
+        && matches!(&toks[open - 1], Token::Ident(f)
+            if expr::Func::named(f).is_none_or(|f| {
+                matches!(f, expr::Func::Min | expr::Func::Max | expr::Func::Mod)
+            }) && Around::of(toks).is_function(f)
+                && !matches!(f.as_str(), "f" | "g"))
+        && (open + 1 == i || toks[i - 1] == Token::Comma)
+        && (i + 1 == close || toks[i + 1] == Token::Comma)
 }
 
 /// Whether placeholder `k` (0-based, in order) of math tokens `toks` is

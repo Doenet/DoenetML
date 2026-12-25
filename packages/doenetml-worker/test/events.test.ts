@@ -1248,9 +1248,9 @@ it("sends a container's check work as JavaScript does", async () => {
                 type,
                 r.creditAchieved,
                 r.numSubmissions,
-                // An answer in a container with check work: JavaScript
-                // sends its own `maxNumAttempts` (none), the cells core the
-                // container's, whose attempts it reports left.
+                // An answer in a container with check work sends the
+                // container's `maxNumAttempts`, the limit that applies to it
+                // (ANSWERS-1.4); JavaScript sends its own, none (#3221).
                 type === "answer" ? undefined : r.maxNumAttempts,
                 r.numAttemptsLeft,
             ]);

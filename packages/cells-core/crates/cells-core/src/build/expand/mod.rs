@@ -3136,6 +3136,28 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // The item of a repeat over a literal list: its piece's.
+        let piece = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .piece_of()
+            .get((self.scopes[inst.scope].2 as usize).wrapping_sub(1))
+            .copied()
+            .flatten();
+        if let Some(p) = piece
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
+        {
+            let owner = prop
+                .and_then(|rp| self.entry_named(rp.sel, p))
+                .and_then(|j| {
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    self.components.child_list[s..s + n]
+                        .get(j as usize)?
+                        .as_comp()
+                })
+                .unwrap_or(owner);
+            self.components.settings_from.insert(comp, owner);
+        }
         // One named through a choice that has no such name, its reference
         // being an error, has none to show by.
         let named = |p: RefId| {
@@ -3595,7 +3617,13 @@ impl<'c> Builder<'c> {
                         // A text is the number it writes (LISTS-2.5), not
                         // its place in the table.
                         let text = self.slot(comp, numeric.index());
-                        self.op_source(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), &[text])
+                        self.op_source(
+                            OpSpec::Sym(SymKind::TextAsNumber {
+                                nan: false,
+                                latex: false,
+                            }),
+                            &[text],
+                        )
                     } else {
                         BuiltSource::Alias(self.slot(comp, numeric.index()))
                     }
