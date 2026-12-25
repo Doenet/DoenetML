@@ -94,8 +94,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let future = literal("hideFutureSections", attrs.hideFutureSections)?.unwrap_or(0.0);
     if ctx.kept_child_text(ComponentType::Title).is_some() {
         ctx.warn(
-            "cells-cascade-title",
-            "A <title> in a <cascade> is not shown: a cascade has no heading. Wrap the cascade in a <section> to give it one.",
+            "doenet-w0167",
+            "A `<cascade>` has no heading, so this `<title>` is not shown. To give it one, wrap the `<cascade>` in a `<section>` and move the `<title>` to the `<section>`.",
         );
     }
     let mut wiring = ElemWiring::of(ComponentType::Cascade);
