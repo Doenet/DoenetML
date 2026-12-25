@@ -7964,12 +7964,6 @@ steps:
     - { do: submit, name: a, expect: { renders: { e: { titleColor: "var(--mainGray)" } } } }
     - { do: typeText, name: b, value: Because, expect: {} }
     - { do: submit, name: b, expect: { renders: { f: { titleColor: "var(--lightGreen)" } } } }
-expectedFailures:
-    cells:
-        ref: "#3880"
-        reason: "no title color is sent"
-        fails:
-            - "after step 2 (submit): renders e: titleColor"
 ```
 
 ```yaml case

@@ -1081,44 +1081,20 @@ impl Document {
                     .prop_index("hide")
                     .and_then(value)
                     .is_some_and(|h| h != 0.0 && !h.is_nan()) => {}
-            // `<group displayWithCommas>`: its children are a list (LISTS-1.1), as the
-            // bridge draws it.
-            None if matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+            // `<group displayWithCommas>`, or a list of components: its
+            // children are a list (LISTS-1.1), as the bridge draws it.
+            None if (matches!(ty.structure_kind(), Some(StructureKind::Transparent { .. }))
+                || ty.plays(crate::components::Role::ItemList))
                 && self
                     .attr_through(c, "asList")
-                    .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false")) =>
+                    .map_or(ty.plays(crate::components::Role::ItemList), |t| {
+                        !t.trim().eq_ignore_ascii_case("false")
+                    }) =>
             {
                 self.push_group_list_text(c, out)
             }
-            // A list of objects or groups shows its items with commas
-            // (LISTS-1.8, #4580).
-            None if self.lists_values_or_objects(c) => self.push_items_text(c, ty, out),
             None => self.push_children_text(c, out),
         }
-    }
-
-    /// Whether `c` is a list of components (LISTS-2.5) none of whose items
-    /// is content: shown with commas, where one of content is shown one
-    /// after another (LISTS-1.8). A group of several is content
-    /// (LISTS-2.5; #3312 asks for commas between them).
-    pub(crate) fn lists_values_or_objects(&self, c: CompIdx) -> bool {
-        use crate::components::{Role, types::TypeKind};
-        fn holds_content(d: &Document, c: CompIdx) -> bool {
-            d.children(c).any(|ch| match ch {
-                Child::Text(_) => false,
-                Child::Component(k) => {
-                    let ty = d.component_type(k);
-                    match ty.typing() {
-                        // An error box is of no type (DIAGNOSTICS-2.5).
-                        _ if ty.plays(Role::Refused) => false,
-                        Some(t) if !ty.plays(Role::ItemList) => t.kind == TypeKind::Content,
-                        None if ty.tag() == "group" && d.component_children(k).count() > 1 => true,
-                        _ => holds_content(d, k),
-                    }
-                }
-            })
-        }
-        self.component_type(c).plays(Role::ItemList) && !holds_content(self, c)
     }
 
     /// The text of what `cell` holds, as [`Self::held_text`], a number or
@@ -1186,9 +1162,7 @@ impl Document {
                 Child::Component(k) if self.hidden_value(k) => continue,
                 Child::Component(k) => {
                     let kt = self.component_type(k);
-                    block |= kt.container()
-                        && kt.structure_kind().is_none()
-                        && !kt.plays(crate::components::Role::ItemList);
+                    block |= kt.container() && kt.structure_kind().is_none();
                     let scope = per_scope.then(|| self.components.scope[k.index()]);
                     (self.rendered_text(k), scope)
                 }
@@ -1255,8 +1229,14 @@ impl Document {
                 Child::Component(k) => {
                     let kt = self.component_type(k);
                     let text = self.rendered_text(k);
-                    block |=
-                        kt.container() && kt.structure_kind().is_none() && !text.trim().is_empty();
+                    block |= !text.trim().is_empty()
+                        && if kt.structure_kind().is_some()
+                            || kt.plays(crate::components::Role::ItemList)
+                        {
+                            self.holds_block(k)
+                        } else {
+                            kt.container()
+                        };
                     text
                 }
             };
@@ -1305,6 +1285,22 @@ impl Document {
                 out.push_str(part);
             }
         }
+    }
+
+    /// Whether structure `c` (a repeat in a list) shows a block among its
+    /// children, or those of a structure there.
+    fn holds_block(&self, c: CompIdx) -> bool {
+        self.children(c).any(|ch| match ch {
+            Child::Component(k) => {
+                let ty = self.component_type(k);
+                if ty.structure_kind().is_some() {
+                    self.holds_block(k)
+                } else {
+                    ty.container()
+                }
+            }
+            Child::Text(_) => false,
+        })
     }
 
     fn push_children_text(&self, c: CompIdx, out: &mut String) {

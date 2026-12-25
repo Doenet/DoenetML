@@ -1956,6 +1956,29 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.rd.plan_with_prop(&mut self.p.ar, self.t, p, prop)
     }
 
+    /// [`with_prop`](Self::with_prop) for a prop of the element `p` names,
+    /// of type `ty`, that may be private, which no reference names: read
+    /// by its position. None where `p` names a prop, or `ty` has no
+    /// `prop`.
+    pub(crate) fn with_private_prop(
+        &mut self,
+        p: RefId,
+        ty: ComponentType,
+        prop: &'static str,
+    ) -> Option<RefId> {
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let at = ty.prop_index(prop)?;
+        plan.prop = Some(RefProp::of(
+            ty,
+            crate::components::PropSel::At(crate::components::PropAt::Position(at)),
+        ));
+        plan.display = RefDisplay::Prop(Box::new(plan.display), prop);
+        Some(self.p.ar.push_ref(plan))
+    }
+
     /// The name of the prop reference `p` reads (`$t.words`: `words`);
     /// None for one that reads no prop.
     pub(crate) fn ref_prop_name(&self, p: RefId) -> Option<std::borrow::Cow<'static, str>> {
@@ -4315,13 +4338,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
         }
-        let Some(&Step::Elem(x)) = r.steps.last() else {
-            return None;
-        };
-        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
-            return None;
-        }
-        let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, x) = self.p.whole_elem(self.t, p)?;
         let index = IndexPlan::constant(k as i64);
         let step = match self.p.rd.referent_row(rt, x).body {
             Body::Repeat { .. } => Step::Iter(index),
@@ -4513,6 +4530,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// shape's (`$pg.vertices`) among them, as many as the source counts.
     pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
         self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many entries the one list `p` names by an index
+    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.p.names_indexed_list(self.t, p)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, ty.resolve_prop("numItems")?));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// A reference to how many points the list of points `p` names whole
@@ -4734,6 +4760,16 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Reference `p` as the author wrote it, its indices with it (`$l[1]`),
+    /// for a message that suggests writing it elsewhere.
+    pub(crate) fn ref_written(&self, p: RefId) -> String {
+        let node = self.p.ar.refs[p.index()].node;
+        if node == NodeId::NONE {
+            return self.ref_shown(p);
+        }
+        format!("${}", self.p.rd.dast.macro_written(node))
+    }
+
     /// Why reference `p`, a boolean, is not a number, suggesting
     /// `convertBoolean` (VALUES-1.4).
     pub(crate) fn boolean_as_number(&self, p: RefId) -> String {
@@ -4874,7 +4910,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` is a boolean, or names a list of them whole.
-    fn names_booleans(&self, p: RefId) -> bool {
+    pub(crate) fn names_booleans(&self, p: RefId) -> bool {
         let rd = &self.p.rd;
         if rd.ref_value_kind(&self.p.ar, self.t, p) == Some(ValueKind::Boolean) {
             return true;
@@ -5410,10 +5446,35 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
-    /// How many items a list of components holds: its element and `$ref`
-    /// children (LISTS-2.5).
-    pub(crate) fn item_count(&self) -> usize {
-        self.p.rd.list_items(self.t, self.e).len()
+    /// The count of the items of a list of components (LISTS-2.5): what
+    /// is written in it, one each, and as many as each repeat, collect or
+    /// select there makes.
+    pub(crate) fn items_counted(&mut self, wiring: &mut ElemWiring) -> Source {
+        let mut n = 0;
+        let mut made = None;
+        for item in self.p.rd.list_items(self.t, self.e) {
+            let counts = match &item {
+                Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
+                    Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
+                    Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+                n += 1;
+                continue;
+            };
+            let count = wiring.hidden(Source::reference(p));
+            made = Some(match made {
+                None => count,
+                Some(sum) => wiring.hidden(Source::computed(OpSpec::Add, vec![sum, count])),
+            });
+        }
+        match made {
+            None => Source::constant(f64::from(n)),
+            Some(sum) => Source::computed_k(OpSpec::Add, sum, f64::from(n)),
+        }
     }
 
     /// How many components the element's children are, its element and

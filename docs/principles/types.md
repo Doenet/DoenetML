@@ -1558,15 +1558,11 @@ expectedFailures:
             - 'after step 1 (reload): no warning at "<sortIndices>x² 1 ＿ a</sortIndices>"'
             - 'after step 1 (reload): no warning at "<sortIndices>＿ a+＿ x² b</sortIndices>"'
     cells:
-        ref: "#4535, #4616, #4624, #1965"
-        reason: "a blank is not put after every other value; a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
+        ref: "#4616, #4624, #1965"
+        reason: "a target of two pieces is not read; a warning only for a target that doesn't parse, and one for ＿, and none at target"
         fails:
             - 'after the load: no warning at "target=\"x²\""'
             - 'after step 1 (reload): no warning at "target=\"x²\""'
-            - 'after the load: o1 shows'
-            - 'after the load: o2 shows'
-            - 'after the load: o3 shows'
-            - 'after the load: o4 shows'
             - 'after the load: no warning at "<tally>x² ＿ x</tally>"'
             - 'after the load: no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
             - 'after the load: no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
@@ -1582,10 +1578,6 @@ expectedFailures:
             - 'after the load: no info at "<tally type=\"math\" categories=\"＿ x²\">＿</tally>"'
             - 'after the load: no info at "<tally categories=\"x²\">＿ $e</tally>"'
             - 'after the load: unexpected warning cells-bad-math at "<indexOf target=\"＿\">＿ y</indexOf>"'
-            - 'after step 1 (reload): o1 shows'
-            - 'after step 1 (reload): o2 shows'
-            - 'after step 1 (reload): o3 shows'
-            - 'after step 1 (reload): o4 shows'
             - 'after step 1 (reload): no warning at "<tally>x² ＿ x</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"＿\">x² ＿ $e</tally>"'
             - 'after step 1 (reload): no warning at "<tally categories=\"x ＿\">x ＿ x²</tally>"'
