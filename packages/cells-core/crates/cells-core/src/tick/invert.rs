@@ -904,6 +904,28 @@ impl RequestEngine<'_> {
         !number || self.sym.engine.evaluate(h, None).is_finite()
     }
 
+    /// Whether `cell` is state no instruction computes: a write ends there.
+    fn is_state(&self, cell: CellIdx) -> bool {
+        self.program.producer_of(cell).is_none() && self.essentials.contains(&cell.index())
+    }
+
+    /// Whether `cell` is the value of a math that is state: a write there is
+    /// written to the math.
+    fn is_value_of_state(&self, cell: CellIdx) -> bool {
+        (self.program.producer_of(cell))
+            .and_then(|p| self.program.instrs.get(p.index()))
+            .is_some_and(|ins| match ins.op {
+                Op::Sym(_, _, s, start) => {
+                    matches!(
+                        self.program.syms.get(s.index()).map(|sym| sym.kind),
+                        Some(SymKind::Evaluate)
+                    ) && (self.program.operands_at(start, 1).first())
+                        .is_some_and(|&expr| self.is_state(expr))
+                }
+                _ => false,
+            })
+    }
+
     /// How many choices the place in `cell` is one of, where it is a place
     /// chosen (`VecOp::ChosenPlaces`): a list input's entries written there
     /// must each name one, or none is written (INTERACTION-1.7).
@@ -1666,8 +1688,13 @@ impl RequestEngine<'_> {
                         // An exact number typed goes on beside the number
                         // (ADR 0141).
                         if !self.sym.engine.is_decimal_literal(Handle::from_value(d)) {
-                            let h = self.sym.engine.simplify(Handle::from_value(d));
-                            if self.sym.engine.is_exact_number(h) {
+                            let typed = Handle::from_value(d);
+                            let h = self.sym.engine.simplify(typed);
+                            // Where it lands, a math's own number is shown
+                            // as typed (`1+1`, math.content).
+                            if self.is_state(input) || self.is_value_of_state(input) {
+                                self.exact.insert(input, typed);
+                            } else if self.sym.engine.is_exact_number(h) {
                                 self.exact.insert(input, h);
                             }
                         }
@@ -1762,7 +1789,17 @@ impl RequestEngine<'_> {
                                     }
                                 } else {
                                     let v = engine.evaluate(w, None);
-                                    if v.is_finite() && v != have {
+                                    // A tuple's own number is shown as typed,
+                                    // as a math's is (ADR 0141).
+                                    let typed = !list
+                                        && v.is_finite()
+                                        && self.program.producer_of(input).is_none()
+                                        && self.essentials.contains(&input.index())
+                                        && !engine.is_decimal_literal(w);
+                                    if typed {
+                                        self.exact.insert(input, w);
+                                    }
+                                    if v.is_finite() && (v != have || typed) {
                                         produced.write(input, v);
                                     } else if !list
                                         && !v.is_finite()
