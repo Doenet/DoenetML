@@ -541,21 +541,28 @@ describe("cells headless core", () => {
     });
 
     it("reports the credit an answer would get, whatever the host's cap", async () => {
-        const core = await factory.create({
-            doenetML: `<answer name="a">x</answer>`,
-            flags: { maxNumAttempts: 0 },
-        });
-        const a = await componentIdx(core, "a");
-        const [input] = (await core.getAnswers())[0].inputs;
-        await core.dispatchAction({
+        const doenetML = `<answer name="a">x</answer>`;
+        // Entered before the cap: with no attempt left, the answer's box is
+        // disabled and takes no entry, in the JavaScript core too.
+        const before = await factory.create({ doenetML });
+        const [input] = (await before.getAnswers())[0].inputs;
+        await before.dispatchAction({
             componentIdx: input.componentIdx,
             actionName: "updateRawValue",
             args: { rawRendererValue: "x" },
         });
-        await core.dispatchAction({
+        await before.dispatchAction({
             componentIdx: input.componentIdx,
             actionName: "updateValue",
         });
+        const savedState = await before.serializeState();
+        await before.terminate();
+        const core = await factory.create({
+            doenetML,
+            flags: { maxNumAttempts: 0 },
+            savedState,
+        });
+        const a = await componentIdx(core, "a");
         await core.dispatchAction({
             componentIdx: a,
             actionName: "submitAnswer",

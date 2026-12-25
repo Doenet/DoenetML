@@ -682,7 +682,7 @@ impl Document {
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
         if self
-            .attr_text(input, "list")
+            .attr_through(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         {
             return true;
