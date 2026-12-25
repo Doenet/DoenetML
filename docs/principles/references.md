@@ -2918,10 +2918,9 @@ expect: { showsOf: [{ name: q, shows: "3 2 3 2 2 3 0 2 0 3 0 3 0 2 2 3 2 2" }] }
 expectedFailures:
     cells:
         ref: "#4755"
-        reason: "an extend of a collect, a select, and a list made from a repeat in a case are refused; a list made from a polygon's vertices counts NaN"
+        reason: "an extend of a collect is refused, so its count is a blank"
         fails:
             - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le\" extend=\"$cc.r\"/>"'
             - 'after the load: unexpected error cells-bad-collect at "<collect name=\"rc\" extend=\"$c\"/>"'
 ```
 

@@ -351,7 +351,8 @@ impl Outlining<'_> {
         // A `<list>` is of a type only once the lists settle. A repeat's
         // points and vectors would be a list of maths, which draws none:
         // refused at the reference.
-        let drawn = |ty: ComponentType| matches!(ty, ComponentType::Point | ComponentType::Vector);
+        let drawn =
+            |ty: ComponentType| ty.is_graphical() && PropType::Is(ty).value_kind().is_some();
         let all = branches.iter().all(|&b| {
             matches!(self.rd().iface_hit(b, &path), NameHit::One(x)
                 if self.rd().collection_item(b, x).is_some_and(|ty| !drawn(ty))
