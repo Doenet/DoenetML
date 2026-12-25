@@ -507,6 +507,16 @@ const DOCS: Record<string, [string, any[]]> = {
         `<mathInput name="q"/><number name="n">$q</number><math name="m"/><text name="t"/><answer><award><when>$n=1 and $m=2 and $t=a</when></award></answer>`,
         [sub("answer")],
     ],
+    // An answer of a repeat shown again in a repeat, submitted at its last
+    // copy.
+    extendedInRepeats: [
+        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2"><section extend="$g"/></repeatForSequence>`,
+        [st("mathInput", { do: "typeMath", value: "y" }, 5), sub("answer", 5)],
+    ],
+    referencedInRepeats: [
+        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2">$g</repeatForSequence>`,
+        [st("mathInput", { do: "typeMath", value: "y" }, 4), sub("answer", 4)],
+    ],
     valuesBooleanList: [
         `<booleanList name="s">true false</booleanList><answer><award><when>$s=<booleanList>true false</booleanList></when></award></answer>`,
         [sub("answer")],
@@ -802,6 +812,8 @@ const DIFFERS: Record<string, string> = {
     copiedChoice: "JavaScript gives a copied answer no `answerNumber`",
     copiedNoName: "JavaScript gives a copied answer no `answerNumber`",
     extended: "JavaScript gives a copied answer no `answerNumber`",
+    extendedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
+    referencedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
     ...Object.fromEntries(
@@ -960,6 +972,90 @@ describe("what a host receives of a submission", () => {
         } else {
             expect(out.cells.submitted).toEqual(out.javascript.submitted);
             expect(out.cells.score).toEqual(out.javascript.score);
+        }
+    });
+});
+
+/** An answer shown several times, by an extend, is one answer: a press is
+ * one event, naming the answer pressed, whichever it is, and a check work's
+ * is one for each it submits. */
+const SHOWN = `<answer name="last"><mathInput/><award>1</award></answer>`;
+const SHOWN_AGAIN = `<answer name="copy" extend="$last"/>`;
+const PRESSED: Record<string, [string, [string, number][]]> = {
+    "the answer": [SHOWN + SHOWN_AGAIN, [["last", 0]]],
+    "its extend": [SHOWN + SHOWN_AGAIN, [["copy", 1]]],
+    "its extend, written before it": [SHOWN_AGAIN + SHOWN, [["copy", 0]]],
+    "one and then the other": [
+        SHOWN + SHOWN_AGAIN,
+        [
+            ["copy", 1],
+            ["last", 0],
+            ["copy", 1],
+        ],
+    ],
+    "an extend in a section": [
+        `${SHOWN}<section name="s">${SHOWN_AGAIN}</section><answer name="b" extend="$last"/>`,
+        [["copy", 1]],
+    ],
+    "the whole document": [SHOWN_AGAIN + SHOWN, []],
+};
+describe("the answer a submission names", () => {
+    it.each(Object.keys(PRESSED))("%s pressed", async (name) => {
+        const [source, presses] = PRESSED[name];
+        const sent: any = {};
+        for (const kind of ["javascript", "cells"] as const) {
+            const w: any =
+                kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+            w.setCoreType(kind);
+            await w.setSource({
+                source,
+                dast: normalizeDocumentDast(
+                    lezerToDast(source),
+                    kind === "javascript",
+                ),
+            });
+            const events: any[] = [];
+            w.setEventSender((e: any) => events.push(e));
+            w.setStateReporter(() => {});
+            await w.initialize({
+                flags: FLAGS,
+                activityId: "a",
+                docId: "d",
+                attemptNumber: 1,
+            });
+            const root = await w.returnDast();
+            const answers = root.elements.filter(
+                (e: any) => e?.name === "answer",
+            );
+            for (const [, n] of presses) {
+                await w.dispatchAction({
+                    component: "answer",
+                    componentIdx: answers[n].data.id,
+                    actionName: "submitAnswer",
+                    args: {},
+                });
+            }
+            if (presses.length === 0) await w.submitAllAnswers();
+            await new Promise((ok) => setTimeout(ok, 50));
+            const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+            sent[kind] = events
+                .filter((e) => e.verb === "submitted")
+                .map((e) => ({ object: p(e.object), result: p(e.result) }))
+                .filter((e) => e.object.componentType === "answer")
+                .map((e) => [
+                    e.object.rootName.split(".").at(-1),
+                    e.result.numSubmissions,
+                ]);
+        }
+        const names = (events: any[]) => events.map(([name]) => name);
+        expect(names(sent.cells)).toEqual(names(sent.javascript));
+        // Submitted together, each says the count after both here; the
+        // JavaScript core's first says 1.
+        if (presses.length > 0) {
+            expect(sent.cells).toEqual(sent.javascript);
+            expect(sent.cells).toEqual(
+                presses.map(([name], k) => [name, k + 1]),
+            );
         }
     });
 });
