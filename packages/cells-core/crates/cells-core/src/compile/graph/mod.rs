@@ -1419,6 +1419,7 @@ impl<'c> Stamp<'c> {
         }
         self.aggregates();
         self.holds();
+        self.view_reads_givers();
     }
 
     /// The sources of the stand-ins of every choice: a conditional

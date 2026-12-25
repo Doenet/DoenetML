@@ -72,6 +72,24 @@ impl SlotCells {
                 stack.push(self.cell_of(x.slots().slot(c, pi)));
             }
         }
+        // The hides of what gives a list of values its entries, which the
+        // view reads (`Stamp::view_reads_givers`).
+        let mut givers: Vec<CompIdx> = x.components.givers().collect();
+        let mut seen = crate::fx::HashSet::default();
+        while let Some(c) = givers.pop() {
+            if !seen.insert(c) {
+                continue;
+            }
+            // A constant one is read from what is written.
+            let hide = x.components.component_type[c.index()].prop_index("hide");
+            let hide = hide.map(|pi| x.slots().slot(c, pi)).filter(|s| {
+                s.index() < x.sources.len()
+                    && !matches!(x.sources[s.index()], BuiltSource::Const(_))
+            });
+            stack.extend(hide.map(|s| self.cell_of(s)));
+            givers.extend(x.components.held(c));
+            givers.extend(x.components.referent(c));
+        }
         // What decides which components a collect gathers, read once it is
         // built (`Built::structure_settled`).
         for g in &x.gates {
