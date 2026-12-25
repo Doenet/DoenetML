@@ -140,6 +140,29 @@ fn exp_below_floor(e: &Expr) -> bool {
     }
 }
 
+/// Whether `e` holds a unit (`50%`, `180 deg`, `$5`). By hand for the
+/// common shapes, which allocate nothing: every constant the core folds is
+/// walked, and few hold a unit.
+fn has_unit(e: &Expr) -> bool {
+    match e {
+        Expr::OtherOp(name, _) if name.name() == "unit" => true,
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::OtherOp(_, xs) => {
+            xs.iter().any(has_unit)
+        }
+        Expr::Apply(f, xs) => has_unit(f) || xs.iter().any(has_unit),
+        Expr::Div(a, b) | Expr::Pow(a, b) => has_unit(a) || has_unit(b),
+        Expr::Neg(x) => has_unit(x),
+        _ => e.children().into_iter().any(has_unit),
+    }
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -149,7 +172,7 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
     // desugaring leaves a factor, only marks its value). A unit with no
     // value (`circ`) stays.
-    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+    if has_unit(e) {
         let plain = me::desugar_units(e);
         if plain != *e {
             let dollar = HashMap::from([("$".to_string(), number(1.0))]);

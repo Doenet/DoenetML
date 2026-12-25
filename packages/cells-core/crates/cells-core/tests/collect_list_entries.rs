@@ -214,3 +214,20 @@ fn what_is_typed_elsewhere_stays_as_a_collected_list_s_length_changes() {
         assert_eq!(shown(&doc, "q"), typed);
     }
 }
+
+/// A collect of lists would be a list of lists: an error at its
+/// `componentType`, not an empty collect. One of their entries is not.
+#[test]
+fn a_collect_of_lists_is_an_error() {
+    for (ty, errors) in [("list", 1), ("math", 0)] {
+        let doc = load(&format!(
+            r#"<section name="s"><list>4 5</list><list type="number">6 7</list></section><p name="p"><collect componentType="{ty}" from="$s"/></p>"#
+        ))
+        .unwrap();
+        let found = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-unsupported");
+        assert_eq!(found.count(), errors, "{ty}: {:?}", doc.diagnostics());
+    }
+}

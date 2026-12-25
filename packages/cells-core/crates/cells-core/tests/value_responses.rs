@@ -172,3 +172,57 @@ fn a_field_beside_a_list_recorded_whole_names_its_response() {
         doc.diagnostics()
     );
 }
+
+/// Every boolean a `<number convertBoolean>` writes counts as 1 or 0, in
+/// any arithmetic, function or comparison around it (VALUES-1.4, #3511).
+#[test]
+fn a_number_counts_the_logic_written_in_it() {
+    let cases = [
+        ("(1 &lt; 2) + 1 = 2", "1"),
+        ("($n > 1) = $b", "1"),
+        ("not (($n > 1) + 1 = 2)", "0"),
+        ("(($n > 1) + 1) * (($n &lt; 1) + 3)", "6"),
+        ("max($n > 1, 5, $b)", "5"),
+        ("isnumber($n) + 1", "2"),
+        ("isnumber(($n > 1) + 1) = $b", "1"),
+        ("2($n > 1)", "2"),
+        ("($n > 1)^2 + ($b or false)", "2"),
+        ("sec($n > 9)", "1"),
+        ("($m = $k) + 1", "2"),
+        ("(1 &lt; $n &lt; 3) + 1", "2"),
+        ("$n.hide + ($n > 1)", "1"),
+        // A number is no operand of a connective, nor is a sum of counts.
+        ("$n and $b", "0"),
+        ("(($n > 1) + 1) and $b", "\u{ff3f}"),
+    ];
+    for (content, shows) in cases {
+        let doc = load(&format!(
+            r#"<setup><boolean name="b">true</boolean><number name="n">2</number><math name="m">y</math><math name="k">y</math></setup>
+               <p name="p"><number convertBoolean>{content}</number></p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), shows, "{content}");
+    }
+}
+
+/// A boolean input in an answer whose award holds on another boolean input
+/// is a response of it, and loads: its plan was never made, a panic.
+#[test]
+fn a_boolean_answer_whose_award_reads_another_input_loads_and_grades() {
+    for when in ["$o", "not $o", "$o = true", "$o and true"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="o"/><answer name="a"><booleanInput name="i"/><award><when>{when}</when></award></answer>
+               <p name="p">$a.submittedResponses.i|$a.creditAchieved</p>"#
+        ))
+        .unwrap();
+        let text = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(text(&doc), "\u{ff3f}|0", "{when}");
+        let credit = if when == "not $o" { "0" } else { "1" };
+        for name in ["o", "i"] {
+            common::set(&mut doc, name, "value", 1.0);
+        }
+        submit(&mut doc, "a");
+        assert_eq!(text(&doc), format!("true|{credit}"), "{when}");
+    }
+}

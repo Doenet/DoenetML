@@ -540,9 +540,6 @@ impl ComponentType {
             | Point
             | Endpoint
             | EquilibriumPoint
-            | ConstrainTo
-            | ConstrainToGrid
-            | ConstrainToGraph
             | ConstrainToInterior
             | ConstrainToAngles
             | AttractToAngles
@@ -1656,7 +1653,20 @@ impl ComponentType {
                 ("xThreshold", Is(Number)),
                 ("yThreshold", Is(Number)),
                 ("includeGridlines", Is(Boolean)),
+                ("dz", Is(Number)),
+                ("zOffset", Is(Number)),
+                ("zThreshold", Is(Number)),
             ],
+            ConstrainTo => &[("relativeToGraphScales", Is(Boolean))],
+            ConstrainToGrid => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("dz", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+                ("zOffset", Is(Number)),
+            ],
+            ConstrainToGraph => &[("buffer", Is(Number))],
             AttractToConstraint => &[("threshold", Is(Number))],
             ConstraintUnion => &[],
             RegionBetweenCurves => &[

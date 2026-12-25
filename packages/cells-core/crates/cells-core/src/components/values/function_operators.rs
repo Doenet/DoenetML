@@ -109,6 +109,9 @@ component! {
         // How a formula is shown, which holds no value: read back.
         simplify: Text,
         expand: Bool(false),
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
     }
     children: Math,
     planner: Plan(plan),

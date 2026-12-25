@@ -427,6 +427,19 @@ pub(crate) fn holds_entries(n: usize) -> bool {
     n >= 2
 }
 
+/// An entry of a tuple whose text `id` reads what may be symbolic: its
+/// expression with `post` where the type pass types it math, else its
+/// number.
+fn entry_as(wiring: &mut ElemWiring, id: ExprId, post: Post) -> Wire {
+    let entry = Source::Flow(Flow::MathEntry(id));
+    if post == Post::None {
+        return entry.into();
+    }
+    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, post)));
+    let number = wiring.hidden(entry);
+    Source::held_of(expr, number).into()
+}
+
 /// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
 /// its text plans to (a number chain where it is numeric, which a request
 /// writes, a math cell where it is symbolic), and its expression the tuple
@@ -471,15 +484,12 @@ fn with_entry_cells(
             };
         }
         cells.push(match ctx.plan_expr(id) {
-            // A text is the expression it writes (REFERENCES-2.2).
-            Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole)))
-                if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) =>
-            {
-                Source::Flow(Flow::MathEntry(id)).into()
-            }
-            // Its number, or its expression where it is symbolic (a math
-            // input's `x+1`).
-            Source::Flow(Flow::Alias(_)) => Source::Flow(Flow::MathEntry(id)).into(),
+            // One reference: the expression where the type pass types it
+            // symbolic, with the math's `simplify` and `expand`, else the
+            // number it names (which a request writes). The value of a
+            // symbolic math alone is no number, and a text's is its place
+            // among the texts.
+            Source::Flow(Flow::Alias(_)) => entry_as(&mut wiring, id, post),
             // Text that is no number as written (`6/2`) holds its text.
             Source::Leaf(_)
                 if post == Post::None
@@ -515,7 +525,7 @@ fn with_entry_cells(
             Source::Flow(Flow::Math(id)) if post != Post::None && !ctx.expr_is_numeric(id) => {
                 Source::Flow(Flow::MathHandle(id, post)).into()
             }
-            Source::Flow(Flow::Math(id)) => Source::Flow(Flow::MathEntry(id)).into(),
+            Source::Flow(Flow::Math(id)) => entry_as(&mut wiring, id, post),
             planned => planned.into(),
         });
     }
@@ -762,6 +772,21 @@ fn planned_math(
             }
         }
     })
+}
+
+/// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a
+/// point or a vector, which is several numbers and none of what it takes
+/// (DIAGNOSTICS-2.1, #3163).
+pub(crate) fn left_out_of_number(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+    c: crate::dast::NodeId,
+) -> bool {
+    use crate::dast::NodeKind::Element;
+    d.kind(c) == Element
+        && matches!(d.str(c), "point" | "vector")
+        && d.kind(n) == Element
+        && d.str(n) == "number"
 }
 
 #[cfg(all(test, feature = "testing"))]

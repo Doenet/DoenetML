@@ -1,6 +1,10 @@
 a coordinate that reads the other, held in a graph: cells 33 · essential 5 · constant 21 · instrs 3 · components 4
 a point in a repeat attracted to a point outside it: cells 46 · essential 10 · constant 30 · instrs 2 · components 8
 angles leave a point of three alone, and warn at the constraint: cells 34 · essential 9 · constant 22 · instrs 1 · components 4
+constraints on a point of three: cells 88 · essential 22 · constant 24 · instrs 15 · components 8
+a point of three attracted to a grid: cells 85 · essential 19 · constant 24 · instrs 14 · components 8
+a constraint that places no third coordinate is an error at it: cells 28 · essential 9 · constant 19 · instrs 0 · components 4
+a constraint's attributes read back: cells 54 · essential 14 · constant 23 · instrs 7 · components 9
 a constrained point written whole is constrained: cells 45 · essential 12 · constant 22 · instrs 7 · components 4
 a constraint with no object is an error at it, and the point is drawn without it: cells 30 · essential 8 · constant 19 · instrs 1 · components 4
 an object in a group in the constraint: cells 43 · essential 16 · constant 21 · instrs 2 · components 12

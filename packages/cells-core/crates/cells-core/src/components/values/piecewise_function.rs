@@ -101,6 +101,9 @@ component! {
         // shows its pieces as written, so they change no value of it.
         simplify: Text,
         expand: Bool(false),
+        // Whether a point constrained to it goes to the nearest point of its
+        // graph, rather than the one over it.
+        nearestPointAsCurve: LiteralFlag,
     }
     planner: Plan(plan),
 }
