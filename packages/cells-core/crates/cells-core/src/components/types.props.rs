@@ -42,6 +42,8 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "xCriticalPoints",
     "yCriticalPoints",
     "curvatureChangePoints",
+    "controlVectors",
+    "controlPoints",
     // A best-fit line's.
     "data",
 ];
@@ -270,6 +272,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("xCriticalPoints", Is(C::Math)),
     ("yCriticalPoints", Is(C::Math)),
     ("curvatureChangePoints", Is(C::Math)),
+    ("controlVectors", Is(C::Math)),
+    ("controlPoints", Is(C::Math)),
     ("numXCriticalPoints", Is(C::Integer)),
     ("numYCriticalPoints", Is(C::Integer)),
     ("numCurvatureChangePoints", Is(C::Integer)),

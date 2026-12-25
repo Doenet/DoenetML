@@ -37,8 +37,6 @@ cobwebPolyline@rotationHandleVertices #2866  accepted: it says how a whole shape
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
 *.colorCorrectness                 #2866
 *.conditionSatisfied               #2866
-*.controlPoints                    #2866
-*.controlVectors                   #2866
 *.creditAchievedIfSubmit           #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
