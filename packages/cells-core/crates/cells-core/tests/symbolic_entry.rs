@@ -301,3 +301,65 @@ fn a_tuple_of_numbers_takes_a_symbol() {
         ("1".into(), "(1, 2)".into())
     );
 }
+
+#[test]
+fn a_math_of_one_other_gives_it_what_was_entered() {
+    // Its `simplify` or `expand` is how it is shown, not what was entered.
+    for form in ["simplify", "expand", r#"simplify="numbers""#, ""] {
+        let mut doc = load(&format!(
+            r#"<math name="m">x</math><math name="s" {form}>$m</math><mathInput name="i">$s</mathInput><p name="p">$m</p>"#
+        ))
+        .unwrap();
+        for (typed, shown) in [
+            ("y+y", "y + y"),
+            ("(z+1)(z+2)", "(z + 1) (z + 2)"),
+            ("2/4", "2/4"),
+        ] {
+            type_into(&mut doc, "i", typed);
+            assert_eq!(text(&doc, "p"), shown, "{form}");
+        }
+    }
+}
+
+#[test]
+fn what_a_reader_empties_is_the_blank() {
+    let shapes = r#"<graph><circle name="c" radius="2" center="(1,1)"/><polygon name="g" vertices="(1,2) (3,4) (5,0)"/><angle name="a" radians="1"/><point name="q">(1,2)</point></graph>"#;
+    for of in ["$c.radius", "$g.vertices[1].x", "$a.radians", "$q.x"] {
+        let mut doc = load(&format!(
+            r#"{shapes}<mathInput name="i">{of}</mathInput><p name="p">{of}</p>"#
+        ))
+        .unwrap();
+        // As the host asks it: a number's cell where the input is bound to
+        // one, else the expression.
+        let prop = if of == "$q.x" { "expr" } else { "value" };
+        let empty = req(&doc, "i", prop, f64::NAN);
+        let out = doc.request(&[empty]);
+        assert!(out.dropped.is_empty(), "{of}: dropped");
+        assert_eq!(text(&doc, "p"), "＿", "{of}");
+        if prop == "expr" {
+            type_into(&mut doc, "i", "3");
+        } else {
+            let three = req(&doc, "i", prop, 3.0);
+            doc.request(&[three]);
+        }
+        assert_eq!(text(&doc, "p"), "3", "{of}");
+    }
+}
+
+#[test]
+fn a_number_refuses_what_a_reader_empties() {
+    for (tag, input) in [
+        ("number", "mathInput"),
+        ("integer", "mathInput"),
+        ("number", "slider"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<{tag} name="n">3</{tag}><{input} name="i" bindValueTo="$n"/><p name="p">$n</p>"#
+        ))
+        .unwrap();
+        let empty = req(&doc, "i", "value", f64::NAN);
+        assert_eq!(doc.request(&[empty]).dropped.len(), 1, "{tag} {input}");
+        assert_eq!(text(&doc, "p"), "3", "{tag} {input}");
+        assert_eq!(doc.value("i", "value"), Some(3.0), "{tag} {input}");
+    }
+}
