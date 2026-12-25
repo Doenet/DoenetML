@@ -3222,7 +3222,9 @@ mod tests {
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
         // passed on to (#3581).
-        const PLAN_CTX_METHODS: usize = 245;
+        // `target_writes_false`: a `<callAction>` of an action its target
+        // is written to refuse (`allowReflection="false"`, #4120).
+        const PLAN_CTX_METHODS: usize = 246;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
