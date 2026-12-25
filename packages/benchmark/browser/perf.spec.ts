@@ -322,6 +322,7 @@ const KEY_ROUNDS = 7;
 async function typeKeys(
     page: Page,
     input: { target: string; keys: string[]; field?: string; open?: string },
+    core: string,
 ) {
     const id = input.target.replace(/\[(\d+)\]/g, ":$1");
     const fieldId = input.field ?? `${id}_input`;
@@ -446,14 +447,28 @@ async function typeKeys(
             { max: KEY_MAX_MS },
         );
     const out: Record<string, { echo: number[]; settle: number[] }> = {};
+    // For a core whose adapter splits each tick (`BREAKDOWN`), the ticks
+    // each kind of key made, so a slow key says where its time went.
+    const split = BREAKDOWN.has(core);
+    const parts: Record<string, Record<string, number>[]> = {};
     for (let r = 0; r < KEY_ROUNDS; r++) {
         for (const key of input.keys) {
+            if (split)
+                await page.evaluate(() =>
+                    (window as any).__bench.clearSamples(),
+                );
             await page.keyboard.press(key);
             const t = await settled();
             const label = key === "Enter" ? "Enter" : "char";
             out[label] ??= { echo: [], settle: [] };
             if (t.echo != null) out[label].echo.push(t.echo);
             if (t.settle != null) out[label].settle.push(t.settle);
+            if (split)
+                (parts[label] ??= []).push(
+                    ...(await page.evaluate(() =>
+                        (window as any).__bench.breakdown(),
+                    )),
+                );
         }
     }
     return Object.entries(out).map(([key, v]) => ({
@@ -465,6 +480,17 @@ async function typeKeys(
                 .length,
         echo: quantiles(v.echo),
         settle: quantiles(v.settle),
+        ...(split
+            ? {
+                  ticks: parts[key]?.length ?? 0,
+                  breakdown: Object.fromEntries(
+                      BREAKDOWN_PARTS.map((part) => [
+                          part,
+                          quantiles((parts[key] ?? []).map((s) => s[part])),
+                      ]),
+                  ),
+              }
+            : {}),
     }));
 }
 
@@ -662,7 +688,7 @@ for (const m of FIXTURES) {
                     for (const input of m.keys)
                         record.keys.push(
                             ...(await deadline(
-                                typeKeys(page, input),
+                                typeKeys(page, input, core),
                                 LOCATE_MS,
                             )),
                         );

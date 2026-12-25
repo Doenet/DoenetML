@@ -171,6 +171,12 @@ pub enum Error {
         "{0} would make a list of lists, which aren't supported yet: each of its iterations holds a list. Write the values without the inner list."
     )]
     RepeatOfLists(String),
+    /// A collect of lists named whole where its items are read one by one, as
+    /// a `<sort>`'s, a `<sum>`'s or a repeat's (LISTS-2.11, REPEATS-2.1).
+    #[error(
+        "{0} would make a list of lists, which aren't supported yet: each component it gathers is a list. Name one by its index, as `{1}[1]`, or gather the values by their own type."
+    )]
+    CollectOfLists(String, String),
     /// A select of several named whole in a list, whose picks each hold a
     /// list (`cells-list-of-lists`, LISTS-2.11). The reference shows the
     /// blank.
