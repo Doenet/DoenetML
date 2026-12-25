@@ -664,9 +664,15 @@ pub enum SymKind {
     },
     /// The word input 0, a boolean, shows as, `true` or `false`: a text
     /// input bound to a boolean (#3552). Its inverse reads the text written
-    /// as the word, in any case and with the spaces around it left out
-    /// (#3543), and refuses any other. Reads and makes strings.
-    BooleanWord,
+    /// as the word, in English or the document's language, in any case and
+    /// with the spaces around it left out (#3543), and refuses any other.
+    /// Reads and makes strings.
+    BooleanWord {
+        /// Whether it is the word of the document's language
+        /// ([`Engine::boolean_words`](crate::sym::Engine), #3537): a
+        /// boolean's `text`.
+        local: bool,
+    },
     /// The word of a curve's control direction, input 0 a code
     /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
     /// `both`, `previous`, `next` or `symmetric`. Its inverse writes the
@@ -1829,7 +1835,7 @@ impl SymKind {
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
-            SymKind::BooleanWord => 1,
+            SymKind::BooleanWord { .. } => 1,
             // A control direction's word and code, each to the other.
             SymKind::DirectionWord | SymKind::DirectionCode => 1,
             // The text or the math at the place asked, to what it reads.
@@ -1872,7 +1878,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
-                | SymKind::BooleanWord
+                | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::Letters
                 | SymKind::MathOperator
@@ -1937,7 +1943,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
-                | SymKind::BooleanWord
+                | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::DirectionCode
                 | SymKind::Order { .. }
@@ -2303,7 +2309,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
-            OpSpec::Sym(SymKind::BooleanWord) => 1,
+            OpSpec::Sym(SymKind::BooleanWord { .. }) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
             OpSpec::Sym(SymKind::TextListAsMath) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
@@ -2705,7 +2711,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
-            OpSpec::Sym(SymKind::BooleanWord),
+            OpSpec::Sym(SymKind::BooleanWord { local: false }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::TextListAsMath),
@@ -3040,7 +3046,7 @@ mod arity {
                     SymKind::PlaceMath { .. } => 136,
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
-                    SymKind::BooleanWord => 142,
+                    SymKind::BooleanWord { .. } => 142,
                     SymKind::DirectionWord => 146,
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,

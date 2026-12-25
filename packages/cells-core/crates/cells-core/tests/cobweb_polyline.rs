@@ -71,7 +71,7 @@ fn a_cobwebs_length_with_numpoints_from_an_input_is_refused() {
     assert!(
         doc.diagnostics()
             .iter()
-            .any(|d| d.code == "cells-cobweb-measures"),
+            .any(|d| d.code == "cells-limit-reached"),
         "{:?}",
         doc.diagnostics()
     );
@@ -116,10 +116,10 @@ fn vertices_of_a_live_count_are_a_list_of_as_many() {
     assert_eq!(text(&doc, "past"), "0");
 }
 
-/// Where points are as many as the source says, a list of a live count is
-/// refused, not read as its first; of a count written, its points.
+/// A polyline over a list of points has a vertex for each, whether its
+/// count is a value's or written (#2989).
 #[test]
-fn vertices_of_a_live_count_are_no_polylines_vertices() {
+fn vertices_of_a_live_count_are_a_polylines_vertices() {
     let src = |n: &str| {
         format!(
             r#"<number name="n">2</number><graph decorative><function name="f">x+1</function>
@@ -127,10 +127,11 @@ fn vertices_of_a_live_count_are_no_polylines_vertices() {
                <polyline name="pl" vertices="$cw.vertices"/></graph><p name="p">$pl.numVertices</p>"#
         )
     };
-    let doc = load(&src("$n")).unwrap();
-    assert_eq!(doc.diagnostics()[0].code, "cells-unsupported");
-    let doc = load(&src("2")).unwrap();
-    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "2");
+    for n in ["$n", "2"] {
+        let doc = load(&src(n)).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), "2", "{n}");
+    }
 }
 
 /// `correctVertices` is a flag for each vertex graded, as many as a count

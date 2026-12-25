@@ -29,7 +29,9 @@ mod maths;
 // structure-pages group
 mod module_attrs;
 mod points;
-pub(in crate::compile) use points::{CollectPoints, PointDims, collect_as_points, live_points};
+pub(in crate::compile) use points::{
+    CollectPoints, PointDims, collect_as_points, live_points, points_in_a_math,
+};
 mod reader;
 mod rebase;
 mod refs;

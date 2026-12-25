@@ -204,7 +204,7 @@ spec! {
                     <section name="s2"><p>b</p></section>
                   </cascade>"#;
         expect { "c.numCompleted" = 2 }
-        diagnostics["cells-cascade-title"]
+        diagnostics["doenet-w0167"]
     }
 
     case "a copy of a cascade shares its count" {

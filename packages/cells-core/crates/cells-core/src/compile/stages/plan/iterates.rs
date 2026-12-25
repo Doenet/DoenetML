@@ -7,6 +7,7 @@ use crate::compile::*;
 use crate::components::MAX_TUPLE;
 use crate::components::prop::function_iterates;
 use crate::components::{AggOp, Aggregate, Collection};
+use crate::diagnostics::{LIMIT, limit_args, texts};
 use crate::limits::MAX_INPUT_NODES;
 
 /// The name of an iteration's item's prop at position `i`, from its
@@ -500,12 +501,13 @@ impl<'a> Planning<'a> {
             at = next;
             if at.iter().any(|&s| s > MAX_INPUT_NODES) {
                 let mut said = Diagnostic::info(
-                    "cells-iterates-too-long",
+                    LIMIT,
                     Some(el),
                     format!(
                         "the iterates hold a symbol and grow longer each time: from about iterate {k} on they are too long to compute, and show blanks"
                     ),
                 );
+                said.args = texts(limit_args(self.rd.dast.str(el), Some(k)));
                 said.attribute = Some("numIterates".into());
                 self.ar.report(said);
                 return;
