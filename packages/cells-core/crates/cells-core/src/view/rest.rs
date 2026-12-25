@@ -279,7 +279,7 @@ fn media_layout(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
 /// A size attribute as CSS, as the current core's `sizeToCSS` writes
 /// one: a bare number in pixels; none when absent.
 fn size_attr(doc: &Document, c: CompIdx, name: &str) -> Option<String> {
-    let text = doc.attr_text(c, name)?;
+    let text = doc.attr_through(c, name)?;
     let text = text.trim();
     if text.is_empty() {
         return None;
@@ -954,14 +954,14 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                     .find(|&p| doc.component_type(p).tag() == "graph")
                 {
                     let written = doc
-                        .attr_text(c, "width")
+                        .attr_through(c, "width")
                         .and_then(|w| crate::components::Length::parse(&w));
                     let size = match written {
                         Some(w) if w.absolute => w.size,
                         Some(w) => w.size / 100.0 * (r.num(graph, "xmax") - r.num(graph, "xmin")),
                         None => {
                             crate::components::containers::media::percent_width(
-                                doc.attr_text(c, "size")
+                                doc.attr_through(c, "size")
                                     .as_deref()
                                     .unwrap_or("medium")
                                     .trim(),
@@ -1343,7 +1343,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
             "paginatorControls",
             bare_with(|r, c| {
                 let doc = r.doc;
-                let attr = |name| doc.attr_text(c, name).map_or(Value::Null, Value::from);
+                let attr = |name| doc.attr_through(c, name).map_or(Value::Null, Value::from);
                 props([
                     ("currentPage", r.num(c, "currentPage").into()),
                     ("numPages", r.num(c, "numPages").into()),
@@ -1509,12 +1509,12 @@ pub(crate) fn doenet_image_id(source: &str) -> Option<String> {
 fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
     for name in ["authorName", "authorUrl", "imageName", "originalUrl"] {
         let value = doc
-            .attr_text(c, name)
+            .attr_through(c, name)
             .map(|t| t.trim().to_string())
             .filter(|t| !t.is_empty());
         out.insert(name.into(), value.map_or(Value::Null, Value::from));
     }
-    let codes = doc.attr_text(c, "licenseCodes");
+    let codes = doc.attr_through(c, "licenseCodes");
     out.insert(
         "licenseCodes".into(),
         codes.as_deref().map_or(Value::Null, |t| {
@@ -1526,13 +1526,13 @@ fn image_attribution(doc: &Document, c: CompIdx, out: &mut Props) {
         }),
     );
     let version = crate::components::containers::image::license_version(
-        doc.attr_text(c, "licenseVersion").as_deref(),
+        doc.attr_through(c, "licenseVersion").as_deref(),
     );
     let (names, urls) = crate::components::containers::image::licenses(
         codes.as_deref(),
         &version,
-        doc.attr_text(c, "licenseName").as_deref(),
-        doc.attr_text(c, "licenseUrl").as_deref(),
+        doc.attr_through(c, "licenseName").as_deref(),
+        doc.attr_through(c, "licenseUrl").as_deref(),
     );
     let (names, urls): (Vec<Value>, Vec<Value>) = (
         names.into_iter().map(Value::from).collect(),
