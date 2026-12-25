@@ -480,6 +480,10 @@ reference-no-referent = Герӟетлы объект ӧз шедьтӥськы:
 
 reference-multiple-referents = Герӟетлы трос объект шедьтэмын: `{ $reference }`
 
+reference-names-nothing = Герӟетлы объект ӧз шедьтӥськы: `{ $reference }`
+
+reference-names-several = Герӟетлы трос объект шедьтэмын: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` элементлэн { $attribute } атрибутэзлэн форматэз янгыш.

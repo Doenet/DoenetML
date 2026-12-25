@@ -458,6 +458,10 @@ reference-no-referent = Níor aimsíodh aon tagra don tagairt: `{ $reference }`
 
 reference-multiple-referents = Aimsíodh níos mó ná tagra amháin don tagairt: `{ $reference }`
 
+reference-names-nothing = Níor aimsíodh aon tagra don tagairt: `{ $reference }`
+
+reference-names-several = Aimsíodh níos mó ná tagra amháin don tagairt: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formáid neamhbhailí don aitreabúid { $attribute } de `<{ $componentType }>`.

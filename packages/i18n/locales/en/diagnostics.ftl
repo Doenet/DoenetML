@@ -4082,3 +4082,150 @@ attribute-default-while-unusable =
 
 choice-input-preselect-names-none =
     `preselectChoice` names no choice, so nothing starts chosen.
+
+# $text is the math as written. An operator with nothing on one side, such as
+# `2+`; `()` is how a blank is written on purpose.
+math-operand-missing =
+    `{ $text }` has an operator with nothing on one side, so it holds a blank there. Write what is missing, or `()` for a blank on purpose.
+
+# $text is the math written in a `<number>`.
+number-holds-blank =
+    A number can't hold a blank, and `{ $text }`, written in it, holds one. Write what is missing.
+
+# $text is what was written. $reason is `reference` for a reference read in
+# math that gives no single value, and `point` where a point is needed.
+math-not-read =
+    { $reason ->
+        [reference] `{ $text }` can't be used in math here, because it doesn't give one value.
+        [point] `{ $text }` can't be read as a point. Write a point as in `(1, 2)`.
+       *[other] `{ $text }` can't be read as math.
+    }
+
+# $text is plain text compared in a `<boolean>`, with quotes around it.
+text-compared-with-quotes =
+    The quotes in `{ $text }` are part of the text compared. Write it without them to compare with the characters between them.
+
+# `isResponse` is an attribute name.
+is-response-outside-award =
+    `isResponse` on `<{ $componentType }>` is ignored: it marks a response only on a component written in an `<award>`.
+
+# $codes lists the feedback codes with no definition, each in backticks.
+feedback-codes-undefined =
+    No feedback is defined for { $codes }. Write a `<feedbackDefinition>` for each code that is not built in.
+
+# $reason is `noCount` or `noFunction` when that attribute isn't written, and
+# `initialValue` when the initial value's $found entries aren't as many as the
+# function's $expected inputs.
+function-iterates-none =
+    { $reason ->
+        [noCount] This `<functionIterates>` makes no iterates: it needs `numIterates`, how many to make.
+        [noFunction] This `<functionIterates>` makes no iterates: it needs `function`, the function to iterate.
+       *[initialValue] The iterates are blank: the function takes { $expected ->
+            [one] { $expected } input
+           *[other] { $expected } inputs
+        }, and the initial value has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }.
+    }
+
+# $children is a list of tags or pieces of text.
+side-by-side-child-not-a-block =
+    Each panel of a `<sideBySide>` is a block, and these children are not blocks: { $children }. Put them in a `<stack>`.
+
+# $componentType is a math tag, such as `m`; `forAnswer` is an attribute.
+answer-inside-math =
+    An `<answer>` inside `<{ $componentType }>` is not drawn. Write an input in the math, and outside it an `<answer>`, which the input names with `forAnswer`.
+
+# $componentType is an action's tag, such as `updateValue`. $reason says why it
+# can never act, each its own situation: `fixed`, nothing its target reaches can
+# change; `several`, its target $target holds several components, and
+# $suggestion, when $hasSuggestion is `true`, names one; `ordered`, its target
+# is a `<{ $targetType }>`, which orders other values; `dimension`, the new
+# value has $found coordinates and the target $expected; `maxNumber`,
+# `tooManyEntries` and `tooFewEntries`, the new value has $found entries and
+# the list $target takes $expected; `noSuchChoice`, $value
+# is the text of no choice; `refused`, the target has `$attribute="false"`.
+action-can-never-act =
+    { $reason ->
+        [neverShown] This `<{ $componentType }>` can never act: its target is never shown, because its conditions are false as written.
+        [several] { $hasSuggestion ->
+            [true] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Name the one to change, as in `{ $suggestion }`.
+           *[other] This `<{ $componentType }>` can never act: its target `{ $target }` holds several components, and an action changes one. Give the one to change a name, and use that name.
+        }
+        [noTarget] This `<{ $componentType }>` can never act: it has no `target`. Write the value it changes as its `target`.
+        [ordered] This `<{ $componentType }>` can never act: the values of a `<{ $targetType }>` can't be changed as a whole. Change what it orders instead.
+        [newValueBoolean] This `<{ $componentType }>` can never act: its `newValue` is true or false, and its target holds a number or math. Write a `newValue` of the target's type.
+        [targetBoolean] This `<{ $componentType }>` can never act: its target holds true or false, and its `newValue` is a number, math or text. Write a `newValue` of the target's type.
+        [dimension] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } coordinate
+           *[other] { $found } coordinates
+        }, and its target has { $expected }, which can't change.
+        [noSuchChoice] This `<{ $componentType }>` can never act: its `newValue`, `{ $value }`, is the text of none of its target's choices. Write the text of one of them.
+        [maxNumber] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and the `maxNumber` of `{ $target }` is { $expected }.
+        [tooManyEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. To add entries, write a list of its own in it, such as `<list name="more"/>`, and set that one.
+        [tooFewEntries] This `<{ $componentType }>` can never act: its `newValue` has { $found ->
+            [one] { $found } entry
+           *[other] { $found } entries
+        }, and `{ $target }` takes { $expected }, one for each it reads from elsewhere. Write that many.
+        [refused] This `<{ $componentType }>` can never act: `{ $target }` has `{ $attribute }="false"`.
+       *[fixed] This `<{ $componentType }>` can never act: its target can never change. It is fixed, or computed in a way that can't be reversed, such as a sum of two values.
+    }
+
+# $action is an action's name, which stays in English.
+action-refused-now =
+    `{ $action }` changed nothing: its target doesn't allow it now.
+
+# $action is an action's name, which stays in English.
+action-changes-components =
+    This `<callAction>` does nothing: `{ $action }` is not supported here, such as in a repeat.
+
+# $value is the `target` as written.
+search-sorted-target-not-a-number =
+    `{ $value }` is not a number, so it has no place among the numbers of this `<searchSorted>`, which gives 0.
+
+# $property is what a reader would change, such as `mi.value`, and $component
+# its component. $bound is `reference` when it is bound to $reference, and
+# `computed` when $reference is computed from the math $text.
+change-can-never-land =
+    { $bound ->
+        [computed] A change to `{ $property }` is always undone: `{ $reference }`, which it is bound to, is `{ $text }`, and that is fixed or can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+        [reference] A change to `{ $property }` is always undone: `{ $reference }`, which it is bound to, is fixed, or computed in a way that can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+       *[other] A change to `{ $property }` is always undone: what it is bound to is fixed, or computed in a way that can't be reversed. Bind it to something that can change, or make `{ $component }` disabled to only show the value.
+    }
+
+# $property and $source are values, such as `P.x`.
+change-reaches-source-twice =
+    A change to `{ $property }` is refused: it depends on `{ $source }` in more than one way, so no change to `{ $source }` is sure to give the value asked for.
+
+# $reason is `slope` for a segment placed by a slope and a length, `list` for a
+# list of points in the plane, and otherwise `attribute`.
+coordinate-third-dropped =
+    { $reason ->
+        [slope] The third coordinate of a point in `{ $attribute }` is dropped: a slope and a length place the segment in the plane.
+        [list] The third coordinate of a point in this list is dropped: the list takes points in the plane.
+       *[attribute] The third coordinate of a point in `{ $attribute }` is dropped, because it takes points in the plane.
+    }
+
+coordinate-third-zero =
+    A point in `{ $attribute }` has two coordinates beside one with three, so its third coordinate is 0.
+
+# A `<label>` in a `<legend>`. $reason is `forObject` when it names an object
+# with that attribute.
+legend-label-not-drawn =
+    { $reason ->
+        [forObject] This `<label>` isn't drawn: the object its `forObject` names isn't drawn in the legend's graph.
+       *[noStyleLeft] This `<label>` isn't drawn: the other labels of the legend have taken every style in the graph.
+    }
+
+cascade-message-not-shown =
+    { $place ->
+        [beforeFirstStep] A `<cascadeMessage>` before the first step of a `<cascade>` is never shown, because no gap comes before that step.
+       *[elsewhere] This `<cascadeMessage>` is not shown. Write it directly in a `<cascade>`, or in one of its steps.
+    }

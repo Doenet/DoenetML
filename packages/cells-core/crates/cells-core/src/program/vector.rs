@@ -3228,9 +3228,13 @@ impl VecOp {
                 let points = intersect(a, b, inp);
                 let cap = Figure::cap(a, b);
                 for (k, o) in out[..2 * cap].iter_mut().enumerate() {
-                    *o = points
-                        .get(k / 2)
-                        .map_or(crate::program::MISSING, |p| p[k % 2]);
+                    // Past the points there are is no point at all, a
+                    // blank (`is_whole`), and not one of blank coordinates.
+                    *o = match points.get(k / 2) {
+                        Some(p) => p[k % 2],
+                        None if k % 2 == 1 => crate::program::WHOLE,
+                        None => crate::program::MISSING,
+                    };
                 }
                 out[2 * cap] = points.len() as f64;
                 // A regular polygon's count grown past the room for it:

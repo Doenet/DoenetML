@@ -100,7 +100,7 @@ impl<'a> Planning<'a> {
                 node,
                 "doenet-i0048",
                 message,
-                std::collections::BTreeMap::from([
+                Vec::from([
                     ("value", "0".to_string()),
                     ("attribute", "styleNumber".to_string()),
                     ("default", "1".to_string()),
@@ -357,7 +357,10 @@ impl<'a> Planning<'a> {
     /// key can't take read as not written (DIAGNOSTICS-2.8). One read from
     /// what a reader enters gives an info at the attribute, decided at
     /// compile and there for good (DIAGNOSTICS-2.2, #3949), as a setting's.
-    /// One written as literal text the document reads as written.
+    /// One written as literal text the document reads as written. A
+    /// `<styleDefinition>`'s values and a `<stylePalette>`'s `palette` the
+    /// same (#4203), which the document makes its scope's table of; one in
+    /// a repeat, whose iterations share their scope's table, is refused.
     pub(super) fn plan_style_overrides(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
             node,
@@ -365,17 +368,33 @@ impl<'a> Planning<'a> {
             component_type,
             ..
         } = *self.rd.own_row(t, e);
-        // A style definition's settings are the style's, which the scope's
-        // table reads, not an override of its own.
-        if node == NodeId::NONE
-            || component_type.def().presentation.is_empty()
-            || component_type.def().flags.style_definition
-        {
+        if node == NodeId::NONE || component_type.def().presentation.is_empty() {
             return Ok(());
         }
+        use crate::style::{Key, table::Kind};
         let d = self.rd.dast;
-        for (k, key) in crate::style::OVERRIDES.into_iter().enumerate() {
-            let name = key.name();
+        let flags = component_type.def().flags;
+        let of_scope = flags.style_definition || flags.style_palette;
+        let settings: Vec<(u8, &'static str, Kind)> = if flags.style_palette {
+            vec![(crate::style::PALETTE, "palette", Kind::Text)]
+        } else if flags.style_definition {
+            // The attributes written, few of the keys there are.
+            d.attrs(node)
+                .filter_map(|a| Key::of(d.attr_name(a)))
+                .map(|key| {
+                    (
+                        crate::style::definition_setting(key),
+                        key.name(),
+                        key.kind(),
+                    )
+                })
+                .collect()
+        } else {
+            (crate::style::OVERRIDES.into_iter().enumerate())
+                .map(|(k, key)| (k as u8, key.name(), key.kind()))
+                .collect()
+        };
+        for (k, name, takes) in settings {
             if !component_type
                 .def()
                 .presentation
@@ -390,12 +409,55 @@ impl<'a> Planning<'a> {
             if self.rd.attr_text(a).is_some() {
                 continue;
             }
-            let kind = match key.kind() {
-                crate::style::table::Kind::Number => ValueKind::Number,
-                crate::style::table::Kind::Boolean => ValueKind::Boolean,
-                crate::style::table::Kind::Text => ValueKind::Text,
+            if of_scope {
+                // A `<text>` of literal text, which the load reads.
+                if !crate::style::is_live_setting(d, node, name) {
+                    continue;
+                }
+                if self.in_a_repeat(t, e) {
+                    let mut warning = crate::Diagnostic::warning(
+                        "cells-unsupported",
+                        Some(node),
+                        format!(
+                            "unsupported: `{name}` of a <{}> in a repeat must be literal: every iteration has the same styles",
+                            component_type.tag()
+                        ),
+                    );
+                    warning.attribute = Some(d.attr_name(a).to_string());
+                    self.ar.report(warning);
+                    continue;
+                }
+            }
+            let kind = match takes {
+                Kind::Number => ValueKind::Number,
+                Kind::Boolean => ValueKind::Boolean,
+                Kind::Text => ValueKind::Text,
             };
-            let source = self.echo_reference(t, e, a, name, Some(kind))?;
+            // One that names nothing, an error at the reference, gives no
+            // value: as if not written.
+            if let Some(m) = self.rd.single_macro(a) {
+                let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+                if self.ar.refs[p.index()].names_nothing() {
+                    continue;
+                }
+            }
+            let source = match self.echo_reference(t, e, a, name, Some(kind)) {
+                // The definition's other values are the style's still.
+                Err(error) if of_scope => {
+                    let error = match error {
+                        Error::BadValue { .. } => Error::Unsupported(format!(
+                            "`{name}` of a <{}> must be literal or one reference",
+                            component_type.tag()
+                        )),
+                        error => error,
+                    };
+                    let mut said = crate::Diagnostic::error(Some(node), &error);
+                    said.attribute = Some(d.attr_name(a).to_string());
+                    self.ar.report(said);
+                    continue;
+                }
+                source => source?,
+            };
             let from_input = kind != ValueKind::Boolean
                 && match self.rd.single_macro(a) {
                     Some(m) => {
@@ -421,7 +483,11 @@ impl<'a> Planning<'a> {
                     "cells-setting-default",
                     Some(node),
                     format!(
-                        "`{attr}` is read from what a reader enters: while it is no value `{attr}` takes, the style's own is used"
+                        "`{attr}` is read from what a reader enters: while it is no value `{attr}` takes, {} is used",
+                        match k {
+                            crate::style::PALETTE => "the default palette",
+                            _ => "the style's own",
+                        }
                     ),
                 );
                 info.args =
@@ -433,9 +499,23 @@ impl<'a> Planning<'a> {
             let mut wiring = ElemWiring::resume(component_type, ports);
             let port = wiring.hidden(source);
             self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
-            self.planned.style_overrides.insert((node, k as u8), port);
+            let ports = self.planned.style_overrides.entry(node).or_default();
+            // A copy's is planned as its source's.
+            ports.retain(|&(at, _)| at != k);
+            ports.push((k, port));
         }
         Ok(())
+    }
+
+    /// Whether element `e` is made once for each iteration of a repeat.
+    fn in_a_repeat(&self, mut t: TemplateId, mut e: ElemId) -> bool {
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            if at != t && matches!(row.component_type.tag(), "repeat" | "repeatForSequence") {
+                return true;
+            }
+            (t, e) = (at, ae);
+        }
+        false
     }
 
     /// `source` as an operator's argument: a constant, else a hidden port

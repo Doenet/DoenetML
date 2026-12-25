@@ -58,6 +58,21 @@ component! {
     planner: Plan(plan),
 }
 
+/// The error of an `<updateValue>` that can never act, for `why`: `reason`
+/// and `args` fill the message of its code (#4120).
+fn cannot_act(
+    reason: &'static str,
+    why: &str,
+    args: Vec<(&'static str, String)>,
+) -> crate::error::Error {
+    crate::error::Error::ActionCannotAct {
+        tag: ComponentType::UpdateValue.tag(),
+        why: why.to_string(),
+        reason,
+        args,
+    }
+}
+
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -68,8 +83,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
         && ctx.ref_never_shown(*p)
     {
-        return Err(crate::error::Error::ActionCannotAct(
-            "this <updateValue> can never act: its target is never shown, as its conditions are false as written.".into(),
+        return Err(cannot_act(
+            "neverShown",
+            "its target is never shown, as its conditions are false as written.",
+            vec![],
         ));
     }
     // A wrapper of one (a group, a pick, a case) as a target is its
@@ -82,11 +99,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A wrapper of several names no one component to change (#4120,
     // ACTIONS-1.6).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && let Some(why) = ctx.names_several(*p)
+        && let Some((target, one)) = ctx.names_several(*p)
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: {why}"
-        )));
+        let shown = match &one {
+            Some(one) => format!("`{one}`"),
+            None => "the name of one of them".to_string(),
+        };
+        let mut args = vec![("target", target.clone())];
+        args.push((
+            "hasSuggestion",
+            if one.is_some() { "true" } else { "other" }.into(),
+        ));
+        args.extend(one.map(|one| ("suggestion", one)));
+        return Err(cannot_act(
+            "several",
+            &format!(
+                "its target `{target}` holds several components, and an action changes one. Write the one to change, as {shown}."
+            ),
+            args,
+        ));
     }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
     let pressed_otherwise = super::in_trigger_set(ctx)
@@ -97,8 +128,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
     // No target: it can never act (#4120, ACTIONS-1.6).
     if attrs.target.is_none() {
-        return Err(crate::error::Error::ActionCannotAct(
-            "this <updateValue> can never act: it has no target. Write the value it changes as its target.".into(),
+        return Err(cannot_act(
+            "noTarget",
+            "it has no target. Write the value it changes as its target.",
+            vec![],
         ));
     }
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
@@ -110,10 +143,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Ok(Some(ty)) = ctx.reference_type(*p)
         && ty.def().flags.takes_no_whole_write
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: a <{}>'s values take no change as a whole; change what it orders instead.",
-            ty.tag()
-        )));
+        return Err(cannot_act(
+            "ordered",
+            &format!(
+                "a <{}>'s values take no change as a whole; change what it orders instead.",
+                ty.tag()
+            ),
+            vec![("targetType", ty.tag().to_string())],
+        ));
     }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
@@ -152,7 +189,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 (ctx.ref_written_text(*p, "maxNumber"))
                     .and_then(|max| max.trim().parse::<f64>().ok())
                     .filter(|&max| given as f64 > max.max(0.0).floor())
-                    .map(|max| format!("the `maxNumber` of `{list}` is {max}"))
+                    .map(|max| {
+                        (
+                            "maxNumber",
+                            max.max(0.0).floor() as usize,
+                            format!("the `maxNumber` of `{list}` is {max}"),
+                        )
+                    })
             } else {
                 (ctx.reference_entries(*p).map(|entries| entries.len()))
                     .filter(|&takes| takes != given)
@@ -167,14 +210,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         if given > takes {
                             why.push_str(". To add entries, write a list of its own in it, `<list name=\"more\"/>`, and set that one");
                         }
-                        why
+                        let reason = if given > takes {
+                            "tooManyEntries"
+                        } else {
+                            "tooFewEntries"
+                        };
+                        (reason, takes, why)
                     })
             };
-            if let Some(why) = why {
-                return Err(crate::error::Error::ActionCannotAct(format!(
-                    "this <updateValue> can never act: its newValue has {given} {}, and {why}.",
-                    if given == 1 { "entry" } else { "entries" }
-                )));
+            if let Some((reason, takes, why)) = why {
+                return Err(cannot_act(
+                    reason,
+                    &format!(
+                        "its newValue has {given} {}, and {why}.",
+                        if given == 1 { "entry" } else { "entries" }
+                    ),
+                    vec![
+                        ("target", list),
+                        ("found", given.to_string()),
+                        ("expected", takes.to_string()),
+                    ],
+                ));
             }
         }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
@@ -244,7 +300,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         && kind == Some(ValueKind::Number)
                         && reads_as_condition(ctx, &v.nodes)) =>
             {
-                Some("its newValue is true or false, which its number or math target can't hold")
+                Some((
+                    "newValueBoolean",
+                    "its newValue is true or false, which its number or math target can't hold",
+                ))
             }
             Some(ValueKind::Boolean)
                 if literal.is_some_and(|t| t.parse::<f64>().is_ok())
@@ -253,16 +312,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         Some(ValueKind::Number | ValueKind::Math | ValueKind::Text)
                     ) =>
             {
-                Some(
+                Some((
+                    "targetBoolean",
                     "its newValue is a number, a math or a text, which its boolean target can't hold",
-                )
+                ))
             }
             _ => None,
         };
-        if let Some(reason) = reason {
-            return Err(crate::error::Error::ActionCannotAct(format!(
-                "this <updateValue> can never act: {reason}. Write a newValue of the target's type."
-            )));
+        if let Some((reason, why)) = reason {
+            let why = format!("{why}. Write a newValue of the target's type.");
+            return Err(cannot_act(reason, &why, vec![]));
         }
     }
     // A newValue that would change a point's or a vector's dimension, both
@@ -277,9 +336,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(dims) = ctx.ref_written_dims(*p)
         && new_dims != dims
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
-        )));
+        return Err(cannot_act(
+            "dimension",
+            &format!(
+                "its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
+            ),
+            vec![
+                ("found", new_dims.to_string()),
+                ("expected", dims.to_string()),
+            ],
+        ));
     }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
@@ -344,10 +410,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
-            literal.trim()
-        )));
+        return Err(cannot_act(
+            "noSuchChoice",
+            &format!(
+                "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+                literal.trim()
+            ),
+            vec![("value", literal.trim().to_string())],
+        ));
     }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which

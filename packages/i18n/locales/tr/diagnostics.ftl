@@ -459,6 +459,10 @@ reference-no-referent = Başvuru için gönderge bulunamadı: `{ $reference }`
 
 reference-multiple-referents = Başvuru için birden çok gönderge bulundu: `{ $reference }`
 
+reference-names-nothing = Başvuru için gönderge bulunamadı: `{ $reference }`
+
+reference-names-several = Başvuru için birden çok gönderge bulundu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ögesinin { $attribute } özniteliğinin biçimi geçersiz.

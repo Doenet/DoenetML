@@ -621,6 +621,8 @@ impl<'a> PlanCtx<'_, 'a> {
                     }
                     show(self, wiring, p)
                 }
+                // Nothing of it, as anywhere (PLACEMENT-1.4).
+                NodeKind::Element if d.str(n) == "setup" => continue,
                 // An element the type builds (a `<text>`'s, ADR 0053):
                 // as it shows in text; a group of several, written or an
                 // extend of one, its content (PLACEMENT-1.1).
@@ -1110,7 +1112,11 @@ impl<'a> PlanCtx<'_, 'a> {
             }
             let numbered = match self.written_flag(row, "number") {
                 None => return Ok(None),
-                Some(on) => on.unwrap_or(numbered_default),
+                Some(Some(on)) => on,
+                // A copied row by what its source writes.
+                Some(None) => (self.p.rd.own_row(t, row).extend)
+                    .and_then(|p| self.p.number_written(t, p))
+                    .unwrap_or(numbered_default),
             };
             if numbered {
                 let Some(tag) = RefProp::named(row_type, "equationTag") else {
@@ -1429,7 +1435,7 @@ impl<'a> PlanCtx<'_, 'a> {
             Some(m) if m.node != NodeId::NONE => m.node,
             _ => self.node(),
         };
-        let mut all = crate::diagnostics::texts(args.iter().cloned());
+        let mut all = crate::diagnostics::texts(args.to_vec());
         all.extend(
             lists
                 .into_iter()
@@ -1456,7 +1462,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return;
         }
         let mut d = Diagnostic::info(code, Some(node), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         let lists = lists.into_iter();
         (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
         self.p.ar.report(d);
@@ -2310,7 +2316,7 @@ impl<'a> PlanCtx<'_, 'a> {
             && self
                 .p
                 .rd
-                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
+                .holds_several(&self.p.ar, self.p.rd.template_up(self.t, r.hops), x)
     }
 
     /// Reference `p` to a select of one whose pick is one list written
@@ -3240,9 +3246,10 @@ impl<'a> PlanCtx<'_, 'a> {
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
-            self.warn(
+            self.warn_with(
                 crate::compile::ir::expr::MISSING_OPERAND,
                 &crate::compile::ir::expr::missing_operand(&text),
+                &[("text", text.trim().to_string())],
             );
         }
         self.p
@@ -3985,8 +3992,9 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Why bare reference `p`, an action's target, names no one component:
     /// the wrapper of several it names (a `<group>` of several, a
     /// `<repeat>`, a `<repeatForSequence>`), as written, and what to write
-    /// instead (ACTIONS-1.6). None when it names anything else.
-    pub(crate) fn names_several(&self, p: RefId) -> Option<String> {
+    /// instead, where one of them has a name (ACTIONS-1.6). None when it
+    /// names anything else.
+    pub(crate) fn names_several(&self, p: RefId) -> Option<(String, Option<String>)> {
         let plan = &self.p.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -3997,7 +4005,7 @@ impl<'a> PlanCtx<'_, 'a> {
             self.ref_written_tag(p),
             Some("repeat" | "repeatForSequence")
         ) {
-            format!("`{shown}[1]`")
+            Some(format!("{shown}[1]"))
         } else {
             let (gt, ge) = rd.group_of_several(&self.p.ar, self.t, p)?;
             let name = rd.elem_children(gt, ge).iter().find_map(|&k| {
@@ -4006,14 +4014,9 @@ impl<'a> PlanCtx<'_, 'a> {
                     .then(|| rd.attr_text(d.attr_peek(node, "name")?))
                     .flatten()
             });
-            match name {
-                Some(name) => format!("`{shown}.{}`", name.trim()),
-                None => "the name of one of them".to_string(),
-            }
+            name.map(|name| format!("{shown}.{}", name.trim()))
         };
-        Some(format!(
-            "its target `{shown}` holds several components, and an action changes one. Write the one to change, as {one}."
-        ))
+        Some((shown, one))
     }
 
     /// The literal text the element reference `p` names by a path of names
@@ -5278,7 +5281,7 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let source = self.ref_shown(p);
         let message = what.message(&source);
-        let args = std::collections::BTreeMap::from([
+        let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),
             ("source", source),
             ("itemType", what.item_type),
@@ -5349,7 +5352,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_with(node, code, message, args)
     }
 
@@ -5363,7 +5366,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) -> Warned {
         let node = self.node();
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
 
@@ -5378,7 +5381,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::warning(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         self.p.ar.report(d);
     }
 
@@ -5394,7 +5397,7 @@ impl<'a> PlanCtx<'_, 'a> {
         args: &[(&'static str, String)],
     ) {
         let mut d = Diagnostic::info(code, Some(self.node()), message.into());
-        d.args = crate::diagnostics::texts(args.iter().cloned());
+        d.args = crate::diagnostics::texts(args.to_vec());
         d.attribute = attr.map(str::to_string);
         self.p.ar.report(d);
     }
@@ -5510,7 +5513,7 @@ impl<'a> PlanCtx<'_, 'a> {
         message: &str,
         args: &[(&'static str, String)],
     ) -> Warned {
-        let args = args.iter().cloned().collect();
+        let args = args.to_vec();
         let node = self.p.rd.owned_row(self.t, self.e, child.0).node;
         self.p.ar.warn_at_attribute(node, attr, code, message, args)
     }
@@ -6291,15 +6294,7 @@ impl PlanCtx<'_, '_> {
     /// into (an `<mrow>`'s display). None at the root. A dependency in the
     /// tree (ADR 0050).
     pub(crate) fn enclosing_type(&self) -> Option<ComponentType> {
-        let (mut t, mut e) = (self.t, self.e);
-        while let Some((at, ae, row)) = self.p.rd.enclosing_row(t, e) {
-            let ty = row.component_type;
-            if ty.structure_kind().is_none() {
-                return Some(ty);
-            }
-            (t, e) = (at, ae);
-        }
-        None
+        self.p.enclosing_type(self.t, self.e)
     }
 
     /// Attribute `name` as written on the element's nearest ancestor that
@@ -6578,6 +6573,27 @@ impl Planning<'_> {
                 .flatten()
                 .and_then(|a| self.rd.attr_text(a))
         };
+        // Written with a reference to a text, that text, followed.
+        if let Some(m) = (node != NodeId::NONE)
+            .then(|| d.attr(node, "submitLabel"))
+            .flatten()
+            .filter(|&a| self.rd.attr_text(a).is_none())
+            .map(|a| self.rd.single_macro(a))
+        {
+            let scope = self.rd.own_row(t, e).name_scope;
+            let named = m.and_then(|m| self.rd.plan_ref(&mut self.ar, t, scope, m).ok());
+            if let Some(p) = named
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+            {
+                return Source::reference(p);
+            }
+            self.ar.error_at(
+                node,
+                &Error::AttributeWrittenAsReference {
+                    attr: "submitLabel".into(),
+                },
+            );
+        }
         let text = if let Some(text) = written("submitLabel") {
             text
         } else if let Some(text) = written("submitLabelNoCorrectness") {

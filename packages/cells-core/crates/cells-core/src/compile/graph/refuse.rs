@@ -741,18 +741,27 @@ pub(crate) fn refuse_warnings(
             None => who.clone(),
         };
         warnings.push(match finding {
-            Finding::Twice { source } => Diagnostic::warning(
-                "cells-request-reaches-its-source-twice",
-                node,
-                format!(
-                    "a request on '{prop}' is refused: the value it would write, '{}', reaches it along more than one path, so the request could not land where it asks",
-                    slot_label(g, c, d.def(source))
-                ),
-            ),
+            Finding::Twice { source } => {
+                let source = slot_label(g, c, d.def(source));
+                Diagnostic {
+                    args: crate::diagnostics::texts(vec![
+                        ("property", prop.clone()),
+                        ("source", source.clone()),
+                    ]),
+                    ..Diagnostic::warning(
+                        "cells-request-reaches-its-source-twice",
+                        node,
+                        format!(
+                            "a request on '{prop}' is refused: the value it would write, '{source}', reaches it along more than one path, so the request could not land where it asks"
+                        ),
+                    )
+                }
+            }
             Finding::Nowhere | Finding::Unwritable { drops: true } => {
                 // The reference the element is bound to, as written, which
                 // the message quotes.
                 // Its `bindValueTo`, else the reference that is its content.
+                let mut args = vec![("property", prop.clone()), ("component", who.clone())];
                 let quoted = node
                     .and_then(|n| {
                         let d = c.dast;
@@ -765,12 +774,23 @@ pub(crate) fn refuse_warnings(
                     })
                     .map(|m| {
                         let written = c.dast.macro_written(m);
+                        args.push(("reference", format!("${written}")));
                         match written_as(c.dast, &written) {
-                            Some(text) => format!("`${written}`, written as `{text}`, "),
-                            None => format!("`${written}` "),
+                            Some(text) => {
+                                args.push(("bound", "computed".to_string()));
+                                args.push(("text", text.clone()));
+                                format!("`${written}`, written as `{text}`, ")
+                            }
+                            None => {
+                                args.push(("bound", "reference".to_string()));
+                                format!("`${written}` ")
+                            }
                         }
                     })
-                    .unwrap_or_default();
+                    .unwrap_or_else(|| {
+                        args.push(("bound", "other".to_string()));
+                        String::new()
+                    });
                 let mut warning = Diagnostic::warning(
                     "cells-request-lands-nowhere",
                     node,
@@ -778,6 +798,7 @@ pub(crate) fn refuse_warnings(
                         "a change to '{prop}' can never land: what it is bound to, {quoted}reaches only values that are fixed or computed with no way back (a power, a comparison), so a change is undone; to change the value, bind to something that can change, and to only show it, make '{who}' disabled or fixed"
                     ),
                 );
+                warning.args = crate::diagnostics::texts(args);
                 if on_index && node.is_some_and(|n| c.dast.attr_peek(n, "bindValueTo").is_some()) {
                     warning.attribute = Some("bindValueTo".to_string());
                 }

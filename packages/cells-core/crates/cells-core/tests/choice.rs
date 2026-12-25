@@ -2885,3 +2885,104 @@ fn a_value_drawn_and_not_fixed_takes_a_write() {
     set(&mut doc, "d", "value", 1.0);
     assert_eq!(text(&doc, "q"), "jw5dx3");
 }
+
+/// A `<setup>` among a select's options or a conditional's cases is none of
+/// them, and what it holds is read by name, from the branches too; one among
+/// the items of a list, or in a text, adds nothing to it (PLACEMENT-1.4,
+/// #3899).
+#[test]
+fn a_setup_among_branches_or_items_is_none_of_them() {
+    let src = r#"<select name="s"><setup><number name="n">5</number></setup><option><math>$n+1</math></option></select>
+<conditionalContent name="c"><setup><number name="m">7</number></setup><case condition="false"><math>1</math></case><else><math>$m+1</math></else></conditionalContent>
+<list name="l"><setup><math name="k">3</math></setup>$k 4 <select><setup><number name="h">1</number></setup><option><math>9</math></option></select></list>
+<p name="p">$s|$n|$s.n|$c|$m|$l|$l.numItems|<text>a<setup><text name="b">q</text></setup>c$b</text></p>"#;
+    let doc = load(src).unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "5 + 1|5|5|7 + 1|7|3, 4, 9|3|acq"
+    );
+}
+
+/// A child of a select that is no option does nothing, with a warning at
+/// it; a reference to an option is an error, and no option (#3899).
+#[test]
+fn a_child_of_a_select_that_is_no_option_is_reported() {
+    for (src, codes) in [
+        (
+            r#"<p name="p"><select><sort>3 1 2</sort><option><math>1</math></option></select></p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<select name="t"><option name="a"><math>x</math></option></select><p name="p"><select>$t.a<option><math>1</math></option></select></p>"#,
+            vec!["doenet-w0104"],
+        ),
+        (
+            r#"<select name="t"><setup><selectFromSequence name="q" from="1" to="9"/></setup><option><math>$q</math></option></select><p name="p"><math>1</math><select copy="$t"/></p>"#,
+            vec!["cells-unsupported"],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+        assert!(
+            doc.rendered_text(doc.resolve_path("p").unwrap())
+                .contains('1'),
+            "{src}"
+        );
+    }
+}
+
+/// A group or a conditional named inside a choice in another choice is read
+/// as the one component it stands for, as the cases shown change (#3840).
+#[test]
+fn a_group_or_a_conditional_inside_two_choices_is_read_as_its_one() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><booleanInput name="d"/>
+<conditionalContent name="o"><case condition="$b"><p>k</p><conditionalContent name="s"><case condition="$d"><group name="cc"><math>1</math></group></case><else><group name="cc"><math>2</math></group></else></conditionalContent></case><else><math name="cc">3</math></else></conditionalContent>
+<select name="s2"><option><section name="s1"><select name="s"><option><p>a</p><conditionalContent name="cc"><case condition="$d"><math>x</math></case></conditionalContent></option></select></section></option></select>
+<p name="p">$o.cc <math>$o.cc+1</math> $s2.s1.cc $s2.s1.s.cc</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3 3 + 1 ＿ ＿");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2 2 + 1 ＿ ＿");
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1 1 + 1 x x");
+}
+
+/// A conditional named in an option is what its case shows, whole, in math
+/// and in an extend, and a list there is as long as the one shown.
+#[test]
+fn a_conditional_in_an_option_follows_its_case() {
+    let mut doc = load(
+        r#"<booleanInput name="d"/>
+<select name="s"><option><p>a</p><conditionalContent name="cc"><case condition="$d"><math>x</math></case><else><math>y</math></else></conditionalContent><conditionalContent name="l"><case condition="$d"><list type="number">1 2 3</list></case><else><list type="number">4</list></else></conditionalContent></option></select>
+<p name="p">$s.cc <math>$s.cc+1</math> <math extend="$s.cc"/> $s.l</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "y y + 1 y 4");
+    set(&mut doc, "d", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "x x + 1 x 1, 2, 3");
+}
+
+/// A property after an index past the end of what one case has is nothing
+/// while that case shows, as the index alone is (#4584).
+#[test]
+fn a_property_past_the_end_of_one_case_is_blank_there() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/>
+<graph><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2" valueName="v"><point>($v,1)</point></repeat></case><else><repeat name="r" for="3" valueName="v"><point>($v,7)</point></repeat></else></conditionalContent></graph>
+<p name="p">$cc.r[1].x|$cc.r[2].x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1|2");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "3|＿");
+}

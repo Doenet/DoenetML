@@ -519,6 +519,10 @@ reference-no-referent = ႁႃဢမ်ႇႁၼ် တီႈဢၼ် reference
 
 reference-multiple-referents = ႁၼ် တီႈဢၼ် reference ၼႄ လၢႆဢၼ်: `{ $reference }`
 
+reference-names-nothing = ႁႃဢမ်ႇႁၼ် တီႈဢၼ် reference ၼႄ: `{ $reference }`
+
+reference-names-several = ႁၼ် တီႈဢၼ် reference ၼႄ လၢႆဢၼ်: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = ႁၢင်ႈႁႅၼ်း ၶွင် attribute { $attribute } ၶွင် `<{ $componentType }>` ဢမ်ႇထုၵ်ႇမႅၼ်ႈ။

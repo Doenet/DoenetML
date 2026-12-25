@@ -439,6 +439,10 @@ reference-no-referent = Tsy hita izay tondroin'ny fanondroana: `{ $reference }`
 
 reference-multiple-referents = Maro ny hita tondroin'ny fanondroana: `{ $reference }`
 
+reference-names-nothing = Tsy hita izay tondroin'ny fanondroana: `{ $reference }`
+
+reference-names-several = Maro ny hita tondroin'ny fanondroana: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Tsy mety ny endriky ny attribute { $attribute } amin'ny `<{ $componentType }>`.

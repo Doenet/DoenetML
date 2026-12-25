@@ -6569,3 +6569,25 @@ fn a_curve_sends_a_domain_with_one_end() {
         serde_json::json!([["interval", ["tuple", 0.0, {"$": "Inf"}], ["tuple", true, false]]])
     );
 }
+
+/// A vector, a line, an angle, a matrix and an atom in math notation are
+/// the LaTeX each draws outside a graph, not left out.
+#[test]
+fn math_notation_shows_a_vector_and_a_line_named_in_it() {
+    let doc = load(
+        r#"<graph decorative><vector name="v"/><vector name="z" head="(1,2,3)"/><line name="l">y = 2x+1</line><angle name="a" radians="1"/></graph>
+           <setup><matrix name="M"><row>1 2</row></matrix><atom name="at" symbol="C"/></setup>
+           <p><m name="m1">v = $v</m> <m name="m2">$z</m> <m name="m3">$l</m> <m name="m4">$a</m> <m name="m5">$M</m> <m name="m6">$at</m></p>
+           <md name="md"><mrow>w = $v</mrow></md>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let latex = |name: &str| props(element(&root, &view, &doc, name))["latex"].clone();
+    assert_eq!(latex("m1"), r"v = \left( 1, 0 \right)");
+    assert_eq!(latex("m2"), r"\left( 1, 2, 3 \right)");
+    assert_eq!(latex("m3"), "y = 2 x + 1");
+    assert_eq!(latex("m4"), "1");
+    assert_eq!(latex("m5"), r"\begin{bmatrix} 1 & 2 \end{bmatrix}");
+    assert_eq!(latex("m6"), r"\text{C}");
+    assert_eq!(latex("md"), r"\notag w = \left( 1, 0 \right)");
+}

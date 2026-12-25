@@ -572,6 +572,10 @@ reference-no-referent = Ji bo referansê tu armanc nehate dîtin: `{ $reference 
 
 reference-multiple-referents = Ji bo referansê çend armanc hatin dîtin: `{ $reference }`
 
+reference-names-nothing = Ji bo referansê tu armanc nehate dîtin: `{ $reference }`
+
+reference-names-several = Ji bo referansê çend armanc hatin dîtin: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ji bo taybetmendiya { $attribute } ya `<{ $componentType }>` format nederbasdar e.

@@ -438,6 +438,10 @@ reference-no-referent = ຫາສິ່ງທີ່ການອ້າງອີ�
 
 reference-multiple-referents = ພົບຫຼາຍສິ່ງທີ່ການອ້າງອີງຊີ້ໄປ: `{ $reference }`
 
+reference-names-nothing = ຫາສິ່ງທີ່ການອ້າງອີງຊີ້ໄປບໍ່ພົບ: `{ $reference }`
+
+reference-names-several = ພົບຫຼາຍສິ່ງທີ່ການອ້າງອີງຊີ້ໄປ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = ຮູບແບບຂອງແອັດທຣິບິວ { $attribute } ຂອງ `<{ $componentType }>` ບໍ່ຖືກຕ້ອງ.
