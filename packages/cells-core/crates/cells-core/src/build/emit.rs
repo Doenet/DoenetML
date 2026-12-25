@@ -584,7 +584,7 @@ impl Emit<'_> {
                 Some(k) => &self.x.compiled.plans.extra_strings[k],
             };
             if let Some(h) = self.x.engine.exact_of_text(text) {
-                exact.insert(cell, h.get());
+                exact.insert(cell, crate::program::Exact::new(h));
             }
         }
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
