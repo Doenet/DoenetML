@@ -342,6 +342,12 @@ impl<'c> Carry<'c> {
             parked,
             withheld: Arc::new(withheld),
             touched: Arc::new(was.touched.iter().map(slot).collect::<crate::Result<_>>()?),
+            submitted: Arc::new(
+                was.submitted
+                    .iter()
+                    .map(|(at, &reads)| Ok((slot(at)?, reads)))
+                    .collect::<crate::Result<_>>()?,
+            ),
             made: Arc::new(
                 was.made
                     .iter()

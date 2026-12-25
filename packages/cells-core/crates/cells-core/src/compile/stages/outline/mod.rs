@@ -1073,9 +1073,10 @@ impl<'a> Outlining<'a> {
             && !component_type.def().flags.derived_items
             && d.attr(el, "extend").is_some()
         {
-            return Err(Error::Banned(format!(
-                "extend on a <{tag}>: reference its iterations instead, as $r[2]"
-            )));
+            return Err(Error::BannedFor {
+                reason: "iterations",
+                message: format!("extend on a <{tag}>: reference its iterations instead, as $r[2]"),
+            });
         }
         // An input made of boxes (a `<matrixInput>`): an extend's boxes are
         // its source's, so it has no size or start of its own, and a

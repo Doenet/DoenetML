@@ -532,7 +532,31 @@ impl<'a> SourceReader<'a> {
                 ar.error_at(node, &Error::BadNumber { attr, text });
                 Ok(None)
             }
-            r => r.map(|v| Some(self.number_of_text_ref(ar, t, v))),
+            r => r.map(|v| {
+                let v = self.no_boolean(ar, t, v);
+                Some(self.number_of_text_ref(ar, t, v))
+            }),
+        }
+    }
+
+    /// Number `v` as an attribute reads it: one reference to a boolean is
+    /// a type mix, the blank with a warning at it, as in a number's content
+    /// (VALUES-1.4, #4541).
+    pub(in crate::compile) fn no_boolean(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        v: Source,
+    ) -> Source {
+        match v {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
+                if self.ref_value_kind(ar, t, p) == Some(ValueKind::Boolean) =>
+            {
+                let node = ar.refs[p.index()].node;
+                let message = boolean_as_number(&self.dast.macro_display(node));
+                ar.type_mix(node, &message)
+            }
+            v => v,
         }
     }
 

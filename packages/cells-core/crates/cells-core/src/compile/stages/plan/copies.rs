@@ -422,7 +422,7 @@ impl<'a> Planning<'a> {
                     });
                 if content || writes("coords") || writes("xs") {
                     let record = self.parsed.record(t, e)?;
-                    return self.plan_record(t, e, component_type, record);
+                    return self.plan_record(t, e, component_type, record, None);
                 }
                 // One beside the others it copied: planned as a point with
                 // that alone, the others held.
@@ -431,7 +431,7 @@ impl<'a> Planning<'a> {
                 let [x, y] = [0, 1].map(|j| seed(Arg::Ref(p, Sel::Coord(j))));
                 let mut props = if given.contains(&true) {
                     let record = self.parsed.record(t, e)?;
-                    self.plan_record(t, e, component_type, record)?;
+                    self.plan_record(t, e, component_type, record, None)?;
                     let mut props = self.tables[t.index()].plans[e.index()].props.clone();
                     for (name, value, given) in [("x", x, given[0]), ("y", y, given[1])] {
                         if let Some(k) = component_type.prop_index(name).filter(|_| !given) {
@@ -716,14 +716,8 @@ impl<'a> Planning<'a> {
             )
     }
 
-    /// The props of an element of a type made from an expression
-    /// ([`ExtendValue::Expr`]) that `extend="$x.prop"` makes of the value
-    /// `p` names.
-    fn extended_expr(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<Source>> {
-        let component_type = self.rd.own_row(t, e).component_type;
-        let Some(ExtendValue::Expr(wire)) = component_type.def().extend_value else {
-            unreachable!("a type made from an expression");
-        };
+    /// The value reference `p` names, as math.
+    fn value_as_math(&mut self, t: TemplateId, p: RefId) -> crate::compile::ir::expr::ExprId {
         // A text read as LaTeX (a `.latex` property, a `<text isLatex>`) is
         // the math its LaTeX writes (VALUES-2.7, #4336), as one in a math
         // is.
@@ -732,6 +726,18 @@ impl<'a> Planning<'a> {
         }
         let id = self.ar.arena.push(Expr::Cell(p));
         self.ar.sym_text.insert(id, SymText::Leaf(p));
+        id
+    }
+
+    /// The props of an element of a type made from an expression
+    /// ([`ExtendValue::Expr`]) that `extend="$x.prop"` makes of the value
+    /// `p` names.
+    fn extended_expr(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<Vec<Source>> {
+        let component_type = self.rd.own_row(t, e).component_type;
+        let Some(ExtendValue::Expr(wire)) = component_type.def().extend_value else {
+            unreachable!("a type made from an expression");
+        };
+        let id = self.value_as_math(t, p);
         // Its own `simplify` and `expand`, as written.
         let node = self.rd.own_row(t, e).node;
         let written = |name: &str| {
@@ -770,7 +776,7 @@ impl<'a> Planning<'a> {
             _ => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
         };
         let record = self.parsed.record(t, e)?.given_attr(i, value);
-        self.plan_record(t, e, component_type, record)
+        self.plan_record(t, e, component_type, record, None)
     }
 
     /// Each port of planned element `e` that reads reference `p`, a seed of
@@ -827,6 +833,7 @@ impl<'a> Planning<'a> {
             parts.truncate(n);
         }
         let record = self.parsed.record(t, e)?;
+        let writes = record.child_math().is_some();
         let mut made = Vec::new();
         let record = if parts.is_empty() {
             record.given_child_reference(p, self.ar.refs[p.index()].node, kind)
@@ -846,23 +853,28 @@ impl<'a> Planning<'a> {
         };
         let record =
             record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
-        self.plan_record(t, e, component_type, record)?;
+        // Where the planner reads its math as parsed (a subset of the
+        // reals), that math is the reference.
+        let math = (kind == ChildrenKind::Math && !writes)
+            .then(|| crate::compile::api::ParsedMath::Expr(self.value_as_math(t, p)));
+        self.plan_record(t, e, component_type, record, math)?;
         Ok(made)
     }
 
     /// Plans element `e` from `record` by its type's planner, as an element
-    /// that extends nothing.
+    /// that extends nothing, `math` what it reads where it writes none.
     fn plan_record(
         &mut self,
         t: TemplateId,
         e: ElemId,
         component_type: ComponentType,
         record: record::Record,
+        math: Option<crate::compile::api::ParsedMath>,
     ) -> Result<()> {
         let Planner::Plan(plan) = Self::planner(component_type) else {
             unreachable!("a type that reads an extended value as given plans by a function")
         };
-        let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;
+        let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), math))?;
         self.store_wiring(t, e, wiring);
         Ok(())
     }

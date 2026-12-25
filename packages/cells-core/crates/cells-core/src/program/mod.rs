@@ -2111,6 +2111,7 @@ fn run_text(
         SymKind::TextEquals {
             case_insensitive,
             exact,
+            blanks,
         } => {
             let t = texts.as_deref();
             if exact {
@@ -2122,7 +2123,9 @@ fn run_text(
                 });
                 out[0] = match (a, b) {
                     (Some(a), Some(b))
-                        if a == b || (case_insensitive && a.to_lowercase() == b.to_lowercase()) =>
+                        if (blanks || !a.contains(BLANK))
+                            && (a == b
+                                || (case_insensitive && a.to_lowercase() == b.to_lowercase())) =>
                     {
                         1.0
                     }
@@ -2650,6 +2653,9 @@ fn run_text(
             // A type whose value is never blank has no `displayBlanks`.
             if let Some(x) = (inputs.len() > 7).then(|| v(7)).and_then(given) {
                 d.show_blanks = x != 0.0;
+            }
+            if latex && plain {
+                d.show_blanks = false;
             }
             // A math lowered to numbers shows its text as written, its
             // input 8 where it has one (#3471).

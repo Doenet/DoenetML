@@ -159,3 +159,17 @@ fn a_prefill_with_a_removed_string_starts_as_its_latex_read_as_an_entry() {
     let p = doc.resolve_path("p").unwrap();
     assert_eq!(doc.rendered_text(p), r"10|10|x|\$ 10|10 \%|x");
 }
+
+/// A blank in a math input is empty in its `latex`, as in its box; its text
+/// writes it.
+#[test]
+fn a_blank_is_empty_in_an_inputs_latex() {
+    let doc = load(
+        r#"<mathInput name="a" prefill="()/x"/><mathInput name="b"/><p name="p">$a.latex|$a.text|$b.latex|$a</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        r"\frac{}{x}|＿/x||＿/x"
+    );
+}
