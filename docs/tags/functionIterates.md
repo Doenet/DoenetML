@@ -865,6 +865,7 @@ expectedFailures:
             - "after the load: p shows"
             - 'after step 1 (typeMath): no info at "function=\"$f\""'
             - 'after step 2 (typeMath): no info at "function=\"$f\""'
+            - "after step 3 (typeMath): p shows"
 ```
 
 ## Open items
