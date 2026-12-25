@@ -191,6 +191,26 @@ impl<'a> Planning<'a> {
                 ))
             }
         };
+        // An input in a conditional's case is one only a `<when>` reads:
+        // content beside it is compared with none, not with an input the
+        // answer adds, which the reader would type into instead.
+        let in_cases = inputs.is_empty()
+            && (self.rd.elem_children(t, e).into_iter())
+                .any(|k| self.rd.inputs_in_cases(t, k) == Some(true));
+        if in_cases {
+            let content = text_nodes.iter().filter(|&&n| !self.rd.is_blank(n));
+            let read = (content.copied()).all(|n| self.rd.is_when_node(n))
+                && awards
+                    .iter()
+                    .all(|&a| (self.rd.award_form(&self.ar, t, a)).is_ok_and(|f| f.when.is_some()));
+            if !read || self.rd.hand_graded(el)? {
+                return Err(Error::Unsupported(
+                    "an <answer> whose <conditionalContent> or <select> holds its input, with \
+                     anything but a <when> to check it"
+                        .into(),
+                ));
+            }
+        }
         // The choice input its `<choice>`s are sugar for, which outlining
         // made and the answer plans (ADR 0088).
         if let Some(ci) = self.rd.elem_children(t, e).into_iter().find(|&k| {
@@ -229,8 +249,9 @@ impl<'a> Planning<'a> {
             whens_read_choice = true;
         }
         // Then only its whens compare: it is no text or boolean answer.
-        let text_answer = text_answer && !whens_read_choice;
-        let boolean_answer = boolean_answer && !whens_read_choice;
+        let whens_read = whens_read_choice || in_cases;
+        let text_answer = text_answer && !whens_read;
+        let boolean_answer = boolean_answer && !whens_read;
         // A math answer's content beside a `<considerAsResponses>`, with
         // no award, is compared with the input it adds, or with none
         // beside a `forAnswer` input (ANSWERS-1.3, #3667); a hand-graded
@@ -666,6 +687,9 @@ impl<'a> Planning<'a> {
                 Source::alias(live)
             };
             own_input = true;
+        } else if !needs_input && responses.is_empty() && !records_values {
+            // It records nothing: a blank, as what is submitted is.
+            response = Source::Leaf(Leaf::given_math(None));
         }
         let one_input = made_input || inputs.len() == 1;
         let props = self.answer_props(

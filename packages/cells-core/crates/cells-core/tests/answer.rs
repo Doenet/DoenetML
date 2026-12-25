@@ -2345,3 +2345,23 @@ fn a_choice_of_a_math_is_told_as_recorded_and_as_shown() {
     assert_eq!(told(2.0), (some("y"), some("y")));
     assert_eq!(told(3.0), (None, None));
 }
+
+/// An answer that records nothing shows a blank for its response, before a
+/// submission and after, not `NaN`.
+#[test]
+fn an_answer_with_no_response_shows_a_blank() {
+    for answer in [
+        "<when>$i = 4</when>",
+        "<when>true</when>",
+        "<award><when>true</when></award>",
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="i"/><answer name="a">{answer}</answer><p name="p">$a.currentResponses $a.currentResponse $a.submittedResponse</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "＿ ＿ ＿", "{answer}");
+    }
+}

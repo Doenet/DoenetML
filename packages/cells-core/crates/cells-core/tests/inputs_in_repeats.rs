@@ -318,3 +318,79 @@ fn marked_responses_of_two_types_are_undecided_after_a_select_or_a_repeat() {
     let doc = load(r#"<answer name="a"><conditionalContent condition="true"><award><math>1</math></award></conditionalContent></answer>"#).unwrap();
     assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"));
 }
+
+/// The input an answer's conditional holds, one in each case: what is in
+/// the case shown is graded, and what was typed in each is kept.
+#[test]
+fn an_answer_grades_the_input_of_the_case_shown() {
+    let cases = |i: &str| {
+        format!(
+            r#"<conditionalContent name="cc"><case condition="$b">{i}</case><else>{i}</else></conditionalContent>"#
+        )
+    };
+    let shown = cases(r#"<mathInput name="i"/>"#);
+    for answer in [
+        format!("{shown}<award><when>$cc.i = 4</when></award>"),
+        format!("<p>{shown}</p><award><when>$cc.i = 4</when></award>"),
+        format!("{shown}<when>$cc.i = 4</when>"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><answer name="a">{answer}</answer><p name="p">$a.creditAchieved $a.submittedResponses</p>"#
+        ))
+        .unwrap();
+        let submit = |doc: &mut Document| {
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            common::text(doc, "p")
+        };
+        common::type_into(&mut doc, "cc.i", "4");
+        // A `<when>` with no award records none of what it reads.
+        let recorded = |credit: &str, entered: &str| {
+            let entered = if answer.contains("<award>") {
+                entered
+            } else {
+                "＿"
+            };
+            format!("{credit} {entered}")
+        };
+        assert_eq!(submit(&mut doc), recorded("1", "4"), "{answer}");
+        common::set(&mut doc, "b", "value", 1.0);
+        common::type_into(&mut doc, "cc.i", "3");
+        assert_eq!(submit(&mut doc), recorded("0", "3"), "{answer}");
+        common::set(&mut doc, "b", "value", 0.0);
+        assert_eq!(submit(&mut doc), recorded("1", "4"), "{answer}");
+    }
+    // A text or a true or false in a case is read as itself.
+    for (input, is, prop) in [
+        ("<textInput name='i'/>", "<text>b</text>", "text"),
+        ("<booleanInput name='i'/>", "true", "boolean"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><answer name="a">{}<award><when>$cc.i = {is}</when></award></answer>"#,
+            cases(input)
+        ))
+        .unwrap();
+        let to = if prop == "text" { doc.intern("b") } else { 1.0 };
+        common::set(&mut doc, "cc.i", "value", to);
+        let a = doc
+            .resolve_path("a")
+            .unwrap_or_else(|| panic!("{input}: {:?}", doc.diagnostics()));
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(doc.value("a", "credit"), Some(1.0), "{input}");
+    }
+    // Anything else to compare with it is refused, not compared with an
+    // input the answer adds.
+    for rest in ["<award>4</award>", "4", ""] {
+        for held in [shown.clone(), format!("<p>{shown}</p>")] {
+            let doc = load(&format!(
+                r#"<booleanInput name="b"/><answer name="a">{held}{rest}</answer>"#
+            ))
+            .unwrap();
+            assert!(
+                (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+                "{held}{rest}: {:?}",
+                doc.diagnostics()
+            );
+        }
+    }
+}
