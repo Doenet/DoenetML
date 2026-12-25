@@ -1539,8 +1539,58 @@ impl<'c> Stamp<'c> {
         }
     }
 
+    /// The stand-ins of choices whose branches hold copies of a list, made
+    /// before a copy had its referent's length, as long as those are, as the
+    /// build has them (`<case><list extend="$l"/></case>`, #4273). Before
+    /// anything names one, as one that grows has other nodes.
+    fn size_choice_lists(&mut self) {
+        let mut stand_ins: Vec<_> = self.iface.iter().map(|(&k, &w)| (k, w)).collect();
+        stand_ins.sort_unstable();
+        for (_, w) in stand_ins {
+            let MadeKind::StandIn { members } = self.g.made[w as usize].kind.clone() else {
+                continue;
+            };
+            let ty = self.g.made[w as usize].component_type;
+            let mut copies = false;
+            for &m in &members {
+                if let Comp::Elem(t, e) = m
+                    && self.component_type(m) == ty
+                {
+                    let tpl = &self.c.plans.templates[t.index()];
+                    if tpl.plan(e).list == ListLen::AsReferent {
+                        self.context = tpl.row(e).node;
+                        copies |= self.place_list_copy(t, e, &mut Vec::new());
+                    }
+                }
+            }
+            if !copies || members.iter().any(|&m| self.component_type(m) != ty) {
+                continue;
+            }
+            let n = members.iter().map(|&m| self.n_public(m)).max().unwrap_or(0);
+            let made = &self.g.made[w as usize];
+            if n > made.n_public {
+                let (t, base) = (made.template, GraphNode::from_index(self.g.nodes.len()));
+                for port in 0..n {
+                    let port = port as u32;
+                    self.node(t, NodeKind::Made { made: w, port });
+                }
+                let made = &mut self.g.made[w as usize];
+                let (old, len) = (made.base, made.n_public);
+                (made.base, made.n_public) = (base, n);
+                // What it had is read by nothing.
+                for port in 0..len {
+                    self.set(old.offset(port), Def::Alias(base.offset(port)));
+                }
+            }
+            if let Some(&first) = members.first() {
+                self.copy_shape(Comp::Made(w), first);
+            }
+        }
+    }
+
     /// Everything after stamping, in resolve's order.
     fn resolve_all(&mut self) {
+        self.size_choice_lists();
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;

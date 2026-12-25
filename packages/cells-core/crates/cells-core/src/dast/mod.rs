@@ -259,6 +259,9 @@ struct Rare {
     /// The lists that read a collection every case names
     /// ([`Dast::append_case_lists`]).
     case_lists: Option<Box<case_lists::CaseLists>>,
+    /// The lists made around conditionals among a list's items, each with
+    /// what it holds ([`Dast::with_shown_items`]).
+    shown_lists: Vec<(NodeId, NodeId)>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -308,10 +311,29 @@ impl Dast {
         &self.sites
     }
 
+    /// Have child `old` of element `n` be `new`.
+    fn replace_child(&mut self, n: NodeId, old: NodeId, new: NodeId) {
+        let at = self.c_start[n.index()] as usize;
+        let kids = &mut self.children[at..at + self.c_count[n.index()] as usize];
+        if let Some(k) = kids.iter_mut().find(|k| **k == old) {
+            *k = new;
+        }
+    }
+
+    /// Take child `kid` out of element `n`.
+    fn remove_child(&mut self, n: NodeId, kid: NodeId) {
+        let at = self.c_start[n.index()] as usize;
+        let kids = &mut self.children[at..at + self.c_count[n.index()] as usize];
+        if let Some(k) = kids.iter().position(|&k| k == kid) {
+            kids[k..].rotate_left(1);
+            self.c_count[n.index()] -= 1;
+        }
+    }
+
     /// The site node `n` is of, by its place in [`Dast::sites`]: each
     /// site's nodes follow the one before's.
     pub fn site_of_node(&self, n: NodeId) -> Option<usize> {
-        if !self.is_site_node(n) || self.is_case_list_node(n) {
+        if !self.is_site_node(n) || self.is_case_list_node(n) || self.shown_list_item(n).is_some() {
             return None;
         }
         self.sites

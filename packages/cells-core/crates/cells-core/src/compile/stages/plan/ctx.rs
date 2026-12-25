@@ -2083,6 +2083,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.is_one_argument(q).then_some(q)
     }
 
+    /// The conditional with no else that `pieces`, this list's children, are
+    /// alone: a reference to its `choice`, 0 while it shows nothing.
+    pub(crate) fn shown_at_times(&mut self, pieces: &[ListPiece]) -> Option<RefId> {
+        self.p.shown_at_times(self.t, pieces)
+    }
+
     /// The list the conditional reference `p` names bare shows, each case
     /// holding one, all of a length; None for anything else.
     pub(crate) fn list_shown(&mut self, p: RefId) -> Option<RefId> {
@@ -2117,6 +2123,13 @@ impl<'a> PlanCtx<'_, 'a> {
             maths.push(self.with_prop(q, "math").ok()?);
         }
         (!maths.is_empty()).then_some(maths)
+    }
+
+    /// For a count of what the conditional `p` names or reads shows: a
+    /// reference to its `choice`, 0 while it shows nothing. None where it is
+    /// one whatever is shown, or no conditional.
+    pub(crate) fn count_shown(&mut self, p: RefId) -> Option<Result<RefId>> {
+        self.p.count_shown(self.t, p)
     }
 
     /// Whether reference `p` reads what a conditional with no `<else>`
@@ -4267,8 +4280,8 @@ impl<'a> PlanCtx<'_, 'a> {
         let r = &self.p.ar.refs[p.index()];
         r.prop.is_none()
             && r.entries.is_empty()
-            && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
-                if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
+            && matches!(r.steps.split_last(), Some((Step::Iface(cid, path), before))
+                if (!path.is_empty() || self.p.rd.choice(*cid).reactive) && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
     /// Whether `p` names something whole by an index into a repeat or into

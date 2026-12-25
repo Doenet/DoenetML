@@ -512,7 +512,7 @@ fn plan_limited(
         };
         let live =
             crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
-        let varies = !counts.is_empty() || followed.is_some();
+        let mut varies = !counts.is_empty() || followed.is_some();
         let most = match followed {
             Some(source) => {
                 let (written, most) = limit_followed(&mut wiring, source);
@@ -527,6 +527,23 @@ fn plan_limited(
         let live = match most {
             Some(most) => {
                 let live = wiring.hidden(Source::computed(OpSpec::Min, vec![live, most]));
+                entries = kept(&mut wiring, live, entries, 1);
+                live
+            }
+            None => live,
+        };
+        // A conditional alone in it, none of its cases shown: no items.
+        let live = match ctx.shown_at_times(&pieces) {
+            Some(choice) => {
+                varies = true;
+                let shown = wiring.hidden(Source::reference(choice));
+                let any = wiring.hidden(Source::computed_k(OpSpec::Min, shown, 1.0));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                let none = wiring.hidden(Source::constant(0.0));
+                let live = wiring.hidden(Source::computed(
+                    OpSpec::Vec(VecOp::Choose { n: 2 }),
+                    vec![pick, none, live],
+                ));
                 entries = kept(&mut wiring, live, entries, 1);
                 live
             }

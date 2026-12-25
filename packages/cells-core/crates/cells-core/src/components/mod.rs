@@ -3248,7 +3248,9 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 254;
+        // `shown_at_times` and `count_shown`: a list or a count of what a
+        // conditional shows, nothing while it shows no case (#4273).
+        const PLAN_CTX_METHODS: usize = 256;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

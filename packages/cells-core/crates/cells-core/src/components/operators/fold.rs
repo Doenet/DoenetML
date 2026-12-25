@@ -385,7 +385,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                                             vec![pick, one, n],
                                         )));
                                     }
-                                    None => known += 1.0,
+                                    // What a conditional shows, none at
+                                    // times (CHOICES-1.8).
+                                    None => match ctx.count_shown(*p) {
+                                        Some(choice) => {
+                                            let n = wiring.hidden(Source::reference(choice?));
+                                            counts.push(wiring.hidden(Source::computed_k(
+                                                OpSpec::Min,
+                                                n,
+                                                1.0,
+                                            )));
+                                        }
+                                        None => known += 1.0,
+                                    },
                                 },
                             },
                         },

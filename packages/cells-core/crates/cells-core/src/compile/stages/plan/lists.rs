@@ -673,6 +673,7 @@ impl<'a> Planning<'a> {
                 .rd
                 .gathered_lists(self.rd.template_up(t, plan.hops), *x)
                 .map_or_else(Vec::new, <[_]>::to_vec),
+            (None, [.., Step::Iface(..)]) => self.lists_in_cases(p).unwrap_or_default(),
             _ => Vec::new(),
         };
         let cap: Option<Vec<NodeId>> = lists
@@ -890,6 +891,124 @@ impl<'a> Planning<'a> {
                 })
             });
         whole.then(|| self.shown_list(t, p))
+    }
+
+    /// What the conditional reference `p` of template `t` names bare, or one
+    /// written there, shows as an item of a list, read through its interface:
+    /// one value, or a list, whose items they are (CHOICES-1.8, LISTS-2.5).
+    /// None for anything else.
+    pub(super) fn shown_item(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let cid = self.choice_shown(t, p)?;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// Whether reference `p` of template `t` names bare a conditional with no
+    /// else, one [`Self::shown_item`] reads: it shows nothing at times.
+    fn shows_none_at_times(&self, t: TemplateId, p: RefId) -> bool {
+        self.choice_shown(t, p)
+            .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
+    }
+
+    /// Whether reference `p` of template `t` names bare a conditional one of
+    /// whose cases holds a list of a live length.
+    fn shows_live_list(&self, t: TemplateId, p: RefId) -> bool {
+        self.choice_shown(t, p).is_some_and(|cid| {
+            self.rd.choice(cid).branches.iter().any(|&b| {
+                self.rd.one_elem(b).is_some_and(|x| {
+                    let ty = self.rd.referent_row(b, x).component_type;
+                    ty.live_len().is_some()
+                })
+            })
+        })
+    }
+
+    /// The conditional reference `p` of template `t` names bare, each case of
+    /// which holds one component of types that join.
+    fn choice_shown(&self, t: TemplateId, p: RefId) -> Option<ChoiceId> {
+        let plan = &self.ar.refs[p.index()];
+        if !matches!(plan.steps.last(), Some(&Step::Elem(_)))
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+        {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        match self.rd.referent_row(rt, x).body {
+            Body::Choice(cid) if self.rd.one_component_each_case(cid) => Some(cid),
+            _ => None,
+        }
+    }
+
+    /// The conditional with no else that `pieces`, a list's children, are
+    /// alone: a reference to its `choice`, 0 while it shows nothing.
+    pub(super) fn shown_at_times(&mut self, t: TemplateId, pieces: &[ListPiece]) -> Option<RefId> {
+        let [ListPiece::Reference(p) | ListPiece::Element(p)] = *pieces else {
+            return None;
+        };
+        if !self.shows_none_at_times(t, p) {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let ty = self.rd.referent_row(rt, x).component_type;
+        let mut plan = self.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::named(ty, "choice")?);
+        Some(self.ar.push_ref(plan))
+    }
+
+    /// For a count of what the conditional reference `p` of template `t`
+    /// names whole, or reads one component of, shows: a reference to its
+    /// `choice`, 0 while it shows nothing (CHOICES-1.8). None where it is one
+    /// whatever is shown, or is no conditional; an error where a case holds
+    /// what isn't counted.
+    pub(super) fn count_shown(&mut self, t: TemplateId, p: RefId) -> Option<Result<RefId>> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let whole = match plan.steps.last() {
+            Some(Step::Iface(_, path)) if path.is_empty() => false,
+            Some(Step::Elem(_)) => true,
+            _ => return None,
+        };
+        let mut plan = plan.clone();
+        if !whole {
+            plan.steps.pop();
+        }
+        let q = self.ar.push_ref(plan.clone());
+        let (rt, x) = self.choice_named(t, q)?;
+        let row = self.rd.referent_row(rt, x);
+        let Body::Choice(cid) = row.body else {
+            return None;
+        };
+        let (def, ty) = (self.rd.choice(cid), row.component_type);
+        if !def.reactive {
+            return None;
+        }
+        // Each case one component, or text that is one item.
+        let ones = def.branches.iter().all(|&b| {
+            self.rd.values_held(b) == 1
+                && match self.rd.one_elem(b) {
+                    Some(x) => {
+                        let row = self.rd.referent_row(b, x);
+                        !row.component_type.lists_items()
+                            && !matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
+                    }
+                    None => !self.rd.holds_a_reference(b),
+                }
+        });
+        if whole && !ones {
+            return Some(Err(Error::Unsupported(
+                "a <count> of a <conditionalContent> a case of which holds several values, or a reference: write each case's in a <list>"
+                    .into(),
+            )));
+        }
+        if def.conditions.iter().any(Option::is_none) {
+            return None;
+        }
+        plan.prop = Some(RefProp::named(ty, "choice")?);
+        Some(Ok(self.ar.push_ref(plan)))
     }
 
     /// The list the conditional reference `p` of template `t` names bare
@@ -1354,6 +1473,13 @@ impl<'a> Planning<'a> {
             if record.limit_is_live(el.component_type) {
                 return None;
             }
+            // One of a conditional alone, which may show nothing or lists of
+            // other lengths (#4273).
+            if let [ListPiece::Reference(q) | ListPiece::Element(q)] = record.list_pieces()
+                && (self.shows_none_at_times(t, *q) || self.shows_live_list(t, *q))
+            {
+                return None;
+            }
             let pieces = match el.component_type.def().counted_entries {
                 Some(counted) => (counted.pieces)(record),
                 None => record.list_pieces().to_vec(),
@@ -1548,7 +1674,9 @@ impl<'a> Planning<'a> {
                     self.rd.name_chosen(&mut self.ar, t, p);
                     self.name_held_collection(t, p);
                 }
-                if let Some(q) = self.blank_valueless(t, e, piece, p) {
+                if let Some(q) = self.shown_item(t, p) {
+                    *piece = ListPiece::Reference(q);
+                } else if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
                 } else {
                     self.read_shown_equation(t, e, p);
@@ -1652,7 +1780,7 @@ impl<'a> Planning<'a> {
                         }
                         q.steps.extend(path.into_iter().map(Step::Elem));
                         let q = self.ar.push_ref(q);
-                        self.push_spliced(t, e, q, &mut entries);
+                        self.push_spliced(t, e, q, &mut entries)?;
                     }
                     // A group of a list, or of several where the entries
                     // are values, is not one value: an error at the item,
@@ -1689,6 +1817,24 @@ impl<'a> Planning<'a> {
                             if node != NodeId::NONE {
                                 self.ar.error_at(node, &Error::ListOfLists);
                             }
+                        }
+                        entries.push(ListEntry::Ref(self.nothing_ref(p)));
+                    }
+                    // A group that holds nothing is no item (LISTS-2.4).
+                    None if converts && self.empty_group(t, p) => {}
+                    // A conditional a case of which holds several values
+                    // likewise (LISTS-2.4).
+                    None if converts && self.case_of_several(t, p) => {
+                        let plan = &self.ar.refs[p.index()];
+                        let node = match (&piece_kind, plan.steps.last()) {
+                            (ListPiece::Element(_), Some(&Step::Elem(x))) => {
+                                let rt = self.rd.template_up(t, plan.hops);
+                                self.rd.referent_row(rt, x).node
+                            }
+                            _ => plan.node,
+                        };
+                        if node != NodeId::NONE {
+                            self.ar.error_at(node, &Error::CaseOfSeveral);
                         }
                         entries.push(ListEntry::Ref(self.nothing_ref(p)));
                     }
@@ -1732,13 +1878,55 @@ impl<'a> Planning<'a> {
                         }
                     }
                     Some(GroupItem::Several { .. }) | None => {
-                        self.push_spliced(t, e, p, &mut entries)
+                        self.push_spliced(t, e, p, &mut entries)?;
                     }
                 },
             }
         }
         entries.truncate(cut_at(entries.len(), max));
         Ok(entries)
+    }
+
+    /// Whether reference `p` of template `t` names bare a `<group>` that
+    /// holds nothing.
+    fn empty_group(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return false;
+        };
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return false;
+        }
+        let row = self.rd.referent_row(self.rd.template_up(t, plan.hops), x);
+        row.component_type.tag() == "group"
+            && matches!(row.body, Body::Plain)
+            && row.children.iter().all(|c| match c {
+                Child::Text(id) => self.rd.dast.strings.get(*id).trim().is_empty(),
+                _ => false,
+            })
+    }
+
+    /// Whether reference `p` of template `t` names bare a conditional a case
+    /// of which holds several components, or text a list would split.
+    fn case_of_several(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !matches!(plan.steps.last(), Some(&Step::Elem(_)))
+        {
+            return false;
+        }
+        let Some((rt, x)) = self.choice_named(t, p) else {
+            return false;
+        };
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return false;
+        };
+        let def = self.rd.choice(cid);
+        def.reactive && def.branches.iter().any(|&b| self.rd.values_held(b) > 1)
     }
 
     /// Whether element reference `p` names a `<group>` whose one child is a
@@ -1846,11 +2034,33 @@ impl<'a> Planning<'a> {
 
     /// The entries reference `p` among list `e`'s children contributes,
     /// pushed onto `entries`: a static sequence's spliced, else one.
-    fn push_spliced(&mut self, t: TemplateId, e: ElemId, p: RefId, entries: &mut Vec<ListEntry>) {
+    fn push_spliced(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        entries: &mut Vec<ListEntry>,
+    ) -> Result<()> {
         // One whose branches' lists differ in length would change how many
         // entries the list has: refused where it is, not read as one entry.
         let points = self.rd.own_row(t, e).component_type.lists_points();
-        if self.choice_entries(t, p, &mut Vec::new(), points) == ChoiceItem::Uneven {
+        let uneven = self.choice_entries(t, p, &mut Vec::new(), points) == ChoiceItem::Uneven;
+        // Each of a live length: as many as the shown one's (ADR 0143).
+        if uneven && let Some(all) = self.lists_shown(p) {
+            if all {
+                entries.push(ListEntry::Ref(p));
+                return Ok(());
+            }
+            return Err(self.need_live_lists(
+                t,
+                p,
+                Error::Unsupported(
+                    "an item of a list that is a choice whose branches hold lists of different lengths"
+                        .into(),
+                ),
+            ));
+        }
+        if uneven {
             let node = match self.choice_named(t, p) {
                 _ if self.ar.refs[p.index()].node != NodeId::NONE => self.ar.refs[p.index()].node,
                 Some((rt, x)) => self.rd.referent_row(rt, x).node,
@@ -1866,7 +2076,7 @@ impl<'a> Planning<'a> {
                 );
             }
             entries.push(ListEntry::Ref(self.nothing_ref(p)));
-            return;
+            return Ok(());
         }
         match self.splice(t, e, p) {
             // Past the end, the reference reads the missing value: a
@@ -1878,6 +2088,38 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// The lists the cases of the conditional hold whose interface reference
+    /// `p` reads whole ([`Self::shown_item`]), where each holds one: each its
+    /// branch and element.
+    fn lists_in_cases(&self, p: RefId) -> Option<Vec<(TemplateId, ElemId)>> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if !path.is_empty() || plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        (self.rd.choice(*cid).branches.iter())
+            .map(|&b| {
+                let x = self.rd.one_elem(b)?;
+                is_value_list(self.rd.referent_row(b, x).component_type, false).then_some((b, x))
+            })
+            .collect()
+    }
+
+    /// Whether each of [`Self::lists_in_cases`] has a live length; None where
+    /// `p` reads no such.
+    fn lists_shown(&self, p: RefId) -> Option<bool> {
+        Some(self.lists_in_cases(p)?.into_iter().all(|(b, x)| {
+            self.rd
+                .referent_row(b, x)
+                .component_type
+                .live_len()
+                .is_some()
+        }))
     }
 
     /// Whether reference `p`, planned from template `t`, names a `<group>`
@@ -3022,6 +3264,7 @@ impl<'a> Planning<'a> {
             && whole.entries.is_empty()
             && matches!(whole.steps.last(), Some(Step::Iface(_, path)) if !path.is_empty());
         if named
+            || self.lists_shown(p) == Some(true)
             || [false, true].into_iter().any(|points| {
                 matches!(
                     self.choice_entries(t, p, &mut Vec::new(), points),
