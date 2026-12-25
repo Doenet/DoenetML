@@ -5455,7 +5455,7 @@ impl<'a> SourceReader<'a> {
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
                             let sel = sel.filter(|_| {
-                                !(crate::components::values::list::is_settled_list(component_type)
+                                !(crate::components::values::list::is_typed_list(component_type)
                                     && crate::components::values::list::names_nothing(name))
                             });
                             // The style number written on a collect is for

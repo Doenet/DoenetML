@@ -9,6 +9,8 @@ every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · consta
 a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 entries inside its extend come after the source's (REFERENCES-1.6): cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+the text of a list of a count only the run knows is its live entries: cells 218 · essential 7 · constant 65 · instrs 146 · components 78
+its text and older count name name nothing there either: cells 137 · essential 7 · constant 54 · instrs 76 · components 42
 a list's text names nothing: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a list's older count name names nothing: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
