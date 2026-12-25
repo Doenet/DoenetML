@@ -801,6 +801,26 @@ impl<'a> PlanCtx<'_, 'a> {
                 return Ok(Some(show(self, wiring, p)));
             }
         }
+        // A list, a repeat of values or a select of one written here: its
+        // items' values, joined as a reference to it shows them.
+        if !matches!(row.body, Body::Plain)
+            || matches!(ty.text_kind(), Some(TextKind::Separated(_)))
+        {
+            let p = self.p.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
+            ));
+            let cap = self.live_cap();
+            if self.reference_entries(p).is_some()
+                || self.names_capped(p).is_some()
+                || self.collect_value_items(p, cap).is_some()
+                || self.entry_kind(&ListEntry::Ref(p)).is_some()
+            {
+                return Ok(Some(show(self, wiring, p)));
+            }
+        }
         let def = ty.def();
         let (before, after) = match ty.text_kind() {
             Some(TextKind::Delimited(before, after)) => (before, after),

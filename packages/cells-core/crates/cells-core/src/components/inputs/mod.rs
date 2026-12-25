@@ -456,7 +456,17 @@ pub mod choice {
         let mut wiring = ElemWiring::of(ComponentType::Choice);
         let text = match ctx.children_joined(&mut wiring)? {
             Some(source) => Wire::from(source),
-            None => Wire::absent(),
+            // Holding a block, a group or a list: as it shows in text.
+            None => match ctx.rendered_text(&mut wiring)? {
+                Some(source) => Wire::from(source),
+                None => {
+                    ctx.warn(
+                        "cells-unsupported",
+                        "this <choice>'s text is not known, so its choice input's value is blank when it is chosen: its content holds what only the document's build shows (an input, a repeat of several components, or a hide that is a reference)",
+                    );
+                    Wire::absent()
+                }
+            },
         };
         // A choice of an input that selects several holds its own flag.
         let multiple = ctx
