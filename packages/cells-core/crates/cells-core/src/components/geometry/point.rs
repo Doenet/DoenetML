@@ -243,17 +243,22 @@ pub(super) fn plan_as(
             })),
             coords => {
                 let p = coords.point()?;
-                Some(Wire::point(&p, attr::coords, 0).into())
+                // A list in place of coordinates is one blank coordinate.
+                match &p {
+                    GivenPoint::Tuple([blank, _]) if any_dims && blank.is_blank_constant() => {
+                        Some(vec![Wire::missing()])
+                    }
+                    _ => Some(Wire::point(&p, attr::coords, 0).into()),
+                }
             }
         }
     } else if !attrs.xs.is_empty() {
-        let n = attrs.xs.len();
+        let xs = ctx.coords_of_items(attrs.xs)?;
+        let n = xs.len();
         if n > if any_dims { MAX_POINT_DIMS } else { 2 } || (!any_dims && n != 2) {
             return Err(Error::Unsupported(format!("a point with {n} coordinates")));
         }
-        Some(given_coords(attrs.xs, |j| {
-            GivenId::Attr(attr::xs, j as u32)
-        }))
+        Some(given_coords(xs, |j| GivenId::Attr(attr::xs, j as u32)))
     } else if let Some(nodes) = &attrs.children
         && warn_valueless_content(ctx, component_type, nodes)?
     {

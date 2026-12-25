@@ -6,7 +6,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::values::curve::{
     self as function, FunctionParts, evaluated_as, first_variable, function_curve, plan_domain,
-    referenced_function, whole_line,
+    read_as_applied, referenced_function, whole_line,
 };
 use crate::components::{ComponentType, ConstrainTarget, OrRef};
 use crate::dast::NodeId;
@@ -41,7 +41,7 @@ component! {
         // (ADR 0049): its expression, its variable and its domain; a
         // parametric curve's first coordinate's (ADR 0092); no value for a
         // spline.
-        functionExpr: by_planner,
+        functionExpr: by_planner { rendered },
         variable: by_planner,
         domainMin: by_planner,
         domainMax: by_planner,
@@ -60,7 +60,7 @@ component! {
         // A parametric curve's second coordinate's function, as the props
         // above hold its first's (ADR 0092); no value for a function's
         // graph or a spline.
-        functionExpr2: by_planner,
+        functionExpr2: by_planner { rendered },
         variable2: by_planner,
         domainMin2: by_planner,
         domainMax2: by_planner,
@@ -349,7 +349,7 @@ fn coordinates(
     if let Some(nodes) = attrs.children.as_deref() {
         let pieces = piecewise_children(ctx, nodes);
         if pieces.len() + attrs.functions.len() < 2 || pieces.is_empty() {
-            return children_coordinates(ctx, nodes, &variable, in_variable);
+            return children_coordinates(ctx, wiring, nodes, &variable, in_variable);
         }
         for n in pieces {
             let (toks, _) = ctx.math_tokens(&[n])?;
@@ -376,14 +376,15 @@ fn coordinates(
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
         let mut out = Vec::new();
         for entry in entries {
+            let (expr, eval) = formula(ctx, wiring, entry)?;
             out.push((
-                ctx.sym_tokens(&entry)?,
+                expr,
                 FunctionParts {
                     variable: var.clone(),
                     domain: domain.clone(),
                     plain: false,
                 },
-                None,
+                eval,
             ));
         }
         written.push((member.node, out));
@@ -411,6 +412,7 @@ fn piecewise_children(ctx: &PlanCtx<'_, '_>, nodes: &[NodeId]) -> Vec<NodeId> {
 /// names, or each entry of a tuple written as math in `variable`.
 fn children_coordinates(
     ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
     nodes: &[NodeId],
     variable: &Source,
     in_variable: impl Fn(&Source) -> FunctionParts,
@@ -424,10 +426,27 @@ fn children_coordinates(
         let (toks, _) = ctx.math_tokens(nodes)?;
         let entries = tuple_entries(&toks).unwrap_or_else(|| vec![toks.clone()]);
         for entry in entries {
-            out.push((ctx.sym_tokens(&entry)?, in_variable(variable), None));
+            let (expr, eval) = formula(ctx, wiring, entry)?;
+            out.push((expr, in_variable(variable), eval));
         }
     }
     Ok(out)
+}
+
+/// A coordinate's formula `toks`, and what an evaluation of it reads where
+/// it applies a function (`$$h(x)+1`), as a `<function>` holds one.
+fn formula(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    mut toks: Vec<Token>,
+) -> Result<(Source, Option<Source>)> {
+    if !read_as_applied(ctx, &mut toks)? {
+        return Ok((ctx.sym_tokens(&toks)?, None));
+    }
+    let applied = ctx.sym_tokens(&toks)?;
+    let port = wiring.hidden(applied.clone());
+    let shown = Source::computed(OpSpec::Sym(SymKind::Unapplied), vec![port]);
+    Ok((shown, Some(applied)))
 }
 
 /// Control vectors as written: the point they are for (when named), their

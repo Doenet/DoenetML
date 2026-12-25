@@ -384,12 +384,6 @@ name: a list of two repeats keeps each iteration's display settings
 principle: LISTS-1.4
 doenetML: <setup><list name="l"><math displayDigits="2">1.23456</math><math displayDigits="5">1.23456</math>1.23456</list><repeat name="r" for="$l" valueName="x"><math>$x</math></repeat><repeat name="r4" for="$l" valueName="x"><math displayDigits="4">$x</math></repeat></setup><p><list>$r $r4</list></p>
 expect: { shows: "1.2, 1.2346, 1.23, 1.235, 1.235, 1.235" }
-expectedFailures:
-    cells:
-        ref: "#3810"
-        reason: "each value shows the default digits, 1.23: the list entry's settings and the template's displayDigits are lost"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -2627,11 +2621,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#4570"
-        reason: "the point and the vector given `x` and `y` are blanks, each with an error of its own instead of the invalid tag's, and the other vector has a warning too"
+        reason: "the point and the vector given `x` and `y` are blanks, and the other vector has a warning too"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "<bogusB/>"'
-            - 'after the load: no error at "<bogusC/>"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 

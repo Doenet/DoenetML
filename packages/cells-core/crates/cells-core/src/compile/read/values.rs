@@ -935,29 +935,50 @@ impl<'a> SourceReader<'a> {
             );
         }
         let source = self.plan_from_expr(ar, id);
+        // A number written with a named constant (`2e`) is one given, which
+        // a drag writes, as `2pi` is.
+        let source = match source {
+            Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
+                match crate::compile::stages::plan::display::constant_expr(&ar.arena, id) {
+                    Some(v) if v.is_finite() => Source::given(v),
+                    _ => source,
+                }
+            }
+            source => source,
+        };
         self.exact_literal(ar, source, toks)
     }
 
     /// `source`, a coordinate's written as `toks`: a given number written
-    /// as no integer or decimal, `1/2`, has beside its number the text its
-    /// math is read from (ADR 0141); anything else as it is.
+    /// with a quotient or a name, `1/2`, `1.5e`, has beside its number the
+    /// text its math is read from (ADR 0141), which gives none where it
+    /// comes to a decimal; anything else as it is.
     pub(in crate::compile) fn exact_literal(
         &self,
         ar: &mut Arenas,
         source: Source,
         toks: &[Token],
     ) -> Source {
-        use std::f64::consts::{E, PI};
+        match source {
+            Source::Leaf(Leaf::Given(..)) => self.exact_text(ar, source, &expr::spelled(toks)),
+            source => source,
+        }
+    }
+
+    /// [`Self::exact_literal`] of a number written as `text`.
+    pub(in crate::compile) fn exact_text(
+        &self,
+        ar: &mut Arenas,
+        source: Source,
+        text: &str,
+    ) -> Source {
         match source {
             Source::Leaf(Leaf::Given(v, _))
                 if v.is_finite()
                     && v.fract() != 0.0
-                    && toks.iter().all(|tok| {
-                        !matches!(tok, Token::Num(n) if n.fract() != 0.0 && *n != PI && *n != E)
-                    }) =>
+                    && text.contains(|c: char| c == '/' || c.is_alphabetic()) =>
             {
-                let text = expr::spelled(toks);
-                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, &text)))
+                Source::Leaf(Leaf::Given(v, ar.intern_literal(self.dast, text)))
             }
             source => source,
         }
@@ -993,6 +1014,9 @@ impl<'a> SourceReader<'a> {
                 let mut plan = ar.refs[p.index()].clone();
                 plan.prop = Some(math);
                 p = ar.push_ref(plan);
+            }
+            if let Some(blank) = self.several_as_coords(ar, t, p, macros[0]) {
+                return Ok(blank);
             }
             return Ok([Source::coord(p, 0), Source::coord(p, 1)]);
         }
@@ -1217,7 +1241,13 @@ impl<'a> SourceReader<'a> {
         a: AttrId,
     ) -> Result<GivenPoint> {
         match self.single_macro(a) {
-            Some(m) => Ok(GivenPoint::Ref(self.plan_ref(ar, t, scope, m)?)),
+            Some(m) => {
+                let p = self.plan_ref(ar, t, scope, m)?;
+                Ok(match self.several_as_coords(ar, t, p, m) {
+                    Some(blank) => GivenPoint::Tuple(blank),
+                    None => GivenPoint::Ref(p),
+                })
+            }
             None => Ok(GivenPoint::Tuple(self.plan_tuple(
                 ar,
                 t,
@@ -1225,6 +1255,50 @@ impl<'a> SourceReader<'a> {
                 self.dast.attr_children(a),
             )?)),
         }
+    }
+
+    /// Whether reference `p` names a list as a whole, of any count: a
+    /// list, a collect, a property of several values (`$pg.vertices`).
+    pub(in crate::compile) fn names_a_whole_list(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        self.names_a_list_value(ar, t, p)
+            || self.names_a_collect(ar, t, p)
+            || self.names_iterations(ar, t, p, false)
+            || (plan.prop.is_some()
+                && plan.entries.is_empty()
+                && matches!(
+                    self.ref_type(ar, t, p),
+                    Typed::Is(crate::components::PropType::ListOf(_))
+                ))
+    }
+
+    /// The blank coordinates reference `p`, written alone at `m`, gives
+    /// where it names a list: coordinates are one value, a tuple, so it is
+    /// a type mismatch, whatever the list's count (point.coordinates,
+    /// LISTS-1.7). `None` for any other reference.
+    fn several_as_coords(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+        m: NodeId,
+    ) -> Option<[Source; 2]> {
+        if !self.names_a_whole_list(ar, t, p) {
+            return None;
+        }
+        let w = super::maths::written(&self.dast.macro_display(m));
+        let blank = ar.type_mix(
+            m,
+            &format!(
+                "`{w}` is a list, several values, and coordinates are one value, a tuple, so it is a blank here. To use its items as the coordinates, write them in brackets, `({w})`"
+            ),
+        );
+        Some([blank.clone(), blank])
     }
 }
 
@@ -1523,6 +1597,28 @@ impl SourceReader<'_> {
             (!sequence || ty.tag() == "sequence")
                 && values_over(ty, crate::components::Collection::Iterations)
         })
+    }
+
+    /// Whether reference `p` names whole a list of components, a `<list>`
+    /// holding no list among them: one read as a value says it has none.
+    pub(in crate::compile) fn names_a_list_of_no_values(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                self.outlined(rt).elems[re.index()]
+                    .component_type
+                    .plays(Role::ItemList)
+                    && !self
+                        .elem_children(rt, re)
+                        .into_iter()
+                        .any(|k| is_a_list(self.outlined(rt).elems[k.index()].component_type))
+            })
     }
 
     /// Whether reference `p` names a collect whole, the list of what it

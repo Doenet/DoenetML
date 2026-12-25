@@ -40,8 +40,7 @@ component! {
 /// boolean is never blank (VALUES-1.3); with none, what the connective
 /// gives of none. A list is its items (LISTS-2.5): one whose length only
 /// the run knows (a cobweb's `correctVertices`, a repeat's booleans) is
-/// its first [`MAX_LIVE_ITEMS`](super::sort::MAX_LIVE_ITEMS), each past
-/// its length no operand.
+/// its first [`PlanCtx::live_cap`], each past its length no operand.
 fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let pieces = ctx.list_entries(Attrs::of(ctx.record()).children, f64::INFINITY)?;
@@ -77,7 +76,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
         return Ok(wiring);
     }
     let written = places.iter().filter(|p| p.is_none()).count();
-    let live = super::sort::live_count(&mut wiring, written, &counts);
+    let live = super::sort::live_count(&mut wiring, ctx.live_cap(), written, &counts);
     let counts: Vec<Port> = counts
         .into_iter()
         .map(|q| wiring.hidden(Source::reference(q)))

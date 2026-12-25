@@ -80,15 +80,32 @@ impl SlotCells {
             if !seen.insert(c) {
                 continue;
             }
-            // A constant one is read from what is written.
+            // A constant one, a copy's of its source's too, is read from
+            // what is written.
             let hide = x.components.component_type[c.index()].prop_index("hide");
             let hide = hide.map(|pi| x.slots().slot(c, pi)).filter(|s| {
                 s.index() < x.sources.len()
-                    && !matches!(x.sources[s.index()], BuiltSource::Const(_))
+                    && !matches!(
+                        x.sources[self.def(self.cell_of(*s)).index()],
+                        BuiltSource::Const(_)
+                    )
             });
             stack.extend(hide.map(|s| self.cell_of(s)));
             givers.extend(x.components.held(c));
             givers.extend(x.components.referent(c));
+        }
+        // The style overrides written as a reference
+        // (`Stamp::view_reads_style_overrides`).
+        let overrides = &x.compiled.plans.style_overrides;
+        if !overrides.is_empty() {
+            for c in CompIdx::below(x.components.dast_node.len()) {
+                let node = x.components.dast_node[c.index()];
+                stack.extend(
+                    (0..crate::style::OVERRIDES.len() as u8)
+                        .filter_map(|k| overrides.get(&(node, k)))
+                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
+                );
+            }
         }
         // What decides which components a collect gathers, read once it is
         // built (`Built::structure_settled`).
@@ -120,27 +137,45 @@ impl SlotCells {
                 }
             }
         }
+        let echoes = &x.compiled.plans.echoes;
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
+            // The echoes of what is drawn that are given
+            // (`Stamp::view_reads_echoes`).
+            if !echoes.is_empty() && (rendered[c.index()] || as_value[c.index()]) {
+                let node = x.components.dast_node[c.index()];
+                stack.extend(ty.echoes_sent_if_given().filter_map(|(op, when)| {
+                    let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
+                    when.is_output(match &x.sources[slot.index()] {
+                        BuiltSource::Const(v) => Some(*v),
+                        _ => None,
+                    })
+                    .then(|| self.cell_of(slot))
+                }));
+            }
             // Snapping reads a sticky group's settings and every point of
             // its members (`document/sticky.rs`); a member is rendered, so
             // in a sticky group is in a rendered one.
             let sticky =
                 ty.is_sticky_group() || (in_sticky[c.index()] && ty.sticky_layout().is_some());
-            // Where a drawn value sits against its anchor, given by a value
-            // (`define`'s walk).
-            let position = ty.prop_index("positionFromAnchor").filter(|&pi| {
-                pi < np && rendered[c.index()] && {
-                    let slot = x.slots().slot(c, pi);
-                    slot.index() < x.sources.len()
-                        && !matches!(x.sources[slot.index()], BuiltSource::Const(_))
-                }
-            });
+            // What the view reads only where it is given (`define`'s walk).
+            let given = |pi: usize| {
+                (rendered[c.index()] || as_value[c.index()])
+                    && ty.sent_if_given(pi).is_some_and(|when| {
+                        let slot = self.cell_of(x.slots().slot(c, pi));
+                        let def = self.def(slot).index();
+                        def < x.sources.len()
+                            && when.is_output(match &x.sources[def] {
+                                BuiltSource::Const(v) => Some(*v),
+                                _ => None,
+                            })
+                    })
+            };
             for pi in 0..np {
                 if sticky
                     || ty.is_root_prop(np, pi)
-                    || position == Some(pi)
+                    || given(pi)
                     || (rendered[c.index()] && ty.is_rendered_prop(np, pi))
                     || (as_value[c.index()] && ty.is_value_prop(pi))
                 {

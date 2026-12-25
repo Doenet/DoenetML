@@ -3776,6 +3776,15 @@ describe("values, chemistry, markup and math operators", () => {
                 shortDescription: "Counts",
                 decorative: false,
                 values: [4, 9, 2],
+                // The style it draws in, and its frame, as a graph's.
+                selectedStyle: expect.objectContaining({
+                    lineColor: expect.any(String),
+                }),
+                width: { size: 425, isAbsolute: true },
+                aspectRatio: 1.5,
+                showBorder: true,
+                displayMode: "block",
+                horizontalAlign: "center",
             },
             {
                 chartType: null,

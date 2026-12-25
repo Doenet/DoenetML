@@ -292,7 +292,7 @@ pub(crate) mod proof {
             // it aggregates scores only when told to (ADR 0097).
             creditAchieved: aggregate(Credit, ScoredItems) { score },
             percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
-            creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+            creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems) { rendered },
             weight: aggregate(CarriedWeight, ScoredItems),
             weightWritten: by_planner { private },
             aggregateScores: by_planner { boolean },

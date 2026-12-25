@@ -36,10 +36,11 @@ impl Outlining<'_> {
         // place it is written after a name that may stand for a choice.
         let d = self.dast;
         let wrappers = self.wrapper_names();
+        let refused = self.refused_refs();
         let mut read: Vec<(Box<str>, NodeId, usize)> = Vec::new();
         for k in 0..d.len() {
             let m = NodeId::from_index(k);
-            if d.kind(m) != NodeKind::Macro {
+            if d.kind(m) != NodeKind::Macro || refused.contains(&m) {
                 continue;
             }
             let names = d.macro_path(m);
@@ -61,6 +62,27 @@ impl Outlining<'_> {
                 self.make_branch_prop(ChoiceId::from_index(c), name, *m, *i);
             }
         }
+    }
+
+    /// The references that are an error already, or that the element holding
+    /// them is: nothing is made for one, as nothing reads it.
+    fn refused_refs(&self) -> HashSet<NodeId> {
+        let d = self.dast;
+        let mut out: HashSet<NodeId> = self
+            .boxes
+            .naming_nothing
+            .iter()
+            .flat_map(|refs| refs.iter().copied())
+            .collect();
+        #[allow(clippy::iter_over_hash_type, reason = "each adds to a set")]
+        for &n in self.boxes.prior {
+            out.insert(n);
+            if d.kind(n) == NodeKind::Element {
+                out.extend(d.children(n));
+                out.extend(d.attrs(n).flat_map(|a| d.attr_children(a)));
+            }
+        }
+        out
     }
 
     /// The names of the elements that may stand for a choice, or hold one a
@@ -100,7 +122,10 @@ impl Outlining<'_> {
             || self.tables[at.0.index()].is_box(at.1)
             || el.component_type.prop_index(name).is_some()
             || crate::components::derived::of_every_type(name)
-            || self.rd().iface_step(cid, name, name).is_ok()
+            || !matches!(
+                self.rd().iface_step(cid, name, name),
+                Err(Error::UnknownName(_))
+            )
         {
             return;
         }
@@ -186,6 +211,143 @@ impl Outlining<'_> {
         }
     }
 
+    /// Make what each path of names read through a choice in a branch of
+    /// another names (`$cc.dd.w`, `$cc.w` or `$w` of a `w` inside `dd`,
+    /// CHOICES-1.5), for the choices from `from` on: in each branch an
+    /// element extending the component, where the inner choice is no
+    /// stand-in for it.
+    pub(super) fn make_inner_names(&mut self, from: usize) {
+        let d = self.dast;
+        // The choices with a choice in a branch, inner ones first, as they
+        // were outlined.
+        let outer: Vec<ChoiceId> = (from..self.settled.choices.len())
+            .map(ChoiceId::from_index)
+            .filter(|cid| {
+                let def = &self.settled.choices[cid.index()];
+                !self.tables[def.at.0.index()].is_box(def.at.1)
+                    && def.branches.iter().any(|&b| {
+                        self.outlined(b)
+                            .elems
+                            .iter()
+                            .any(|el| matches!(el.body, Body::Choice(_)))
+                    })
+            })
+            .collect();
+        if outer.is_empty() {
+            return;
+        }
+        let refused = self.refused_refs();
+        for cid in outer {
+            let (at, e) = self.settled.choices[cid.index()].at;
+            let inside = self.written_inside(self.source_node(at, e));
+            for k in 0..d.len() {
+                let m = NodeId::from_index(k);
+                if d.kind(m) != NodeKind::Macro || refused.contains(&m) {
+                    continue;
+                }
+                let names = d.macro_path(m);
+                let parts: Vec<_> = d.macro_parts(m).collect();
+                // One written inside the choice finds a name of its own case
+                // there, not through the choice.
+                for i in usize::from(inside.contains(&m))..names.len() {
+                    let mut path = Vec::new();
+                    for j in i..names.len() {
+                        if d.part_indices(parts[j]).next().is_some() {
+                            break;
+                        }
+                        let Some(id) = self.settled.names.id_of(d, names[j]) else {
+                            break;
+                        };
+                        path.push(id);
+                        if self
+                            .settled
+                            .inner_names
+                            .contains_key(&(cid, path.as_slice().into()))
+                        {
+                            break;
+                        }
+                        let branches = &self.settled.choices[cid.index()].branches;
+                        if branches
+                            .iter()
+                            .any(|&b| self.rd().through_inner_choice(b, &path))
+                            && self.make_inner_name(cid, &path, m, i)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The nodes written inside `node`, in its content and its attributes.
+    fn written_inside(&self, node: NodeId) -> HashSet<NodeId> {
+        let d = self.dast;
+        let mut out = HashSet::default();
+        let mut open = vec![node];
+        while let Some(n) = open.pop() {
+            if n == NodeId::NONE || !out.insert(n) {
+                continue;
+            }
+            open.extend(d.children(n));
+            if d.kind(n) == NodeKind::Element {
+                open.extend(d.attrs(n).flat_map(|a| d.attr_children(a)));
+            }
+        }
+        out
+    }
+
+    /// Make the element for interface path `path` of choice `cid`, written
+    /// from place `i` of reference `m`, in each branch: whether every
+    /// branch has it, of types that join.
+    fn make_inner_name(&mut self, cid: ChoiceId, path: &[NameId], m: NodeId, i: usize) -> bool {
+        if !self.rd().inner_types_join(cid, path) {
+            return false;
+        }
+        let branches = self.settled.choices[cid.index()].branches.clone();
+        let warned = self.ar.warnings.len();
+        let mut given = Vec::new();
+        for &b in &branches {
+            let NameHit::One(x) = self.settled.names.at_path(b, &path[..1]) else {
+                break;
+            };
+            self.ar.from_inside = self.rd().shows_from_inside(b, x, path[0]);
+            let planned = self.with_clones(|cp| {
+                Reader::new(cp.dast, &cp.settled).plan_part_from(
+                    &mut cp.ar,
+                    b,
+                    x,
+                    m,
+                    i,
+                    i + path.len(),
+                )
+            });
+            self.ar.from_inside = false;
+            let Ok(p) = planned else {
+                break;
+            };
+            match self.component_given(b, p, false).0 {
+                Given::Is(p, ty) => given.push((p, ty)),
+                _ => break,
+            }
+        }
+        self.ar.warnings.truncate(warned);
+        let types: Vec<ComponentType> = given.iter().map(|g| g.1).collect();
+        let joined =
+            crate::components::types::join(&types).filter(|_| given.len() == branches.len());
+        let Some(joined) = joined else {
+            for (p, _) in given {
+                self.unplan(p);
+            }
+            return false;
+        };
+        let given: Vec<Given> = given.into_iter().map(|(p, ty)| Given::Is(p, ty)).collect();
+        let id = self.made_name(format!("..{}", self.settled.names.path_text(path)));
+        self.make_in_branches(&branches, &given, joined, id, m);
+        self.settled.inner_names.insert((cid, path.into()), id);
+        true
+    }
+
     /// Make what each index after a name every case of a conditional
     /// declares reads (`$cc.x[2]`, `$x[$k].y`, `$cc[1]`), for the choices
     /// from `from` on: in each case an element extending what the index
@@ -196,10 +358,11 @@ impl Outlining<'_> {
             return;
         }
         let d = self.dast;
+        let refused = self.refused_refs();
         let mut groups = None;
         for k in 0..d.len() {
             let m = NodeId::from_index(k);
-            if d.kind(m) != NodeKind::Macro || !d.macro_has_index(m) {
+            if d.kind(m) != NodeKind::Macro || !d.macro_has_index(m) || refused.contains(&m) {
                 continue;
             }
             for (i, (part, &name)) in d.macro_parts(m).zip(d.macro_path(m)).enumerate() {
@@ -386,6 +549,13 @@ impl Outlining<'_> {
         let Ok(p) = planned else {
             return (Given::Unread, false);
         };
+        self.component_given(b, p, index.is_dynamic())
+    }
+
+    /// What reference `p`, planned in branch `b`, gives an element made
+    /// there to extend it, and whether it is a group standing for its one
+    /// component. `by_cell`: through an index only a value is read by.
+    fn component_given(&mut self, b: TemplateId, p: RefId, by_cell: bool) -> (Given, bool) {
         // Past what this case has: nothing, while it shows.
         if self.ar.refs[p.index()].names_nothing() {
             return (Given::Nothing, false);
@@ -403,6 +573,22 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .stand_in_plan(&mut self.ar, b, p)
             .unwrap_or(p);
+        // A group or a choice named inside a choice, standing for what it
+        // holds, is not read through both yet.
+        if let Some(Step::Iface(c, path)) = self.ar.refs[p.index()].steps.last()
+            && self.ar.refs[p.index()].prop.is_none()
+            && self.settled.choices[c.index()].branches.iter().any(|&ib| {
+                matches!(self.rd().iface_hit(ib, path), NameHit::One(x)
+                    if path.last().is_some_and(|&id| !self.rd().shows_from_inside(ib, x, id))
+                        && (matches!(self.outlined(ib).elems[x.index()].body, Body::Choice(_))
+                            || self.outlined(ib).elems[x.index()]
+                                .component_type
+                                .plays(Role::Group)))
+            })
+        {
+            self.unplan(p);
+            return (Given::Unread, false);
+        }
         // Through a cell only a value is read, not the component; and a
         // value a repeat names (`$cc.x[1].v`) is no component of its type.
         if self.ar.refs[p.index()].prop.is_none() {
@@ -410,7 +596,7 @@ impl Outlining<'_> {
                 Ok(Some(of)) => of,
                 _ => ty,
             };
-            if index.is_dynamic() || of != ty {
+            if by_cell || of != ty {
                 let Some(sel) = of.resolve_prop("value") else {
                     self.unplan(p);
                     return (Given::Unread, false);

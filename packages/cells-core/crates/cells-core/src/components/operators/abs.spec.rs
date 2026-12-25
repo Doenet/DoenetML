@@ -148,4 +148,11 @@ spec! {
                   <number name="d" extend="$r.numDimensions"/>"#;
         expect { "r.expr" = "(1, 3)", "n.value" = 2, "a.value" = 3, "d.value" = 1 }
     }
+
+    // #4315: a list outside brackets is a blank, shown in the expression.
+    case "a list in it is a blank in its place" {
+        doenet r#"<list name="e"/><abs name="a">8 $e + 1</abs>"#;
+        diagnostics["doenet-w0203"]
+        expect { "a.expr" = "|8 ＿ + 1|" }
+    }
 }
