@@ -287,6 +287,19 @@ fn a_point_over_no_point_of_a_graph_goes_to_the_nearest() {
     }
 }
 
+/// An ODE system's solution has no formula: a function that extends one
+/// shows 0, as the current core's does, never what the engine holds for it, is evaluated
+/// numerically, and has its value in another function's formula.
+#[test]
+fn a_function_of_an_ode_solution_has_values_and_no_formula() {
+    let doc = load(
+        r#"<setup><odeSystem name="ode" initialConditions="2"><rightHandSide>x</rightHandSide></odeSystem><function name="s" extend="$ode.numericalSolutions[1]"/><function name="u">$$s(x)+1</function></setup>
+           <p name="p">$s.formula|<math>$s</math>|<text>$s.formula</text>|$$s(0)|<math>$$s(0)+1</math>|$$s(y)|$u.formula|$$u(0)|<boolean>$$s(0)=2</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "0|0|0|2|2 + 1|NaN|＿|3|true");
+}
+
 /// An evaluation written in an attribute (`radius="$$f(1)"`) is a value
 /// there as in content, of a function no formula is put in for too: one
 /// given by points, of pieces, or with a domain.

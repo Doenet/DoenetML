@@ -154,6 +154,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`nearest_attr`, #3221).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
         // Whether it is a distractor of the `<pretzel>` it is in, which

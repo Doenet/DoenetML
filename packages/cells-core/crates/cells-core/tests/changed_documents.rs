@@ -269,3 +269,47 @@ fn a_copied_group_whose_option_holds_a_list() {
         "1, 2[1], [2], 1, 2[1], [2]|1, 2[1], [2], 1, 2[1], [2]",
     );
 }
+
+/// Only an answer is made from an answer. A `<p>` of one that extends
+/// another gave that one its clones too early, and the pass that makes an
+/// answer's own children read them as written.
+#[test]
+fn a_container_of_an_answer_that_extends_another() {
+    for (content, tag) in [
+        ("<when/>", "p"),
+        ("<award>x</award>", "section"),
+        (
+            r#"<mathInput name="mi"/><award><when>$mi=x</when></award>"#,
+            "group",
+        ),
+    ] {
+        shows(
+            &format!(
+                r#"<answer name="a">{content}</answer><answer name="b" extend="$a"/><{tag} extend="$b"/><p name="q">ok</p>"#
+            ),
+            "ok",
+        );
+    }
+}
+
+/// A vector whose two attributes name each other: whether it has three
+/// coordinates was asked of itself twice at each step, 2^32 times.
+#[test]
+fn a_vector_whose_attributes_name_each_other() {
+    shows(
+        r#"<vector name="t" displacement="$t.tail" tail="$t.displacement"/><p name="q">$t.tail</p>"#,
+        "\u{ff3f}",
+    );
+    // No cycle, and as much work: each names the one before it twice.
+    let mut chain = r#"<vector name="v0" displacement="(1,2)"/>"#.to_string();
+    for i in 1..30 {
+        let j = i - 1;
+        chain += &format!(
+            r#"<vector name="v{i}" displacement="$v{j}.tail" tail="$v{j}.displacement"/>"#
+        );
+    }
+    shows(
+        &format!(r#"{chain}<p name="q">$v28.displacement</p>"#),
+        "(1, 2)",
+    );
+}

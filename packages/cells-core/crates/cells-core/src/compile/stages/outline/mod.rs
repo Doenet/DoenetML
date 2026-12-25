@@ -932,21 +932,28 @@ impl<'a> Outlining<'a> {
         if d.str(el) == "evaluate" {
             return;
         }
-        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         // Only elements are gathered, so an element with none allocates nothing.
-        let mut within: Vec<NodeId> = d
+        let within = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
             .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
+        self.add_evaluations_in(t, within, e);
+    }
+
+    /// Builds the evaluations among nodes `within`, an attribute's, as
+    /// values element `e` reads; one built there already is that one.
+    fn add_evaluations_in(&mut self, t: TemplateId, mut within: Vec<NodeId>, e: ElemId) {
+        let d = self.dast;
+        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         while let Some(c) = within.pop() {
             if d.kind(c) != NodeKind::Element {
                 continue;
             }
             if d.str(c) != "evaluate" {
                 within.extend(d.children(c));
-            } else {
+            } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);
                 self.outlined_mut(t).elems[x.index()].value = true;
             }
@@ -1095,7 +1102,7 @@ impl<'a> Outlining<'a> {
             };
             diagnostic.attribute = Some("indexName".into());
             diagnostic.args =
-                crate::diagnostics::texts([("componentType", tag.to_string()), ("name", name)]);
+                crate::diagnostics::texts(vec![("componentType", tag.to_string()), ("name", name)]);
             self.ar.report(diagnostic);
         }
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
@@ -1631,7 +1638,7 @@ impl<'a> Outlining<'a> {
                         ),
                     );
                     warning.attribute = Some(written.clone());
-                    warning.args = crate::diagnostics::texts([
+                    warning.args = crate::diagnostics::texts(vec![
                         ("kind", "value".to_string()),
                         ("attribute", written.clone()),
                         ("value", tag.to_string()),
@@ -2149,7 +2156,7 @@ impl<'a> Outlining<'a> {
             node,
             "doenet-w0107",
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
-            std::collections::BTreeMap::from([
+            Vec::from([
                 ("componentType", parent.to_string()),
                 ("children", children.clone()),
                 ("rowOfTabular", "false".to_string()),

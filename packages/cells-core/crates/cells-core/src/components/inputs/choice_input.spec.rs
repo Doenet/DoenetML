@@ -313,4 +313,13 @@ spec! {
                   <choiceInput inline labelPosition="end"><label>P</label><choice>a</choice></choiceInput>"#;
         diagnostics["doenet-w0012"]
     }
+
+    // The input a copied answer of `<choice>`s makes selects several as its
+    // original's does.
+    case "a copied answer of several choices selects several" {
+        doenet r#"<answer name="a" selectMultiple><choice credit="1">cat</choice><choice credit="1">dog</choice><choice>fox</choice></answer>
+                  <answer copy="$a" name="b"/><text name="t">$b.submittedResponse</text>"#;
+        act("b", "submitAnswer")
+        expect { "b.numSubmissions" = 1, "a.numSubmissions" = 0, "b.credit" = 0, "t.value" = "" }
+    }
 }

@@ -438,6 +438,10 @@ reference-no-referent = Tsis pom qhov uas tswv yim hais txog: `{ $reference }`
 
 reference-multiple-referents = Pom ntau qhov uas tswv yim hais txog: `{ $reference }`
 
+reference-names-nothing = Tsis pom qhov uas tswv yim hais txog: `{ $reference }`
+
+reference-names-several = Pom ntau qhov uas tswv yim hais txog: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Cov qauv tsis raug rau tus cwj pwm { $attribute } ntawm `<{ $componentType }>`.

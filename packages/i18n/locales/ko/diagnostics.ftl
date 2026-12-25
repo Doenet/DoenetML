@@ -444,6 +444,10 @@ reference-no-referent = 참조 대상을 찾을 수 없습니다: `{ $reference 
 
 reference-multiple-referents = 참조 대상이 여러 개 발견되었습니다: `{ $reference }`
 
+reference-names-nothing = 참조 대상을 찾을 수 없습니다: `{ $reference }`
+
+reference-names-several = 참조 대상이 여러 개 발견되었습니다: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`의 속성 { $attribute }의 형식이 잘못되었습니다.

@@ -481,6 +481,10 @@ reference-no-referent = Keen Objet fir d'Referenz fonnt: `{ $reference }`
 
 reference-multiple-referents = Méi wéi een Objet fir d'Referenz fonnt: `{ $reference }`
 
+reference-names-nothing = Keen Objet fir d'Referenz fonnt: `{ $reference }`
+
+reference-names-several = Méi wéi een Objet fir d'Referenz fonnt: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ongëltegt Format fir d'Attribut { $attribute } vu `<{ $componentType }>`.

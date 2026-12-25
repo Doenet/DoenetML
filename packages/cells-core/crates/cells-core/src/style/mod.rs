@@ -1,6 +1,7 @@
 //! Styles, settled at load (ADR 0084): each `<styleDefinition>` and
 //! `<stylePalette>` of the document and of each section, read from the
-//! source alone into a table of constants per scope, as the JavaScript
+//! source into a table of constants per scope (made again when a value
+//! written as a reference changes, #4203), as the JavaScript
 //! core's `authoredStyleDefinitions` merges them (`style.ts`): a scope
 //! starts from its palette, else its parent scope's table, else the
 //! default palette, and its definitions apply over it in document order.
@@ -121,15 +122,54 @@ impl StyleTables {
     }
 }
 
+/// The text each value of a `<styleDefinition>` or `<stylePalette>`
+/// written as a reference has now, by its node and setting
+/// ([`setting_key`]): one with no value has no entry (#4203).
+pub(crate) type LiveSettings = HashMap<(NodeId, u8), String>;
+
+/// The setting number of a `<stylePalette>`'s `palette`, after those of
+/// the overrides and of every key of a `<styleDefinition>`.
+pub(crate) const PALETTE: u8 = (OVERRIDES.len() + Key::ALL.len()) as u8;
+
+/// The setting number of `key` of a `<styleDefinition>`.
+pub(crate) fn definition_setting(key: Key) -> u8 {
+    let at = Key::ALL.iter().position(|&k| k == key).unwrap_or(0);
+    (OVERRIDES.len() + at) as u8
+}
+
+/// What setting number `k` sets: a component's own override, or a
+/// definition's value; none for a palette.
+pub(crate) fn setting_key(k: u8) -> Option<Key> {
+    let k = usize::from(k);
+    OVERRIDES
+        .get(k)
+        .or_else(|| Key::ALL.get(k - OVERRIDES.len()))
+        .copied()
+}
+
+/// Whether setting number `k` is a scope's, read into its table: a
+/// definition's or a palette's, not a component's override.
+pub(crate) fn is_scope_setting(k: u8) -> bool {
+    usize::from(k) >= OVERRIDES.len()
+}
+
+/// Whether attribute `name` of definition or palette `n` is a reference
+/// whose value only the running document has.
+pub(crate) fn is_live_setting(d: &Dast, n: NodeId, name: &str) -> bool {
+    matches!(literal_or_text(d, n, name), Some(Err(())))
+}
+
 /// Settle the styles of `dast`: every scope's table, and the diagnostics
-/// reading them made (contrast, a second palette, an unknown palette).
-pub(crate) fn settle(dast: &Dast) -> (StyleTables, Vec<Diagnostic>) {
+/// reading them made (contrast, a second palette, an unknown palette). A
+/// value written as a reference is its text in `live`; one with none
+/// there, or that its key can't take, is read as not written.
+pub(crate) fn settle(dast: &Dast, live: &LiveSettings) -> (StyleTables, Vec<Diagnostic>) {
     let mut tables = StyleTables::default();
     let mut diags = Vec::new();
     let root = Arc::new(Scope::root());
-    let scope = scope_of(dast, Dast::ROOT, &root, &mut diags);
+    let scope = scope_of(dast, live, Dast::ROOT, &root, &mut diags);
     tables.scopes.insert(Dast::ROOT, scope.clone());
-    visit(dast, Dast::ROOT, &scope, &mut tables, &mut diags);
+    visit(dast, live, Dast::ROOT, &scope, &mut tables, &mut diags);
     headings::settle(dast, &mut tables.headings, &mut diags);
     // The same finding read off a table and the tables inheriting it is
     // one diagnostic.
@@ -146,6 +186,7 @@ pub(super) fn element_type(d: &Dast, n: NodeId) -> Option<ComponentType> {
 
 fn visit(
     d: &Dast,
+    live: &LiveSettings,
     n: NodeId,
     inherited: &Arc<Scope>,
     tables: &mut StyleTables,
@@ -157,11 +198,11 @@ fn visit(
         }
         match element_type(d, c) {
             Some(t) if t.def().flags.style_scope => {
-                let scope = scope_of(d, c, inherited, diags);
+                let scope = scope_of(d, live, c, inherited, diags);
                 tables.scopes.insert(c, scope.clone());
-                visit(d, c, &scope, tables, diags);
+                visit(d, live, c, &scope, tables, diags);
             }
-            _ => visit(d, c, inherited, tables, diags),
+            _ => visit(d, live, c, inherited, tables, diags),
         }
     }
 }
@@ -183,8 +224,8 @@ pub(super) fn literal(d: &Dast, n: NodeId, name: &str) -> Option<Result<String, 
 /// [`literal`], or for one reference to a `<text>` written as literal
 /// text, the one element of its name, that text, known at load as a
 /// literal is (`fillColor="$c"`, `<text name="c">#633075</text>`): a
-/// style value of a definition (styleDefinition.reference); a reference
-/// that can change is #4203's.
+/// style value of a definition (styleDefinition.reference). A reference
+/// that can change is read as it is now ([`LiveSettings`]).
 fn literal_or_text(d: &Dast, n: NodeId, name: &str) -> Option<Result<String, ()>> {
     let a = d.attr_peek(n, name)?;
     if let &[m] = d.attr_children(a)
@@ -234,7 +275,13 @@ fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
 /// The table of scope element `n`: its own `<styleDefinition>`s and
 /// `<stylePalette>`s (as its children, or a `<setup>`'s), in document
 /// order, over its parent scope's.
-fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic>) -> Arc<Scope> {
+fn scope_of(
+    d: &Dast,
+    live: &LiveSettings,
+    n: NodeId,
+    parent: &Arc<Scope>,
+    diags: &mut Vec<Diagnostic>,
+) -> Arc<Scope> {
     let mut definitions = Vec::new();
     let mut palettes = Vec::new();
     let mut take = |c: NodeId| match element_type(d, c) {
@@ -259,17 +306,21 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
     // The last palette wins; each before it is reported.
     let mut local = None;
     for (i, &p) in palettes.iter().enumerate() {
-        let name = match literal(d, p, "palette") {
+        let name = match literal_or_text(d, p, "palette") {
             None => "default".to_string(),
             Some(Ok(t)) => t,
-            Some(Err(())) => {
-                diags.push(Diagnostic::warning(
-                    "cells-unsupported",
-                    Some(p),
-                    "unsupported: a <stylePalette>'s `palette` must be literal: styles are settled at load".into(),
-                ));
-                continue;
-            }
+            // The palette its value names now, else the default: no
+            // diagnostic, since what the document computes makes none
+            // (ADR 0013).
+            Some(Err(())) => live
+                .get(&(p, PALETTE))
+                .map(|t| t.trim().to_lowercase())
+                .filter(|t| {
+                    palettes::PALETTES
+                        .iter()
+                        .any(|pal| pal.name.to_lowercase() == *t)
+                })
+                .unwrap_or_else(|| "default".to_string()),
         };
         let lower = name.trim().to_lowercase();
         let found = palettes::PALETTES
@@ -282,7 +333,7 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
             if lower.is_empty() {
                 diags.push(Diagnostic {
                     attribute: Some("palette".to_string()),
-                    args: crate::diagnostics::texts([("attribute", "palette".to_string())]),
+                    args: crate::diagnostics::texts(vec![("attribute", "palette".to_string())]),
                     ..Diagnostic::warning(
                         "doenet-e0072",
                         Some(p),
@@ -341,10 +392,8 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
                             ),
                         )
                     };
-                    e.args = crate::diagnostics::texts(BTreeMap::from([(
-                        "styleNumber",
-                        shown.to_string(),
-                    )]));
+                    e.args =
+                        crate::diagnostics::texts(Vec::from([("styleNumber", shown.to_string())]));
                     e.attribute = Some("styleNumber".into());
                     diags.push(e);
                     continue;
@@ -384,13 +433,15 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
                         },
                     )),
                 },
-                Some(Err(())) => diags.push(Diagnostic::warning(
-                    "cells-unsupported",
-                    Some(def),
-                    format!(
-                        "unsupported: a <styleDefinition>'s `{name}` must be literal: styles are settled at load"
-                    ),
-                )),
+                // Its value now, where the key takes it (#4203).
+                Some(Err(())) => {
+                    if let Some(text) = live.get(&(def, definition_setting(key)))
+                        && !text.trim().is_empty()
+                        && let Ok(v) = checked_value(key, text, true)
+                    {
+                        new.set(key, v, Some(def));
+                    }
+                }
                 None => {}
             }
         }
@@ -412,9 +463,9 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
     }
     for (&k, s) in &styles {
         for f in table::contrast_findings(k, s) {
-            let mut args = BTreeMap::new();
+            let mut args = Vec::new();
             for (name, v) in f.args {
-                args.insert(name, v);
+                args.push((name, v));
             }
             // The attribute that sets it, written last in the document
             // (#4611): an element's attributes in the order written.
@@ -452,6 +503,12 @@ pub(crate) const OVERRIDES: [Key; 8] = [
     Key::FillPatternOpacity,
     Key::FillStyle,
 ];
+
+/// Whether `name` is a style setting an object writes on itself, which a
+/// reference in it follows (`Planned::style_overrides`).
+pub(crate) fn is_override(name: &str) -> bool {
+    (OVERRIDES.into_iter()).any(|k| k.name().eq_ignore_ascii_case(name))
+}
 
 /// The error for a style override attribute `a` of element `n` written
 /// as literal text its key can't take; none for another attribute.
@@ -669,8 +726,10 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                             "{subject}: marker style '{marker}' mapped to PreFigure style 'diamond'."
                         ),
                     );
-                    w.args =
-                        crate::diagnostics::texts([("subject", subject), ("markerStyle", marker)]);
+                    w.args = crate::diagnostics::texts(vec![
+                        ("subject", subject),
+                        ("markerStyle", marker),
+                    ]);
                     out.push(w);
                 }
             }
@@ -703,7 +762,8 @@ pub(crate) fn prefigure_style_warnings(d: &Dast, tables: &StyleTables) -> Vec<Di
                             "{subject}: PreFigure draws a field's marks as solid lines; `lineStyle` '{line}' is ignored."
                         ),
                     );
-                    w.args = crate::diagnostics::texts([("subject", subject), ("lineStyle", line)]);
+                    w.args =
+                        crate::diagnostics::texts(vec![("subject", subject), ("lineStyle", line)]);
                     out.push(w);
                 }
             }

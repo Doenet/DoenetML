@@ -126,6 +126,50 @@ spec! {
         expect { "m.numPremises" = 3, "m.shuffleOrder" = 1 }
     }
 
+    // Each premise's responses, by the places written, as the submit took
+    // them: a later match leaves them.
+    case "submittedResponses are the matches last submitted" {
+        doenet r#"<matching name="m" shuffleOrder="false" allowMultipleMatches>
+                    <match><premise>A</premise><response>1</response></match>
+                    <match><premise>B</premise><response>2</response></match>
+                    <match><premise>C</premise><response>3</response></match>
+                  </matching>
+                  <text name="s1"><math>$m.submittedResponses[1]</math></text>
+                  <text name="s2"><math>$m.submittedResponses[2]</math></text>
+                  <text name="s3"><math>$m.submittedResponses[3]</math></text>"#;
+        act("m", "setMatch", [1, 3])
+        act("m", "setMatch", [2, 2])
+        act("m", "setMatch", [3, 1])
+        act("m", "setMatch", [3, 2])
+        act("m", "submitAnswer")
+        act("m", "clearMatches")
+        expect { "s1.value" = "3", "s2.value" = "2", "s3.value" = "1, 2" }
+    }
+
+    // As the current core's `matchedResponses`: a hidden response is none
+    // of the matches, and takes none; shown again, its match is back.
+    case "a match to a response hidden after it does not count while it is hidden" {
+        doenet r#"<booleanInput name="b"/>
+                  <matching name="m" shuffleOrder="false" allowMultipleMatches>
+                    <match><premise>A</premise><response>1</response></match>
+                    <match><premise>B</premise><response>2</response></match>
+                    <response hide="$b">3</response>
+                  </matching>
+                  <text name="c"><math>$m.currentResponses[1]</math></text>
+                  <text name="s"><math>$m.submittedResponses[1]</math></text>"#;
+        act("m", "setMatch", [1, 1])
+        act("m", "setMatch", [1, 3])
+        act("m", "setMatch", [2, 2])
+        expect { "m.creditAchievedIfSubmit" = 0.75, "c.value" = "1, 3" }
+        request { "b.value" = 1 }
+        expect { "m.creditAchievedIfSubmit" = 1, "c.value" = "1" }
+        act("m", "setMatch", [2, 3])
+        act("m", "submitAnswer")
+        expect { "m.credit" = 1, "s.value" = "1" }
+        request { "b.value" = 0 }
+        expect { "m.creditAchievedIfSubmit" = 0.75, "c.value" = "1, 3", "s.value" = "1" }
+    }
+
     case "a disabled matching takes no match" {
         doenet r#"<matching name="m" shuffleOrder="false" disabled>
                     <match><premise>A</premise><response>1</response></match>

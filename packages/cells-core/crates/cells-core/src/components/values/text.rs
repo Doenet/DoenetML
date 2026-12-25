@@ -663,6 +663,18 @@ fn as_displayed(
         None => None,
     };
     let not_given = wiring.hidden(Source::constant(NO_VALUE));
+    // A coordinate or another part that is no number shows its math (ADR
+    // 0139), and takes one; a component's own number never does.
+    let math = math.or_else(|| {
+        ctx.names_a_part(p).then(|| {
+            let value = wiring.hidden(Source::reference(p));
+            let as_math = SymKind::NumberAsMath {
+                writes: true,
+                symbolic: true,
+            };
+            wiring.hidden(Source::computed(OpSpec::Sym(as_math), vec![value]))
+        })
+    });
     let value = match math {
         // The number it is: of a blank the missing value, not the NaN a
         // math cell holds for one.

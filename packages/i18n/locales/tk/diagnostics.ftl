@@ -480,6 +480,10 @@ reference-no-referent = Salgylanma üçin obýekt tapylmady: `{ $reference }`
 
 reference-multiple-referents = Salgylanma üçin birnäçe obýekt tapyldy: `{ $reference }`
 
+reference-names-nothing = Salgylanma üçin obýekt tapylmady: `{ $reference }`
+
+reference-names-several = Salgylanma üçin birnäçe obýekt tapyldy: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` elementiniň { $attribute } atributynyň formaty nädogry.

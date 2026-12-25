@@ -501,6 +501,10 @@ reference-no-referent = U tilunuhu lo referensi diila iloontonga: `{ $reference 
 
 reference-multiple-referents = Daata u tilunuhu lo referensi: `{ $reference }`
 
+reference-names-nothing = U tilunuhu lo referensi diila iloontonga: `{ $reference }`
+
+reference-names-several = Daata u tilunuhu lo referensi: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format lo atribut { $attribute } lo `<{ $componentType }>` diila banari.

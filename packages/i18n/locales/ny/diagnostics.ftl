@@ -440,6 +440,10 @@ reference-no-referent = Palibe cholozedwa chomwe chapezeka pa cholozera: `{ $ref
 
 reference-multiple-referents = Zapezeka zolozedwa zambiri pa cholozera: `{ $reference }`
 
+reference-names-nothing = Palibe cholozedwa chomwe chapezeka pa cholozera: `{ $reference }`
+
+reference-names-several = Zapezeka zolozedwa zambiri pa cholozera: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mawonekedwe olakwika a mbali { $attribute } ya `<{ $componentType }>`.
