@@ -1889,6 +1889,8 @@ impl SymKind {
                 remembers: true, ..
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
+            // A matrix input's boxes, not its size (#4549).
+            SymKind::Grid => !0b11,
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
             // The value written, to what is shown where it isn't blank
             // (VALUES-2.5, #4492).

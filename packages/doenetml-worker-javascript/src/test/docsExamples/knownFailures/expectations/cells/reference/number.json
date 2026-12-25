@@ -1,7 +1,0 @@
-{
-    "reference/number.mdx#5574c8df32": {
-        "ref": "#3506",
-        "reason": "a number counting one boolean takes 5, and the boolean stays false",
-        "fails": ["after step 2 (typeMath): shows"]
-    }
-}
