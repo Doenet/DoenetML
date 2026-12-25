@@ -319,7 +319,7 @@ expectedFailures:
             - 'after the load: no warning at "displayDigits=\"$d\""'
     cells:
         ref: "#3949 (decided 2026-12-21; ADR 0013)"
-        reason: "no warning: whether the setting is a number follows an input's value, and a diagnostic is decided at load for every value"
+        reason: "no warning where the setting is an input's value, which can change (#3494)"
         fails:
             - 'after the load: no warning at "displayDigits=\"$d\""'
 ```
