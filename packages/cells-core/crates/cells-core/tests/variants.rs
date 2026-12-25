@@ -416,3 +416,14 @@ fn a_load_seed_redraws_a_free_sampler_in_the_same_variant() {
         "with variantDeterminesSeed the variant decides"
     );
 }
+
+/// An option whose `selectForVariants` names a variant twice is picked
+/// twice in it (#3902).
+#[test]
+fn an_option_that_names_a_variant_twice_is_picked_twice() {
+    let src = r#"<variantControl numVariants="2" variantNames="avocado broccoli"/>
+        <p name="p"><select name="s" numToSelect="2"><option selectForVariants="avocado avocado broccoli"><math>a</math></option><option selectForVariants="broccoli"><math>b</math></option></select></p><p name="q"><math simplify>$s[1] + $s[2]</math></p>"#;
+    assert_eq!(text(&load_variant(src, 1.0), "q"), "2 a");
+    let other = text(&load_variant(src, 2.0), "q");
+    assert!(["a + b", "b + a"].contains(&other.as_str()), "{other}");
+}
