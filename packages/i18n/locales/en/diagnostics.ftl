@@ -4230,3 +4230,39 @@ cascade-message-not-shown =
         [beforeFirstStep] A `<cascadeMessage>` before the first step of a `<cascade>` is never shown, because no gap comes before that step.
        *[elsewhere] This `<cascadeMessage>` is not shown. Write it directly in a `<cascade>`, or in one of its steps.
     }
+
+# Something that can't be made as it is written, because it is not supported
+# yet. $reason says what it is reported at: `attribute`, $attribute of a
+# `<{ $componentType }>`; `reference`, $reference as written; `copy`, a tag
+# made from $reference; `tag`, the whole tag; `blank`, a part that is left
+# blank; and `change`, something a reader did.
+not-supported-yet =
+    { $reason ->
+        [attribute] `{ $attribute }` of `<{ $componentType }>` can't be written this way yet.
+        [reference] `{ $reference }` can't be used this way yet.
+        [copy] A `<{ $componentType }>` can't be made from `{ $reference }` this way yet.
+        [tag] This `<{ $componentType }>` can't be written this way yet.
+        [blank] Part of this `<{ $componentType }>` can't be worked out as it is written yet, so that part is blank.
+        [change] This change is not possible yet, so nothing was changed.
+       *[other] Something written here can't be used this way yet.
+    }
+
+# As `not-supported-yet`, for something DoenetML does not allow.
+not-allowed-here =
+    { $reason ->
+        [attribute] `{ $attribute }` of `<{ $componentType }>` can't be written this way.
+        [reference] `{ $reference }` can't be used this way.
+        [copy] A `<{ $componentType }>` can't be made from `{ $reference }` this way.
+        [tag] This `<{ $componentType }>` can't be written this way.
+        [blank] Part of this `<{ $componentType }>` can't be worked out as it is written, so that part is blank.
+        [change] This change is not possible, so nothing was changed.
+       *[other] Something written here can't be used this way.
+    }
+
+# $reason is `change` when what a reader did asks for too much, and `load`
+# when the document is written with too much.
+larger-than-can-be-built =
+    { $reason ->
+        [change] This change would make the document larger than can be built, so nothing was changed.
+       *[load] This makes the document larger than can be built. Use fewer iterations, items or cases.
+    }

@@ -2337,7 +2337,7 @@ fn sel_len(sel: PropSel, width: usize, shape: ListShape, n_points: Option<usize>
 /// `<math>` of it, or an operator over it, is symbolic. A number literal
 /// (`3`, `-2.5`) is not, and text with a reference is decided by its
 /// leaves.
-fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
+pub(in crate::compile) fn written_math(ar: &Arenas, dast: &Dast, id: ExprId) -> bool {
     if let Expr::Operator(args) = ar.arena.get(id) {
         return args.iter().any(|&a| written_math(ar, dast, a));
     }

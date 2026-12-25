@@ -274,6 +274,10 @@ pub enum AttrKind {
         /// reference, which the planner reads live (a best-fit line's
         /// data, #3847); else such a collect is refused.
         live: bool,
+        /// How many points the type reads, the rest unused (a line's two):
+        /// a list whose length a value gives (`through="$P $f.maxima"`),
+        /// written last, gives its first entries, a blank past its end.
+        first: Option<usize>,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source

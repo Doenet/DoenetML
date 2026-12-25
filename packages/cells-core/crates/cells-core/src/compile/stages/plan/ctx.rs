@@ -4606,6 +4606,11 @@ impl<'a> PlanCtx<'_, 'a> {
             let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
             return Some((count, items));
         }
+        // The coordinates of a point (`$pl[2].xs`), as many as it has.
+        if let Some(found) = self.live_coordinates(p, cap) {
+            return Some(found);
+        }
+        let r = &self.p.ar.refs[p.index()];
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
@@ -4630,6 +4635,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
+    /// one a math gives, `$pl[2].xs`), whose count a value gives: a reference
+    /// to how many it has, and one to each of the first `cap`, a missing
+    /// one past those a point can have. None for anything else.
+    fn live_coordinates(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if !self.ref_list_parts(p) || r.then.is_some() {
+            return None;
+        }
+        let rp = r.prop?;
+        let mut count = r.clone();
+        count.prop = Some(RefProp::named(rp.of, "numDimensions")?);
+        let count = self.p.ar.push_ref(count);
+        let most = rp.sel.parts().len();
+        let items = (1..=cap)
+            .map(|k| match k <= most {
+                true => self.p.entry_ref(self.t, p, k),
+                false => self.p.nothing_ref(p),
+            })
+            .collect();
         Some((count, items))
     }
 

@@ -945,10 +945,21 @@ impl Document {
             .map(|c| self.components.dast_node[c.index()])
             .filter(|n| !n.is_none());
         let message = format!("A change was refused, and the document was left as it was: {error}");
+        // The entry of one of these says that nothing changed.
+        let args = match error.code() {
+            "cells-too-large" | "cells-unsupported" | "cells-banned" => {
+                crate::diagnostics::texts(vec![("reason", "change".to_string())])
+            }
+            _ => crate::diagnostics::texts(error.args()),
+        };
         match error {
-            crate::Error::TooLarge(_) => crate::Diagnostic::warning(error.code(), node, message),
+            crate::Error::TooLarge(_) => crate::Diagnostic {
+                args,
+                ..crate::Diagnostic::warning(error.code(), node, message)
+            },
             _ => crate::Diagnostic {
                 message,
+                args,
                 ..crate::Diagnostic::error(node, error)
             },
         }
