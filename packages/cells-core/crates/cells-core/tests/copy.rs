@@ -1367,3 +1367,58 @@ fn a_copy_typed_into_in_an_iteration_added_later_survives_a_reload() {
         assert_eq!(common::text(&again, "q"), "1|2|7", "{copy}");
     }
 }
+
+/// The other props of a copy or an extend of one value (a sequence's entry,
+/// a value prop) are read from that value, loaded as the viewer loads,
+/// pruned to what is shown.
+#[test]
+fn the_props_of_a_copied_value_are_its_own() {
+    for link in ["copy", "copyWithState", "extend"] {
+        for (source, tag, of, reads, shows) in [
+            (
+                r#"<sequence name="s" type="letters" from="a" to="c"/>"#,
+                "text",
+                "$s[2]",
+                "$c.text|$c.numCharacters|$c.numWords|$c.numListItems|$c.math",
+                "b|1|1|1|b",
+            ),
+            (
+                r#"<text name="t">4 5</text>"#,
+                "text",
+                "$t.value",
+                "$c|$c.numCharacters|$c.numWords|$c.number",
+                "4 5|3|2|20",
+            ),
+            (
+                r#"<sequence name="s" from="3" length="2"/>"#,
+                "number",
+                "$s[1]",
+                "$c.value|$c.text|$c.latex|$c.math",
+                "3|3|3|3",
+            ),
+            (
+                r#"<sequence name="s" from="3" length="2"/>"#,
+                "math",
+                "$s[1]",
+                "$c.value|$c.text|$c.latex|$c.number|$c.isNumber|$c.numDimensions",
+                "3|3|3|3|true|1",
+            ),
+            (
+                r#"<boolean name="b">true</boolean>"#,
+                "boolean",
+                "$b.value",
+                "$c|$c.text",
+                "true|true",
+            ),
+        ] {
+            // Each read alone too, so that nothing else keeps its cells.
+            let alone = reads.split('|').zip(shows.split('|'));
+            for (read, show) in alone.chain([(reads, shows)]) {
+                let src =
+                    format!(r#"{source}<p name="p">{read}</p><{tag} name="c" {link}="{of}"/>"#);
+                let doc = load(&src).unwrap();
+                assert_eq!(common::text(&doc, "p"), show, "{src}");
+            }
+        }
+    }
+}

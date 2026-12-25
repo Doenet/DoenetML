@@ -1724,7 +1724,7 @@ impl ComponentType {
                 ("aspectRatio", Is(Number)),
                 ("barWidth", Is(Number)),
                 ("title", Is(Text)),
-                ("categories", Is(Text)),
+                ("categories", ListOf(Text)),
                 ("size", Is(Text)),
                 ("width", Is(Number)),
                 ("values", ListOf(Number)),
