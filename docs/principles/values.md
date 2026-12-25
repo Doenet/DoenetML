@@ -2666,8 +2666,7 @@ programming notation, not math.
 not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes aren't reported:
 `$b $c`, a group reached by reference); #3540 (a word or a symbol written in a `<boolean>` gives no
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
-when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
-true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
+when it isn't zero, with no warning), #4513 (the cells core: a component a value tag can't read is an
 error or has no warning), #4541 (a boolean in a list of points counts as 1), #4542 (and a number in
 `<and>`, `<or>` or `<not>` as true).
 
@@ -3274,38 +3273,6 @@ steps:
               - { level: warning, marks: hide="1" }
               - { level: warning, marks: condition="1" }
               - { level: warning, marks: <when>not 1</when> }
-expectedFailures:
-    cells:
-        ref: "#4485"
-        reason: "in a hide a number is read as true or false with no warning, and a warning in a boolean, a when or a condition marks its text alone"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<boolean>not 1</boolean>"'
-            - 'after the load: no warning at "<boolean>not 0</boolean>"'
-            - 'after the load: no warning at "<boolean>1 or true</boolean>"'
-            - 'after the load: no warning at "<boolean>1 and true</boolean>"'
-            - 'after the load: no warning at "hide=\"not 1\""'
-            - 'after the load: no warning at "hide=\"1\""'
-            - 'after the load: no warning at "condition=\"1\""'
-            - 'after the load: no warning at "<when>not 1</when>"'
-            - 'after the load: unexpected warning doenet-w0203 at "not 1"'
-            - 'after the load: unexpected warning doenet-w0203 at "not 0"'
-            - 'after the load: unexpected warning doenet-w0203 at "1 or true"'
-            - 'after the load: unexpected warning doenet-w0203 at "1 and true"'
-            - 'after the load: unexpected warning doenet-w0203 at "1"'
-            - 'after step 1 (submit): no warning at "<boolean>not 1</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>not 0</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>1 or true</boolean>"'
-            - 'after step 1 (submit): no warning at "<boolean>1 and true</boolean>"'
-            - 'after step 1 (submit): no warning at "hide=\"not 1\""'
-            - 'after step 1 (submit): no warning at "hide=\"1\""'
-            - 'after step 1 (submit): no warning at "condition=\"1\""'
-            - 'after step 1 (submit): no warning at "<when>not 1</when>"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "not 1"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "not 0"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1 or true"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1 and true"'
-            - 'after step 1 (submit): unexpected warning doenet-w0203 at "1"'
 ```
 
 ```yaml case
