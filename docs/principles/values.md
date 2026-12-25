@@ -1995,18 +1995,6 @@ steps:
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[]|true" }, { name: q, shows: "true" }] } }
     - { do: typeText, name: ti, value: hi, expect: {} }
     - { do: submit, name: a, expect: { showsOf: [{ name: p, shows: "[hi]|false" }, { name: q, shows: "false" }] } }
-expectedFailures:
-    cells:
-        ref: "#4487"
-        reason: "a text response compared in a <boolean> is refused"
-        fails:
-            - "after the load: q shows"
-            - 'after the load: unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
-            - "after step 1 (submit): q shows"
-            - 'after step 1 (submit): unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
-            - 'after step 2 (typeText): unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
-            - "after step 3 (submit): q shows"
-            - 'after step 3 (submit): unexpected error cells-unsupported at "<boolean>$a.submittedResponse = <text/></boolean>"'
 ```
 
 ### VALUES-2.5: `<isBlank>` and `valueOnBlank` act on a value that is wholly blank
