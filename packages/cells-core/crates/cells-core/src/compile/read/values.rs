@@ -1089,7 +1089,7 @@ impl<'a> SourceReader<'a> {
             }
             return Err(Error::BadMath {
                 text: src.text(self.dast),
-                reason: "expected a tuple like (x, y)".into(),
+                reason: crate::error::NO_TUPLE.into(),
             });
         };
         let mut point = self.point_from_entries(ar, t, &entries, src)?;

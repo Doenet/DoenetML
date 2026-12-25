@@ -746,6 +746,27 @@ impl Core {
             .collect()
     }
 
+    /// The responses an answer last submitted, for the event a host
+    /// records, in JSON: each its `response`, `text`, `componentType` and
+    /// `source`, read just after the submission.
+    pub fn answer_submission_json(&self, answer: u32) -> String {
+        if (answer as usize) >= self.doc.n_components() {
+            return "[]".into();
+        }
+        serde_json::to_string(&self.doc.submission(CompIdx::new(answer)))
+            .unwrap_or_else(|_| "[]".into())
+    }
+
+    /// The text a host records of the choice that choice input `input`
+    /// shows at `place`, from 1 (a `selected` event's `responseText`); none
+    /// for no such place.
+    pub fn choice_recorded_text(&self, input: u32, place: f64) -> Option<String> {
+        if (input as usize) >= self.doc.n_components() {
+            return None;
+        }
+        self.doc.choice_recorded_text(CompIdx::new(input), place)
+    }
+
     /// An answer's submitted cells, one per response it records (a blank
     /// `response=` records none).
     pub fn answer_submitted(&self, answer: u32) -> Vec<u32> {

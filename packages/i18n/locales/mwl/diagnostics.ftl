@@ -388,6 +388,10 @@ composite-circular-dependency =
 reference-no-referent = Nun se achou niun referente para la referéncia: `{ $reference }`
 reference-multiple-referents = Achórun-se bários referentes para la referéncia: `{ $reference }`
 
+reference-names-nothing = Nun se achou niun referente para la referéncia: `{ $reference }`
+
+reference-names-several = Achórun-se bários referentes para la referéncia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formato nun bálido para l atributo { $attribute } de `<{ $componentType }>`.

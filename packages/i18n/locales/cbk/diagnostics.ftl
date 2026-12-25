@@ -523,6 +523,10 @@ reference-no-referent = No hay encontrao referente para na reference: `{ $refere
 
 reference-multiple-referents = Muchos referente ya encontra para na reference: `{ $reference }`
 
+reference-names-nothing = No hay encontrao referente para na reference: `{ $reference }`
+
+reference-names-several = Muchos referente ya encontra para na reference: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Invalido formato del atributo { $attribute } del `<{ $componentType }>`.

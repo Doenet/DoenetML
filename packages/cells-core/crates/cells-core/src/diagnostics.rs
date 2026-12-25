@@ -100,6 +100,11 @@ impl std::fmt::Display for Arg {
 /// The values that fill a coded message's blanks, by name.
 pub(crate) type Args = BTreeMap<&'static str, Arg>;
 
+/// The values an entry of the catalog reads, each a text, before [`texts`]
+/// says which are counts. A list, not a map: the code that builds a map of
+/// N pairs is made again for each N, which is large in the wasm.
+pub(crate) type Values = Vec<(&'static str, String)>;
+
 /// The values the catalog's entries pick a plural by
 /// (`locales/en/diagnostics.ftl`, a `[one]` form), sent as numbers.
 const COUNTS: [&str; 17] = [
@@ -128,7 +133,7 @@ const ORDINALS: &str = "ordinals";
 
 /// `args`, each a text, but a count a number ([`COUNTS`]) and
 /// [`ORDINALS`] a list.
-pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
+pub(crate) fn texts(args: Values) -> Args {
     args.into_iter()
         .map(|(k, v)| match v.parse() {
             Ok(n) if COUNTS.contains(&k) => (k, Arg::Count(n)),
@@ -305,7 +310,7 @@ impl Diagnostic {
         code: &'static str,
         node: NodeId,
         message: String,
-        args: BTreeMap<&'static str, String>,
+        args: Values,
     ) -> Diagnostic {
         Diagnostic {
             kind: Kind::Accessibility,
@@ -338,9 +343,9 @@ impl Diagnostic {
                 .args
                 .iter()
                 .map(|(k, v)| interned::arg_name(k).map(|k| (k, v.clone())))
-                .collect::<Option<BTreeMap<_, _>>>()
+                .collect::<Option<Values>>()
                 .unwrap_or_default(),
-            None => BTreeMap::new(),
+            None => Vec::new(),
         };
         Diagnostic {
             kind,
@@ -441,28 +446,53 @@ impl Error {
     }
 
     /// The values that fill the coded message's blanks.
-    pub fn args(&self) -> BTreeMap<&'static str, String> {
+    pub(crate) fn args(&self) -> Values {
         match self {
-            Error::AttributeWrittenAsReference { attr } => {
-                BTreeMap::from([("attribute", attr.clone())])
+            // The parser's own English stays out of the entry.
+            Error::BadMath { text, reason } => {
+                use crate::error::{MIXED_SHAPES, NO_PAIR, NO_POINT, NO_TUPLE, NOT_ONE_CELL};
+                let (kind, text) = match reason.as_str() {
+                    NOT_ONE_CELL | MIXED_SHAPES => ("reference", shown_label(text.trim())),
+                    NO_POINT | NO_PAIR | NO_TUPLE => ("point", text.trim().to_string()),
+                    _ => ("other", text.trim().to_string()),
+                };
+                Vec::from([("reason", kind.to_string()), ("text", text)])
             }
+            Error::IteratesCannot { args, .. } => args.to_vec(),
+            Error::IteratesSizes { inputs, outputs } => Vec::from([
+                ("inputs", inputs.to_string()),
+                ("outputs", outputs.to_string()),
+            ]),
+            Error::ActionNeverActs(tag) => Vec::from([
+                ("componentType", tag.clone()),
+                ("reason", "fixed".to_string()),
+            ]),
+            Error::ActionCannotAct {
+                tag, reason, args, ..
+            } => (args.iter().cloned())
+                .chain([
+                    ("componentType", tag.to_string()),
+                    ("reason", reason.to_string()),
+                ])
+                .collect(),
+            Error::AttributeWrittenAsReference { attr } => Vec::from([("attribute", attr.clone())]),
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
             Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
-                args.iter().cloned().collect()
+                args.to_vec()
             }
             Error::NameMissingInBranch { args, .. }
             | Error::NameTypeChangesWithBranch { args, .. }
             | Error::IndexIntoBranches { args, .. }
             | Error::NotInInterface { args, .. }
-            | Error::ListKindsMix { args, .. } => args.iter().cloned().collect(),
+            | Error::ListKindsMix { args, .. } => args.to_vec(),
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
                 referent,
                 kind,
                 component_type,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("source", format!("${referent}")),
                 ("componentType", component_type.clone()),
                 (
@@ -480,35 +510,35 @@ impl Error {
                 variant,
                 options,
                 num_to_select,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("variantName", variant.clone()),
                 ("numOptions", options.to_string()),
                 ("numToSelect", num_to_select.to_string()),
             ]),
             Error::SelectVariantWithoutOptions(variant)
             | Error::SelectVariantNotPossible(variant) => {
-                BTreeMap::from([("variantName", variant.clone())])
+                Vec::from([("variantName", variant.clone())])
             }
             // The cells core suggests no other spelling of a name.
-            Error::UnknownName(name) => BTreeMap::from([
+            Error::UnknownName(name) => Vec::from([
                 ("reference", format!("${name}")),
                 ("kind", "name".to_string()),
                 ("name", name.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::IndexBelowOne(written) => BTreeMap::from([
+            Error::IndexBelowOne(written) => Vec::from([
                 ("reference", format!("${written}")),
                 ("kind", "index".to_string()),
                 ("name", String::new()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::UnknownProp { name, prop, tag } => BTreeMap::from([
+            Error::UnknownProp { name, prop, tag } => Vec::from([
                 ("reference", format!("{}.{prop}", shown_label(name))),
                 ("componentType", tag.clone()),
                 ("property", prop.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::CollectionHasNoProp { name, prop, tag } => BTreeMap::from([
+            Error::CollectionHasNoProp { name, prop, tag } => Vec::from([
                 ("reference", format!("{}.{prop}", shown_label(name))),
                 ("name", prop.clone()),
                 ("component", tag.clone()),
@@ -520,14 +550,14 @@ impl Error {
             | Error::BadIndex(shown)
             | Error::NotIndexable(shown)
             | Error::BoxedReferent(shown)
-            | Error::NoDefaultProp(shown) => BTreeMap::from([("reference", shown_label(shown))]),
+            | Error::NoDefaultProp(shown) => Vec::from([("reference", shown_label(shown))]),
             Error::IndexIntoSeveral {
                 written,
                 tag,
                 iteration,
                 count,
                 child,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("reference", format!("${written}")),
                 (
                     "container",
@@ -548,7 +578,7 @@ impl Error {
                     ),
                 ),
             ]),
-            Error::IndexPastEnd(written) => BTreeMap::from([
+            Error::IndexPastEnd(written) => Vec::from([
                 ("reference", format!("${written}")),
                 ("holds", "unknown".to_string()),
             ]),
@@ -557,7 +587,7 @@ impl Error {
                 entry,
                 has,
                 ..
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("reference", format!("${display}[{entry}]")),
                 (
                     "holds",
@@ -565,7 +595,7 @@ impl Error {
                 ),
                 ("count", has.count().to_string()),
             ]),
-            Error::AmbiguousIteration(shown, count) => BTreeMap::from([
+            Error::AmbiguousIteration(shown, count) => Vec::from([
                 ("reference", shown_label(shown)),
                 ("count", count.to_string()),
             ]),
@@ -576,7 +606,7 @@ impl Error {
                 prop,
                 tag,
                 ..
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("reference", format!("${referent}")),
                 ("property", prop.to_string()),
                 ("componentType", tag.to_string()),
@@ -594,7 +624,7 @@ impl Error {
             // with no tag.
             Error::UncopyableType(what) => {
                 let tag = what.chars().all(char::is_alphanumeric);
-                BTreeMap::from([(
+                Vec::from([(
                     "componentType",
                     if tag { what.as_str() } else { "none" }.to_string(),
                 )])
@@ -604,7 +634,7 @@ impl Error {
                 prop,
                 expected,
                 got,
-            } => BTreeMap::from([
+            } => Vec::from([
                 (
                     "componentType",
                     match component_type.as_str() {
@@ -617,13 +647,13 @@ impl Error {
                 ("expected", expected.to_string()),
                 ("got", got.to_string()),
             ]),
-            Error::BadCollectType(tag) => BTreeMap::from([
+            Error::BadCollectType(tag) => Vec::from([
                 ("component", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::TypeChainSeveral { types, .. } => BTreeMap::from([("types", types.clone())]),
-            Error::ListOfLists => BTreeMap::from([("reason", "group".to_string())]),
-            Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => BTreeMap::from([
+            Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
+            Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
+            Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
                 (
                     "reason",
                     match self {
@@ -634,21 +664,21 @@ impl Error {
                 ),
                 ("reference", shown.trim_matches('`').to_string()),
             ]),
-            Error::CollectOfLists(shown, name) => BTreeMap::from([
+            Error::CollectOfLists(shown, name) => Vec::from([
                 ("reason", "collect".to_string()),
                 ("reference", shown.trim_matches('`').to_string()),
                 ("suggestion", format!("{name}[1]")),
             ]),
-            Error::NoConstraintObject(tag) => BTreeMap::from([("componentType", tag.clone())]),
-            Error::AmbiguousName(name) => BTreeMap::from([("reference", format!("${name}"))]),
+            Error::NoConstraintObject(tag) => Vec::from([("componentType", tag.clone())]),
+            Error::AmbiguousName(name) => Vec::from([("reference", format!("${name}"))]),
             Error::IndexSelectsNothing { reference, tag } => {
-                BTreeMap::from([("reference", reference.clone()), ("component", tag.clone())])
+                Vec::from([("reference", reference.clone()), ("component", tag.clone())])
             }
             Error::SortOfGroup {
                 component,
                 count,
                 first,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("component", component.clone()),
                 ("itemKind", "group".to_string()),
                 ("item", "group".to_string()),
@@ -657,17 +687,17 @@ impl Error {
             ]),
             // The cells core's message is the entry's plain one: an input
             // written, not copied, in a tag that doesn't show its children.
-            Error::InputNotShown { input, tag } => BTreeMap::from([
+            Error::InputNotShown { input, tag } => Vec::from([
                 ("input", input.clone()),
                 ("tag", tag.clone()),
                 ("copied", "no".to_string()),
                 ("reason", "other".to_string()),
             ]),
-            Error::UnsupportedTag(tag) => BTreeMap::from([
+            Error::UnsupportedTag(tag) => Vec::from([
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
             ]),
-            Error::UndeclaredModuleAttribute { attr } => BTreeMap::from([
+            Error::UndeclaredModuleAttribute { attr } => Vec::from([
                 ("attribute", attr.clone()),
                 ("componentType", "module".to_string()),
                 ("hasSuggestion", "false".to_string()),
@@ -676,12 +706,12 @@ impl Error {
                 written,
                 target_tag,
                 ty,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("typeWritten", written.clone()),
                 ("targetTag", target_tag.clone()),
                 ("type", ty.clone()),
             ]),
-            Error::ChoiceNotAnalysable { tag, attr, part } => BTreeMap::from([
+            Error::ChoiceNotAnalysable { tag, attr, part } => Vec::from([
                 ("through", "other".to_string()),
                 ("attribute", attr.clone()),
                 ("componentType", tag.clone()),
@@ -693,24 +723,24 @@ impl Error {
                 tag,
                 source_is_list,
             } => {
-                let mut args = BTreeMap::from([
+                let mut args = Vec::from([
                     ("attribute", attribute.clone()),
                     ("componentType", tag.clone()),
                     ("source", referent.clone()),
                 ]);
                 if let Some(yes) = source_is_list {
-                    args.insert("sourceIsList", if *yes { "yes" } else { "no" }.to_string());
+                    args.push(("sourceIsList", if *yes { "yes" } else { "no" }.to_string()));
                 }
                 args
             }
-            Error::SelectTooFewValues { need, length } => BTreeMap::from([
+            Error::SelectTooFewValues { need, length } => Vec::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
             ]),
             Error::BadNumber { attr, text } | Error::BadSize { attr, text } => {
-                BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+                Vec::from([("attribute", attr.clone()), ("value", text.clone())])
             }
-            Error::BadValue { attr, text } => BTreeMap::from([
+            Error::BadValue { attr, text } => Vec::from([
                 ("attribute", attr.clone()),
                 ("value", text.clone()),
                 (
@@ -719,14 +749,14 @@ impl Error {
                 ),
             ]),
             Error::BadParameter { attr, text, wanted } => {
-                let mut args = BTreeMap::from([
+                let mut args = Vec::from([
                     ("attribute", attr.clone()),
                     ("value", text.clone()),
                     ("wanted", wanted.key().to_string()),
                 ]);
                 if let crate::error::Wanted::Whole(least, most) = wanted {
-                    args.insert("least", least.to_string());
-                    args.insert("most", most.to_string());
+                    args.push(("least", least.to_string()));
+                    args.push(("most", most.to_string()));
                 }
                 args
             }
@@ -734,7 +764,7 @@ impl Error {
                 attr,
                 text,
                 allowed,
-            } => BTreeMap::from([
+            } => Vec::from([
                 ("attribute", attr.clone()),
                 ("value", text.clone()),
                 ("allowed", allowed.clone()),
@@ -753,21 +783,21 @@ impl Error {
                         "",
                     ),
                 };
-                BTreeMap::from([
+                Vec::from([
                     ("attribute", attr.clone()),
                     ("value", text.clone()),
                     ("takes", key.to_string()),
                     ("allowed", allowed.to_string()),
                 ])
             }
-            Error::BadVariable { text, .. } => BTreeMap::from([("value", text.clone())]),
+            Error::BadVariable { text, .. } => Vec::from([("value", text.clone())]),
             Error::SliderEmptyRange { from, to } => {
-                BTreeMap::from([("from", from.clone()), ("to", to.clone())])
+                Vec::from([("from", from.clone()), ("to", to.clone())])
             }
             Error::ClampEmptyRange { lower, upper } => {
-                BTreeMap::from([("lower", lower.clone()), ("upper", upper.clone())])
+                Vec::from([("lower", lower.clone()), ("upper", upper.clone())])
             }
-            Error::UnsupportedAttribute { tag, attr } => BTreeMap::from([
+            Error::UnsupportedAttribute { tag, attr } => Vec::from([
                 ("attribute", attr.clone()),
                 ("componentType", tag.clone()),
                 ("reason", "other".to_string()),
@@ -775,7 +805,7 @@ impl Error {
             Error::ChoiceDomain {
                 tag, when, left, ..
             } => {
-                let mut args = BTreeMap::from([
+                let mut args = Vec::from([
                     ("componentType", tag.clone()),
                     ("kind", "unproven".to_string()),
                     ("when", when.clone()),
@@ -783,35 +813,35 @@ impl Error {
                 if let Some((left, need)) = left {
                     let primes = tag == "selectPrimeNumbers";
                     let kind = if primes { "primes" } else { "values" };
-                    args.insert("kind", kind.to_string());
-                    args.insert("numValues", left.to_string());
-                    args.insert("numToSelect", need.to_string());
+                    args.push(("kind", kind.to_string()));
+                    args.push(("numValues", left.to_string()));
+                    args.push(("numToSelect", need.to_string()));
                 }
                 args
             }
             // The loop is named by a label, not a tag: the message without
             // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
             Error::Cycle(_) | Error::CycleAt { .. } => {
-                BTreeMap::from([("componentType", "none".to_string())])
+                Vec::from([("componentType", "none".to_string())])
             }
             Error::NoSuchAction {
                 action, reference, ..
-            } => BTreeMap::from([("action", action.clone()), ("reference", reference.clone())]),
+            } => Vec::from([("action", action.clone()), ("reference", reference.clone())]),
             Error::ChoiceNotConstant(c) => match &c.changeable {
-                Some(changeable) => BTreeMap::from([
+                Some(changeable) => Vec::from([
                     ("attribute", c.attr.clone()),
                     ("componentType", c.tag.clone()),
                     ("reference", c.reference.clone()),
                     ("changeableType", changeable.clone()),
                     ("kind", if c.sampler { "sampler" } else { "other" }.into()),
                 ]),
-                None => BTreeMap::from([
+                None => Vec::from([
                     ("attribute", c.attr.clone()),
                     ("componentType", c.tag.clone()),
                     ("reference", c.reference.clone()),
                 ]),
             },
-            _ => BTreeMap::new(),
+            _ => Vec::new(),
         }
     }
 
@@ -924,7 +954,9 @@ impl Error {
             ExtendAnswerChildren => "doenet-e0084",
             // repeat-for-items-of-several-types
             RepeatForTypes { .. } => "doenet-e0081",
-            IteratesCannot(_) => "cells-iterates-cannot",
+            IteratesCannot { .. } => "cells-iterates-cannot",
+            // function-iterates-input-output-mismatch
+            IteratesSizes { .. } => "doenet-w0056",
             // answer-responses-of-several-types
             ResponseTypesInCases { .. } => "doenet-e0082",
             TypeCycle(_) => "cells-type-cycle",
@@ -938,7 +970,7 @@ impl Error {
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",
-            ActionNeverActs(_) | ActionCannotAct(_) => "cells-action-never-acts",
+            ActionNeverActs(_) | ActionCannotAct { .. } => "cells-action-never-acts",
             SelectVariantOptionCount { .. } => "doenet-e0032",
             SelectVariantWithoutOptions(_) => "doenet-e0033",
             SelectVariantNotPossible(_) => "doenet-e0034",

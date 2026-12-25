@@ -473,6 +473,10 @@ reference-no-referent = Se zua a ma kwagh sha mtesen ga: `{ $reference }`
 
 reference-multiple-referents = Se zua a akaa kpishi sha mtesen: `{ $reference }`
 
+reference-names-nothing = Se zua a ma kwagh sha mtesen ga: `{ $reference }`
+
+reference-names-several = Se zua a akaa kpishi sha mtesen: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ieren i ikyav { $attribute } i `<{ $componentType }>` doo ga.

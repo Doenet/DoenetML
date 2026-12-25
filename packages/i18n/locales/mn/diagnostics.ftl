@@ -488,6 +488,10 @@ reference-no-referent = Лавлагаанд тохирох объект олд�
 
 reference-multiple-referents = Лавлагаанд тохирох хэд хэдэн объект олдлоо: `{ $reference }`
 
+reference-names-nothing = Лавлагаанд тохирох объект олдсонгүй: `{ $reference }`
+
+reference-names-several = Лавлагаанд тохирох хэд хэдэн объект олдлоо: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` бүрэлдэхүүний { $attribute } атрибутын хэлбэр буруу.

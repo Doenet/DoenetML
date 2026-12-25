@@ -93,3 +93,25 @@ fn an_argument_that_is_no_value_is_a_blank_with_a_warning() {
         assert_eq!(codes, vec!["doenet-w0203"; warned], "{body}");
     }
 }
+
+/// A function reference's arguments are split at commas alone, an
+/// `<evaluate>`'s `input` with no comma at its spaces, as a list is
+/// (LISTS-1.6).
+#[test]
+fn an_argument_may_hold_spaces() {
+    let defs = r#"<setup><function name="f">x^2</function><function name="g" variables="a b">a-b</function><number name="n">3</number></setup>"#;
+    for (content, shown) in [
+        ("$$f(y + 1)", "(y + 1)²"),
+        ("<math>$$f(y + 1)</math>", "(y + 1)²"),
+        ("$$f($n + 1)", "16"),
+        ("$$f(- 2)", "4"),
+        ("$$g($n + 1, 2)", "2"),
+        ("$$g( 1 , 2 )", "-1"),
+        ("$$g(3 4)", "＿"),
+        (r#"<evaluate function="$g" input="3 4"/>"#, "-1"),
+        (r#"<evaluate function="$g" input="$n + 1, 2"/>"#, "2"),
+    ] {
+        let doc = load(&format!(r#"{defs}<p name="p">{content}</p>"#)).unwrap();
+        assert_eq!(common::text(&doc, "p"), shown, "{content}");
+    }
+}

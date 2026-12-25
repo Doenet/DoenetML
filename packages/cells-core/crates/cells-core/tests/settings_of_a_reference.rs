@@ -97,6 +97,9 @@ fn a_text_and_a_math_of_it_read_those_digits_too() {
         r#"<math name="q" displayDigits="5">0.123456789</math><math name="a">$q.value</math>"#,
         r#"<math name="q" displayDigits="5">0.123456789</math><math name="a" extend="$q.value"/>"#,
         r#"<point name="P" displayDigits="5">(0.123456789, 2)</point><number name="a">$P.x</number>"#,
+        r#"<mathInput name="k" prefill="5"/><point name="P" displayDigits="$k">(0.123456789, 2)</point><number name="a">$P.x</number>"#,
+        r#"<list name="l" type="number" displayDigits="5">0.123456789</list><math name="a">$l[1]</math>"#,
+        r#"<list name="l"><math displayDigits="5">0.123456789</math></list><number name="a">$l[1]</number>"#,
         r#"<number name="n">1</number><repeatForSequence name="r" length="2" valueName="v"><number displayDigits="5">0.123456789$v</number></repeatForSequence><math name="a">$r[$n]</math>"#,
     ] {
         all_show(

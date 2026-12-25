@@ -446,6 +446,10 @@ reference-no-referent = Wabii `{ $reference }` irratti wanti argame hin jiru
 
 reference-multiple-referents = Wabii `{ $reference }` irratti wantoonni hedduun argamaniiru
 
+reference-names-nothing = Wabii `{ $reference }` irratti wanti argame hin jiru
+
+reference-names-several = Wabii `{ $reference }` irratti wantoonni hedduun argamaniiru
+
 ## Children that do not match
 
 children-invalid-attribute-format = Bifti amala { $attribute } kan `<{ $componentType }>` sirrii miti.

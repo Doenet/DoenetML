@@ -457,6 +457,10 @@ reference-no-referent = Kay tupachiypaq mana ima tarikunchu: `{ $reference }`
 
 reference-multiple-referents = Kay tupachiypaq achka tarikun: `{ $reference }`
 
+reference-names-nothing = Kay tupachiypaq mana ima tarikunchu: `{ $reference }`
+
+reference-names-several = Kay tupachiypaq achka tarikun: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>`-pa { $attribute } unanchanpaq mana allin kaynin.

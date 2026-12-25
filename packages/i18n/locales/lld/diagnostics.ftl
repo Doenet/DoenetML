@@ -521,6 +521,10 @@ reference-no-referent = Degun referënt ciatà per l referimënt: `{ $reference 
 
 reference-multiple-referents = Plu referënc ciatés per l referimënt: `{ $reference }`
 
+reference-names-nothing = Degun referënt ciatà per l referimënt: `{ $reference }`
+
+reference-names-several = Plu referënc ciatés per l referimënt: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format nia valid per l atribut { $attribute } de `<{ $componentType }>`.

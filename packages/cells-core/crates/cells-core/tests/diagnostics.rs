@@ -1224,3 +1224,51 @@ fn a_type_on_a_lists_extend_says_whether_the_source_takes_one() {
         Some("no")
     );
 }
+
+/// Messages no spec case reaches send the values their entry reads.
+#[test]
+fn rarely_seen_messages_send_their_values() {
+    let args = |src: &str, code: &str| -> Vec<(String, String)> {
+        let list = diagnose_src(src);
+        let d = list
+            .iter()
+            .find(|d| d.code == code)
+            .unwrap_or_else(|| panic!("no {code}: {list:?}"));
+        d.args
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    let pairs = |list: &[(&str, &str)]| -> Vec<(String, String)> {
+        list.iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    };
+    // The other field is named only where the function suits it.
+    for (field, found, alternative) in [("(y, -x)", "2", "vectorField"), ("(x, y, 1)", "3", "none")]
+    {
+        assert_eq!(
+            args(
+                &format!("<graph><slopeField>{field}</slopeField></graph>"),
+                "doenet-w0122"
+            ),
+            pairs(&[
+                ("alternative", alternative),
+                ("component", "slopeField"),
+                ("expected", "1"),
+                ("found", found)
+            ])
+        );
+    }
+    assert_eq!(
+        args(
+            r#"<section name="s"/><repeat for="1 2" valueName="v"><callAction target="$s" actionName="addChildren"><p>b</p></callAction></repeat>"#,
+            "cells-action-unsupported"
+        ),
+        pairs(&[("action", "addChildren")])
+    );
+    assert_eq!(
+        args("<number>@</number>", "cells-bad-math"),
+        pairs(&[("reason", "other"), ("text", "@")])
+    );
+}

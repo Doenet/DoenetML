@@ -861,6 +861,7 @@ impl<'c> Builder<'c> {
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
+                scope_style_cells: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -3079,7 +3080,19 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // One named through a choice that has no such name, its reference
+        // being an error, has none to show by.
+        let named = |p: RefId| {
+            let steps = &self.compiled.plans.refs[p.index()].steps;
+            steps.iter().all(|s| match s {
+                Step::Iface(cid, id) => self.compiled.plans.choices[cid.index()]
+                    .used_at
+                    .contains_key(id),
+                _ => true,
+            })
+        };
         let from = settings
+            .filter(|s| named(s.from))
             .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
             .map(|(p, (to, prop))| match to {
                 // The one item of an iteration (`$l[2]` of a list over a
@@ -3093,21 +3106,6 @@ impl<'c> Builder<'c> {
         // Whichever of the items an index names (`$r[$i]`).
         if let Some((p, Resolved::Chosen { items, .. }, prop)) = &from {
             self.note_chosen_settings(comp, *p, items, *prop, inst.scope);
-            // Of inputs, those they write (#3630).
-            let inputs = |item: &Resolved| match item {
-                Resolved::Comp(c) => vec![*c],
-                Resolved::Iter(c, scope) => self.iteration_components(*c, *scope).to_vec(),
-                _ => Vec::new(),
-            };
-            if prop.is_none()
-                && items.iter().flat_map(inputs).any(|c| {
-                    crate::components::has_own_display_defaults(
-                        self.components.component_type[c.index()],
-                    )
-                })
-            {
-                self.components.holds_input.insert(comp);
-            }
         }
         if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the

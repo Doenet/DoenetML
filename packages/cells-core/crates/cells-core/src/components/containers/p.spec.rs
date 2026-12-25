@@ -58,7 +58,7 @@ spec! {
     }
 
     case "a text only a build knows is not made, with a warning" {
-        doenet r#"<booleanInput name="h"/><p name="a">a<text hide="$h">b</text></p><p>$a.text</p>"#;
+        doenet r#"<group name="g"><text>b</text><text>c</text></group><p name="a">a$g</p><p>$a.text</p>"#;
         diagnostics["cells-unsupported"]
     }
 }

@@ -285,6 +285,17 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                 let id = ctx.operator_expr(&args, |texts| texts[0].clone());
                 (id, over_math::reduce_post(op, false, post))
             }
+            // Compared by value, exact values included, and given the item
+            // (min.value, #4236): reduced as the list of its operands.
+            (Fold::Reduce(op @ (Reduction::Min | Reduction::Max), _), None)
+                if kind == Kind::ByOperands && !with_point =>
+            {
+                let id = ctx.operator_expr(&args, |texts| texts.join(", "));
+                if let Some(opts) = read {
+                    ctx.read_as(id, opts);
+                }
+                (id, over_math::reduce_post(op, false, post))
+            }
             _ => {
                 let id =
                     ctx.operator_expr(&args, |texts| spelled.of(texts).expect("a type over math"));

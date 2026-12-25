@@ -522,6 +522,10 @@ reference-no-referent = Nix jefunge, wo dä Verwies drop zeije däät: `{ $refer
 
 reference-multiple-referents = Mieh wie ein Saach jefunge, wo dä Verwies drop zeije künnt: `{ $reference }`
 
+reference-names-nothing = Nix jefunge, wo dä Verwies drop zeije däät: `{ $reference }`
+
+reference-names-several = Mieh wie ein Saach jefunge, wo dä Verwies drop zeije künnt: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ungültije Form för dat Attribut { $attribute } vun `<{ $componentType }>`.

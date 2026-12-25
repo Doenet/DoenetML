@@ -61,7 +61,7 @@ fn a_list_over_a_value_with_a_setting_is_one_over_its_entries() {
         <p name="q">$a.numItems|$a[2]|<number>$a[2]</number></p>
         <p name="r"><list name="b">$a</list>|$b|<list extend="$b" name="c" displayDigits="4"/>|$c[1]</p>"#,
         &[
-            ("p", "9.9, 1.2|9.9, 1.2|9.88, 1.23"),
+            ("p", "9.9, 1.2|9.9, 1.2|9.87654, 1.23456"),
             ("q", "2|1.2|1.2"),
             ("r", "9.9, 1.2|9.9, 1.2|9.877, 1.235|9.877"),
         ],

@@ -79,9 +79,9 @@ pub struct Document {
     pub math: MathStore,
     /// What the load settled.
     pub loaded: Loaded,
-    /// The style tables with a reader's overrides over them
-    /// (`set_style_overrides`, INHERITANCE-1.13); none without any.
-    reader_styles: Option<std::sync::Arc<crate::style::StyleTables>>,
+    /// What the style tables are made of besides the source, and the
+    /// tables made so.
+    restyled: styles::Restyled,
     /// How a tick recomputes.
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
@@ -172,9 +172,15 @@ impl std::ops::Deref for Document {
 pub struct Loaded {
     /// The source's literal attributes, for a renderer.
     pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The settings the source writes with a reference, for a renderer
+    /// ([`Document::attr_through`]).
+    pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names (answer.for-answer), by node.
+    pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
@@ -197,6 +203,10 @@ pub struct Loaded {
     pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The compile, where a style definition or a palette has a value
+    /// written as a reference: its source, which the scopes' tables are
+    /// made of again as the value changes (#4203).
+    pub(crate) style_source: Option<Arc<crate::compile::Compiled>>,
     /// The style table of each scope (ADR 0084).
     pub(crate) styles: Arc<crate::style::StyleTables>,
     /// For each error diagnostic, by index, the nodes from its cause up to
@@ -346,13 +356,18 @@ impl Loaded {
         let overfull = compiled.plans.overfull();
         Loaded {
             literal_attrs: Arc::default(),
+            given_settings: compiled.plans.given_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
+            for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
+            style_source: (compiled.plans.style_overrides.values().flatten())
+                .any(|&(k, _)| crate::style::is_scope_setting(k))
+                .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,
@@ -412,7 +427,7 @@ impl Document {
             session,
             math,
             loaded,
-            reader_styles: None,
+            restyled: Default::default(),
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,

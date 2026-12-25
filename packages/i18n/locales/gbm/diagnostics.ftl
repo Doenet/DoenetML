@@ -475,6 +475,10 @@ reference-no-referent = यै संदर्भ कु कोई लक्ष�
 
 reference-multiple-referents = यै संदर्भ का कई लक्ष्य मिले: `{ $reference }`
 
+reference-names-nothing = यै संदर्भ कु कोई लक्ष्य नि मिला: `{ $reference }`
+
+reference-names-several = यै संदर्भ का कई लक्ष्य मिले: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` की विशेषता { $attribute } कु प्रारूप अमान्य च।

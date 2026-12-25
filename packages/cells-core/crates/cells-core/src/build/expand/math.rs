@@ -587,7 +587,7 @@ impl<'c> Builder<'c> {
         self.resolve_one(plan, scope).map_err(|e| match e {
             Error::ArityMismatch { .. } => Error::BadMath {
                 text: self.compiled.ref_display(plan),
-                reason: "a reference inside math must name one cell".into(),
+                reason: crate::error::NOT_ONE_CELL.into(),
             },
             other => other,
         })

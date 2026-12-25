@@ -289,7 +289,7 @@ expectedFailures:
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
             - "after step 4 (typeMath): p shows"
-            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
+            - 'unexpected error doenet-w0056 at "function=\"$f\"'
 ```
 
 ## Read as numbers
@@ -538,7 +538,7 @@ expectedFailures:
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
             - "after step 3 (typeMath): p shows"
-            - 'unexpected error cells-iterates-cannot at "function=\"$f\"'
+            - 'unexpected error doenet-w0056 at "function=\"$f\"'
             - 'unexpected error cells-iterates-cannot at "function=\"$g\"'
 ```
 

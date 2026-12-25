@@ -20,8 +20,11 @@ pub(crate) fn math_of_latex(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) 
     let in_maths = ctx
         .enclosing_type()
         .is_some_and(|ty| ty.list_entry() == Some(crate::components::EntryKind::Math));
+    // The one child of a `<choice>` is the math it records when chosen.
+    let in_choice = ctx.enclosing_type() == Some(crate::components::ComponentType::Choice);
     // A bare reference to it reads its math too (#4267).
-    if !ctx.written_as_value()
+    if !in_choice
+        && !ctx.written_as_value()
         && !in_maths
         && !crate::compile::reads_name("math")
         && !ctx.named_by_bare_reference()
