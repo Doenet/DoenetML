@@ -598,8 +598,9 @@ pub enum VecOp {
     },
     /// Inputs `from`, `step`, `length` and `n_exclude` values to leave out;
     /// output how many of `from, from + step, ...` (`length` of them) are
-    /// left ([`sequence_values`]), at most [`MAX_SEQUENCE`]: a structural
-    /// sequence's count. A missing exclude leaves nothing out. No inverse.
+    /// left ([`sequence_values`]): a structural sequence's count, which the
+    /// build refuses past the size budget, as any repeat's. A missing
+    /// exclude leaves nothing out. No inverse.
     SequenceCount {
         /// How many excluded values follow `length`.
         n_exclude: u8,
@@ -656,8 +657,8 @@ pub enum VecOp {
     },
 }
 
-/// The most numbers a structural sequence counts (ADR 0041): its count is
-/// a repeat's, one scope per number.
+/// The most values a sequence written in literals has (ADR 0041), an error
+/// past it.
 pub const MAX_SEQUENCE: usize = 1000;
 
 /// From, step and length of a sequence of numbers, as the current core's
@@ -800,6 +801,101 @@ pub fn sequence_values_to(
                 .iter()
                 .any(|x| (x - v).abs() <= 1e-10 * v.abs().max(1.0))
         })
+}
+
+/// Which of the values of a sequence of numbers `exclude` leaves out, by
+/// their places from 0, in order; None where the values are too close
+/// together for the place of one to be told from its value.
+fn left_out(from: f64, step: f64, length: f64, exclude: &[f64]) -> Option<Vec<usize>> {
+    let mut at = Vec::new();
+    for &x in exclude.iter().filter(|x| !x.is_nan()) {
+        if x.is_infinite() {
+            continue;
+        }
+        if step.is_nan() || step.abs() <= 1e-8 * x.abs().max(1.0) {
+            return None;
+        }
+        let near = ((x - from) / step).round();
+        for k in [near - 1.0, near, near + 1.0] {
+            if k < 0.0 || k >= length {
+                continue;
+            }
+            let v = if k == 0.0 { from } else { from + step * k };
+            if (x - v).abs() <= 1e-10 * v.abs().max(1.0) {
+                at.push(k as usize);
+            }
+        }
+    }
+    at.sort_unstable();
+    at.dedup();
+    Some(at)
+}
+
+/// How many values [`sequence_values`] gives.
+fn count_left(from: f64, step: f64, length: f64, exclude: &[f64]) -> f64 {
+    if !(length.is_finite() && length >= 0.0 && length.fract() == 0.0) {
+        return 0.0;
+    }
+    match left_out(from, step, length, exclude) {
+        Some(at) => length - at.len() as f64,
+        // One past what any document holds is as good as more.
+        None => sequence_values(from, step, length, exclude)
+            .take(crate::limits::MAX_COMPONENTS + 1)
+            .count() as f64,
+    }
+}
+
+/// The value at place `k`, from 0, of [`sequence_values`].
+fn entry_left(k: usize, from: f64, step: f64, length: f64, exclude: &[f64]) -> Option<f64> {
+    let Some(at) = left_out(from, step, length, exclude) else {
+        return sequence_values(from, step, length, exclude).nth(k);
+    };
+    // Each value left out before it moves it one on.
+    let k = at.iter().fold(k, |k, &out| k + usize::from(out <= k));
+    let whole = length.is_finite() && length.fract() == 0.0;
+    (whole && (k as f64) < length).then_some(match k {
+        0 => from,
+        _ => from + step * k as f64,
+    })
+}
+
+#[cfg(test)]
+mod sequence_places {
+    use super::*;
+
+    /// The count and each entry are those of the values listed one by one.
+    #[test]
+    fn a_count_and_an_entry_are_the_listed_values() {
+        for (from, step) in [
+            (1.0, 1.0),
+            (10.0, -0.1),
+            (0.0, 0.3),
+            (2.0, 0.0),
+            (1.0, 1e-9),
+        ] {
+            for length in [0.0, 1.0, 7.0, 40.0, 2.5, -1.0, f64::NAN] {
+                for ex in [
+                    &[][..],
+                    &[f64::NAN],
+                    &[from],
+                    &[3.0, 1.0, 3.0, 9.7, 0.6],
+                    &[f64::INFINITY, 2.0, from + step * 6.0],
+                ] {
+                    let listed: Vec<f64> = sequence_values(from, step, length, ex).collect();
+                    let at = format!("{from} {step} {length} {ex:?}");
+                    assert_eq!(
+                        count_left(from, step, length, ex),
+                        listed.len() as f64,
+                        "{at}"
+                    );
+                    for k in 0..listed.len() + 2 {
+                        let entry = entry_left(k, from, step, length, ex);
+                        assert_eq!(entry, listed.get(k).copied(), "{at}: {k}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 /// What a [`VecOp::Scan`] computes over the prefixes of its inputs, as the
@@ -3180,17 +3276,14 @@ impl VecOp {
             }
             VecOp::SequenceCount { n_exclude } => {
                 let ex = &inp[3..3 + n_exclude as usize];
-                out[0] = sequence_values(inp[0], inp[1], inp[2], ex)
-                    .take(MAX_SEQUENCE)
-                    .count() as f64;
+                out[0] = count_left(inp[0], inp[1], inp[2], ex);
             }
             VecOp::SequenceEntry { n_exclude } => {
                 // An index is read rounded (NAMES-1.3).
                 let k = inp[0].round();
                 let ex = &inp[4..4 + n_exclude as usize];
-                out[0] = if k >= 1.0 && k <= MAX_SEQUENCE as f64 {
-                    sequence_values(inp[1], inp[2], inp[3], ex)
-                        .nth(k as usize - 1)
+                out[0] = if k >= 1.0 {
+                    entry_left(k as usize - 1, inp[1], inp[2], inp[3], ex)
                         .unwrap_or(crate::program::MISSING)
                 } else {
                     crate::program::MISSING
