@@ -205,14 +205,6 @@ steps:
           shows: "[(1, 2)] ⟦e0065⟧"
           diagnostics:
               - { level: error, marks: <point extend="$b.selectedValue"/>, code: doenet-e0065 }
-expectedFailures:
-    cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
-            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
 ```
 
 ```yaml case
@@ -237,13 +229,10 @@ expectedFailures:
             - "after step 1 (choose): shows"
             - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
     cells:
-        ref: "#3694"
-        reason: "a repeat among the choices is an error, and there is no choice input"
+        ref: "#4592"
+        reason: "a missing point is (＿, ＿), of choices written out too"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<choiceInput name=\"b\">'
-            - 'after step 1 (choose): Error: "b" is a <_error>: a choose step chooses'
-            - 'after the load: unexpected error doenet-e0065 at "<point extend=\"$b.selectedValue\"/>"'
 ```
 
 ```yaml case
@@ -361,7 +350,7 @@ expectedFailures:
         ref: "#2997"
         reason: "a slider takes no type, and has no items property"
         fails:
-            - 'after the load: p5 shows "( NaN, ＿ )", expected "⟦⟧"'
+            - 'after the load: p5 shows "( a, ＿ )", expected "⟦⟧"'
             - "after the load: no error at \"<point extend=\\\"$an.value\\\"/>\""
 ```
 

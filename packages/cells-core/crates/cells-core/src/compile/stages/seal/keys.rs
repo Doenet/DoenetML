@@ -359,7 +359,7 @@ impl Keys {
             return Some(port);
         }
         // A named sequence's entry (an answer's `submittedIndices2`).
-        if component_type.given_coords().is_some()
+        if component_type.has_list_ports()
             && let Some(port) = component_type
                 .shape()
                 .sequence_slot_named(self.n_public[key.index()] as usize, name)

@@ -294,10 +294,9 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#4592, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a missing point is (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
-            - "after the load: r shows"
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.m\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
@@ -1628,12 +1627,6 @@ steps:
               - { ref: $g2.k.equation, value: "y = -x + 2" }
               - { ref: $g1.k.slope, value: -1 }
               - { ref: $g1.k.yIntercept, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#2999"
-        reason: "variables and the coefficients of the variables have no value"
-        fails:
-            - "after the load: $g3.l.variables is"
 ```
 
 ```yaml case

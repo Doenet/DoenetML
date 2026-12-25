@@ -279,9 +279,19 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::MathInput);
     // `value` as a table prop of `children { attribute: prefill, bind:
     // bindValueTo }` is planned.
+    //
+    // A prefill naming a text is the math that text is read as, as one of
+    // text and references is.
+    let text_prefill = attrs.bindValueTo.is_none()
+        && blank
+        && matches!(attrs.prefill.as_ref().map(|v| &v.value), Some(ChildValue::Reference(p))
+            if ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Text));
     let value = match (attrs.bindValueTo, &attrs.prefill) {
         (Some(p), _) => Source::reference(p),
         (None, _) if !blank => ctx.value_of(&attrs.children)?,
+        (None, Some(_)) if text_prefill => {
+            Source::given(ComponentType::MathInput.prop_defs()[Props::AT.value].default)
+        }
         // A literal prefill is read as the expression below, with the
         // input's options (`format`, `splitSymbols`), not as a value here.
         (None, Some(prefill)) if prefill.references > 0 => ctx.value_of(prefill)?,
@@ -490,6 +500,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // seed of it at load was all there was.
     if attrs.bindValueTo.is_none()
         && blank
+        && !text_prefill
         && let Some(ChildValue::Reference(p)) = attrs.prefill.as_ref().map(|v| &v.value)
     {
         let p = *p;
@@ -526,7 +537,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && blank
         && let Some(prefill) = &attrs.prefill
         && prefill.references > 0
-        && matches!(prefill.value, ChildValue::Math)
+        && (text_prefill || matches!(prefill.value, ChildValue::Math))
     {
         let nodes = prefill.nodes.to_vec();
         let id = ctx.math_read_with(&nodes, opts.clone())?;
