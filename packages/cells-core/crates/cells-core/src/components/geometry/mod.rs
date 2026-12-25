@@ -107,11 +107,26 @@ pub(crate) mod constrain_to {
         /// ever a member of a point's `constraints` group (ADR 0080).
         tags: ["constrainTo"],
         flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            relativeToGraphScales: by_planner { boolean },
+        }
         attributes {
             relativeToGraphScales: Bool(false),
         }
         children: Value,
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainTo);
+        wiring.set_planned(Planned {
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
     }
 }
 
@@ -179,13 +194,40 @@ pub(crate) mod constrain_to_grid {
         /// point's `constraints` group (ADR 0080).
         tags: ["constrainToGrid"],
         flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            dx: by_planner,
+            dy: by_planner,
+            dz: by_planner,
+            xOffset: by_planner,
+            yOffset: by_planner,
+            zOffset: by_planner,
+        }
         attributes {
             dx: Scalar,
             dy: Scalar,
+            dz: Scalar,
             xoffset: Scalar,
             yoffset: Scalar,
+            zoffset: Scalar,
         }
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let g = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToGrid);
+        wiring.set_planned(Planned {
+            dx: super::read_back(g.dx, 1.0),
+            dy: super::read_back(g.dy, 1.0),
+            dz: super::read_back(g.dz, 1.0),
+            xOffset: super::read_back(g.xoffset, 0.0),
+            yOffset: super::read_back(g.yoffset, 0.0),
+            zOffset: super::read_back(g.zoffset, 0.0),
+        });
+        Ok(wiring)
     }
 }
 
@@ -206,19 +248,25 @@ pub(crate) mod attract_to_grid {
         props {
             dx: by_planner,
             dy: by_planner,
+            dz: by_planner,
             xOffset: by_planner,
             yOffset: by_planner,
+            zOffset: by_planner,
             xThreshold: by_planner,
             yThreshold: by_planner,
+            zThreshold: by_planner,
             includeGridlines: by_planner { boolean },
         }
         attributes {
             dx: Scalar,
             dy: Scalar,
+            dz: Scalar,
             xoffset: Scalar,
             yoffset: Scalar,
+            zoffset: Scalar,
             xthreshold: Scalar,
             ythreshold: Scalar,
+            zthreshold: Scalar,
             includeGridlines: Flag(false),
         }
         owner: Point,
@@ -232,10 +280,13 @@ pub(crate) mod attract_to_grid {
         wiring.set_planned(Planned {
             dx: super::read_back(g.dx, 1.0),
             dy: super::read_back(g.dy, 1.0),
+            dz: super::read_back(g.dz, 1.0),
             xOffset: super::read_back(g.xoffset, 0.0),
             yOffset: super::read_back(g.yoffset, 0.0),
+            zOffset: super::read_back(g.zoffset, 0.0),
             xThreshold: super::read_back(g.xthreshold, 0.2),
             yThreshold: super::read_back(g.ythreshold, 0.2),
+            zThreshold: super::read_back(g.zthreshold, 0.2),
             includeGridlines: g.includeGridlines.into(),
         });
         Ok(wiring)
@@ -252,10 +303,25 @@ pub(crate) mod constrain_to_graph {
         /// of a point's `constraints` group (ADR 0080).
         tags: ["constrainToGraph"],
         flags: [owned],
+        // Where it is named, its attributes read back (`named_in_owner`).
+        props {
+            buffer: by_planner,
+        }
         attributes {
             buffer: Scalar,
         }
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToGraph);
+        wiring.set_planned(Planned {
+            buffer: super::read_back(a.buffer, 0.01),
+        });
+        Ok(wiring)
     }
 }
 

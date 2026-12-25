@@ -112,6 +112,17 @@ impl Outlining<'_> {
             {
                 self.boxes.record(node, &error);
             }
+            // A name the branches lack or give other types is the
+            // reference's error: the compile runs again with it naming
+            // nothing, and the tag is made (DIAGNOSTICS-2.7, #4596).
+            let node = self.outlined(t).elems[e.index()].node;
+            if matches!(
+                error,
+                Error::NameMissingInBranch { .. } | Error::NameTypeChangesWithBranch { .. }
+            ) && node != NodeId::NONE
+            {
+                self.boxes.fail(error.clone(), Some(node));
+            }
             self.boxes
                 .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
         }
@@ -153,13 +164,19 @@ impl Outlining<'_> {
     }
 
     /// The every-branch error of the interface name reference `p` ends at,
-    /// a group of several in one case and one collection in another.
-    fn iface_copy_differs(&self, p: RefId) -> Option<Error> {
+    /// a group of several in one case and one collection in another, or,
+    /// where a `group` is made of it, any two types or a name missing.
+    fn iface_copy_differs(&self, p: RefId, group: bool) -> Option<Error> {
         let plan = &self.ar.refs[p.index()];
         let Some(Step::Iface(cid, path)) = plan.steps.last() else {
             return None;
         };
-        self.rd().iface_groups_differ(*cid, path, plan.node)
+        let rd = self.rd();
+        rd.iface_groups_differ(*cid, path, plan.node).or_else(|| {
+            (group && plan.prop.is_none() && plan.entries.is_empty())
+                .then(|| rd.iface_name_differs(*cid, path, plan.node))
+                .flatten()
+        })
     }
 
     fn expand_container_copy_inner(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -211,6 +228,9 @@ impl Outlining<'_> {
             return self.copy_iface_cases(t, e, p, cid, &xs);
         }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
+        let group = self.outlined(t).elems[e.index()]
+            .component_type
+            .plays(Role::Group);
         // The referent: an element of this template, or of another the
         // path reaches (a group copied into a case), whose children are
         // cloned here and read through the path.
@@ -247,7 +267,19 @@ impl Outlining<'_> {
             // An interface name of a conditional read whole (`<p
             // copy="$cc.p"/>`): the copy holds a conditional following
             // that one, each case a copy of what that case names (#3840).
-            None if let Some(error) = self.iface_copy_differs(p) => return Err(error),
+            None if let Some(error) = self.iface_copy_differs(p, group) => return Err(error),
+            // On a group's tag, a group in every case (#4596): of one
+            // value each, that value, read through the name; else a
+            // conditional's cases.
+            None if group && let Some((cid, xs)) = self.rd().iface_group_cases(&self.ar, p) => {
+                // A copy holds the case shown when it is made
+                // (COPIES-1.1): cases of its own.
+                let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+                if !unlinked && let Some((ty, name)) = self.rd().iface_value(&self.ar, p) {
+                    return self.copy_value_named_in_cases(t, e, p, ty, name);
+                }
+                return self.copy_iface_cases(t, e, p, cid, &xs);
+            }
             None if let Some((cid, xs)) = self.rd().iface_cases(&self.ar, p) => {
                 return self.copy_iface_cases(t, e, p, cid, &xs);
             }
@@ -454,6 +486,35 @@ impl Outlining<'_> {
             }
         }
         Some((template, xs))
+    }
+
+    /// Give group `e` of template `t` one component of type `ty` reading
+    /// what `p` names, a group of one value in every case, by `name`, that
+    /// value's in each of them.
+    fn copy_value_named_in_cases(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        ty: ComponentType,
+        name: StrId,
+    ) -> Result<()> {
+        let scope = self.rd().child_scope(t, e);
+        let ne = self.push_elem_visible_to(t, NodeId::NONE, ty, name, scope, e)?;
+        let copy = self.outlined(t).elems[e.index()].copy;
+        let el = &mut self.outlined_mut(t).elems[ne.index()];
+        el.extend = Some(p);
+        el.copy = copy;
+        self.work.to_plan.push((t, ne));
+        // Planned as one written with `extend` is.
+        self.settled.branch_prop_elems.insert((t, ne));
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.children.insert(0, Child::Elem(ne));
+        el.extend = None;
+        if el.node == NodeId::NONE {
+            el.cloned = false;
+        }
+        Ok(())
     }
 
     /// Give group `e` of template `t` a component for each of `xs`, those
@@ -928,6 +989,44 @@ impl Outlining<'_> {
         }
     }
 
+    /// The conditional element `c` of template `ft` is, and the one
+    /// component each of its cases holds, when a copy made it
+    /// ([`Self::copy_cases`]), with no DoenetML of its own.
+    fn made_conditional(&self, ft: TemplateId, c: ElemId) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let el = &self.outlined(ft).elems[c.index()];
+        let Body::Choice(cid) = el.body else {
+            return None;
+        };
+        let def = &self.settled.choices[cid.index()];
+        if !def.reactive || self.source_node(ft, c) != NodeId::NONE {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = def
+            .branches
+            .iter()
+            .map(|&b| self.rd().one_elem(b))
+            .collect();
+        Some((cid, xs?))
+    }
+
+    /// A reference to element `c` of template `ft`, the original of a
+    /// clone, through `path` where the original is in another template.
+    fn reference_to_original(&mut self, ft: TemplateId, c: ElemId, path: Option<RefId>) -> RefId {
+        let plan = RefPlan::made(
+            0,
+            vec![Step::Elem(c)],
+            None,
+            RefDisplay::Spelled(format!("(copy of {})", self.rd().elem_label(ft, c)).into()),
+        );
+        let ep = self.ar.push_ref(plan);
+        match path {
+            Some(path) => {
+                Reader::new(self.dast, &self.settled).rebase_ref_through(&mut self.ar, path, ep)
+            }
+            None => ep,
+        }
+    }
+
     /// Clones, in template `t`, of the children of `from`, an element of
     /// template `ft` (its root's, for [`ROOT_SCOPE`]): `t`'s own, or the
     /// one the copy's path reaches.
@@ -956,6 +1055,15 @@ impl Outlining<'_> {
                     // clone takes the type outlining settled for its original.
                     if self.is_container_copy(ft, c) {
                         self.expand_container_copy(ft, c)?;
+                    }
+                    // A conditional a copy made (a group made from a name
+                    // in the cases, #4596) has no DoenetML to outline
+                    // again: one following it.
+                    if let Some((cid, xs)) = self.made_conditional(ft, c) {
+                        let ep = self.reference_to_original(ft, c, path);
+                        let held = self.outlined(t).elems[root.index()].copy.unlinked();
+                        out.push(Child::Elem(self.copy_cases(t, root, ep, cid, &xs, held)?));
+                        continue;
                     }
                     let el = self.rd().outlined_elem(ft, c)?;
                     let (component_type, name) = (el.component_type, el.name);
@@ -1010,25 +1118,7 @@ impl Outlining<'_> {
                         stop,
                     )?;
                     self.clone_stops.insert((t, ne), stop);
-                    let plan = RefPlan::made(
-                        0,
-                        vec![Step::Elem(c)],
-                        None,
-                        RefDisplay::Spelled(
-                            format!("(copy of {})", self.rd().elem_label(ft, c)).into(),
-                        ),
-                    );
-                    let ep = self.ar.push_ref(plan);
-                    // An original in another template is named through the
-                    // copy's path.
-                    let ep = match path {
-                        Some(path) => Reader::new(self.dast, &self.settled).rebase_ref_through(
-                            &mut self.ar,
-                            path,
-                            ep,
-                        ),
-                        None => ep,
-                    };
+                    let ep = self.reference_to_original(ft, c, path);
                     let copy = self.outlined(t).elems[root.index()].copy;
                     // A clone in an answer copy that writes content of its
                     // own is read as its original's DoenetML, beside that

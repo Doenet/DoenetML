@@ -11,7 +11,7 @@ use crate::sym::Display;
 
 /// The props a type declares for its display settings (ADR 0058), in the
 /// order of the six numbers a reader passes as settings.
-const SETTINGS: [&str; 6] = [
+pub(crate) const SETTINGS: [&str; 6] = [
     "displayDigits",
     "displayDecimals",
     "displaySmallAsZero",

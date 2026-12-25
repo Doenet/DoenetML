@@ -29,32 +29,23 @@
 # Every public property and attribute of the shared tags: a name no tag has,
 *@angleThreshold                   #2866
 *@displayValues                    #2866
-*@dz                               #2866
-*@extrapolateBackward              #2866
-*@extrapolateForward               #2866
 *@feedbackCodes                    #2866
 *@hideOffGraphIndicators           #2866
 *@legend                           #2866
 *@legendPosition                   #2866
 *@markers                          #2866
-*@nearestPointAsCurve              #2866
 *@numPeriodicSetMatchesRequired    #2866
-*@periodic                         #2866
 *@referencesAreResponses           #2866
 *@rotationHandleVertices           #2866
-*@showCoordsWhenDragging           #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
-*@zOffset                          #2866
-*@zThreshold                       #2866
 *.absoluteMeasurements             #2866
 *.allIterates                      #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
-*.buffer                           #2866
 *.colorCorrectness                 #2866
 *.conditionSatisfied               #2866
 *.controlPoints                    #2866
@@ -62,7 +53,6 @@
 *.creditAchievedIfSubmit           #2866
 *.creditByAttempt                  #2866
 *.currentResponse                  #2866
-*.dz                               #2866
 *.effectiveRenderer                #2866
 *.f                                #2866
 *.feedbackCodes                    #2866
@@ -89,8 +79,6 @@
 *.xLabel                           #2866
 *.yLabel                           #2866
 *.z                                #2866
-*.zOffset                          #2866
-*.zThreshold                       #2866
 
 # ...and each one some tags have.
 anyOrder@asList                    #2866
@@ -149,11 +137,6 @@ cobwebPolyline@verticesDraggable   #2866
 codeEditor.height                  #2866
 codeEditor.width                   #2866
 collect@maxNumber                  #2866
-constrainTo.relativeToGraphScales  #2866
-constrainToGrid.dx                 #2866
-constrainToGrid.dy                 #2866
-constrainToGrid.xOffset            #2866
-constrainToGrid.yOffset            #2866
 constrainToInterior.relativeToGraphScales #2866
 controlVectors@asList              #2866
 controlVectors@maxNumber           #2866

@@ -787,6 +787,11 @@ impl Dast {
         (self.attr_children(function) == [n] && read.first()?.index() < n.index()).then_some(read)
     }
 
+    /// Whether node `n` is the function of a function macro (`$$f(2)`).
+    pub(crate) fn is_function_macro(&self, n: NodeId) -> bool {
+        self.kind(n) == NodeKind::Macro && self.function_macro_input(n).is_some()
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()
