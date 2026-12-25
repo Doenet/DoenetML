@@ -119,7 +119,7 @@ describe(
 
         knownFailure(
             "#2934",
-            'after the initial point is dragged, the correctCobwebbing answer reads Check Work where the JS core keeps Incorrect (its responses hold the vertices as one list, rows 218 and #3412), and `<and name="allCorrect">` of the correctVertices is an error (1 cell expected, 18 supplied), so the feedbacks reading it don\'t work; rows 212-214 and the load panic are fixed',
+            "after the initial point is dragged, the correctCobwebbing answer reads Check Work where the JS core keeps Incorrect (its responses hold the vertices as one list, rows 218 and #3412); the load panic, rows 212-214 and the <and> over correctVertices are fixed (809eeffa)",
             "cobweb graded applet",
             () => {
                 const externalDoenetMLs = {
