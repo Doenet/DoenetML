@@ -367,7 +367,11 @@ pub(super) fn plan_as(
                 let names = ["`x`", "`y`", "`z`"][..content_dims].iter();
                 lists.push(("attributes", names.map(|s| s.to_string()).collect()));
             }
-            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
+            if reason == "coordinates" {
+                ctx.report_unused_content("doenet-w0202", &message, &args, lists);
+            } else {
+                ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
+            }
         }
     }
     // A coordinate nothing gives is the element's own state at 0; one past

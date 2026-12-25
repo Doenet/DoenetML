@@ -420,6 +420,12 @@ pub(crate) mod axis_label {
             latex: by_planner { text, derived },
             // Shown or not, a display setting (ADR 0071, #2982).
             hide: display,
+            // A label's anchor, read back: its graph draws it at its axis.
+            positionFromAnchor: echo_choice(&["center", "upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+            ..anchor
+        }
+        combined_props {
+            anchor: [anchorX, anchorY],
         }
         // Its text, as the current core's (`$yl.text`).
         alternate_names {

@@ -95,6 +95,7 @@ const AWAITING_ARGS = [
     "cells-polygon-center-unsupported",
     "cells-preselect-ignored",
     "cells-preselect-no-choice",
+    "cells-quotes-compared",
     "cells-ref-no-text",
     "cells-repeat-count-reads-iterations",
     "cells-request-lands-nowhere",

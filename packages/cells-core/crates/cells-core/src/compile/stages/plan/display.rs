@@ -168,6 +168,18 @@ impl Planning<'_> {
                     );
                     continue;
                 }
+                // Not written, what its graph says of it, unless an
+                // extend's referent does.
+                if let Some(text) = self.of_its_graph(t, e, row.name)
+                    && self.tables[t.index()].plans[e.index()].extend.is_none()
+                {
+                    let source = self.echo_literal(Some(ValueKind::Boolean), &text);
+                    let props = &mut self.tables[t.index()].plans[e.index()].props;
+                    let port = Port::saturating(props.len());
+                    props.push(source);
+                    self.planned.echoes.insert((node, op), port);
+                    continue;
+                }
                 // Not written where the element writes the setting this
                 // one is coupled with: `displayDigits` is 0 and
                 // `displayDecimals` -Infinity, ahead of an extend's, as
@@ -752,6 +764,27 @@ impl Planning<'_> {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props.push(source);
         Port::table(props.len() - 1)
+    }
+
+    /// What the nearest graph around element `e` of template `t` writes of
+    /// a setting `name` the elements in it take from it: a point's
+    /// `hideOffGraphIndicator`, its graph's `hideOffGraphIndicators`, as
+    /// the view reads it.
+    fn of_its_graph(&self, mut t: TemplateId, mut e: ElemId, name: &str) -> Option<String> {
+        if name != "hideOffGraphIndicator" {
+            return None;
+        }
+        while let Some((at, ae, row)) = self.rd.enclosing_row(t, e) {
+            if row.component_type.graph_bounds().is_some() {
+                if row.node == NodeId::NONE {
+                    return None;
+                }
+                let a = self.rd.dast.attr_peek(row.node, "hideOffGraphIndicators")?;
+                return self.rd.attr_text(a);
+            }
+            (t, e) = (at, ae);
+        }
+        None
     }
 
     /// An echoed attribute written as the literal `text` (ADR 0124): a

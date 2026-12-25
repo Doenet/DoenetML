@@ -56,7 +56,19 @@ plan 4's notes, which predate this repository.
   current core, which excludes by child index only and so snaps a polygon
   back onto its own vertex.
 - The snap kernel reads the other members' current values and the requested
-  ones, and nothing from earlier ticks. Rigid and similarity shapes dragged
-  by one vertex are not snapped: the current core does that through
-  `rotationReferenceMapping`, a cache of pre-snap vertices (Tier 3, a
-  declared gap).
+  ones, and nothing from earlier ticks. A rigid or similarity shape dragged
+  by one vertex is only turned (amended below).
+
+## Amendment: a shape one vertex turns snaps to a direction (2026-12-25)
+
+A rigid or similarity shape turned by one vertex takes the direction of an
+edge near one of its own, else an axis's, when it is less than the group's
+`angleThreshold` off (`snap_turn`), as the current core's `rotateIfClose`
+and `rotateToAttractAngles`. The shape turns about its pivot, which stays
+where it is, so the request alone says it: the dragged vertex is asked to
+go to where the turned shape has it. The current core also puts such a
+shape against a point or an edge it comes very near (a fifth of the
+threshold), which moves its pivot, and keeps the vertices from before the
+snap (`rotationReferenceMapping`) so that the next drag turns about the
+pivot it had. That part stays a declared gap: a tick reads nothing from
+earlier ones.

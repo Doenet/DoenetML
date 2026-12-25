@@ -141,3 +141,22 @@ the spec is silent (#4803).
   coordinates, with nothing said, while its value has three.
 - **No cost in the plane:** `inSpace` is planned only for a shape with a
   point of three, or one given by an entry of a list over a value.
+
+## Amendment: a ray in space (2026-12-25)
+
+- **A `<ray>` given a point or a direction of three coordinates is in
+  space** (#2989), as in the JavaScript core. Its `inSpace` holds a tuple
+  whose entries after the first, its list of points, which it has none of,
+  are its endpoint, its through point and its direction.
+- **What isn't given is at its default**, with a third coordinate of 0:
+  the endpoint at the origin and the direction `(1, 0, 0)`.
+- **Two of them with different numbers of coordinates give no value**, with
+  a warning (`doenet-w0006`), as for a `<vector>`: nothing is padded, unlike
+  the points of a polygon.
+- **A ray given entries of a list over a value follows them**: two
+  coordinates, three, or no value while they disagree, when all of it is
+  blank. Nothing can tell this at the load, so no diagnostic says so (ADR
+  0013).
+- **Not yet:** a plain `<mathInput>`'s point, named by itself or as the one
+  piece of a list, counts as one of two coordinates, in a ray as in a
+  vector.

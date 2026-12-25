@@ -87,9 +87,10 @@ fn categories(record: &Record) -> Vec<ListPiece> {
     }
 }
 
-/// One count per category, or per operand.
-fn one_each(_: &Record, n: usize) -> usize {
-    n
+/// One count per declared category; with none, one per distinct operand,
+/// which only the run counts where there are several.
+fn one_each(record: &Record, n: usize) -> Option<usize> {
+    (n < 2 || !Attrs::of(record).categories.is_empty()).then_some(n)
 }
 
 /// What a piece of text written among maths is compared by: its number,
