@@ -1,0 +1,6 @@
+{
+    "reference/polygon.mdx#72767038ae": {
+        "first": "<text>",
+        "cause": "#4120: reflecting a shape with allowReflection=\"false\" written is an error at load, shown as an error box"
+    }
+}

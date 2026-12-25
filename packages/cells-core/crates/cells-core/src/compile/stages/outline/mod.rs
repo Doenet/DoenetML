@@ -1051,7 +1051,10 @@ impl<'a> Outlining<'a> {
         });
         // A case is a branch its choice makes, never an element of its own.
         if component_type.plays(Role::Case) {
-            return Err(Error::Unsupported(component_type.free_owned_refusal()));
+            return Err(Error::UnsupportedFor {
+                reason: "misplaced",
+                message: component_type.free_owned_refusal(),
+            });
         }
         let machinery = component_type.def().machinery;
         let repeats = machinery == Some(Machinery::FunctionIterates)

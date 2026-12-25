@@ -2276,9 +2276,14 @@ impl Reader<'_> {
                 )));
             }
             AttrKind::Ref => {
-                let m = self.single_macro(a).ok_or_else(|| Error::BadValue {
-                    attr: decl.name.into(),
-                    text: self.attr_text(a).unwrap_or_default(),
+                let m = self.single_macro(a).ok_or_else(|| {
+                    let text = self.attr_text(a).unwrap_or_default();
+                    let attr = decl.name.into();
+                    if text.trim().is_empty() {
+                        Error::BadValue { attr, text }
+                    } else {
+                        Error::BadReference { attr, text }
+                    }
                 })?;
                 ar.evaluated = decl.name == "function" && d.str(node) == "evaluate";
                 let p = self.plan_ref(ar, t, scope, m);

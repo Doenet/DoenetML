@@ -3063,3 +3063,29 @@ fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
     assert!(!warned(""));
     assert!(warned(r#" name="r""#));
 }
+
+/// A value copied from a conditional with no else holds what the case shown
+/// when it is made holds; one of a case of two components is refused, not a
+/// blank in silence.
+#[test]
+fn a_value_copied_from_a_conditional_with_no_else_holds_its_case() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><math>3</math></case></conditionalContent>
+<conditionalContent name="ct" condition="true"><text>hi</text></conditionalContent>
+<math name="k" copy="$cc"/><text name="w" copy="$ct"/><p name="p">$k|<math>$k+1</math>|$w</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3|3 + 1|hi");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "3|3 + 1|hi");
+    for of in [
+        r#"<conditionalContent name="cc" condition="true"><math>3</math><math>4</math></conditionalContent>"#,
+        r#"<group name="cc"><math>3</math><math>4</math></group>"#,
+    ] {
+        let doc = load(&format!(
+            r#"{of}<math name="k" copy="$cc"/><p name="p">$k</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"));
+    }
+}
