@@ -267,8 +267,8 @@ fn list_shows_set(set: &Expr, list: &Expr, opts: CompareOpts) -> f64 {
     let shown: Vec<f64> = shown.iter().map(value).collect();
     let within = 1e-10 * period;
     let from_set = (shown[0] - offset).rem_euclid(period);
-    // Not a number is no match.
-    if !(from_set.min(period - from_set) < within) {
+    let from_set = from_set.min(period - from_set);
+    if from_set.is_nan() || from_set >= within {
         return 0.0;
     }
     let matched = 1 + shown

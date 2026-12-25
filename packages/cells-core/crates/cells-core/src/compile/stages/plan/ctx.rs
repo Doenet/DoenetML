@@ -4757,6 +4757,16 @@ impl<'a> PlanCtx<'_, 'a> {
         }
     }
 
+    /// Reference `p` as the author wrote it, its indices with it (`$l[1]`),
+    /// for a message that suggests writing it elsewhere.
+    pub(crate) fn ref_written(&self, p: RefId) -> String {
+        let node = self.p.ar.refs[p.index()].node;
+        if node == NodeId::NONE {
+            return self.ref_shown(p);
+        }
+        format!("${}", self.p.rd.dast.macro_written(node))
+    }
+
     /// Why reference `p`, a boolean, is not a number, suggesting
     /// `convertBoolean` (VALUES-1.4).
     pub(crate) fn boolean_as_number(&self, p: RefId) -> String {
@@ -4897,7 +4907,7 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether reference `p` is a boolean, or names a list of them whole.
-    fn names_booleans(&self, p: RefId) -> bool {
+    pub(crate) fn names_booleans(&self, p: RefId) -> bool {
         let rd = &self.p.rd;
         if rd.ref_value_kind(&self.p.ar, self.t, p) == Some(ValueKind::Boolean) {
             return true;
