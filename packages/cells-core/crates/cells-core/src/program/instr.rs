@@ -1181,7 +1181,9 @@ pub enum SymKind {
     /// shows lowered to numbers): a math's text, its numbers' subscripts and
     /// superscripts in Unicode (`latex` false), or its LaTeX, rounded and
     /// written as its own display settings ask, a NaN setting not given;
-    /// a string id it makes (#2987).
+    /// a string id it makes (#2987). A `number` shows its value alone, NaN
+    /// where that is a symbol; one also `plain` is the value of a prop that
+    /// may hold one (a coordinate `a`), shown as the math it is.
     MathText {
         /// LaTeX, not text.
         latex: bool,
