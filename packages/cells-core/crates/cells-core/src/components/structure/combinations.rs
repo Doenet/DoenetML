@@ -35,7 +35,7 @@ pub(crate) fn parse(
     let tag = ctx.component_type().tag();
     // Brackets that don't balance are ignored, which leaves no combination
     // to read (LISTS-1.6, #4691).
-    if ctx.attr_brackets_ignored("excludeCombinations") {
+    if ctx.brackets_ignored(Some("excludeCombinations")) {
         return Err(Error::UnusableParameters {
             code: "cells-bad-attribute-value",
             attr: Some("excludeCombinations".into()),

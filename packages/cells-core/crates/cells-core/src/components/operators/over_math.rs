@@ -436,7 +436,7 @@ pub(crate) fn entry_expr(ctx: &mut PlanCtx<'_, '_>, entry: &ListEntry) -> Result
         _ => entry,
     };
     let id = match ctx.entry_math(read) {
-        None if ctx.brackets_ignored() => ctx.entry_math(&blank),
+        None if ctx.brackets_ignored(None) => ctx.entry_math(&blank),
         id => id,
     };
     id.ok_or_else(|| match entry {

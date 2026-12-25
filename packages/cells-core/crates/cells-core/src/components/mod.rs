@@ -3083,7 +3083,11 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 226;
+        // `brackets_ignored`: a piece of a list's text that its unbalanced
+        // brackets leave unreadable is a blank (LISTS-1.6, #4691).
+        // `child_written_text`: an item of a `<tally>` written as a tag of
+        // text alone, for its info (#4180).
+        const PLAN_CTX_METHODS: usize = 228;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

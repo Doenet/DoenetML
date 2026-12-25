@@ -2271,6 +2271,44 @@ fn unbalanced_brackets_are_said_once() {
     }
 }
 
+/// An item of a tally that equals no category is an info where every item is
+/// written there, as text or as a tag's (#4180), a number with no value
+/// among them.
+#[test]
+fn a_tally_s_item_outside_its_categories_is_an_info() {
+    for (items, outside) in [
+        ("<number>1</number><number>x</number>", true),
+        ("<number>1</number><number>3</number>", true),
+        ("<number>1</number><number>4/2</number>", false),
+        ("1 2 1", false),
+        ("1 5", true),
+        ("<math>x</math><number>1</number>", true),
+    ] {
+        let doc = load(&format!(r#"<tally categories="1 2">{items}</tally>"#)).unwrap();
+        let found = doc.diagnostics().iter().any(|d| d.code == "doenet-i0050");
+        assert_eq!(found, outside, "{items}: {:?}", doc.diagnostics());
+    }
+    let doc = load(r#"<tally categories="NaN 1"><number>x</number><number>1</number></tally>"#);
+    assert!(doc.unwrap().diagnostics().is_empty());
+    // As a text, a number is its value's, not what is written.
+    let doc = load(r#"<tally type="text" categories="0.5"><number>1/2</number></tally>"#).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+}
+
+/// A `callAction`'s target that is a property is quoted as written (#4573).
+#[test]
+fn a_target_that_is_a_property_is_quoted() {
+    let doc = load(
+        r#"<point name="p">(1,2)</point><callAction target="$p.xs[1]" actionName="movePoint"><label>X</label></callAction>"#,
+    )
+    .unwrap();
+    assert!(
+        (doc.diagnostics().iter()).any(|d| d.message.contains(r#"target="$p.xs[1]""#)),
+        "{:?}",
+        doc.diagnostics()
+    );
+}
+
 /// A literal index past an end the DoenetML fixes is an error in what an
 /// action acts on or waits for too (DIAGNOSTICS-2.7, #4696).
 #[test]

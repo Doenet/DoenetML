@@ -1304,7 +1304,7 @@ fn plan_interpolated(
             Kind::Extremum => "extrema",
             Kind::Point => "through",
         };
-        if ctx.attr_brackets_ignored(name) {
+        if ctx.brackets_ignored(Some(name)) {
             let tag = ctx.component_type().tag();
             let message = format!(
                 "the brackets in the `{name}` of `<{tag}>` don't all match, so it gives no points: write each in brackets of its own, as in `(1, 2) (3, 4)`"

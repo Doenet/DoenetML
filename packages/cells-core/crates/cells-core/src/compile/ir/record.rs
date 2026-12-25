@@ -2154,9 +2154,9 @@ impl Reader<'_> {
                 let p = self.plan_ref(ar, t, scope, m)?;
                 if ar.refs[p.index()].prop.is_some() {
                     return Err(Error::Unsupported(format!(
-                        "{}=\"{}\" must name a component, not a prop of one",
+                        "{}=\"${}\" must name a component, not a property of one",
                         decl.name,
-                        self.attr_text(a).unwrap_or_default()
+                        d.macro_written(m)
                     )));
                 }
                 AttrValue::Ref(p)
@@ -2167,9 +2167,9 @@ impl Reader<'_> {
                     let p = self.plan_ref(ar, t, scope, m)?;
                     if ar.refs[p.index()].prop.is_some() {
                         return Err(Error::Unsupported(format!(
-                            "{}=\"{}\" must name a component, not a prop of one",
+                            "{}=\"${}\" must name a component, not a property of one",
                             decl.name,
-                            self.attr_text(a).unwrap_or_default()
+                            d.macro_written(m)
                         )));
                     }
                     AttrValue::Ref(p)
