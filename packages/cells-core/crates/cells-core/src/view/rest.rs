@@ -211,7 +211,7 @@ fn matrix_box_place(doc: &Document, c: CompIdx) -> Option<(usize, usize)> {
 }
 
 /// A short description: the text of the last `<shortDescription>` child,
-/// else the `shortDescription` attribute; trimmed, as the current core's
+/// trimmed, as the current core's
 /// graph, chart and image trim it, so one written across lines doesn't
 /// start with a newline (CORE-REQUESTS 46).
 pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -224,7 +224,7 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
         if own.is_none() && is_tag(doc, at, "chart") {
             own = held_of_type(doc, at, "shortDescription").pop();
         }
-        if own.is_some() || doc.attr_text(at, "shortDescription").is_some() {
+        if own.is_some() {
             break own;
         }
         match doc.components.referent(at) {
@@ -232,22 +232,26 @@ pub(crate) fn short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
             None => break None,
         }
     };
-    let text = match child {
-        // Its value: its children as text, as the current core writes
-        // them (`x²`, CORE-REQUESTS row 181).
-        Some(k)
-            if doc
-                .children(k)
-                .any(|ch| matches!(ch, crate::document::Child::Component(_)))
-                && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) =>
-        {
-            shown_text(r, k);
-            r.text(k, "value")
-        }
-        Some(k) => shown_text(r, k),
-        None => doc.attr_text(at, "shortDescription").unwrap_or_default(),
-    };
-    text.trim().to_string()
+    child
+        .map(|k| described_text(r, k).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// The text of the `<shortDescription>` `k`.
+pub(crate) fn described_text(r: &mut Reader<'_>, k: CompIdx) -> String {
+    let doc = r.doc;
+    let shown = shown_text(r, k);
+    // Its value, where it holds more than text or extends another: its
+    // children as text, as the current core writes them (`x²`,
+    // CORE-REQUESTS row 181).
+    let composed = doc.components.referent(k).is_some()
+        || doc
+            .children(k)
+            .any(|ch| matches!(ch, crate::document::Child::Component(_)));
+    match composed && doc.prop_cells(k, "value").is_some_and(|c| !c.is_empty()) {
+        true => r.text(k, "value"),
+        false => shown,
+    }
 }
 
 /// The text component `k` shows, its children's composed (a

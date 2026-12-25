@@ -167,6 +167,18 @@ impl<'a> PlanCtx<'_, 'a> {
         self.children_joined_as(wiring, Joined::Plain)
     }
 
+    /// The text an attribute's `nodes` write, text and references
+    /// together, a number as it shows: a hidden port of `wiring`.
+    pub(crate) fn text_of_nodes(
+        &mut self,
+        wiring: &mut ElemWiring,
+        nodes: &[NodeId],
+    ) -> Result<Port> {
+        let (t, e) = (self.t, self.e);
+        let scope = self.p.rd.own_row(t, e).name_scope;
+        self.p.plan_text_of(t, e, scope, wiring, nodes, true)
+    }
+
     /// [`children_joined`](Self::children_joined), an element child as it
     /// shows in a label's text (INHERITANCE-1.9): `<em>` its children's
     /// text, an `<m>` of written text that LaTeX in `\(` and `\)`.
@@ -1880,12 +1892,11 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         let is_choice = |k: NodeId| d.kind(k) == NodeKind::Element && d.str(k) == "choice";
         let mut runs = Vec::new();
-        // An input an answer makes has no node of its own.
-        if self.node() == NodeId::NONE {
-            return runs;
-        }
         let mut at = 0;
-        for &k in d.children(self.node()) {
+        // Of a copy, its source's come first (#4426); an input an answer
+        // makes has no node of its own.
+        let nodes = self.p.choice_input_nodes(self.t, self.e);
+        for &k in nodes.iter().flat_map(|&n| d.children(n)) {
             if d.kind(k) != NodeKind::Element {
                 continue;
             }
@@ -3510,27 +3521,30 @@ impl<'a> PlanCtx<'_, 'a> {
     /// it as not written (DIAGNOSTICS-2.8, #3072). Text written empty is
     /// left to the planner.
     pub(crate) fn literal_not_a_number(&mut self, name: &str) -> bool {
+        match self.no_number_written(name) {
+            None => false,
+            Some((attr, text)) => {
+                self.error_not_boxing(&Error::BadNumber { attr, text });
+                true
+            }
+        }
+    }
+
+    /// Attribute `name` as it is written and its text, when that is
+    /// literal and neither a number nor a constant.
+    pub(crate) fn no_number_written(&self, name: &str) -> Option<(String, String)> {
         let node = self.node();
         if node == NodeId::NONE {
-            return false;
+            return None;
         }
         let rd = &self.p.rd;
-        let Some(a) = rd.dast.attr_peek(node, name) else {
-            return false;
-        };
-        let Some(text) = rd.attr_text(a) else {
-            return false;
-        };
+        let a = rd.dast.attr_peek(node, name)?;
+        let text = rd.attr_text(a)?;
         let t = text.trim();
-        if t.is_empty() || super::display::constant_math(t).is_some_and(|v| !v.is_nan()) {
-            return false;
-        }
-        let error = Error::BadNumber {
-            attr: rd.dast.attr_name(a).to_string(),
-            text: t.to_string(),
-        };
-        self.error_not_boxing(&error);
-        true
+        let number = t.is_empty()
+            || super::display::constant_math(t).is_some_and(|v| !v.is_nan())
+            || crate::compile::read::scientific_literal(t).is_some();
+        (!number).then(|| (rd.dast.attr_name(a).to_string(), t.to_string()))
     }
 
     /// The text child `k` of the element holds, white space collapsed as
@@ -3844,6 +3858,10 @@ impl<'a> PlanCtx<'_, 'a> {
     pub(crate) fn condition(&mut self, nodes: &[NodeId], wiring: &mut ElemWiring) -> Result<Port> {
         let scope = self.scope_for(nodes);
         let compare = self.p.compare_attrs(&self.extend_chain_nodes())?;
+        // Content that doesn't parse has that diagnostic alone.
+        let planned = self
+            .p
+            .plan_condition_content(self.t, scope, nodes, compare, wiring)?;
         // An operator written with nothing on one side (`2+ = 3`) is likely
         // a typo: a warning at the element (#3509, DIAGNOSTICS-2.2).
         if let Some(text) = self.dangling_text(nodes) {
@@ -3853,8 +3871,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 &[("text", text.trim().to_string())],
             );
         }
-        self.p
-            .plan_condition_content(self.t, scope, nodes, compare, wiring)
+        Ok(planned)
     }
 
     /// The element's node, then, along its chain of extends, each
@@ -4048,6 +4065,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// reference to it; none where it names no such list (LISTS-2.5).
     pub(crate) fn item_refs(&mut self, p: RefId) -> Option<Vec<RefId>> {
         self.p.item_refs(self.t, p)
+    }
+
+    /// Whether reference `p` names whole a `<sort>` or `<shuffle>` of
+    /// components, whose entries are positions, no value of theirs
+    /// (LISTS-2.5).
+    pub(crate) fn names_components_in_order(&self, p: RefId) -> bool {
+        self.p
+            .rd
+            .names_an_order(&self.p.ar, self.t, p)
+            .is_some_and(|(rt, x)| self.p.rd.orders_components(rt, x).is_some())
     }
 
     /// Whether reference `p` names a `<group>` holding several components,
@@ -7225,6 +7252,16 @@ impl PlanCtx<'_, '_> {
             return None;
         }
         self.p.parsed.record_ref(at, ae)
+    }
+
+    /// The record of the choice input this `<choice>` is in, with what it
+    /// takes from the one it is a copy or an extend of (#4426).
+    pub(crate) fn choice_input_record(&self) -> Option<record::Record> {
+        let (at, ae, _) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if at != self.t {
+            return None;
+        }
+        self.p.choice_input_record(at, ae)
     }
 
     /// The type of the element's nearest ancestor that is no structure (a

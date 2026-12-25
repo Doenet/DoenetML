@@ -662,31 +662,34 @@ impl Outlining<'_> {
             }
         }
         for (t, e, macros) in found {
-            let all_components = self
-                .rd()
-                .elem_children(t, e)
-                .into_iter()
-                .all(|k| is_component(self.outlined(t).elems[k.index()].component_type))
-                && macros.iter().all(|&m| {
-                    let scope = e;
-                    let rd = Reader::new(self.dast, &self.settled);
-                    let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
-                        return false;
-                    };
-                    if self.ar.refs[p.index()].prop.is_some() {
-                        return false;
-                    }
-                    match self.rd().static_target(&self.ar, t, p) {
-                        Some((rt, x)) => {
-                            is_component(self.outlined(rt).elems[x.index()].component_type)
-                        }
-                        None => false,
-                    }
-                });
-            if all_components {
+            if self.holds_components(t, e, &macros) {
                 self.add_item_refs(t, e);
             }
         }
+    }
+
+    /// Whether the elements written in `e` of template `t`, and what the
+    /// references `macros` written there name, are all components.
+    fn holds_components(&mut self, t: TemplateId, e: ElemId, macros: &[NodeId]) -> bool {
+        self.rd()
+            .elem_children(t, e)
+            .into_iter()
+            .all(|k| is_component(self.outlined(t).elems[k.index()].component_type))
+            && macros.iter().all(|&m| {
+                let rd = Reader::new(self.dast, &self.settled);
+                let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, e, m) else {
+                    return false;
+                };
+                if self.ar.refs[p.index()].prop.is_some() {
+                    return false;
+                }
+                match self.rd().static_target(&self.ar, t, p) {
+                    Some((rt, x)) => {
+                        is_component(self.outlined(rt).elems[x.index()].component_type)
+                    }
+                    None => false,
+                }
+            })
     }
 
     /// List of components `e` of template `t` with its `$ref` children

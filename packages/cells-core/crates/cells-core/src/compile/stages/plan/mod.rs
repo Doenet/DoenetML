@@ -102,6 +102,9 @@ struct Planning<'a> {
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
+    /// The components whose `styleNumber` a reference may name
+    /// (`style::named_styles`).
+    style_named: std::collections::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -194,6 +197,7 @@ pub(in crate::compile) fn plan<'a>(
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
     planning.refuse_past_max_ports();
+    planning.copy_component_rows();
     let Planning {
         tables,
         ar,
@@ -242,6 +246,7 @@ impl<'a> Planning<'a> {
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
+            style_named: style::named_styles(rd.dast),
             flags_named,
             hide_named,
             hidden_named,
@@ -958,14 +963,6 @@ impl<'a> Planning<'a> {
             self.tables[t.index()].plans[e.index()].extend = Some(p);
             self.plan_bare_copy(t, e);
             r = self.check_ports(t, e);
-        }
-        // A copy of a sort of components (LISTS-2.5) shows its clones of
-        // them, in the order it takes from its source.
-        if r.is_ok()
-            && self.rd.own_row(t, e).extend.is_some()
-            && self.rd.orders_components(t, e).is_some()
-        {
-            self.component_rows(t, e);
         }
         // Boxed where it fails; what reads it reads the box.
         if let Err(error) = r {

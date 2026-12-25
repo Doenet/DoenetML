@@ -623,7 +623,7 @@ fn a_graphs_settings_take_a_bound_inputs_change() {
     set(&mut d, "ts", "value", large);
     set(&mut d, "mw", "value", 700.0);
     set(&mut d, "ma", "value", 2.0);
-    assert_eq!(text(&d, "p"), "medium 425 1");
+    assert_eq!(text(&d, "p"), "medium 425px 1");
     let state = d.save_state();
     let mut again = load(&src).unwrap();
     again.restore_state(&state).unwrap();

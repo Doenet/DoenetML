@@ -337,6 +337,14 @@ impl SourceReader<'_> {
         let all = !el.children.is_empty()
             && kids.iter().all(|&k| {
                 let ty = self.outlined(t).elems[k.index()].component_type;
+                // A group of several is kept whole, and a conditional (a
+                // `<feedback>`) with what it shows.
+                if ty.plays(Role::Group) {
+                    return self.elem_children(t, k).len() > 1;
+                }
+                if ty.plays(Role::ItemList) || ty.choice_prop().is_some() {
+                    return true;
+                }
                 ty.response().is_none()
                     && ty.list_entry().is_none()
                     && crate::components::PropType::Is(ty).value_kind().is_none()

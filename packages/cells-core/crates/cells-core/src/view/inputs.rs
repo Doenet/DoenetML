@@ -1116,12 +1116,9 @@ fn equation_around(r: &mut Reader<'_>, c: CompIdx) -> String {
 fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     let doc = r.doc;
     // A `<shortDescription>` child, the last one, as the answer's below
-    // (#2927), else its attribute.
+    // (#2927).
     if let Some(k) = described_by(r, c, "shortDescription") {
-        return super::rest::shown_text(r, k);
-    }
-    if let Some(own) = doc.attr_text(c, "shortDescription") {
-        return own;
+        return super::rest::described_text(r, k);
     }
     // A fraction input's box is described by the part it is, "numerator"
     // or "denominator", as the current core's `_fractionInputComponent`.
@@ -1134,12 +1131,9 @@ fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
         .flatten()
         .filter(|&p| is_tag(doc, p, "answer"));
     if let Some(parent) = made.or_else(|| sole_input_of(doc, c)) {
-        return match described_by(r, parent, "shortDescription") {
-            Some(k) => super::rest::shown_text(r, k),
-            None => doc
-                .attr_text(parent, "shortDescription")
-                .unwrap_or_default(),
-        };
+        return described_by(r, parent, "shortDescription")
+            .map(|k| super::rest::described_text(r, k))
+            .unwrap_or_default();
     }
     String::new()
 }
