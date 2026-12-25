@@ -273,7 +273,7 @@ spec! {
 
     case "two points, one on a grid: a whole drag moves both by the snapped shift" {
         doenet r#"<graph>
-                    <point name="a">(0,0)<constraints><constrainToGrid dx="2" dy="3"/></constraints></point>
+                    <point name="a">(0,0)<constrainToGrid dx="2" dy="3"/></point>
                     <point name="b">(5,5)</point>
                     <line name="l" through="$a $b"/>
                   </graph>"#;

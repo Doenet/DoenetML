@@ -659,24 +659,18 @@ impl<'a> Planning<'a> {
             variables,
             eval,
         ];
-        let entry_of = |wiring: &mut ElemWiring, of: Port, j: usize| {
-            let k = constant(wiring, (j + 1) as f64);
-            wiring.hidden(Source::computed(entry(), vec![of, k]))
-        };
-        if n == 1 {
-            at.push(input);
+        at.push(input);
+        // One of several entries is one instruction, whose outputs are the
+        // tuple and its entries: a long run of them stays small.
+        let step = OpSpec::Sym(if n == 1 {
+            SymKind::SubstituteFunction { k: 1 }
         } else {
-            for j in 0..n {
-                let x = entry_of(&mut wiring, input, j);
-                at.push(x);
+            SymKind::IterateFunction {
+                n: crate::limits::byte(n),
             }
-        }
-        let substituted = wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::SubstituteFunction {
-                k: crate::limits::byte(n),
-            }),
-            at,
-        ));
+        });
+        let outputs = step.n_out();
+        let substituted = wiring.hidden(Source::computed(step, at));
         let mut entries = Vec::with_capacity(n);
         let value = if n == 1 {
             let number = wiring.hidden(Source::computed(
@@ -714,19 +708,10 @@ impl<'a> Planning<'a> {
                 }
             }
         } else {
-            let mut held = Vec::with_capacity(n);
-            for j in 0..n {
-                let x = entry_of(&mut wiring, substituted, j);
+            for x in wiring.outputs(substituted, outputs).split_off(1) {
                 entries.push(Source::value_of(x, x));
-                held.push(x);
             }
-            Source::computed(
-                OpSpec::Sym(SymKind::Tuple {
-                    n: crate::limits::byte(n),
-                    kinds: 0,
-                }),
-                held,
-            )
+            Source::own(substituted)
         };
         self.tables[sub.index()].plans[0].props = prop::tuple::props_with(wiring, entries, value);
         Ok(())
