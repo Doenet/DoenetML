@@ -146,9 +146,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let hide = Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0));
     let given = [attrs.from, attrs.to, attrs.step, attrs.length];
     if given.iter().all(Option::is_some) {
-        return Err(Error::Unsupported(
-            "<sequence> with from, to, step and length all given".into(),
-        ));
+        return Err(Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<sequence> with from, to, step and length all given".into(),
+        });
     }
     // Each reference to a static sequence among the excludes is its
     // entries (ADR 0041, decision 9).

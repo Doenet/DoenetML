@@ -845,7 +845,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let submitted_choice = match ctx.ancestor_prop(|ty| ty == ComponentType::Answer, "submitted") {
         Some(Some(submitted)) if !multiple => {
             let place = wiring.hidden(submitted);
-            let choice = choice_at(&mut wiring, place);
+            // Of choices that come and go, the answer records the choice
+            // itself (#4447, `plan_choice_answer`).
+            let choice = if live_choices.is_some() {
+                place
+            } else {
+                choice_at(&mut wiring, place)
+            };
             Source::computed_k(OpSpec::NanTo, choice, 0.0)
         }
         _ => Source::constant(0.0),

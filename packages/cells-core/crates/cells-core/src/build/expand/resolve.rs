@@ -384,10 +384,13 @@ impl<'c> Builder<'c> {
                 }
             }
             Resolved::Missing => Err(Error::UnknownName(self.compiled.ref_display(plan))),
-            Resolved::Chosen { .. } => Err(Error::Unsupported(format!(
-                "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
-                self.compiled.ref_display(plan)
-            ))),
+            Resolved::Chosen { .. } => Err(Error::UnsupportedFor {
+                reason: "changingIndex",
+                message: format!(
+                    "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
+                    self.compiled.ref_display(plan)
+                ),
+            }),
         }
     }
 
