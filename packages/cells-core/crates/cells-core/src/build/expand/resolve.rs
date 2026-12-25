@@ -74,7 +74,13 @@ impl<'c> Builder<'c> {
                         got: targets.len(),
                     });
                 }
-                targets[j as usize]
+                let coord = targets[j as usize];
+                // An entry that is math (`(2e, x)`): its number, or the
+                // symbol that shows it, never its handle.
+                if self.value_type(coord) == ValueType::Math {
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[coord], scope));
+                }
+                coord
             }
             Arg::Ref(p, Sel::Dims) => {
                 let targets = self.resolve_ref(p, scope, Some(2))?;
@@ -222,6 +228,13 @@ impl<'c> Builder<'c> {
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
                         let ri = self.comp_repeat[c.index()];
+                        // A repeat in error, reached through a pick, has no
+                        // iterations.
+                        if ri.is_none()
+                            && self.components.component_type[c.index()].plays(Role::Refused)
+                        {
+                            return Ok(Resolved::Missing);
+                        }
                         assert!(!ri.is_none(), "planning made an iteration step of a repeat");
                         let r = &self.repeats[ri.index()];
                         r.iter_scopes

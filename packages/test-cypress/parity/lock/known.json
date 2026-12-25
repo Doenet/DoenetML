@@ -336,6 +336,11 @@
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
             "known": [
                 {
+                    "diff": "dom:cell",
+                    "issue": 3960,
+                    "note": "criterion 5: a lone `<cell>` is drawn in a boxless table so the markup is valid (DoenetViewer: a bare td in a div, React's nesting warning); layout identical (W's crash-audit finding 3: ca9990ec6, with 700e3c0a3)"
+                },
+                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
@@ -411,6 +416,31 @@
                 {
                     "diff": "pixels",
                     "issue": 3960
+                },
+                {
+                    "diff": "style:chart:border-left-width",
+                    "issue": 2922,
+                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
+                },
+                {
+                    "diff": "style:chart:border-radius",
+                    "issue": 2922,
+                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
+                },
+                {
+                    "diff": "style:chart:border-top-color",
+                    "issue": 2922,
+                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
+                },
+                {
+                    "diff": "style:chart:border-top-style",
+                    "issue": 2922,
+                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
+                },
+                {
+                    "diff": "style:chart:border-top-width",
+                    "issue": 2922,
+                    "note": "PF1's chart hand-over: the cells view doesn't send a <chart>'s showBorder (JS: true, 2px solid, radius 10px), so the prototype draws no border; fixed in PF1's 1b0de7ed7 (local at 02:22), after which these go"
                 }
             ]
         },
