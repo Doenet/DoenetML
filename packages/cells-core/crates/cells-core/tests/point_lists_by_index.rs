@@ -1,0 +1,121 @@
+//! A list of points named by an index into a repeat, or a shape's points
+//! so, is all of its points where a list, an operator or a sort reads it
+//! (LISTS-2.4), never its first alone.
+
+mod common;
+
+use cells_core::testing::test_utils::load;
+
+/// What `body` shows, split at `|`, once `$n` is each of `values`; with no
+/// error.
+fn shows(body: &str, values: &[&str]) -> Vec<Vec<String>> {
+    let src = format!(
+        r#"<setup><mathInput name="n" prefill="1"/>
+        <repeat name="c" for="1 2" valueName="k"><list type="point">($k,2) (3,4) (0,$k)</list></repeat>
+        <repeat name="r" for="1 2" valueName="k"><list name="l"><point>($k,2)</point><point>(3,4)</point></list>
+        <polygon name="P" vertices="($k,0) (5,0) (0,1)"/></repeat></setup><p name="p">{body}</p>"#
+    );
+    let mut doc = load(&src).unwrap();
+    let errors: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| d.message.clone())
+        .collect();
+    assert!(errors.is_empty(), "{body}: {errors:?}");
+    values
+        .iter()
+        .map(|v| {
+            common::type_into(&mut doc, "n", v);
+            let text = doc.rendered_text(doc.resolve_path("p").unwrap());
+            text.split('|').map(str::to_string).collect()
+        })
+        .collect()
+}
+
+#[test]
+fn a_list_of_one_holds_its_points() {
+    let got = shows(
+        r#"<list>$c[$n]</list>|<list extend="$c[$n]"/>|<list>$r[$n].l (7,8)</list>|<list>(7,8) $c[$n]</list>|<list>$c[2] (7,8)</list>"#,
+        &["2", "1", "5"],
+    );
+    let (two, one) = ("(2, 2), (3, 4), (0, 2)", "(1, 2), (3, 4), (0, 1)");
+    let last = format!("{two}, (7, 8)");
+    assert_eq!(
+        got[0],
+        [
+            two,
+            two,
+            "(2, 2), (3, 4), (7, 8)",
+            &format!("(7, 8), {two}"),
+            &last
+        ]
+    );
+    assert_eq!(
+        got[1],
+        [
+            one,
+            one,
+            "(1, 2), (3, 4), (7, 8)",
+            &format!("(7, 8), {one}"),
+            &last
+        ]
+    );
+    assert_eq!(got[2][0], "＿");
+}
+
+#[test]
+fn a_list_of_a_shapes_points_holds_them() {
+    let got = shows(
+        r#"<list>$r[$n].P.vertices</list>|<list>$r[2].P.vertices</list>|<count>$r[$n].P.vertices</count>"#,
+        &["2", "1"],
+    );
+    let two = "(2, 0), (5, 0), (0, 1)";
+    assert_eq!(got[0], [two, two, "3"]);
+    assert_eq!(got[1], ["(1, 0), (5, 0), (0, 1)", two, "3"]);
+}
+
+#[test]
+fn a_sort_and_a_count_take_each_point() {
+    let got = shows(
+        r#"<sort sortByProp="x">$c[$n]</sort>|<sort sortByProp="y">$r[$n].P.vertices</sort>|<count>$c[$n]</count>|<count>$r[$n].l</count>"#,
+        &["2"],
+    );
+    assert_eq!(
+        got[0],
+        ["(0, 2), (2, 2), (3, 4)", "(2, 0), (5, 0), (0, 1)", "3", "2"]
+    );
+}
+
+#[test]
+fn a_list_sorts_by_a_prop_of_its_entries() {
+    let got = shows(
+        r#"<sort sortByProp="x">$c[2]</sort>|<sort sortByProp="Y">$c[2]</sort>|<sort sortByProp="value"><list type="number">3 1 2</list></sort>|<sortIndices sortByProp="x">$c[2]</sortIndices>"#,
+        &["1"],
+    );
+    assert_eq!(
+        got[0],
+        [
+            "(0, 2), (2, 2), (3, 4)",
+            "(2, 2), (0, 2), (3, 4)",
+            "1, 2, 3",
+            "3, 1, 2"
+        ]
+    );
+}
+
+/// Where a fixed number of points is read, one is refused, not read as its
+/// first point.
+#[test]
+fn a_shape_made_from_one_is_refused() {
+    let doc = load(
+        r#"<mathInput name="n" prefill="1"/><repeat name="c" for="1 2" valueName="k"><list type="point">($k,2) (3,4) (0,$k)</list></repeat>
+        <graph><polygon name="Q" vertices="$c[$n]"/></graph>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics().iter().any(|d| d
+            .message
+            .contains("a list of points whose length a value gives")),
+        "{:?}",
+        doc.diagnostics()
+    );
+}

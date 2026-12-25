@@ -610,6 +610,7 @@ impl Planning<'_> {
             )));
         }
         let mut wiring = ElemWiring::of(own_type);
+        let named: Vec<Option<RefId>> = pieces.iter().map(|s| self.piece_named(s)).collect();
         let pieces = self.fit_pieces(t, e, kind, pieces, &mut wiring)?;
         let ports: Vec<Port> = pieces
             .into_iter()
@@ -690,8 +691,39 @@ impl Planning<'_> {
             })
             .collect();
         props.extend(hidden);
-        self.tables[sub.index()].plans[0].props = props;
+        // Each item shows by the display settings of what its piece names.
+        let named = named
+            .into_iter()
+            .map(|p| {
+                let mut plan = self.ar.refs[p?.index()].clone();
+                plan.hops += 1;
+                plan.steps = plan.steps.iter().map(|s| s.shifted(1)).collect();
+                plan.node = NodeId::NONE;
+                Some(self.ar.push_ref(plan))
+            })
+            .collect();
+        let row = &mut self.tables[sub.index()].plans[0];
+        row.props = props;
+        row.set_piece_of(named);
         Ok(())
+    }
+
+    /// The reference piece `source` of a literal `for` is, alone
+    /// ([`Self::piece_ref`]), whose place is fixed.
+    fn piece_named(&self, source: &Source) -> Option<RefId> {
+        let p = match source {
+            Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => *p,
+            Source::Flow(Flow::SymExpr(id, Post::None)) => match self.ar.sym_text.get(id)? {
+                SymText::Leaf(p) => *p,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let plan = &self.ar.refs[p.index()];
+        let fixed = plan.then.is_none()
+            && !plan.names_nothing()
+            && (plan.entries.iter()).all(|entry| entry.index.constant_value().is_some());
+        fixed.then_some(p)
     }
 
     /// `pieces` of a repeat over values of `kind`, each one that is a
