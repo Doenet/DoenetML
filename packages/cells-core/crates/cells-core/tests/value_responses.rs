@@ -431,3 +431,47 @@ fn a_conditional_an_award_reads_is_one_response() {
         );
     }
 }
+
+/// Only an entry in its input, or a submission, changes an answer's
+/// response (answer.current-response, #3735): what is bound to one, itself,
+/// through an extend or in an expression, reads it and takes no entry.
+#[test]
+fn what_names_a_response_never_writes_it() {
+    let mut doc = load(
+        r#"<answer name="a"><mathInput name="mi"/>x</answer><math name="z" extend="$a.submittedResponse"/><mathInput name="b" bindValueTo="$a.submittedResponse"/><mathInput name="c" bindValueTo="$a.currentResponse"/><mathInput name="d" bindValueTo="$z"/><mathInput name="e" bindValueTo="$a.submittedResponse+1"/><p name="p"><math>$a.submittedResponse</math> <math>$a.currentResponse</math> <math>$b</math> <math>$c</math> <math>$e</math></p>"#,
+    )
+    .unwrap();
+    let lands_nowhere = (doc.diagnostics().iter())
+        .filter(|d| d.code == "cells-request-lands-nowhere")
+        .count();
+    assert_eq!(lands_nowhere, 3);
+    let shown = |doc: &Document| {
+        let p = doc.resolve_path("p").unwrap();
+        doc.rendered_text(p)
+    };
+    let enter = |doc: &mut Document, name: &str, math: &str| {
+        type_into(doc, name, math);
+        assert_eq!(reference::check(doc), None);
+    };
+    enter(&mut doc, "mi", "x");
+    let a = doc.resolve_path("a").unwrap();
+    doc.submit(a);
+    assert_eq!(shown(&doc), "x x x x x + 1");
+    for name in ["b", "c", "d", "e"] {
+        enter(&mut doc, name, "y");
+        assert_eq!(shown(&doc), "x x x x x + 1", "{name}");
+    }
+    enter(&mut doc, "mi", "y");
+    assert_eq!(shown(&doc), "x y x y x + 1");
+}
+
+/// Nor does an action, an error at load as any whose target takes no
+/// change is (ACTIONS-1.2).
+#[test]
+fn an_update_of_a_response_is_an_error() {
+    let doc = load(
+        r#"<answer name="a"><mathInput name="mi"/>x</answer><updateValue target="$a.submittedResponse" newValue="y" type="math"/>"#,
+    )
+    .unwrap();
+    assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-action-never-acts"));
+}

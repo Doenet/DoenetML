@@ -10905,6 +10905,30 @@ pub(in crate::compile) fn response_names(name: &str) -> Option<(bool, bool)> {
     }
 }
 
+/// Whether node `n` is a reference through an answer's responses
+/// (`$a.submittedResponse`, `$a.currentResponses.mi`).
+pub(crate) fn names_responses(d: &Dast, n: NodeId) -> bool {
+    n != NodeId::NONE
+        && d.kind(n) == NodeKind::Macro
+        && (d.macro_path(n).iter().skip(1))
+            .any(|&name| response_names(d.strings.get(name).trim()).is_some())
+}
+
+/// Whether a request might reach an answer's responses through what names
+/// them: the document names some, and holds an action that writes a value,
+/// an input bound to one, or what a reader drags.
+pub(in crate::compile) fn writes_through_responses(d: &Dast) -> bool {
+    let nodes = || NodeId::below(d.len());
+    nodes().any(|n| names_responses(d, n))
+        && nodes().any(|n| {
+            d.kind(n) == NodeKind::Element
+                && (matches!(d.str(n), "updateValue" | "graph")
+                    || d.attr_peek(n, "bindValueTo").is_some()
+                    || ComponentType::from_tag(d.str(n)).is_some_and(ComponentType::is_input)
+                        && (d.children(n).iter()).any(|&k| d.kind(k) == NodeKind::Macro))
+        })
+}
+
 /// A named sequence read whole whose length changes
 /// ([`SourceReader::live_sequence`]).
 #[derive(Debug, Clone, Copy)]

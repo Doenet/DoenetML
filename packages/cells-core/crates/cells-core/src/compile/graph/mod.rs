@@ -2482,6 +2482,10 @@ impl<'c> Stamp<'c> {
             // What a made component computes: a number made a math (a row
             // of a list of maths), a gathered entry's text.
             Def::Op(op) => match **op {
+                GraphOp::Spec(OpSpec::Shown) => op
+                    .inputs()
+                    .first()
+                    .map_or(PortType::Num, |&a| s.value_type_within(a, depth - 1)),
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_text() => PortType::Text,
                 GraphOp::Spec(OpSpec::Sym(kind)) if kind.makes_math() => PortType::Math,
                 _ => PortType::Num,

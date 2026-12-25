@@ -130,6 +130,11 @@ pub(crate) struct Plans {
     /// were left with nothing to check by one, by node: no scored items
     /// (#4818).
     pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
+    /// Whether what names an answer's responses reads them where no request
+    /// reaches back: only an entry in its input, or a submission, changes
+    /// one (answer.current-response, #3735). Only in a document where
+    /// something could.
+    pub(crate) responses_shown: bool,
 }
 
 impl Plans {

@@ -74,6 +74,7 @@ pub(crate) mod variants;
 
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
+pub(crate) use read::names_responses;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};
@@ -1049,6 +1050,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
+            responses_shown: read::writes_through_responses(dast),
             refs,
             gathered_counts,
             arena,
