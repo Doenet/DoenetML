@@ -533,6 +533,10 @@ reference-no-referent = Vuesiehtimmien ulmie ij gaavneme: `{ $reference }`
 
 reference-multiple-referents = Gellie vuesiehtimmien ulmieh gaavneme: `{ $reference }`
 
+reference-names-nothing = Vuesiehtimmien ulmie ij gaavneme: `{ $reference }`
+
+reference-names-several = Gellie vuesiehtimmien ulmieh gaavneme: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Faamoehts hammoe attribuvtese { $attribute } daan nualan: `<{ $componentType }>`.

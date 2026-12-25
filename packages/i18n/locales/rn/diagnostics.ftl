@@ -473,6 +473,10 @@ reference-no-referent = Nta kintu cabonetse ku cerekana: `{ $reference }`
 
 reference-multiple-referents = Ibintu vyinshi vyabonetse ku cerekana: `{ $reference }`
 
+reference-names-nothing = Nta kintu cabonetse ku cerekana: `{ $reference }`
+
+reference-names-several = Ibintu vyinshi vyabonetse ku cerekana: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Imero itari yo y'ikiranga { $attribute } ca `<{ $componentType }>`.

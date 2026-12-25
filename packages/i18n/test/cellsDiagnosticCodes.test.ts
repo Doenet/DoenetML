@@ -12,6 +12,8 @@
  * no longer has, and on a listed code the catalog now answers (it then
  * comes off the list).
  */
+import fs from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import {
@@ -39,6 +41,110 @@ const AWAITING_ARGS = [
 /** Codes the core emits that never reach a catalog: the bridge reports a
  * parse error with no code of its own uncoded (`PARSE_ERROR_UNCODED`). */
 const NOT_SHOWN = ["cells-parse-error"];
+
+/** The registry's codes the core emits whose message other languages have
+ * (Spanish stands for them). A situation given another code loses those
+ * translations, and its reader sees English: carry them to the new code's
+ * entry in every locale that has them, then change this list. */
+const TRANSLATED = [
+    "doenet-a0001",
+    "doenet-a0002",
+    "doenet-a0003",
+    "doenet-a0004",
+    "doenet-a0005",
+    "doenet-a0006",
+    "doenet-a0007",
+    "doenet-a0008",
+    "doenet-a0009",
+    "doenet-e0001",
+    "doenet-e0002",
+    "doenet-e0004",
+    "doenet-e0005",
+    "doenet-e0032",
+    "doenet-e0033",
+    "doenet-e0034",
+    "doenet-e0036",
+    "doenet-e0041",
+    "doenet-e0042",
+    "doenet-e0043",
+    "doenet-e0044",
+    "doenet-e0045",
+    "doenet-e0051",
+    "doenet-e0104",
+    "doenet-e0105",
+    "doenet-i0001",
+    "doenet-i0002",
+    "doenet-i0003",
+    "doenet-i0017",
+    "doenet-i0020",
+    "doenet-i0023",
+    "doenet-i0024",
+    "doenet-i0025",
+    "doenet-i0026",
+    "doenet-i0027",
+    "doenet-i0032",
+    "doenet-i0034",
+    "doenet-i0048",
+    "doenet-w0004",
+    "doenet-w0005",
+    "doenet-w0007",
+    "doenet-w0012",
+    "doenet-w0017",
+    "doenet-w0018",
+    "doenet-w0019",
+    "doenet-w0021",
+    "doenet-w0022",
+    "doenet-w0024",
+    "doenet-w0026",
+    "doenet-w0028",
+    "doenet-w0029",
+    "doenet-w0030",
+    "doenet-w0031",
+    "doenet-w0032",
+    "doenet-w0033",
+    "doenet-w0039",
+    "doenet-w0045",
+    "doenet-w0046",
+    "doenet-w0049",
+    "doenet-w0050",
+    "doenet-w0051",
+    "doenet-w0052",
+    "doenet-w0053",
+    "doenet-w0055",
+    "doenet-w0056",
+    "doenet-w0058",
+    "doenet-w0060",
+    "doenet-w0061",
+    "doenet-w0063",
+    "doenet-w0064",
+    "doenet-w0070",
+    "doenet-w0071",
+    "doenet-w0073",
+    "doenet-w0075",
+    "doenet-w0076",
+    "doenet-w0077",
+    "doenet-w0078",
+    "doenet-w0079",
+    "doenet-w0081",
+    "doenet-w0082",
+    "doenet-w0083",
+    "doenet-w0084",
+    "doenet-w0086",
+    "doenet-w0088",
+    "doenet-w0089",
+    "doenet-w0093",
+    "doenet-w0096",
+    "doenet-w0097",
+    "doenet-w0098",
+    "doenet-w0099",
+    "doenet-w0102",
+    "doenet-w0104",
+    "doenet-w0106",
+    "doenet-w0107",
+    "doenet-w0108",
+    "doenet-w0109",
+    "doenet-w0119",
+];
 
 describe("the cells core's diagnostic codes", () => {
     const inSource = cellsCodesRaised();
@@ -78,5 +184,21 @@ describe("the cells core's diagnostic codes", () => {
             .filter((code) => missingDiagnosticArgs(code).length === 0)
             .filter((code) => !source.includes(formatEnglishDiagnostic(code)));
         expect(differ).toEqual([]);
+    });
+
+    it("that other languages have keep their translations", () => {
+        const source = cellsCoreSource();
+        const spanish = fs.readFileSync(
+            new URL("../locales/es/diagnostics.ftl", import.meta.url),
+            "utf8",
+        );
+        const raised = new Set(
+            [...source.matchAll(/"(doenet-[a-z]\d{4})"/g)].map((m) => m[1]),
+        );
+        const translated = [...raised]
+            .filter(isDiagnosticCode)
+            .filter((code) => spanish.includes(`\n${DIAGNOSTIC_CODES[code]} =`))
+            .sort();
+        expect(translated).toEqual(TRANSLATED);
     });
 });

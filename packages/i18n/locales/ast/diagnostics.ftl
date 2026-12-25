@@ -477,6 +477,10 @@ reference-no-referent = Nun s'alcontró dengún referente pa la referencia: `{ $
 
 reference-multiple-referents = Alcontróse más d'un referente pa la referencia: `{ $reference }`
 
+reference-names-nothing = Nun s'alcontró dengún referente pa la referencia: `{ $reference }`
+
+reference-names-several = Alcontróse más d'un referente pa la referencia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formatu inválidu pal atributu { $attribute } de `<{ $componentType }>`.

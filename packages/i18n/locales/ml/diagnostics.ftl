@@ -472,6 +472,10 @@ reference-no-referent = ഈ പരാമർശത്തിനു ഒന്നു
 
 reference-multiple-referents = ഈ പരാമർശത്തിനു ഒന്നിലധികം ലക്ഷ്യങ്ങൾ കണ്ടെത്തി: `{ $reference }`
 
+reference-names-nothing = ഈ പരാമർശത്തിനു ഒന്നും കണ്ടെത്തിയില്ല: `{ $reference }`
+
+reference-names-several = ഈ പരാമർശത്തിനു ഒന്നിലധികം ലക്ഷ്യങ്ങൾ കണ്ടെത്തി: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ന്റെ { $attribute } ഗുണത്തിനു അസാധുവായ രൂപം.
