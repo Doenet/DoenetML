@@ -591,6 +591,20 @@ impl SourceReader<'_> {
             // A repeat whose iterations each hold several is, in math, the
             // list of their products (ADR 0136).
             let products = self.read_products(ar, t, p);
+            // Several components given to a function are no value it takes:
+            // a blank in its place, with a warning at them (LISTS-1.7).
+            if self.dast.kind(m) == NodeKind::Macro
+                && placeholder_argument(around, k)
+                && let Some(what) = self
+                    .argument_not_a_value(ar, t, p)
+                    .filter(|what| what.item_type == "several")
+            {
+                let source = format!("${}", self.dast.macro_written(m));
+                let q = ar.mix_ref(p, &what.message(&source));
+                plans.push(q);
+                pieces.push(vec![Token::Cell(q)]);
+                continue;
+            }
             // A group of several is read as its content where it is read
             // (PLACEMENT-1.1): `2$s` of `<number>3</number> + <number>4</number>`
             // is `2 3 + 4`.
@@ -2130,7 +2144,10 @@ impl<'a> Around<'a> {
     /// Whether `f(` is a function's arguments, not a product.
     fn is_function(&self, f: &str) -> bool {
         expr::Func::named(f).is_some()
-            || matches!(f, "sum" | "prod")
+            || matches!(
+                f,
+                "sum" | "prod" | "mean" | "median" | "variance" | "std" | "count" | "gcd" | "lcm"
+            )
             || match self.functions {
                 Some(names) => names.iter().any(|n| n == f),
                 None => matches!(f, "f" | "g"),
@@ -2280,6 +2297,25 @@ fn placeholder_bracket(around: Around<'_>, k: usize) -> Option<Bracketed> {
     let before = (open + 1 == i) || toks[i - 1] == Token::Comma;
     let after = (i + 1 == close) || toks[i + 1] == Token::Comma;
     (before && after).then_some(Bracketed::Entry)
+}
+
+/// Whether placeholder `k` (0-based, in order) of the math tokens of
+/// `around` is an argument by itself of a function named there: `sum($g)`,
+/// `mean(5, $g)`.
+fn placeholder_argument(around: Around<'_>, k: usize) -> bool {
+    let toks = around.toks;
+    let hole = |t: &Token| matches!(t, Token::Cell(p) if *p == RefId::NONE);
+    let Some(i) = (0..toks.len()).filter(|&i| hole(&toks[i])).nth(k) else {
+        return false;
+    };
+    let Some((open, close)) = enclosing(toks, i) else {
+        return false;
+    };
+    open > 0
+        && toks[open] == Token::LParen
+        && matches!(&toks[open - 1], Token::Ident(f) if around.is_function(f))
+        && (open + 1 == i || toks[i - 1] == Token::Comma)
+        && (i + 1 == close || toks[i + 1] == Token::Comma)
 }
 
 /// Whether placeholder `k` (0-based, in order) of math tokens `toks` is

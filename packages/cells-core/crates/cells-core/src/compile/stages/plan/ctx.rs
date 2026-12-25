@@ -6149,7 +6149,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if node == NodeId::NONE {
             return None;
         }
-        let source = self.ref_shown(p);
+        let source = self.ref_written(p);
         let message = what.message(&source);
         let args = Vec::from([
             ("reason", "functionGivenNotValues".to_string()),

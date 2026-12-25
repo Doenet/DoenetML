@@ -1567,6 +1567,23 @@ impl<'a> SourceReader<'a> {
                 item_type: items.into_iter().next()?,
             });
         }
+        // An iteration of a repeat (`$r[1]`): what it holds (LISTS-2.5).
+        if let [.., Step::Elem(x), Step::Iter(_)] = plan.steps[..] {
+            let mut rt = self.template_up(t, plan.hops);
+            // A repeat inside another names an iteration by a path this
+            // doesn't follow.
+            if plan.steps.len() > 2 {
+                return None;
+            }
+            let Body::Repeat { template } = self.outlined(rt).elems[x.index()].body else {
+                return None;
+            };
+            rt = template;
+            return Some(NotAValue {
+                form: "one",
+                item_type: self.content_not_a_value(rt, &self.outlined(rt).children, 0)?,
+            });
+        }
         let (rt, re) = self.static_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
