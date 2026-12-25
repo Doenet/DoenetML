@@ -3240,7 +3240,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// referent's, nearest first: a setting one link doesn't write is the
     /// next one's (REFERENCES-1.9, #3535).
     fn extend_chain_nodes(&self) -> Vec<NodeId> {
-        self.chain_nodes_of(self.t, self.elem())
+        self.chain_nodes_of(self.t, self.elem(), false)
+    }
+
+    /// Whether `fixed` is written on the element or on what it extends or
+    /// copies, whose attributes are its own too (COPIES-1.1).
+    pub(crate) fn fixed_written(&self) -> bool {
+        self.chain_nodes_of(self.t, self.elem(), true)
+            .iter()
+            .any(|&n| self.p.rd.dast.attr_peek(n, "fixed").is_some())
     }
 
     /// Whether the element reference `p` names, or the nearest it extends
@@ -3251,7 +3259,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let d = rd.dast;
         rd.static_target(&self.p.ar, self.t, p)
             .and_then(|(rt, re)| {
-                self.chain_nodes_of(rt, rd.referent_row(rt, re))
+                self.chain_nodes_of(rt, rd.referent_row(rt, re), false)
                     .into_iter()
                     .find_map(|n| d.attr_peek(n, name))
             })
@@ -3259,12 +3267,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .is_some_and(|text| text.trim().eq_ignore_ascii_case("false"))
     }
 
-    /// [`Self::extend_chain_nodes`], of element `row` of template `t`.
-    fn chain_nodes_of<'e>(&'e self, mut t: TemplateId, mut row: &'e Elem) -> Vec<NodeId> {
+    /// [`Self::extend_chain_nodes`], of element `row` of template `t`,
+    /// through copies too with `copies`.
+    fn chain_nodes_of<'e>(
+        &'e self,
+        mut t: TemplateId,
+        mut row: &'e Elem,
+        copies: bool,
+    ) -> Vec<NodeId> {
         let rd = &self.p.rd;
         let mut nodes = vec![row.node];
         while nodes.len() < 32
-            && row.copy == crate::dast::CopyKind::Extend
+            && (copies || row.copy == crate::dast::CopyKind::Extend)
             && let Some(p) = row.extend
             && let Some((rt, re)) = rd.static_target(&self.p.ar, t, p)
         {
@@ -4405,8 +4419,7 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans, or the repeat or sequence of
-    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// The `<collect>` of values, or the repeat or sequence of them, `p` names whole by a path of names alone, as a capped list's
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
@@ -4435,7 +4448,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
-            Some(ValueKind::Text | ValueKind::Boolean)
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
         ) {
             return None;
         }

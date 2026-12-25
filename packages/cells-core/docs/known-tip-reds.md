@@ -25,13 +25,33 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| `src/test/principles/runCase.test.ts`, "a graph itself, and a legend in it" (cells): its legend has two labels and its graph one style, so the second label has the new warning. The core is right; the test's input wants one label | ad5a53089 (#4081, #4707), by reading | a one-line edit, sent to the orchestrator | routed | 2026-12-25 05:30, a24856576 |
-| Parity lock, `docs/reference/problem.mdx:115`, 2 differences: the heading of a boxed section with nothing to score has the completed color | CORE-REQUESTS row 244 | stream 19 | fixed in `881918d51` | 2026-12-25 05:44, a24856576 |
-| Perf gate counts (not run in pass 26: stream 6 runs the gate on its cut), for each element: `load_peak_bytes` 24 more on breadth, 25 on coords, 48 on refs; `load_bytes` 60 more on breadth, 38 on coords, 106 on refs. Not re-recorded | stream 6's table: 89806c95e (`capped`); a4aafff95 and 5efa33c9b (`load_bytes`, accepted) | 18b for `capped`; stream 6 re-records the accepted ones | owned | 2026-12-25 03:15, a334e65c8 |
+| `cells-bench` `long_session`, `symbolic_drags`: engine_after_load 4 for the recorded 3 | 4759de6ee | stream 1 | owned | 2026-12-25 09:26, 39389c647 |
+| `tests/state.rs`, `a_coordinate_that_is_no_number_comes_back_as_its_math`: writing `b+1` to a point's `x` is refused | f78d084f8, bisected | the actions stream | routed | 2026-12-25 09:35, 39389c647 |
+| math.md, "a setting that isn't a number, with no other, rounds by default with a warning": it isn't rounded | f78d084f8, bisected | the actions stream | routed | 2026-12-25 09:26, 39389c647 |
+| `tests/choice.rs`, `a_list_of_numbers_written_whole_holds_numbers` | 7483f879c changes the test to the new behavior | | fixed in `7483f879c` | 2026-12-25 09:35, 39389c647 |
+| answers.md, two marker drifts: "a tuple of tuples, and a set or a tuple written in LaTeX…" and "a math with a comma in an award is an error…", an expected info missing at the later typeMath steps | between efe0dc05e and c57a952cb (#4484) | stream 2b | owned | 2026-12-25 09:26, 39389c647 |
+| actions.md, two marker drifts (#4105): an unexpected doenet-w0223 | probably settled by 7483f879c | | to be confirmed | 2026-12-25 09:26, 39389c647 |
+| Docs record `updateValue.mdx#09a5dd05d3` | | stream 4 | owned | 2026-12-25 09:35, 39389c647 |
+| `packages/doenetml-worker` `worker.test.ts`, "records a matching's check work": the event a host gets holds a wrong response, for every matching and on main too. The test passed before by chance | the bridge sends a math's id | stream 2b | owned | 2026-12-25 09:50, 39389c647 |
+| Perf gate, `load_allocs`: 1 more for each element on breadth, depth and poly, 2 on coords and refs. 208d7d587's counts don't include it | a6c3a909c, bisected | stream 12 | routed | 2026-12-25 09:10, efe0dc05e |
+| `wasm-memory.mjs --session --check`: 154 pages, ceiling 138. Fragmentation, not a leak: 1,000 loads level off at 150 on efe0dc05e | 013cf0988, bisected | stream 12 | 6ac180465, to be confirmed | 2026-12-25 09:58, 39389c647 |
+| A debug build stops on `<odeSystem hideInitialCondition="$text">` (listed in `tests/pruned_view.rs`) | the assert that a value has its prop's type | stream 1 | owned | 2026-12-25 08:20, c57a952cb |
 
-A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+**The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on 39389c647, at the load and after each step and reload: 9 cases and docs examples differ. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and 2 are a hand-graded answer whose button stayed submitted after an edit in the viewer, a real fault fixed in a53fa3e1b.
 
-**The viewer loads pruned, the spec runner unpruned.** Stream 19's comparison of the two on a24856576, at the load and after each step and reload: 11 of the 7308 cases and docs examples differ, from 171 on a334e65c8. 6 are html id hashes, 1 is the comparison's own (it reads a value the pruned document leaves out), and in 4 the pruned load lists something as writable that the unpruned one doesn't: `open` of a disabled section (actions.md, inheritance.md, slider.md) and `anchor` of an update-value button's label (graph.md). Whether a write gets through there isn't checked.
+**Checks added since pass 26,** each in every pass: a load of every case and docs example in a debug build; the cases on a wasm with debug asserts and overflow checks; `wasm-memory.mjs --session --check`; the everyday sweep (`tests/everyday.rs`); the events a host receives, compared with the JavaScript core's.
+
+## Pass 28 (39389c647)
+
+The reds are above. Cargo has 3 failures, all listed; fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts; docs examples 4983/4983 with 1 drift; PreTeXt 1838/1838; i18n 2471/2471; doenetml-core 274/274; the rest of `src/test/principles` passes; parity lock 62 documents, 0 new differences (2 "CI only" records don't show here, and stay). Debug loads: 7,560 documents, no panic. With debug asserts and overflow checks: 5473 passed, nothing stopped.
+
+Everyday sweep, seed 1225, 120 s: 206,207 documents, no panic, 88 refused whole (3 kinds) and 1,084 with a `cells-internal` (5 kinds). The three kinds of a copied container holding an answer's extend are with stream 17, the rest with stream 1.
+
+Events a host receives, 29 documents: 22 differ from the JavaScript core's. The scores agree. A matching, a `selectMultiple` choice and a lone list input lose the response; a slider, a matching, a card sort and a pretzel send nothing while the reader works. With stream 2b.
+
+## Pass 27 (efe0dc05e)
+
+Cargo 2580/0, fmt and clippy clean; cells cases 5473 and JS cases 5473, no drift; docs examples 4987/4987, 3 records cleared; PreTeXt 1838/1838; i18n 2470; doenetml-core 271; the rest of `src/test/principles` 8859 passed; parity lock 2 differences, both records removed in pass 26 by mistake and restored. Debug loads: 1 of 7,560 panicked, references.md:4428, fixed in d312115da. `tests/pruned_view.rs` now fails on a load that panics, where it was skipped.
 
 ## Pass 26 (a24856576, the next checkpoint's cut)
 
