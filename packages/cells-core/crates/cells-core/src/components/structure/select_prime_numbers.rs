@@ -112,10 +112,10 @@ pub(super) fn plan_primes(
             .count() as f64;
         let merged = combinations::merged(lits);
         if combinations::too_many(&merged, left, left, replace, n) {
-            return Err(Error::ChoiceDomain {
-                tag: "selectPrimeNumbers".into(),
-                reason: "Excluded over 70% of combinations in selectPrimeNumbers".into(),
-            });
+            return Err(combinations::refused(
+                "doenet-e0051",
+                "Excluded over 70% of combinations in selectPrimeNumbers",
+            ));
         }
     }
     let avoid = if combos.is_empty() {

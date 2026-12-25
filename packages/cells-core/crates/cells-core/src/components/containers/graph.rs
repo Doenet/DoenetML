@@ -196,10 +196,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         };
         ctx.info_at_attribute(
             Some(name),
-            "cells-bound-default",
+            "cells-setting-default",
             &format!(
                 "`{name}` is read from `{input}`, which a reader enters: while it isn't a number, the graph uses the default, {default}"
             ),
+            &crate::diagnostics::setting_default(name, Some(default.to_string())),
         );
         let read = wiring.hidden(source.clone());
         *bound = Some(Source::computed_k(OpSpec::NanTo, read, default));

@@ -1645,12 +1645,6 @@ steps:
       expect:
           references:
               - { ref: $ce, value: see you }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "the runner compares the reload with the document before the edit the click typed is entered (SAVING-2.4); the steps pass"
-        fails:
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
