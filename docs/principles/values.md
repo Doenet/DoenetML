@@ -2562,12 +2562,6 @@ principle: VALUES-2.3
 doenetML: |
     <mathInput name="mi"/><graph><point name="C">($mi, 2)</point><point name="D">(1, $mi + 2)</point><point name="E" coords="($mi, 2)"/><vector name="F" displacement="(1, $mi)"/></graph><p name="p">$C|$D|$E|$F</p>
 expect: { showsOf: [{ name: p, shows: "(＿,2)|(1,＿+2)|(＿,2)|(1,＿)" }] }
-expectedFailures:
-    cells:
-        ref: "#4478"
-        reason: "a coordinate computed from a blank drops the rest of its expression, and a vector's is NaN"
-        fails:
-            - "after the load: p shows"
 ```
 
 ```yaml case
@@ -2633,11 +2627,9 @@ expectedFailures:
             - "after the load: p shows"
     cells:
         ref: "#4570"
-        reason: "the point and the vector given `x` and `y` are blanks, each with an error of its own instead of the invalid tag's, and the other vector has a warning too"
+        reason: "the point and the vector given `x` and `y` are blanks, and the other vector has a warning too"
         fails:
             - "after the load: p shows"
-            - 'after the load: no error at "<bogusB/>"'
-            - 'after the load: no error at "<bogusC/>"'
             - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"b\"'
 ```
 
@@ -3314,13 +3306,6 @@ expect:
         - { level: warning, marks: $f, code: doenet-w0203 }
         - { level: warning, marks: $f, code: doenet-w0203 }
         - { level: warning, marks: $f, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4317"
-        reason: "a count of a boolean gives no warning"
-        fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$f"'
 ```
 
 ```yaml case

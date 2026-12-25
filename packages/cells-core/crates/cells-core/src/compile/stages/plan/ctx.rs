@@ -1814,13 +1814,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// parameter (ADR 0049). Its text for the engine is spelled from the
     /// tokens.
     pub(crate) fn sym_tokens(&mut self, toks: &[Token]) -> Result<Source> {
+        let id = self.sym_tokens_id(toks)?;
+        Ok(Source::sym_expr(id, crate::program::Post::None))
+    }
+
+    /// [`Self::sym_tokens`]' expression.
+    pub(crate) fn sym_tokens_id(&mut self, toks: &[Token]) -> Result<ExprId> {
         let src = MathSrc(&[]);
         let id = self.p.rd.parse_tokens(&mut self.p.ar, toks, src)?;
         self.p
             .ar
             .sym_text
             .insert(id, SymText::Spelled(crate::compile::read::spelled(toks)));
-        Ok(Source::sym_expr(id, crate::program::Post::None))
+        Ok(id)
     }
 
     /// The objects `nodes` name, each a reference to it: an element
@@ -3147,10 +3153,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.names_group_of_several(self.t, p)
     }
 
-    /// How many components the `<group>` of several reference `p` names
-    /// holds, and the tag of the first; None for anything else.
+    /// How many components the `<group>` of several reference `p` names,
+    /// or each iteration of the repeat it names is, holds, and the tag of the first; None for anything else.
     pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
         self.p.held_by_group(self.t, p)
+    }
+
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
+    /// Whether reference `p` names a repeat whose iterations each hold a
+    /// component and text beside it, of which a reader of values would
+    /// leave the text out.
+    pub(crate) fn repeats_with_text(&self, p: RefId) -> bool {
+        self.p.repeats_with_text(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -3995,6 +4014,24 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// How many items the element reads of each collection whose count only
+    /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
+    /// (`LiveNeeds`), up to what an operator reads.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    pub(crate) fn live_cap(&self) -> usize {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
+        self.p
+            .host
+            .live_needs
+            .get(&self.node())
+            .map_or(MAX_LIVE_ITEMS, |&n| {
+                usize::try_from(n)
+                    .unwrap_or(usize::MAX)
+                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+            })
     }
 
     /// How many items the repeat `p` names whole makes, where the DoenetML
@@ -4862,6 +4899,11 @@ impl<'a> PlanCtx<'_, 'a> {
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
 
+    /// Whether reference `p` names nothing, as an item in error does.
+    pub(crate) fn is_nothing(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].names_nothing()
+    }
+
     /// Reference `p` made to name nothing: the blank wherever it is read.
     pub(crate) fn names_nothing(&mut self, p: RefId) {
         let plan = self.p.ar.ref_mut(p);
@@ -5324,12 +5366,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        let mut n = 0;
+        self.child_count_of(self.e)
+    }
+
+    /// The most components a `held_by` among the element's children
+    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
+    /// children, or of such a one's, is one it can't count
+    /// ([`Self::child_count`]) or a reference.
+    pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
+        let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
             match c {
                 Child::Text(_) => {}
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty == held_by {
+                        most = most.max(self.child_count_of(k)?);
+                    } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(most)
+    }
+
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, e, k).component_type;
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }

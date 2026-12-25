@@ -77,15 +77,40 @@ impl<'d> Reader<'d> {
     }
 
     /// The value of `cell`, recorded.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn cell(&mut self, cell: CellIdx) -> f64 {
         if self.seen.insert(cell) {
             self.deps.push(cell);
+            #[cfg(feature = "testing")]
+            unkept::note(self.doc, cell);
         }
         self.doc
             .cells
             .get(cell.index())
             .copied()
             .unwrap_or(f64::NAN)
+    }
+
+    /// Record `cell`, one the core read for what it told the view: the
+    /// value is the core's, not read here.
+    pub(crate) fn follow(&mut self, cell: CellIdx) {
+        if self.seen.insert(cell) {
+            self.deps.push(cell);
+        }
+    }
+
+    /// The value of `cell`, recorded, where the load keeps it; none where
+    /// it doesn't, and the caller says what stands for it: the default, or
+    /// what is written.
+    pub(crate) fn kept(&mut self, cell: CellIdx) -> Option<f64> {
+        self.doc.keeps(cell).then(|| self.cell(cell))
+    }
+
+    /// [`kept`](Self::kept) of the prop `name` of `c`, none too when its
+    /// type has none.
+    pub(crate) fn kept_prop(&mut self, c: CompIdx, name: &str) -> Option<f64> {
+        let cell = self.prop_cell(c, name)?;
+        self.kept(cell)
     }
 
     /// The element id of a component a prop names, recorded; none for a
@@ -104,6 +129,7 @@ impl<'d> Reader<'d> {
     }
 
     /// The number prop `name` of `c`; NaN when its type has none.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn num(&mut self, c: CompIdx, name: &str) -> f64 {
         match self.prop_cell(c, name) {
             Some(cell) => self.cell(cell),
@@ -112,21 +138,27 @@ impl<'d> Reader<'d> {
     }
 
     /// Whether `cell` holds the missing value (ADR 0046), recorded.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn missing_cell(&mut self, cell: CellIdx) -> bool {
         is_missing(self.cell(cell))
     }
 
     /// Whether the prop `name` of `c` holds the missing value.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn missing(&mut self, c: CompIdx, name: &str) -> bool {
-        self.prop_cell(c, name)
-            .is_some_and(|cell| self.missing_cell(cell))
+        match self.prop_cell(c, name) {
+            Some(cell) => self.missing_cell(cell),
+            None => false,
+        }
     }
 
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn bool(&mut self, c: CompIdx, name: &str) -> bool {
         self.num(c, name) == 1.0
     }
 
     /// The text prop `name` of `c`; the blank when it is missing.
+    #[cfg_attr(feature = "testing", track_caller)]
     pub(crate) fn text(&mut self, c: CompIdx, name: &str) -> String {
         if self.missing(c, name) {
             return BLANK.to_string();
@@ -146,7 +178,7 @@ impl<'d> Reader<'d> {
             return Revealed::Shown;
         }
         for cell in self.doc.reveal_reads(c) {
-            self.cell(cell);
+            self.follow(cell);
         }
         self.doc.revealed(c)
     }
@@ -156,7 +188,7 @@ impl<'d> Reader<'d> {
     /// a case that switches describes it again.
     pub(crate) fn counter(&mut self, c: CompIdx) -> Option<usize> {
         for cell in self.doc.counter_reads(c) {
-            self.cell(cell);
+            self.follow(cell);
         }
         self.doc.counter_number(c)
     }
@@ -291,7 +323,7 @@ fn entry_own_hidden(r: &mut Reader<'_>, row: CompIdx, depth: usize) -> Option<bo
     }
     // One with a hide of its own says for itself, where the caller reads it.
     let cell = r.prop_cell(row, "hide")?;
-    let v = r.cell(cell);
+    let v = r.kept(cell).unwrap_or(f64::NAN);
     if !v.is_nan() && !(v == 0.0 && cell.index() < doc.n_const) {
         return None;
     }
@@ -451,7 +483,8 @@ fn given_by(r: &mut Reader<'_>, c: CompIdx, j: &mut u32) -> Option<(CompIdx, boo
         let live = ty
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
-            .map_or(usize::MAX, |cell| r.cell(cell).max(0.0) as usize);
+            .and_then(|cell| r.kept(cell))
+            .map_or(usize::MAX, |n| n.max(0.0) as usize);
         for k in component_children(doc, c).take(live) {
             if let Some((of, around)) = given_by(r, k, j) {
                 return Some((of, around || hidden_by_hide(r, c)));
@@ -478,7 +511,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     if let Some(p) = doc.parent(c)
         && is_tag(doc, p, "collect")
     {
-        let v = r.num(p, "hide");
+        let v = r.kept_prop(p, "hide").unwrap_or(f64::NAN);
         if !v.is_nan() && v != 0.0 {
             return true;
         }
@@ -490,7 +523,9 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
     // `hide` is computed (a module copy's element, its source's `hide`
     // read where the copy is) says for itself: its source's, read with
     // the source's attributes, is not its (CORE-REQUESTS row 166).
-    let own = r.prop_cell(c, "hide").map(|cell| (cell, r.cell(cell)));
+    let own = r
+        .prop_cell(c, "hide")
+        .map(|cell| (cell, r.kept(cell).unwrap_or(f64::NAN)));
     // A capped list's row (ADR 0129) is hidden past its own live length,
     // whatever its source's is: a module copy's list attribute (ADR 0117,
     // amended) holds its own count of entries, not its original's.
@@ -591,7 +626,7 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         let Some(cell) = r.prop_cell(at, "hide") else {
             return false;
         };
-        let v = r.cell(cell);
+        let v = r.kept(cell).unwrap_or(f64::NAN);
         if !v.is_nan() {
             return v != 0.0;
         }
@@ -617,4 +652,33 @@ pub(crate) fn hidden_by_hide(r: &mut Reader<'_>, c: CompIdx) -> bool {
         k = referent;
     }
     false
+}
+
+/// The cells the view read that the load doesn't keep: a value the view
+/// sends must be one the pruned load computes, or the reader sees another
+/// than the author wrote. A test takes them after describing a document.
+#[cfg(feature = "testing")]
+pub mod unkept {
+    use crate::document::{CellIdx, Document};
+    use std::cell::RefCell;
+    use std::panic::Location;
+
+    thread_local! {
+        static READS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    /// Record a read of `cell` where the load doesn't keep it.
+    #[track_caller]
+    pub(super) fn note(doc: &Document, cell: CellIdx) {
+        if !doc.keeps(cell) {
+            let at = Location::caller();
+            READS.with_borrow_mut(|r| r.push(format!("{}:{}", at.file(), at.line())));
+        }
+    }
+
+    /// The reads recorded on this thread since the last take: where in
+    /// the view each is.
+    pub fn take() -> Vec<String> {
+        READS.with_borrow_mut(std::mem::take)
+    }
 }

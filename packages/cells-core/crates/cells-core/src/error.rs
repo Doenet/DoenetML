@@ -94,6 +94,9 @@ pub enum Error {
         referent: String,
         /// The extend's tag.
         tag: String,
+        /// For a `<list>`'s `type`: whether the referent is a `<list>`
+        /// written as one, no extend itself, where `type` can be written.
+        source_is_list: Option<bool>,
     },
     /// An `extend` of a value writes children: the value is made from its
     /// content, so new content would make a different value, which an
@@ -224,6 +227,11 @@ pub enum Error {
         /// The lists, none where one can't have a live length.
         cap: Vec<crate::dast::NodeId>,
     },
+    /// Elements that read the first items of collections the DoenetML gives
+    /// more, each with how many: the next compile has each read them all.
+    /// Never reported.
+    #[error("collections of more items than what reads them was compiled for")]
+    MoreItems(Vec<(crate::dast::NodeId, u32)>),
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place

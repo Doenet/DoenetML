@@ -303,6 +303,8 @@ pub(crate) fn plan_list_as(
         }
     }
     let entries_written = entries.clone();
+    // As many items of each collection as it reads.
+    let cap = ctx.live_cap();
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
     let mut wide = true;
@@ -466,9 +468,9 @@ pub(crate) fn plan_list_as(
         .collect();
     let entries = match packed {
         Some(at) if kind == EntryKind::Number && counts.len() > 1 => {
-            packed_numbers(&mut wiring, entries, &at, &counts)
+            packed_numbers(&mut wiring, cap, entries, &at, &counts)?
         }
-        Some(at) => packed_entries(&mut wiring, entries, &at, &counts)?,
+        Some(at) => packed_entries(&mut wiring, cap, entries, &at, &counts)?,
         None => entries,
     };
     wiring.set_entries(entries);
@@ -478,9 +480,10 @@ pub(crate) fn plan_list_as(
         let others = if padded {
             written
         } else {
-            n - counts.len() * crate::components::operators::sort::MAX_LIVE_ITEMS
+            n - counts.len() * cap
         };
-        let live = crate::components::operators::sort::live_count(&mut wiring, others, &counts);
+        let live =
+            crate::components::operators::sort::live_count(&mut wiring, cap, others, &counts);
         wiring.set_live(live);
         if !counts.is_empty() {
             wiring.length_varies();
@@ -490,15 +493,23 @@ pub(crate) fn plan_list_as(
 }
 
 /// [`packed_entries`] of numbers, however many collections are among them:
-/// one instruction, which passes no write to the collections' items.
+/// one instruction, which passes no write to the collections' items, `cap`
+/// of each.
 pub(crate) fn packed_numbers(
     wiring: &mut ElemWiring,
+    cap: usize,
     entries: Vec<Wire>,
     at: &[usize],
     counts: &[RefId],
-) -> Vec<Wire> {
+) -> crate::error::Result<Vec<Wire>> {
     use crate::program::OpSpec;
     let n = entries.len();
+    let most = crate::limits::MAX_WIDE_VEC_IN - 2 * counts.len();
+    if n > most {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a list of more than {most} numbers, some after a collection whose count a value gives"
+        )));
+    }
     let mut args = Vec::with_capacity(n + 2 * counts.len());
     for (&at, &count) in at.iter().zip(counts) {
         args.push(wiring.hidden(Source::constant(at as f64)));
@@ -509,10 +520,11 @@ pub(crate) fn packed_numbers(
         OpSpec::Sym(SymKind::PackLists {
             n: crate::limits::byte(n),
             lists: crate::limits::byte(counts.len()),
+            cap: crate::limits::byte(cap),
         }),
         args,
     ));
-    wiring.outputs(head, n).into_iter().map(Wire::own).collect()
+    Ok(wiring.outputs(head, n).into_iter().map(Wire::own).collect())
 }
 
 /// The most entries a list with items after a collection's makes: each
@@ -523,14 +535,14 @@ const MAX_PACKED: usize = 4 * crate::components::operators::sort::MAX_LIVE_ITEMS
 /// `counts` of them live, and other items among them, each one after a
 /// collection moved up to follow the last of the items it has: from where
 /// a collection starts, entry `j` is its item `j` while there is one, else
-/// the other entry as far past them.
+/// the other entry as far past them. Each collection has `cap` items.
 pub(crate) fn packed_entries(
     wiring: &mut ElemWiring,
+    cap: usize,
     mut entries: Vec<Wire>,
     at: &[usize],
     counts: &[RefId],
 ) -> crate::error::Result<Vec<Wire>> {
-    use crate::components::operators::sort::MAX_LIVE_ITEMS;
     use crate::program::OpSpec;
     if entries.len() > MAX_PACKED {
         return Err(crate::error::Error::Unsupported(format!(
@@ -540,14 +552,14 @@ pub(crate) fn packed_entries(
     let one = wiring.hidden(Source::constant(1.0));
     for (&at, &count) in at.iter().zip(counts).rev() {
         let mut items = entries.split_off(at);
-        let after = items.split_off(MAX_LIVE_ITEMS);
+        let after = items.split_off(cap);
         if after.is_empty() {
             entries.append(&mut items);
             continue;
         }
         let count = wiring.hidden(Source::reference(count));
         let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
-        let slots = MAX_LIVE_ITEMS + after.len();
+        let slots = cap + after.len();
         let items = items
             .into_iter()
             .chain(std::iter::repeat_with(Wire::missing));
@@ -602,8 +614,9 @@ pub(crate) fn texts_of_attribute(
     attr: crate::compile::api::Attr,
     pieces: Vec<ListPiece>,
 ) -> crate::error::Result<(Vec<Port>, Option<Port>)> {
-    use crate::components::operators::sort::{MAX_LIVE_ITEMS, live_count, live_operands_of};
+    use crate::components::operators::sort::{live_count, live_operands_of};
     let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+    let cap = ctx.live_cap();
     let (entries, counts, trailing, at) = live_operands_of(ctx, entries, true);
     let n = entries.len();
     let mut wires = Vec::with_capacity(n);
@@ -625,12 +638,93 @@ pub(crate) fn texts_of_attribute(
         });
     }
     if !trailing {
-        wires = packed_entries(wiring, wires, &at, &counts)?;
+        wires = packed_entries(wiring, cap, wires, &at, &counts)?;
     }
-    let live = (!counts.is_empty())
-        .then(|| live_count(wiring, n - counts.len() * MAX_LIVE_ITEMS, &counts));
+    let live =
+        (!counts.is_empty()).then(|| live_count(wiring, cap, n - counts.len() * cap, &counts));
     let ports = wires.into_iter().map(|w| wiring.hidden_wire(w)).collect();
     Ok((ports, live))
+}
+
+/// The entries an attribute lists, before their ports are made: how many
+/// they take is known without a wiring ([`PlanCtx::list_entries`],
+/// `live_operands_of`).
+pub(crate) struct AttributeNumbers {
+    entries: Vec<ListEntry>,
+    counts: Vec<RefId>,
+    trailing: bool,
+    at: Vec<usize>,
+}
+
+impl AttributeNumbers {
+    /// What `pieces` lists; none for an attribute that lists nothing.
+    pub(crate) fn of(
+        ctx: &mut PlanCtx<'_, '_>,
+        pieces: Vec<ListPiece>,
+    ) -> crate::error::Result<Option<Self>> {
+        let entries = ctx.list_entries(pieces, f64::INFINITY)?;
+        if entries.is_empty() {
+            return Ok(None);
+        }
+        let (entries, counts, trailing, at) =
+            crate::components::operators::sort::live_operands_of(ctx, entries, true);
+        Ok(Some(Self {
+            entries,
+            counts,
+            trailing,
+            at,
+        }))
+    }
+
+    /// How many entries it takes at most.
+    pub(crate) fn most(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Each entry's number, and how many are live.
+    pub(crate) fn wire(
+        self,
+        ctx: &mut PlanCtx<'_, '_>,
+        wiring: &mut ElemWiring,
+    ) -> crate::error::Result<(Vec<Wire>, Port)> {
+        use crate::components::operators::sort::live_count;
+        use crate::components::operators::{PieceKind, operands_up_to};
+        let cap = ctx.live_cap();
+        // Counted in a byte, with the live length.
+        let ports = operands_up_to(ctx, wiring, self.entries, PieceKind::Math, false, 254)?;
+        let mut wires: Vec<Wire> = ports.into_iter().map(Wire::own).collect();
+        if !self.trailing {
+            wires = packed_numbers(wiring, cap, wires, &self.at, &self.counts)?;
+        }
+        let others = wires.len() - self.counts.len() * cap;
+        let live = live_count(wiring, cap, others, &self.counts);
+        Ok((wires, live))
+    }
+}
+
+/// The numbers `pieces`, an attribute's, lists (a chart's `bins`), as one
+/// math the view reads: their list, one alone that number, none a blank.
+pub(crate) fn numbers_of_attribute(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    pieces: Vec<ListPiece>,
+) -> crate::error::Result<Wire> {
+    let Some(numbers) = AttributeNumbers::of(ctx, pieces)? else {
+        return Ok(Wire::absent());
+    };
+    let (wires, live) = numbers.wire(ctx, wiring)?;
+    let n = crate::limits::byte(wires.len());
+    let mut args = vec![live];
+    args.extend(wires.into_iter().map(|w| wiring.hidden_wire(w)));
+    Ok(Wire::computed(
+        crate::program::OpSpec::Sym(SymKind::LiveList {
+            n,
+            width: 1,
+            bracket: crate::sym::Bracketed::None,
+            kinds: 0,
+        }),
+        args,
+    ))
 }
 
 /// The number math text `id` is, an entry of a number list: `i^2` as the
@@ -1022,6 +1116,9 @@ pub(crate) mod evaluate {
             // whatever `forceNumeric` says, as the current core's
             // `formula`. Made only where read (ADR 0127).
             formula: by_planner { derived, expr_of: formula },
+            // Its value as a function's formula made of it reads it
+            // (`$$h(x)+1`, `SymKind::Applied`).
+            applied: by_planner,
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -1391,6 +1488,7 @@ pub(crate) mod evaluate {
                 value: Wire::absent(),
                 // The blank, as the current core's.
                 formula: Wire::missing(),
+                applied: Wire::absent(),
             });
             return Ok(wiring);
         };
@@ -1640,11 +1738,28 @@ pub(crate) mod evaluate {
             Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
         let numeric = numeric(&mut wiring);
+        // Of one input: a function of several with no formula is its
+        // expression, the blank.
+        let applied = if k == 1 {
+            let symbolic = f.symbolic.unwrap_or_else(|| constant(&mut wiring, 1.0));
+            let domain = f.domain.unwrap_or_else(|| whole(&mut wiring));
+            let mut inputs = vec![at.expr, symbolic, at.input];
+            inputs.extend(curve::one_piece(
+                &mut wiring,
+                f.eval_expr,
+                f.variable,
+                domain,
+            ));
+            Wire::computed(OpSpec::Sym(SymKind::Applied), inputs)
+        } else {
+            Wire::own(at.expr)
+        };
         wiring.set_planned(Planned {
             function,
             input,
             expr,
             formula,
+            applied,
             value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)

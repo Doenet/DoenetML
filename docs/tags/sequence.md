@@ -188,7 +188,7 @@ expectedFailures:
             - 'after step 2 (typeMath): no info at "length=\"$n\""'
             - 'after step 2 (typeMath): unexpected info doenet-i0012 at "<sequence length=\"$n\"/>"'
     cells:
-        ref: "#3798"
+        ref: "#3798, #3949 (decided 2026-12-21; ADR 0013)"
         reason: "a negative length from a value gives no info"
         fails:
             - 'after step 2 (typeMath): no info at "length=\"$n\""'

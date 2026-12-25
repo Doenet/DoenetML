@@ -19,7 +19,7 @@ component! {
     /// between references is one math, as the current core reads its
     /// children; anything but two maths is false.
     tags: ["hasSameFactoring"],
-    flags: [copyable],
+    flags: [copyable, reads_no_text],
     value: Boolean,
     props {
         value: by_planner { boolean, rendered },

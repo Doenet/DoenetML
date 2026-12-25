@@ -2699,6 +2699,7 @@ describe("function operators and triangles", () => {
             ],
             draggable: true,
             verticesDraggable: true,
+            vertexIndicesDraggable: [0, 1, 2],
         });
         let payload = send("triangle", "movePolygon", {
             pointCoords: { 2: [2, 4] },

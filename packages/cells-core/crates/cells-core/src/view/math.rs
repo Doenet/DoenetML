@@ -41,6 +41,7 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
         Some(h) => r.doc.math.engine.display_text(h, &display),
+        None if crate::program::is_blank_number(value) => BLANK.into(),
         None => display.number_text(value),
     }
 }
@@ -281,9 +282,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 props: Some(|r, c| {
                     // One of a literal LaTeX a change can set (#4375): its
                     // `latex`, where planned.
-                    let given = r.prop_cell(c, "latex").is_some()
-                        && !r.missing(c, "latex")
-                        && !r.num(c, "latex").is_nan()
+                    let given = r.kept_prop(c, "latex").is_some_and(|v| !v.is_nan())
                         && r.doc.children(c).all(|ch| matches!(ch, Child::Text(_)));
                     let latex = if given {
                         r.text(c, "latex")

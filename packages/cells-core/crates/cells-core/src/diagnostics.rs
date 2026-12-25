@@ -401,11 +401,18 @@ impl Error {
                 attribute,
                 referent,
                 tag,
-            } => BTreeMap::from([
-                ("attribute", attribute.clone()),
-                ("componentType", tag.clone()),
-                ("source", referent.clone()),
-            ]),
+                source_is_list,
+            } => {
+                let mut args = BTreeMap::from([
+                    ("attribute", attribute.clone()),
+                    ("componentType", tag.clone()),
+                    ("source", referent.clone()),
+                ]);
+                if let Some(yes) = source_is_list {
+                    args.insert("sourceIsList", if *yes { "yes" } else { "no" }.to_string());
+                }
+                args
+            }
             Error::SelectTooFewValues { need, length } => BTreeMap::from([
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
@@ -523,7 +530,9 @@ impl Error {
             BadCollectType(_) => "cells-bad-collect-type",
             BadCollect => "cells-bad-collect",
             BadMath { .. } => "cells-bad-math",
-            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } => "cells-unsupported",
+            Unsupported(_) | NoGridYet(_) | BranchListsDiffer { .. } | MoreItems(_) => {
+                "cells-unsupported"
+            }
             NoConstraintObject(_) => "cells-no-constraint-object",
             ListKindsMix { .. } => "doenet-e0076",
             // extend-answer-grading-attribute, extend-answer-children

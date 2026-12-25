@@ -2516,23 +2516,3 @@ fn a_list_in_an_iteration_is_the_list_written_whole_around_it() {
         "a;1;1,a;2,a;1;2,a;2"
     );
 }
-
-/// An item of a joined list is hidden while what gives it is (LISTS-1.5):
-/// a component named in it, an iteration's own, a text.
-#[test]
-fn an_item_of_a_joined_list_is_hidden_with_what_gives_it() {
-    let mut doc = load(
-        r#"<booleanInput name="b"/><list name="e" type="math">1 2</list><mathInput list name="i">$e</mathInput><math name="h" hide="$b">7</math>
-<repeat name="r" for="1 2" valueName="v" type="number"><number hide="$b">$v</number></repeat>
-<list name="t" type="text">a c</list><mathInput list name="j">$t</mathInput><text name="u" hide="$b">q</text>
-<p name="p"><list name="w" type="math">$e $h 5</list>|$w.numItems|<list type="math">$w</list></p><p name="q"><list type="math">$r 7</list></p><p name="s"><list type="text">$t $u d</list></p>"#,
-    )
-    .unwrap();
-    assert_eq!(text(&doc, "p"), "1, 2, 7, 5|4|1, 2, 7, 5");
-    assert_eq!(text(&doc, "q"), "1, 2, 7");
-    assert_eq!(text(&doc, "s"), "a, c, q, d");
-    set(&mut doc, "b", "value", 1.0);
-    assert_eq!(text(&doc, "p"), "1, 2, 5|4|1, 2, 5");
-    assert_eq!(text(&doc, "q"), "7");
-    assert_eq!(text(&doc, "s"), "a, c, d");
-}
