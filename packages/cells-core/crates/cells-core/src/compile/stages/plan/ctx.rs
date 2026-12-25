@@ -5745,7 +5745,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A reference to how many points the list of points `p` names whole
     /// has, by the prop that says (`$pg.numVertices`).
     pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
-        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let ty = match r.prop {
+            Some(rp) => rp.of,
+            None => self.ref_elem_type(p)?,
+        };
         let r = &self.p.ar.refs[p.index()];
         let whole = match r.prop {
             None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
@@ -5754,7 +5758,10 @@ impl<'a> PlanCtx<'_, 'a> {
         if !whole || !r.entries.is_empty() || !ty.lists_points() {
             return None;
         }
-        self.ref_prop(p, ty.list_len_prop()?)
+        let sel = ty.resolve_prop(ty.list_len_prop()?)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a combined prop read as a list of its

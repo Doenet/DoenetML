@@ -38,12 +38,15 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 }
 
 /// Whether path `steps` goes by an index into a repeat or into what a
-/// collect gathers.
+/// collect gathers, or by a name every branch of a choice declares.
 fn goes_by_index(steps: &[Step]) -> bool {
     use crate::components::Collection;
-    steps
-        .iter()
-        .any(|s| matches!(s, Step::Iter(_) | Step::Item(Collection::Gathered, _)))
+    steps.iter().any(|s| {
+        matches!(
+            s,
+            Step::Iter(_) | Step::Item(Collection::Gathered, _) | Step::Iface(..)
+        )
+    })
 }
 
 /// The error of a list of points whose count is a cell (a cobweb's
@@ -1603,7 +1606,8 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether reference `p` of template `t` names a list of points whole
-    /// by an index into a repeat or a collect: a `<list>` of them (`$r[$i]`), or a
+    /// by an index into a repeat or a collect, or by a name every branch of
+    /// a choice declares: a `<list>` of them (`$r[$i]`), or a
     /// shape's (`$r[$i].P.vertices`).
     pub(in crate::compile) fn names_points_by_index(
         &self,
