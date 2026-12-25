@@ -1,10 +1,16 @@
 //! The round trip over every interactive number cell of the golden set and
 //! `sir.doenet`: each request must come out exact, projected, unchanged,
 //! dropped or rebuilt, never unstable. The generated fixtures are left out,
-//! as a sweep costs the square of a document's size.
+//! as a sweep costs the square of a document's size. The threads share each
+//! document's sweep, as one document is most of the work.
 
-use cells_core::testing::round_trip::{Class, sweep};
-use cells_core::testing::test_utils::{load, repo_root};
+use cells_core::Document;
+use cells_core::testing::par_map;
+use cells_core::testing::round_trip::{Class, sweep_part};
+use cells_core::testing::test_utils::{dast_json, repo_root};
+
+/// The parts each document's sweep is split into.
+const PARTS: usize = 16;
 
 #[test]
 fn every_request_round_trips() {
@@ -21,11 +27,24 @@ fn every_request_round_trips() {
 
     let mut failures = Vec::new();
     let mut requests = 0;
-    for path in &paths {
-        let name = path.file_stem().unwrap().to_string_lossy().to_string();
-        let doc = load(&std::fs::read_to_string(path).unwrap())
+    let sources: Vec<(String, String)> = paths
+        .iter()
+        .map(|path| {
+            let name = path.file_stem().unwrap().to_string_lossy().to_string();
+            (name, dast_json(&std::fs::read_to_string(path).unwrap()))
+        })
+        .collect();
+    let jobs: Vec<(&(String, String), usize)> = sources
+        .iter()
+        .flat_map(|source| (0..PARTS).map(move |part| (source, part)))
+        .collect();
+    let swept = par_map(&jobs, |((name, dast), part)| {
+        let doc = Document::from_bytes(dast.as_bytes())
             .unwrap_or_else(|e| panic!("{name} does not load: {e}"));
-        for o in sweep(&doc) {
+        sweep_part(&doc, *part, PARTS)
+    });
+    for (((name, _), _), outcomes) in jobs.iter().zip(swept) {
+        for o in outcomes {
             requests += 1;
             if o.class == Class::Unstable {
                 failures.push(format!(

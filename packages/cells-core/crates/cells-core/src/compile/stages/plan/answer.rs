@@ -370,9 +370,10 @@ impl<'a> Planning<'a> {
             && !own_ignored
             && !self.rd.hand_graded(el)?
         {
-            return Err(Error::Unsupported(
-                "an <answer> with nothing to check".into(),
-            ));
+            return Err(Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: "an <answer> with nothing to check".into(),
+            });
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -978,14 +979,13 @@ impl<'a> Planning<'a> {
     /// has no such prop reports the attribute itself.
     fn passed_max_attempts(&mut self, t: TemplateId, e: ElemId) -> Option<Source> {
         const NAME: &str = "maxNumAttempts";
-        let d = self.rd.dast;
-        let (mut t, mut e, mut hops) = (t, e, 0u32);
+        let ((mut t, mut e), placed) = self.sits(t, e);
+        let mut hops = 0u32;
         loop {
             let (at, ae, row) = self.rd.enclosing_row(t, e)?;
             hops += u32::from(at != t);
             (t, e) = (at, ae);
-            let node = row.attr_node(d, NAME);
-            if node == NodeId::NONE || d.attr_peek(node, NAME).is_none() {
+            if self.setting_node(t, e, NAME).is_none() {
                 continue;
             }
             let Some(prop) = RefProp::named(row.component_type, NAME) else {
@@ -1006,8 +1006,79 @@ impl<'a> Planning<'a> {
                 ),
                 node: NodeId::NONE,
             };
-            return Some(Source::reference(self.ar.push_ref(plan)));
+            let p = self.ar.push_ref(plan);
+            self.keep_placed(p, placed);
+            return Some(Source::reference(p));
         }
+    }
+
+    /// Where element `e` of template `t` sits, for what its containers set:
+    /// itself, or the clone planned from it ([`Placing`]), and whether it is
+    /// that.
+    pub(super) fn sits(&self, t: TemplateId, e: ElemId) -> ((TemplateId, ElemId), bool) {
+        match &self.placing {
+            Some(placing) if placing.original == (t, e) => (placing.clone, true),
+            _ => ((t, e), false),
+        }
+    }
+
+    /// Reference `p` names a container of the clone, where `placed`.
+    pub(super) fn keep_placed(&mut self, p: RefId, placed: bool) {
+        if let Some(placing) = self.placing.as_mut().filter(|_| placed) {
+            placing.refs.push(p);
+        }
+    }
+
+    /// The node of the nearest tag that writes attribute `name`, from
+    /// answer `e` of template `t` itself up through its containers
+    /// (INHERITANCE-1.5): what a copied container's source writes is the
+    /// container's (INHERITANCE-1.7).
+    pub(super) fn nearest_setting(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+        let own = self.setting_node(t, e, name);
+        let ((mut t, mut e), _) = self.sits(t, e);
+        own.or_else(|| {
+            loop {
+                if let Some(node) = self.setting_node(t, e, name) {
+                    return Some(node);
+                }
+                let (at, ae, _) = self.rd.enclosing_row(t, e)?;
+                if at != t
+                    && let Some(case) = self.rd.case_writing(t, name)
+                {
+                    return Some(case);
+                }
+                (t, e) = (at, ae);
+            }
+        })
+    }
+
+    /// The node that writes attribute `name` of element `e` of template
+    /// `t`: its own, else its source's, through what it extends or copies.
+    fn setting_node(&self, t: TemplateId, e: ElemId, name: &str) -> Option<NodeId> {
+        let d = self.rd.dast;
+        let writes = |row: &Elem| {
+            let node = row.attr_node(d, name);
+            (node != NodeId::NONE && d.attr(node, name).is_some()).then_some(node)
+        };
+        let row = self.rd.own_row(t, e);
+        if let Some(node) = writes(row) {
+            return Some(node);
+        }
+        let (mut t, mut from) = (t, row.extend);
+        for _ in 0..32 {
+            let p = from?;
+            let plan = &self.ar.refs[p.index()];
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            let row = self.rd.referent_row(rt, re);
+            if let Some(node) = writes(row) {
+                return Some(node);
+            }
+            (t, from) = (rt, row.extend);
+        }
+        None
     }
 
     fn answer_props(
@@ -1145,10 +1216,13 @@ impl<'a> Planning<'a> {
         // Its own `disableAfterCorrect`, else the nearest container's that
         // writes one (ANSWERS-1.4, #3221).
         const AFTER_CORRECT: &str = "disableAfterCorrect";
-        let after_correct = match self.rd.nearest_attr(t, e, AFTER_CORRECT, true) {
-            Some(giver) if self.rd.attr_text(giver.attr).is_some() => self
-                .rd
-                .attr_flag(giver.case.unwrap_or(giver.row.node), AFTER_CORRECT),
+        let after_correct = match self.nearest_setting(t, e, AFTER_CORRECT) {
+            Some(node)
+                if d.attr_peek(node, AFTER_CORRECT)
+                    .is_some_and(|a| self.rd.attr_text(a).is_some()) =>
+            {
+                self.rd.attr_flag(node, AFTER_CORRECT)
+            }
             Some(_) => {
                 return Err(Error::Unsupported(
                     "'disableAfterCorrect' written with a reference: only a literal is modelled"
@@ -1216,6 +1290,7 @@ impl<'a> Planning<'a> {
                     OpSpec::Sym(SymKind::TextEquals {
                         case_insensitive: false,
                         exact: false,
+                        blanks: true,
                     }),
                     vec![ports.submitted, empty],
                 ));
@@ -1281,6 +1356,7 @@ impl<'a> Planning<'a> {
                             OpSpec::Sym(SymKind::TextEquals {
                                 case_insensitive: false,
                                 exact: false,
+                                blanks: true,
                             }),
                             vec![sub, empty],
                         ));
@@ -2333,17 +2409,14 @@ impl<'a> Planning<'a> {
                 .parsed
                 .record_ref(t, ci)
                 .is_some_and(|r| choice_input::Attrs::of(r).shuffleOrder);
-        // A place submitted names the choice shown there then, which one
-        // that comes and goes would change (#4447).
-        if ci_node != NodeId::NONE
+        // Of choices that come and go (#4447), the response is the choice,
+        // by its place among them all, not its place as shown: one
+        // submitted stays the one it was, and earns what it earned, while
+        // others come and go (ANSWERS-1.1). `submittedChoice` reads it so.
+        let come_and_go = ci_node != NodeId::NONE
             && d.children(ci_node)
                 .iter()
-                .any(|&k| d.choice_cases(k).is_some())
-        {
-            return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of an <answer>'s <choiceInput>".into(),
-            ));
-        }
+                .any(|&k| d.choice_cases(k).is_some());
         let multiple = self
             .parsed
             .record_ref(t, ci)
@@ -2448,7 +2521,7 @@ impl<'a> Planning<'a> {
             plan.list = list;
             return Ok(());
         }
-        let submitted = if shuffled {
+        let submitted = if shuffled && !come_and_go {
             let first = self.rd.owned_row(t, e, ci).component_type.prop_defs().len();
             let mut order = vec![Arg::Own(ports.submitted)];
             order.extend((0..choices.len()).map(|k| Arg::Elem(ci, Port::table(first + k))));
@@ -2479,7 +2552,14 @@ impl<'a> Planning<'a> {
             el,
             &mut wiring,
             Formed {
-                response: Source::alias(Arg::Elem(ci, choice_input::Props::PORTS.selectedIndex)),
+                response: Source::alias(Arg::Elem(
+                    ci,
+                    if come_and_go {
+                        choice_input::Props::PORTS.selectedChoice
+                    } else {
+                        choice_input::Props::PORTS.selectedIndex
+                    },
+                )),
                 correct: Source::absent(),
                 submitted: Source::given(0.0),
                 credit: Source::computed_k(OpSpec::NanTo, chosen, 0.0),
@@ -2692,6 +2772,7 @@ impl<'a> Planning<'a> {
         let equals = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
             exact: false,
+            blanks: true,
         });
         // A `<text>` child's content is the answer's (ADR 0067).
         let content_el = text_child.unwrap_or(el);
@@ -2706,9 +2787,10 @@ impl<'a> Planning<'a> {
             // So may one holding an input, which earns nothing (#2928).
             let nothing = content.is_empty() && text_child.is_none();
             if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
-                return Err(Error::Unsupported(
-                    "an <answer type=\"text\"> with nothing to check".into(),
-                ));
+                return Err(Error::UnsupportedFor {
+                    reason: "nothingToCheck",
+                    message: "an <answer type=\"text\"> with nothing to check".into(),
+                });
             }
             let ports = answer::Props::PORTS;
             let credit = if nothing {
@@ -2843,6 +2925,7 @@ impl<'a> Planning<'a> {
                         let equals = OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: self.compare_attrs(&els)?.case_insensitive,
                             exact: false,
+                            blanks: true,
                         });
                         award_wiring.hidden(Source::op(
                             equals,
@@ -3049,9 +3132,10 @@ impl<'a> Planning<'a> {
                     ));
                 }
                 None if content.is_empty() => {
-                    return Err(Error::Unsupported(
-                        "an <answer type=\"boolean\"> with nothing to check".into(),
-                    ));
+                    return Err(Error::UnsupportedFor {
+                        reason: "nothingToCheck",
+                        message: "an <answer type=\"boolean\"> with nothing to check".into(),
+                    });
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
@@ -3593,11 +3677,13 @@ impl<'a> Planning<'a> {
             let mut planned = planned.into_iter();
             let mut next = || planned.next().unwrap_or_else(Source::absent);
             let (response, submitted, value) = (next(), next(), next());
+            let recorded = planned.nth(1).unwrap_or_else(Source::absent);
             w.set_public_sources(response::Props {
                 response,
                 submitted,
                 value,
                 creditAchieved: Source::computed(OpSpec::Div, vec![earned, most]),
+                recorded,
             });
             self.tables[t.index()].plans[r.index()].props = w.finish().0;
         }
@@ -3942,6 +4028,64 @@ impl<'a> Planning<'a> {
             .ok_or_else(|| Error::Internal("a response outlining did not make".into()))
     }
 
+    /// What a host is told of the value reference `p` reads, recorded by an
+    /// answer: its type, and after a space the name of the component it is
+    /// the value of, where it is a component's own value (TYPES-2.2,
+    /// ANSWERS-1.2). None where the type isn't known when compiled.
+    fn recorded_as(&mut self, t: TemplateId, p: RefId) -> Option<StrId> {
+        use crate::compile::read::Typed;
+        use crate::components::PropType;
+        let read = match self.rd.ref_type(&self.ar, t, p) {
+            Typed::Is(read) => read,
+            _ => return None,
+        };
+        let plan = &self.ar.refs[p.index()];
+        let whole = (plan.prop.is_none() && plan.entries.is_empty())
+            .then(|| self.rd.static_target(&self.ar, t, p))
+            .flatten()
+            .map(|(rt, x)| self.rd.own_row(rt, x));
+        let mut told = match (read, whole, plan.prop) {
+            // Held as its equation.
+            (PropType::Is(ty), ..) if ty.shows_equation() => "math".to_string(),
+            // A value of several parts, by its tag, as that core has it.
+            (_, Some(row), _) if matches!(row.component_type.tag(), "matrix" | "interval") => {
+                row.component_type.tag().to_string()
+            }
+            // A coordinate and a slope are maths in that core, and a point's
+            // `coords` their own type.
+            (PropType::Is(_), _, Some(prop)) if is_math_there(&prop.name()) => "math".to_string(),
+            (_, _, Some(prop)) if prop.name() == "coords" => "coords".to_string(),
+            (PropType::Is(ty), ..) => ty.tag().to_string(),
+            // A property's entries are a response each in that core.
+            (PropType::ListOf(ty), _, Some(_)) => format!("each {}", ty.tag()),
+            // There is no list tag of anything else.
+            (PropType::ListOf(ty), ..) => match ty.tag() {
+                "number" | "integer" => "numberList",
+                "text" => "textList",
+                "boolean" => "booleanList",
+                _ => "mathList",
+            }
+            .to_string(),
+            _ => return None,
+        };
+        // An object drawn, a function and a list have no value of their own
+        // there, so no name is told.
+        let valued = |ty: ComponentType| {
+            !ty.shows_equation()
+                && ty.tag() != "function"
+                && !matches!(told.as_str(), "point" | "vector")
+                && !told.ends_with("List")
+        };
+        if let Some(row) = whole.filter(|row| valued(row.component_type)) {
+            let name = row.name;
+            if name != StrId::NONE {
+                told.push(' ');
+                told.push_str(self.rd.dast.strings.get(name));
+            }
+        }
+        Some(self.ar.intern_literal(self.rd.dast, &told))
+    }
+
     /// Response `r` for the value reference `p` reads (ADR 0098): a
     /// number or a boolean as it is, a math or a point as an expression (a
     /// point's the tuple of its coordinates), the submitted copy one of
@@ -3951,6 +4095,7 @@ impl<'a> Planning<'a> {
             self.plan_entry_response(t, r, items);
             return Ok(());
         }
+        let recorded = Source::Leaf(Leaf::GivenText(self.recorded_as(t, p)));
         // A line: its equation, as a math reads it (#4481).
         let object = self.rd.object_read(&self.ar, t, p);
         let p = match object.and_then(|(_, _, ty)| RefProp::named(ty, "equation")) {
@@ -3999,6 +4144,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::given(crate::program::MISSING),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                recorded: recorded.clone(),
             },
             // A list (`<list isResponse>`), one math holding its values
             // (#3668), as a list reads in math.
@@ -4016,6 +4162,7 @@ impl<'a> Planning<'a> {
                     submitted: Source::Leaf(Leaf::given_math(None)),
                     value: Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![at.submitted]),
                     creditAchieved: Source::absent(),
+                    recorded: recorded.clone(),
                 }
             }
             // A text (a `<label>`'s, a `<text>`'s), its submitted copy a
@@ -4046,6 +4193,7 @@ impl<'a> Planning<'a> {
                 submitted: Source::Leaf(Leaf::missing_text()),
                 value: Source::own(at.submitted),
                 creditAchieved: Source::absent(),
+                recorded: recorded.clone(),
             },
             _ => {
                 return Err(Error::Unsupported("a response that is a list".into()));
@@ -4125,12 +4273,15 @@ impl<'a> Planning<'a> {
         };
         let response_joined = joined(&mut w, live);
         let submitted_joined = joined(&mut w, submitted);
+        let told = if booleans { "booleanList" } else { "textList" };
+        let told = self.ar.intern_literal(self.rd.dast, told);
         let at = response::Props::PORTS;
         w.set_public_sources(response::Props {
             response: response_joined,
             submitted: submitted_joined,
             value: Source::own(at.submitted),
             creditAchieved: Source::absent(),
+            recorded: Source::Leaf(Leaf::GivenText(Some(told))),
         });
         let (props, list) = w.finish();
         let plan = &mut self.tables[t.index()].plans[r.index()];
@@ -4211,6 +4362,7 @@ impl<'a> Planning<'a> {
             submitted,
             value,
             creditAchieved: Source::absent(),
+            recorded: Source::absent(),
         }
         .into_vec();
         // A boolean input's response is a boolean where it is named
@@ -5207,4 +5359,13 @@ fn text_value_prop(ty: ComponentType) -> Result<usize> {
             ty.tag()
         ))),
     }
+}
+
+/// Whether prop `name` is a coordinate, `x`, `y`, `z` or `x1`, or a slope:
+/// a math in the JavaScript core.
+fn is_math_there(name: &str) -> bool {
+    matches!(name, "x" | "y" | "z" | "slope")
+        || name
+            .strip_prefix('x')
+            .is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_digit()))
 }

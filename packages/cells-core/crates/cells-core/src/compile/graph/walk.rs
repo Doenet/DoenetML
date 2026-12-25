@@ -423,10 +423,10 @@ impl<'c> Stamp<'c> {
         let alike = of_one_type(self, &members);
         let first = members.first().copied().flatten();
         let Some(first) = first.filter(|_| alike) else {
-            self.fail(Error::Unsupported(format!(
+            self.fail(Error::UnsupportedFor { reason: "wholePick", message: format!(
                 "'${}' names a whole pick, so every option must hold one component, all of one type: name the content and use $s[k].name",
                 self.display()
-            )));
+            ) });
             return At::Missing;
         };
         let members: Vec<Comp> = members.into_iter().flatten().collect();
@@ -454,10 +454,10 @@ impl<'c> Stamp<'c> {
                 None
             }
             At::Chosen { .. } => {
-                self.fail(Error::Unsupported(format!(
+                self.fail(Error::UnsupportedFor { reason: "changingIndex", message: format!(
                     "'${}' names a component by a cell, which only a value can be read through: name a prop of it",
                     self.display()
-                )));
+                ) });
                 None
             }
         }
@@ -620,20 +620,12 @@ impl<'c> Stamp<'c> {
         // settings of its own.
         // The coordinates of a point whose count follows a value: the tuple
         // of those it has (#2989).
-        let coords = prop.and_then(|prop| self.live_coords(p, &at, prop, label.clone(), t));
+        let coords = prop.and_then(|prop| self.made_coords(p, &at, prop, label.clone(), t));
         let (nodes, label) = match coords {
-            Some((parts, live, label)) => {
-                let spec = OpSpec::Sym(SymKind::LiveList {
-                    n: crate::limits::byte(parts.len()),
-                    width: 1,
-                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
-                    kinds: 0,
-                });
-                let inputs: Vec<GraphNode> = std::iter::once(live)
-                    .chain(parts)
-                    .map(|n| self.or_missing(n))
-                    .collect();
-                let s = self.op(t, spec, inputs.clone());
+            Some((kind, inputs, label)) => {
+                let inputs: Vec<GraphNode> =
+                    inputs.into_iter().map(|n| self.or_missing(n)).collect();
+                let s = self.op(t, OpSpec::Sym(kind), inputs.clone());
                 for n in inputs {
                     self.label(s, n, &label);
                 }

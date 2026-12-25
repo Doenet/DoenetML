@@ -359,3 +359,122 @@ fn a_definition_s_values_and_a_palette_follow_their_references() {
     assert_eq!(style_value(&again, "P", "markerColor"), "brown");
     assert_eq!(words(&again), "brown");
 }
+
+// A section that extends or copies another has its content, its style
+// definitions and palette with it, under its own.
+#[test]
+fn an_extended_or_copied_section_has_its_source_s_styles() {
+    let src = r#"<textInput name="c" prefill="brown"/><section name="s"><setup><styleDefinition styleNumber="1" markerColor="green"/></setup><styleDefinition styleNumber="2" markerColor="$c"/><graph name="g"><point name="P">(1,2)</point><point name="Q" styleNumber="2">(1,2)</point></graph></section>
+<section name="t" extend="$s"/><section name="u" extend="$t"><styleDefinition markerColor="orange"/></section>
+<section name="v" copy="$s"/><section name="w"><graph name="g" extend="$s.g"/></section>
+<p name="p">$s.P.styleDescription $t.P.styleDescription $u.P.styleDescription $v.P.styleDescription</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(
+        doc.rendered_text(find(&doc, "p")),
+        "green green orange green"
+    );
+    for (name, color) in [
+        ("t.P", "green"),
+        ("u.P", "orange"),
+        ("v.P", "green"),
+        ("w.g.P", "#1f5dff"),
+    ] {
+        assert_eq!(style_value(&doc, name, "markerColor"), color, "{name}");
+    }
+    assert_eq!(style_value(&doc, "t.Q", "markerColor"), "brown");
+    write_text(&mut doc, "c", "purple");
+    assert_eq!(style_value(&doc, "t.Q", "markerColor"), "purple");
+}
+
+fn set(doc: &mut crate::Document, input: &str, value: f64) {
+    let c = find(doc, input);
+    let cell = doc.prop_cells(c, "value").unwrap()[0];
+    doc.request(&[crate::Request { cell, value }]);
+}
+
+/// A definition or a palette a group, a repeat or a case puts in a division
+/// is the division's, while it is there (PLACEMENT-1.2, #4195).
+#[test]
+fn a_definition_a_group_a_repeat_or_a_case_puts_in_a_section_is_its() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><numberInput name="n" prefill="0"/>
+        <section><group><styleDefinition styleNumber="2" markerColor="green"/></group><graph><point name="a" styleNumber="2"/></graph></section>
+        <section><repeatForSequence from="1" to="1"><styleDefinition styleNumber="2" markerColor="green"/></repeatForSequence><graph><point name="r" styleNumber="2"/></graph></section>
+        <section><conditionalContent><case condition="true"><group><stylePalette palette="okabeIto"/></group></case></conditionalContent><graph><point name="c"/></graph></section>
+        <section><conditionalContent><case condition="$b"><styleDefinition styleNumber="2" markerColor="green"/></case><else><styleDefinition styleNumber="2" markerColor="blue"/></else></conditionalContent><graph><point name="live" styleNumber="2"/></graph></section>
+        <section><repeatForSequence from="1" to="$n"><styleDefinition styleNumber="2" markerColor="green"/></repeatForSequence><graph><point name="many" styleNumber="2"/></graph></section>"#,
+    )
+    .unwrap();
+    let color = |doc: &crate::Document, name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        let style: serde_json::Value = serde_json::from_str(&doc.selected_style(c).0).unwrap();
+        style["markerColor"].as_str().unwrap().to_string()
+    };
+    assert_eq!(color(&doc, "a"), "green");
+    assert_eq!(color(&doc, "r"), "green");
+    assert_eq!(color(&doc, "c"), "#0072b2");
+    assert_eq!(color(&doc, "live"), "blue");
+    assert_eq!(color(&doc, "many"), "#D4042D");
+    set(&mut doc, "b", 1.0);
+    set(&mut doc, "n", 2.0);
+    assert_eq!(color(&doc, "live"), "green");
+    assert_eq!(color(&doc, "many"), "green");
+    let state = doc.save_state();
+    set(&mut doc, "n", 0.0);
+    assert_eq!(color(&doc, "many"), "#D4042D");
+    doc.restore_state(&state).unwrap();
+    assert_eq!(color(&doc, "many"), "green");
+}
+
+/// What a definition in a case writes wrong is an error at load, whether or
+/// not the case is chosen.
+#[test]
+fn a_definition_in_a_case_is_checked_at_load() {
+    let doc = load(
+        r#"<section><conditionalContent><case condition="false"><styleDefinition styleNumber="2" lineWidth="wide"/><stylePalette palette="none such"/></case></conditionalContent></section>"#,
+    )
+    .unwrap();
+    let errors = doc.diagnostics();
+    let n = errors.iter().filter(|d| {
+        d.attribute
+            .as_deref()
+            .is_some_and(|a| a == "lineWidth" || a == "palette")
+    });
+    assert_eq!(n.count(), 2, "{errors:?}");
+}
+
+/// A module's or a group's definitions are written wherever it is copied,
+/// extended or shown (`$m`), not only in the division of its source; the
+/// last copy's own value of what one reads is the division's.
+#[test]
+fn a_copied_module_brings_its_definitions_to_the_division_it_is_in() {
+    let define = r#"<styleDefinition styleNumber="1" lineColor="red"/>"#;
+    let line = |name: &str| format!(r#"<graph><line name="{name}"/></graph>"#);
+    for copy in [
+        r#"<module copy="$m" name="c"/>"#,
+        r#"<module extend="$m" name="c"/>"#,
+        r#"<module copy="$x" name="c"/>"#,
+        "$m",
+    ] {
+        let doc = load(&format!(
+            r#"<section><module name="m">{define}{}</module></section><section><module name="x" copy="$m"/></section><section>{copy}{}</section>{}"#,
+            line("l"),
+            line("k"),
+            line("out"),
+        ))
+        .unwrap();
+        assert_eq!(style_value(&doc, "k", "lineColor"), "red", "{copy}");
+        if copy != "$m" {
+            assert_eq!(style_value(&doc, "c.l", "lineColor"), "red", "{copy}");
+        }
+        assert_ne!(style_value(&doc, "out", "lineColor"), "red", "{copy}");
+    }
+    let doc = load(&format!(
+        r#"<setup><module name="m"><moduleAttributes><text name="col">red</text></moduleAttributes><styleDefinition styleNumber="1" lineColor="$col"/></module></setup><section><module copy="$m"/><module copy="$m" col="green"/>{}</section>{}"#,
+        line("k"),
+        line("out"),
+    ))
+    .unwrap();
+    assert_eq!(style_value(&doc, "k", "lineColor"), "green");
+    assert_eq!(style_value(&doc, "out", "lineColor"), "red");
+}

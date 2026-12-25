@@ -1270,6 +1270,45 @@ impl ComponentType {
         }
     }
 
+    /// The table position of the flag that puts the coordinates `sel` names
+    /// in angle brackets: a vector's `displayWithAngleBrackets`, for its
+    /// displacement, unless its plan (`props`) has it off for good (#3428).
+    /// None for any other value.
+    pub(crate) fn angle_flag(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> Option<usize> {
+        use crate::compile::api::{Leaf, Source};
+        let Some(TextKind::Coords(_, x, ..)) = self.text_kind() else {
+            return None;
+        };
+        if sel.is_list_parts() || sel.parts().first().map(|&p| usize::from(p)) != Some(x) {
+            return None;
+        }
+        let at = self.angle_position()?;
+        (!matches!(props?.get(at)?, Source::Leaf(Leaf::Const(v)) if *v == 0.0)).then_some(at)
+    }
+
+    /// Where the tuple of the coordinates `sel` names is one value made in
+    /// the tick, its count or its brackets following a value: the table
+    /// position of its count, and of the flag for angle brackets.
+    pub(crate) fn made_parts(
+        self,
+        sel: PropSel,
+        props: Option<&[crate::compile::api::Source]>,
+    ) -> Option<(usize, Option<usize>)> {
+        match self.angle_flag(sel, props) {
+            Some(flag) => Some((self.parts_count(sel)?, Some(flag))),
+            None => Some((self.live_parts(sel, props)?, None)),
+        }
+    }
+
+    /// The table position of a vector's `displayWithAngleBrackets`.
+    pub(crate) fn angle_position(self) -> Option<usize> {
+        self.prop_index("displayWithAngleBrackets")
+    }
+
     /// The table position of what counts combined prop `sel`'s parts: a
     /// point's `numDimensions`, for its `coords` (#2989).
     fn parts_count(self, sel: PropSel) -> Option<usize> {
@@ -3288,7 +3327,10 @@ mod tests {
         // among a choice input's, there while their case is shown (#4447).
         // `names_a_part`: a coordinate that is no number shows its math in a
         // text (ADR 0139).
-        const PLAN_CTX_METHODS: usize = 260;
+        // `known_text`: a run of letters or maths takes its parameters from
+        // values written elsewhere (#4637).
+        // `item_list_count`: a count of a list of components (#4441).
+        const PLAN_CTX_METHODS: usize = 264;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

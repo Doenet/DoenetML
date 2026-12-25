@@ -141,6 +141,11 @@ pub struct ComponentTable {
     /// writes as a reference, by its node and setting
     /// (`style::setting_key`), which the scopes' tables are made of (#4203).
     pub(crate) scope_style_cells: std::collections::BTreeMap<(NodeId, u8), CellIdx>,
+    /// Each `<styleDefinition>` or `<stylePalette>` a repeat, a case or an
+    /// option puts in its scope (`StyleTables::placed`), by its node, with
+    /// the `active` cells of the cases it is in: it is there while they
+    /// are all 1 (#4195).
+    pub(crate) placed_styles: Vec<(NodeId, Vec<CellIdx>)>,
 }
 
 impl ComponentTable {
@@ -769,6 +774,36 @@ impl Document {
         out
     }
 
+    /// Whether `c` is a list of components made from a name the cases of a
+    /// conditional declare, none of them shown: one blank (LISTS-1.8,
+    /// #3840).
+    pub(crate) fn lists_no_case(&self, c: CompIdx) -> bool {
+        use crate::components::Role;
+        let mut items = self.component_children(c);
+        let (true, Some(choice), None) = (
+            self.component_type(c).plays(Role::ItemList),
+            items.next(),
+            items.next(),
+        ) else {
+            return false;
+        };
+        let mut cases = self.component_children(choice).peekable();
+        cases.peek().is_some()
+            && cases.all(|case| {
+                let ty = self.component_type(case);
+                let mut held = self.component_children(case);
+                ty.plays(Role::Case)
+                    && held
+                        .next()
+                        .is_some_and(|k| self.component_type(k).plays(Role::ItemList))
+                    && held.next().is_none()
+                    && ty
+                        .gate_prop()
+                        .and_then(|active| self.comp_cells(case).get(active))
+                        .is_some_and(|cell| self.cells[cell.index()] != 1.0)
+            })
+    }
+
     fn push_text(&self, c: CompIdx, out: &mut String) {
         let cells = self.comp_cells(c);
         let value = |pi: usize| cells.get(pi).map(|cell| self.cells[cell.index()]);
@@ -1064,8 +1099,11 @@ impl Document {
                         None => format_number(f64::NAN),
                     })
                     .collect();
+                // In angle brackets where a vector says so (#3428).
+                let angled = self.component_type(c).angle_position().and_then(value) == Some(1.0);
                 match &entries[..] {
                     [one] => out.push_str(one),
+                    _ if angled => out.push_str(&format!("⟨{}⟩", entries.join(", "))),
                     _ => out.push_str(&format!("({})", entries.join(", "))),
                 }
             }
@@ -1230,6 +1268,10 @@ impl Document {
     /// [`join_listed`](crate::program::texts::join_listed); with a block
     /// among them, one after the other.
     fn push_group_list_text(&self, c: CompIdx, out: &mut String) {
+        if self.lists_no_case(c) {
+            out.push_str(BLANK);
+            return;
+        }
         let mut parts: Vec<String> = Vec::new();
         let mut block = false;
         for ch in self.children(c) {

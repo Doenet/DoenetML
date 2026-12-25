@@ -716,12 +716,110 @@ fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             "fDefinitions".into(),
             json!([interpolated_definition(&knots, &coefficients, domain)]),
         );
+    } else if r.doc.component_type(c).def().flags.evaluated_numerically
+        && let Some(definition) = piecewise_function_definition(r, c)
+    {
+        out.insert("fDefinitions".into(), json!([definition]));
     } else if prop_cell(r.doc, c, "expr").is_some() {
         out.insert(
             "fDefinitions".into(),
             super::rest::formula_definitions(r, c, Some((1.0, 1.0))),
         );
     }
+}
+
+/// A `<piecewiseFunction>` as the current core's `fDefinition` of one: its
+/// pieces, an interpolated one's cubics among them, each on its domain cut
+/// to the function's own.
+fn piecewise_function_definition(r: &mut Reader<'_>, c: CompIdx) -> Option<Value> {
+    let mut tree = |name: &str| -> Option<Value> {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    };
+    let (pieces, variable) = (tree("evalExpr")?, tree("variable")?);
+    let own = Interval {
+        ends: ["domainMin", "domainMax"].map(|name| r.num(c, name)),
+        closed: ["domainMinClosed", "domainMaxClosed"].map(|name| r.bool(c, name)),
+    };
+    piecewise_definition(&pieces, &variable, Some(own))
+}
+
+/// An interval of the line, an infinite end open.
+#[derive(Clone, Copy)]
+struct Interval {
+    ends: [f64; 2],
+    closed: [bool; 2],
+}
+
+/// The pieces of a function evaluated by them (a list, a tuple per piece:
+/// its formula in `variable`, or its own pieces; its domain's ends; and
+/// whether it holds each) as the current core's `fDefinition` of a
+/// piecewise function. Each domain is cut to `within`, for which the
+/// definition says no domain of its own. A piece whose domain has an end
+/// that is no number, or none of `within`, is left out, as an evaluation
+/// leaves it out.
+fn piecewise_definition(
+    pieces: &Value,
+    variable: &Value,
+    within: Option<Interval>,
+) -> Option<Value> {
+    let entries = |v: &Value, head: &str| -> Option<Vec<Value>> {
+        let items = v.as_array()?;
+        (items.first()?.as_str()? == head).then(|| items[1..].to_vec())
+    };
+    let number = |v: &Value| match v.get("$").and_then(Value::as_str) {
+        Some("Inf") => f64::INFINITY,
+        Some("-Inf") => f64::NEG_INFINITY,
+        _ => v.as_f64().unwrap_or(f64::NAN),
+    };
+    let end = |v: f64| match v {
+        f64::INFINITY => json!({ "$": "Inf" }),
+        f64::NEG_INFINITY => json!({ "$": "-Inf" }),
+        v => json!(v),
+    };
+    let (mut definitions, mut domains) = (Vec::new(), Vec::new());
+    for piece in entries(pieces, "list")? {
+        let parts = entries(&piece, "tuple")?;
+        let [formula, lo, hi, lo_closed, hi_closed] = &parts[..] else {
+            return None;
+        };
+        let mut on = Interval {
+            ends: [number(lo), number(hi)],
+            closed: [number(lo_closed) == 1.0, number(hi_closed) == 1.0],
+        };
+        if let Some(within) = within {
+            // The nearer end of the two, held where both hold it.
+            for (k, nearer) in [(0, f64::gt as fn(&f64, &f64) -> bool), (1, f64::lt)] {
+                if nearer(&within.ends[k], &on.ends[k]) {
+                    (on.ends[k], on.closed[k]) = (within.ends[k], within.closed[k]);
+                } else if within.ends[k] == on.ends[k] {
+                    on.closed[k] &= within.closed[k];
+                }
+            }
+        }
+        let [lo, hi] = on.ends;
+        // An end that is NaN compares as neither.
+        if !(lo < hi || lo == hi && on.closed == [true, true]) {
+            continue;
+        }
+        definitions.push(match entries(formula, "list") {
+            Some(_) => piecewise_definition(formula, variable, None)?,
+            None => json!({
+                "functionType": "formula",
+                "formula": formula,
+                "variables": [variable],
+                "numInputs": 1,
+                "numOutputs": 1,
+            }),
+        });
+        domains.push(json!([[end(lo), end(hi)], on.closed]));
+    }
+    Some(json!({
+        "functionType": "piecewise",
+        "fDefinitionsOfChildren": definitions,
+        "numericalDomainsOfChildren": domains,
+    }))
 }
 
 /// Where a curve's samples `ys` jump across a pole (CORE-REQUESTS row

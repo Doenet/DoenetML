@@ -365,9 +365,10 @@ impl Loaded {
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
-            style_source: (compiled.plans.style_overrides.values().flatten())
-                .any(|&(k, _)| crate::style::is_scope_setting(k))
-                .then(|| compiled.clone()),
+            style_source: (!compiled.styles.placed.is_empty()
+                || (compiled.plans.style_overrides.values().flatten())
+                    .any(|&(k, _)| crate::style::is_scope_setting(k)))
+            .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,
@@ -887,6 +888,15 @@ impl Document {
             MathAt::Missing => crate::document::table::BLANK.into(),
             MathAt::Nothing => String::new(),
             MathAt::Expr(h) => self.math.engine.text(h),
+        }
+    }
+
+    /// The text of each item of the list a math cell holds; none for any
+    /// other value.
+    pub(crate) fn math_item_texts(&self, cell: CellIdx) -> Option<Vec<String>> {
+        match self.math_at(cell) {
+            MathAt::Expr(h) => self.math.engine.item_texts(h),
+            _ => None,
         }
     }
 

@@ -184,6 +184,15 @@ impl Document {
                     })
                     .collect();
                 chain.extend_from_slice(&written);
+                // A list or a sequence written in the list, whose items
+                // are the list's: what is written on the item, then on it.
+                for &row in &rows {
+                    for at in self.written_around(row) {
+                        if !chain.contains(&at) {
+                            chain.push(at);
+                        }
+                    }
+                }
                 from_each(Some(list), &mut chain);
                 // A list or a sequence that is an item of a list: what is
                 // written on it, nearer the value, then on that list.
@@ -300,6 +309,31 @@ impl Document {
         }
         within.pop();
         chain
+    }
+
+    /// Where entry `row` of a list is an item of a list or a sequence
+    /// written in that list, the item and what holds it there, nearest
+    /// first.
+    fn written_around(&self, row: CompIdx) -> Vec<CompIdx> {
+        let list = self.parent(row);
+        let item = match self.components.row_of_entry.get(&row) {
+            Some(&(of, j)) => self.component_children(of).nth(j as usize).or(Some(of)),
+            None => self.entry_source(row),
+        };
+        let mut around = Vec::new();
+        let mut at = item;
+        while let Some(c) = at {
+            if self.parent(c) == list {
+                // One item written there is the item itself.
+                if !around.is_empty() {
+                    around.push(c);
+                }
+                return around;
+            }
+            around.push(c);
+            at = self.parent(c);
+        }
+        Vec::new()
     }
 
     /// The lists `c` stands in as itself, nearest first, no entry of

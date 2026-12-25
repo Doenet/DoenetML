@@ -91,6 +91,23 @@ fn a_list_of_one_sequence_or_repeat_passes_its_settings_to_the_items() {
     }
 }
 
+/// What is written on a list or a sequence written in a list is written on
+/// its items, before the outer list's (LISTS-1.5); a reference's isn't.
+#[test]
+fn a_list_written_in_a_list_keeps_its_own_setting() {
+    shows(
+        r#"<setup><sequence name="s" displayDigits="2" from="1.23456" length="2"/></setup>
+        <p name="p"><list type="number" displayDigits="4"><sequence displayDigits="2" from="1.23456" length="2"/> 7.65432</list></p>
+        <p name="q"><list displayDigits="5"><list displayDigits="2">1.23456 <number displayDigits="3">2.34567</number></list> 5.123456</list></p>
+        <p name="r"><list displayDigits="4">$s</list></p>"#,
+        &[
+            ("p", "1.2, 2.2, 7.654"),
+            ("q", "1.2, 2.35, 5.1235"),
+            ("r", "1.235, 2.235"),
+        ],
+    );
+}
+
 #[test]
 fn a_list_s_setting_has_no_name_to_read() {
     let doc =

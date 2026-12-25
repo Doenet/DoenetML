@@ -100,6 +100,10 @@ pub(crate) struct StyleTables {
     scopes: HashMap<NodeId, Arc<Scope>>,
     /// Each section's heading colors, by its node.
     headings: BTreeMap<NodeId, headings::HeadingColors>,
+    /// The `<styleDefinition>`s and `<stylePalette>`s a repeat, a case or
+    /// an option puts in their scope, each its scope's only while it is
+    /// there ([`PLACED`]).
+    pub(crate) placed: crate::fx::HashSet<NodeId>,
 }
 
 impl StyleTables {
@@ -130,6 +134,10 @@ pub(crate) type LiveSettings = HashMap<(NodeId, u8), String>;
 /// The setting number of a `<stylePalette>`'s `palette`, after those of
 /// the overrides and of every key of a `<styleDefinition>`.
 pub(crate) const PALETTE: u8 = (OVERRIDES.len() + Key::ALL.len()) as u8;
+
+/// The setting number that says a definition or a palette a repeat or a
+/// case puts in its scope is there now (#4195).
+pub(crate) const PLACED: u8 = PALETTE + 1;
 
 /// The setting number of `key` of a `<styleDefinition>`.
 pub(crate) fn definition_setting(key: Key) -> u8 {
@@ -167,9 +175,26 @@ pub(crate) fn settle(dast: &Dast, live: &LiveSettings) -> (StyleTables, Vec<Diag
     let mut tables = StyleTables::default();
     let mut diags = Vec::new();
     let root = Arc::new(Scope::root());
-    let scope = scope_of(dast, live, Dast::ROOT, &root, &mut diags);
+    let names = names(dast);
+    let scope = scope_of(
+        dast,
+        live,
+        &names,
+        Dast::ROOT,
+        &root,
+        &mut tables,
+        &mut diags,
+    );
     tables.scopes.insert(Dast::ROOT, scope.clone());
-    visit(dast, live, Dast::ROOT, &scope, &mut tables, &mut diags);
+    visit(
+        dast,
+        live,
+        &names,
+        Dast::ROOT,
+        &scope,
+        &mut tables,
+        &mut diags,
+    );
     headings::settle(dast, &mut tables.headings, &mut diags);
     // The same finding read off a table and the tables inheriting it is
     // one diagnostic.
@@ -187,6 +212,7 @@ pub(super) fn element_type(d: &Dast, n: NodeId) -> Option<ComponentType> {
 fn visit(
     d: &Dast,
     live: &LiveSettings,
+    names: &Names,
     n: NodeId,
     inherited: &Arc<Scope>,
     tables: &mut StyleTables,
@@ -198,11 +224,11 @@ fn visit(
         }
         match element_type(d, c) {
             Some(t) if t.def().flags.style_scope => {
-                let scope = scope_of(d, live, c, inherited, diags);
+                let scope = scope_of(d, live, names, c, inherited, tables, diags);
                 tables.scopes.insert(c, scope.clone());
-                visit(d, live, c, &scope, tables, diags);
+                visit(d, live, names, c, &scope, tables, diags);
             }
-            _ => visit(d, live, c, inherited, tables, diags),
+            _ => visit(d, live, names, c, inherited, tables, diags),
         }
     }
 }
@@ -248,17 +274,7 @@ fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
     if d.macro_has_index(m) {
         return None;
     }
-    let name = d.strings.get(name);
-    let mut found = NodeId::below(d.len()).filter(|&k| {
-        d.kind(k) == NodeKind::Element
-            && d.attr_peek(k, "name").is_some_and(|a| {
-                let cs = d.attr_children(a);
-                matches!(cs, [c] if d.kind(*c) == NodeKind::Text && d.str(*c).trim() == name)
-            })
-    });
-    let (Some(k), None) = (found.next(), found.next()) else {
-        return None;
-    };
+    let k = only_named(d, name)?;
     if d.str(k) != "text" || d.attrs(k).any(|a| d.attr_name(a) != "name") {
         return None;
     }
@@ -272,94 +288,217 @@ fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
     Some(text.trim().to_string())
 }
 
+/// The one element named `name`; none where several are.
+fn only_named(d: &Dast, name: crate::dast::StrId) -> Option<NodeId> {
+    let name = d.strings.get(name);
+    let mut found = NodeId::below(d.len()).filter(|&k| {
+        d.kind(k) == NodeKind::Element
+            && d.attr_peek(k, "name").is_some_and(|a| {
+                let cs = d.attr_children(a);
+                matches!(cs, [c] if d.kind(*c) == NodeKind::Text && d.str(*c).trim() == name)
+            })
+    });
+    match (found.next(), found.next()) {
+        (Some(k), None) => Some(k),
+        _ => None,
+    }
+}
+
+/// The element of each name, none where several have it; empty where the
+/// document defines no style, which leaves none to copy.
+type Names<'a> = HashMap<&'a str, Option<NodeId>>;
+
+fn names(d: &Dast) -> Names<'_> {
+    let mut names = Names::default();
+    let defines = |n: NodeId| {
+        element_type(d, n)
+            .is_some_and(|t| t.def().flags.style_definition || t.def().flags.style_palette)
+    };
+    if !NodeId::below(d.len()).any(defines) {
+        return names;
+    }
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && let Some(a) = d.attr_peek(n, "name")
+            && let &[c] = d.attr_children(a)
+            && d.kind(c) == NodeKind::Text
+        {
+            names
+                .entry(d.str(c).trim())
+                .and_modify(|k| *k = None)
+                .or_insert(Some(n));
+        }
+    }
+    names
+}
+
+/// What element `n` extends or copies, or reference `n` stands for, whose
+/// content it has too: the one element of the name it writes; none for a
+/// longer path.
+fn copied(d: &Dast, names: &Names, n: NodeId) -> Option<NodeId> {
+    let m = match d.kind(n) {
+        NodeKind::Macro => n,
+        NodeKind::Element => {
+            let a = d
+                .attr_peek(n, "extend")
+                .or_else(|| d.attr_peek(n, "copy"))?;
+            let &[m] = d.attr_children(a) else {
+                return None;
+            };
+            m
+        }
+        _ => return None,
+    };
+    if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[name] = d.macro_path(m) else {
+        return None;
+    };
+    *names.get(d.strings.get(name))?
+}
+
+/// [`copied`], where it is a scope too.
+fn copied_scope(d: &Dast, names: &Names, n: NodeId) -> Option<NodeId> {
+    copied(d, names, n).filter(|&k| is_scope(d, k))
+}
+
+fn is_scope(d: &Dast, n: NodeId) -> bool {
+    element_type(d, n).is_some_and(|t| t.def().flags.style_scope)
+}
+
+/// The value a copy of a module gives the attribute one of the module's
+/// definitions reads (`lineColor="$c"`, copied with `c="red"`), where it
+/// writes it as text: the outermost of `copies` that does.
+fn given_by_copy(d: &Dast, def: NodeId, name: &str, copies: &[NodeId]) -> Option<String> {
+    let &[m] = d.attr_children(d.attr_peek(def, name)?) else {
+        return None;
+    };
+    if copies.is_empty() || d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[read] = d.macro_path(m) else {
+        return None;
+    };
+    let declared = only_named(d, read)?;
+    let in_module = NodeId::below(d.len()).any(|k| {
+        d.kind(k) == NodeKind::Element
+            && d.str(k) == "moduleAttributes"
+            && d.children(k).contains(&declared)
+    });
+    let read = d.strings.get(read);
+    in_module
+        .then(|| copies.iter().find_map(|&c| literal(d, c, read)?.ok()))
+        .flatten()
+}
+
 /// The table of scope element `n`: its own `<styleDefinition>`s and
 /// `<stylePalette>`s (as its children, or a `<setup>`'s), in document
 /// order, over its parent scope's.
 fn scope_of(
     d: &Dast,
     live: &LiveSettings,
+    names: &Names,
     n: NodeId,
     parent: &Arc<Scope>,
+    tables: &mut StyleTables,
     diags: &mut Vec<Diagnostic>,
 ) -> Arc<Scope> {
     let mut definitions = Vec::new();
     let mut palettes = Vec::new();
-    let mut take = |c: NodeId| match element_type(d, c) {
-        Some(t) if t.def().flags.style_definition => definitions.push(c),
-        Some(t) if t.def().flags.style_palette => palettes.push(c),
-        _ => {}
-    };
-    // A `<setup>`'s, and a `<styleDefinitions>`' inside it, are the
-    // scope's own.
-    fn walk(d: &Dast, n: NodeId, depth: u8, take: &mut dyn FnMut(NodeId)) {
-        for &c in d.children(n) {
-            match element_type(d, c) {
-                Some(t) if t.def().flags.style_holder && depth < 2 => walk(d, c, depth + 1, take),
-                _ => take(c),
+    let mut take = |c: NodeId, placed: bool, copies: &[NodeId]| {
+        let Some(flags) = element_type(d, c).map(|t| t.def().flags) else {
+            return;
+        };
+        if !flags.style_definition && !flags.style_palette {
+            return;
+        }
+        // One a repeat, a case or an option puts here is the scope's while
+        // it is there, which the running document says.
+        if placed {
+            tables.placed.insert(c);
+            if !live.contains_key(&(c, PLACED)) {
+                match flags.style_palette {
+                    true => drop(palette_of(d, live, c, diags)),
+                    false => drop(definition(d, live, c, &[], diags)),
+                }
+                return;
             }
         }
+        match flags.style_palette {
+            true => palettes.push(c),
+            false => definitions.push((c, copies.to_vec())),
+        }
+    };
+    // A `<setup>`'s, and a `<styleDefinitions>`' inside it, are the
+    // scope's own, and so is what a group holds, or a repeat or a case
+    // puts here (PLACEMENT-1.2). So is what a module or a group copied
+    // here holds, wherever its source is.
+    type Take<'a> = &'a mut dyn FnMut(NodeId, bool, &[NodeId]);
+    fn walk(
+        d: &Dast,
+        names: &Names,
+        n: NodeId,
+        depth: u8,
+        placed: bool,
+        copies: &mut Vec<NodeId>,
+        take: Take,
+    ) {
+        for &c in d.children(n) {
+            let source = copied(d, names, c).filter(|k| !is_scope(d, *k) && !copies.contains(&c));
+            let ty = element_type(d, source.unwrap_or(c));
+            let (depth, placed) = match ty {
+                Some(t) if t.def().flags.style_holder && depth < 2 => (depth + 1, placed),
+                Some(t) if t.structure_kind().is_some() => (depth, placed || t.tag() != "group"),
+                _ => {
+                    take(c, placed, copies);
+                    continue;
+                }
+            };
+            if let Some(k) = source {
+                copies.push(c);
+                // Its source's own source first, as a scope's.
+                walk_one(d, names, k, depth, placed, copies, take);
+                copies.pop();
+            }
+            walk(d, names, c, depth, placed, copies, take);
+        }
     }
-    walk(d, n, 0, &mut take);
+    // What `n` holds, after what it copies.
+    fn walk_one(
+        d: &Dast,
+        names: &Names,
+        n: NodeId,
+        depth: u8,
+        placed: bool,
+        copies: &mut Vec<NodeId>,
+        take: Take,
+    ) {
+        if let Some(k) = copied(d, names, n).filter(|k| !is_scope(d, *k) && !copies.contains(&n)) {
+            copies.push(n);
+            walk_one(d, names, k, depth, placed, copies, take);
+            copies.pop();
+        }
+        walk(d, names, n, depth, placed, copies, take);
+    }
+    // What it extends or copies has its content before its own, its
+    // definitions with it.
+    let mut chain = vec![n];
+    while let Some(k) = copied_scope(d, names, *chain.last().unwrap_or(&n))
+        && !chain.contains(&k)
+    {
+        chain.push(k);
+    }
+    for &k in chain.iter().rev() {
+        walk(d, names, k, 0, false, &mut Vec::new(), &mut take);
+    }
     if definitions.is_empty() && palettes.is_empty() {
         return parent.clone();
     }
     // The last palette wins; each before it is reported.
     let mut local = None;
     for (i, &p) in palettes.iter().enumerate() {
-        let name = match literal_or_text(d, p, "palette") {
-            None => "default".to_string(),
-            Some(Ok(t)) => t,
-            // The palette its value names now, else the default: no
-            // diagnostic, since what the document computes makes none
-            // (ADR 0013).
-            Some(Err(())) => live
-                .get(&(p, PALETTE))
-                .map(|t| t.trim().to_lowercase())
-                .filter(|t| {
-                    palettes::PALETTES
-                        .iter()
-                        .any(|pal| pal.name.to_lowercase() == *t)
-                })
-                .unwrap_or_else(|| "default".to_string()),
-        };
-        let lower = name.trim().to_lowercase();
-        let found = palettes::PALETTES
-            .iter()
-            .position(|pal| pal.name.to_lowercase() == lower);
-        // A palette that is none is an error at the attribute, and the
-        // default is selected (DIAGNOSTICS-2.8, #3072).
-        let index = found.unwrap_or_else(|| {
-            // Written empty, it is read as not written (#4199).
-            if lower.is_empty() {
-                diags.push(Diagnostic {
-                    attribute: Some("palette".to_string()),
-                    args: crate::diagnostics::texts(vec![("attribute", "palette".to_string())]),
-                    ..Diagnostic::warning(
-                        "doenet-e0072",
-                        Some(p),
-                        "the `palette` attribute is empty, so it is read as not written".into(),
-                    )
-                });
-                return 0;
-            }
-            let mut e = Diagnostic::error(
-                Some(p),
-                &crate::Error::BadKeyword {
-                    attr: "palette".into(),
-                    text: name.trim().to_string(),
-                    allowed: palettes::PALETTES
-                        .iter()
-                        .map(|pal| pal.name)
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                },
-            );
-            if let Some(a) = d.attr_peek(p, "palette") {
-                e.attribute = Some(d.attr_name(a).to_string());
-            }
-            diags.push(e);
-            0
-        });
+        let index = palette_of(d, live, p, diags);
         if i + 1 < palettes.len() {
             diags.push(Diagnostic::warning(
                 "doenet-w0083",
@@ -374,79 +513,10 @@ fn scope_of(
         None => parent.styles.clone(),
     };
     let palette = local.or(parent.palette);
-    for &def in &definitions {
-        let number = match literal(d, def, "styleNumber") {
-            Some(Ok(t)) => match t.trim().parse::<f64>() {
-                // Style 0 is the page's text, which no definition reaches,
-                // and none is below it (INHERITANCE-1.5): an error at the
-                // attribute, and the definition changes no style.
-                Ok(v) if v.is_finite() && v.round() <= 0.0 => {
-                    let shown = t.trim();
-                    let mut e = Diagnostic {
-                        kind: crate::diagnostics::Kind::Error,
-                        ..Diagnostic::warning(
-                            "doenet-e0107",
-                            Some(def),
-                            format!(
-                                "Style {shown} can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up."
-                            ),
-                        )
-                    };
-                    e.args =
-                        crate::diagnostics::texts(Vec::from([("styleNumber", shown.to_string())]));
-                    e.attribute = Some("styleNumber".into());
-                    diags.push(e);
-                    continue;
-                }
-                Ok(v) => v.round().max(1.0),
-                Err(_) => 1.0,
-            },
-            // Read at load, before references are: an error at the
-            // attribute, and the definition changes no style.
-            Some(Err(())) => {
-                diags.push(Diagnostic::error(
-                    Some(def),
-                    &crate::Error::AttributeWrittenAsReference {
-                        attr: "styleNumber".into(),
-                    },
-                ));
-                continue;
-            }
-            None => 1.0,
+    for (def, copies) in &definitions {
+        let Some((number, new)) = definition(d, live, *def, copies, diags) else {
+            continue;
         };
-        let number = whole(number).unwrap_or(1);
-        let mut new = Style::default();
-        for a in d.attrs(def) {
-            let name = d.attr_name(a).to_string();
-            let Some(key) = Key::of(&name) else {
-                continue;
-            };
-            match literal_or_text(d, def, &name) {
-                Some(Ok(text)) => match checked_value(key, &text, true) {
-                    Ok(v) => new.set(key, v, Some(def)),
-                    Err(takes) => diags.push(Diagnostic::error(
-                        Some(def),
-                        &crate::Error::BadStyleValue {
-                            attr: name.clone(),
-                            text: text.trim().to_string(),
-                            takes: takes.to_string(),
-                        },
-                    )),
-                },
-                // Its value now, where the key takes it (#4203).
-                Some(Err(())) => {
-                    if let Some(text) = live.get(&(def, definition_setting(key)))
-                        && !text.trim().is_empty()
-                        && let Ok(v) = checked_value(key, text, true)
-                    {
-                        new.set(key, v, Some(def));
-                    }
-                }
-                None => {}
-            }
-        }
-        new.add_missing_child_color_fields();
-        new.derive_missing_words();
         let seed = |styles: &BTreeMap<u32, Style>| {
             palette
                 .and_then(|p| {
@@ -487,6 +557,150 @@ fn scope_of(
         }
     }
     Arc::new(Scope { styles, palette })
+}
+
+/// The place in [`palettes::PALETTES`] of the palette `<stylePalette>` `p`
+/// selects: the default for one that is none.
+fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Vec<Diagnostic>) -> usize {
+    let name = match literal_or_text(d, p, "palette") {
+        None => "default".to_string(),
+        Some(Ok(t)) => t,
+        // The palette its value names now, else the default: no
+        // diagnostic, since what the document computes makes none
+        // (ADR 0013).
+        Some(Err(())) => live
+            .get(&(p, PALETTE))
+            .map(|t| t.trim().to_lowercase())
+            .filter(|t| {
+                palettes::PALETTES
+                    .iter()
+                    .any(|pal| pal.name.to_lowercase() == *t)
+            })
+            .unwrap_or_else(|| "default".to_string()),
+    };
+    let lower = name.trim().to_lowercase();
+    let found = palettes::PALETTES
+        .iter()
+        .position(|pal| pal.name.to_lowercase() == lower);
+    // A palette that is none is an error at the attribute, and the
+    // default is selected (DIAGNOSTICS-2.8, #3072).
+    found.unwrap_or_else(|| {
+        // Written empty, it is read as not written (#4199).
+        if lower.is_empty() {
+            diags.push(Diagnostic {
+                attribute: Some("palette".to_string()),
+                args: crate::diagnostics::texts(vec![("attribute", "palette".to_string())]),
+                ..Diagnostic::warning(
+                    "doenet-e0072",
+                    Some(p),
+                    "the `palette` attribute is empty, so it is read as not written".into(),
+                )
+            });
+            return 0;
+        }
+        let mut e = Diagnostic::error(
+            Some(p),
+            &crate::Error::BadKeyword {
+                attr: "palette".into(),
+                text: name.trim().to_string(),
+                allowed: palettes::PALETTES
+                    .iter()
+                    .map(|pal| pal.name)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            },
+        );
+        if let Some(a) = d.attr_peek(p, "palette") {
+            e.attribute = Some(d.attr_name(a).to_string());
+        }
+        diags.push(e);
+        0
+    })
+}
+
+/// The style number `<styleDefinition>` `def` sets, and its keys; none
+/// where the number is an error. `copies` are the copies it is read
+/// through, the outermost first.
+fn definition(
+    d: &Dast,
+    live: &LiveSettings,
+    def: NodeId,
+    copies: &[NodeId],
+    diags: &mut Vec<Diagnostic>,
+) -> Option<(u32, Style)> {
+    let number = match literal(d, def, "styleNumber") {
+        Some(Ok(t)) => match t.trim().parse::<f64>() {
+            // Style 0 is the page's text, which no definition reaches,
+            // and none is below it (INHERITANCE-1.5): an error at the
+            // attribute, and the definition changes no style.
+            Ok(v) if v.is_finite() && v.round() <= 0.0 => {
+                let shown = t.trim();
+                let mut e = Diagnostic {
+                    kind: crate::diagnostics::Kind::Error,
+                    ..Diagnostic::warning(
+                        "doenet-e0107",
+                        Some(def),
+                        format!(
+                            "Style {shown} can't be redefined: style 0 is the page's text. A <styleDefinition> sets style numbers 1 and up."
+                        ),
+                    )
+                };
+                e.args = crate::diagnostics::texts(Vec::from([("styleNumber", shown.to_string())]));
+                e.attribute = Some("styleNumber".into());
+                diags.push(e);
+                return None;
+            }
+            Ok(v) => v.round().max(1.0),
+            Err(_) => 1.0,
+        },
+        // Read at load, before references are: an error at the
+        // attribute, and the definition changes no style.
+        Some(Err(())) => {
+            diags.push(Diagnostic::error(
+                Some(def),
+                &crate::Error::AttributeWrittenAsReference {
+                    attr: "styleNumber".into(),
+                },
+            ));
+            return None;
+        }
+        None => 1.0,
+    };
+    let number = whole(number).unwrap_or(1);
+    let mut new = Style::default();
+    for a in d.attrs(def) {
+        let name = d.attr_name(a).to_string();
+        let Some(key) = Key::of(&name) else {
+            continue;
+        };
+        let given = given_by_copy(d, def, &name, copies).map(Ok);
+        match given.or_else(|| literal_or_text(d, def, &name)) {
+            Some(Ok(text)) => match checked_value(key, &text, true) {
+                Ok(v) => new.set(key, v, Some(def)),
+                Err(takes) => diags.push(Diagnostic::error(
+                    Some(def),
+                    &crate::Error::BadStyleValue {
+                        attr: name.clone(),
+                        text: text.trim().to_string(),
+                        takes: takes.to_string(),
+                    },
+                )),
+            },
+            // Its value now, where the key takes it (#4203).
+            Some(Err(())) => {
+                if let Some(text) = live.get(&(def, definition_setting(key)))
+                    && !text.trim().is_empty()
+                    && let Ok(v) = checked_value(key, text, true)
+                {
+                    new.set(key, v, Some(def));
+                }
+            }
+            None => {}
+        }
+    }
+    new.add_missing_child_color_fields();
+    new.derive_missing_words();
+    Some((number, new))
 }
 
 /// The style keys a component may set on itself (`STYLE_OVERRIDE_CATEGORIES`

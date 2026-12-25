@@ -784,6 +784,30 @@ impl Emit<'_> {
             self.x.components.style_cells = style_cells;
             self.x.components.scope_style_cells = scope_cells;
         }
+        // The definitions and palettes a repeat, a case or an option puts
+        // in their scope, by the cases around each (#4195).
+        let placed = &self.x.compiled.plans.styles.placed;
+        if !placed.is_empty() {
+            let table = &self.x.components;
+            let mut styles = Vec::new();
+            for c in CompIdx::below(n_comps) {
+                let node = table.dast_node[c.index()];
+                if !placed.contains(&node) {
+                    continue;
+                }
+                let mut gates = Vec::new();
+                let mut at = table.parent[c.index()];
+                while at != CompIdx::NONE {
+                    if let Some(active) = table.component_type[at.index()].gate_prop() {
+                        let base = table.prop_base[at.index()] as usize;
+                        gates.push(table.prop_cells[base + active]);
+                    }
+                    at = table.parent[at.index()];
+                }
+                styles.push((node, gates));
+            }
+            self.x.components.placed_styles = styles;
+        }
         // What each element that reads the first items of a collection
         // counts them by.
         let mut capped = Vec::new();
@@ -811,6 +835,7 @@ impl Emit<'_> {
             withheld: self.x.session.withheld.clone(),
             touched,
             made: self.x.session.made.clone(),
+            submitted: self.x.session.submitted.clone(),
             runtime_strings,
             typed: self.x.session.typed.clone(),
             pool,

@@ -375,6 +375,12 @@ impl<'a> Planning<'a> {
         let d = self.rd.dast;
         let flags = component_type.def().flags;
         let of_scope = flags.style_definition || flags.style_palette;
+        // Few elements write any of them: gathered only where one does.
+        let declared = component_type.def().presentation;
+        let written = |name: &str| {
+            declared.iter().any(|p| p.eq_ignore_ascii_case(name))
+                && d.attr_peek(node, name).is_some()
+        };
         let settings: Vec<(u8, &'static str, Kind)> = if flags.style_palette {
             vec![(crate::style::PALETTE, "palette", Kind::Text)]
         } else if flags.style_definition {
@@ -391,6 +397,7 @@ impl<'a> Planning<'a> {
                 .collect()
         } else {
             (crate::style::OVERRIDES.into_iter().enumerate())
+                .filter(|(_, key)| written(key.name()))
                 .map(|(k, key)| (k as u8, key.name(), key.kind()))
                 .collect()
         };
@@ -414,13 +421,16 @@ impl<'a> Planning<'a> {
                 if !crate::style::is_live_setting(d, node, name) {
                     continue;
                 }
-                if self.in_a_repeat(t, e) {
+                let copied =
+                    self.clones.origin(t, e).is_some() && self.rd.own_row(t, e).copy.unlinked();
+                if copied || self.in_a_repeat(t, e) {
                     let mut warning = crate::Diagnostic::warning(
                         "cells-unsupported",
                         Some(node),
                         format!(
-                            "unsupported: `{name}` of a <{}> in a repeat must be literal: every iteration has the same styles",
-                            component_type.tag()
+                            "unsupported: `{name}` of a <{}> in a {} must be literal: every one has the same styles",
+                            component_type.tag(),
+                            if copied { "copy" } else { "repeat" }
                         ),
                     );
                     warning.attribute = Some(d.attr_name(a).to_string());

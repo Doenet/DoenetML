@@ -718,6 +718,37 @@ fn a_list_is_separated_by_commas() {
     assert_eq!(texts, [", ", ", "]);
 }
 
+/// What sits on a line of its own, or is drawn only in a graph, is in no
+/// list: a repeat of it puts no commas between its items (LISTS-2.1).
+#[test]
+fn what_sits_in_no_list_takes_no_commas() {
+    for (item, commas) in [
+        ("<cascade>a</cascade>", false),
+        (r#"<feedback condition="true">a</feedback>"#, false),
+        (r#"<image source="a.png" decorative/>"#, false),
+        ("<slider/>", false),
+        ("<circle/>", false),
+        ("<cardSort><card>a</card></cardSort>", false),
+        (
+            r#"<conditionalContent condition="true">a</conditionalContent>"#,
+            true,
+        ),
+        ("<mathInput/>", true),
+    ] {
+        let doc = load(&format!(r#"<repeat for="1 2">{item}</repeat>"#)).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let has_comma = |children: &[FlatDastContent]| {
+            (children.iter()).any(|c| matches!(c, FlatDastContent::Text(t) if t.trim() == ","))
+        };
+        let found = has_comma(&root.children)
+            || root.elements.values().any(|e| match e {
+                FlatDastElement::Element { children, .. } => has_comma(children),
+                FlatDastElement::Error { .. } => false,
+            });
+        assert_eq!(found, commas, "{item}");
+    }
+}
+
 #[test]
 fn ids_stay_the_same_across_a_rebuild() {
     let mut doc = load(
@@ -6623,6 +6654,44 @@ fn math_notation_shows_a_vector_and_a_line_named_in_it() {
     assert_eq!(latex("md"), r"\notag w = \left( 1, 0 \right)");
 }
 
+/// A piecewise function in a graph sends the PreFigure conversion its
+/// pieces, each its formula or, interpolated, its cubics, on its domain cut
+/// to the function's own; a piece whose domain is no numbers is left out.
+#[test]
+fn a_piecewise_function_sends_its_pieces() {
+    let doc = load(
+        r#"<graph decorative><piecewiseFunction name="h" domain="(-5,9]"><function domain="(-inf, 0]">x^2</function><function domain="(0, 3)" through="(0,0) (1,1) (2,0)"/><function domain="[a,4]">x</function><function>3</function></piecewiseFunction>
+           <piecewiseFunction name="e" extend="$h"/></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["h", "e"] {
+        let p = props(element(&root, &view, &doc, name));
+        let f = &p["fDefinitions"][0];
+        assert_eq!(f["functionType"], "piecewise");
+        assert_eq!(
+            f["numericalDomainsOfChildren"],
+            serde_json::json!([
+                [[-5.0, 0.0], [false, true]],
+                [[0.0, 3.0], [false, false]],
+                [[-5.0, 9.0], [false, true]]
+            ])
+        );
+        let children = f["fDefinitionsOfChildren"].as_array().unwrap();
+        assert_eq!(children[0]["formula"], serde_json::json!(["^", "x", 2]));
+        assert_eq!(children[0]["variables"], serde_json::json!(["x"]));
+        assert_eq!(children[1]["functionType"], "piecewise");
+        assert_eq!(
+            children[1]["fDefinitionsOfChildren"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(children[2]["formula"], 3);
+    }
+}
+
 /// The choices of a `<conditionalContent>` in a choice input are drawn
 /// while its case is shown, and an update sends those there then (#4447).
 #[test]
@@ -6727,4 +6796,67 @@ fn an_equation_names_no_input_it_cannot_draw() {
         let reported = (doc.diagnostics().iter()).filter(|d| d.code == "doenet-a0003");
         assert_eq!(reported.count(), 1, "{source}");
     }
+}
+
+/// The boxes of a matrix or a fraction input are as wide as its
+/// `minComponentWidth` says, a value it reads followed (#2996).
+#[test]
+fn an_inputs_boxes_have_its_least_width() {
+    let boxes = |root: &FlatDastRoot| -> Vec<Value> {
+        (root.elements.values())
+            .filter_map(|e| props(e).get("minWidth").cloned())
+            .collect()
+    };
+    for (source, wide) in [
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="40"/>"#,
+            40.0,
+        ),
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+        (r#"<fractionInput minComponentWidth="$m"/>"#, 30.0),
+        (r#"<fractionInput minComponentWidth="-$m"/>"#, 0.0),
+        (
+            r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><number name="m">30.2</number><matrix name="A">(1 2)</matrix></setup>{source}"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code.contains("-a00")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let widths = boxes(&root);
+        assert!(!widths.is_empty(), "{source}");
+        assert!(
+            widths.iter().all(|w| w.as_f64() == Some(wide)),
+            "{source}: {widths:?}"
+        );
+    }
+    let mut doc = load(
+        r#"<slider name="s" from="10" to="100" step="10"/><matrixInput minComponentWidth="$s"/>"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let cell = doc.prop_cells(s, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 50.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(boxes(&root)[0].as_f64(), Some(50.0));
+}
+
+/// A box shows a part left blank empty, for the reader to fill.
+#[test]
+fn a_box_leaves_a_blank_empty() {
+    let doc = load(r#"<mathInput name="a" prefill="()/x"/>"#).unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let a = props(&root.elements[&element_id(&root, &v, &doc, "a")]);
+    assert_eq!(a["rawRendererValue"], r"\frac{}{x}");
+    assert_eq!(a["latex"], r"\frac{}{x}");
 }

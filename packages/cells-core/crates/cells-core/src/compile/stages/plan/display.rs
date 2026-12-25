@@ -156,22 +156,29 @@ impl Planning<'_> {
             }
             let Some(a) = d.attr_peek(node, echo.specified.unwrap_or(row.name)) else {
                 // Whether a drag moves a value a graph draws at its anchor,
-                // not written: a value of its own, true to start, which a
-                // request may set (`bindValueTo="$t.draggable"`), unless
-                // an extend's referent decides it. With no graph above it
-                // nothing drags it: the default (ADR 0019).
-                if row.name == "draggable"
+                // and where it is from its anchor, not written: a value of
+                // its own, the default to start, which a request may set
+                // (`bindValueTo="$t.draggable"`), unless an extend's
+                // referent decides it. With no graph above it nothing drags
+                // or draws it there: the default (ADR 0019).
+                let own = match row.name {
+                    "draggable" => Some(Source::given(1.0)),
+                    "positionFromAnchor" => Some(self.choice_text(echo.default)),
+                    _ => None,
+                };
+                if let Some(own) = own
                     && self.tables[t.index()].plans[e.index()].extend.is_none()
                     && self.rd.under_graph(t, e)
                 {
                     let props = &mut self.tables[t.index()].plans[e.index()].props;
                     let port = Port::saturating(props.len());
-                    props.push(Source::given(1.0));
+                    props.push(own);
                     self.planned.echoes.insert((node, op), port);
                     // Saved by its name, as state a request set
                     // (`_draggable`).
+                    let name = row.name;
                     self.planned.given.entry((t, e)).or_default().insert(
-                        GivenId::Param(crate::compile::api::Param::declared("draggable")),
+                        GivenId::Param(crate::compile::api::Param::declared(name)),
                         port,
                     );
                     continue;
@@ -1611,7 +1618,8 @@ impl Planning<'_> {
     /// The setting `name` of element `e` written as attribute `a`, when
     /// it is no text among `choices` and may be two positive numbers (a
     /// graph's `grid`), as the current core's `Graph.js` reads it: split
-    /// at white space into groups, each the product of its pieces (a
+    /// as a list is (LISTS-1.6), at the commas outside brackets, else at
+    /// white space, into groups, each the product of its pieces (a
     /// constant, `pi/2`, or a reference to a number or a math, `2$gx`),
     /// usable when there are two or more and each is positive. The two
     /// number props `spacings` names hold the first two, and the setting
@@ -1641,6 +1649,24 @@ impl Planning<'_> {
         let mut groups: Vec<Vec<Piece<'_>>> = Vec::new();
         let mut open: Vec<Piece<'_>> = Vec::new();
         let mut has_ref = false;
+        let text = || {
+            let nodes = d.attr_children(a).iter();
+            nodes
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+        };
+        let balanced = crate::components::values::list::brackets_balance(text());
+        let bracket = |c: char| match c {
+            '(' | '[' | '{' | '⟨' if balanced => 1,
+            ')' | ']' | '}' | '⟩' if balanced => -1,
+            _ => 0,
+        };
+        let mut depth = 0;
+        let commas = text().any(|c| {
+            depth += bracket(c);
+            c == ',' && depth <= 0
+        });
+        depth = 0;
         for &n in d.attr_children(a) {
             match d.kind(n) {
                 NodeKind::Macro => {
@@ -1648,23 +1674,36 @@ impl Planning<'_> {
                     open.push(Piece::Ref(n));
                 }
                 NodeKind::Text => {
-                    for (k, piece) in d.str(n).split(char::is_whitespace).enumerate() {
-                        // White space ends the group open before it.
-                        if (k > 0 || piece.is_empty()) && !open.is_empty() {
+                    let s = d.str(n);
+                    let mut start = 0;
+                    for (i, c) in s.char_indices() {
+                        depth += bracket(c);
+                        let separates = if commas { c == ',' } else { c.is_whitespace() };
+                        if depth > 0 || !separates {
+                            continue;
+                        }
+                        if !s[start..i].trim().is_empty() {
+                            open.push(Piece::Text(&s[start..i]));
+                        }
+                        start = i + c.len_utf8();
+                        // Between commas an entry may be empty, which is
+                        // no spacing.
+                        if commas || !open.is_empty() {
                             groups.push(std::mem::take(&mut open));
                         }
-                        if !piece.is_empty() {
-                            open.push(Piece::Text(piece));
-                        }
+                    }
+                    if !s[start..].trim().is_empty() {
+                        open.push(Piece::Text(&s[start..]));
                     }
                 }
                 NodeKind::Element => return Ok(None),
                 NodeKind::Other => {}
             }
         }
-        if !open.is_empty() {
+        if commas || !open.is_empty() {
             groups.push(open);
         }
+        let empty = groups.iter().any(Vec::is_empty);
         let (Some(x), Some(y)) = (component_type.prop_index(xs), component_type.prop_index(ys))
         else {
             return Err(Error::Internal(format!("no props {xs} and {ys}")));
@@ -1681,7 +1720,7 @@ impl Planning<'_> {
             if a_choice {
                 return Ok(None);
             }
-            let values: Option<Vec<f64>> = (groups.len() >= 2)
+            let values: Option<Vec<f64>> = (groups.len() >= 2 && !empty)
                 .then(|| {
                     groups
                         .iter()
@@ -1730,7 +1769,7 @@ impl Planning<'_> {
         }
         // With a reference, an unusable value is not the author's to fix:
         // no warning (the current core's `authoredInFull`).
-        if groups.len() < 2 {
+        if groups.len() < 2 || empty {
             return Ok(Some(none(self)));
         }
         let mut usable = Vec::with_capacity(groups.len());

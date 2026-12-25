@@ -44,6 +44,18 @@ pub(crate) use planner::Planner;
 pub(in crate::compile) use repeat_literal::{item_type, literal_for, one_value_kind, refs_for};
 use rows::Rows;
 
+/// A clone planned as its original is where that sits
+/// (`plan_unlinked_clone`): what its containers set, it takes from where it
+/// sits itself (INHERITANCE-1.5, INHERITANCE-1.7).
+struct Placing {
+    /// The original, and the clone.
+    original: (TemplateId, ElemId),
+    clone: (TemplateId, ElemId),
+    /// The references made to the clone's containers, which are not
+    /// rewritten through the copy.
+    refs: Vec<RefId>,
+}
+
 /// Planning's view (ADR 0031, "The planner context"): what outlining
 /// settled and what parsing made, read-only; planning's table and the boxes
 /// in the tables, the arenas, and what it makes for linking and sealing,
@@ -99,6 +111,8 @@ struct Planning<'a> {
     /// The responses of a `<mathInput list>`, whose list of none is
     /// nothing entered (ANSWERS-1.9).
     list_responses: std::collections::HashSet<(TemplateId, ElemId)>,
+    /// The clone being planned from its original, when one is.
+    placing: Option<Placing>,
     /// What the host set at load that planning reads.
     host: crate::compile::HostSettings,
     /// The `<cell>`s that extend a place of a spreadsheet's grid
@@ -247,6 +261,7 @@ impl<'a> Planning<'a> {
             clones: Clones::default(),
             response_kinds: Vec::new(),
             list_responses: Default::default(),
+            placing: None,
             host: Default::default(),
             place_texts: Default::default(),
             follow_dims: Vec::new(),
@@ -1442,10 +1457,13 @@ impl<'a> Planning<'a> {
                 if component_type.def().flags.not_extendable
                     && !matches!(self.rd.own_row(t, e).body, Body::Choice(_)) =>
             {
-                Err(Error::Banned(format!(
-                    "extend on a <{}>: reference its interface names instead",
-                    component_type.tag()
-                )))
+                Err(Error::BannedFor {
+                    reason: "names",
+                    message: format!(
+                        "extend on a <{}>: reference its interface names instead",
+                        component_type.tag()
+                    ),
+                })
             }
             // One only its owner reads, built where it is named in its
             // owner (`named_in_owner`): its planner reads its attributes
