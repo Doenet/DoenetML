@@ -1658,4 +1658,10 @@ spec! {
         act("a", "submitAnswer")
         expect { "a.numSubmissions" = 1 }
     }
+
+    case "the factors of creditByAttempt are numbers to an operator" {
+        doenet r#"<answer name="a" creditByAttempt="1 0.5 0.2"><mathInput/><award>x</award></answer>
+                  <sum name="s">$a.creditByAttempt</sum><max name="m">$a.creditByAttempt 3</max>"#;
+        expect { "s.value" = 1.7, "m.value" = 3 }
+    }
 }

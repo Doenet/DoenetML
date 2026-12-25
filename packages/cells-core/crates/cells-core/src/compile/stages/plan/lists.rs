@@ -87,6 +87,20 @@ impl<'a> Planning<'a> {
         {
             splice = Splice::Entries(n);
         }
+        // A list of points whole (`$pg.vertices`, `$l` of a point list) among
+        // the operands of an operator or a sort, which are points one by
+        // one (`$pg.vertices[1]`): one entry per point, as many as the
+        // source counts.
+        if splice == Splice::Value
+            && !points
+            && let Some(n) = self.static_points(t, p)
+        {
+            splice = Splice::Entries(n);
+        } else if splice == Splice::Value
+            && let Some(n) = self.numbers_written(t, p)
+        {
+            splice = Splice::Entries(n);
+        }
         if splice != Splice::Value {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
         }
@@ -94,6 +108,31 @@ impl<'a> Planning<'a> {
             self.report_past_end(t, p);
         }
         splice
+    }
+
+    /// How many numbers reference `p` of template `t` names when it reads
+    /// whole a list of words an attribute writes, each a number
+    /// (`$a.creditByAttempt`): one text to its reader, whose number would
+    /// be none. None for any other.
+    fn numbers_written(&self, t: TemplateId, p: RefId) -> Option<usize> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(PropSel::Derived { op, .. }) = plan.prop.map(|rp| rp.sel) else {
+            return None;
+        };
+        if !plan.entries.is_empty() || !crate::components::derived::echo_of(op)?.words {
+            return None;
+        }
+        let name = crate::components::derived::DERIVED[op as usize].name;
+        let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+        let row = self.rd.referent_row(rt, x);
+        let d = self.rd.dast;
+        let a = d.attr_peek(row.attr_node(d, name), name)?;
+        let text = crate::components::derived::words_shown(&self.rd.attr_text(a)?);
+        let words: Vec<&str> = text.split(", ").collect();
+        words
+            .iter()
+            .all(|w| w.parse::<f64>().is_ok_and(|v| !v.is_nan()))
+            .then_some(words.len())
     }
 
     /// How many entries plan `p`, planned from template `t`, names when it
@@ -2686,6 +2725,15 @@ impl<'a> Planning<'a> {
         // Entry `k` of an answer's whole record is its response `k`.
         if let Some(one) = self.rd.record_entry(&self.ar, t, p, k) {
             return self.ar.push_ref(one);
+        }
+        // Entry `k` of the words an attribute writes is that word.
+        if self.numbers_written(t, p).is_some() {
+            let mut plan = self.ar.refs[p.index()].clone();
+            plan.entries.push(EntryIndex {
+                index: IndexPlan::constant(k as i64),
+                width: EntryIndex::IN_HANDLE,
+            });
+            return self.ar.push_ref(plan);
         }
         // Entry `k` of one iteration's list, or of one gathered.
         if let Some((rt, x)) = self.indexed_list(t, p, false) {
