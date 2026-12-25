@@ -1338,6 +1338,8 @@ impl ComponentType {
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),
+                ("symbolicExpr", Code),
+                ("evalExpr", Code),
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
             ],

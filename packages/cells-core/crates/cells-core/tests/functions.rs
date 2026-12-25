@@ -108,3 +108,31 @@ fn a_function_with_no_formula_has_a_blank_one() {
         r"\operatorname{periodic_set}\left(\left( 1, 3, -\infty, \infty \right)\right)|periodic_set((1, 3, -∞, ∞))"
     );
 }
+
+/// A function, a derivative or a clamp of a function that has no formula,
+/// an interpolated or a piecewise one, is evaluated piece by piece, and
+/// has a blank formula, as the current core has them.
+#[test]
+fn a_function_of_one_with_no_formula_is_evaluated_through_its_pieces() {
+    let shown = |h: &str, of: &str| {
+        let doc = load(&format!(
+            r#"<setup>{h}<function name="e">$h</function><function name="ee">$e</function><derivative name="d">$h</derivative><derivative name="dd">$d</derivative><clampFunction name="c" upperValue="3">$h</clampFunction><wrapFunctionPeriodic name="w" upperValue="3">$h</wrapFunctionPeriodic></setup><p name="p">{of}</p>"#
+        ))
+        .unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    let spline = r#"<function name="h" through="(1,2) (3,4) (5,0)"/>"#;
+    let pieces = r#"<piecewiseFunction name="h"><function domain="(-10,3]">x+1</function><function>10-2x</function></piecewiseFunction>"#;
+    let values = "$$e(3) $$ee(3) $$c(2) $$c(4) $$w(4)";
+    assert_eq!(shown(spline, values), "4 4 3 3 0");
+    assert_eq!(shown(pieces, values), "4 4 3 2 2");
+    assert_eq!(shown(spline, "$$d(2) $$d(4) $$dd(2)"), "1 -2 -1");
+    // A piecewise function, which is not symbolic, has no derivative.
+    assert_eq!(shown(pieces, "$$d(2)"), "NaN");
+    let formulas = "$e.formula $d.formula $c.formula";
+    assert_eq!(shown(spline, formulas), "＿ ＿ ＿");
+    assert_eq!(shown(pieces, formulas), "＿ ＿ ＿");
+    let told = "$h.symbolic $e.symbolic $e.maxima";
+    assert_eq!(shown(spline, told), "true true (3, 4)");
+    assert_eq!(shown(pieces, told), "false false (3, 4)");
+}

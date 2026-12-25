@@ -78,6 +78,12 @@ was blank where the current core's is 0.
    `EvalFunction` reads a piece whose expression is an interpolated
    function's `pieces` value (ADR 0061) as those pieces, so an evaluation
    reads the function's `evalExpr` (its formula, or its pieces).
+   A function, a derivative, a clamp or a wrap of a function
+   (`<derivative>$f</derivative>`) reads that function's `evalExpr` and
+   works on each piece of it (`Engine::over_pieces`), and is evaluated as
+   symbolically as it is; of a function with no formula, its own formula is
+   the blank. A piecewise function, not symbolic, has no derivative, as in
+   the current core.
 7. **Readers**: `Document::function_symbolic` and `function_numeric`
    (wasm), the evaluation at given inputs as an `<evaluate>` computes it,
    for the parity adapter's `symbolicfs`, `fs` and `numericalfs` of a
