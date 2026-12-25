@@ -1399,6 +1399,7 @@ impl ComponentType {
             RepeatFor => &[("values", Is(Math)), ("products", Is(Math))],
             Case => &[("active", Is(Boolean))],
             AddedChildren => &[("numAdded", Is(Integer))],
+            CaseCondition => &[("conditionSatisfied", Is(Boolean))],
             RepeatForSequence => &[
                 ("from", Is(Number)),
                 ("to", Is(Number)),

@@ -3737,6 +3737,21 @@ fn an_answer_whose_response_is_itself_loads() {
     }
 }
 
+/// A `<collect>` rebuilt in an extended container in a case is written
+/// nowhere: it shows as its source does (found by the everyday sweep).
+#[test]
+fn a_collect_in_an_extended_container_in_a_case_shows_as_its_source() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="g"><math>1.23456789</math><math>y</math></group>
+<p name="p"><conditionalContent condition="$b"><group name="s"><collect componentType="math" from="$g" name="c" displayDigits="4"/></group>|<group extend="$s" name="s2"/>|$s2.c[1]</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1.235, y|1.235, y|1.235");
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// A collect that gathers what shows it, through a reference, is a cycle at
 /// it: the compile walked the copies of its copies without end.
 #[test]
