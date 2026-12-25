@@ -312,9 +312,10 @@ impl<'c> Carry<'c> {
                 .ok_or_else(lost)
         };
         let mut parked = HashMap::default();
-        for (&at, p) in &was.parked {
-            let (scope, key, prop) = at;
-            let mut p = *p;
+        // In order, as a text may be interned.
+        let mut waiting: Vec<_> = was.parked.iter().map(|(&at, &p)| (at, p)).collect();
+        waiting.sort_unstable_by_key(|&(at, _)| at);
+        for ((scope, key, prop), mut p) in waiting {
             let keys = self.old_keys();
             if p.ty == crate::ValueType::Text
                 || keys
@@ -326,6 +327,7 @@ impl<'c> Carry<'c> {
             parked.insert(port((scope, key, prop))?, p);
         }
         let mut withheld = HashMap::default();
+        #[allow(clippy::iter_over_hash_type, reason = "each goes over by itself")]
         for (&at, entry) in was.withheld.iter() {
             withheld.insert(port(at)?, entry.clone());
         }
