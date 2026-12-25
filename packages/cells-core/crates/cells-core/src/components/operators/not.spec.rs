@@ -46,6 +46,7 @@ spec! {
         doenet r#"<setup><list name="l" type="boolean">true true</list><number name="k">2</number>
                   <repeatForSequence name="r" from="1" to="2" valueName="v"><boolean>true</boolean></repeatForSequence></setup>
                   <not name="a">$l</not><not name="b">$k</not><not name="c">$r</not><not name="d">$l[1]</not>"#;
+        diagnostics ["doenet-w0203", "doenet-w0203", "doenet-w0203"]
         expect { "a.value" = 1, "b.value" = 1, "c.value" = 1, "d.value" = 0 }
     }
 }
