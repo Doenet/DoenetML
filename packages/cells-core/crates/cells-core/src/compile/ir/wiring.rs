@@ -791,6 +791,15 @@ impl ElemWiring {
         self.props[port.index()] = Some(source);
     }
 
+    /// Prop `port`'s source held in a hidden port, for one that `op` makes
+    /// of it to take its place.
+    pub(crate) fn wrap(&mut self, port: Port, op: OpSpec) {
+        if let Some(source) = self.props[port.index()].take() {
+            let held = self.hidden(source);
+            self.replace(port, Source::computed(op, vec![held]));
+        }
+    }
+
     /// `set_public` for a typed plan of sources that hold no shared state.
     /// One prop, at `port`, with its given leaf: for a planner that fills
     /// its table's start by position (`set_public`) and a prop after it.

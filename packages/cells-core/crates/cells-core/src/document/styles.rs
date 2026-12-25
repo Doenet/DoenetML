@@ -7,6 +7,34 @@ use crate::style::{OVERRIDES, Scope, Style, StyleTables, checked_value};
 
 /// Styles, as a reader resolves them.
 impl Document {
+    /// Whether `comp`'s drag flag for a request on its prop `prop`
+    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
+    /// refuses the request (ADR 0120, #3369).
+    /// A value drawn at its anchor has its `draggable` as an echo, planned
+    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
+    pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
+        match self
+            .drag_flag(comp, prop, item, alone)
+            .and_then(|flag| self.prop_cells(comp, flag))
+        {
+            Some(cells) => cells.iter().any(|c| self.cells[c.index()] == 0.0),
+            None => self.anchored_draggable(comp) == Some(false),
+        }
+    }
+
+    /// The `draggable` of a value drawn at its anchor: its echo's, else as
+    /// written, its source's for a copy; none for one that writes none, and
+    /// for a type with no anchor.
+    pub(crate) fn anchored_draggable(&self, comp: CompIdx) -> Option<bool> {
+        if let Some(cell) = self.echo_cell(comp, "draggable") {
+            let v = self.cells[cell.index()];
+            return (!v.is_nan()).then_some(v != 0.0);
+        }
+        self.component_type(comp).anchor_props()?;
+        let written = self.attr_through(comp, "draggable")?;
+        Some(!written.trim().eq_ignore_ascii_case("false"))
+    }
+
     /// Whether a reader may drag `c` (INHERITANCE-1.1, 1.2, 1.3): its
     /// `draggable` is not 0, and neither `fixed` nor `fixLocation` holds
     /// it (ADR 0087). What a renderer draws as movable.
@@ -21,9 +49,7 @@ impl Document {
         // A value drawn at its anchor holds its flag as an echo (ADR 0124).
         let draggable = match ty.prop_index("draggable") {
             Some(pi) => value(Some(pi)),
-            None => self
-                .echo_cell(c, "draggable")
-                .map(|k| self.cells[k.index()]),
+            None => self.anchored_draggable(c).map(|d| f64::from(u8::from(d))),
         };
         draggable != Some(0.0) && !set(value(ty.hold_prop(0))) && !set(value(ty.hold_prop(1)))
     }

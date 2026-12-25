@@ -3232,6 +3232,7 @@ impl<'a> SourceReader<'a> {
                             k + 1
                         ),
                         mark: m,
+                        args: Box::default(),
                     });
                 };
                 let ty = self.outlined(st).elems[x.index()].component_type;
@@ -3239,6 +3240,13 @@ impl<'a> SourceReader<'a> {
                     None => first = Some(ty),
                     Some(f) if f != ty => {
                         return Err(Error::NameTypeChangesWithBranch {
+                            args: Box::new(crate::diagnostics::type_change_args(
+                                &format!("${display}"),
+                                name,
+                                "item",
+                                "<repeat>",
+                                ("tags", "firstType", f.tag(), "secondType", ty.tag()),
+                            )),
                             written: format!("${display}"),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
@@ -3945,6 +3953,7 @@ impl<'a> SourceReader<'a> {
                                     name.trim()
                                 ),
                                 mark: m,
+                                args: Box::default(),
                             });
                         }
                         let container = {
@@ -6381,7 +6390,7 @@ impl<'a> SourceReader<'a> {
         if let Some(k) = parse_index(chars()) {
             return Ok(IndexPlan::constant(k));
         }
-        if let Some(k) = rounded_index(&chars().collect::<String>()) {
+        if let Some(k) = whole_index(&chars().collect::<String>()) {
             return Ok(IndexPlan::constant(k));
         }
         if names_nothing(&chars().collect::<String>()) {
@@ -6466,7 +6475,7 @@ impl<'a> SourceReader<'a> {
                         neg = before == Some('-');
                         continue;
                     }
-                    match parse_index(text.chars()).or_else(|| rounded_index(&text)) {
+                    match parse_index(text.chars()).or_else(|| whole_index(&text)) {
                         Some(k) => terms.push(IndexTerm::Const(k)),
                         // A number that is not finite: the whole index
                         // names nothing, whatever else it adds.
@@ -6569,8 +6578,8 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 
 /// Whether index `nodes` are an expression the build reads as a number
 /// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
-/// function call or an operator other than `+` and `-`, or a reference to
-/// an entry, or two values side by side; a bare letter
+/// function call, an operator other than `+` and `-` or, beside a
+/// reference, a decimal point, or a reference to an entry, or two values side by side; a bare letter
 /// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
@@ -6584,6 +6593,8 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // A part of a whole beside a reference (`$i+0.5`).
+        || text.contains('.') && nodes.iter().any(|&n| d.kind(n) == NodeKind::Macro)
         // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
         || nodes
             .iter()
@@ -6619,12 +6630,12 @@ pub(super) fn names_nothing(text: &str) -> bool {
     text.trim().parse::<f64>().is_ok()
 }
 
-/// Index text that is a finite number that is no integer (`2.5`), rounded
-/// to one (NAMES-1.3, decided over ADR 0041 §3 on #2880).
-pub(super) fn rounded_index(text: &str) -> Option<i64> {
-    let v = text.trim().parse::<f64>().ok().filter(|v| v.is_finite())?;
-    let r = v.round();
-    (r.abs() < i64::MAX as f64).then_some(r as i64)
+/// Index text that is a whole number written another way (`2.0`, `1e1`).
+/// One written that is no whole number (`2.5`) names nothing: only a
+/// computed index is rounded (NAMES-1.3, DIAGNOSTICS-2.7, #2880, #3078).
+pub(super) fn whole_index(text: &str) -> Option<i64> {
+    let v = text.trim().parse::<f64>().ok()?;
+    (v.fract() == 0.0 && v.abs() < i64::MAX as f64).then_some(v as i64)
 }
 
 /// An integer as `str::parse::<i64>` reads it, from `chars` with no
@@ -8050,6 +8061,7 @@ impl<'a> SourceReader<'a> {
                 name,
                 reason,
                 mark: m,
+                args: Box::default(),
             });
         }
         let (def, type0) = (self.choice(cid), *types.first()?);
@@ -8058,6 +8070,13 @@ impl<'a> SourceReader<'a> {
         {
             let choice = self.elem_label(def.at.0, def.at.1);
             let what = if def.reactive { "case" } else { "option" };
+            let args = Box::new(crate::diagnostics::type_change_args(
+                &written,
+                &name,
+                what,
+                &choice,
+                ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+            ));
             return Some(Error::NameTypeChangesWithBranch {
                 written,
                 reason: format!(
@@ -8068,6 +8087,7 @@ impl<'a> SourceReader<'a> {
                 choice,
                 name,
                 mark: m,
+                args,
             });
         }
         Some(Error::Unsupported(format!(
@@ -8160,8 +8180,16 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${}", self.dast.macro_written(m));
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", "group", "secondType", one.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${}", self.dast.macro_written(m)),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -8169,6 +8197,7 @@ impl<'a> SourceReader<'a> {
                 one.tag(),
             ),
             mark: m,
+            args,
         })
     }
 
@@ -8213,6 +8242,7 @@ impl<'a> SourceReader<'a> {
                         choice,
                         name,
                         mark: m,
+                        args: Box::default(),
                     });
                 }
             }
@@ -8225,6 +8255,13 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", first.tag(), "secondType", other.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
             written,
             reason: format!(
@@ -8235,6 +8272,7 @@ impl<'a> SourceReader<'a> {
             choice,
             name,
             mark: m,
+            args,
         })
     }
 
@@ -8738,6 +8776,7 @@ impl<'a> SourceReader<'a> {
                 who_holds(def, &several),
             ),
             mark: m,
+            args: Box::default(),
         })
     }
 
@@ -8925,6 +8964,7 @@ impl<'a> SourceReader<'a> {
                 "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
+            args: Box::default(),
         }
     }
 
@@ -8983,6 +9023,7 @@ impl<'a> SourceReader<'a> {
                 b.tag(),
             ),
             mark,
+            args: Box::default(),
         })
     }
 
@@ -9271,8 +9312,22 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${display}");
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            (
+                "items",
+                "firstItemType",
+                i0.tag(),
+                "secondItemType",
+                i1.tag(),
+            ),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${display}"),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -9281,6 +9336,7 @@ impl<'a> SourceReader<'a> {
                 i1.tag(),
             ),
             mark: m,
+            args,
         })
     }
 

@@ -546,6 +546,7 @@ pub(super) const fn definition(
             derived_items: false,
             hide_condition: false,
             prefill_condition: false,
+            text_drawn: false,
             rebuilt_on_copy: false,
             gathered_whole: false,
             value_in_text: false,
@@ -1014,6 +1015,13 @@ impl ComponentDef {
         self.flags.derived_items = true;
         self
     }
+    /// It draws its `text` where that is the one text written in it
+    /// ([`super::Flags::text_drawn`]).
+    pub(super) const fn text_drawn(mut self) -> Self {
+        self.flags.text_drawn = true;
+        self
+    }
+
     /// Its planner reads a `prefill` condition
     /// ([`super::Flags::prefill_condition`]).
     pub(super) const fn prefill_condition(mut self) -> Self {
@@ -2407,6 +2415,7 @@ macro_rules! component {
     (@kind Bool($d:expr)) => { $crate::components::AttrKind::Bool { default: $d } };
     (@kind Number($d:expr)) => { $crate::components::AttrKind::Number { default: $d } };
     (@kind Literal($d:expr)) => { $crate::components::AttrKind::Literal { default: $d } };
+    (@kind Limit) => { $crate::components::AttrKind::Limit };
     (@kind On) => { $crate::components::AttrKind::On };
     (@kind Written) => { $crate::components::AttrKind::Written };
     (@kind LiteralFlag) => { $crate::components::AttrKind::LiteralFlag };
@@ -2424,7 +2433,7 @@ macro_rules! component {
     (@kind $other:ident $(($($karg:tt)*))?) => {
         compile_error!(concat!(
             "component!: attribute kind `", stringify!($other),
-            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
+            "` is not one of Scalar, Value, Point, Points, Points(max), Flag(default), OptFlag, Bool(default), Number(default), Literal(default), Limit, On, Written, LiteralFlag, Content, Text, Choice(values), Length, ChoiceOrRef(values), LengthOrRef, Math, Ref, Component, Link, After(event)"
         ))
     };
     (@field Scalar) => { Option<$crate::compile::api::Source> };
@@ -2441,6 +2450,7 @@ macro_rules! component {
     (@field Bool($d:expr)) => { bool };
     (@field Number($d:expr)) => { f64 };
     (@field Literal($d:expr)) => { $crate::error::Result<f64> };
+    (@field Limit) => { $crate::error::Result<$crate::components::Limit> };
     (@field On) => { bool };
     (@field Written) => { bool };
     (@field LiteralFlag) => { Option<Option<bool>> };
@@ -2469,6 +2479,7 @@ macro_rules! component {
     (@get Bool($d:expr), $r:ident, $a:expr) => { $r.bool($a, $d) };
     (@get Number($d:expr), $r:ident, $a:expr) => { $r.number($a, $d) };
     (@get Literal($d:expr), $r:ident, $a:expr) => { $r.literal($a, $d) };
+    (@get Limit, $r:ident, $a:expr) => { $r.limit($a) };
     (@get On, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get Written, $r:ident, $a:expr) => { $r.bool($a, false) };
     (@get LiteralFlag, $r:ident, $a:expr) => { $r.literal_flag($a) };
