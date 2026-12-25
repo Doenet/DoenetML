@@ -323,6 +323,11 @@ impl Planning<'_> {
             }
             let Some(a) = d.attr(node, def.name) else {
                 if for_entries && def.unnamed {
+                    if def.name != "hide"
+                        && let Some(source) = self.case_list_setting(t, e, def.name)?
+                    {
+                        self.tables[t.index()].plans[e.index()].props[pi] = source;
+                    }
                     continue;
                 }
                 // Not written: the setting of a sole child that is one
@@ -376,8 +381,11 @@ impl Planning<'_> {
                 // it starts, which a request may change (ATTRIBUTES-2.3).
                 // An extend made whole from its referent has no value of its
                 // own for it to start: a constant, as its flags are (#4557).
-                Some(text) if def.name == "hide" && self.hide_named => {
-                    let on = literal_setting(def.name, &text);
+                Some(text)
+                    if def.name == "hide"
+                        && self.hide_named
+                        && let Some(on) = literal_hide(&text) =>
+                {
                     match self.tables[t.index()].plans[e.index()].list {
                         ListLen::AsReferent => Source::constant(on),
                         _ => Source::given(on),
@@ -429,17 +437,21 @@ impl Planning<'_> {
                         }
                     }
                 }
-                Some(text) => Source::constant(literal_setting(def.name, &text)),
+                Some(text) if def.name != "hide" || literal_hide(&text).is_some() => {
+                    Source::constant(literal_setting(def.name, &text))
+                }
                 // `hide` as a condition (`hide="not $s"`, VALUES-1.3): its
-                // ports after the plan's.
-                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                // ports after the plan's. So is text that is not `true` or
+                // `false` (`hide="1"`, `hide="not 1"`): a type mix, with a
+                // warning at it (VALUES-1.4, #4485).
+                _ if def.name == "hide" && self.rd.single_macro(a).is_none() => {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => {
+                _ => {
                     let v = self.rd.plan_value(
                         &mut self.ar,
                         t,
@@ -654,28 +666,27 @@ impl Planning<'_> {
         Ok(Some((self.ar.push_ref(owner), entry)))
     }
 
+    /// The one reference element `node` is made from: its `extend`, else
+    /// its one child, when that is one.
+    fn all_it_holds(&self, node: NodeId) -> Option<NodeId> {
+        let d = self.rd.dast;
+        let extend = d
+            .attrs(node)
+            .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)));
+        if let Some(a) = extend {
+            return self.rd.single_macro(a);
+        }
+        // Beside other items it is some of the entries, not the list.
+        let mut items = (d.children(node).iter().copied())
+            .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
+        let first = items.next().filter(|&n| d.kind(n) == NodeKind::Macro)?;
+        items.next().is_none().then_some(first)
+    }
+
     /// The list over a value that the one of element `node` names whole,
     /// by its `extend` or its one child, when it names one.
     fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
-        let d = self.rd.dast;
-        let from = d
-            .attrs(node)
-            .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)));
-        let m = match from {
-            Some(a) => self.rd.single_macro(a),
-            None => {
-                // Beside other items it is some of the entries, not the list.
-                let mut items = d
-                    .children(node)
-                    .iter()
-                    .copied()
-                    .filter(|&n| d.kind(n) != NodeKind::Text || !d.str(n).trim().is_empty());
-                items
-                    .next()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro && items.next().is_none())
-            }
-        };
-        let Some(m) = m else {
+        let Some(m) = self.all_it_holds(node) else {
             return Ok(None);
         };
         let n = self.ar.refs.len();
@@ -708,6 +719,96 @@ impl Planning<'_> {
                 .is_some_and(|(up, e)| {
                     matches!(self.rd.referent_row(up, e).body, Body::Repeat { template } if template == rt)
                 })
+    }
+
+    /// Setting `name` of the list that list `e`, standing in a case or an
+    /// option, shows again by its value (one as long as a value says): its
+    /// own there, as what reads the case shown chooses among the settings
+    /// its lists have, not those they show by.
+    fn case_list_setting(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        name: &'static str,
+    ) -> Result<Option<Source>> {
+        let row = self.rd.own_row(t, e);
+        let (node, scope) = (row.node, row.name_scope);
+        // Of digits and decimals, one it writes puts off the other.
+        let coupled = match name {
+            "displayDigits" => "displayDecimals",
+            "displayDecimals" => "displayDigits",
+            _ => name,
+        };
+        let in_branch = (self.rd.outlined_parent(t))
+            .is_some_and(|(up, x)| matches!(self.rd.own_row(up, x).body, Body::Choice(_)));
+        if !in_branch || row.copy.unlinked() || self.rd.dast.attr_peek(node, coupled).is_some() {
+            return Ok(None);
+        }
+        let Some(mut whole) = self.whole_of(t, scope, node) else {
+            return Ok(None);
+        };
+        // A sort or a shuffle shows by the settings of the list it orders,
+        // where it writes none.
+        while let Some(of) = self.ordered_list(t, &whole, [name, coupled]) {
+            whole = of;
+        }
+        // What a sort writes, which is no prop of its.
+        if let Some((_, node)) = self.names_a_sort(t, &whole)
+            && let Some(a) = self.rd.dast.attr_peek(node, name)
+            && let Some(text) = self.rd.attr_text(a)
+        {
+            return Ok(Some(Source::constant(literal_setting(name, &text))));
+        }
+        let q = self.ar.push_ref(whole);
+        let found = self.setting_of(t, q, name, false)?;
+        if found.is_none() {
+            self.ar.truncate_refs(q.index());
+        }
+        Ok(found)
+    }
+
+    /// What element `node` of template `t` is all of, named whole: the plan
+    /// of its one reference, which is not kept.
+    fn whole_of(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Option<RefPlan> {
+        let m = self.all_it_holds(node)?;
+        let n = self.ar.refs.len();
+        let p = self.rd.plan_ref(&mut self.ar, t, scope, m).ok();
+        let plan = p.map(|p| self.ar.refs[p.index()].clone());
+        self.ar.truncate_refs(n);
+        plan.filter(|of| of.prop.is_none() && of.entries.is_empty() && !of.names_nothing())
+    }
+
+    /// The sort or shuffle that `plan` of template `t` names, by names
+    /// alone, with its node.
+    fn names_a_sort(&self, t: TemplateId, plan: &RefPlan) -> Option<(ElemId, NodeId)> {
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let row = self.rd.own_row(self.rd.template_up(t, plan.hops), x);
+        (row.node != NodeId::NONE && row.component_type.reads_literals_as_math())
+            .then_some((x, row.node))
+    }
+
+    /// The list that the sort or shuffle `plan` of template `t` names is all
+    /// of (`<sort>$l</sort>`), where it writes none of `settings`.
+    fn ordered_list(
+        &mut self,
+        t: TemplateId,
+        plan: &RefPlan,
+        settings: [&str; 2],
+    ) -> Option<RefPlan> {
+        let (x, node) = self.names_a_sort(t, plan)?;
+        let writes = |s: &&str| self.rd.dast.attr_peek(node, s).is_some();
+        if settings.iter().any(writes) {
+            return None;
+        }
+        let rt = self.rd.template_up(t, plan.hops);
+        let mut of = self.whole_of(rt, x, node)?;
+        of.hops += plan.hops;
+        Some(of)
     }
 
     /// Setting `name` of the component element `e` extends whole, a
@@ -855,7 +956,8 @@ impl Planning<'_> {
     }
 
     /// A `hide` written as an expression (`hide="not $b"`), a condition
-    /// (ATTRIBUTES-1.3, ADR 0113), of a type whose planner reads only a
+    /// (ATTRIBUTES-1.3, ADR 0113), or as text that is not `true` or `false`
+    /// (`hide="1"`, a type mix, #4485), of a type whose planner reads only a
     /// literal or a reference and left it off: a button, a sequence, a
     /// select, a repeat, a collect. Its ports go after the plan's. One hidden
     /// whatever it writes (an action in a `<triggerSet>`) stays so.
@@ -881,7 +983,7 @@ impl Planning<'_> {
             Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))) => *v != 1.0,
             _ => false,
         };
-        if !off || !self.is_attr_expression(a) {
+        if !off || !self.is_flag_condition(a) {
             return Ok(());
         }
         d.attr(node, "hide");
@@ -1050,8 +1152,8 @@ impl Planning<'_> {
             }
             if let Some(a) = self.rd.dast.attr_peek(row.node, "hide") {
                 return Some(match self.rd.attr_text(a) {
-                    Some(text) => WrittenHide::Literal(literal_setting("hide", &text)),
-                    None => WrittenHide::Reference,
+                    Some(text) if let Some(on) = literal_hide(&text) => WrittenHide::Literal(on),
+                    _ => WrittenHide::Reference,
                 });
             }
             match row.extend {
@@ -1060,6 +1162,16 @@ impl Planning<'_> {
             }
         }
         None
+    }
+
+    /// Whether attribute `a`, a `hide`, `fixed` or `disabled`, is read as a
+    /// condition: an expression, or text that is neither `true` nor `false`
+    /// (`2 > 1`, or `1`, a type mix, VALUES-1.4).
+    pub(super) fn is_flag_condition(&self, a: AttrId) -> bool {
+        match self.rd.attr_text(a) {
+            Some(text) => literal_hide(&text).is_none(),
+            None => self.is_attr_expression(a),
+        }
     }
 
     fn sole_child_setting(
@@ -1246,6 +1358,16 @@ enum WrittenHide {
 /// Whether type `ty` is a list over a value: maths', texts' or booleans'.
 fn is_list_whole(ty: ComponentType) -> bool {
     is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether a `hide` written as `text` hides, 1 or 0: bare or `true`, or
+/// `false`, in any case; None for other text, which is read as a condition.
+fn literal_hide(text: &str) -> Option<f64> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "" | "true" => Some(1.0),
+        "false" => Some(0.0),
+        _ => None,
+    }
 }
 
 /// A display setting `name` written as the literal `text`: a number as

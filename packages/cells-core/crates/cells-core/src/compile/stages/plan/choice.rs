@@ -46,7 +46,7 @@ impl<'a> Planning<'a> {
     ) -> Result<Source> {
         let d = self.rd.dast;
         Ok(match d.attr(node, "hide") {
-            Some(a) if self.rd.attr_text(a).is_some() => {
+            Some(a) if self.rd.attr_text(a).is_some() && !self.is_flag_condition(a) => {
                 Source::constant(if self.rd.attr_flag(node, "hide") {
                     1.0
                 } else {
@@ -55,7 +55,7 @@ impl<'a> Planning<'a> {
             }
             // An expression is a condition, planned with the cases' (ATTRIBUTES-1.3,
             // ADR 0113), or a select's after it (`hide_condition`).
-            Some(a) if self.is_attr_expression(a) => Source::constant(0.0),
+            Some(a) if self.is_flag_condition(a) => Source::constant(0.0),
             Some(a) => {
                 self.rd
                     .plan_value(&mut self.ar, t, scope, "hide", d.attr_children(a), None)?
@@ -122,7 +122,7 @@ impl<'a> Planning<'a> {
                 }
             } else {
                 match d.attr(node, "hide") {
-                    Some(a) if self.is_attr_expression(a) => {
+                    Some(a) if self.is_flag_condition(a) => {
                         Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
                     }
                     _ => self.hide_of_choice(t, e, node, scope)?,
@@ -190,7 +190,7 @@ impl<'a> Planning<'a> {
         }
         let mut wiring = ElemWiring::of(own_type);
         let hide = match d.attr(node, "hide") {
-            Some(a) if self.is_attr_expression(a) => {
+            Some(a) if self.is_flag_condition(a) => {
                 Source::own(self.plan_condition(t, e, &mut wiring, d.attr_children(a))?)
             }
             _ => hide,

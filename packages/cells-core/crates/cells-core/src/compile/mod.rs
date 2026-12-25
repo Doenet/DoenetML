@@ -300,10 +300,39 @@ pub(crate) fn compile(
     })
 }
 
+/// A type mix in text (`not 1`) is told at what holds the text (VALUES-1.4,
+/// #4485): the tag whose content it is, or the attribute.
+fn tell_at_owners(dast: &Dast, list: &mut [Diagnostic]) {
+    let in_text = |d: &Diagnostic| {
+        d.code == "doenet-w0203"
+            && d.attribute.is_none()
+            && d.node.is_some_and(|n| dast.kind(n) == NodeKind::Text)
+    };
+    if !list.iter().any(in_text) {
+        return;
+    }
+    for d in list.iter_mut().filter(|d| in_text(d)) {
+        let text = d.node.expect("a text");
+        for n in NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element) {
+            if dast.children(n).contains(&text) {
+                d.node = Some(n);
+                break;
+            }
+            let of = (dast.attrs(n)).find(|&a| dast.attr_children(a).contains(&text));
+            if let Some(a) = of {
+                d.node = Some(n);
+                d.attribute = Some(dast.attr_name(a).to_string());
+                break;
+            }
+        }
+    }
+}
+
 /// What is wrong with a choice a repeat gives is told at what the author
 /// wrote, once for all the choices written for it; with a condition an
 /// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    tell_at_owners(dast, list);
     for d in list.iter_mut() {
         let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
         d.node = of.or(d.node);

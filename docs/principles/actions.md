@@ -3376,8 +3376,8 @@ expectedFailures:
             - 'after step 2 (setBoolean): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
             - 'after step 3 (click): unexpected warning doenet-w0102 at "<callAction name=\"ca\"'
     cells:
-        ref: "#3840, #3011"
-        reason: "$t, declared as different tags in the two cases, is an unknown reference, so the callAction has no target; and no resample action"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "whether the target picked now has the action is known only as the document runs, and diagnostics are given when it is compiled"
         fails:
             - 'after the load: no info at "actionName=\"resample\""'
             - "after step 1 (click): no info at \"actionName=\\\"resample\\\"\""

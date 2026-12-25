@@ -5190,15 +5190,6 @@ expectedFailures:
             - 'after the load: no warning at "isResponse'
             - 'after step 1 (typeMath): no warning at "isResponse'
             - 'after step 2 (submit): no warning at "isResponse'
-    cells:
-        ref: "#3748"
-        reason: "the singular shows a blank with no error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a.submittedResponse'
-            - 'after step 1 (typeMath): no error at "$a.submittedResponse'
-            - "after step 2 (submit): shows"
-            - 'after step 2 (submit): no error at "$a.submittedResponse'
 ```
 
 ```yaml case

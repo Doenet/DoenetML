@@ -2900,7 +2900,7 @@ impl<'a> PlanCtx<'_, 'a> {
     /// The element's reference to the count of the children it adds to
     /// its target, an adder with a static target's (ADR 0138).
     pub(crate) fn added_count_ref(&self) -> Option<RefId> {
-        self.p.rd.added_count_ref(self.t, self.e)
+        self.p.rd.added_count_ref(&self.p.ar, self.t, self.e)
     }
 
     /// Bare reference `p`, an action's target, to a wrapper of one (or a
@@ -3499,6 +3499,24 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// The text the element that `p` names writes: an input's prefill,
+    /// else its content, where that is text alone.
+    pub(crate) fn text_written_at(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let node = rd.referent_row(t, e).node;
+        if node == NodeId::NONE {
+            return None;
+        }
+        match ["prefill", "prefillLatex"]
+            .iter()
+            .find_map(|name| rd.dast.attr_peek(node, name))
+        {
+            Some(a) => rd.attr_text(a),
+            None => self.written_text(rd.dast.children(node)),
+        }
+    }
+
     /// Whether the brackets in the element's own text, or in that of its
     /// attribute `name`, don't balance, so they are ignored: a piece they
     /// leave unreadable is a blank, with nothing more said than the lint
@@ -4059,6 +4077,19 @@ impl<'a> PlanCtx<'_, 'a> {
         cap: usize,
     ) -> Option<(ComponentType, Option<Vec<RefId>>)> {
         self.p.repeat_object_refs(self.t, p, cap)
+    }
+
+    /// The count of the repeat of one component each that reference `p`
+    /// names, and a reference to the component of each of its first `n`
+    /// iterations, the missing value past its count (#3380). None for
+    /// anything else.
+    pub(crate) fn live_repeat_objects(
+        &mut self,
+        p: RefId,
+        n: usize,
+    ) -> Option<(RefId, Vec<RefId>)> {
+        let (_, refs) = self.p.first_repeat_objects(self.t, p, n)?;
+        Some((self.items_count(p)?, refs))
     }
 
     /// The items of the list of components reference `p` names, each a
