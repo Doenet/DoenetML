@@ -181,7 +181,7 @@ impl Reader<'_> {
         let d = self.dast;
         let tag = d.str(self.clone_source(ar, t, e)?);
         if d.attr_is_blank(a) {
-            let bare = d.attr_children(a).iter().all(|&k| d.str(k).is_empty());
+            let bare = d.attr_children(a).is_empty();
             let has_one = matches!(tag, "text" | "label" | "list")
                 || tag.ends_with("List")
                 || tag == "boolean" && bare;

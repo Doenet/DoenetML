@@ -83,7 +83,7 @@ macro_rules! scalar_ops {
             /// A symbolic instruction `Sym(n, n_out, sym, start)`: inputs are
             /// `operands[start..start + n]`; its kind and memo are
             /// `Program::syms[sym]`.
-            Sym(u8, u8, SymIdx, OperandIdx),
+            Sym(u16, u8, SymIdx, OperandIdx),
             /// A vector operator `Vec(n_in, n_out, op, start)`: the operator is
             /// `Program::vecs[op]`, inputs are `operands[start..start + n_in]`,
             /// outputs the `n_out` cells from the instruction's `out`.

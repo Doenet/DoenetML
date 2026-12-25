@@ -1,7 +1,7 @@
 //! `<sampleRandomNumbers>`: its definition and its planner.
 
 use super::select_random_numbers::{
-    RandomParams, draw_count, picks, plan_random, plan_random_sampler,
+    MAX_SAMPLES, RandomParams, draw_count, picks, plan_random, plan_random_sampler,
 };
 use crate::compile::api::*;
 use crate::components::define::*;
@@ -113,13 +113,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     // A count read from a value is a capped list's live length (ADR 0129).
     let n = std::mem::replace(&mut attrs.numSamples, Ok(1.0));
-    let (n, live) = picks(
-        ctx,
-        "numSamples",
-        n,
-        true,
-        super::select_random_numbers::MAX_SAMPLES,
-    )?;
+    let (n, live) = picks(ctx, "numSamples", n, true, MAX_SAMPLES)?;
     plan_random_sampler!(ctx, attrs, n, live, numSamples, Some(Props::PORTS.resampleCount), resampleCount: Wire::param(param::RESAMPLES, 0.0))
 }
 
@@ -130,10 +124,5 @@ mod spec;
 /// How many numbers its record draws (`numSamples`): a reference to it among
 /// a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count(
-        "numSamples",
-        Attrs::of(record).numSamples,
-        super::select_random_numbers::MAX_SAMPLES,
-    )
-    .ok()
+    draw_count("numSamples", Attrs::of(record).numSamples, MAX_SAMPLES).ok()
 }

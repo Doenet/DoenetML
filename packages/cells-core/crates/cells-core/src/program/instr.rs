@@ -81,6 +81,10 @@ pub enum SymKind {
     /// the coordinate is where it holds no math (a numeric math), which
     /// the build reads instead.
     Coordinate,
+    /// An entry of a math's tuple (`$m.x`), the expression in input 0, as a
+    /// number: as [`SymKind::Coordinate`], but as written, not simplified
+    /// (math.content), with that math beside its number (ADR 0141).
+    EntryNumber,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -925,8 +929,8 @@ pub enum SymKind {
     /// missing value, one that entry, more a list. A live length that is
     /// no whole number from 0 is none. One-way.
     LiveList {
-        /// How many entries it holds.
-        n: u8,
+        /// How many entries it holds: a sampler's may be a thousand.
+        n: u16,
         /// Cells per entry.
         width: u8,
         /// Where the list sits among brackets (LISTS-2.9): what they make
@@ -1875,7 +1879,7 @@ impl SymKind {
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate | SymKind::Coordinate => 1,
+            SymKind::Evaluate | SymKind::Coordinate | SymKind::EntryNumber => 1,
             // The point asked, whichever coordinate is.
             SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
@@ -2130,7 +2134,7 @@ impl SymKind {
     /// `angled` (#3428).
     pub(crate) fn live_coords(n: usize, angled: bool) -> SymKind {
         SymKind::LiveList {
-            n: crate::limits::byte(n),
+            n: crate::limits::two_bytes(n),
             width: 1,
             bracket: match angled {
                 true => Bracketed::Angled,
@@ -2354,6 +2358,7 @@ impl OpSpec {
                 SymKind::IsBlank
                 | SymKind::Evaluate
                 | SymKind::Coordinate
+                | SymKind::EntryNumber
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::CoordCount
@@ -2585,7 +2590,7 @@ impl OpSpec {
         let park = |operands: &mut Operands, leaves: &[CellIdx]| {
             let start = OperandIdx::new(operands.cells.len() as u32);
             operands.cells.extend_from_slice(leaves);
-            (start, leaves.len() as u8)
+            (start, crate::limits::two_bytes(leaves.len()))
         };
         match *self {
             OpSpec::Sym(kind) => {
@@ -2598,6 +2603,7 @@ impl OpSpec {
             }
             OpSpec::Vec(v) => {
                 let (start, n) = park(operands, inputs);
+                let n = crate::limits::byte(n.into());
                 Op::Vec(n, v.n_out() as u8, operands.intern(v), start)
             }
             _ => self.bind_scalar(inputs),
@@ -2696,6 +2702,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::Evaluate),
             OpSpec::Sym(SymKind::Coordinate),
+            OpSpec::Sym(SymKind::EntryNumber),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -3171,6 +3178,7 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::EntryNumber => 164,
                     SymKind::AsWritten => 123,
                     SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
@@ -3212,7 +3220,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 192;
+    const N_TAGS: usize = 193;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

@@ -2875,6 +2875,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shows_nothing_at_times(p)
     }
 
+    /// Whether reference `p` names bare a conditional that never shows a
+    /// case: each one's condition is written `false`.
+    pub(crate) fn never_shows(&self, p: RefId) -> bool {
+        self.p.never_shows(self.t, p)
+    }
+
     /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
     pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
         self.p.may_be_missing(p)
@@ -5327,13 +5333,16 @@ impl<'a> PlanCtx<'_, 'a> {
     /// [`live_cap`](Self::live_cap) for one that reads `least` where the
     /// load finds no more.
     pub(crate) fn live_cap_from(&self, least: usize) -> usize {
-        use crate::components::operators::sort::MAX_READ_ITEMS;
+        self.live_cap_up_to(least, crate::components::operators::sort::MAX_READ_ITEMS)
+    }
+
+    /// [`live_cap_from`](Self::live_cap_from) for one that no operator's
+    /// width bounds, but `most`.
+    pub(crate) fn live_cap_up_to(&self, least: usize, most: usize) -> usize {
         (self.p.host.live_needs.items)
             .get(&self.node())
             .map_or(least, |&n| {
-                usize::try_from(n)
-                    .unwrap_or(usize::MAX)
-                    .clamp(least, MAX_READ_ITEMS)
+                usize::try_from(n).unwrap_or(usize::MAX).clamp(least, most)
             })
     }
 

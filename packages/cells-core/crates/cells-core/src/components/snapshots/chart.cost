@@ -1,6 +1,6 @@
-its values are its children, whatever its type: cells 44 · essential 1 · constant 43 · instrs 0 · components 15
-a title is no value, and series are series: cells 109 · essential 0 · constant 109 · instrs 0 · components 28
+its values are its children, whatever its type: cells 42 · essential 1 · constant 41 · instrs 0 · components 15
+a title is no value, and series are series: cells 102 · essential 0 · constant 102 · instrs 0 · components 28
 no type, or one it does not know, is none: cells 29 · essential 0 · constant 29 · instrs 0 · components 7
-a chart's aspectRatio, barWidth and title: cells 93 · essential 0 · constant 93 · instrs 0 · components 15
+a chart's aspectRatio, barWidth and title: cells 94 · essential 0 · constant 94 · instrs 0 · components 15
 a chart's size, width and short description read back: cells 44 · essential 0 · constant 44 · instrs 0 · components 10
-a chart's categories: cells 475 · essential 0 · constant 294 · instrs 181 · components 15
+a chart's categories: cells 472 · essential 0 · constant 291 · instrs 181 · components 15
