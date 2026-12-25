@@ -86,11 +86,33 @@ spec! {
     case "more points than a cobweb holds" {
         doenet r#"<function name="f">x^2</function>
                   <graph>
-                    <cobwebPolyline name="cw" numPoints="100" function="$f"
+                    <cobwebPolyline name="cw" numPoints="130" function="$f"
                         initialPoint="(0.5, 0)" lockToSolution/>
                   </graph>"#;
         diagnostics["cells-limit-reached"]
-        expect { "cw.numPoints" = 18, "cw.vertex2" = (0.5, 0.25) }
+        expect { "cw.numPoints" = 100, "cw.vertex2" = (0.5, 0.25) }
+    }
+
+    // CORE-REQUESTS row 246: every vertex asked for is there, whether the
+    // count is written or a value's.
+    case "a cobweb of many points" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph>
+                    <cobwebPolyline name="cw" numPoints="100" function="$f" initialPoint="(0, 0)" lockToSolution/>
+                    <cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/>
+                  </graph>
+                  <mathInput name="n" prefill="20"/>"#;
+        expect { "cw.numPoints" = 100, "cw.vertex100" = (49, 50), "cw.fractionCorrectVertices" = 1,
+                 "cv.numPoints" = 20, "cv.vertex20" = (9, 10) }
+        request { "n.value" = 60 }
+        expect { "cv.numPoints" = 60, "cv.vertex60" = (29, 30) }
+    }
+
+    case "the center of a cobweb of many points" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cw" numPoints="100" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <number name="m">$cw.center.x</number>"#;
+        expect { "m.value" = 24.5 }
     }
 
     case "a vertex with no numeric value is never marked correct" {
