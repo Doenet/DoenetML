@@ -52,7 +52,14 @@ impl<'a> Planning<'a> {
             matches!(ty.response(), Some(ResponseKind::Index(_)))
                 || ty.plays(Role::ImplicitChoiceInput)
         });
-        let reads_as = if matches!(self.rd.answer_is_text(t, e, el), Ok(true)) {
+        let reads_as = if let Some(ty) = self.rd.one_response_type(&self.ar, t, e) {
+            // A point it records is held as one math, a tuple.
+            Some(if ty.plays(Role::ListPoint) {
+                Role::MathValue.ty()
+            } else {
+                ty
+            })
+        } else if matches!(self.rd.answer_is_text(t, e, el), Ok(true)) {
             Some(Role::TextValue.ty())
         } else if self.rd.answer_is_boolean(t, e, el) {
             Some(Role::BooleanValue.ty())
@@ -64,6 +71,108 @@ impl<'a> Planning<'a> {
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.reads_as = reads_as;
         plan.several_responses = responses > 1;
+    }
+
+    /// Whether the text response `r` submitted is something entered
+    /// (ANSWERS-1.9): not empty, once `ever` submitted.
+    fn text_entered(&mut self, wiring: &mut ElemWiring, r: ElemId, ever: Port) -> Port {
+        let sub = wiring.hidden(Source::alias(Arg::Elem(
+            r,
+            response::Props::PORTS.submitted,
+        )));
+        let empty = self.ar.intern_literal(self.rd.dast, "");
+        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
+        let blank = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::TextEquals {
+                case_insensitive: false,
+                matching: crate::program::TextMatch::Answer,
+                blanks: true,
+            }),
+            vec![sub, empty],
+        ));
+        let not_blank = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
+        wiring.hidden(Source::computed(OpSpec::Min, vec![not_blank, ever]))
+    }
+
+    /// Whether the value `p` that response `r` submitted is something
+    /// entered (ANSWERS-1.9): a number that is one, a math not wholly
+    /// blank, a list with an entry, a text not empty, any boolean.
+    fn value_entered(
+        &mut self,
+        wiring: &mut ElemWiring,
+        t: TemplateId,
+        (p, r): (RefId, ElemId),
+        ever: Port,
+    ) -> Port {
+        // A list held entry by entry: its entries joined.
+        let listed = self.rd.entry_response(t, r).is_some();
+        if !listed && self.rd.lists_words(&self.ar, t, p) {
+            // One whose count is untold records nothing to tell by.
+            return match self.splice(t, r, p) {
+                super::lists::Splice::Entries(n) if n < crate::limits::MAX_VEC_IN => {
+                    self.text_entered(wiring, r, ever)
+                }
+                _ => ever,
+            };
+        }
+        let kind = if listed {
+            Some(ValueKind::Text)
+        } else {
+            self.recorded_kind(t, p)
+        };
+        match kind {
+            Some(ValueKind::Text) => self.text_entered(wiring, r, ever),
+            Some(ValueKind::Number) => {
+                let sub = Arg::Elem(r, response::Props::PORTS.submitted);
+                let some = wiring.hidden(Source::op(OpSpec::Le, vec![sub, sub]));
+                wiring.hidden(Source::computed_k(OpSpec::NanTo, some, 0.0))
+            }
+            Some(ValueKind::Math | ValueKind::Point) => {
+                response_entered(wiring, r, (None, false), ever)
+            }
+            Some(ValueKind::List) => response_entered(wiring, r, (None, true), ever),
+            Some(ValueKind::Boolean) | None => ever,
+        }
+    }
+
+    /// The kind of value reference `p` gives a response to record: a list
+    /// where it names what gathers one (#3668).
+    fn recorded_kind(&self, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        self.rd.ref_value_kind(&self.ar, t, p).or_else(|| {
+            let r = &self.ar.refs[p.index()];
+            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
+            (r.prop.is_none() && self.rd.own_row(rt, re).component_type.gathers())
+                .then_some(ValueKind::List)
+        })
+    }
+
+    /// An extend of an answer, or of what holds one, is named as its
+    /// referent is, as are the responses in it: `$k` is the one response,
+    /// a boolean's as `true` or `false` (ANSWERS-1.2, REFERENCES-1.9).
+    pub(super) fn settle_extended_answers(&mut self, planned: &[(TemplateId, ElemId)]) {
+        for &(t, e) in planned {
+            let ty = self.rd.own_row(t, e).component_type;
+            if !(ty.plays(Role::Response)
+                || ty.def().machinery == Some(crate::components::Machinery::Answer))
+            {
+                continue;
+            }
+            let (mut at, mut left) = ((t, e), 16);
+            while let Some(p) = self.rd.own_row(at.0, at.1).extend
+                && self.rd.own_row(at.0, at.1).copy == crate::dast::CopyKind::Extend
+                && let Some(next) = self.rd.static_target(&self.ar, at.0, p)
+                && left > 0
+            {
+                (at, left) = (next, left - 1);
+            }
+            if at != (t, e) {
+                let from = &self.tables[at.0.index()].plans[at.1.index()];
+                let (reads_as, several) = (from.reads_as, from.several_responses);
+                let plan = &mut self.tables[t.index()].plans[e.index()];
+                plan.reads_as = plan.reads_as.or(reads_as);
+                plan.several_responses |= several;
+            }
+        }
     }
 
     pub(super) fn plan_answer(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
@@ -263,8 +372,18 @@ impl<'a> Planning<'a> {
             }
             whens_read_choice = true;
         }
+        // So one with no input, whose awards are all conditions: outlining
+        // makes it none (`Outliner::conditions_alone`).
+        let conditions_alone = inputs.is_empty()
+            && !boxed_awards
+            && !self.rd.elem_children(t, e).into_iter().any(|k| {
+                let row = self.rd.owned_row(t, e, k);
+                row.written() == NodeId::NONE
+                    && (row.component_type.plays(Role::ImplicitTextInput)
+                        || row.component_type.plays(Role::ImplicitBooleanInput))
+            });
         // Then only its whens compare: it is no text or boolean answer.
-        let whens_read = whens_read_choice || in_cases;
+        let whens_read = whens_read_choice || in_cases || conditions_alone;
         let text_answer = text_answer && !whens_read;
         let boolean_answer = boolean_answer && !whens_read;
         // A math answer's content beside a `<considerAsResponses>`, with
@@ -680,6 +799,7 @@ impl<'a> Planning<'a> {
         // beside `<when>true</when>`), is still its response, so nothing
         // entered earns nothing (ANSWERS-1.9, #3759).
         let mut own_input = false;
+        let mut kind = Kind::Math { list: false };
         if !needs_input
             && read > 0
             && let Some(&(_, r)) = first
@@ -687,6 +807,26 @@ impl<'a> Planning<'a> {
             response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
             submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
             own_list = self.list_responses.contains(&(t, r));
+        } else if !needs_input
+            && let Some((_, r)) = self
+                .rd
+                .one_outside_input(t, e)
+                .filter(|(kind, _)| matches!(kind, ResponseKind::Text(_)))
+        {
+            // The one text input it reads, elsewhere: its response
+            // (ANSWERS-1.2).
+            response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
+            submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+            kind = Kind::Text;
+        } else if !needs_input && let Some((p, r)) = self.rd.one_value_response(t, e) {
+            // The one value it records is its response (ANSWERS-1.2).
+            response = Source::alias(Arg::Elem(r, response::Props::PORTS.response));
+            submitted = Source::alias(Arg::Elem(r, response::Props::PORTS.submitted));
+            kind = match self.rd.ref_value_kind(&self.ar, t, p) {
+                Some(ValueKind::Text) => Kind::Text,
+                Some(ValueKind::Number | ValueKind::Boolean) => Kind::Other,
+                _ => kind,
+            };
         } else if !needs_input
             && responses.is_empty()
             && !records_values
@@ -718,15 +858,13 @@ impl<'a> Planning<'a> {
                 submitted,
                 credit: Source::own(best),
                 weight,
-                kind: Kind::Math { list: own_list },
-                // A recorded value is never blank: something was entered.
-                despite_blank,
-                entered_by: if records_values {
-                    Vec::new()
-                } else {
-                    responses.iter().map(|&(_, r)| r).collect()
+                kind: match kind {
+                    Kind::Math { .. } => Kind::Math { list: own_list },
+                    kind => kind,
                 },
-                own: (needs_input || own_input) && !records_values,
+                despite_blank,
+                entered_by: responses.iter().map(|&(_, r)| r).collect(),
+                own: needs_input || own_input,
             },
             one_input,
         )?;
@@ -1349,13 +1487,13 @@ impl<'a> Planning<'a> {
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
-        // Its responses in a repeat's iterations, unless it records values,
-        // which are never blank.
-        let below = self.rd.value_responses_of(t, e).is_empty()
-            && self.rd.iteration_responses_of(t, e).next().is_some();
+        // Its responses in a repeat's iterations, and the values it
+        // records, which may be blank too.
+        let below = self.rd.iteration_responses_of(t, e).next().is_some();
+        let values = self.rd.value_responses_of(t, e);
         let guarded = !hand
             && (!match_blanks || despite_blank.is_some())
-            && (own || below || !entered_by.is_empty());
+            && (own || below || !entered_by.is_empty() || !values.is_empty());
         let entered_below = if guarded && below {
             Source::given(0.0)
         } else {
@@ -1382,23 +1520,7 @@ impl<'a> Planning<'a> {
                     // A text: entered when not empty (VALUES-2.4); a choice
                     // input's, the text of the choice chosen (#4604), too.
                     Some(ResponseKind::Text(_) | ResponseKind::Index(_)) => {
-                        let sub = wiring.hidden(Source::alias(Arg::Elem(
-                            r,
-                            response::Props::PORTS.submitted,
-                        )));
-                        let empty = self.ar.intern_literal(d, "");
-                        let empty = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))));
-                        let blank = wiring.hidden(Source::computed(
-                            OpSpec::Sym(SymKind::TextEquals {
-                                case_insensitive: false,
-                                matching: crate::program::TextMatch::Answer,
-                                blanks: true,
-                            }),
-                            vec![sub, empty],
-                        ));
-                        let not_blank = wiring.hidden(Source::computed(OpSpec::Not, vec![blank]));
-                        // Never submitted: blank too.
-                        wiring.hidden(Source::computed(OpSpec::Min, vec![not_blank, ever]))
+                        self.text_entered(wiring, r, ever)
                     }
                     _ => response_entered(
                         wiring,
@@ -1407,6 +1529,13 @@ impl<'a> Planning<'a> {
                         ever,
                     ),
                 };
+                entered = Some(match entered {
+                    None => one,
+                    Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
+                });
+            }
+            for &(p, r) in values {
+                let one = self.value_entered(wiring, t, (p, r), ever);
                 entered = Some(match entered {
                     None => one,
                     Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
@@ -4217,12 +4346,7 @@ impl<'a> Planning<'a> {
         let at = response::Props::PORTS;
         // What a `<collect isResponse>` collects, read whole: the list of
         // their values (#3668).
-        let kind = self.rd.ref_value_kind(&self.ar, t, p).or_else(|| {
-            let r = &self.ar.refs[p.index()];
-            let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-            (r.prop.is_none() && self.rd.own_row(rt, re).component_type.gathers())
-                .then_some(ValueKind::List)
-        });
+        let kind = self.recorded_kind(t, p);
         // The element a whole reference to an input names, through a
         // case's interface the one in the case the name finds, and its
         // type: a list input's response is a list of none where none is
@@ -4307,7 +4431,12 @@ impl<'a> Planning<'a> {
                 return Err(Error::Unsupported("a response that is a list".into()));
             }
         };
-        self.tables[t.index()].plans[r.index()].props = props.into_vec();
+        let plan = &mut self.tables[t.index()].plans[r.index()];
+        plan.props = props.into_vec();
+        // Named, it is true or false, as a boolean input's response is.
+        if kind == Some(ValueKind::Boolean) {
+            plan.reads_as = Some(Role::BooleanValue.ty());
+        }
         Ok(())
     }
 
@@ -5501,8 +5630,8 @@ struct Formed {
     kind: Kind,
     /// The responses whose submitted values decide whether anything was
     /// entered (ANSWERS-1.9), when its awards' `<when>`s read them; with
-    /// `own`, its own submitted response too. Neither: no guard (its
-    /// `<when>`s read no input, or read values it records, never blank).
+    /// `own`, its own submitted response too; the values it records are
+    /// looked up. None of them: no guard.
     entered_by: Vec<ElemId>,
     /// The credit its awards with `matchBlanks` earn, kept with nothing
     /// entered, where some of its awards have it and others don't.

@@ -453,14 +453,6 @@ steps:
       expect:
           renders: { s: { value: 6 } }
           references: [{ ref: $t, value: "6" }]
-expectedFailures:
-    cells:
-        ref: "#4262"
-        reason: "a slider bound to a text is refused"
-        fails:
-            - "after the load: renders s: it is"
-            - 'after the load: unexpected error cells-value-does-not-fit at "<slider name=\"s\"'
-            - "after step 1 (slide): Error"
 ```
 
 ### slider.range: a slider follows its range and its step

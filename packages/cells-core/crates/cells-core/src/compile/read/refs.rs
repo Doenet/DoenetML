@@ -704,6 +704,40 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// How many entries property `prop` of element `e` of template `t` has
+    /// as it is written ([`ComponentType::entries_as_written`]); an extend
+    /// as its source does, and a copy none it can list.
+    pub(in crate::compile) fn entries_as_written(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        prop: &str,
+    ) -> Option<Option<usize>> {
+        let (mut t, mut e) = (t, e);
+        for _ in 0..64 {
+            let el = &self.outlined(t).elems[e.index()];
+            let written = |name: &str| {
+                let node = Some(el.node).filter(|&n| n != NodeId::NONE)?;
+                let a = self.dast.attr(node, name)?;
+                Some(self.attr_text(a).unwrap_or_default())
+            };
+            let n = el.component_type.entries_as_written(prop, written)?;
+            if ["copy", "copyWithState"]
+                .iter()
+                .any(|a| written(a).is_some())
+            {
+                return Some(None);
+            }
+            let Some(p) = el.extend else {
+                // An extend not yet resolved: its source decides, when it is.
+                return written("extend").is_none().then_some(n);
+            };
+            (t, e) = self.static_target(ar, t, p)?;
+        }
+        None
+    }
+
     /// The element a plan names, if it is in template `t` itself (a path of
     /// names without indices, no prop).
     pub(in crate::compile) fn plan_elem_target(
@@ -4922,6 +4956,9 @@ impl<'a> SourceReader<'a> {
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
+                            let sel = sel.filter(|_| {
+                                self.entries_as_written(ar, cur_t, e, name) != Some(None)
+                            });
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
