@@ -4,7 +4,7 @@
 //! nodes, which outlining makes in each case to read the case's collection
 //! as a list of its own.
 
-use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, PathPart, StrId};
+use super::{AttrId, Dast, DastWriter, DocumentPart, NodeId, NodeKind, PathPart, StrId};
 use crate::components::{ComponentType, PropType};
 
 /// What the tree has for lists of collections named in cases.
@@ -14,6 +14,61 @@ pub(crate) struct CaseLists {
     pub(crate) reads: Vec<NodeId>,
     /// The lists written, by the path each extends.
     pub(crate) lists: Vec<(Vec<StrId>, NodeId)>,
+}
+
+/// The tags that read their children as items (LISTS-2.5), where what a
+/// conditional shows is joined into them.
+const READS_ITEMS: &[&str] = &[
+    "list",
+    "numberList",
+    "mathList",
+    "textList",
+    "booleanList",
+    "sum",
+    "product",
+    "mean",
+    "median",
+    "min",
+    "max",
+    "gcd",
+    "lcm",
+    "count",
+    "variance",
+    "standardDeviation",
+    "sort",
+    "shuffle",
+    "sortIndices",
+    "tally",
+    "cumulativeSum",
+    "cumulativeProduct",
+    "cumulativeMin",
+    "cumulativeMax",
+    "differences",
+];
+
+/// The tags of one value.
+const VALUES: &[&str] = &["number", "math", "text", "boolean", "integer"];
+/// The tags of a list of values, by a literal `type` or none for `list`.
+const LISTS: &[&str] = &["list", "numberList", "mathList", "textList", "booleanList"];
+
+/// What a conditional shows, as an item of a list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Shows {
+    /// One value, whichever case is shown.
+    One,
+    /// As many values as the case shown has, or none.
+    Any,
+    /// Components of other types, or several in a case.
+    Other,
+}
+
+/// What an item, or what a case holds, is put in.
+#[derive(Clone, Copy)]
+enum Made {
+    /// A `<list>`, of this `type` if it writes one.
+    List(Option<&'static str>),
+    /// An extend, of this tag: the item is a reference to one.
+    Extend(&'static str),
 }
 
 impl Dast {
@@ -148,5 +203,414 @@ impl Dast {
             .collect();
         *self = b.dast;
         self.rare_mut().case_lists = Some(Box::new(CaseLists { reads, lists }));
+    }
+
+    /// The conditionals among other items of a list, or of a tag that reads
+    /// its children as one, written there or by name, which show as many
+    /// values as the case shown has (CHOICES-1.8), and what each case of one
+    /// holds, where a list of it makes the cases alike: each its parent,
+    /// itself, what an error in its list is marked at, and what it is put in.
+    fn shown_items(&self) -> Vec<(NodeId, NodeId, NodeId, Made)> {
+        let nodes = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
+        if !nodes().any(|n| self.str(n) == "conditionalContent") {
+            return Vec::new();
+        }
+        let named: Vec<(&str, NodeId)> = nodes()
+            .filter_map(|n| self.attr_peek(n, "name").map(|a| (n, a)))
+            .filter_map(|(n, a)| match self.attr_children(a) {
+                &[k] if self.kind(k) == NodeKind::Text => Some((self.str(k).trim(), n)),
+                _ => None,
+            })
+            .collect();
+        let (mut out, mut made) = (Vec::new(), Vec::new());
+        for n in nodes().filter(|&n| READS_ITEMS.contains(&self.str(n))) {
+            let written =
+                |k: &NodeId| self.kind(*k) != NodeKind::Text || !self.str(*k).trim().is_empty();
+            // A list of it alone is read as what it shows.
+            let alone = LISTS.contains(&self.str(n))
+                && self.children(n).iter().filter(|k| written(k)).count() == 1;
+            for &k in self.children(n) {
+                let choice = match self.kind(k) {
+                    NodeKind::Element => k,
+                    NodeKind::Macro => {
+                        let [name] = self.macro_path(k) else { continue };
+                        if self.macro_has_index(k) || self.is_function_macro(k) {
+                            continue;
+                        }
+                        let name = self.strings.get(*name).trim();
+                        let mut found = named.iter().filter(|(x, _)| *x == name);
+                        let (Some(&(_, x)), None) = (found.next(), found.next()) else {
+                            continue;
+                        };
+                        x
+                    }
+                    _ => continue,
+                };
+                if self.str(choice) != "conditionalContent" {
+                    continue;
+                }
+                let (shows, held) = self.shows(choice, &named, self.typed_list(n).is_some());
+                if shows != Shows::Any {
+                    continue;
+                }
+                // A case that is a reference to a value is an extend of it.
+                let values: Vec<_> = held
+                    .iter()
+                    .filter_map(|&(case, x)| Some((case, x, self.value_named(x, &named)?)))
+                    .collect();
+                if values.len() == held.len()
+                    || held.iter().all(|&(_, x)| {
+                        self.value_named(x, &named).is_some()
+                            || self.kind(x) == NodeKind::Element && VALUES.contains(&self.str(x))
+                    })
+                {
+                    if !values.is_empty() && !made.contains(&choice) {
+                        made.push(choice);
+                        out.extend(
+                            (values.into_iter())
+                                .map(|(case, x, tag)| (case, x, x, Made::Extend(tag))),
+                        );
+                    }
+                    // One value whatever is shown is an item as it is.
+                    if !alone && !self.always(choice) {
+                        out.push((n, k, k, Made::List(None)));
+                    }
+                    continue;
+                }
+                // Cases that are read alike only as lists: each made one,
+                // where no name reads the conditional, or each is a list to
+                // it already. Else it is refused where it is read.
+                if self.differ(&held) {
+                    if alone && choice != k {
+                        continue;
+                    }
+                    if self.named_somewhere(choice)
+                        && !held.iter().all(|&(_, x)| self.is_a_list(x, &named))
+                    {
+                        continue;
+                    }
+                    if !made.contains(&choice) {
+                        made.push(choice);
+                        out.extend(held.into_iter().map(|(case, x)| {
+                            // Text is an entry of the list's own type.
+                            let text = self.kind(x) == NodeKind::Text;
+                            (
+                                case,
+                                x,
+                                x,
+                                Made::List(text.then(|| self.typed_list(n)).flatten()),
+                            )
+                        }));
+                    }
+                }
+                if !alone {
+                    out.push((n, k, k, Made::List(None)));
+                }
+            }
+        }
+        out
+    }
+
+    /// Whether what a conditional's cases hold, `held`, is read alike only as
+    /// lists: a reference, a list made from another, or a value in one case
+    /// and a list in another.
+    fn differ(&self, held: &[(NodeId, NodeId)]) -> bool {
+        let list = |x: NodeId| LISTS.contains(&self.str(x));
+        held.iter().any(|&(_, x)| {
+            matches!(self.kind(x), NodeKind::Macro | NodeKind::Text)
+                || list(x) != list(held[0].1)
+                || self.extend_attr_count(x) > 0
+        })
+    }
+
+    /// The tag of the value `x` is a reference to by its name.
+    fn value_named(&self, x: NodeId, named: &[(&str, NodeId)]) -> Option<&'static str> {
+        if self.kind(x) != NodeKind::Macro || self.macro_has_index(x) {
+            return None;
+        }
+        let [name] = self.macro_path(x) else {
+            return None;
+        };
+        let name = self.strings.get(*name).trim();
+        let mut found = named.iter().filter(|(y, _)| *y == name);
+        let (Some(&(_, y)), None) = (found.next(), found.next()) else {
+            return None;
+        };
+        VALUES[..4].iter().copied().find(|v| *v == self.str(y))
+    }
+
+    /// Whether `<conditionalContent>` `n` always shows a case: the parser
+    /// writes an `<else>` as a case of no condition.
+    fn always(&self, n: NodeId) -> bool {
+        self.children(n).iter().any(|&k| {
+            self.kind(k) == NodeKind::Element
+                && (self.str(k) == "else"
+                    || self.str(k) == "case" && self.attr_peek(k, "condition").is_none())
+        })
+    }
+
+    /// Whether `x` is a value list, or a reference to one by its name.
+    fn is_a_list(&self, x: NodeId, named: &[(&str, NodeId)]) -> bool {
+        if self.kind(x) != NodeKind::Macro {
+            return LISTS.contains(&self.str(x));
+        }
+        let [name] = self.macro_path(x) else {
+            return false;
+        };
+        let name = self.strings.get(*name).trim();
+        !self.macro_has_index(x)
+            && named.iter().any(|(y, _)| *y == name)
+            && (named.iter().filter(|(y, _)| *y == name))
+                .all(|&(_, y)| LISTS.contains(&self.str(y)))
+    }
+
+    /// Whether macro `m` may stand for a value or a list of values, by what
+    /// its first name is.
+    fn may_be_values(&self, m: NodeId, named: &[(&str, NodeId)]) -> bool {
+        let [name] = self.macro_path(m) else {
+            return true;
+        };
+        let name = self.strings.get(*name).trim();
+        named.iter().filter(|(x, _)| *x == name).all(|&(_, x)| {
+            let tag = self.str(x);
+            VALUES.contains(&tag)
+                || LISTS.contains(&tag)
+                || READS_ITEMS.contains(&tag)
+                || matches!(tag, "mathInput" | "textInput" | "booleanInput")
+        })
+    }
+
+    /// The type of the items of list element `n`, by its tag or its `type`.
+    fn typed_list(&self, n: NodeId) -> Option<&'static str> {
+        let ty = match self.str(n) {
+            "list" => match self.attr_children(self.attr_peek(n, "type")?) {
+                &[k] if self.kind(k) == NodeKind::Text => self.str(k).trim(),
+                _ => return None,
+            },
+            "numberList" => "number",
+            "mathList" => "math",
+            "textList" => "text",
+            "booleanList" => "boolean",
+            _ => return None,
+        };
+        VALUES[..4].iter().copied().find(|v| *v == ty)
+    }
+
+    /// Whether element `n` has a name some reference mentions.
+    fn named_somewhere(&self, n: NodeId) -> bool {
+        self.attr_peek(n, "name")
+            .is_some_and(|a| match self.attr_children(a) {
+                &[k] if self.kind(k) == NodeKind::Text => self.mentions_part(self.str(k).trim()),
+                _ => true,
+            })
+    }
+
+    /// The groups that hold nothing beside other items, each with its
+    /// parent: none of a list's items (LISTS-2.4).
+    fn empty_items(&self) -> Vec<(NodeId, NodeId)> {
+        let mut out = Vec::new();
+        for n in NodeId::below(self.len()) {
+            if self.kind(n) != NodeKind::Element || !READS_ITEMS.contains(&self.str(n)) {
+                continue;
+            }
+            let blank =
+                |&k: &NodeId| self.kind(k) == NodeKind::Text && self.str(k).trim().is_empty();
+            let empty = |&k: &NodeId| {
+                self.kind(k) == NodeKind::Element
+                    && self.str(k) == "group"
+                    && self.children(k).iter().all(&blank)
+                    && self.copy_kind(k).is_none()
+                    && !self.named_somewhere(k)
+            };
+            let kids = self.children(n);
+            // Of several alone, one stays: the list has pieces, which show
+            // nothing, and keeps its count of none (ACTIONS-1.4).
+            let kept = usize::from(!kids.iter().any(|k| !blank(k) && !empty(k)));
+            out.extend(kids.iter().filter(|k| empty(k)).skip(kept).map(|&k| (n, k)));
+        }
+        out
+    }
+
+    /// The lists written as an extend alone of one thing by an index only
+    /// the run knows (`<list extend="$c[$i]"/>`), each with that attribute:
+    /// a list of what the index names now, as `<list>$c[$i]</list>` is
+    /// (LISTS-1.7). A `copy`, which holds what is named when it is made,
+    /// is none.
+    fn lists_by_index(&self) -> Vec<(NodeId, AttrId)> {
+        let elements = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
+        let mut out = Vec::new();
+        for n in elements().filter(|&n| LISTS.contains(&self.str(n))) {
+            let Some(a) = self.attr_peek(n, "extend") else {
+                continue;
+            };
+            let &[m] = self.attr_children(a) else {
+                continue;
+            };
+            let blank =
+                |&k: &NodeId| self.kind(k) == NodeKind::Text && self.str(k).trim().is_empty();
+            if self.kind(m) != NodeKind::Macro
+                || self.extend_attr_count(n) != 1
+                || self.copy_kind(n).is_none_or(|k| k.unlinked())
+                || !self.children(n).iter().all(blank)
+            {
+                continue;
+            }
+            let (&[name], Some(part)) = (self.macro_path(m), self.macro_parts(m).next()) else {
+                continue;
+            };
+            let mut indices = self.part_indices(part);
+            let (Some(index), None) = (indices.next(), indices.next()) else {
+                continue;
+            };
+            if !index.iter().any(|&k| self.kind(k) == NodeKind::Macro) {
+                continue;
+            }
+            let name = self.strings.get(name).trim();
+            let mut found = elements().filter(|&x| {
+                self.attr_peek(x, "name").is_some_and(|a| {
+                    matches!(self.attr_children(a), &[k] if self.kind(k) == NodeKind::Text
+                        && self.str(k).trim() == name)
+                })
+            });
+            if let (Some(x), None) = (found.next(), found.next())
+                && matches!(self.str(x), "collect" | "repeat" | "repeatForSequence")
+            {
+                out.push((n, a));
+            }
+        }
+        out
+    }
+
+    /// What `<conditionalContent>` `n` shows, with what each of its cases
+    /// that holds something holds, and that one's parent.
+    /// `typed` where text in a case is an entry of a list's type.
+    fn shows(
+        &self,
+        n: NodeId,
+        named: &[(&str, NodeId)],
+        typed: bool,
+    ) -> (Shows, Vec<(NodeId, NodeId)>) {
+        let is = |k: NodeId, tag: &str| self.kind(k) == NodeKind::Element && self.str(k) == tag;
+        let kids = self.children(n);
+        let cases: Vec<NodeId> = kids
+            .iter()
+            .copied()
+            .filter(|&k| is(k, "case") || is(k, "else"))
+            .collect();
+        let always = self.always(n);
+        let cases = match cases.is_empty() {
+            true => vec![n],
+            false => cases,
+        };
+        let mut one = always;
+        let mut each = Vec::with_capacity(cases.len());
+        for case in cases {
+            // The parser puts what a case holds in a group.
+            let case = match self.children(case) {
+                &[k] if is(k, "group") && self.attrs(k).next().is_none() => k,
+                _ => case,
+            };
+            let held: Vec<NodeId> = self
+                .children(case)
+                .iter()
+                .copied()
+                .filter(|&k| match self.kind(k) {
+                    NodeKind::Text => !self.str(k).trim().is_empty(),
+                    NodeKind::Element => self.str(k) != "setup",
+                    _ => true,
+                })
+                .collect();
+            match held[..] {
+                [] => one = false,
+                [k] if self.kind(k) == NodeKind::Element
+                    && (VALUES.contains(&self.str(k)) || LISTS.contains(&self.str(k))) =>
+                {
+                    one &= VALUES.contains(&self.str(k));
+                    each.push((case, k));
+                }
+                [k] if self.kind(k) == NodeKind::Macro && self.may_be_values(k, named) => {
+                    one = false;
+                    each.push((case, k));
+                }
+                [k] if self.kind(k) == NodeKind::Text
+                    && typed
+                    && crate::components::values::list::split_pieces(self.str(k).trim()).len()
+                        == 1 =>
+                {
+                    one = false;
+                    each.push((case, k));
+                }
+                _ => return (Shows::Other, Vec::new()),
+            }
+        }
+        (if one { Shows::One } else { Shows::Any }, each)
+    }
+
+    /// The tree with each of [`Dast::shown_items`] in a `<list>` of its own,
+    /// which its parent joins as one written there. None where there is none.
+    pub(crate) fn with_shown_items(&self) -> Option<Dast> {
+        let (items, empty) = (self.shown_items(), self.empty_items());
+        let named = self.lists_by_index();
+        if items.is_empty() && empty.is_empty() && named.is_empty() || self.shown_lists().is_some()
+        {
+            return None;
+        }
+        let mut made = self.clone();
+        if made.document.is_none() {
+            made.document = Some(DocumentPart {
+                nodes: made.len(),
+                path: made.path.len(),
+                hash: made.hash_all(),
+            });
+        }
+        for (parent, item) in empty {
+            made.remove_child(parent, item);
+        }
+        for (n, a) in named {
+            made.attribute_as_children(n, a);
+        }
+        let mut b = DastWriter::resume(made);
+        let list = b.intern("list");
+        let lists: Vec<(NodeId, NodeId, NodeId, NodeId)> = items
+            .into_iter()
+            .map(|(parent, item, at, made)| {
+                let l = match made {
+                    Made::List(ty) => {
+                        let attrs = ty.map_or_else(Vec::new, |ty| {
+                            let (name, ty) = (b.intern("type"), b.intern(ty));
+                            vec![(name, vec![b.leaf(NodeKind::Text, ty)])]
+                        });
+                        b.element(list, attrs, &[item])
+                    }
+                    Made::Extend(tag) => {
+                        let (tag, name) = (b.intern(tag), b.intern("extend"));
+                        b.element(tag, vec![(name, vec![item])], &[])
+                    }
+                };
+                (parent, item, l, at)
+            })
+            .collect();
+        let mut made = b.dast;
+        for &(parent, item, l, _) in &lists {
+            made.replace_child(parent, item, l);
+        }
+        made.rare_mut().shown_lists = lists.into_iter().map(|(_, _, l, at)| (l, at)).collect();
+        Some(made)
+    }
+
+    /// The lists made around conditionals ([`Dast::with_shown_items`]), each
+    /// with what it holds.
+    fn shown_lists(&self) -> Option<&[(NodeId, NodeId)]> {
+        let lists = &self.rare.as_ref()?.shown_lists[..];
+        (!lists.is_empty()).then_some(lists)
+    }
+
+    /// The conditional, or the reference to one, that list node `n` was made
+    /// around, if it was.
+    pub(crate) fn shown_list_item(&self, n: NodeId) -> Option<NodeId> {
+        self.shown_lists()?
+            .iter()
+            .find(|&&(l, _)| l == n)
+            .map(|&(_, item)| item)
     }
 }

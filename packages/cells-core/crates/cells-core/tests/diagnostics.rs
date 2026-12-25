@@ -1284,20 +1284,67 @@ fn rarely_seen_messages_send_their_values() {
             ][..],
         ),
         (
-            r#"<matrixInput name="mi" /><matrixInput extend="$mi" />"#,
+            r#"<select name="s" numToSelect="2"><option><math>x</math></option><option><math>y</math></option></select><math extend="$s" />"#,
             "cells-banned",
             &[
-                ("componentType", "matrixInput"),
+                ("componentType", "math"),
+                ("reason", "needsIndex"),
+                ("reference", "$s"),
+            ],
+        ),
+        (
+            r#"<textInput name="ti" prefill="3" /><number copy="$ti.value" />"#,
+            "cells-unsupported",
+            &[
+                ("componentType", "number"),
                 ("reason", "copy"),
-                ("reference", "$mi"),
+                ("reference", "$ti.value"),
             ],
         ),
         (
             "<select />",
             "cells-unsupported",
-            &[("componentType", "select"), ("reason", "tag")],
+            &[("componentType", "select"), ("reason", "noOptions")],
+        ),
+        (
+            r#"<select numToSelect="3"><option>a</option><option>b</option></select>"#,
+            "doenet-e0035",
+            &[("numOptions", "2"), ("numToSelect", "3")],
+        ),
+        (
+            "<answer />",
+            "cells-unsupported",
+            &[("componentType", "answer"), ("reason", "nothingToCheck")],
         ),
     ] {
         assert_eq!(args(src, code), pairs(values), "{src}");
     }
+}
+
+/// Names after a name the branches declare: the one nearest the start that a
+/// branch lacks is the error, whatever another branch lacks after it (#4602).
+/// One every branch has, whose component has no such property, stays that.
+#[test]
+fn the_nearest_name_a_branch_lacks_is_reported() {
+    let codes = |case: &str, other: &str, read: &str| -> Vec<(String, String)> {
+        diagnose_src(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b">{case}</case><else>{other}</else></conditionalContent><p>[{read}]</p>"#
+        ))
+        .iter()
+        .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+        .map(|d| {
+            let name = d.args.get("name").map(|n| n.to_string());
+            (d.code.to_string(), name.unwrap_or_default())
+        })
+        .collect()
+    };
+    let nested = r#"<group name="h"><group name="x"><math name="z">1</math></group></group>"#;
+    let shallow = r#"<group name="h"><math name="w">3</math></group>"#;
+    let lacks = |name: &str| vec![("doenet-e0093".to_string(), name.to_string())];
+    assert_eq!(codes(nested, shallow, "$h.x.y"), lacks("h.x"));
+    assert_eq!(codes(shallow, nested, "$h.x.y"), lacks("h.x"));
+    let no_prop = codes(nested, nested, "$h.x.y");
+    assert_eq!(no_prop.len(), 1, "{no_prop:?}");
+    assert_eq!(no_prop[0].0, "doenet-e0106");
+    assert_eq!(codes(nested, nested, "$h.x.z"), []);
 }

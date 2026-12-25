@@ -51,7 +51,21 @@ impl Outlining<'_> {
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
             }
+            self.settle_lists_of_copies();
         }
+    }
+
+    /// Settle the lists in the repeats container copies just made again
+    /// from their DoenetML (`<p><list>1 $v</list></p>` in a repeat of an
+    /// extended group), as those written were before the copies.
+    pub(super) fn settle_lists_of_copies(&mut self) {
+        if self.lists.is_empty() {
+            return;
+        }
+        let waiting = self.work.macros.len();
+        self.settle_lists();
+        self.copy_collections_in_lists(waiting);
+        self.cap_lists_of_positions();
     }
 
     /// Give container copy `e` its children: clones of its referent's,
@@ -170,6 +184,9 @@ impl Outlining<'_> {
         let stands = node != NodeId::NONE
             && self.dast.kind(node) == NodeKind::Element
             && !ty.plays(Role::Group)
+            // A list of components holds the items of each case's, one
+            // list (`list_settled`).
+            && !ty.plays(Role::ItemList)
             && branches
                 .iter()
                 .zip(xs)
@@ -877,9 +894,42 @@ impl Outlining<'_> {
             through.steps.push(Step::Elem(x));
             // An index into the case's collection: its iteration or its
             // pick there (ADR 0143, decision 3), a group copying it.
-            let x_el = &self.outlined(b).elems[x.index()];
-            if let Some(ix) = index.clone() {
-                let r = match x_el.body {
+            if let Some(mut ix) = index.clone() {
+                let mut x = x;
+                // Of a list of components, the item there (LISTS-2.5).
+                if self.outlined(b).elems[x.index()]
+                    .component_type
+                    .plays(Role::ItemList)
+                {
+                    let r = match self.item_listed(b, x, &ix)? {
+                        Listed::Made(y, of) => {
+                            through.steps.push(Step::Elem(y));
+                            (x, ix) = (y, of);
+                            None
+                        }
+                        // One written there, or none.
+                        Listed::Is(y, ty) => {
+                            match y {
+                                Some(y) => through.steps.push(Step::Elem(y)),
+                                None => through.steps = vec![Step::Nothing],
+                            }
+                            let rp = self.ar.push_ref(through.clone());
+                            let r = self.add_synthetic(bt, ty, StrId::NONE);
+                            let el = &mut self.outlined_mut(bt).elems[r.index()];
+                            el.extend = Some(rp);
+                            el.copy = copy;
+                            self.expand_container_copy(bt, r)?;
+                            Some(r)
+                        }
+                    };
+                    if let Some(r) = r {
+                        self.work.to_plan.push((bt, r));
+                        self.outlined_mut(bt).children = vec![Child::Elem(r)];
+                        branches.push(bt);
+                        continue;
+                    }
+                }
+                let r = match self.outlined(b).elems[x.index()].body {
                     // The iteration's one component, read through it.
                     Body::Repeat { template } => {
                         let y = self.rd().one_elem(template).ok_or_else(|| {
@@ -997,6 +1047,46 @@ impl Outlining<'_> {
         self.register_branch_names(t, ne, &branches, e);
         self.work.to_plan.push((t, ne));
         Ok(ne)
+    }
+
+    /// What index `ix` reads of list of components `x` of branch `b`: the
+    /// repeat or select of several among its items that makes it, or the one
+    /// written.
+    fn item_listed(&self, b: TemplateId, x: ElemId, ix: &IndexPlan) -> Result<Listed> {
+        use crate::compile::read::ItemMade;
+        let rd = self.rd();
+        let items = rd.list_items(b, x);
+        let unknown = || {
+            Error::Unsupported(
+                "an index into a list in a case past what only the run counts".into(),
+            )
+        };
+        let written = |k: Option<i64>| {
+            let k = k.ok_or_else(unknown)?;
+            let at = usize::try_from(k - 1).ok().and_then(|k| items.get(k));
+            let last = at.or(items.last()).ok_or_else(unknown)?;
+            let Child::Elem(y) = *last else {
+                return Err(unknown());
+            };
+            let ty = self.outlined(b).elems[y.index()].component_type;
+            Ok(Listed::Is(at.is_some().then_some(y), ty))
+        };
+        // A repeat alone gives a blank past its end as it is.
+        if let [Child::Elem(y)] = items[..]
+            && matches!(self.outlined(b).elems[y.index()].body, Body::Repeat { .. })
+        {
+            return Ok(Listed::Made(y, ix.clone()));
+        }
+        match rd.item_made_by(b, &items, ix) {
+            ItemMade::Iteration(y, _, ip) | ItemMade::Pick(y, _, ip) => Ok(Listed::Made(y, ip)),
+            ItemMade::Written(k) => written(Some(k)),
+            ItemMade::NoneMade => written(ix.constant_value()),
+            ItemMade::PastAll(_) => {
+                let ty = rd.collection_item(b, x).ok_or_else(unknown)?;
+                Ok(Listed::Is(None, ty))
+            }
+            _ => Err(unknown()),
+        }
     }
 
     /// The cycle copy `key` closes, reached again while it expands: marked
@@ -1259,7 +1349,12 @@ impl Outlining<'_> {
                     // copyWithState it takes its original's draws; in a
                     // copy it chooses for itself (CHOICES-1.1).
                     let follower = choice == Some(false);
-                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
+                    // An input's boxes start as its `prefill`, not as they
+                    // are where a `copyWithState` is made.
+                    let boxes_held = derived
+                        && component_type.is_input()
+                        && self.outlined(t).elems[root.index()].copy == CopyKind::CopyWithState;
+                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) || boxes_held {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
@@ -1803,7 +1898,12 @@ impl Outlining<'_> {
         if let Some(choice) = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
             Step::Iface(cid, path) if !path.is_empty() => Some(*cid),
             _ => None,
-        }) {
+        })
+            // A list of components is one blank then, not missing.
+            && !self.outlined(t).elems[e.index()]
+                .component_type
+                .plays(Role::ItemList)
+        {
             self.warn_missing_without_case(choice, node, m);
         }
         // `<math extend="$n"/>`, `<boolean extend="$bi"/>`: a tag over an
@@ -2924,6 +3024,14 @@ impl Outlining<'_> {
                 NodeKind::Other => false,
             })
     }
+}
+
+/// An item of a list of components in a case, as an index names it.
+enum Listed {
+    /// What this repeat or select of several makes at this index into it.
+    Made(ElemId, IndexPlan),
+    /// One written, or none past the last, of this type.
+    Is(Option<ElemId>, ComponentType),
 }
 
 /// Outlining, a read that needs clones: run again once the container copy it

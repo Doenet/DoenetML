@@ -16,15 +16,21 @@ pub(crate) struct ItemCtx<'p> {
     owner: (TemplateId, ElemId),
     /// Its type.
     owner_ty: ComponentType,
+    /// The item's.
+    item_ty: ComponentType,
     /// The item's wiring, whose hidden ports hold what the function makes.
     wiring: ElemWiring,
     /// The DoenetML, and the repeat's node in it (NONE for one outlining
     /// made), for what attributes it writes.
     dast: &'p crate::dast::Dast,
     owner_node: NodeId,
-    /// The nearest element written that the repeat is in, itself or, for a
-    /// row a type makes, the element that makes it.
-    written_node: NodeId,
+    /// What makes the item: the repeat, or, for a row a type makes, the
+    /// element that makes it: its node, then those of what it is made from
+    /// (`extend`, `copy`) in turn.
+    maker_nodes: Vec<NodeId>,
+    /// The component the maker is the same as (`extend`), as read from
+    /// the maker, and how many bodies down from it the item is.
+    maker_source: Option<(RefId, u32)>,
 }
 
 impl ItemCtx<'_> {
@@ -51,14 +57,29 @@ impl ItemCtx<'_> {
     /// the rows it makes, has a reference in it (a matrix input's
     /// `prefill="$A"`, which its boxes follow).
     pub(crate) fn maker_reads(&self, name: &str) -> bool {
-        self.written_node != NodeId::NONE
-            && self
-                .dast
-                .attr_peek(self.written_node, name)
-                .is_some_and(|a| {
-                    (self.dast.attr_children(a).iter())
-                        .any(|&n| self.dast.kind(n) == NodeKind::Macro)
-                })
+        (self.maker_nodes.iter())
+            .find_map(|&n| self.dast.attr_peek(n, name))
+            .is_some_and(|a| {
+                (self.dast.attr_children(a).iter()).any(|&n| self.dast.kind(n) == NodeKind::Macro)
+            })
+    }
+
+    /// Prop `name` of the item in this one's place in the component that
+    /// what makes it is the same as (`extend`): an extend's items are its
+    /// source's, with no state of their own. None where it extends none.
+    pub(crate) fn source_item(&mut self, name: &str) -> Option<Source> {
+        let (source, depth) = self.maker_source?;
+        let mut plan = self.ar.refs[source.index()].clone();
+        plan.hops += depth;
+        plan.steps = plan.steps.iter().map(|s| s.shifted(depth)).collect();
+        for level in (0..depth).rev() {
+            plan.steps.push(Step::Iter(IndexPlan {
+                terms: vec![IndexTerm::Iter(level)],
+            }));
+            plan.steps.push(Step::Elem(ElemId::from_index(0)));
+        }
+        plan.prop = Some(RefProp::named(self.item_ty, name)?);
+        Some(Source::reference(self.ar.push_ref(plan)))
     }
 
     /// The value the item follows until one is written to it, port
@@ -144,11 +165,7 @@ impl Planning<'_> {
         let owner_row = self.rd.own_row(t, e);
         let owner_ty = owner_row.component_type;
         let owner_node = owner_row.node;
-        let written_node =
-            std::iter::successors(Some((t, e)), |&(t, _)| self.rd.outlined_parent(t))
-                .map(|(t, e)| self.rd.own_row(t, e).node)
-                .find(|&n| n != NodeId::NONE)
-                .unwrap_or(NodeId::NONE);
+        let (maker_nodes, maker_source) = self.maker_of(t, e);
         let owner_writes_fixed =
             owner_node != NodeId::NONE && self.rd.dast.attr_peek(owner_node, "fixed").is_some();
         let has_item = self.has_item(t, e);
@@ -169,10 +186,12 @@ impl Planning<'_> {
                         ar: &mut self.ar,
                         owner: (t, e),
                         owner_ty,
+                        item_ty,
                         wiring: ElemWiring::of(item_ty),
                         dast: self.rd.dast,
                         owner_node,
-                        written_node,
+                        maker_nodes: maker_nodes.clone(),
+                        maker_source,
                     };
                     let wires = wire(&mut ctx);
                     let mut wiring = ctx.wiring;
@@ -232,6 +251,39 @@ impl Planning<'_> {
                 }
             }
         }
+    }
+
+    /// What makes repeat `e`: itself, or the element that makes the row it
+    /// is ([`ItemCtx::maker_nodes`], [`ItemCtx::maker_source`]).
+    fn maker_of(&self, t: TemplateId, e: ElemId) -> (Vec<NodeId>, Option<(RefId, u32)>) {
+        let made = |t: TemplateId, e: ElemId| {
+            let row = self.rd.own_row(t, e);
+            row.node == NodeId::NONE && row.source == NodeId::NONE && row.extend.is_none()
+        };
+        let (mut t, mut e, mut depth) = (t, e, 1);
+        while made(t, e) {
+            let Some((up, maker)) = self.rd.outlined_parent(t) else {
+                return (Vec::new(), None);
+            };
+            (t, e, depth) = (up, maker, depth + 1);
+        }
+        let row = self.rd.own_row(t, e);
+        let source = row.extend.filter(|&p| {
+            let plan = &self.ar.refs[p.index()];
+            !row.copy.unlinked()
+                && !plan.names_nothing()
+                && plan.prop.is_none()
+                && plan.entries.is_empty()
+        });
+        let mut nodes = Vec::new();
+        for _ in 0..64 {
+            let row = self.rd.referent_row(t, e);
+            nodes.extend((row.node != NodeId::NONE).then_some(row.node));
+            let next = (row.extend).and_then(|p| self.rd.static_target(&self.ar, t, p));
+            let Some(at) = next else { break };
+            (t, e) = at;
+        }
+        (nodes, source.map(|p| (p, depth)))
     }
 
     /// Whether repeat `e` has an item in its body, element 0: it names

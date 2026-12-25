@@ -1972,15 +1972,18 @@ fn a_list_joins_the_list_a_choice_shows() {
     assert_eq!(text(&doc, "p4"), "2|3|0, 1, 2, 3");
 }
 
-/// One whose cases hold lists of different lengths is refused where it is
-/// an item, never read as one entry.
+/// One whose cases hold lists of different lengths is as many items as the
+/// shown one has (LISTS-2.4, #4273).
 #[test]
-fn a_choice_of_lists_of_different_lengths_is_no_item() {
-    let doc = load(
-        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><list name="w">$cc 9</list>"#,
+fn a_choice_of_lists_of_different_lengths_is_the_shown_ones_items() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><p name="p"><list name="w">$cc 9</list>|$w.numItems</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    assert_eq!(text(&doc, "p"), "4, 5, 9|3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3, 9|4");
 }
 
 /// A select of several written in a list gives its picks, as one named
@@ -2982,4 +2985,81 @@ fn a_property_past_the_end_of_one_case_is_blank_there() {
     assert_eq!(text(&doc, "p"), "1|2");
     set(&mut doc, "b", "value", 0.0);
     assert_eq!(text(&doc, "p"), "3|＿");
+}
+
+/// A list made from a name the cases declare holds the components of the
+/// case shown: its count, its items and what each index reads follow (#3840).
+#[test]
+fn a_list_of_components_named_in_the_cases_follows_the_case() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><number name="k">2</number>
+<conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat></case><else><repeat name="r" for="3" valueName="v"><atom atomicNumber="$v"/></repeat></else></conditionalContent>
+<list name="l" extend="$cc.r"/>
+<p name="p">$l|$l.numItems|$l[1]|$l[2]|$l[2].name|$l[$k].name</p>
+<conditionalContent name="cw"><case condition="$b"><list name="z"><atom symbol="C"/><atom symbol="O"/></list></case><else><list name="z"><atom symbol="N"/></list></else></conditionalContent>
+<p name="w">$cw.z|$cw.z.numItems|$cw.z[2].name|$cw.z[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        text(&doc, "p"),
+        r"\text{H}, \text{He}|2|\text{H}|\text{He}|Helium|Helium"
+    );
+    assert_eq!(text(&doc, "w"), r"\text{C}, \text{O}|2|Oxygen|\text{O}");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), r"\text{Li}|1|\text{Li}|＿|＿|＿");
+    assert_eq!(text(&doc, "w"), r"\text{N}|1|＿|＿");
+}
+
+/// With no else, such a list is one blank while no case is shown.
+#[test]
+fn a_list_of_components_named_in_a_case_is_one_blank_while_none_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2" valueName="v"><atom atomicNumber="$v"/></repeat></case></conditionalContent>
+<list name="l" extend="$cc.r"/><p name="p">$l.numItems: $l</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().all(|d| d.code != "doenet-i0055"));
+    assert_eq!(text(&doc, "p"), "1: ＿");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), r"2: \text{H}, \text{He}");
+}
+
+/// Points and vectors the cases' repeats make are components of the list,
+/// which draws them; beside a list of points it is refused as it was.
+#[test]
+fn a_list_of_points_named_in_the_cases_holds_points() {
+    let doc = |x: &str| {
+        load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><graph><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v"><point>($v, 1)</point></repeat></case><else>{x}</else></conditionalContent><list name="l" extend="$cc.x"/></graph><p name="p">$l|$l.numItems|$l[2].x</p>"#
+        ))
+        .unwrap()
+    };
+    let mut same = doc(r#"<repeat name="x" for="7" valueName="v"><point>($v, 7)</point></repeat>"#);
+    assert_eq!(text(&same, "p"), "(1, 1), (2, 1)|2|2");
+    set(&mut same, "b", "value", 0.0);
+    assert_eq!(text(&same, "p"), "(7, 7)|1|＿");
+    let mixed = doc(r#"<list name="x"><point>(7, 7)</point></list>"#);
+    assert!(
+        mixed
+            .diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported")
+    );
+}
+
+/// A `<p>` no name leads to is not warned about when another's `text` is
+/// read: nothing can read its own.
+#[test]
+fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
+    let warned = |name: &str| {
+        load(&format!(
+            r#"<p name="q">k</p><p{name}>a <select><option>b</option></select></p><text name="t">$q.text</text>"#
+        ))
+        .unwrap()
+        .diagnostics()
+        .iter()
+        .any(|d| d.message.contains("text is not known"))
+    };
+    assert!(!warned(""));
+    assert!(warned(r#" name="r""#));
 }

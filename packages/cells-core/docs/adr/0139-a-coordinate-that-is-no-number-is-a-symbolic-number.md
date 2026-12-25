@@ -199,3 +199,14 @@ A coordinate that is the blank alone stays the missing value. The two
 points of a tail and a displacement (`VecOp::Pair`) are blank coordinate by
 coordinate, and a text or a list written with a symbolic coordinate holds
 its math.
+
+## Amendment (2026-12-25): a line through symbolic points
+
+A line through `(a,b)` and `(c,d)` showed a blank equation and `NaN`. As on
+the current core, it has its equation, slope, intercepts and coefficients
+as math (`SymKind::LineMath`, `Engine::line_math`), simplified, each
+number's math planned only where the document names it. A slope or a
+direction puts the second point by a symbolic first one as math too
+(`symbolic_polar`). A line whose slope is a symbol is blank: the current
+core's has blanks in its equation, and what an equation with symbols means
+is open (#4066). `tests/line.rs` pins it.

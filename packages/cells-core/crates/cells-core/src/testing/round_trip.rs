@@ -148,9 +148,15 @@ pub fn targets(doc: &Document) -> Vec<(CompIdx, String, Vec<CellIdx>)> {
 /// Request every target of `doc` at `SCALARS` or `POINTS`, each on a fresh
 /// copy, and class what happened.
 pub fn sweep(doc: &Document) -> Vec<Outcome> {
+    sweep_part(doc, 0, 1)
+}
+
+/// Part `part` of `of` of [`sweep`]: every `of`th target from the one at
+/// `part`, so that threads share the sweep of a large document.
+pub fn sweep_part(doc: &Document, part: usize, of: usize) -> Vec<Outcome> {
     let mut paths = Paths::default();
     let mut out = Vec::new();
-    for (component, row, target) in targets(doc) {
+    for (component, row, target) in targets(doc).into_iter().skip(part).step_by(of) {
         let wants: Vec<Vec<f64>> = match target.len() {
             2 => POINTS.iter().map(|p| p.to_vec()).collect(),
             _ => SCALARS.iter().map(|&v| vec![v]).collect(),

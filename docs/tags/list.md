@@ -252,15 +252,6 @@ steps:
           diagnostics:
               - level: warning
                 marks: <numberList name="l"><conditionalContent><case condition="$b"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>
-expectedFailures:
-    cells:
-        ref: "#4273"
-        reason: "an error, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<numberList name=\"l\"><conditionalContent><case condition=\"$b\"><number>1</number></case><else><number>2</number></else></conditionalContent><number>5</number></numberList>"'
 ```
 
 ```yaml case
@@ -324,16 +315,6 @@ expectedFailures:
             - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
             - "after step 1 (setBoolean): shows"
             - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-    cells:
-        ref: "#4273"
-        reason: "an error at the list for another reason, cells-no-default-prop: an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): no error at "<conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent>"'
-            - 'after step 1 (setBoolean): unexpected error cells-no-default-prop at "<textList><conditionalContent><case condition=\"$b\"><text>a</text><text>b</text></case><else><text>c</text><text>d</text><text>e</text></else></conditionalContent></textList>"'
 ```
 
 ```yaml case
@@ -641,12 +622,6 @@ expect:
         - { level: warning, marks: <mathList name="alone">$lm</mathList> }
         - { level: warning, marks: <mathList name="with">$lm 4</mathList> }
         - { level: warning, marks: <numberList name="aloneN">$lm</numberList> }
-expectedFailures:
-    cells:
-        ref: "#4441"
-        reason: "a count of a list holding only the math counts the math's values: 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

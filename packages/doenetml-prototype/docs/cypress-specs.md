@@ -667,12 +667,13 @@ input kind). The rest:
 Every source case title outside `prototype/` and `standalone/` checked
 against the prototype specs' text, on 87535495e. The sources have 875 `it`
 sites (and 24 `it.skip`); the ports have 925 `it` and `knownFailure` sites.
-34 titles had no match. Since then:
+34 titles had no match. This table is the record of what is left
+(the orchestrator's decision, 2026-12-25), and it is all ported or settled:
 
 | source | cases | status |
 |---|---|---|
 | `tagSpecific/list.cy.js` | 20 | **ported**: `prototype/listTag.cy.js`, all 37 tests pass |
-| `tagSpecific/textinput.cy.js`, `mathinput.cy.js`, `codeeditor.cy.js`: "keeps every key when core replies before the renderer update" and two textinput cases on held-back updates | 6 | to port as behaviour: no key lost when typing at speed (batch 2) |
+| `tagSpecific/textinput.cy.js`, `mathinput.cy.js`, `codeeditor.cy.js`: "keeps every key when core replies before the renderer update" and two textinput cases on held-back updates | 6 | **ported**: `prototype/coreRepliesLate.cy.js`, all 6 pass. The core's replies are held and let through one at a time (`prototype/holdCoreReplies.js`), the cells core's form of the race. The replaced-core case found that an action sent to a replaced worker never settled, so the input kept its old text after a rebuild; fixed in the prototype (`startNewLoad`, `test/action-overtaken.test.ts`) |
 | `tagSpecific/slider.cy.js` "computes values from its current from, step, and items" | 1 | settled: split in the port, the items half its own case, "a text slider takes its current items", a known failure (#3348) |
 | `tagSpecific/slider.cy.js` "snaps to core-constrained on mouseup" | 1 | **ported whole**: the port now has the original's title and its checks while the drag is held (the dragged handle stays at 5, the other slider shows 6) |
 | `accessibility/listItemParagraphRoles.cy.js` "content pulled in by a composite claims the lead of its list item" | 1 | settled: ported as "content pulled in by a copy leads its list item like its own", a decided difference (a copy has no wrapper of its own, #4042) |

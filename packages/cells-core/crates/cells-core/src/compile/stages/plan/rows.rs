@@ -215,6 +215,13 @@ impl<'a> Rows<'a> {
         }
     }
 
+    /// The `<case>` branch template `t` is written in, where it writes
+    /// attribute `name`.
+    pub(super) fn case_writing(&self, t: TemplateId, name: &str) -> Option<NodeId> {
+        let case = self.whole.outlined(t).written_in?;
+        self.dast.attr(case, name).map(|_| case)
+    }
+
     /// The row of element `k`, which is under element `e` of template `t`
     /// and which `e`'s plan is made of: an answer's input or award, a
     /// choice input's choice, an input a type owns (ADR 0045), a list's

@@ -577,3 +577,88 @@ fn a_disabled_input_or_button_is_dragged() {
     let ask = [common::req(&doc, "w", "value", 1.0)];
     assert_eq!(doc.request_from(w, &ask).dropped.len(), 1);
 }
+
+/// A graph's on/off settings take a change through a bound input, in a
+/// copy too, and are kept by a saved state; its layout takes none
+/// (ATTRIBUTES-2.1, #4076).
+#[test]
+fn a_graphs_settings_take_a_bound_inputs_change() {
+    const SETTINGS: [&str; 7] = [
+        "displayXAxis",
+        "displayYAxis",
+        "displayXAxisTickLabels",
+        "displayXAxisTicks",
+        "showBorder",
+        "showNavigation",
+        "fixAxes",
+    ];
+    let inputs: String = (SETTINGS.iter().enumerate())
+        .map(|(i, s)| format!(r#"<booleanInput name="b{i}" bindValueTo="$g.{s}"/>"#))
+        .collect();
+    let src = format!(
+        r#"<graph name="g" displayYAxis="true"/><graph name="x" extend="$g"/>{inputs}
+        <mathInput name="lo" bindValueTo="$g.xMin"/>
+        <textInput name="ts" bindValueTo="$g.size"/>
+        <mathInput name="mw" bindValueTo="$g.width"/>
+        <mathInput name="ma" bindValueTo="$g.aspectRatio"/>
+        <p name="p">$g.size $g.width $g.aspectRatio</p>"#
+    );
+    let mut d = load(&src).unwrap();
+    let all = |d: &cells_core::Document, n: &str| SETTINGS.map(|s| d.value(n, s).unwrap());
+    assert_eq!(all(&d, "g"), [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0]);
+    set(&mut d, "lo", "value", -5.0);
+    assert_eq!(d.value("g", "xmin"), Some(-5.0));
+    // Held by `fixAxes`, a graph's bounds take no change; its settings do,
+    // `fixAxes` itself among them.
+    set(&mut d, "b6", "value", 1.0);
+    set(&mut d, "lo", "value", -7.0);
+    assert_eq!(d.value("g", "xmin"), Some(-5.0));
+    for i in 0..6 {
+        set(&mut d, &format!("b{i}"), "value", 0.0);
+    }
+    let off = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0];
+    assert_eq!(all(&d, "g"), off);
+    assert_eq!(all(&d, "x"), off);
+    let large = d.intern("large");
+    set(&mut d, "ts", "value", large);
+    set(&mut d, "mw", "value", 700.0);
+    set(&mut d, "ma", "value", 2.0);
+    assert_eq!(text(&d, "p"), "medium 425 1");
+    let state = d.save_state();
+    let mut again = load(&src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(all(&again, "g"), off);
+    set(&mut d, "b6", "value", 0.0);
+    set(&mut d, "lo", "value", -7.0);
+    assert_eq!(d.value("g", "xmin"), Some(-7.0));
+}
+
+/// A `fixed` button keeps its `disabled` as an input does, and still acts;
+/// one held by `fixLocation` alone may change it (INHERITANCE-1.1, 1.2,
+/// 1.4, #4252).
+#[test]
+fn a_fixed_buttons_disabled_holds() {
+    let buttons = [
+        r#"<updateValue name="b" target="$n" newValue="$n+1" HOLD/>"#,
+        r#"<callAction name="b" target="$b2" actionName="updateValue" HOLD/><updateValue name="b2" target="$n" newValue="$n+1"/>"#,
+        r#"<triggerSet name="b" HOLD><updateValue target="$n" newValue="$n+1"/></triggerSet>"#,
+    ];
+    for button in buttons {
+        for (hold, disabled) in [("fixed", 0.0), ("fixLocation", 1.0), ("", 1.0)] {
+            let button = button.replace("HOLD", hold);
+            let mut doc = load(&format!(
+                r#"<number name="n">1</number><graph>{button}</graph><booleanInput name="d" bindValueTo="$b.disabled"/>"#
+            ))
+            .unwrap();
+            set(&mut doc, "d", "value", 1.0);
+            assert_eq!(doc.value("b", "disabled"), Some(disabled), "{button}");
+        }
+    }
+    let mut doc = load(
+        r#"<number name="n">1</number><updateValue name="b" target="$n" newValue="$n+1" fixed/>"#,
+    )
+    .unwrap();
+    let b = doc.resolve_path("b").unwrap();
+    doc.act(b, "updateValue", &[]);
+    assert_eq!(doc.value("n", "value"), Some(2.0));
+}

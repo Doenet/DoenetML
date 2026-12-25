@@ -175,9 +175,26 @@ pub(crate) fn settle(dast: &Dast, live: &LiveSettings) -> (StyleTables, Vec<Diag
     let mut tables = StyleTables::default();
     let mut diags = Vec::new();
     let root = Arc::new(Scope::root());
-    let scope = scope_of(dast, live, Dast::ROOT, &root, &mut tables, &mut diags);
+    let names = names(dast);
+    let scope = scope_of(
+        dast,
+        live,
+        &names,
+        Dast::ROOT,
+        &root,
+        &mut tables,
+        &mut diags,
+    );
     tables.scopes.insert(Dast::ROOT, scope.clone());
-    visit(dast, live, Dast::ROOT, &scope, &mut tables, &mut diags);
+    visit(
+        dast,
+        live,
+        &names,
+        Dast::ROOT,
+        &scope,
+        &mut tables,
+        &mut diags,
+    );
     headings::settle(dast, &mut tables.headings, &mut diags);
     // The same finding read off a table and the tables inheriting it is
     // one diagnostic.
@@ -195,6 +212,7 @@ pub(super) fn element_type(d: &Dast, n: NodeId) -> Option<ComponentType> {
 fn visit(
     d: &Dast,
     live: &LiveSettings,
+    names: &Names,
     n: NodeId,
     inherited: &Arc<Scope>,
     tables: &mut StyleTables,
@@ -206,11 +224,11 @@ fn visit(
         }
         match element_type(d, c) {
             Some(t) if t.def().flags.style_scope => {
-                let scope = scope_of(d, live, c, inherited, tables, diags);
+                let scope = scope_of(d, live, names, c, inherited, tables, diags);
                 tables.scopes.insert(c, scope.clone());
-                visit(d, live, c, &scope, tables, diags);
+                visit(d, live, names, c, &scope, tables, diags);
             }
-            _ => visit(d, live, c, inherited, tables, diags),
+            _ => visit(d, live, names, c, inherited, tables, diags),
         }
     }
 }
@@ -286,14 +304,50 @@ fn only_named(d: &Dast, name: crate::dast::StrId) -> Option<NodeId> {
     }
 }
 
-/// What scope element `n` extends or copies, whose content it has too:
-/// the one element of the name it writes; none for a longer path.
-fn copied_scope(d: &Dast, n: NodeId) -> Option<NodeId> {
-    let a = d
-        .attr_peek(n, "extend")
-        .or_else(|| d.attr_peek(n, "copy"))?;
-    let &[m] = d.attr_children(a) else {
-        return None;
+/// The element of each name, none where several have it; empty where the
+/// document defines no style, which leaves none to copy.
+type Names<'a> = HashMap<&'a str, Option<NodeId>>;
+
+fn names(d: &Dast) -> Names<'_> {
+    let mut names = Names::default();
+    let defines = |n: NodeId| {
+        element_type(d, n)
+            .is_some_and(|t| t.def().flags.style_definition || t.def().flags.style_palette)
+    };
+    if !NodeId::below(d.len()).any(defines) {
+        return names;
+    }
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) == NodeKind::Element
+            && let Some(a) = d.attr_peek(n, "name")
+            && let &[c] = d.attr_children(a)
+            && d.kind(c) == NodeKind::Text
+        {
+            names
+                .entry(d.str(c).trim())
+                .and_modify(|k| *k = None)
+                .or_insert(Some(n));
+        }
+    }
+    names
+}
+
+/// What element `n` extends or copies, or reference `n` stands for, whose
+/// content it has too: the one element of the name it writes; none for a
+/// longer path.
+fn copied(d: &Dast, names: &Names, n: NodeId) -> Option<NodeId> {
+    let m = match d.kind(n) {
+        NodeKind::Macro => n,
+        NodeKind::Element => {
+            let a = d
+                .attr_peek(n, "extend")
+                .or_else(|| d.attr_peek(n, "copy"))?;
+            let &[m] = d.attr_children(a) else {
+                return None;
+            };
+            m
+        }
+        _ => return None,
     };
     if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
         return None;
@@ -301,7 +355,41 @@ fn copied_scope(d: &Dast, n: NodeId) -> Option<NodeId> {
     let &[name] = d.macro_path(m) else {
         return None;
     };
-    only_named(d, name).filter(|&k| element_type(d, k).is_some_and(|t| t.def().flags.style_scope))
+    *names.get(d.strings.get(name))?
+}
+
+/// [`copied`], where it is a scope too.
+fn copied_scope(d: &Dast, names: &Names, n: NodeId) -> Option<NodeId> {
+    copied(d, names, n).filter(|&k| is_scope(d, k))
+}
+
+fn is_scope(d: &Dast, n: NodeId) -> bool {
+    element_type(d, n).is_some_and(|t| t.def().flags.style_scope)
+}
+
+/// The value a copy of a module gives the attribute one of the module's
+/// definitions reads (`lineColor="$c"`, copied with `c="red"`), where it
+/// writes it as text: the outermost of `copies` that does.
+fn given_by_copy(d: &Dast, def: NodeId, name: &str, copies: &[NodeId]) -> Option<String> {
+    let &[m] = d.attr_children(d.attr_peek(def, name)?) else {
+        return None;
+    };
+    if copies.is_empty() || d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[read] = d.macro_path(m) else {
+        return None;
+    };
+    let declared = only_named(d, read)?;
+    let in_module = NodeId::below(d.len()).any(|k| {
+        d.kind(k) == NodeKind::Element
+            && d.str(k) == "moduleAttributes"
+            && d.children(k).contains(&declared)
+    });
+    let read = d.strings.get(read);
+    in_module
+        .then(|| copies.iter().find_map(|&c| literal(d, c, read)?.ok()))
+        .flatten()
 }
 
 /// The table of scope element `n`: its own `<styleDefinition>`s and
@@ -310,6 +398,7 @@ fn copied_scope(d: &Dast, n: NodeId) -> Option<NodeId> {
 fn scope_of(
     d: &Dast,
     live: &LiveSettings,
+    names: &Names,
     n: NodeId,
     parent: &Arc<Scope>,
     tables: &mut StyleTables,
@@ -317,7 +406,7 @@ fn scope_of(
 ) -> Arc<Scope> {
     let mut definitions = Vec::new();
     let mut palettes = Vec::new();
-    let mut take = |c: NodeId, placed: bool| {
+    let mut take = |c: NodeId, placed: bool, copies: &[NodeId]| {
         let Some(flags) = element_type(d, c).map(|t| t.def().flags) else {
             return;
         };
@@ -331,42 +420,77 @@ fn scope_of(
             if !live.contains_key(&(c, PLACED)) {
                 match flags.style_palette {
                     true => drop(palette_of(d, live, c, diags)),
-                    false => drop(definition(d, live, c, diags)),
+                    false => drop(definition(d, live, c, &[], diags)),
                 }
                 return;
             }
         }
         match flags.style_palette {
             true => palettes.push(c),
-            false => definitions.push(c),
+            false => definitions.push((c, copies.to_vec())),
         }
     };
     // A `<setup>`'s, and a `<styleDefinitions>`' inside it, are the
     // scope's own, and so is what a group holds, or a repeat or a case
-    // puts here (PLACEMENT-1.2).
-    fn walk(d: &Dast, n: NodeId, depth: u8, placed: bool, take: &mut dyn FnMut(NodeId, bool)) {
+    // puts here (PLACEMENT-1.2). So is what a module or a group copied
+    // here holds, wherever its source is.
+    type Take<'a> = &'a mut dyn FnMut(NodeId, bool, &[NodeId]);
+    fn walk(
+        d: &Dast,
+        names: &Names,
+        n: NodeId,
+        depth: u8,
+        placed: bool,
+        copies: &mut Vec<NodeId>,
+        take: Take,
+    ) {
         for &c in d.children(n) {
-            match element_type(d, c) {
-                Some(t) if t.def().flags.style_holder && depth < 2 => {
-                    walk(d, c, depth + 1, placed, take);
+            let source = copied(d, names, c).filter(|k| !is_scope(d, *k) && !copies.contains(&c));
+            let ty = element_type(d, source.unwrap_or(c));
+            let (depth, placed) = match ty {
+                Some(t) if t.def().flags.style_holder && depth < 2 => (depth + 1, placed),
+                Some(t) if t.structure_kind().is_some() => (depth, placed || t.tag() != "group"),
+                _ => {
+                    take(c, placed, copies);
+                    continue;
                 }
-                Some(t) if t.structure_kind().is_some() => {
-                    walk(d, c, depth, placed || t.tag() != "group", take);
-                }
-                _ => take(c, placed),
+            };
+            if let Some(k) = source {
+                copies.push(c);
+                // Its source's own source first, as a scope's.
+                walk_one(d, names, k, depth, placed, copies, take);
+                copies.pop();
             }
+            walk(d, names, c, depth, placed, copies, take);
         }
+    }
+    // What `n` holds, after what it copies.
+    fn walk_one(
+        d: &Dast,
+        names: &Names,
+        n: NodeId,
+        depth: u8,
+        placed: bool,
+        copies: &mut Vec<NodeId>,
+        take: Take,
+    ) {
+        if let Some(k) = copied(d, names, n).filter(|k| !is_scope(d, *k) && !copies.contains(&n)) {
+            copies.push(n);
+            walk_one(d, names, k, depth, placed, copies, take);
+            copies.pop();
+        }
+        walk(d, names, n, depth, placed, copies, take);
     }
     // What it extends or copies has its content before its own, its
     // definitions with it.
     let mut chain = vec![n];
-    while let Some(k) = copied_scope(d, *chain.last().unwrap_or(&n))
+    while let Some(k) = copied_scope(d, names, *chain.last().unwrap_or(&n))
         && !chain.contains(&k)
     {
         chain.push(k);
     }
     for &k in chain.iter().rev() {
-        walk(d, k, 0, false, &mut take);
+        walk(d, names, k, 0, false, &mut Vec::new(), &mut take);
     }
     if definitions.is_empty() && palettes.is_empty() {
         return parent.clone();
@@ -389,8 +513,8 @@ fn scope_of(
         None => parent.styles.clone(),
     };
     let palette = local.or(parent.palette);
-    for &def in &definitions {
-        let Some((number, new)) = definition(d, live, def, diags) else {
+    for (def, copies) in &definitions {
+        let Some((number, new)) = definition(d, live, *def, copies, diags) else {
             continue;
         };
         let seed = |styles: &BTreeMap<u32, Style>| {
@@ -495,11 +619,13 @@ fn palette_of(d: &Dast, live: &LiveSettings, p: NodeId, diags: &mut Vec<Diagnost
 }
 
 /// The style number `<styleDefinition>` `def` sets, and its keys; none
-/// where the number is an error.
+/// where the number is an error. `copies` are the copies it is read
+/// through, the outermost first.
 fn definition(
     d: &Dast,
     live: &LiveSettings,
     def: NodeId,
+    copies: &[NodeId],
     diags: &mut Vec<Diagnostic>,
 ) -> Option<(u32, Style)> {
     let number = match literal(d, def, "styleNumber") {
@@ -547,7 +673,8 @@ fn definition(
         let Some(key) = Key::of(&name) else {
             continue;
         };
-        match literal_or_text(d, def, &name) {
+        let given = given_by_copy(d, def, &name, copies).map(Ok);
+        match given.or_else(|| literal_or_text(d, def, &name)) {
             Some(Ok(text)) => match checked_value(key, &text, true) {
                 Ok(v) => new.set(key, v, Some(def)),
                 Err(takes) => diags.push(Diagnostic::error(

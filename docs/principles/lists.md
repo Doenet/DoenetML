@@ -9243,15 +9243,6 @@ expectedFailures:
             - "after step 4 (reload): no error"
             - "after step 5 (setBoolean): shows"
             - "after step 5 (setBoolean): no error"
-    cells:
-        ref: "#4273, #3822"
-        reason: "a conditional among a list's items is an error at the list (cells-no-default-prop), and a repeat whose iterations each make several has no error"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: ptl shows'
-            - 'after the load: no error'
-            - 'after the load: unexpected error cells-no-default-prop'
-            - 'after step 1 (typeText)'
 ```
 
 ```yaml case
@@ -10578,33 +10569,21 @@ expect:
 expectedFailures:
     cells:
         ref: "#2982, #4178, #4278, #4502"
-        reason: "hidden content in a typed list is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
+        reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
         fails:
             - 'after the load: shows'
             - 'after the load: $ch3.text is'
             - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m1[1]|$m1|$g1|$m1[1].hide $m1[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m2[1]|$m2|$g2|$m2[1].hide $m2[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m4[1]|$m4|$g4|$m4[1].hide $m4[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m5[1]|$m5|$g5|$m5[1].hide $m5[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m6[1]|$m6|$g6|$m6[1].hide $m6[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m7[1]|$m7|$g7|$m7[1].hide $m7[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m8[1]|$m8|$g8|$m8[1].hide $m8[1].hidden</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m9[1]|$m9|$g9|$m9[1].hide $m9[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m10[1]|$m10|$g10|$m10[1].hide $m10[1].hidden</p>"'
             - 'after the load: unexpected error cells-list-of-lists at "<group hide><numberList>1</numberList></group>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m14[1]|$m14|$g14|$m14[1].hide $m14[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m14[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m15[1]|$m15|$g15|$m15[1].hide $m15[1].hidden</p>"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m3[1].hidden"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hide"'
             - 'after the load: unexpected error cells-path-too-deep at "$m4[1].hidden"'
-            - 'after the load: unexpected warning cells-unsupported at "<p>$m3[1]|$m3|$g3|$m3[1].hide $m3[1].hidden</p>"'
             - 'after the load: unexpected error cells-unsupported at "$m3[1]"'
 ```
 
@@ -10622,10 +10601,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m11[1]|$m11|$g11|$m11[1].hide $m11[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10642,11 +10620,10 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178, #4502"
-        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, a paragraph's text holding a group (`$g` of a list) is not known at load, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
+        reason: "a hidden repeat's item of a shuffle is drawn and counts in a choice's text, and an entry's hide and hidden are refused: the shuffle doesn't read a repeat's items' hides"
         fails:
             - 'after the load (variant 2): shows'
             - 'after the load (variant 2): $ch12.text is'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m12[1]|$m12|$g12|$m12[1].hide $m12[1].hidden</p>"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hide"'
             - 'after the load (variant 2): unexpected error cells-path-too-deep at "$m12[1].hidden"'
 ```
@@ -10662,12 +10639,6 @@ expect:
     shows: "13: 21|2|2|false true2[]"
     references:
         - { ref: $ch13.text, value: "2" }
-expectedFailures:
-    cells:
-        ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load"
-        fails:
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m13[1]|$m13|$g13|$m13[1].hide $m13[1].hidden</p>"'
 ```
 
 ```yaml case
@@ -10687,10 +10658,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4178"
-        reason: "a paragraph's text holding a group (`$g` of a list) is not known at load, and the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
+        reason: "the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
-            - 'after the load (variant 2): unexpected warning cells-unsupported at "<p>$m16[1]|$m16|$g16|$m16[1].hide $m16[1].hidden</p>"'
 ```
 
 ```yaml case

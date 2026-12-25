@@ -7,6 +7,7 @@ use crate::components::ComponentType;
 use crate::components::define::*;
 use crate::error::{Error, Result};
 use crate::program::{MISSING, SymKind, VecOp};
+use crate::sym::LineMath;
 
 component! {
     /// `<line>`: its own two points are derived cells; slope,
@@ -183,14 +184,14 @@ fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let draggable = Attrs::of(ctx.record()).draggable;
     let draggable = Wire::scalar(ctx.draggable(draggable)?, GivenId::Attr(attr::draggable, 0));
-    let mut wiring = plan_as(ctx, ComponentType::Line, Vec::new())?;
+    let (mut wiring, rise) = plan_as(ctx, ComponentType::Line, Vec::new())?;
     wiring.set_prop(Props::PORTS.draggable, draggable);
     // In space (ADR 0137): three coordinates, its points held as math.
     let through = Attrs::of(ctx.record()).through;
     let at = Props::PORTS;
     let xy = [[at.x1, at.y1], [at.x2, at.y2]];
     let given = &through[..through.len().min(2)];
-    let space = super::polygon::in_space(ctx, &mut wiring, given, &xy, None)?;
+    let space = super::polygon::in_space(ctx, &mut wiring, given, &xy, None, rise)?;
     // Its equation, slope and intercepts are a line's in the plane
     // (line.dimensions).
     super::polygon::only_in_the_plane(
@@ -215,13 +216,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 /// Plans an element of `component_type`, whose table starts as a line's
 /// and whose attributes, parameters and children start as a line's declare
 /// them (an `<equilibriumLine>`), as a line; `extra` plans the props its
-/// table has after a line's.
+/// table has after a line's. With it, how much higher its second point is
+/// than its first in space, where a slope or a direction gives that one.
 pub(super) fn plan_as(
     ctx: &mut PlanCtx<'_, '_>,
     component_type: ComponentType,
     // A Vec, not a generic, so one copy serves every caller.
     extra: Vec<Wire>,
-) -> Result<ElemWiring> {
+) -> Result<(ElemWiring, Option<Port>)> {
     let at = Props::PORTS;
     // Two variables, in the ports after its table's.
     let mut wiring = ElemWiring::with_list(component_type, 2);
@@ -417,7 +419,7 @@ pub(super) fn plan_as(
             .map(|(_, w)| w)
             .chain(extra),
         );
-        return Ok(wiring);
+        return Ok((wiring, None));
     }
 
     let first_default = ([param::ESS1X, param::ESS1Y], DEFAULT_FIRST_POINT);
@@ -426,9 +428,13 @@ pub(super) fn plan_as(
     // current core takes as (1, 0) for a two-point line and (0, 0) when a
     // slope or direction gives the second point.
     let direction_mode = through.len() < 2 && by_direction;
+    let mut rise = None;
     let [x1, y1, x2, y2, based_on_direction] = if direction_mode {
         let [x1, y1] = Wire::point_or_default(through.first(), attr::through, 0, second_default);
         let dist = wiring.param(param::DIST, 1.0);
+        // As high as its first point, unless its direction rises.
+        let level = wiring.hidden(Source::constant(0.0));
+        rise = Some(level);
         let [x2, y2] = if let Some(m) = attrs.slope.clone() {
             let m = wiring.hidden(m);
             ElemWiring::vector(
@@ -442,12 +448,64 @@ pub(super) fn plan_as(
                 (None, Some(p)) => (p.clone(), true),
                 (None, None) => unreachable!("a direction attribute is given"),
             };
-            let [ux, uy] = direction(ctx, given.point()?, &mut wiring)?;
-            ElemWiring::vector(
-                [at.x2, at.y2],
-                VecOp::PolarDirection { perpendicular },
-                vec![at.x1, at.y1, ux, uy, dist],
-            )
+            let given = match given {
+                PointAttr::OtherDims(xyz, error) => match <[Source; 3]>::try_from(xyz) {
+                    Ok(xyz) => GivenPoint::Tuple3(xyz),
+                    Err(_) => return Err(error),
+                },
+                given => given.point()?,
+            };
+            let third = third_of(ctx, &mut wiring, &given)?;
+            let [ux, uy] = direction(ctx, given, &mut wiring)?;
+            let in_space = component_type == ComponentType::Line
+                && through.first().is_some_and(|p| p.z().is_some());
+            match third {
+                Some((uz, _)) if in_space && !perpendicular => {
+                    // One unit along it, each coordinate a share.
+                    let squares = [ux, uy, uz]
+                        .map(|u| wiring.hidden(Source::computed(OpSpec::Mul, vec![u, u])));
+                    let sum = (squares.into_iter())
+                        .reduce(|a, b| wiring.hidden(Source::computed(OpSpec::Add, vec![a, b])))
+                        .expect("three of them");
+                    let length = wiring.hidden(Source::computed(OpSpec::Sqrt, vec![sum]));
+                    let step = wiring.hidden(Source::computed(OpSpec::Div, vec![dist, length]));
+                    let [dx, dy, dz] = [ux, uy, uz]
+                        .map(|u| wiring.hidden(Source::computed(OpSpec::Mul, vec![u, step])));
+                    rise = Some(dz);
+                    // Shown only: its first point is what a drag moves.
+                    [[at.x1, dx], [at.y1, dy]].map(|args| {
+                        let sum = wiring.hidden(Source::computed(OpSpec::Add, args.to_vec()));
+                        Wire::computed(OpSpec::Shown, vec![sum])
+                    })
+                }
+                Some((_, None)) => {
+                    return Err(Error::Unsupported(
+                        "a line's direction in space, but for a `parallelTo` beside a `through` point of three coordinates"
+                            .into(),
+                    ));
+                }
+                third => {
+                    // One a value gives has no direction in the plane while
+                    // it has three coordinates: none of them is dropped.
+                    let [ux, uy] = match third {
+                        Some((_, Some(three))) => {
+                            let one = wiring.hidden(Source::constant(1.0));
+                            let planar =
+                                wiring.hidden(Source::computed(OpSpec::Sub, vec![one, three]));
+                            [ux, uy].map(|u| {
+                                wiring
+                                    .hidden(Source::vector(VecOp::Choose { n: 1 }, vec![planar, u]))
+                            })
+                        }
+                        _ => [ux, uy],
+                    };
+                    ElemWiring::vector(
+                        [at.x2, at.y2],
+                        VecOp::PolarDirection { perpendicular },
+                        vec![at.x1, at.y1, ux, uy, dist],
+                    )
+                }
+            }
         };
         [x1, y1, x2, y2, Wire::constant(1.0)]
     } else {
@@ -472,6 +530,32 @@ pub(super) fn plan_as(
     let yi = wiring.hidden(Source::computed(OpSpec::Sub, vec![at.y1, mx]));
     let sum = wiring.hidden(Source::computed(OpSpec::Add, vec![ax, by]));
     let equation = equation_of(ctx, &mut wiring, &attrs);
+    // Each of a line through a point with a symbol (`(a,b)`) is math, as
+    // the current core's is, where the document names it.
+    let mut or_math = |name: &str, of: LineMath, number: Source| {
+        if !ctx.names_part(name) {
+            return Wire::from(number);
+        }
+        let number = wiring.hidden(number);
+        let points = vec![at.x1, at.y1, at.x2, at.y2];
+        let math = Source::computed(OpSpec::Sym(SymKind::LineMath { of }), points);
+        let math = wiring.hidden(math);
+        Wire::computed(OpSpec::NumberOrMath, vec![number, math])
+    };
+    let slope = Source::computed(OpSpec::Slope, vec![dy, dx]);
+    let slope = or_math("slope", LineMath::Slope, slope);
+    // Shown only, as in the current core: each reads the first
+    // point along two paths (through the slope too), so a request
+    // could not land where it asks (CORE-REQUESTS row 35).
+    let x_intercept = Source::computed(OpSpec::Shown, vec![xi]);
+    let x_intercept = or_math("xIntercept", LineMath::XIntercept, x_intercept);
+    let y_intercept = Source::computed(OpSpec::Shown, vec![yi]);
+    let y_intercept = or_math("yIntercept", LineMath::YIntercept, y_intercept);
+    let a = Source::computed(OpSpec::Sub, vec![at.y1, at.y2]);
+    let a = or_math("coeffvar1", LineMath::A, a);
+    let b = or_math("coeffvar2", LineMath::B, Source::own(dx));
+    let c = Source::computed(OpSpec::Negate, vec![sum]);
+    let c = or_math("coeff0", LineMath::C, c);
     wiring.set_public(
         Props {
             hide: Wire::absent(),
@@ -479,15 +563,12 @@ pub(super) fn plan_as(
             y1,
             x2,
             y2,
-            slope: Wire::computed(OpSpec::Slope, vec![dy, dx]),
-            // Shown only, as in the current core: each reads the first
-            // point along two paths (through the slope too), so a request
-            // could not land where it asks (CORE-REQUESTS row 35).
-            xIntercept: Wire::computed(OpSpec::Shown, vec![xi]),
-            yIntercept: Wire::computed(OpSpec::Shown, vec![yi]),
-            coeffvar1: Wire::computed(OpSpec::Sub, vec![at.y1, at.y2]),
-            coeffvar2: Wire::own(dx),
-            coeff0: Wire::computed(OpSpec::Negate, vec![sum]),
+            slope,
+            xIntercept: x_intercept,
+            yIntercept: y_intercept,
+            coeffvar1: a,
+            coeffvar2: b,
+            coeff0: c,
             basedOnDirection: based_on_direction,
             equation,
             labelPosition: Wire::absent(),
@@ -524,7 +605,49 @@ pub(super) fn plan_as(
         .map(|(_, w)| w)
         .chain(extra),
     );
-    Ok(wiring)
+    Ok((wiring, rise))
+}
+
+/// The third coordinate of the direction `p` gives a line, and, where a
+/// value gives how many it has, whether it has one, 1 or 0; None for a
+/// direction in the plane.
+fn third_of(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    p: &GivenPoint,
+) -> Result<Option<(Port, Option<Port>)>> {
+    use super::polygon::live_third;
+    let r = match p {
+        GivenPoint::Tuple3([_, _, z]) => {
+            return Ok(Some((wiring.hidden(z.clone()), None)));
+        }
+        GivenPoint::Ref(r) => *r,
+        _ => return Ok(None),
+    };
+    if matches!(
+        ctx.reference_type(r)?,
+        Some(ComponentType::Line | ComponentType::LineSegment)
+    ) {
+        let ends = [ctx.with_prop(r, "point1")?, ctx.with_prop(r, "point2")?];
+        let live = ctx.names_live_shape(ends[0]);
+        let (Some(a), Some(b)) = (ctx.live_point(ends[0])?, ctx.live_point(ends[1])?) else {
+            return Ok(None);
+        };
+        let [[za, three], [zb, _]] = [a, b].map(|third| live_third(wiring, third));
+        let dz = wiring.hidden(Source::computed(OpSpec::Sub, vec![zb, za]));
+        return Ok(Some((dz, live.then_some(three))));
+    }
+    if ctx.names_three(r) {
+        let z = Source::reference(ctx.with_prop(r, "z")?);
+        return Ok(Some((wiring.hidden(z), None)));
+    }
+    Ok(match ctx.live_point(r)? {
+        Some(third) => {
+            let [z, three] = live_third(wiring, third);
+            Some((z, Some(three)))
+        }
+        None => None,
+    })
 }
 
 /// Two hidden ports holding a direction: a point or tuple's coordinates,
