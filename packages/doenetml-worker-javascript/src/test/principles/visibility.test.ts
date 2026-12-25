@@ -16,7 +16,10 @@
  *   hidden text is drawn), so it is not answer information by itself.
  *   The branches of a `<select>` and of a `<conditionalContent>`'s cases
  *   are marked too, by branch: no more of them may show at once than the
- *   select picks (its literal `numToSelect`, or 1) or one case.
+ *   select picks (its literal `numToSelect`, or 1) or one case. A copy
+ *   of a conditional, or of a name in its cases, keeps the case it was
+ *   made from (COPIES-1.1): inside it, text of a case the viewer has
+ *   been shown outside any copy is no other branch.
  * - **Order.** That the order an author wrote shuffled choices or a
  *   Parsons problem's blocks in cannot be read off what is sent: neither
  *   from the order they are sent in nor from their ids.
@@ -83,6 +86,9 @@ const ANSWER_VALUES = new Set(["math", "text", "number", "boolean"]);
 
 const FIRST_MARKER = 71930001;
 
+/** The name given to a copy written with none, before its number. */
+const COPY_NAME = "visibilityCopy";
+
 /** Where each marker was put. */
 type Marks = {
     /** Markers that must never be sent, with what they mark. */
@@ -94,7 +100,14 @@ type Marks = {
     responses: Map<string, string>;
     /** Each select's or conditionalContent's branches, by group: the most
      * that may show at once, and each branch's markers. */
-    groups: { what: string; max: number; branches: string[][] }[];
+    groups: {
+        what: string;
+        max: number;
+        branches: string[][];
+        /** The names of the copies of it, or of a component its cases
+         * name, that keep the case they were made from. */
+        copies: string[];
+    }[];
 };
 
 function isElement(n: DastNodes): n is DastElement {
@@ -155,6 +168,51 @@ export function mark(root: DastRoot): Marks {
     };
     const rewritten = new Set<string>();
     for (const c of root.children) findCopies(c as DastNodes);
+    // The copies written outside any branch or iteration, each with the
+    // name it copies through. One with no name is given one, to find what
+    // it holds in what is sent.
+    const copies: { name: string; of: string }[] = [];
+    const findKept = (node: DastNodes) => {
+        if (!isElement(node)) return;
+        if (
+            REPEATS.has(node.name) ||
+            node.name === "select" ||
+            node.name === "conditionalContent"
+        ) {
+            return;
+        }
+        const attrs = node.attributes as Record<string, any>;
+        const macro = (attrs.copy ?? attrs.copyWithState)?.children?.find(
+            (c: any) => c.type === "macro",
+        );
+        if (macro) {
+            if (attrs.name === undefined) {
+                attrs.name = {
+                    type: "attribute",
+                    name: "name",
+                    children: [
+                        {
+                            type: "text",
+                            value: `${COPY_NAME}${copies.length + 1}`,
+                        },
+                    ],
+                };
+            }
+            copies.push({
+                name: attrText(node, "name")!.trim(),
+                of: macro.path[0].name,
+            });
+        }
+        for (const c of node.children) findKept(c as DastNodes);
+    };
+    for (const c of root.children) findKept(c as DastNodes);
+    const namesIn = (node: DastNodes, into: Set<string>) => {
+        if (!isElement(node)) return into;
+        const name = attrText(node, "name")?.trim();
+        if (name) into.add(name);
+        for (const c of node.children) namesIn(c as DastNodes, into);
+        return into;
+    };
     const visit = (node: DastNodes, inPretzel: boolean, inCopied = false) => {
         if (!isElement(node)) return;
         const pretzel = inPretzel || node.name === "pretzel";
@@ -222,6 +280,7 @@ export function mark(root: DastRoot): Marks {
         if (branches.length > 1 && !copiedFrom && !underCopy) {
             const n = Number(attrText(node, "numToSelect") ?? "1");
             if (node.name === "conditionalContent" || Number.isInteger(n)) {
+                const names = namesIn(node, new Set());
                 const group = {
                     what: `<${node.name}>`,
                     max: node.name === "select" ? n : 1,
@@ -230,6 +289,12 @@ export function mark(root: DastRoot): Marks {
                         markAll(b as DastNodes, into);
                         return into;
                     }),
+                    copies:
+                        node.name === "conditionalContent"
+                            ? copies
+                                  .filter(({ of }) => names.has(of))
+                                  .map(({ name }) => name)
+                            : [],
                 };
                 marks.groups.push(group);
             }
@@ -255,33 +320,63 @@ function sentText(sent: unknown[]): string {
     );
 }
 
+/** What a viewer sees now: the text outside `copies`, and that of each. */
+type Shown = { outside: string; copies: Map<string, string> };
+
 /** The text of what a viewer of `root` sees now: the elements its root
- * reaches through their children, error boxes left out. */
-function shownText(root: any): string {
+ * reaches through their children, error boxes left out, what is in one of
+ * `copies` (by name, the element id of each) apart. */
+function shownText(root: any, copies = new Map<string, number>()): Shown {
+    const nameOf = new Map([...copies].map(([name, id]) => [id, name]));
     const seen = new Set<number>();
-    const out: unknown[] = [];
-    const walk = (children: unknown[] = []) => {
+    const outside: unknown[] = [];
+    const inside = new Map<string, unknown[]>();
+    const walk = (children: unknown[] = [], out: unknown[]) => {
         for (const c of children) {
             const id = (c as any)?.id;
             if (typeof id !== "number" || seen.has(id)) continue;
             seen.add(id);
             const e = root.elements[id];
             if (!e || e.type === "error") continue;
-            out.push({ ...e, children: undefined }, e.children ?? []);
-            walk(e.children);
+            let into = out;
+            const copy = nameOf.get(id);
+            if (copy !== undefined && out === outside) {
+                inside.set(copy, (into = []));
+            }
+            into.push({ ...e, children: undefined }, e.children ?? []);
+            walk(e.children, into);
         }
     };
-    walk(root.children);
-    return JSON.stringify(out);
+    walk(root.children, outside);
+    return {
+        outside: JSON.stringify(outside),
+        copies: new Map(
+            [...inside].map(([name, out]) => [name, JSON.stringify(out)]),
+        ),
+    };
+}
+
+/** The element id of each copy a group of `marks` names. */
+function copyIds(marks: Marks, bridge: any): Map<string, number> {
+    const out = new Map<string, number>();
+    for (const name of marks.groups.flatMap((g) => g.copies)) {
+        const id = bridge.resolveName(name);
+        if (typeof id === "number") out.set(name, id);
+    }
+    return out;
 }
 
 /** What of `marks` `sent` breaks: a never-sent marker in it, or more of a
- * group's branches than may show at once in `tree`. */
+ * group's branches than may show at once in `tree`. In a copy of a group,
+ * a marker of `before`, what was shown outside every copy by now, is of the
+ * case the copy was made from, and counts for the copy alone. Adds what
+ * `tree` shows outside the copies to `before`. */
 function broken(
     marks: Marks,
     sent: string,
-    tree?: string,
+    tree?: Shown,
     submitted = false,
+    before = new Set<string>(),
 ): string[] {
     const found = new Set(sent.match(MARKER) ?? []);
     const out: string[] = [];
@@ -292,11 +387,22 @@ function broken(
         if (what) out.push(`the text of a ${what} (${m})`);
     }
     if (tree !== undefined) {
-        const shown = new Set(tree.match(MARKER) ?? []);
+        const outside = tree.outside.match(MARKER) ?? [];
+        for (const m of outside) before.add(m);
         for (const g of marks.groups) {
-            const n = g.branches.filter((b) =>
-                b.some((m) => shown.has(m)),
-            ).length;
+            const branchesOf = (shown: Set<string>) =>
+                g.branches.filter((b) => b.some((m) => shown.has(m))).length;
+            const counted = new Set<string>(outside);
+            let n = 0;
+            for (const [name, text] of tree.copies) {
+                const held = text.match(MARKER) ?? [];
+                const keeps = g.copies.includes(name);
+                for (const m of held) {
+                    if (!keeps || !before.has(m)) counted.add(m);
+                }
+                n = Math.max(n, branchesOf(new Set(held)));
+            }
+            n = Math.max(n, branchesOf(counted));
             if (n > g.max) {
                 out.push(
                     `${n} branches of a ${g.what} at once (at most ${g.max})`,
@@ -364,10 +470,15 @@ async function leaks(source: Source): Promise<string[]> {
     const out: string[] = [];
     try {
         let root: any = bridge.flatDast();
+        const before = new Set<string>();
         out.push(
-            ...broken(marks, sentText(root.elements), shownText(root)).map(
-                (b) => `at load: ${b}`,
-            ),
+            ...broken(
+                marks,
+                sentText(root.elements),
+                shownText(root, copyIds(marks, bridge)),
+                false,
+                before,
+            ).map((b) => `at load: ${b}`),
         );
         let submitted = false;
         for (const [i, step] of (source.steps ?? []).entries()) {
@@ -418,8 +529,9 @@ async function leaks(source: Source): Promise<string[]> {
                 ...broken(
                     marks,
                     sent + sentText(root.elements),
-                    shownText(root),
+                    shownText(root, copyIds(marks, bridge)),
                     submitted,
+                    before,
                 ).map((b) => `after step ${i + 1} (${step.do}): ${b}`),
             );
         }
@@ -681,6 +793,41 @@ describe("what a viewer is sent under exam flags (#3307)", () => {
             "<award>",
         ]);
         expect(marks.groups).toHaveLength(1);
+    });
+
+    it("allows a copy the case it was made from, and nothing else", () => {
+        const marks = mark(
+            lezerToDast(
+                `<conditionalContent name="cc"><case condition="true"><p name="p">a</p></case><else><p name="p">b</p></else></conditionalContent><conditionalContent><case condition="true">c</case><else>d</else></conditionalContent><p copy="$p"/><group name="k" copyWithState="$cc"/><group extend="$cc" name="e"/>`,
+            ),
+        );
+        const [[[a], [b]], [[c], [d]]] = marks.groups.map((g) => g.branches);
+        const copy = marks.groups[0].copies[0];
+        expect(marks.groups.map((g) => g.copies)).toEqual([[copy, "k"], []]);
+        const broke = (
+            outside: string[],
+            inCopy: string[],
+            before: string[] = [],
+        ) =>
+            broken(
+                marks,
+                "",
+                {
+                    outside: outside.join(" "),
+                    copies: new Map([[copy, inCopy.join(" ")]]),
+                },
+                false,
+                new Set(before),
+            ).length;
+        // The case it was made from, shown before, beside the other now.
+        expect(broke([b], [a], [a])).toBe(0);
+        // One never shown outside the copy.
+        expect(broke([b], [a])).toBe(1);
+        // Both cases in the copy, both outside it, or one of a
+        // conditional it does not copy.
+        expect(broke([b], [a, b], [a])).toBe(1);
+        expect(broke([a, b], [a], [a])).toBe(1);
+        expect(broke([d], [c], [c])).toBe(1);
     });
 
     it("sends no given answer under exam flags", async () => {

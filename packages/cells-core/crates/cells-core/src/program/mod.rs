@@ -1630,6 +1630,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::ListOf { kinds, .. }
         | SymKind::ListJoin { kinds, .. }
         | SymKind::Bracketed { kinds, .. } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let hs: Vec<Handle> = inputs
                 .iter()
                 .enumerate()
@@ -1641,7 +1642,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                         Handle::new(h)
                     } else if x.is_nan() {
                         engine.blank()
-                    } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
+                    } else if kinds.at(i) == texts::KIND_MATH {
                         Handle::from_value(x)
                     } else {
                         engine.num(x)
@@ -1680,6 +1681,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             bracket,
             kinds,
         } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let live = cells[inputs[0].index()];
             let m = if live.fract() == 0.0 && live >= 0.0 {
                 (live as usize).min(n as usize)
@@ -1695,7 +1697,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     let x = cells[inputs[i].index()];
                     hs.push(if x.is_nan() {
                         engine.blank()
-                    } else if texts::kind_at(kinds, i) == texts::KIND_MATH {
+                    } else if kinds.at(i) == texts::KIND_MATH {
                         Handle::from_value(x)
                     } else {
                         engine.num(x)
@@ -1777,7 +1779,7 @@ fn run_text(
     out: &mut [f64],
 ) {
     use crate::document::table::{BLANK, format_number};
-    use texts::{KIND_MATH, KIND_TEXT, kind_at};
+    use texts::{KIND_MATH, KIND_TEXT};
     let v = |k: usize| cells[inputs[k].index()];
     match kind {
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
@@ -1799,11 +1801,12 @@ fn run_text(
                 }
             );
             let mut joined = String::new();
+            let kinds = engine.kinds(kinds, inputs.len());
             for i in 0..n as usize {
                 let x = v(i);
                 if words {
                     let empty = x.is_nan() && !is_missing(x)
-                        || kind_at(kinds, i) == KIND_TEXT
+                        || kinds.at(i) == KIND_TEXT
                             && texts
                                 .as_deref()
                                 .and_then(|t| t.get(x))
@@ -1821,7 +1824,7 @@ fn run_text(
                     joined.push_str(BLANK);
                     continue;
                 }
-                match kind_at(kinds, i) {
+                match kinds.at(i) {
                     KIND_TEXT => {
                         joined.push_str(texts.as_deref().and_then(|t| t.get(x)).unwrap_or(""))
                     }
@@ -1848,13 +1851,14 @@ fn run_text(
             };
         }
         SymKind::Order { n, kinds } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let n = n as usize;
             let mut order: Vec<usize> = (0..n).collect();
             let t = texts.as_deref();
-            if (0..n).any(|i| kind_at(kinds, i) == KIND_TEXT) {
+            if (0..n).any(|i| kinds.at(i) == KIND_TEXT) {
                 // A text among them: every one by its text.
                 let words: Vec<String> = (0..n)
-                    .map(|i| texts::compare_text(engine, t, kind_at(kinds, i), v(i)))
+                    .map(|i| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     .collect();
                 order.sort_by(|&a, &b| words[a].cmp(&words[b]));
             } else {
@@ -1862,7 +1866,7 @@ fn run_text(
                 // value first, by value, a NaN number after them; those
                 // without, after all of them, by their text.
                 let value: Vec<Option<f64>> = (0..n)
-                    .map(|i| match kind_at(kinds, i) {
+                    .map(|i| match kinds.at(i) {
                         KIND_MATH => {
                             let x = handle(v(i)).map_or(f64::NAN, |h| engine.evaluate(h, None));
                             (!x.is_nan()).then_some(x)
@@ -1874,7 +1878,7 @@ fn run_text(
                     .map(|i| {
                         value[i]
                             .is_none()
-                            .then(|| texts::compare_text(engine, t, kind_at(kinds, i), v(i)))
+                            .then(|| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     })
                     .collect();
                 order.sort_by(|&a, &b| match (value[a], value[b]) {
@@ -1892,10 +1896,11 @@ fn run_text(
             }
         }
         SymKind::Tally { n, k, kinds } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let (n, k) = (n as usize, k as usize);
             let t = texts.as_deref();
             let keys: Vec<Option<texts::TallyKey>> = (0..n + k)
-                .map(|i| texts::tally_key(&mut *engine, t, kind_at(kinds, i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
                 .collect();
             let (values, categories) = keys.split_at(n);
             for (o, c) in out.iter_mut().zip(categories) {
@@ -1906,23 +1911,25 @@ fn run_text(
             }
         }
         SymKind::TallyDistinct { n, kinds } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let n = n as usize;
             let t = texts.as_deref();
             let keys: Vec<Option<texts::TallyKey>> = (0..n)
-                .map(|i| texts::tally_key(&mut *engine, t, kind_at(kinds, i), v(i)))
+                .map(|i| texts::tally_key(&mut *engine, t, kinds.at(i), v(i)))
                 .collect();
             texts::tally_distinct(&keys, out);
         }
         SymKind::TextFind { n, kinds, find } => {
+            let kinds = engine.kinds(kinds, inputs.len());
             let t = texts.as_deref();
             let n = n as usize;
             // A text among them: every one by its text. Else numbers and
             // maths as a sort orders them (LISTS-2.5): by value, those
             // with none after them by text (#4535).
-            let as_text = (0..n).any(|i| kind_at(kinds, i) == KIND_TEXT);
+            let as_text = (0..n).any(|i| kinds.at(i) == KIND_TEXT);
             let words: Vec<Option<texts::FindKey>> = (0..n)
                 .map(|i| {
-                    let (x, kind) = (v(i), kind_at(kinds, i));
+                    let (x, kind) = (v(i), kinds.at(i));
                     // No value, and a blank, take no part (LISTS-2.5).
                     if is_missing(x)
                         || x.is_nan()

@@ -91,6 +91,7 @@ macro_rules! value_list {
         $(#[$doc:meta])*
         $module:ident: $tag:literal $(| $alt:literal)*, $names:ident, $item:ident of $kind:ident
         , role: $role:ident
+        $(, settings: [$($setting:ident),*])?
         $(, over_value: $over:ident)?
         $(, live: $live:ident, flags: [$($flag:ident),*])?
         $(, attributes { $($attrs:tt)* })? $(,)?
@@ -120,6 +121,9 @@ macro_rules! value_list {
                     // 1 when it is written `unordered`; not given (NaN)
                     // otherwise, as a math's is: its own property (LISTS-2.3).
                     unordered: display { boolean },
+                    // How its entries are shown (ADR 0071); no reference
+                    // names one of them.
+                    $($($setting: display { unnamed },)*)?
                 }
                 list {
                     names: [$names, values],
@@ -164,6 +168,10 @@ value_list! {
     /// ...); a piece that is no number is read as the math it is.
     number_list: "numberList", numbers, number of Number,
     role: NumberValues,
+    settings: [
+        displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+        avoidScientificNotation, displayBlanks
+    ],
     over_value: OverValueNumberList,
 }
 
@@ -173,6 +181,10 @@ value_list! {
     /// (LISTS-2.8).
     math_list: "mathList" | "tupleList", maths, math of Math,
     role: MathValues,
+    settings: [
+        displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+        avoidScientificNotation, displayBlanks
+    ],
     over_value: OverValueMathList,
 }
 
@@ -196,6 +208,10 @@ value_list! {
     /// `numComponents`, is the referent's; the build makes it, no author.
     capped_number_list: "numberList", numbers, number of Number,
     role: CappedNumberValues,
+    settings: [
+        displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+        avoidScientificNotation, displayBlanks
+    ],
     live: numComponents, flags: [generated],
 }
 
@@ -203,6 +219,10 @@ value_list! {
     /// As a capped number list ([`capped_number_list`]), of maths.
     capped_math_list: "mathList", maths, math of Math,
     role: CappedMathValues,
+    settings: [
+        displayDigits, displayDecimals, displaySmallAsZero, padZeros,
+        avoidScientificNotation, displayBlanks
+    ],
     live: numComponents, flags: [generated],
 }
 
