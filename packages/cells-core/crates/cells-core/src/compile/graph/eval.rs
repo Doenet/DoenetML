@@ -1181,6 +1181,12 @@ fn check_sequence(
             _ if i < n_params + n_exclude => rest,
             _ => "excludeCombinations",
         };
+        // The end of a sequence that writes its length instead.
+        let writes = |name| !node.is_none() && c.dast.attr_peek(node, name).is_some();
+        let name = match name {
+            "to" if !writes("to") && writes("length") => "length",
+            name => name,
+        };
         if let Err(e) = constant_param(k, c, tag, node, name, n)
             && !refused.iter().any(|r| r.attribute() == e.attribute())
         {

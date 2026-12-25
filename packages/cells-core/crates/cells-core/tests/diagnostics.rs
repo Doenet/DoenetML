@@ -1284,8 +1284,8 @@ fn rarely_seen_messages_send_their_values() {
             ][..],
         ),
         (
-            r#"<matrixInput name="mi" /><matrixInput extend="$mi" />"#,
-            "cells-banned",
+            r#"<matrixInput name="mi" /><matrixInput copyWithState="$mi" />"#,
+            "cells-unsupported",
             &[
                 ("componentType", "matrixInput"),
                 ("reason", "copy"),
