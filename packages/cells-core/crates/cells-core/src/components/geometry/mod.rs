@@ -486,3 +486,44 @@ impl crate::components::ComponentType {
         )
     }
 }
+
+/// How many of the points a shape's count asks for, where a value gives it,
+/// the shape is planned with: `least`, or as many as the load finds it asks
+/// for, up to `most`; past those it is drawn with `most`, and a warning says
+/// so. [`count_read`] says what the count is.
+pub(crate) fn places(ctx: &mut PlanCtx<'_, '_>, least: usize, most: usize) -> usize {
+    let asked = ctx.live_cap_from(least);
+    if asked > most {
+        past_most(ctx, most);
+    }
+    asked.min(most)
+}
+
+/// Warns that the shape is drawn with the first `most` of the points it asks
+/// for.
+pub(crate) fn past_most(ctx: &mut PlanCtx<'_, '_>, most: usize) {
+    let tag = ctx.component_type().tag();
+    ctx.warn_with(
+        crate::diagnostics::LIMIT,
+        &format!(
+            "a <{tag}> of more than {most} points is not supported: it shows the first {most}"
+        ),
+        &crate::diagnostics::limit_args(tag, Some(most)),
+    );
+}
+
+/// Port `count` holds the count [`places`] planned `least` or more places
+/// for, `most` at most. One past the most is all the load is asked for, to
+/// know that it is. Returns the count so held, which the shape's own must
+/// read: a load leaves out what nothing reads.
+pub(crate) fn count_read(
+    ctx: &PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    count: Port,
+    least: usize,
+    most: usize,
+) -> Port {
+    let asked = wiring.hidden(Source::computed_k(OpSpec::Min, count, (most + 1) as f64));
+    wiring.caps(asked, ctx.live_cap_from(least).min(most + 1), most + 1);
+    asked
+}

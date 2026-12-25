@@ -108,6 +108,25 @@ spec! {
         expect { "cv.numPoints" = 60, "cv.vertex60" = (29, 30) }
     }
 
+    // Past the most it holds, it is drawn with as many.
+    case "a count from an input past what a cobweb holds" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <mathInput name="n" prefill="20"/>"#;
+        request { "n.value" = 130 }
+        expect { "cv.numPoints" = 100 }
+        request { "n.value" = 5 }
+        expect { "cv.numPoints" = 5, "cv.vertex5" = (2, 2) }
+    }
+
+    case "a count from an input past what a cobweb holds at the load" {
+        doenet r#"<function name="f">x+1</function>
+                  <graph><cobwebPolyline name="cv" numPoints="$n" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>
+                  <mathInput name="n" prefill="130"/>"#;
+        diagnostics["cells-limit-reached"]
+        expect { "cv.numPoints" = 100, "cv.vertex100" = (49, 50) }
+    }
+
     case "the center of a cobweb of many points" {
         doenet r#"<function name="f">x+1</function>
                   <graph><cobwebPolyline name="cw" numPoints="100" function="$f" initialPoint="(0, 0)" lockToSolution/></graph>

@@ -263,17 +263,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
             if n > MAX_VERTICES {
-                ctx.warn_with(
-                    LIMIT,
-                    &format!(
-                        "a cobweb of {n} points is not supported: it shows the first {MAX_VERTICES}"
-                    ),
-                    &limit_args(ctx.component_type().tag(), Some(MAX_VERTICES)),
-                );
+                super::past_most(ctx, MAX_VERTICES);
             }
             n.min(MAX_VERTICES)
         }
-        Some(_) => ctx.live_cap_from(LIVE_VERTICES).min(MAX_VERTICES),
+        Some(_) => super::places(ctx, LIVE_VERTICES, MAX_VERTICES),
         None => 1,
     };
     let initial = point_attr(ctx, attrs.initialPoint.clone())?;
@@ -285,9 +279,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let given_n = wiring.hidden_wire(
         Wire::attr(attr::numPoints, attrs.numPoints.clone()).unwrap_or_else(|| Wire::constant(1.0)),
     );
-    if live_count {
-        wiring.caps(given_n, cap, MAX_VERTICES);
-    }
+    let given_n = if live_count {
+        super::count_read(ctx, &mut wiring, given_n, LIVE_VERTICES, MAX_VERTICES)
+    } else {
+        given_n
+    };
     let at_least = wiring.hidden(Source::computed_k(OpSpec::Max, given_n, 0.0));
     let live = wiring.hidden(Source::computed_k(OpSpec::Min, at_least, cap as f64));
     let threshold = wiring.hidden_wire(
