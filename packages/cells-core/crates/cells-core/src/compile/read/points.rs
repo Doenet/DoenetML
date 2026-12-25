@@ -1525,7 +1525,7 @@ impl<'a> SourceReader<'a> {
         };
         if let Some(rp) = plan.prop {
             // A function's `maxima` is one math, a list of points.
-            return crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+            return rp.is_points_as_math()
                 || matches!(
                     self.ref_type(ar, t, p),
                     Typed::Is(crate::components::PropType::ListOf(ty)) if !of_points(ty)
@@ -1554,10 +1554,7 @@ impl<'a> SourceReader<'a> {
     ) -> bool {
         self.names_math_list(ar, t, p)
             && match ar.refs[p.index()].prop {
-                Some(rp) => {
-                    crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
-                        && self.static_target(ar, t, p).is_some()
-                }
+                Some(rp) => rp.is_points_as_math() && self.static_target(ar, t, p).is_some(),
                 None => self
                     .static_target(ar, t, p)
                     .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
@@ -1654,7 +1651,7 @@ impl<'a> SourceReader<'a> {
             let rp = ar.refs[p.index()].prop?;
             let points = ar.refs[p.index()].entries.is_empty()
                 && ar.refs[p.index()].then.is_none()
-                && crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel));
+                && rp.is_points_as_math();
             if !points {
                 return None;
             }
@@ -1724,6 +1721,29 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         p: RefId,
     ) -> bool {
+        self.live_points_within(ar, t, p, 0)
+    }
+
+    /// Whether sort or shuffle `e` of template `t`, of points alone, orders
+    /// a list of them of a live length.
+    fn orders_live_points(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let live = |x: ElemId| {
+            let ty = self.outlined(t).elems[x.index()].component_type;
+            ty.lists_points() && ty.live_len().is_some()
+        };
+        (el.children.iter()).any(|c| matches!(*c, Child::Elem(x) if live(x)))
+            || el.node != NodeId::NONE
+                && (self.dast.children(el.node).iter()).any(|&m| {
+                    self.dast.kind(m) == NodeKind::Macro
+                        && (ar.refs.iter().position(|r| r.node == m)).is_some_and(|p| {
+                            self.live_points_within(ar, t, RefId::from_index(p), depth + 1)
+                        })
+                })
+    }
+
+    /// [`Self::names_live_points`], `depth` orders in.
+    fn live_points_within(&self, ar: &Arenas, t: TemplateId, p: RefId, depth: usize) -> bool {
         let plan = &ar.refs[p.index()];
         if !plan.entries.is_empty() {
             return false;
@@ -1744,6 +1764,12 @@ impl<'a> SourceReader<'a> {
             None => true,
             Some(rp) => rp.of == ty && rp.sel == PropSel::At(PropAt::List),
         };
+        if self.settled.point_orders.contains(&(rt, x)) {
+            return whole
+                && plan.then.is_none()
+                && depth < 32
+                && self.orders_live_points(ar, rt, x, depth);
+        }
         whole
             && plan.then.is_none()
             && ty.lists_points()

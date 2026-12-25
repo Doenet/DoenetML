@@ -925,6 +925,52 @@ describe("saved state, local and the host's", () => {
         expect(second.props("boolean").value).toBe(true);
     });
 
+    it("keeps the saved state through a load that traps, and restores it on the next load in the same worker", async () => {
+        const first = await open({ allowLocalState: true });
+        await check(first.worker, first.root, true);
+        await first.worker.flushState();
+        const saved = first.reports.at(-1)!.state;
+        const local = kept.get("cells|act|doc|1");
+
+        const worker = await start(SOURCE);
+        const reports: CellsScoreAndState[] = [];
+        worker.setStateReporter((r) => reports.push(r));
+        await worker.initialize({
+            flags: { ...FLAGS, allowLocalState: true },
+            ...ATTEMPT,
+            initialState: saved,
+        });
+        const { CellsDocument } =
+            await import("../../doenetml-core/src/cells/document");
+        // A trap in the build, as a stack overflow is.
+        vi.spyOn(
+            CellsDocument.prototype,
+            "_loadDocument",
+        ).mockImplementationOnce(() => {
+            throw new WebAssembly.RuntimeError("memory access out of bounds");
+        });
+        await expect(worker.returnDast()).rejects.toThrow(
+            /memory access out of bounds/,
+        );
+        await worker.flushState();
+        // Nothing is reported or kept for the load that failed.
+        expect(reports).toHaveLength(0);
+        expect(kept.get("cells|act|doc|1")).toEqual(local);
+
+        // The next load, of the same document in the same worker, restores
+        // the student's state.
+        await worker.setSource({
+            source: SOURCE,
+            dast: normalizeDocumentDast(lezerToDast(SOURCE)),
+        });
+        const root: any = await worker.returnDast();
+        expect(
+            root.elements.find((e: any) => e?.name === "boolean").data.props
+                .value,
+        ).toBe(true);
+        expect(await worker.stateRestore()).toBe("restored");
+    });
+
     it("ignores a local record it cannot read, unannounced", async () => {
         kept.set("cells|act|doc|1", { data_format_version: "0.8" });
         const { worker, props } = await open({ allowLocalState: true });
