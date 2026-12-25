@@ -5,7 +5,7 @@
 use super::{PieceKind, operands};
 use crate::compile::api::*;
 use crate::components::define::*;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use crate::limits::byte;
 use crate::program::{OpSpec, Reduction, VecOp};
 
@@ -56,12 +56,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
         entries.extend(items);
         counts.extend(count);
     }
-    if op == Reduction::Implies && !counts.is_empty() {
-        return Err(Error::Unsupported(format!(
-            "<{}> of a list whose length a value gives: which of its operands is which would change; name each, as `$l[1] $l[2]`",
-            ty.tag()
-        )));
-    }
     let args: Vec<Port> = operands(ctx, &mut wiring, entries, PieceKind::Boolean, false)?
         .into_iter()
         .map(|p| wiring.hidden(Source::computed(OpSpec::Truthy, vec![p])))
@@ -82,7 +76,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
-    let live = super::sort::live_count(&mut wiring, 0, &counts);
+    let written = places.iter().filter(|p| p.is_none()).count();
+    let live = super::sort::live_count(&mut wiring, written, &counts);
     let counts: Vec<Port> = counts
         .into_iter()
         .map(|q| wiring.hidden(Source::reference(q)))
@@ -117,6 +112,34 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &op: &Reduction) -> Result<ElemWiring> {
             let yes = wiring.hidden(reduce(Reduction::All, yes));
             let no = wiring.hidden(reduce(Reduction::All, no));
             reduce(Reduction::Any, vec![yes, no])
+        }
+        // Each operand that holds adds its place among those there are:
+        // false where only the first of two does (1), or the one of one,
+        // or where there are more than two.
+        Reduction::Implies => {
+            let mut before = wiring.hidden(Source::constant(0.0));
+            let mut held = Vec::with_capacity(args.len());
+            for (i, (&a, place)) in args.iter().zip(&places).enumerate() {
+                let k = place.map_or(1, |(_, k)| k);
+                let at = wiring.hidden(Source::computed_k(OpSpec::Add, before, k as f64));
+                held.push(wiring.hidden(Source::computed(OpSpec::Mul, vec![a, at])));
+                // Past the last operand of a piece, what it held.
+                before = match *place {
+                    None => at,
+                    Some((c, _))
+                        if places.get(i + 1).is_none_or(|p| p.is_none_or(|p| p.0 != c)) =>
+                    {
+                        wiring.hidden(Source::computed(OpSpec::Add, vec![before, counts[c]]))
+                    }
+                    Some(_) => before,
+                };
+            }
+            let sum = wiring.hidden(reduce(Reduction::Sum, held));
+            let only_first = wiring.hidden(Source::computed_k(OpSpec::Eq, sum, 1.0));
+            let holds = wiring.hidden(Source::computed(OpSpec::Not, vec![only_first]));
+            let two = wiring.hidden(Source::constant(2.0));
+            let few = wiring.hidden(Source::computed(OpSpec::Le, vec![live, two]));
+            reduce(Reduction::All, vec![holds, few])
         }
         _ => reduce(op, args),
     };

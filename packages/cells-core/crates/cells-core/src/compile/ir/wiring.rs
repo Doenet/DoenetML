@@ -376,6 +376,14 @@ impl ElemWiring {
         }
     }
 
+    /// Wiring for an element of `component_type`, whose table's ports are
+    /// planned elsewhere, going on from the `hidden` ports it has so far.
+    pub(crate) fn continuing(component_type: ComponentType, hidden: Vec<Source>) -> Self {
+        let mut wiring = Self::of(component_type);
+        wiring.props.extend(hidden.into_iter().map(Some));
+        wiring
+    }
+
     /// Wiring for an element of `component_type` whose list holds
     /// `n_points` entries after the table's props: two public ports a point
     /// (`item`), one a value (`entry`).
@@ -776,6 +784,11 @@ impl ElemWiring {
     }
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
+    }
+    /// The source planned for the public `port`, taken so another can be
+    /// planned over it.
+    pub(crate) fn take_prop(&mut self, port: Port) -> Option<Source> {
+        self.props[port.index()].take()
     }
     /// The list's points, which fill the public ports after the table's
     /// props (`item`), with their given leaves.

@@ -56,6 +56,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
     list.extend(misplaced_award_content(dast, &shown));
+    list.extend(points_in_numbers(dast, &shown));
     list.extend(misplaced_tables_and_descriptions(dast, &shown));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
@@ -598,6 +599,31 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
     out
 }
 
+/// A `<number>` with a point or a vector written in it, which it leaves
+/// out: a warning at it (`doenet-w0107`), as the current core's.
+fn points_in_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    let left_out = crate::components::values::math::left_out_of_number;
+    NodeId::below(d.len())
+        .filter(|n| !shown.contains(n))
+        .filter_map(|n| {
+            let c = *(d.children(n).iter()).find(|&&c| left_out(d, n, c))?;
+            let (tag, child) = (d.str(n), format!("`<{}>`", d.str(c)));
+            Some(Diagnostic {
+                args: crate::diagnostics::texts([
+                    ("componentType", tag.to_string()),
+                    ("children", child.clone()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(n),
+                    format!("Invalid children for `<{tag}>`: Found invalid children: {child}"),
+                )
+            })
+        })
+        .collect()
+}
+
 /// Content an award holds that it can't (#3667), a warning
 /// (`doenet-w0107`), as the current core's invalid children: a `<p>` in an
 /// `<award>`, looked through groups, at the award; and a `<when>` in a
@@ -794,8 +820,10 @@ fn parents(d: &Dast) -> Vec<NodeId> {
 /// warning (#4128): a `<description>` in a `<p>`, a `<div>` or directly
 /// in the `<document>`, which take none, at that parent (`doenet-w0107`,
 /// DIAGNOSTICS-2.1); a `<label>` in a graph with `for`, which a graph's
-/// label ignores, at the label (`doenet-w0021`). A group, a repeat or a
-/// case is looked through; one in a `<setup>` is referenced, not drawn.
+/// label ignores, at the label (`doenet-w0021`); and a reference to a
+/// `<description>` (`$d`) where one does nothing, at the reference. A
+/// group, a repeat or a case is looked through; one in a `<setup>` is
+/// referenced, not drawn.
 fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     if !NodeId::below(d.len()).any(|n| el(n).is_some_and(|t| t == "label" || t == "description")) {
@@ -820,8 +848,29 @@ fn stray_labels_and_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -
         }
         Some(p)
     };
+    let refs = crate::compile::stages::outline::description_refs(d);
     let mut found: Vec<Diagnostic> = Vec::new();
     for n in NodeId::below(d.len()) {
+        if refs.contains(&n)
+            && !within(n, "setup")
+            && let Some(o) = owner(n)
+            && let Some(parent_tag) = el(o).filter(|p| matches!(*p, "p" | "div" | "document"))
+        {
+            found.push(Diagnostic {
+                args: crate::diagnostics::texts([
+                    ("componentType", parent_tag.to_string()),
+                    ("children", "`<description>`".to_string()),
+                    ("rowOfTabular", "false".to_string()),
+                ]),
+                ..Diagnostic::warning(
+                    "doenet-w0107",
+                    Some(n),
+                    format!(
+                        "Invalid children for `<{parent_tag}>`: Found invalid children: `<description>`"
+                    ),
+                )
+            });
+        }
         let Some(t) = el(n) else { continue };
         if within(n, "setup") {
             continue;

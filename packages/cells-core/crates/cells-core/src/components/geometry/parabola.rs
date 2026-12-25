@@ -88,6 +88,10 @@ component! {
         numDiscretizationPoints: Text,
         splineTension: Text,
         splineForm: Text,
+        periodic: Text,
+        extrapolateBackward: Text,
+        extrapolateForward: Text,
+        nearestPointAsCurve: Text,
     }
     params {
         // The leading coefficient where the points leave it free, and,

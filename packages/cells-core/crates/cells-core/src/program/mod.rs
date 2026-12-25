@@ -1096,7 +1096,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MathIs { numeric } => {
-            let yes = match handle(v(0)) {
+            let form = handle(v(2)).filter(|_| !numeric);
+            let yes = match handle(v(0)).or(form) {
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
                 Some(h) => engine.is_number(h),
                 // A value lowered to a number (no math of its own) is one.
@@ -1126,7 +1127,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             let form = handle(v(1)).or_else(|| handle(v(2)));
             // Its text no longer says its value once a value is written
             // over a literal (`2/4` set to 7).
-            let form = form.filter(|&h| {
+            let form = form.filter(|&h| engine.is_short(h)).filter(|&h| {
                 let of = engine.evaluate(h, None);
                 !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
             });
@@ -1504,6 +1505,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             eval_function(engine, &vals[1..], &[vals[0]], out);
+        }
+        SymKind::NearestAlong { flipped } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = nearest_along(engine, &vals, flipped);
         }
         SymKind::SampleFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -2480,6 +2485,81 @@ fn run_text(
         }
         _ => unreachable!("not a text operation"),
     }
+}
+
+/// The parameter `t` whose point `(t, f(t))` (`(f(t), t)` when `flipped`)
+/// is nearest a point, `vals` as [`SymKind::NearestAlong`] reads them. The
+/// nearest is no farther than the point the asked one is over, which
+/// bounds the search; the best of evenly spaced samples there is refined
+/// between its neighbors, as the current core's `getNearestPointFunctionCurve`
+/// does. A point with a coordinate that is no number is held in the
+/// domain.
+fn nearest_along(engine: &mut Engine, vals: &[f64], flipped: bool) -> f64 {
+    const STEPS: usize = 1000;
+    const FINER: usize = 32;
+    let (head, f) = vals.split_at(6);
+    let [mut u, mut v, mut su, mut sv] = [head[0], head[1], head[2], head[3]];
+    if flipped {
+        (u, v, su, sv) = (v, u, sv, su);
+    }
+    let held = vector::into_domain(u, &f[..DOMAIN_CELLS]);
+    if !(u.is_finite() && v.is_finite()) {
+        return held;
+    }
+    let mut over = [f64::NAN];
+    eval_function(engine, f, &[u], &mut over);
+    let far = ((over[0] - v) / sv * su).abs();
+    let bound = |x: f64, none: f64| if x.is_nan() { none } else { x };
+    let pad = bound((head[5] - head[4]) * 0.1, 0.0);
+    let mut lo = bound(f[0], f64::NEG_INFINITY).max(bound(head[4] - pad, f64::NEG_INFINITY));
+    let mut hi = bound(f[1], f64::INFINITY).min(bound(head[5] + pad, f64::INFINITY));
+    if far.is_finite() && u - far <= hi && u + far >= lo {
+        (lo, hi) = (lo.max(u - far), hi.min(u + far));
+    }
+    // No bound at all: a function with no value there, outside a graph.
+    if !lo.is_finite() {
+        lo = u.min(bound(hi, u)) - 10.0;
+    }
+    if !hi.is_finite() {
+        hi = u.max(lo) + 10.0;
+    }
+    if lo.partial_cmp(&hi) != Some(std::cmp::Ordering::Less) {
+        return held;
+    }
+    // An end that is not in an open domain, a little in from it.
+    let mut ends = [f64::NAN; 2];
+    eval_function(engine, f, &[lo, hi], &mut ends);
+    let inset = (hi - lo) * 1e-5;
+    if !ends[0].is_finite() {
+        lo += inset;
+    }
+    if !ends[1].is_finite() {
+        hi -= inset;
+    }
+    let mut nearest = |lo: f64, hi: f64, steps: usize| -> Option<(f64, f64)> {
+        let step = (hi - lo) / steps as f64;
+        let mut ts: Vec<f64> = (0..steps).map(|i| lo + step * i as f64).collect();
+        ts.push(hi);
+        let mut ys = vec![f64::NAN; ts.len()];
+        eval_function(engine, f, &ts, &mut ys);
+        let d2 = |t: f64, y: f64| ((t - u) / su).powi(2) + ((y - v) / sv).powi(2);
+        let at = (ts.into_iter().zip(ys))
+            .map(|(t, y)| (t, d2(t, y)))
+            .filter(|(_, d)| d.is_finite())
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((at.0, step))
+    };
+    let Some((mut t, mut step)) = nearest(lo, hi, STEPS) else {
+        return held;
+    };
+    // Each round a sixteenth as wide, to the precision a least distance has.
+    for _ in 0..6 {
+        match nearest((t - step).max(lo), (t + step).min(hi), FINER) {
+            Some(finer) => (t, step) = finer,
+            None => break,
+        }
+    }
+    t
 }
 
 /// A function given as its domain and pieces (`f`: [`DOMAIN_CELLS`] cells,

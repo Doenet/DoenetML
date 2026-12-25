@@ -52,7 +52,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let operand = match (literal, children.value) {
         (Some(v), _) => Wire::constant(v),
-        (None, ChildValue::Reference(p)) => Source::reference(p).into(),
+        (None, ChildValue::Reference(p)) => {
+            crate::components::values::boolean::referenced(ctx, p, &children.nodes, &mut wiring)?
+        }
         (None, _) => Wire::own(ctx.condition(&children.nodes, &mut wiring)?),
     };
     wiring.set_planned(Planned {

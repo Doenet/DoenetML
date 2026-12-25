@@ -106,3 +106,61 @@ fn an_award_grades_the_values_chosen_with_its_settings() {
         assert_eq!(found, credits, "{settings} {condition}");
     }
 }
+
+/// Shuffled and `inline` too, and beside other conditions of the same
+/// answer, which one refused took down.
+#[test]
+fn it_is_graded_whatever_the_order_shown_and_beside_other_conditions() {
+    for settings in ["", "inline", "shuffleOrder", "shuffleOrder inline"] {
+        let mut doc = load(&format!(
+            r#"<answer name="a"><label>l</label>
+                 <choiceInput name="ci" selectMultiple {settings}>{CHOICES}</choiceInput>
+                 <mathInput name="mi"/>
+                 <award><when unorderedCompare>$ci = <list type="text">dog cat</list></when></award>
+                 <award credit="0.5"><when>$ci = monkey</when></award>
+                 <award credit="0.25"><when>$mi = x</when></award>
+               </answer><p name="p">$a.creditAchieved</p><p name="q">$ci.choiceTexts</p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| !d.code.starts_with("cells")),
+            "{settings}"
+        );
+        let at = |doc: &cells_core::Document, name: &str| {
+            doc.rendered_text(doc.resolve_path(name).unwrap())
+        };
+        let order = at(&doc, "q");
+        let place = |text: &str| 1.0 + order.split(", ").position(|t| t == text).unwrap() as f64;
+        let [cat, dog, monkey] = ["cat", "dog", "monkey"].map(place);
+        for (pick, credit) in [
+            (vec![cat, dog], "1"),
+            (vec![dog, cat], "1"),
+            (vec![monkey], "0.5"),
+            (vec![cat], "0"),
+            (vec![cat, dog, monkey], "0"),
+        ] {
+            let ci = doc.resolve_path("ci").unwrap();
+            doc.act(ci, "updateSelectedIndices", &pick);
+            let a = doc.resolve_path("a").unwrap();
+            doc.act(a, "submitAnswer", &[]);
+            assert_eq!(at(&doc, "p"), credit, "{settings} {pick:?} of {order}");
+        }
+    }
+}
+
+/// `isin` is no relation of the core: an error, where the current core
+/// gives no credit.
+#[test]
+fn isin_is_an_error() {
+    let doc = load(&format!(
+        r#"<choiceInput name="ci" selectMultiple>{CHOICES}</choiceInput><boolean>cat isin $ci</boolean>"#
+    ))
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code.starts_with("cells-"))
+    );
+}

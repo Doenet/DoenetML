@@ -219,6 +219,19 @@ pub(crate) enum EntryOf {
     Operand(RefId),
 }
 
+/// Whose display settings fill in what an element does not write
+/// ([`ElemPlan::settings`]).
+#[derive(Debug, Clone)]
+pub(crate) struct SettingsOf {
+    /// The prop the element is a copy of (`extend="$c.radius"`), whose
+    /// owner's display settings they are (ADR 0107).
+    pub(crate) from: RefId,
+    /// The entry of a list the element shows alone (`<math>$l[$i]</math>`,
+    /// the item of a repeat over a list), whose settings come first
+    /// (LISTS-1.4, #3810).
+    pub(crate) entry: Option<RefId>,
+}
+
 /// What planning makes of one element, indexed by [`ElemId`] in its
 /// template.
 #[derive(Debug, Clone, Default)]
@@ -238,14 +251,10 @@ pub(crate) struct ElemPlan {
     /// What the element is a copy of, if it is wired as one (not when it
     /// is an alias of an extended prop).
     pub(crate) extend: Option<RefId>,
-    /// The prop the element is a copy of (`extend="$c.radius"`), whose
-    /// owner's display settings fill in what it does not write (ADR
-    /// 0107).
-    pub(crate) settings_from: Option<RefId>,
-    /// The entry of a list the element shows alone (`<math>$l[$i]</math>`,
-    /// the item of a repeat over a list), whose display settings fill in
-    /// what it does not write (LISTS-1.4, #3810).
-    pub(crate) settings_entry: Option<RefId>,
+    /// What fills in the display settings it does not write, for the few
+    /// elements that show by another's: boxed, since every element pays
+    /// for what is held here.
+    pub(crate) settings: Option<Box<SettingsOf>>,
     /// What its `Component` and `After` attributes name (ADR 0040, 0042),
     /// each with the attribute's position among its type's declarations,
     /// in the order written: a build resolves each to a component.
@@ -274,6 +283,10 @@ pub(crate) struct ElemPlan {
     pub(crate) capped: Vec<Port>,
 }
 
+// Every element pays for its plan's size at the load's peak: what few
+// elements need is boxed.
+const _: () = assert!(std::mem::size_of::<ElemPlan>() <= 160);
+
 impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
     /// points of the list prop it extends (`from`), or copies of the
@@ -290,8 +303,7 @@ impl ElemPlan {
         hold: Hold(Vec::new()),
         from: None,
         extend: None,
-        settings_from: None,
-        settings_entry: None,
+        settings: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,

@@ -100,6 +100,26 @@ impl SlotCells {
             let live = x.components.component_type[l.list.index()].live_len();
             stack.extend(live.map(|pi| self.cell_of(x.slots().slot(l.list, pi))));
         }
+        // The display settings a stand-in chooses among its members', where
+        // one writes them: the view reads them through a copy of it
+        // (`Document::settings_chain`), as `define`'s walk has it.
+        #[allow(clippy::iter_over_hash_type, reason = "roots of a walk, a set")]
+        for &w in x.stand_ins.keys() {
+            let (ty, np) = (
+                x.components.component_type[w.index()],
+                x.slots().n_public(w),
+            );
+            for pi in crate::document::DISPLAY_SETTINGS
+                .iter()
+                .filter_map(|name| ty.prop_index(name))
+                .filter(|&pi| pi < np)
+            {
+                let cell = self.cell_of(x.slots().slot(w, pi));
+                if self.chooses_a_written(x, cell, 16) {
+                    stack.push(cell);
+                }
+            }
+        }
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
@@ -129,6 +149,31 @@ impl SlotCells {
             }
         }
         stack
+    }
+
+    /// Whether `cell` chooses among values one of which is given: any but
+    /// the constant a setting nobody writes is, through a choose of
+    /// another's.
+    fn chooses_a_written(&self, x: &Expanded<'_>, cell: SlotId, depth: u32) -> bool {
+        let BuiltSource::Op(op, start, _) = &x.sources[self.def(cell).index()] else {
+            return false;
+        };
+        let PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { n })) = **op else {
+            return false;
+        };
+        x.op_inputs[start.index() + 1..][..usize::from(n)]
+            .iter()
+            .map(|&s| self.cell_of(s))
+            .any(|s| match &x.sources[self.def(s).index()] {
+                BuiltSource::Const(v) => !v.is_nan(),
+                BuiltSource::Op(op, ..)
+                    if depth > 0
+                        && matches!(**op, PlannedOp::Spec(OpSpec::Vec(VecOp::Choose { .. }))) =>
+                {
+                    self.chooses_a_written(x, s, depth - 1)
+                }
+                _ => true,
+            })
     }
 
     /// Mark live, in `live` by cell, every cell reached from `stack`
