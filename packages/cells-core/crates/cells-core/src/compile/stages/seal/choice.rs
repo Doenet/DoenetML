@@ -297,8 +297,8 @@ impl Seal<'_> {
                     // stand-in follows the live length (ADR 0143).
                     Some((component_type, elems))
                         if self.lists_differ(&def.branches, *component_type, elems)
-                            && let Some((_, node)) =
-                                self.reference_reading_items(ChoiceId::from_index(cid), name) =>
+                            && let Some(node) =
+                                self.reads_a_list(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
                             error: Error::BranchListsDiffer {
@@ -1057,6 +1057,26 @@ impl Seal<'_> {
                 })
             })
             .find(|(_, at)| !boxed.contains(at))
+    }
+
+    /// The node to box for a reference that reads interface name `name` of
+    /// choice `cid`, a list in each branch, as a list of one member's slots:
+    /// [`Self::reference_reading_items`]; or, of what the choice itself
+    /// shows, an extend or a copy of it (`<list extend="$cc"/>`), which has
+    /// those slots, where a reference in content shows the case itself.
+    fn reads_a_list(&self, cid: ChoiceId, name: &str) -> Option<NodeId> {
+        if !name.is_empty() {
+            return self.reference_reading_items(cid, name).map(|(_, at)| at);
+        }
+        let d = self.dast;
+        let references = self.references_using(cid, name);
+        references.into_iter().find_map(|(mark, at)| {
+            ["extend", "copy"]
+                .into_iter()
+                .filter_map(|attr| d.attr_peek(at, attr))
+                .any(|a| d.attr_children(a).contains(&mark))
+                .then_some(at)
+        })
     }
 
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {

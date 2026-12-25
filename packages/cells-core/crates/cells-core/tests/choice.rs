@@ -3234,3 +3234,32 @@ fn an_index_reading_its_own_value_is_a_cycle_beside_the_reference_s_error() {
         assert_eq!((is("doenet-w0188"), is("doenet-e0005")), (1, n), "{body}");
     }
 }
+
+/// A list extending or copying a conditional whole has as many items as the
+/// case shown, whatever each case's list holds; a copy keeps those it had.
+#[test]
+fn a_list_of_a_conditional_whole_has_the_items_of_the_case_shown() {
+    for (first, second, shown) in [
+        (
+            "1 2",
+            "3 4 5",
+            ["1, 2|1, 2|1, 2|3", "3, 4, 5|3, 4, 5|1, 2|12"],
+        ),
+        (
+            "3 4 5",
+            "1 2",
+            ["3, 4, 5|3, 4, 5|3, 4, 5|12", "1, 2|1, 2|3, 4, 5|3"],
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"><label>b</label></booleanInput>
+<conditionalContent name="cc"><case condition="$b"><list type="math">{first}</list></case><else><list type="math">{second}</list></else></conditionalContent>
+<p name="p">$cc|<list name="l" extend="$cc"/>|<list copy="$cc"/>|<sum>$l</sum></p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), shown[0]);
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(text(&doc, "p"), shown[1]);
+    }
+}
