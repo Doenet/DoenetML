@@ -4614,6 +4614,12 @@ steps:
               - { level: error, marks: <math extend="$g2"/>, quotes: [$g2, <math>] }
               - { level: error, marks: <math extend="$g3"/>, quotes: [$g3, <math>] }
               - { level: error, marks: <math extend="$cc"/>, quotes: [$cc, <math>] }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at a tag made from a conditional whose else is empty is decided at load and stays, where the case expects it to go once a case is shown"
+        fails:
+            - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc2\"/>"'
 ```
 
 ```yaml case
