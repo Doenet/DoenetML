@@ -2237,6 +2237,18 @@ impl<'a> Planning<'a> {
     /// aggregates.
     fn plan_synthetic(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let component_type = self.rd.own_row(t, e).component_type;
+        // The repeat over the picks of a select beside it (#4531).
+        if let Some(select) = self.rd.repeats_picks_of(t, e)
+            && let Body::Choice(cid) = self.rd.own_row(t, select).body
+        {
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(select)],
+                None,
+                RefDisplay::Spelled("(a select)".into()),
+            ));
+            return self.plan_repeat_of_picks(t, e, p, cid);
+        }
         if let Planner::Plan(plan) = Self::planner(component_type) {
             let record = crate::compile::ir::record::Record::default();
             let wiring = plan(&mut PlanCtx::new(self, t, e, record, Vec::new(), None))?;

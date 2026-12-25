@@ -338,5 +338,6 @@ impl Planning<'_> {
                 .attr_name_str(el.attr_node(self.rd.dast, "valueName"), "valueName")
                 .is_some())
             || (def.item.is_some() && !def.children.built())
+            || self.rd.repeats_picks_of(t, e).is_some()
     }
 }

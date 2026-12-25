@@ -254,6 +254,24 @@ impl Outlining<'_> {
                 }
             }
         }
+        // An `<else>` (a case with no condition, once read) that holds
+        // nothing is a conditional with none: what a
+        // tag is made of is missing while it is chosen (VALUES-1.2, #4457).
+        if reactive
+            && branches.len() > 1
+            && let Some((None, body, _)) = branches.last()
+            && body
+                .iter()
+                .all(|&n| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty())
+            && written_in
+                .last()
+                .is_some_and(|n| n.is_some_and(|n| d.attrs(n).len() == 0))
+        {
+            branches.pop();
+            branch_keys.pop();
+            keeps_blank.pop();
+            written_in.pop();
+        }
         for n in no_options {
             self.warn_no_option(n);
         }
@@ -2056,6 +2074,49 @@ impl Outlining<'_> {
                 .clones
                 .ref_children
                 .insert((ys, y), ((xs, x), ROOT_SCOPE));
+        }
+    }
+}
+
+impl Outlining<'_> {
+    /// Make beside each `<select>` whose count only the check knows, its
+    /// options each one component of one type, the repeat over its picks,
+    /// which a list or an operator that names the select, or holds it,
+    /// reads for it (LISTS-2.5, #4531). Nothing shows the repeat.
+    pub(super) fn repeat_computed_picks(&mut self) {
+        let mut made = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            let t = TemplateId::from_index(ti);
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                let e = ElemId::from_index(ei);
+                let Body::Choice(cid) = el.body else { continue };
+                let def = &self.settled.choices[cid.index()];
+                if def.reactive
+                    || def.num_to_select.is_some()
+                    || self.settled.pick_repeats.contains_key(&(t, e))
+                    || self.tables[ti].is_box(e)
+                {
+                    continue;
+                }
+                let types = self.rd().option_types(cid);
+                if let [Some(ty), ..] = types[..]
+                    && types.iter().all(|&it| it == Some(ty))
+                    && ty
+                        .typing()
+                        .is_some_and(|k| k.kind != crate::components::types::TypeKind::Content)
+                {
+                    made.push((t, e, ty));
+                }
+            }
+        }
+        for (t, e, ty) in made {
+            let r = self.add_synthetic(t, ComponentType::repeat_over_picks(), StrId::NONE);
+            let sub = self.push_template(Some((t, r)));
+            let it = self.add_synthetic(sub, ty, StrId::NONE);
+            self.outlined_mut(sub).children = vec![Child::Elem(it)];
+            self.outlined_mut(t).elems[r.index()].body = Body::Repeat { template: sub };
+            self.settled.pick_repeats.insert((t, e), r);
+            self.work.to_plan.push((t, r));
         }
     }
 }
