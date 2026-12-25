@@ -2398,7 +2398,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether `p` names whole what holds several maths, one value here: a
-    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    /// list input, or a repeat or a collect (the reader's
+    /// `holds_several`).
     pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         let [Step::Elem(x)] = r.steps[..] else {
