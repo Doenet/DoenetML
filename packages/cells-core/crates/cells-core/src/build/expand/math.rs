@@ -615,14 +615,19 @@ impl<'c> Builder<'c> {
         *math = !self.compiled.plans.coord_maths.is_empty()
             && (self.value_type(slot) == ValueType::Text || self.math_target(slot).is_some());
         if self.value_type(slot) == ValueType::Text {
-            // A text read as LaTeX (VALUES-2.7, #4336): the number the math
+            // A text read as LaTeX, or by the math's settings (VALUES-2.7,
+            // #4336, #4049): the number the math
             // it writes evaluates to.
-            if self.compiled.plans.latex_texts.contains(&plan) {
-                let math = self.op_slot(OpSpec::Sym(SymKind::LatexAsMath), &[slot], scope);
+            if self.compiled.plans.text_reads.contains_key(&plan) {
+                let parse = self.compiled.plans.parse_of_text(plan);
+                let math = self.op_slot(parse, &[slot], scope);
                 return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[math], scope));
             }
             return Ok(self.op_slot(
-                OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
+                OpSpec::Sym(SymKind::TextAsNumber {
+                    nan: true,
+                    latex: false,
+                }),
                 &[slot],
                 scope,
             ));
@@ -723,7 +728,7 @@ impl<'c> Builder<'c> {
                 **op,
                 PlannedOp::Spec(OpSpec::Sym(
                     SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. }
@@ -925,7 +930,7 @@ impl<'c> Builder<'c> {
                     .collect::<Vec<_>>();
                 match f {
                     Func::Round => self.math_op(OpSpec::RoundMath, &xs, scope),
-                    Func::Floor => self.math_op(OpSpec::Floor, &xs, scope),
+                    Func::Floor => self.math_op(OpSpec::SnapFloor, &xs, scope),
                     Func::Clamp => self.math_op(OpSpec::Vec(VecOp::Clamp), &xs, scope),
                     Func::Mod => self.math_op(OpSpec::Mod, &xs, scope),
                     Func::Atan2 => self.math_op(OpSpec::Atan2, &xs, scope),

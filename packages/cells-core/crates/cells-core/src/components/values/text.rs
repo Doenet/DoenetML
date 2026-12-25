@@ -68,6 +68,18 @@ pub(crate) fn a_number_of_text(ty: ComponentType, referent: ComponentType) -> bo
     ty == ComponentType::Number && referent == ComponentType::Text
 }
 
+/// Whether a `ty` extending a `referent` reads what the referent holds as
+/// LaTeX, for a number: a `<number>` or an `<integer>` of a `<latex>`
+/// (VALUES-2.7, #4516).
+pub(crate) fn a_number_of_latex(ty: ComponentType, referent: ComponentType) -> bool {
+    matches!(ty, ComponentType::Number | ComponentType::Integer) && holds_latex(referent)
+}
+
+/// Whether a `ty`'s value is a text known to be LaTeX (VALUES-2.7).
+pub(crate) fn holds_latex(ty: ComponentType) -> bool {
+    ty == ComponentType::Latex
+}
+
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
     let (on_blank, is_latex) = (attrs.valueOnBlank, attrs.isLatex);

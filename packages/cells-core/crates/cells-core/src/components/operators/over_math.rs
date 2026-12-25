@@ -118,6 +118,17 @@ pub(crate) struct Assume<'a> {
     pub(crate) expand: bool,
 }
 
+/// The math an attribute written as `nodes` says (`assumptions`,
+/// `valueOnBlank`), read as the element reads its own text: with `splitSymbols="false"`, `xy` is one symbol
+/// (ATTRIBUTES-1.1, #4428).
+pub(crate) fn attr_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+) -> Result<ExprId> {
+    let opts = operand_reading(ctx).unwrap_or_default();
+    ctx.math_read_with(nodes, opts)
+}
+
 /// Its `assumptions` (ADR 0102), as a `<math>`'s: its expression `expr`
 /// simplified under them where it simplifies fully, as the current core's
 /// operators normalize their value (`normalizeMathExpression`), and the
@@ -134,7 +145,7 @@ pub(crate) fn assuming(
     expr: Wire,
 ) -> Result<(Wire, Wire)> {
     let assumed = match assumptions {
-        Some(nodes) => Some(Source::sym_expr(ctx.lenient_math(nodes)?, Post::None)),
+        Some(nodes) => Some(Source::sym_expr(attr_math(ctx, nodes)?, Post::None)),
         None => None,
     };
     let prop = match (&assumed, ctx.reads_prop("assumptions")) {

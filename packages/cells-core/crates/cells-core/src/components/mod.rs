@@ -188,7 +188,7 @@ macro_rules! component_types {
 /// it, as the current core's (`returnNumberDisplayStateVariableDefinitions`):
 /// 3 digits, 2 decimals and 10^(-14) as zero; 14 digits on a `<round>`, which
 /// shows what it computes; 10 digits and no small number as zero on the
-/// math inputs. None for any other prop.
+/// math inputs. A math's `unordered` is `false`. None for any other prop.
 pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
     let def = ty.prop_defs().get(i)?;
     if def.from != PropFrom::Display {
@@ -202,6 +202,8 @@ pub(crate) fn display_default(ty: ComponentType, i: usize) -> Option<f64> {
         "displayDecimals" => 2.0,
         "displaySmallAsZero" if input => 0.0,
         "displaySmallAsZero" => 1e-14,
+        // A math is compared in order unless it says otherwise.
+        "unordered" => 0.0,
         _ => return None,
     })
 }
@@ -2623,6 +2625,21 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of a `<tag>` takes true or false.
+pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    ComponentType::from_tag(tag).is_some_and(|ty| {
+        let def = ty
+            .prop_defs()
+            .iter()
+            .find(|d| d.attr_name().eq_ignore_ascii_case(attr));
+        // One echoed as its own name has no definition here (a text's
+        // `draggable`).
+        let kind = ty.prop_type(def.map_or(attr, |d| d.name));
+        matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+    })
+}
+
 /// Whether a component of type `ty` is one a graph has no place for, a
 /// paragraph or a division: it isn't drawn there, with a warning at the
 /// graph (graph.children, #4061).
@@ -3378,6 +3395,8 @@ mod tests {
         // `known_text`: a run of letters or maths takes its parameters from
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
+        // `read_text_as_written`: a text among maths is read by their
+        // `splitSymbols` and `functionSymbols` (#4049).
         // `text_of_nodes`: a paginator's button says what a reference in its
         // label gives (ADR 0124, decision 8).
         // `panel_count`: a side by side's panels, text's among them (#4359).
@@ -3391,7 +3410,8 @@ mod tests {
         // `text_written_at`: a point reading a math that is an array (#3371).
         // `live_repeat_objects`: a constraint to a repeat whose count
         // follows a value (#3380).
-        const PLAN_CTX_METHODS: usize = 275;
+        // `live_cap_from`: a cobweb's fewer places (row 246).
+        const PLAN_CTX_METHODS: usize = 277;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

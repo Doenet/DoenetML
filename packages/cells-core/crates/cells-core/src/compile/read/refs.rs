@@ -704,6 +704,40 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// How many entries property `prop` of element `e` of template `t` has
+    /// as it is written ([`ComponentType::entries_as_written`]); an extend
+    /// as its source does, and a copy none it can list.
+    pub(in crate::compile) fn entries_as_written(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        prop: &str,
+    ) -> Option<Option<usize>> {
+        let (mut t, mut e) = (t, e);
+        for _ in 0..64 {
+            let el = &self.outlined(t).elems[e.index()];
+            let written = |name: &str| {
+                let node = Some(el.node).filter(|&n| n != NodeId::NONE)?;
+                let a = self.dast.attr(node, name)?;
+                Some(self.attr_text(a).unwrap_or_default())
+            };
+            let n = el.component_type.entries_as_written(prop, written)?;
+            if ["copy", "copyWithState"]
+                .iter()
+                .any(|a| written(a).is_some())
+            {
+                return Some(None);
+            }
+            let Some(p) = el.extend else {
+                // An extend not yet resolved: its source decides, when it is.
+                return written("extend").is_none().then_some(n);
+            };
+            (t, e) = self.static_target(ar, t, p)?;
+        }
+        None
+    }
+
     /// The element a plan names, if it is in template `t` itself (a path of
     /// names without indices, no prop).
     pub(in crate::compile) fn plan_elem_target(
@@ -4922,6 +4956,9 @@ impl<'a> SourceReader<'a> {
                             } else {
                                 ar.prop_sel(self.dast, component_type, names[i])
                             };
+                            let sel = sel.filter(|_| {
+                                self.entries_as_written(ar, cur_t, e, name) != Some(None)
+                            });
                             // A name made for an entry by rule is still read,
                             // with a warning that suggests the index form
                             // (PROPERTIES-1.5, #3448).
@@ -4937,6 +4974,26 @@ impl<'a> SourceReader<'a> {
                                     Vec::from([
                                         ("reference", format!("${display}")),
                                         ("name", name.to_string()),
+                                    ]),
+                                );
+                            }
+                            // A math's other name for its `numDimensions`,
+                            // retired: still read, with a warning (#3585).
+                            if name == "numListItems"
+                                && sel.is_some()
+                                && component_type.named_prop("numDimensions").is_some()
+                            {
+                                ar.warn_with(
+                                    m,
+                                    "cells-renamed-prop",
+                                    &format!(
+                                        "`${display}`: the property `{name}` of a `<{}>` is deprecated: use `numDimensions` instead",
+                                        component_type.tag()
+                                    ),
+                                    Vec::from([
+                                        ("reference", format!("${display}")),
+                                        ("name", name.to_string()),
+                                        ("to", "numDimensions".to_string()),
                                     ]),
                                 );
                             }
@@ -5462,6 +5519,18 @@ impl<'a> SourceReader<'a> {
                                 prop = part_sel(j).map(prop_of);
                                 break;
                             }
+                            // A matrix written as one, or an array, has no
+                            // coordinates either.
+                            if sel.is_none()
+                                && named_entry(name).is_some()
+                                && self.holds_no_coordinates(cur_t, e)
+                            {
+                                return Err(Error::UnknownProp {
+                                    name: self.elem_label(cur_t, e),
+                                    tag: self.written_tag(cur_t, e),
+                                    prop: name.into(),
+                                });
+                            }
                             // `$m.x2`, `$m.y`: an entry of the value a math
                             // or a math input holds, by the current core's
                             // names (ADR 0041).
@@ -5501,7 +5570,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 entries.push(EntryIndex {
                                     index: IndexPlan::constant(k),
-                                    width: EntryIndex::INSIDE,
+                                    width: EntryIndex::COORDINATE,
                                 });
                                 prop = Some(prop_of(hsel));
                                 break;
@@ -7914,21 +7983,62 @@ impl<'a> SourceReader<'a> {
             })
     }
 
+    /// Whether element `e` of template `t` is a math written as text that is
+    /// a matrix in LaTeX, or an array (`[1, 2]`), and nothing else: a value
+    /// with entries that are no coordinates (LISTS-1.3, #3241).
+    fn holds_no_coordinates(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || el.cloned
+            || el.extend.is_some()
+            || el.component_type != el.planned_as
+            || el.component_type.handle_sel().is_none()
+        {
+            return false;
+        }
+        let children = d.children(el.node);
+        if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return false;
+        }
+        let text: String = children.iter().map(|&c| d.str(c)).collect();
+        let text = text.trim();
+        // One environment, from its beginning to the text's end.
+        if d.attr_peek(el.node, "format").is_some() {
+            return text
+                .strip_prefix("\\begin{")
+                .and_then(|rest| rest.split_once("matrix}"))
+                .and_then(|(kind, rest)| rest.strip_suffix(&format!("\\end{{{kind}matrix}}")))
+                .is_some_and(|inside| !inside.contains("\\begin{"));
+        }
+        text.strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .is_some_and(|inside| !inside.contains(['[', ']', '(', ')']))
+    }
+
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,
     /// a `<shuffle>`) and every one it is given is a point: a reference
-    /// naming one, or a point written in it. Its entries are then points,
-    /// two cells each (LISTS-2.3, #4313).
+    /// naming one, or a point written in it, a pair of text beside one
+    /// (#4405). Its entries are then points, two cells each (LISTS-2.3,
+    /// #4313); not where one is written with another count of coordinates,
+    /// each entry then a math.
     fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
             return false;
+        }
+        // As outlining settled it, once it has: a sort of a sort of points
+        // orders points too.
+        if let Some(kind) = self.settled.order_kinds.get(&(t, e)) {
+            return *kind == ValueKind::Point;
         }
         let d = self.dast;
         let node = el.node;
         let mut any = false;
         for &n in d.children(node) {
             match d.kind(n) {
-                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                // Text beside points is pairs: the sort refuses any other.
+                NodeKind::Text => {}
                 NodeKind::Macro => {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
@@ -7944,6 +8054,12 @@ impl<'a> SourceReader<'a> {
                     if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
                         return false;
                     }
+                    if ar.refs[p.index()].entries.is_empty()
+                        && let Some((rt, x)) = self.static_target(ar, t, p)
+                        && self.written_dims(rt, x).is_some_and(|d| d != 2)
+                    {
+                        return false;
+                    }
                     any = true;
                 }
                 NodeKind::Element
@@ -7953,6 +8069,16 @@ impl<'a> SourceReader<'a> {
                                 == Some(ValueKind::Point)
                     }) =>
                 {
+                    let other = |x: &Child| match x {
+                        Child::Elem(k) => {
+                            self.elem(t, *k).node == n
+                                && self.written_dims(t, *k).is_some_and(|d| d != 2)
+                        }
+                        _ => false,
+                    };
+                    if self.outlined(t).elems[e.index()].children.iter().any(other) {
+                        return false;
+                    }
                     any = true;
                 }
                 _ => return false,

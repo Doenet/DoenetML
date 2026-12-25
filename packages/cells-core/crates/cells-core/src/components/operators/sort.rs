@@ -324,8 +324,8 @@ fn wire_components(
             .collect(),
         (false, Some(name)) => refs
             .iter()
-            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), name))
-            .collect(),
+            .map(|&p| prop_key(ctx, &mut wiring, &ListEntry::Ref(p), None, name))
+            .collect::<Result<_>>()?,
         (false, None) => {
             return Err(needs_a_prop(ty));
         }
@@ -602,6 +602,19 @@ pub(crate) fn wire_order(
     if converted.is_none() {
         one_type(ty, &mut ops, written)?;
     }
+    // A pair written beside a point is a point (#4405).
+    let mut pairs = Vec::new();
+    if !written && ops.iter().any(|o| o.kind == ValueKind::Point) {
+        for (i, o) in ops.iter_mut().enumerate() {
+            if let ListEntry::Text(_, text) = &o.entry
+                && let Ok(points) = ctx.point_entries(vec![ListPiece::Text(text.clone())], 1.0)
+                && let [GivenPoint::Tuple(xy)] = &points[..]
+            {
+                o.kind = ValueKind::Point;
+                pairs.push((i, xy.clone()));
+            }
+        }
+    }
     let mode = match converted {
         Some(mode) => mode,
         None => mode_of(ty, &ops)?,
@@ -677,20 +690,35 @@ pub(crate) fn wire_order(
             Mode::Point => {
                 let mut cells = Vec::with_capacity(n);
                 let mut keys = Vec::with_capacity(n);
-                for o in &ops {
-                    let ListEntry::Ref(p) = o.entry else {
-                        unreachable!("a point operand is a reference")
+                // A pair written beside vectors is one too, from the origin.
+                let beside = ops.iter().find_map(|o| match o.entry {
+                    ListEntry::Ref(p) => ctx.ref_of_elem(p),
+                    _ => None,
+                });
+                let from_origin =
+                    by_tail && beside.is_some_and(|v| ctx.ref_prop(v, "tail").is_some());
+                for (i, o) in ops.iter().enumerate() {
+                    let p = match o.entry {
+                        ListEntry::Ref(p) => Some(p),
+                        _ => None,
                     };
-                    let xy = [0, 1].map(|j| wiring.hidden(Source::coord(p, j)));
+                    let xy = match (p, pairs.iter().find(|(k, _)| *k == i)) {
+                        (Some(p), _) => [0, 1].map(|j| wiring.hidden(Source::coord(p, j))),
+                        (None, Some((_, xy))) => xy.clone().map(|c| wiring.hidden(c)),
+                        (None, None) => unreachable!("a point operand is a reference or a pair"),
+                    };
                     let key = match by_prop {
                         Some(_) => None,
+                        None if p.is_none() && from_origin => {
+                            Some(wiring.hidden(Source::constant(0.0)))
+                        }
                         None => point_key(ctx, &mut wiring, p, &xy, &by_component, by_tail),
                     };
                     keys.push(key);
                     if spatial {
                         let id = ctx
-                            .entry_math(&ListEntry::Ref(p))
-                            .expect("a reference is math");
+                            .entry_math(&o.entry)
+                            .expect("a reference or a pair is math");
                         cells.push(vec![
                             wiring.hidden(Source::sym_expr(id, crate::program::Post::None)),
                         ]);
@@ -709,8 +737,8 @@ pub(crate) fn wire_order(
         let keys: Vec<Port> = match &by_prop {
             Some(name) => ops
                 .iter()
-                .map(|o| prop_key(ctx, &mut wiring, &o.entry, name))
-                .collect(),
+                .map(|o| prop_key(ctx, &mut wiring, &o.entry, Some(o.kind), name))
+                .collect::<Result<_>>()?,
             None => keys
                 .into_iter()
                 .map(|k| k.unwrap_or_else(|| wiring.hidden(Source::constant(NO_VALUE))))
@@ -919,7 +947,8 @@ pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) ->
                     ItemType::Number => ValueKind::Math,
                     ItemType::Text => ValueKind::Text,
                     ItemType::Boolean => ValueKind::Boolean,
-                    // A piece of text is no point: `mode_of` refuses it.
+                    // Its reader takes a pair as one; `mode_of` refuses
+                    // other text.
                     ItemType::Point => return Ok(()),
                 };
                 for o in ops.iter_mut() {
@@ -1096,14 +1125,15 @@ pub(crate) fn operands_of(
     Ok(ops)
 }
 
-/// The cell a point operand `p` (coordinates `xy`) is compared by: its
+/// The cell a point operand (coordinates `xy`; `p` where it is a reference,
+/// not a pair written) is compared by: its
 /// coordinate `component` (1-based), or its tail's when `tail` and it has
 /// one; None when it has no such coordinate, which compares as the
 /// missing value.
 fn point_key(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
-    p: RefId,
+    p: Option<RefId>,
     xy: &[Port; 2],
     component: &Source,
     tail: bool,
@@ -1111,7 +1141,7 @@ fn point_key(
     // The reference names the vector's displacement; its tail is the
     // vector's `tail`.
     let tail_of = tail
-        .then(|| ctx.ref_of_elem(p))
+        .then(|| ctx.ref_of_elem(p?))
         .flatten()
         .and_then(|v| ctx.ref_prop(v, "tail"));
     let mut coord = |j: usize| match tail_of {
@@ -1136,18 +1166,60 @@ fn point_key(
     }
 }
 
-/// The cell operand `e` is compared by under `sortByProp="name"`: its
+/// The cell operand `e`, of kind `kind`, is compared by under `sortByProp="name"`: its
 /// prop of that name when it names an element that has one cell so
-/// called, else the missing value.
-fn prop_key(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, e: &ListEntry, name: &str) -> Port {
-    let q = match e {
-        ListEntry::Ref(p) => ctx.ref_of_elem(*p).and_then(|v| ctx.ref_prop(v, name)),
-        _ => None,
+/// called, else the missing value. An entry of a list has its value, or a
+/// point's coordinates; by another prop it is refused, not left as it was
+/// written.
+fn prop_key(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    e: &ListEntry,
+    kind: Option<ValueKind>,
+    name: &str,
+) -> Result<Port> {
+    let missing = |wiring: &mut ElemWiring| Ok(wiring.hidden(Source::constant(NO_VALUE)));
+    let ListEntry::Ref(p) = *e else {
+        return missing(wiring);
     };
-    match q {
-        Some(q) if ctx.ref_cells(q) == Some(1) => wiring.hidden(Source::reference(q)),
-        _ => wiring.hidden(Source::constant(NO_VALUE)),
+    if let Some(v) = ctx.ref_of_elem(p) {
+        return match ctx.ref_prop(v, name) {
+            Some(q) if ctx.ref_cells(q) == Some(1) => Ok(wiring.hidden(Source::reference(q))),
+            _ => missing(wiring),
+        };
     }
+    let Some((kind, ty)) = kind.and_then(|k| Some((k, component_of(k)?))) else {
+        return missing(wiring);
+    };
+    let is = |prop: &str| prop.eq_ignore_ascii_case(name);
+    if kind == ValueKind::Point
+        && let Some(j) = ["x", "y"].iter().position(|c| is(c))
+    {
+        return Ok(wiring.hidden(Source::coord(p, j)));
+    }
+    if kind == ValueKind::Number && is("value") {
+        return Ok(wiring.hidden(Source::reference(p)));
+    }
+    if ty.prop_defs().iter().any(|d| is(d.name)) {
+        return Err(Error::Unsupported(format!(
+            "a <{}> of the entries of a list of <{}>s by `sortByProp=\"{name}\"`",
+            ctx.component_type().tag(),
+            ty.tag()
+        )));
+    }
+    missing(wiring)
+}
+
+/// The component an entry of kind `kind` of a list is.
+fn component_of(kind: ValueKind) -> Option<ComponentType> {
+    Some(match kind {
+        ValueKind::Number => ComponentType::Number,
+        ValueKind::Math => ComponentType::Math,
+        ValueKind::Text => ComponentType::Text,
+        ValueKind::Boolean => ComponentType::Boolean,
+        ValueKind::Point => ComponentType::Point,
+        _ => return None,
+    })
 }
 
 /// `doenet-w0198`, an error at `sortByProp="name"` (DIAGNOSTICS-2.7), when
@@ -1163,12 +1235,7 @@ fn prop_names_nothing(ctx: &mut PlanCtx<'_, '_>, ops: &[Operand], name: &str) {
         };
         let ty = match (elem, o.kind) {
             (Some(q), _) => ctx.ref_elem_type(q),
-            (None, ValueKind::Number) => Some(ComponentType::Number),
-            (None, ValueKind::Math) => Some(ComponentType::Math),
-            (None, ValueKind::Text) => Some(ComponentType::Text),
-            (None, ValueKind::Boolean) => Some(ComponentType::Boolean),
-            (None, ValueKind::Point) => Some(ComponentType::Point),
-            (None, _) => None,
+            (None, kind) => component_of(kind),
         };
         let has = match (elem, ty) {
             (_, None) => true,

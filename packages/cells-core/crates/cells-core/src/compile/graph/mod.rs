@@ -2008,7 +2008,10 @@ impl<'c> Stamp<'c> {
                     } else if self.port_type(t, e, numeric.index()) == PortType::Text {
                         // As the build: the number a text writes.
                         let text = self.g.port(t, e, numeric.index());
-                        let op = SymKind::TextAsNumber { nan: false };
+                        let op = SymKind::TextAsNumber {
+                            nan: false,
+                            latex: false,
+                        };
                         Def::op(GraphOp::Spec(OpSpec::Sym(op)), vec![text])
                     } else {
                         Def::Alias(self.g.port(t, e, numeric.index()))
@@ -2535,7 +2538,7 @@ impl<'c> Stamp<'c> {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
                         | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
