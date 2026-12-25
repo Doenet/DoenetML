@@ -1016,6 +1016,24 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                         );
                     }
                 }
+                // Its border and its place on the page, which the current
+                // core sends its renderer always (`forRenderer`): a border
+                // unless `showBorder="false"`, as a block, centered.
+                out.insert(
+                    "showBorder".into(),
+                    super::graph::flag_or(r.doc, c, "showBorder", true).into(),
+                );
+                for (name, default, values) in [
+                    ("displayMode", "block", &["block", "inline"][..]),
+                    ("horizontalAlign", "center", &["center", "left", "right"][..]),
+                ] {
+                    let written = r
+                        .doc
+                        .attr_through(c, name)
+                        .map(|t| t.trim().to_lowercase())
+                        .filter(|t| values.contains(&t.as_str()));
+                    out.insert(name.into(), written.as_deref().unwrap_or(default).into());
+                }
                 for name in ["legendPosition", "layout", "closed"] {
                     if let Some(text) = r.doc.attr_through(c, name) {
                         out.insert(name.into(), text.trim().to_lowercase().into());

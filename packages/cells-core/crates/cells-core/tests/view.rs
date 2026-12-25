@@ -5328,6 +5328,27 @@ fn a_chart_sends_its_values_and_the_attributes_its_prefigure_drawing_reads() {
     assert!(!d.contains_key("legend"));
 }
 
+/// A chart sends its renderer its border and its place on the page
+/// always, as the current core does: a border, a block, centered, unless
+/// written otherwise.
+#[test]
+fn a_chart_sends_its_border_and_its_place_on_the_page() {
+    let doc = load(
+        r#"<chart name="c" type="bar" decorative>1 2</chart>
+<chart name="d" type="bar" decorative showBorder="false" displayMode="Inline" horizontalAlign="right">1 2</chart>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let c = props(element(&root, &view, &doc, "c"));
+    assert_eq!(c["showBorder"], Value::Bool(true));
+    assert_eq!(c["displayMode"], Value::from("block"));
+    assert_eq!(c["horizontalAlign"], Value::from("center"));
+    let d = props(element(&root, &view, &doc, "d"));
+    assert_eq!(d["showBorder"], Value::Bool(false));
+    assert_eq!(d["displayMode"], Value::from("inline"));
+    assert_eq!(d["horizontalAlign"], Value::from("right"));
+}
+
 /// A series sends its `x` as the numbers written, and none where none is
 /// written: an empty `x` is still an `x` (the current core's, null when
 /// absent).
