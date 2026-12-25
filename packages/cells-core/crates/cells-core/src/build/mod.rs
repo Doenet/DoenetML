@@ -201,7 +201,7 @@ pub struct BuildOutput {
     /// Which cells the document computes.
     live: Live,
     /// The exact number of each cell that has one (ADR 0141).
-    exact: crate::fx::FxMap<CellIdx, u32>,
+    exact: crate::fx::FxMap<CellIdx, crate::program::Exact>,
     /// `SymState::decimal`.
     decimal: crate::fx::HashSet<CellIdx>,
 }

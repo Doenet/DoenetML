@@ -48,12 +48,80 @@ function mathjaxFile(url) {
     return null;
 }
 
+/**
+ * What the PreFigure build service answers in the harness: one fixed
+ * diagram, whatever the markup. A viewer races the service against the
+ * PreFigure module it imports from the CDN (`prefigureRuntime.ts`,
+ * `firstSuccessful`); with both refused, the error it draws is the one
+ * that fails last, which varies from run to run, so a PreFigure diagram
+ * (a chart among them) differed by its error text alone. The service
+ * answered, both viewers draw this diagram
+ * on every run (the module and diagcess are stubs too, below). What a
+ * diagram looks like is PreFigure's, not the viewers': the lock compares
+ * what the viewers draw around it.
+ */
+const PREFIGURE_BUILD = "https://prefigure.doenet.org/build";
+const PREFIGURE_STUB = JSON.stringify({
+    svg: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200" viewBox="0 0 300 200"><rect x="1" y="1" width="298" height="198" fill="none" stroke="black"/><text x="150" y="105" text-anchor="middle">diagram</text></svg>',
+    annotationsXml: "",
+});
+/** The accessibility script a PreFigure diagram loads (diagcess), as a
+ * stub with its API (`DiagcessApi` in `prefigureDiagcess.ts`) that does
+ * nothing: the real one isn't installed here, and refused, it fails in
+ * each viewer at a time of its own. */
+const DIAGCESS_SCRIPT = /^\/npm\/diagcess@[^/]+\/dist\/diagcess\.js$/;
+const DIAGCESS_STUB = "window.diagcess = { Base: { molMap: {}, init() {} } };";
+/** The PreFigure module a viewer imports from the CDN to build diagrams
+ * in the page, as a stub whose start-up fails with one fixed message, so
+ * the build service's answer is the one drawn, on every run. */
+const PREFIGURE_MODULE = /^\/npm\/@doenet\/prefigure@[^/]+\/prefigure\.js$/;
+const PREFIGURE_MODULE_STUB = `export async function initPrefigure() {
+    throw new Error("PreFigure's runtime is not served in the parity harness");
+}
+export async function compilePrefigure() {
+    throw new Error("PreFigure's runtime is not served in the parity harness");
+}`;
+const CORS = {
+    "access-control-allow-origin": "*",
+    "access-control-allow-headers": "content-type",
+    "access-control-allow-methods": "POST, OPTIONS",
+};
+
 async function routeOffOrigin(context, base, blocked) {
     const origin = new URL(base).origin;
     await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin || url.protocol === "data:") {
             return route.continue();
+        }
+        if (
+            url.origin === "https://cdn.jsdelivr.net" &&
+            DIAGCESS_SCRIPT.test(url.pathname)
+        ) {
+            return route.fulfill({
+                status: 200,
+                body: DIAGCESS_STUB,
+                headers: { ...CORS, "content-type": "application/javascript" },
+            });
+        }
+        if (
+            url.origin === "https://cdn.jsdelivr.net" &&
+            PREFIGURE_MODULE.test(url.pathname)
+        ) {
+            return route.fulfill({
+                status: 200,
+                body: PREFIGURE_MODULE_STUB,
+                headers: { ...CORS, "content-type": "application/javascript" },
+            });
+        }
+        if (url.origin + url.pathname === PREFIGURE_BUILD) {
+            return route.request().method() === "OPTIONS"
+                ? route.fulfill({ status: 204, headers: CORS })
+                : route.fulfill({
+                      status: 200,
+                      body: PREFIGURE_STUB,
+                      headers: { ...CORS, "content-type": "application/json" },
+                  });
         }
         const file = mathjaxFile(url);
         if (file && fs.existsSync(file)) {
