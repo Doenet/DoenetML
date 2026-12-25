@@ -162,3 +162,47 @@ fn isin_is_a_type_mix() {
     assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "false");
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
 }
+
+/// A `<label>` or a short description beside the choices is no choice, so
+/// the values chosen compare as they do without one, of an input that
+/// selects one or several, and of a copy with a choice of its own.
+#[test]
+fn a_label_beside_the_choices_changes_no_comparison() {
+    let described =
+        format!("<label>Pick</label>{CHOICES}<shortDescription>pets</shortDescription>");
+    for (inputs, condition, holds) in [
+        (
+            format!(r#"<choiceInput name="ci" selectMultiple>{described}</choiceInput>"#),
+            "$ci.selectedValues = cat",
+            "FTFFF",
+        ),
+        (
+            format!(r#"<choiceInput name="ci" selectMultiple>{described}</choiceInput>"#),
+            "dog elementof $ci",
+            "FFTTT",
+        ),
+        (
+            format!(r#"<choiceInput name="ci">{described}</choiceInput>"#),
+            "$ci.selectedValues = dog",
+            "FFFTF",
+        ),
+        (
+            format!(r#"<choiceInput name="s">{described}</choiceInput><choiceInput name="ci" extend="$s"/>"#),
+            "$ci.selectedValues = dog",
+            "FFFTF",
+        ),
+        (
+            r#"<choiceInput name="s" selectMultiple><label>Pick</label><choice>cat</choice><choice>dog</choice></choiceInput><choiceInput name="ci" copy="$s"><choice>monkey</choice></choiceInput>"#.to_string(),
+            r#"$ci.selectedValues = <list type="text">cat dog monkey</list>"#,
+            "FFFFT",
+        ),
+    ] {
+        let found: String = shows(&format!(
+            r#"{inputs}<p name="p"><boolean>{condition}</boolean></p>"#
+        ))
+        .iter()
+        .map(|s| if s == "true" { 'T' } else { 'F' })
+        .collect();
+        assert_eq!(found, holds, "{inputs} {condition}");
+    }
+}
