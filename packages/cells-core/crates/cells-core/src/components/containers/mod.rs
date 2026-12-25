@@ -464,7 +464,7 @@ pub(crate) mod inline_math {
         /// shows the referent's value. Its `latex` is the LaTeX it draws,
         /// and its `text` that LaTeX's text (#4266).
         tags: ["m"],
-        flags: [container],
+        flags: [container, gathered_whole],
         encloses: Notation,
         // Read where a value is, it is its math (#4267).
         default_prop: math,
@@ -501,7 +501,7 @@ pub(crate) mod display_math {
         /// `<mrow>`. Its `latex` is the LaTeX it draws, and its `text` that
         /// LaTeX's text, a row's number after it (#4266).
         tags: ["md", "me"],
-        flags: [container],
+        flags: [container, gathered_whole],
         encloses: Notation,
         // Read where a value is, it is its text (#4267); written where
         // math is read (an answer's content), its math (#3666).

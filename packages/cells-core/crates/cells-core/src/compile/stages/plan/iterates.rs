@@ -567,6 +567,7 @@ impl<'a> Planning<'a> {
             domains.unwrap_or_else(|| wiring.hidden(Source::absent())),
             expr,
             variables,
+            eval,
         ];
         let entry_of = |wiring: &mut ElemWiring, of: Port, j: usize| {
             let k = constant(wiring, (j + 1) as f64);

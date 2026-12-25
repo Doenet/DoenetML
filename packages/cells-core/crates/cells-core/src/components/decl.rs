@@ -1624,6 +1624,10 @@ pub struct Flags {
     /// `<piecewiseFunction>`, evaluated numerically as the current core's
     /// (`symbolic` false).
     pub evaluated_numerically: bool,
+    /// Its center (`centerX`, `centerY`) is numbers, whatever math it is
+    /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
+    /// a circle's (ADR 0141).
+    pub center_in_numbers: bool,
     /// Text or a reference written in it is read as nothing, though its
     /// definition doesn't show it: a value is entered in it, or its items
     /// are its children. So an extend with either is refused (#4518).

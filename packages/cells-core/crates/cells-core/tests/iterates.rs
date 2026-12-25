@@ -306,6 +306,9 @@ fn a_function_of_any_kind_iterates() {
         shown_from(&interpolated.replace("\"g\"", "\"f\""), "1", 3),
         "3.75, 1.94, 4.99"
     );
+    // Its formula applies it: twice it, less 1.
+    let applied = format!(r#"{interpolated}<function name="f">2$$g(x)-1</function>"#);
+    assert_eq!(shown_from(&applied, "1", 1), "6.5");
     let slope = format!(r#"{interpolated}<derivative name="f">$g</derivative>"#);
     assert_eq!(shown_from(&slope, "1", 2), "2.25, -0.5");
     let piecewise = r#"<piecewiseFunction name="f"><function domain="(-infinity,1)">x</function><function domain="[1,infinity)">x^2-3</function></piecewiseFunction>"#;
