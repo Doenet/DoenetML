@@ -4231,7 +4231,31 @@ impl<'a> PlanCtx<'_, 'a> {
                 if !path.is_empty() && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
-    /// The type of what [`Self::names_in_cases`] finds `p` names.
+    /// Whether `p` names something whole by an index into a repeat or into
+    /// what a collect gathers (`$r[$i]`, `$c[2]`, `$r[$i].l`).
+    fn names_by_index(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && r.then.is_none()
+            && r.steps.iter().any(|s| {
+                matches!(
+                    s,
+                    Step::Iter(_) | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+            && r.steps.iter().all(|s| {
+                matches!(
+                    s,
+                    Step::Elem(_)
+                        | Step::Iter(_)
+                        | Step::Item(crate::components::Collection::Gathered, _)
+                )
+            })
+    }
+
+    /// The type of what [`Self::names_in_cases`] or
+    /// [`Self::names_by_index`] finds `p` names.
     fn named_type(&self, p: RefId) -> Option<ComponentType> {
         (self.p.rd.ref_target_type(&self.p.ar, self.t, p).ok()).flatten()
     }
@@ -4245,7 +4269,8 @@ impl<'a> PlanCtx<'_, 'a> {
         let r = &self.p.ar.refs[p.index()];
         // One every branch of a choice declares is what stands for them, by
         // the name (ADR 0143).
-        if self.names_in_cases(p) {
+        // So is one list by an index into a repeat or a collect (`$r[$i]`).
+        if self.names_in_cases(p) || self.names_by_index(p) {
             let ty = self.named_type(p)?;
             let mut count = r.clone();
             count.prop = Some(RefProp::of(
@@ -4643,8 +4668,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.static_points(self.t, p)
     }
 
+    /// `otherwise`, or the need for live lengths of the lists `p` names one
+    /// of by an index only the run knows (`Planning::need_live_lists`).
+    pub(crate) fn need_live_lists(&self, p: RefId, otherwise: Error) -> Error {
+        self.p.need_live_lists(self.t, p, otherwise)
+    }
+
     /// A reference to how many entries the one list `p` names by an index
-    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    /// into a repeat or a collect has (`$r[$i]`, `$c[$i]`), missing where the index names none.
     pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
         let ty = self.p.names_indexed_list(self.t, p)?;
         let mut plan = self.p.ar.refs[p.index()].clone();

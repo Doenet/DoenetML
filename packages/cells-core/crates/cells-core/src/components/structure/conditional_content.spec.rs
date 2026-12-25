@@ -291,7 +291,7 @@ spec! {
         doenet r#"<number name="x">3</number><numberInput name="n"/>
                   <conditionalContent><case condition="$n > 0"><number name="x">1</number></case><else><number name="x">2</number></else></conditionalContent>
                   <number name="m">$x</number>"#;
-        diagnostics["doenet-w0105"]
+        diagnostics["doenet-e0105"]
         expect { "m.value" = crate::program::MISSING }
     }
 
@@ -322,7 +322,7 @@ spec! {
                     <else name="other"><number name="x">0</number></else>
                   </conditionalContent>
                   <boolean name="b">$pos.active</boolean>"#;
-        diagnostics["doenet-w0104"]
+        diagnostics["doenet-e0104"]
         expect { "cc.choice" = 1, "cc.x.value" = 1, "b.value" = crate::program::MISSING }
     }
 

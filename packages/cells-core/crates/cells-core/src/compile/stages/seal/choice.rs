@@ -351,15 +351,22 @@ impl Seal<'_> {
                                     choice,
                                     name,
                                     reason,
+                                    mut args,
                                     ..
-                                } => Error::NameMissingInBranch {
-                                    written: self.written(mark),
-                                    choice,
-                                    name,
-                                    reason,
-                                    mark,
-                                    args: Box::default(),
-                                },
+                                } => {
+                                    let written = self.written(mark);
+                                    if !args.is_empty() {
+                                        args.push(("reference", written.clone()));
+                                    }
+                                    Error::NameMissingInBranch {
+                                        written,
+                                        choice,
+                                        name,
+                                        reason,
+                                        mark,
+                                        args,
+                                    }
+                                }
                                 other => other,
                             };
                             return Err(Failure {
@@ -762,17 +769,35 @@ impl Seal<'_> {
                 format!("{what} {} of `{label}`", k + 1)
             };
             let (t, x) = members[k];
+            let holder_type = self.view(t).row(x).component_type.tag();
+            let written = self.written(mark);
+            let mut args = crate::diagnostics::missing_name_args(
+                &pname,
+                def.reactive && def.conditions.get(k).is_some_and(|c| c.is_none()),
+                def.reactive,
+                k,
+                &label,
+            );
+            for (key, v) in &mut args {
+                if *key == "kind" {
+                    *v = "property".to_string();
+                }
+            }
+            args.extend([
+                ("holder", name.to_string()),
+                ("holderType", holder_type.to_string()),
+                ("reference", written.clone()),
+            ]);
             return Some(Failure {
                 error: Error::NameMissingInBranch {
-                    written: self.written(mark),
+                    written,
                     choice: label,
                     name: format!("{name}.{pname}"),
                     reason: format!(
-                        "the `<{}>` named `{name}` in {branch} has no `{pname}`, so what it names would change with what is shown. Use a property every {what}'s `{name}` has.",
-                        self.view(t).row(x).component_type.tag()
+                        "the `<{holder_type}>` named `{name}` in {branch} has no `{pname}`, so what it names would change with what is shown. Use a property every {what}'s `{name}` has."
                     ),
                     mark,
-                    args: Box::default(),
+                    args: Box::new(args),
                 },
                 node: Some(node),
             });
@@ -1238,6 +1263,13 @@ impl Seal<'_> {
                         reason = if name.is_empty() {
                             format!("{branch} does not show one component")
                         } else {
+                            args = Box::new(crate::diagnostics::missing_name_args(
+                                name,
+                                def.reactive && def.conditions.get(b).is_some_and(|c| c.is_none()),
+                                def.reactive,
+                                b,
+                                &choice,
+                            ));
                             format!(
                                 "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
                             )

@@ -32,3 +32,4 @@ a value of another type written into a text is its text: cells 19 · essential 1
 an input's immediateValue is set, and its value stays: cells 49 · essential 18 · constant 21 · instrs 10 · components 11
 a text sets a number, a math and a coordinate to what it writes: cells 47 · essential 14 · constant 27 · instrs 6 · components 12
 a math that is no number is refused by a number and taken by a math: cells 40 · essential 9 · constant 25 · instrs 6 · components 12
+a list of numbers refuses a value with an entry that is no number: cells 264 · essential 4 · constant 53 · instrs 207 · components 16
