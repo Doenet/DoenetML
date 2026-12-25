@@ -100,6 +100,11 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 }
 
 impl ComponentType {
+    /// The types of a `<substitute>` of math and of one of text.
+    pub(crate) fn substitutes() -> (ComponentType, ComponentType) {
+        (ComponentType::Substitute, ComponentType::SubstituteText)
+    }
+
     /// The type an element laid out as this type is when its `type`
     /// attribute is `written` (absent: none; a reference: `Some(None)`):
     /// a `<substitute type="text">` is a text substitute ([`text`]).

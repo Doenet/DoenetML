@@ -1650,12 +1650,6 @@ expectedFailures:
         reason: "a number computed from the blank is NaN"
         fails:
             - "after step 1 (typeMath): p shows"
-    cells:
-        ref: "#4555"
-        reason: "an aspectRatio written, then cleared, is NaN, not a blank: an emptied entry is the blank only where the value starts as one"
-        fails:
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
 ```
 
 ```yaml case

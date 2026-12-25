@@ -1335,6 +1335,33 @@ impl<'a> Planning<'a> {
             .then_some(Referent::Path(p, rt, re))
     }
 
+    /// Whether what `extend` `p` of an element of template `t` names is
+    /// itself made, through any number of extends, from a name a
+    /// conditional's cases declare (`<number name="b" extend="$a"/>`): its
+    /// value is written at no one place.
+    fn made_from_a_case(&mut self, t: TemplateId, p: RefId) -> bool {
+        let (mut t, mut p) = (t, p);
+        for _ in 0..16 {
+            let (rt, re) = match self.extend_referent(t, p) {
+                Some(Referent::Here(re)) => (t, re),
+                Some(Referent::Path(_, rt, re)) => (rt, re),
+                None => return false,
+            };
+            let Some(next) = self.rd.referent_row(rt, re).extend else {
+                return false;
+            };
+            let plan = &self.ar.refs[next.index()];
+            if plan.prop.is_some() {
+                return false;
+            }
+            if matches!(plan.steps.last(), Some(Step::Iface(..))) {
+                return true;
+            }
+            (t, p) = (rt, next);
+        }
+        false
+    }
+
     /// What element `e` copies, when that is one value and no element
     /// written in the source: an iteration's `valueName`, a sequence's
     /// entry. Such a copy holds the value it has when the copy is made, as
@@ -1362,12 +1389,16 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].names_nothing()
             || !d.attrs(node).all(|a| shown_or_held(d.attr_name(a)))
             || !d.children(node).iter().all(|&n| self.rd.is_not_content(n))
-            || self.extend_referent(t, p).is_some()
+            || self.extend_referent(t, p).is_some() && !self.made_from_a_case(t, p)
         {
             return None;
         }
         let one_value = match ty.def().extend_value {
             Some(ExtendValue::Scalar(_)) => true,
+            Some(ExtendValue::Point(_)) => {
+                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Point)
+                    && self.made_from_a_case(t, p)
+            }
             Some(ExtendValue::Expr(_)) => {
                 let kind = self.rd.ref_value_kind(&self.ar, t, p);
                 kind == Some(ValueKind::Number)
@@ -1418,6 +1449,20 @@ impl<'a> Planning<'a> {
         // as a bare extend does; so does a copy of a reference that names
         // nothing, whose error is at the reference (DIAGNOSTICS-2.7).
         let bare = !copy.unlinked() || extend.is_some_and(|p| self.extend_referent(t, p).is_none());
+        // Its value is written at no one place, and it is not one that
+        // `copied_value` seeds: a record of it would hold the defaults. A
+        // math's is read from its expression.
+        if copy.unlinked()
+            && let Some(p) = extend
+            && let def = self.rd.own_row(t, e).component_type.def()
+            && (def.flags.matrix || !matches!(def.extend_value, Some(ExtendValue::Expr(_))))
+            && self.made_from_a_case(t, p)
+        {
+            return Err(Error::Unsupported(format!(
+                "a copy of '${}', which is itself made from what a case of a conditional holds: copy that by its name in the case",
+                self.ar.ref_display(d, p)
+            )));
+        }
         // A figure or a table takes a number of its own where it is
         // drawn, and its name and enumeration say that number, so even a
         // bare extend of one is planned (#3001).

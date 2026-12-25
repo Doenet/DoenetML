@@ -25,7 +25,8 @@ impl<'a> SourceReader<'a> {
         // An element written where a value is read (ADR 0113): its type's
         // default prop.
         if d.kind(m) == NodeKind::Element {
-            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None));
+            return ComponentType::from_tag(d.str(m)).is_some_and(|ty| prop_is_text(ty, None))
+                || (self.value_elem(t, m)).is_some_and(|x| self.choice_is_text(t, x));
         }
         let names = d.macro_path(m);
         if names.is_empty() || names.len() > 2 {
@@ -43,6 +44,10 @@ impl<'a> SourceReader<'a> {
             && let Some((bt, be)) = self.iface_path_target(*cid, &[id])
         {
             return prop_is_text(self.outlined(bt).elems[be.index()].component_type, None);
+        }
+        // A choice of one text in each of its branches: the one shown.
+        if names.len() == 1 && !d.macro_has_index(m) && self.choice_is_text(cur_t, e) {
+            return true;
         }
         // A whole `<select type="text">`: the text it picks.
         if let (Body::Choice(_), [_]) = (&elem.body, names)
@@ -82,6 +87,15 @@ impl<'a> SourceReader<'a> {
             return prop_is_text(self.outlined(cur_t).elems[x.index()].component_type, None);
         }
         prop_is_text(elem.component_type, prop)
+    }
+
+    /// Whether element `e` of template `t` is a choice each of whose
+    /// branches holds one text ([`Self::ones_of_choice`]).
+    pub(super) fn choice_is_text(&self, t: TemplateId, e: ElemId) -> bool {
+        self.ones_of_choice(t, e).is_some_and(|ones| {
+            ones.iter()
+                .all(|&(b, x)| prop_is_text(self.outlined(b).elems[x.index()].component_type, None))
+        })
     }
 
     /// What planned ref `p`, planned from template `t`, reads: the typing
@@ -955,7 +969,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// A coordinate's source from its expression ([`Self::plan_from_expr`]).
-    /// One that is no number and reads nothing, `a`, keeps its text,
+    /// One that is no real number and reads nothing, `a`, keeps its text,
     /// which its symbolic number shows (#3441).
     pub(in crate::compile) fn plan_coord(
         &self,
@@ -964,7 +978,13 @@ impl<'a> SourceReader<'a> {
         id: ExprId,
         toks: &[Token],
     ) -> Source {
-        if !ar.arena.is_numeric(id) && ar.arena.no_cells(id) {
+        // A number that is no real one, `sqrt(-1)`, is its math too, `i`
+        // (#3373).
+        let not_real = || {
+            use crate::compile::stages::plan::display::constant_expr;
+            !toks.is_empty() && constant_expr(&ar.arena, id).is_some_and(f64::is_nan)
+        };
+        if ar.arena.no_cells(id) && (!ar.arena.is_numeric(id) || not_real()) {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
@@ -1115,8 +1135,7 @@ impl<'a> SourceReader<'a> {
         let Some(entries) = expr::tuple_entries(&toks) else {
             // Arithmetic over pairs and points (ADR 0083).
             if let Some([x, y]) = self.vector_point(ar, t, &toks)? {
-                // An entry of a math written there may be math (`(2e, x)`).
-                return Ok([x, y].map(|id| self.plan_coord(ar, t, id, &[])));
+                return Ok([x, y].map(|id| self.plan_vector_coord(ar, t, id)));
             }
             return Err(Error::BadMath {
                 text: src.text(self.dast),

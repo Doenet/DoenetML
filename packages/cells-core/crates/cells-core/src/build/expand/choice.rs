@@ -306,20 +306,10 @@ impl<'c> Builder<'c> {
     /// has, and the entries it decides.
     fn size_as(&mut self, w: CompIdx, members: &[CompIdx]) {
         let component_type = self.components.component_type[w.index()];
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.components.component_type[m.index()] == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.slots().n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.components.shape(m), self.slots().n_public(m)))
+            .collect();
+        let n = self.components.shape(w).stand_in_props(&of);
         self.allocate_slots(w, n);
         if n != component_type.prop_defs().len() {
             self.n_public[w.index()] = n as u32;
@@ -640,6 +630,14 @@ impl<'c> Builder<'c> {
         let Some(&u) = def.used_at.get(id) else {
             return (Resolved::Missing, ScopeId::DOCUMENT);
         };
+        // What an element in error holds is not made.
+        let made = |c: CompIdx| {
+            if c == CompIdx::NONE {
+                Resolved::Missing
+            } else {
+                Resolved::Comp(c)
+            }
+        };
         match cur {
             Resolved::Iter(c, s) => {
                 let elems = &def.iface[&def.used[u.index()]].1;
@@ -654,12 +652,12 @@ impl<'c> Builder<'c> {
                 // stand-in has it (`picked`): a one-pick select is what it
                 // picked (CORE-REQUESTS row 71).
                 let m = self.scope_comps[s.index()][(elems[inst.branch_of[j]]).index()];
-                (Resolved::Comp(self.picked_now(m)), s)
+                (made(self.picked_now(m)), s)
             }
             Resolved::Comp(c) => {
                 let inst = &self.choice_insts[self.comp_choice[&c]];
                 (
-                    Resolved::Comp(inst.iface_comps[u.index()]),
+                    made(inst.iface_comps[u.index()]),
                     self.components.scope[c.index()],
                 )
             }

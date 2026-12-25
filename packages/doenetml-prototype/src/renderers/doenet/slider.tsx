@@ -99,6 +99,33 @@ function written(v: number) {
    <slider from="0" to="10" step="2"><label>Count</label></slider>
   ```
  */
+/** The item a key moves a slider of items to, from item `index` of `n`;
+ * null for a key that doesn't move it. */
+export function itemKeyTarget(
+    key: string,
+    index: number,
+    n: number,
+): number | null {
+    switch (key) {
+        case "ArrowRight":
+        case "ArrowUp":
+            return Math.min(n - 1, index + 1);
+        case "ArrowLeft":
+        case "ArrowDown":
+            return Math.max(0, index - 1);
+        case "PageUp":
+            return Math.min(n - 1, index + Math.max(1, Math.round(n / 10)));
+        case "PageDown":
+            return Math.max(0, index - Math.max(1, Math.round(n / 10)));
+        case "Home":
+            return 0;
+        case "End":
+            return n - 1;
+        default:
+            return null;
+    }
+}
+
 export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
     const t = useT();
     const sendAction = useCoreAction("slider", node.data.id);
@@ -312,6 +339,22 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
                     onMouseDown={() => (held.current = true)}
                     onPointerDown={() => (held.current = true)}
                     onTouchStart={() => (held.current = true)}
+                    onKeyDown={(e) => {
+                        // Over its items' values (`step="any"`) the range
+                        // input's own arrow keys don't step, so a slider of
+                        // items moves to the next or previous item itself, as
+                        // `DoenetViewer`'s (whose input runs over indices).
+                        if (!byValue || disabled) {
+                            return;
+                        }
+                        const to = itemKeyTarget(e.key, index, numItems);
+                        if (to !== null) {
+                            e.preventDefault();
+                            if (to !== index) {
+                                change(valueOf(to));
+                            }
+                        }
+                    }}
                 />
                 {/* Drawn unless its ticks are hidden, as `DoenetViewer`'s,
                     with no labels too (a range with none to show). */}

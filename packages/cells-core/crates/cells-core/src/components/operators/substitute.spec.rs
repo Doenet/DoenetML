@@ -126,4 +126,13 @@ spec! {
                   <text name="p">$s.matchCase</text>"#;
         expect { "s.expr" = "b + x", "p.value" = "true" }
     }
+
+    // A copy or an extend that names no type is of its referent's, through
+    // another such copy too.
+    case "a copy or an extend of a text one is of text" {
+        doenet r#"<substitute name="s" type="text" match="a" replacement="b">cat</substitute>
+                  <substitute name="e" extend="$s"/><substitute name="c" copy="$s"/>
+                  <substitute name="ee" extend="$e"/>"#;
+        expect { "s.value" = "cbt", "e.value" = "cbt", "c.value" = "cbt", "ee.value" = "cbt" }
+    }
 }

@@ -1568,6 +1568,16 @@ impl Engine {
         let Some(d) = self.exprs.get(desired.index()).cloned() else {
             return Vec::new();
         };
+        // One math alone takes what is asked, as it is.
+        if let Expr::Sym(s) = &t
+            && let Some((cell, true)) = leaf_of(&s.name())
+        {
+            return if changeable(cell) {
+                vec![(cell, true, Some(desired))]
+            } else {
+                Vec::new()
+            };
+        }
         if entries_of(&t).is_none() {
             return self
                 .solve_scalar(&t, &d, exact, changeable, value_of)
@@ -1623,6 +1633,12 @@ impl Engine {
                 out.push(b);
             }
         }
+    }
+
+    /// Whether `template` is one math it reads, and nothing else (`$m`).
+    pub fn template_is_one_math(&self, template: Handle) -> bool {
+        matches!(&self.exprs[template.index()], Expr::Sym(s)
+            if leaf_of(&s.name()).is_some_and(|(_, math)| math))
     }
 
     /// Whether `desired` has the entries `template` has, in each tuple in it
@@ -1897,6 +1913,16 @@ impl Engine {
     /// Whether `h` holds a matrix, read by its rows.
     pub fn is_a_matrix(&self, h: Handle) -> bool {
         rows_of(&self.exprs[h.index()]).is_some()
+    }
+
+    /// Whether `h` may be a point's coordinates: not an array, a set or an
+    /// interval, which only `( )` and `⟨ ⟩` make (LISTS-2.9).
+    pub fn is_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind;
+        !matches!(
+            self.exprs[h.index()],
+            Expr::Seq(SeqKind::Array | SeqKind::Set, _) | Expr::Interval { .. }
+        )
     }
 
     /// Whether `h` holds a scalar that is not the blank: a value an

@@ -797,7 +797,7 @@ impl Core {
 
     /// The submitted entries of an answer's own list response (a
     /// `<choiceInput selectMultiple>`'s places, in the order chosen, the
-    /// missing value past its length; ADR 0077, amended): its first
+    /// missing value past its length; ADR 0077, amended): its own
     /// response in `answer_submitted`. Empty when its response is one
     /// value.
     pub fn answer_submitted_list(&self, answer: u32) -> Vec<u32> {
@@ -811,14 +811,17 @@ impl Core {
             .collect()
     }
 
-    /// The answers, and the components scored as one block, submitted since
-    /// this was last asked, each once, in turn: of an answer and its
-    /// extends, the ones pressed, or submitted by a check work.
-    pub fn take_submitters(&mut self) -> Vec<u32> {
+    /// What was submitted since this was last asked, in turn, three numbers
+    /// each: the answer or component scored as one block, or before its
+    /// answers the container whose check work was pressed; which of its
+    /// submissions it was, from 1; and the attempts it left, NaN where its
+    /// own submissions take none. Of an answer and its extends, the ones
+    /// pressed or submitted by a check work.
+    pub fn take_submitters(&mut self) -> Vec<f64> {
         self.doc
             .take_submitters()
             .into_iter()
-            .map(|c| c.get())
+            .flat_map(|s| [f64::from(s.comp.get()), s.number, s.left])
             .collect()
     }
 

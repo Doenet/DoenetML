@@ -75,7 +75,9 @@ component! {
         responseHasBeenSubmitted: by_planner { written_by_action, boolean },
         maxNumAttempts: by_planner { infinite },
         numAttemptsLeft: by_planner { rendered, infinite },
-        disabled: by_planner { rendered, read_by_action, boolean },
+        // Whether it takes no more submissions: none left. Its `disabled`
+        // holds this too (ADR 0122).
+        closed: by_planner { boolean, unnamed },
         handGraded: by_planner { boolean, read_by_action },
         responded: by_planner { boolean },
         // Whether it shows its correctness and colors it
@@ -109,7 +111,6 @@ component! {
         pilesLabel: Text,
         weight: Value,
         maxNumAttempts: Value,
-        disabled: Flag(false),
         handGraded: Flag(false),
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
@@ -336,10 +337,6 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         _ => own_left,
     };
     let out_of_attempts = wiring.hidden(Source::computed_k(OpSpec::Lt, at.numAttemptsLeft, 1.0));
-    let disabled_attr = wiring.hidden_wire(Wire::scalar(
-        attrs.disabled,
-        GivenId::Attr(attr::disabled, 0),
-    ));
     let hand_graded = match attrs.handGraded {
         Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v)) => v != 0.0,
         _ => {
@@ -413,7 +410,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         justSubmitted: Wire::param(param::JUST_SUBMITTED, 0.0),
         responseHasBeenSubmitted: Wire::param(param::RESPONSE_HAS_BEEN_SUBMITTED, 0.0),
         numAttemptsLeft: num_attempts_left.into(),
-        disabled: Source::computed(OpSpec::Max, vec![disabled_attr, out_of_attempts]).into(),
+        closed: Wire::own(out_of_attempts),
         handGraded: bool_wire(hand_graded),
         responded: Wire::own(at.responseHasBeenSubmitted),
         showCorrectness: correctness.show.into(),
@@ -489,7 +486,7 @@ fn smallest_free_pile(piles: &[usize], ignore: &[usize]) -> usize {
 /// `premiseOrder`. Nothing for a card out of range or hidden, a disabled
 /// card sort, or a request that changes nothing.
 fn set_match(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
-    if view.value(Props::AT.disabled) == 1.0 {
+    if view.disabled() {
         return Vec::new();
     }
     let Some(card) = active_card(view, args.first()) else {
@@ -530,7 +527,7 @@ fn set_match(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 /// by its place written, from 1): into `onto`'s pile, or, when `onto` is
 /// in the pool, a new pile of the two, in one step.
 fn set_match_with(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
-    if view.value(Props::AT.disabled) == 1.0 {
+    if view.disabled() {
         return Vec::new();
     }
     let (Some(card), Some(onto)) = (
@@ -557,7 +554,7 @@ fn set_match_with(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
 
 /// `clearMatches`: every card back in the pool.
 fn clear_matches(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
-    if view.value(Props::AT.disabled) == 1.0 {
+    if view.disabled() {
         return Vec::new();
     }
     view.sequence(MATCH_STATE)
@@ -573,7 +570,7 @@ fn clear_matches(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
 /// the submission, and the incorrect ones, as the current core.
 fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
-    if view.value(at.disabled) == 1.0 {
+    if view.disabled() {
         return Vec::new();
     }
     let credit = if view.value(at.handGraded) == 1.0 {
