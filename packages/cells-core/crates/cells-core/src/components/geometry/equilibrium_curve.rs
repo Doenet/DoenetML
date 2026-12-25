@@ -86,7 +86,14 @@ component! {
         rendered: true,
         // A curve's (ADR 0091).
         sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
-        unnamed: [controlDirectionWords],
+        // The current core names only the groups.
+        unnamed: [
+            controlDirectionWords,
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
         point_sequences: [
             previousControls,
             nextControls,

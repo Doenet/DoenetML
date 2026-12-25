@@ -132,7 +132,14 @@ component! {
         // Whether each point's controls are hidden: none is, as `hide` on
         // a `<controlVectors>` is refused.
         sequences: [vectorControlDirections, hiddenControls, controlDirectionWords],
-        unnamed: [controlDirectionWords],
+        // The current core names only the groups.
+        unnamed: [
+            controlDirectionWords,
+            previousControls,
+            nextControls,
+            previousControlPoints,
+            nextControlPoints,
+        ],
         point_sequences: [
             previousControls,
             nextControls,

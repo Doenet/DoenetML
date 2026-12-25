@@ -222,12 +222,12 @@ spec! {
                       </bezierControls>
                     </curve>
                   </graph>
-                  <point name="a" extend="$c.nextControls[1]"/>
+                  <point name="a" extend="$c.controlVectors[1][2]"/>
                   <point name="b" extend="$c.controlVectors[2][2]"/>
                   <number name="c1">$c.controlVectors[1][2][2]</number>
                   <number name="c2">$c.controlVectors[2][1].x</number>
                   <point name="d" extend="$c.controlPoints[1][1]"/>
-                  <number name="e">$c.previousControlPoints[2].y</number>"#;
+                  <number name="e">$c.controlPoints[2][1].y</number>"#;
         expect {
             "a.x" = -3, "a.y" = -1, "b.x" = 0, "b.y" = 1, "c1.value" = -1,
             "c2.value" = 1, "d.x" = 4, "d.y" = 3, "e.value" = 4,

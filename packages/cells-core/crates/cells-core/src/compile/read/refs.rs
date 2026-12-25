@@ -5639,8 +5639,8 @@ impl<'a> SourceReader<'a> {
         if indices.len() < 2 {
             return Err(Error::Unsupported(format!(
                 "'${display}': both of a curve's control vectors or points at a through point, \
-                 or all of them: name a side's ({})",
-                members.join(", ")
+                 or all of them: name one by a second index, 1 for the side before the point \
+                 and 2 for the side after (`$c.{written}[2][1]`)"
             )));
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;
