@@ -86,6 +86,9 @@ pub struct SymState {
     /// exact number: each a number alone, which has no exact one, and so
     /// what reads it (ADR 0141).
     pub(crate) decimal: crate::fx::HashSet<CellIdx>,
+    /// The cells a math as written stops at: a point's coordinate that is
+    /// an entry of a math is that math simplified.
+    pub(crate) simplified: crate::fx::HashSet<CellIdx>,
     /// How many symbolic steps called the engine (an input had changed).
     #[cfg(feature = "testing")]
     pub runs: u64,
@@ -302,7 +305,15 @@ fn exact_at(
 ) -> Option<Exact> {
     let held = *exact.get(&c)?;
     let v = cells.get(c.index()).copied()?;
-    close(engine.evaluate(held.number(), None), v).then_some(held)
+    is_number_of(engine, held, v).then_some(held)
+}
+
+/// Whether `v`, a number or a symbolic one, is the number of `held`.
+fn is_number_of(engine: &mut Engine, held: Exact, v: f64) -> bool {
+    match symbolic_handle(v) {
+        Some(h) => engine.equals_syntax(held.number(), Handle::new(h)),
+        None => close(engine.evaluate(held.number(), None), v),
+    }
 }
 
 /// The math beside a number that is one (ADR 0141).
@@ -602,7 +613,10 @@ impl Program {
             // symbolic number; a NaN any other
             // instruction computes is the plain one, whatever bits the
             // arithmetic left in it (ADR 0139).
-            if !matches!(kind, SymKind::Coordinate | SymKind::LineMath { .. }) {
+            if !matches!(
+                kind,
+                SymKind::Coordinate | SymKind::EntryNumber | SymKind::LineMath { .. }
+            ) {
                 for o in outs.iter_mut() {
                     *o = scalar::unsymbolic(*o);
                 }
@@ -704,7 +718,11 @@ impl Program {
     /// or `ins` reads a coordinate from a math, which may hold one (`2e`).
     #[inline(always)]
     pub(crate) fn has_exact(&self, ins: &Instr, state: &SymState) -> bool {
-        !state.exact.is_empty() || matches!(self.sym_kind(&ins.op), Some(SymKind::Coordinate))
+        !state.exact.is_empty()
+            || matches!(
+                self.sym_kind(&ins.op),
+                Some(SymKind::Coordinate | SymKind::EntryNumber)
+            )
     }
 
     /// The exact number of what `ins`, just run, wrote (ADR 0141): scalar
@@ -738,9 +756,11 @@ impl Program {
         let ops = ops.filter(|_| !state.decimal.contains(&out));
         // A coordinate read from a math that is no plain number (`2e`,
         // `1/3`) is that math, simplified, beside its number.
-        let of_math = (matches!(self.sym_kind(&ins.op), Some(SymKind::Coordinate))
+        let entry = matches!(self.sym_kind(&ins.op), Some(SymKind::EntryNumber));
+        let of_math = ((entry || matches!(self.sym_kind(&ins.op), Some(SymKind::Coordinate)))
             && !state.decimal.contains(&out)
-            && cells[out.index()].is_finite())
+            && (cells[out.index()].is_finite()
+                || entry && symbolic_handle(cells[out.index()]).is_some()))
         .then(|| ins.op.inputs(&self.operands).next())
         .flatten()
         .and_then(|c| handle(cells[c.index()]));
@@ -761,7 +781,15 @@ impl Program {
             }
             let number = |c: CellIdx| cells.get(c.index()).copied().unwrap_or(f64::NAN);
             if op == '=' {
-                return x.filter(|h| close(engine.evaluate(h.number(), None), number(out)));
+                let x = x.filter(|&h| is_number_of(engine, h, number(out)));
+                if !state.simplified.contains(&out) {
+                    return x;
+                }
+                // What is no number is the symbolic one its cell holds.
+                return x
+                    .filter(|_| number(out).is_finite())
+                    .and_then(|h| engine.exact_of(h.number()))
+                    .map(Exact::new);
             }
             let (x, y) = (x.map(Exact::number), y.map(Exact::number));
             let h = match (op, b) {
@@ -771,7 +799,13 @@ impl Program {
             }?;
             close(engine.evaluate(h, None), number(out)).then_some(Exact::new(h))
         });
-        let now = now.or_else(|| Some(Exact::new(engine.exact_of(of_math?)?)));
+        let now = now.or_else(|| {
+            let h = of_math?;
+            if entry && !engine.is_number(h) {
+                return Some(Exact::of_typed(engine, h));
+            }
+            Some(Exact::new(engine.exact_of(h)?))
+        });
         for k in 1..ins.op.n_out() {
             exact.remove(&out.offset(k));
         }
@@ -1120,7 +1154,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         // A missing or blank expression evaluates to the missing value: a
         // number cannot hold a blank (VALUES-2.3, ADR 0046).
         SymKind::Evaluate => out[0] = handle(v(0)).map_or(MISSING, |h| engine.evaluate(h, None)),
-        SymKind::Coordinate => {
+        // An entry's math as written is beside it (`carry_exact`).
+        SymKind::Coordinate | SymKind::EntryNumber => {
             out[0] = handle(v(0)).map_or(MISSING, |h| {
                 let x = engine.evaluate(h, None);
                 if x.is_nan() && !engine.is_the_blank(h) {

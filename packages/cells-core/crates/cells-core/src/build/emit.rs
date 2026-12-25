@@ -590,6 +590,9 @@ impl Emit<'_> {
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
             .map(|s| slot_to_cell[s.index()])
             .collect();
+        let simplified: crate::fx::HashSet<CellIdx> = (self.x.simplified_slots.iter())
+            .map(|s| slot_to_cell[s.index()])
+            .collect();
         // The strings every later build appends to its own table, which a
         // folded join adds to (ADR 0053), so a string it makes keeps its id.
         let mut runtime_strings = self.x.session.runtime_strings.clone();
@@ -609,6 +612,7 @@ impl Emit<'_> {
             let mut state = crate::program::SymState::new(&once);
             state.exact = std::mem::take(&mut exact);
             state.decimal = decimal.clone();
+            state.simplified = simplified.clone();
             // The table the document will have: the build's own strings,
             // then those added since load.
             let mut strings = self.x.compiled.dast.strings.clone();
@@ -898,6 +902,7 @@ impl Emit<'_> {
             live,
             exact,
             decimal,
+            simplified,
         })
     }
 

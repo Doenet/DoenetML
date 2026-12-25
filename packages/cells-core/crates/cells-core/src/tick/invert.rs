@@ -909,18 +909,19 @@ impl RequestEngine<'_> {
         self.program.producer_of(cell).is_none() && self.essentials.contains(&cell.index())
     }
 
-    /// Whether `cell` is the value of a math that is state: a write there is
-    /// written to the math.
+    /// Whether `cell` is the value of a math that is state, or an entry of
+    /// one ([`SymKind::EntryNumber`]): a write there is written to the math.
     fn is_value_of_state(&self, cell: CellIdx) -> bool {
         (self.program.producer_of(cell))
             .and_then(|p| self.program.instrs.get(p.index()))
             .is_some_and(|ins| match ins.op {
                 Op::Sym(_, _, s, start) => {
-                    matches!(
-                        self.program.syms.get(s.index()).map(|sym| sym.kind),
-                        Some(SymKind::Evaluate)
-                    ) && (self.program.operands_at(start, 1).first())
-                        .is_some_and(|&expr| self.is_state(expr))
+                    match self.program.syms.get(s.index()).map(|sym| sym.kind) {
+                        Some(SymKind::EntryNumber) => true,
+                        Some(SymKind::Evaluate) => (self.program.operands_at(start, 1).first())
+                            .is_some_and(|&expr| self.is_state(expr)),
+                        _ => false,
+                    }
                 }
                 _ => false,
             })
@@ -1318,7 +1319,7 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::Evaluate | SymKind::Coordinate
+                        SymKind::Evaluate | SymKind::Coordinate | SymKind::EntryNumber
                     ) =>
                 {
                     let expr = self.program.operands_at(start, 1)[0];

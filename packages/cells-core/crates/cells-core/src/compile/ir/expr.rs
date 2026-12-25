@@ -1330,6 +1330,11 @@ pub(crate) fn split_top(toks: &[Token], sep: &Token) -> Vec<Vec<Token>> {
     out
 }
 
+/// Whether `toks` name anything.
+pub(crate) fn names_anything(toks: &[Token]) -> bool {
+    toks.iter().any(|t| matches!(t, Token::Cell(_)))
+}
+
 /// The entries of a parenthesized tuple, `(a, b, ...)`, when the whole
 /// token run is one: the one reading of math text as a tuple.
 pub(crate) fn tuple_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {

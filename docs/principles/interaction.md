@@ -2108,12 +2108,6 @@ steps:
       name: mi
       value: "(d,e)"
       expect: { shows: "( d, e ) [(d,e)]" }
-expectedFailures:
-    cells:
-        ref: "#3480"
-        reason: "a tuple of another size is refused: ( a, b, c ) stays"
-        fails:
-            - "after step 2 (typeMath): shows"
 ```
 
 ```yaml case

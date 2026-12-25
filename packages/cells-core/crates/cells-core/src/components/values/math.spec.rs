@@ -557,10 +557,13 @@ spec! {
         expect { "c.value" = 6, "mc.expr" = "(6, 2)" }
         request { "mis.expr" = "(y, 3)" }
         expect { "ms.expr" = "(y, 3)" }
-        // A value of another count names no entries to write.
+        // One that names nothing takes any value (#3480); a value of
+        // another count names no entries to write.
         request { "mi.expr" = "(1, 2, 3)" }
+        expect { "m.expr" = "(1, 2, 3)" }
+        request { "mic.expr" = "(1, 2, 3)" }
         dropped(1)
-        expect { "m.expr" = "(7, 8)" }
+        expect { "mc.expr" = "(6, 2)" }
     }
 
     // Step 2: `x`, `y`, `z`, `x2`, as the current core names a math's

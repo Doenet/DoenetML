@@ -81,6 +81,10 @@ pub enum SymKind {
     /// the coordinate is where it holds no math (a numeric math), which
     /// the build reads instead.
     Coordinate,
+    /// An entry of a math's tuple (`$m.x`), the expression in input 0, as a
+    /// number: as [`SymKind::Coordinate`], but as written, not simplified
+    /// (math.content), with that math beside its number (ADR 0141).
+    EntryNumber,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -1863,7 +1867,7 @@ impl SymKind {
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate | SymKind::Coordinate => 1,
+            SymKind::Evaluate | SymKind::Coordinate | SymKind::EntryNumber => 1,
             // The point asked, whichever coordinate is.
             SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
@@ -2340,6 +2344,7 @@ impl OpSpec {
                 SymKind::IsBlank
                 | SymKind::Evaluate
                 | SymKind::Coordinate
+                | SymKind::EntryNumber
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::CoordCount
@@ -2681,6 +2686,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::Evaluate),
             OpSpec::Sym(SymKind::Coordinate),
+            OpSpec::Sym(SymKind::EntryNumber),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -3155,6 +3161,7 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::EntryNumber => 163,
                     SymKind::AsWritten => 123,
                     SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
@@ -3195,7 +3202,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 191;
+    const N_TAGS: usize = 192;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
