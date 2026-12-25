@@ -414,13 +414,16 @@ impl<'a> Planning<'a> {
                 if !crate::style::is_live_setting(d, node, name) {
                     continue;
                 }
-                if self.in_a_repeat(t, e) {
+                let copied =
+                    self.clones.origin(t, e).is_some() && self.rd.own_row(t, e).copy.unlinked();
+                if copied || self.in_a_repeat(t, e) {
                     let mut warning = crate::Diagnostic::warning(
                         "cells-unsupported",
                         Some(node),
                         format!(
-                            "unsupported: `{name}` of a <{}> in a repeat must be literal: every iteration has the same styles",
-                            component_type.tag()
+                            "unsupported: `{name}` of a <{}> in a {} must be literal: every one has the same styles",
+                            component_type.tag(),
+                            if copied { "copy" } else { "repeat" }
                         ),
                     );
                     warning.attribute = Some(d.attr_name(a).to_string());

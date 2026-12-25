@@ -248,17 +248,7 @@ fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
     if d.macro_has_index(m) {
         return None;
     }
-    let name = d.strings.get(name);
-    let mut found = NodeId::below(d.len()).filter(|&k| {
-        d.kind(k) == NodeKind::Element
-            && d.attr_peek(k, "name").is_some_and(|a| {
-                let cs = d.attr_children(a);
-                matches!(cs, [c] if d.kind(*c) == NodeKind::Text && d.str(*c).trim() == name)
-            })
-    });
-    let (Some(k), None) = (found.next(), found.next()) else {
-        return None;
-    };
+    let k = only_named(d, name)?;
     if d.str(k) != "text" || d.attrs(k).any(|a| d.attr_name(a) != "name") {
         return None;
     }
@@ -270,6 +260,40 @@ fn literal_text_named(d: &Dast, m: NodeId) -> Option<String> {
         }
     }
     Some(text.trim().to_string())
+}
+
+/// The one element named `name`; none where several are.
+fn only_named(d: &Dast, name: crate::dast::StrId) -> Option<NodeId> {
+    let name = d.strings.get(name);
+    let mut found = NodeId::below(d.len()).filter(|&k| {
+        d.kind(k) == NodeKind::Element
+            && d.attr_peek(k, "name").is_some_and(|a| {
+                let cs = d.attr_children(a);
+                matches!(cs, [c] if d.kind(*c) == NodeKind::Text && d.str(*c).trim() == name)
+            })
+    });
+    match (found.next(), found.next()) {
+        (Some(k), None) => Some(k),
+        _ => None,
+    }
+}
+
+/// What scope element `n` extends or copies, whose content it has too:
+/// the one element of the name it writes; none for a longer path.
+fn copied_scope(d: &Dast, n: NodeId) -> Option<NodeId> {
+    let a = d
+        .attr_peek(n, "extend")
+        .or_else(|| d.attr_peek(n, "copy"))?;
+    let &[m] = d.attr_children(a) else {
+        return None;
+    };
+    if d.kind(m) != NodeKind::Macro || d.macro_has_index(m) {
+        return None;
+    }
+    let &[name] = d.macro_path(m) else {
+        return None;
+    };
+    only_named(d, name).filter(|&k| element_type(d, k).is_some_and(|t| t.def().flags.style_scope))
 }
 
 /// The table of scope element `n`: its own `<styleDefinition>`s and
@@ -299,7 +323,17 @@ fn scope_of(
             }
         }
     }
-    walk(d, n, 0, &mut take);
+    // What it extends or copies has its content before its own, its
+    // definitions with it.
+    let mut chain = vec![n];
+    while let Some(k) = copied_scope(d, *chain.last().unwrap_or(&n))
+        && !chain.contains(&k)
+    {
+        chain.push(k);
+    }
+    for &k in chain.iter().rev() {
+        walk(d, k, 0, &mut take);
+    }
     if definitions.is_empty() && palettes.is_empty() {
         return parent.clone();
     }
