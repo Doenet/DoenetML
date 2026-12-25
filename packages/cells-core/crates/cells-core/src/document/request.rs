@@ -514,16 +514,129 @@ impl Document {
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents
     /// that writes it: a reference is shown as its referent is, unless it
-    /// says otherwise (ADR 0024), as the bridge's `attrThrough`.
+    /// says otherwise (ADR 0024), as the bridge's `attrThrough`. A setting
+    /// written with a reference (`boxed="$b"`) is what its echo holds, as
+    /// an author would write it; a view that reads one has its cells from
+    /// [`Self::setting_reads`].
     pub fn attr_through(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        if let Some(name) = self
+            .settings_written_to()
+            .find(|given| crate::dast::same_attr(given, name))
+            && let Some(text) = self.setting_text(comp, name)
+        {
+            return Some(text);
+        }
         let mut k = Some(comp);
         while let Some(at) = k {
             if let Some(text) = self.attr_text(at, name) {
                 return Some(text);
             }
+            if let Some(name) = self
+                .settings_given(at)
+                .find(|given| crate::dast::same_attr(given, name))
+            {
+                return self.setting_text(comp, name);
+            }
             k = self.components.referent(at);
         }
         None
+    }
+
+    /// [`Self::attr_through`] of what the element of `comp` writes itself,
+    /// not of its referents.
+    pub(crate) fn setting_written(
+        &self,
+        comp: crate::document::CompIdx,
+        name: &str,
+    ) -> Option<String> {
+        self.attr_text(comp, name).or_else(|| {
+            let name = (self.settings_given(comp)).find(|g| crate::dast::same_attr(g, name))?;
+            self.setting_text(comp, name)
+        })
+    }
+
+    /// The settings the element of `comp` writes with a reference, which
+    /// its type echoes.
+    fn settings_given(
+        &self,
+        comp: crate::document::CompIdx,
+    ) -> impl Iterator<Item = &'static str> + '_ {
+        let given = &self.loaded.given_settings;
+        let node = (self.components.dast_node.get(comp.index()).copied())
+            .filter(|&n| n != crate::dast::NodeId::NONE);
+        let from = node.map_or(given.len(), |n| given.partition_point(|&(at, _)| at < n));
+        given
+            .iter()
+            .skip(from)
+            .take_while(move |&&(at, _)| Some(at) == node)
+            .map(|&(_, name)| name)
+    }
+
+    /// The settings a write may change, on any element
+    /// ([`given_settings`](crate::components::derived::given_settings)).
+    fn settings_written_to(&self) -> impl Iterator<Item = &'static str> + '_ {
+        (self.loaded.given_settings.iter().rev())
+            .take_while(|(node, _)| *node == crate::dast::NodeId::NONE)
+            .map(|&(_, name)| name)
+    }
+
+    /// The cell of the echo `name` of `comp` (ADR 0124): its type table's,
+    /// or one planned in a port of no table; and whether it is a flag, and
+    /// whether a text.
+    fn setting_cell(
+        &self,
+        comp: crate::document::CompIdx,
+        name: &str,
+    ) -> Option<(CellIdx, bool, bool)> {
+        let ty = self.component_type(comp);
+        if let Some(pi) = (ty.prop_defs().iter()).position(|d| d.name == name && d.is_setting()) {
+            let def = ty.prop_defs().get(pi)?;
+            // Read as its row is planned: a slider's `width` is a text.
+            let text = def.text
+                || ty.prop_type(name).and_then(|of| of.value_kind())
+                    == Some(crate::compile::api::ValueKind::Text);
+            return Some((*self.comp_cells(comp).get(pi)?, def.boolean, text));
+        }
+        let echo = crate::components::derived::echoes_of(ty)
+            .find(|(_, d)| d.name == name)
+            .and_then(|(_, d)| d.echo)?;
+        Some((self.echo_cell(comp, name)?, echo.boolean(), echo.text()))
+    }
+
+    /// What the echo `name` of `comp` holds, as an author would write it;
+    /// none where the load keeps no value, or it holds none.
+    fn setting_text(&self, comp: crate::document::CompIdx, name: &str) -> Option<String> {
+        let (cell, flag, text) = self.setting_cell(comp, name)?;
+        let v = *self.cells.get(cell.index()).filter(|_| self.keeps(cell))?;
+        if v.is_nan() {
+            return None;
+        }
+        Some(if flag {
+            (v != 0.0).to_string()
+        } else if text {
+            self.text_of(v)?.to_string()
+        } else {
+            v.to_string()
+        })
+    }
+
+    /// The cells [`Self::attr_through`] reads of `comp`: the echo of each
+    /// setting it, or what it refers to, writes with a reference.
+    pub(crate) fn setting_reads(&self, comp: crate::document::CompIdx) -> Vec<CellIdx> {
+        let mut cells: Vec<CellIdx> = (self.settings_written_to())
+            .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
+            .filter(|&cell| self.keeps(cell))
+            .collect();
+        let mut k = Some(comp).filter(|_| !self.loaded.given_settings.is_empty());
+        while let Some(at) = k {
+            cells.extend(
+                self.settings_given(at)
+                    .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
+                    .filter(|&cell| self.keeps(cell)),
+            );
+            k = self.components.referent(at);
+        }
+        cells
     }
 
     /// Every literal attribute of every element (`name` aside), keyed by

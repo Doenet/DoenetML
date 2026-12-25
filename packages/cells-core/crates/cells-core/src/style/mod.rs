@@ -453,6 +453,12 @@ pub(crate) const OVERRIDES: [Key; 8] = [
     Key::FillStyle,
 ];
 
+/// Whether `name` is a style setting an object writes on itself, which a
+/// reference in it follows (`Planned::style_overrides`).
+pub(crate) fn is_override(name: &str) -> bool {
+    (OVERRIDES.into_iter()).any(|k| k.name().eq_ignore_ascii_case(name))
+}
+
 /// The error for a style override attribute `a` of element `n` written
 /// as literal text its key can't take; none for another attribute.
 pub(crate) fn override_error(d: &Dast, a: crate::dast::AttrId) -> Option<crate::Error> {

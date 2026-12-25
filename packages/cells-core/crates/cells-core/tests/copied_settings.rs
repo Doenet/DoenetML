@@ -146,3 +146,144 @@ fn a_copy_of_an_answer_is_named_by_its_own_short_description() {
         ["A", "A", "B", "B", "C", "C", "A", "A"].map(|t| json!(t))
     );
 }
+
+/// A setting written with a reference is followed as it changes, on the
+/// element and on its copies, in a viewer's pruned load too; one a copy
+/// writes comes before its source's.
+#[test]
+fn a_setting_given_by_a_reference_is_followed() {
+    let follows = |inside: &str, prop: &str, off: Value, on: Value| {
+        let source = format!(r#"<booleanInput name="b"/>{inside}"#);
+        for load in [load, load_unpruned] {
+            let mut doc = load(&source).unwrap();
+            let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+            view.flat_dast(&doc);
+            let b = doc
+                .prop_cells(doc.resolve_path("b").unwrap(), "value")
+                .unwrap()[0];
+            for (value, want) in [(1.0, &on), (0.0, &off)] {
+                doc.request(&[cells_core::Request { cell: b, value }]);
+                assert_eq!(&json!(sent_by(&doc, prop)), want, "{prop} of {source}");
+            }
+        }
+    };
+    let title = "<title>T</title>";
+    follows(
+        &format!(r#"<section name="s" boxed="$b">{title}</section>$s"#),
+        "boxed",
+        json!([false, false]),
+        json!([true, true]),
+    );
+    follows(
+        &format!(r#"<section name="s" boxed>{title}</section><section extend="$s" boxed="$b"/>"#),
+        "boxed",
+        json!([true, false]),
+        json!([true, true]),
+    );
+    follows(
+        &format!(r#"<section includeAutoNumber="$b">{title}</section>"#),
+        "titlePrefix",
+        json!([""]),
+        json!(["1. "]),
+    );
+    follows(
+        r#"<graph><number name="n" draggable="$b">3</number></graph>"#,
+        "draggable",
+        json!([false]),
+        json!([true]),
+    );
+}
+
+/// The elements a change of a setting's reference describes again are
+/// those that show it.
+#[test]
+fn a_change_of_a_settings_reference_describes_what_reads_it() {
+    let mut doc =
+        load(r#"<booleanInput name="b"/><section boxed="$b"><title>T</title></section>"#).unwrap();
+    let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+    view.flat_dast(&doc);
+    let b = doc
+        .prop_cells(doc.resolve_path("b").unwrap(), "value")
+        .unwrap()[0];
+    let outcome = doc.request(&[cells_core::Request {
+        cell: b,
+        value: 1.0,
+    }]);
+    let updates = view.after_tick(&doc, &outcome);
+    assert!(format!("{updates:?}").contains("boxed"), "{updates:?}");
+}
+
+/// A label, a check-work button's label and a size written with a
+/// reference are what it names.
+#[test]
+fn a_text_setting_follows_the_text_it_names() {
+    let source = r#"<textInput name="t" prefill="Go"/>
+        <booleanInput name="b" prefill="true"/>
+        <answer name="a" submitLabel="$t">1</answer>
+        <section aggregateScores sectionWideCheckWork submitLabel="$t">
+          <title>S</title><answer>1</answer>
+        </section>
+        <textInput name="w" prefill="200px"/><slider width="$w"/>
+        <mathInput name="Speed" labelIsName="$b"/>"#;
+    for load in [load, load_unpruned] {
+        let doc = load(source).unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        let labels = sent_by(&doc, "submitLabel");
+        let go = labels.iter().filter(|&l| l == "Go").count();
+        assert_eq!(go, 2, "{labels:?}");
+        let widths = sent_by(&doc, "width");
+        assert!(
+            widths.contains(&json!({"isAbsolute": true, "size": 200.0})),
+            "{widths:?}"
+        );
+        let labels = sent_by(&doc, "label");
+        assert!(labels.contains(&json!("Speed")), "{labels:?}");
+    }
+}
+
+/// A setting only the renderer reads has no value a reference can give:
+/// an error at it, the element drawn without it; one that decides how
+/// the element is made is an error in its place.
+#[test]
+fn a_setting_read_as_written_refuses_a_reference() {
+    let b = r#"<booleanInput name="b"/><textInput name="t"/>"#;
+    for element in [
+        r#"<cascade boxAll="$b"><section><title>S</title></section></cascade>"#,
+        r#"<ol marker="$t"><li>a</li></ol>"#,
+        r#"<choiceInput placeHolder="$t"><choice>a</choice></choiceInput>"#,
+        r#"<graph renderer="$t"><shortDescription>g</shortDescription></graph>"#,
+        r#"<answer inline="$b"><choice credit="1">a</choice></answer>"#,
+    ] {
+        let doc = load(&format!("{b}{element}")).unwrap();
+        let codes: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .map(|d| d.code.to_string())
+            .collect();
+        assert_eq!(codes, ["doenet-e0090"], "{element}");
+    }
+}
+
+/// A setting a write changes, through an input bound to it or an
+/// `<updateValue>`, is drawn as the write left it, on a copy too.
+#[test]
+fn a_setting_a_write_changes_is_drawn_so() {
+    let source = r#"<section name="s" boxed="false"><title>S</title></section>$s
+        <booleanInput name="b" bindValueTo="$s.boxed"/>"#;
+    for load in [load, load_unpruned] {
+        let mut doc = load(source).unwrap();
+        let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+        view.flat_dast(&doc);
+        assert_eq!(sent_by(&doc, "boxed"), [false, false]);
+        let b = doc
+            .prop_cells(doc.resolve_path("b").unwrap(), "value")
+            .unwrap()[0];
+        let outcome = doc.request(&[cells_core::Request {
+            cell: b,
+            value: 1.0,
+        }]);
+        assert_eq!(sent_by(&doc, "boxed"), [true, true]);
+        let updates = view.after_tick(&doc, &outcome);
+        assert!(format!("{updates:?}").contains("boxed"), "{updates:?}");
+    }
+}

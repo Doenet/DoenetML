@@ -9,7 +9,7 @@ use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
 /// The attributes that say how a math or an entry is read (TYPES-2.5): a
 /// reference in one is an error at it, and the element is made without it.
-const READING_SETTINGS: &[&str] = &[
+pub(crate) const READING_SETTINGS: &[&str] = &[
     "format",
     "splitSymbols",
     "functionSymbols",

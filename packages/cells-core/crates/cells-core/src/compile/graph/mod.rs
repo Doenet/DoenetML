@@ -1124,15 +1124,15 @@ impl<'c> Stamp<'c> {
         self.g.comps = comps;
     }
 
-    /// The view reads the echoes of what is drawn that are given
-    /// (`ComponentType::echoes_sent_if_given`).
+    /// The view reads the echoes of what is drawn whose attribute the
+    /// document writes with a reference (`Plans::gives_setting`).
     fn view_reads_echoes(
         &mut self,
         placed: &FxMap<Comp, (bool, bool)>,
         as_value: &FxMap<Comp, bool>,
     ) {
         let plans = self.c.plans;
-        if plans.echoes.is_empty() {
+        if plans.given_settings.is_empty() {
             return;
         }
         for i in 0..self.instances.len() {
@@ -1141,16 +1141,20 @@ impl<'c> Stamp<'c> {
             if !placed.contains_key(&c) && !as_value.contains_key(&c) {
                 continue;
             }
+            let ty = self.component_type(c);
+            for pi in
+                (0..self.n_public(c)).filter(|&pi| ty.echoes_setting(pi, &plans.given_settings))
+            {
+                let echo = self.slot(c, pi);
+                self.g.view_reads.push(echo);
+            }
             let node = plans.templates[t.index()].row(e).node;
-            for (op, when) in self.component_type(c).echoes_sent_if_given() {
-                if let Some(&port) = plans.echoes.get(&(node, op)) {
+            for (op, row) in crate::components::derived::echoes_of(ty) {
+                if plans.gives_setting(row.name)
+                    && let Some(&port) = plans.echoes.get(&(node, op))
+                {
                     let echo = self.g.port(t, e, port.index());
-                    if when.is_output(match &self.g.defs[echo.index()] {
-                        Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
-                        _ => None,
-                    }) {
-                        self.g.view_reads.push(echo);
-                    }
+                    self.g.view_reads.push(echo);
                 }
             }
         }

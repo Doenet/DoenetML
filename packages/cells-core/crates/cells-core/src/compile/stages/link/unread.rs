@@ -276,14 +276,12 @@ fn unread_attributes(
             // An attribute outlining reads as written, before references
             // are (a select's `type`, a choice input's `inline`): a
             // reference in it is an error at it (ATTRIBUTES-1.2).
-            let early = ty.and_then(|ty| {
-                dast.attrs(n).find(|&a| {
-                    read_as_written(ty, dast.attr_name(a))
-                        && dast
-                            .attr_children(a)
-                            .iter()
-                            .any(|&c| dast.kind(c) == NodeKind::Macro)
-                })
+            let early = dast.attrs(n).find(|&a| {
+                crate::components::read_as_written(tag, dast.attr_name(a))
+                    && dast
+                        .attr_children(a)
+                        .iter()
+                        .any(|&c| dast.kind(c) == NodeKind::Macro)
             });
             if let Some(a) = early {
                 out.push((
@@ -317,6 +315,22 @@ fn unread_attributes(
                 if let Some(error) = crate::style::override_error(dast, a) {
                     renamed.push(Diagnostic::error(Some(n), &error));
                 }
+            }
+            // A setting the renderer reads as written, with no value to
+            // hold a reference in it: an error at it, and it is as if not
+            // written (ATTRIBUTES-1.2, DIAGNOSTICS-2.8).
+            for a in dast.attrs(n).filter(|&a| {
+                let name = dast.attr_name(a);
+                ty.is_some_and(|ty| crate::components::derived::drawn_as_written(ty, name))
+                    && (dast.attr_children(a).iter()).any(|&c| dast.kind(c) == NodeKind::Macro)
+            }) {
+                let error = Error::AttributeWrittenAsReference {
+                    attr: dast.attr_name(a).to_string(),
+                };
+                renamed.push(Diagnostic {
+                    attribute: Some(dast.attr_name(a).to_string()),
+                    ..Diagnostic::error(Some(n), &error)
+                });
             }
             // `isResponse` designates only a component written in an
             // award, where an answer read it: anywhere else it is
@@ -439,18 +453,5 @@ fn renamed_attributes(dast: &Dast, n: NodeId, tag: &str, out: &mut Vec<Diagnosti
             ("component", tag.to_string()),
         ]);
         out.push(d);
-    }
-}
-
-/// Whether attribute `attr` of `component_type` is read as written while
-/// outlining, before any reference is: a `<select>`'s `type`, which decides
-/// what its options are, and a `<choiceInput>`'s `inline`, which decides
-/// how its choices are made.
-fn read_as_written(component_type: ComponentType, attr: &str) -> bool {
-    use ComponentType as C;
-    match component_type {
-        C::Select => attr.eq_ignore_ascii_case("type"),
-        C::ChoiceInput | C::MathChoiceInput => attr.eq_ignore_ascii_case("inline"),
-        _ => false,
     }
 }

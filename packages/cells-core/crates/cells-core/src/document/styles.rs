@@ -30,10 +30,6 @@ impl Document {
     /// written, its source's for a copy; none for one that writes none, and
     /// for a type with no anchor.
     pub(crate) fn anchored_draggable(&self, comp: CompIdx) -> Option<bool> {
-        if let Some(cell) = self.echo_cell(comp, "draggable") {
-            let v = self.cells[cell.index()];
-            return (!v.is_nan()).then_some(v != 0.0);
-        }
         self.component_type(comp).anchor_props()?;
         let written = self.attr_through(comp, "draggable")?;
         Some(!written.trim().eq_ignore_ascii_case("false"))

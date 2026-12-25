@@ -171,6 +171,9 @@ impl std::ops::Deref for Document {
 pub struct Loaded {
     /// The source's literal attributes, for a renderer.
     pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The settings the source writes with a reference, for a renderer
+    /// ([`Document::attr_through`]).
+    pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
@@ -338,6 +341,7 @@ impl Loaded {
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
         Loaded {
             literal_attrs: Arc::default(),
+            given_settings: compiled.plans.given_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
