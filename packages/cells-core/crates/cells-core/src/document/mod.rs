@@ -78,9 +78,9 @@ pub struct Document {
     pub math: MathStore,
     /// What the load settled.
     pub loaded: Loaded,
-    /// The style tables with a reader's overrides over them
-    /// (`set_style_overrides`, INHERITANCE-1.13); none without any.
-    reader_styles: Option<std::sync::Arc<crate::style::StyleTables>>,
+    /// What the style tables are made of besides the source, and the
+    /// tables made so.
+    restyled: styles::Restyled,
     /// How a tick recomputes.
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
@@ -193,6 +193,10 @@ pub struct Loaded {
     pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The compile, where a style definition or a palette has a value
+    /// written as a reference: its source, which the scopes' tables are
+    /// made of again as the value changes (#4203).
+    pub(crate) style_source: Option<Arc<crate::compile::Compiled>>,
     /// The style table of each scope (ADR 0084).
     pub(crate) styles: Arc<crate::style::StyleTables>,
     /// For each error diagnostic, by index, the nodes from its cause up to
@@ -348,6 +352,9 @@ impl Loaded {
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
+            style_source: (compiled.plans.style_overrides.values().flatten())
+                .any(|&(k, _)| crate::style::is_scope_setting(k))
+                .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,
@@ -405,7 +412,7 @@ impl Document {
             session,
             math,
             loaded,
-            reader_styles: None,
+            restyled: Default::default(),
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,
