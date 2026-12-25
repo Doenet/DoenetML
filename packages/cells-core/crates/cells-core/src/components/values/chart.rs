@@ -47,7 +47,7 @@ component! {
         // Its size preset and its width in pixels, as a graph's (the
         // current core's `componentSize`); the preset made only where read
         // (ADR 0127).
-        size: by_planner { derived },
+        size: by_planner { text, derived },
         width: by_planner { rendered },
         // The extents its axes are asked for, NaN where none is written.
         xMinWritten: by_planner { rendered, private },
@@ -331,14 +331,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     };
     let named = !matches!(written.as_deref(), Some("box" | "histogram"));
     let positions = plan_categories(ctx, &mut wiring, attrs.categories, n, named, &lengths)?;
-    let layout = layout_following(
-        ctx,
-        &mut wiring,
-        attrs.size,
-        attrs.width,
-        attr::size,
-        MEDIUM,
-    )?;
+    let layout = layout_following(ctx, &mut wiring, attrs.size, attrs.width, MEDIUM)?;
     let bins = numbers_of_attribute(ctx, &mut wiring, attrs.bins)?;
     let extent = |source: Option<Source>| source.map_or(Wire::absent(), Wire::from);
     wiring.set_planned(Planned {

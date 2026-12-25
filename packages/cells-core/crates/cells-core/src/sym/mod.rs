@@ -36,7 +36,7 @@ pub(crate) const MATH_BLANK_LATEX: &str = "\\underline{\\hspace{2em}}";
 
 pub use compare::{CompareOpts, SetRel};
 pub use display::Display;
-pub use engine::Engine;
+pub use engine::{Engine, LineMath};
 pub use extract::Extract;
 pub use parse_opts::{InputLatex, ParseOpts};
 pub use subset::SubsetPart;
