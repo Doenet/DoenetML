@@ -561,6 +561,7 @@ pub(super) const fn definition(
             compares_nothing: false,
             evaluated_numerically: false,
             center_in_numbers: false,
+            gives_domain: false,
             reads_no_text: false,
             joins_elements: false,
             shows_source: false,
@@ -933,6 +934,11 @@ impl ComponentDef {
     /// An evaluation of it is a number ([`super::Flags::evaluated_numerically`]).
     pub(super) const fn evaluated_numerically(mut self) -> Self {
         self.flags.evaluated_numerically = true;
+        self
+    }
+    /// A `domain` may name it ([`super::Flags::gives_domain`]).
+    pub(super) const fn gives_domain(mut self) -> Self {
+        self.flags.gives_domain = true;
         self
     }
     /// Its center is numbers ([`super::Flags::center_in_numbers`]).

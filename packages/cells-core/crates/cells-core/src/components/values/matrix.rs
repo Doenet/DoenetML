@@ -225,28 +225,59 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         );
     }
     let mut wiring = ElemWiring::of(ctx.component_type());
-    // One reference alone, with no row or column: the expression it
-    // names (a matrix's copy), its size unknown here.
-    if rows.is_empty()
-        && columns.is_empty()
-        && num_rows.is_none()
-        && num_columns.is_none()
-        && let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..]
+    let mut ref_functions = Vec::new();
+    // With no row, column or size, its value is the matrix its content, one
+    // math, is read as: a matrix itself, a vector its column, a transposed
+    // one its row, anything else one entry. Its size is known as it runs.
+    let one = if !(rows.is_empty() && columns.is_empty())
+        || num_rows.is_some()
+        || num_columns.is_some()
+        || others.is_empty()
     {
-        let id = entry_expr(ctx, &ListEntry::Ref(p))?;
+        None
+    } else if let [ListPiece::Reference(p) | ListPiece::Element(p)] = others[..] {
+        // One to a number is the one entry of a grid, below.
+        match ctx.ref_kind(p) {
+            Some(ValueKind::Number) => None,
+            _ => Some((entry_expr(ctx, &ListEntry::Ref(p))?, Some(p))),
+        }
+    } else if others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
+        None
+    } else {
+        let nodes = ctx.content_nodes();
+        let opts = crate::sym::ParseOpts {
+            ref_functions: ctx.ref_function_symbols(&[]),
+            ..ctx.list_read_opts().unwrap_or_default()
+        };
+        let id = ctx.reading_one_value(|ctx| ctx.math_read_with(&nodes, opts))?;
+        Some((id, None))
+    };
+    if let Some((id, lone)) = one {
         let post = Post::normalized(simplify, attrs.expand);
         let post = match simplify {
             // A level is applied to no shapes made first: refused rather
             // than one of the two left out.
             Simplify::Level(_) if vectors || intervals => {
                 return Err(Error::Unsupported(
-                    "a <matrix> of one reference with createVectors or createIntervals and a simplify short of full"
+                    "a <matrix> of one math with createVectors or createIntervals and a simplify short of full"
                         .into(),
                 ));
             }
             _ => post.with_shapes(vectors, intervals),
         };
         let mut wiring = wiring_of(id, post);
+        let is_matrix = lone.is_some_and(|p| {
+            ctx.ref_elem_type(p) == Some(crate::components::ComponentType::Matrix)
+        });
+        if !is_matrix {
+            // A math lowered to numbers has no handle to name: as written,
+            // or read as math where it is simplified or expanded.
+            let written = lone
+                .filter(|_| post == Post::None)
+                .and_then(|p| ctx.lowered_math(p));
+            let expr = written.unwrap_or_else(|| Source::sym_expr(id, post));
+            wiring.replace(Props::PORTS.expr, expr);
+        }
         assuming(
             ctx,
             &mut wiring,
@@ -255,11 +286,13 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             attrs.assumptions.as_deref(),
             (id, post),
         )?;
+        if !is_matrix {
+            wiring.wrap(Props::PORTS.expr, OpSpec::Sym(SymKind::AsMatrix));
+        }
         return Ok(wiring);
     }
     // Its rows, by row: of its rows, its columns turned, or its children
     // as one entry.
-    let mut ref_functions = Vec::new();
     let mut grid: Vec<Vec<ExprId>> = if !rows.is_empty() {
         rows
     } else if !columns.is_empty() {
@@ -271,8 +304,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Vec::new()
     } else {
         // Its text, with the references its `referencesAreFunctionSymbols`
-        // names function symbols (#2986), as the current core's one
-        // `<math>` of it reads them; not beside an element, which this
+        // names function symbols (#2986); not beside an element, which this
         // reads apart.
         if !others.iter().any(|p| matches!(p, ListPiece::Element(_))) {
             ref_functions = ctx.ref_function_symbols(&[]);

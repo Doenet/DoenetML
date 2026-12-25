@@ -546,11 +546,4 @@ steps:
           shows: "[b] b [b] out [out]"
           references:
               - { ref: $inner, value: out }
-expectedFailures:
-    cells:
-        ref: "#3581"
-        reason: "a text whose whole content is one text takes no change: the input snaps back"
-        fails:
-            - "after step 2 (typeText): shows"
-            - "after step 2 (typeText): $inner is"
 ```
