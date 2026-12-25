@@ -4724,11 +4724,6 @@ expectedFailures:
         reason: "no commas between the groups: `1x1x`"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#3312"
-        reason: "no commas between the groups: `1x1x`"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -5544,13 +5539,6 @@ name: a repeat over an empty list of maths makes no iterations, and a list made 
 principle: LISTS-2.5
 doenetML: <setup><list name="z" type="math"/><repeat name="rz" for="$z" valueName="v"><math>$v</math></repeat><conditionalContent name="cc0"><case condition="true"><repeat name="r" for="$z" valueName="v"><math>$v</math></repeat></case></conditionalContent><list name="le0" extend="$cc0.r"/></setup><p>$rz.numItems $le0.numItems</p>
 expect: { shows: "0 0" }
-expectedFailures:
-    cells:
-        ref: "#4577"
-        reason: "a list extending a repeat in a conditional's case is unsupported (a repeat in a branch interface), an error box"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"le0\" extend=\"$cc0.r\"/>"'
 ```
 
 ### LISTS-1.6: a list written as text is split by one rule: commas if there is one, spaces otherwise
@@ -6419,6 +6407,12 @@ expect:
         - { level: warning, marks: "$c", quotes: ["$c"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
         - { level: warning, marks: "$cl", quotes: ["$cl"], code: doenet-w0203 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `12, 34` for the list of groups and `a, b` for the list of labels, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -6467,6 +6461,12 @@ expect:
     shows: "( 1, 2 ), ( 3, 4 ) ( 1, 2 ), ( 3, 4 ) xy ( 4, 6 ) | ＿ | ( 4, 6 ) | x + y"
     diagnostics:
         - { level: warning, marks: "$$f($P)", code: doenet-w0249 }
+expectedFailures:
+    cells:
+        ref: "#3312"
+        reason: "commas separate a list's items (LISTS-1.1): `x, y` for the list of m's, where the case expects none"
+        fails:
+            - 'after the load: shows'
 ```
 
 ```yaml case
@@ -7249,12 +7249,6 @@ expect:
         - { level: warning, marks: <numberList/>, code: doenet-w0267 }
         - { level: warning, marks: <numberList name="nl"/>, code: doenet-w0267 }
         - { level: warning, marks: <mathList name="ml"/>, code: doenet-w0267 }
-expectedFailures:
-    cells:
-        ref: "#4332, #4580"
-        reason: "an empty list written in a list of atoms stays a list of maths, an error at that list, and a list of atoms shows no commas"
-        fails:
-            - 'after the load: shows'
 ```
 
 ```yaml case

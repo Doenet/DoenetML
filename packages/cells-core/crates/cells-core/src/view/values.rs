@@ -9,7 +9,7 @@ use crate::program::ValueType;
 use crate::sym::Display;
 
 use super::inputs::{selected_places, shown_items};
-use super::kinds::{LIST_LIKE, TRANSPARENT, is};
+use super::kinds::{TRANSPARENT, is, shows_items};
 use super::read::{BLANK, Reader, children_of_type, hidden_by_hide, is_tag, prop_cell, string};
 use crate::document::Child;
 
@@ -423,7 +423,7 @@ impl Reader<'_> {
         }
         let is_list = match doc.attr_through(c, "asList") {
             Some(a) => !a.trim().eq_ignore_ascii_case("false"),
-            None => is(doc.component_type(c), LIST_LIKE),
+            None => shows_items(doc.component_type(c)),
         };
         self.children_latex(c, if is_list { ", " } else { " " })
     }
