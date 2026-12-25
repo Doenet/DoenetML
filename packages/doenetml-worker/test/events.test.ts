@@ -654,6 +654,40 @@ const DIFFERS: Record<string, string> = {
     choiceMath:
         "a choice beside one that is an error is a text in JavaScript, and a math here",
 };
+/** The documents whose `answered` and `selected` events differ from the
+ * JavaScript core's, and why. Each is expected to differ: take it out of the
+ * list when it stops. */
+const WORKING_DIFFERS: Record<string, string> = {
+    ...Object.fromEntries(
+        [
+            "mathList",
+            "listLater",
+            "listOne",
+            "listGap",
+            "listContent",
+            "extended",
+        ].map((name) => [
+            name,
+            "a list input is recorded as a `mathInput`; JavaScript names it `_mathListInput`, which the bridge can't tell yet",
+        ]),
+    ),
+    ...Object.fromEntries(
+        [
+            "choiceMath",
+            "choiceMathAll",
+            "choiceMathAllMany",
+            "choiceInputMathAll",
+            "choiceInputMathAllMany",
+            "choiceRef",
+            "choiceInputRef",
+            "choiceMath2",
+            "choiceEval",
+        ].map((name) => [
+            name,
+            "a math choice's text is `x^2` (`choice_recorded_text`, as its submission's); JavaScript's `selected` sends it as shown, `x²`",
+        ]),
+    ),
+};
 describe("what a host receives of a submission", () => {
     it.each(Object.keys(DOCS))("%s", async (name) => {
         const [source, steps] = DOCS[name];
@@ -769,8 +803,17 @@ describe("what a host receives of a submission", () => {
               ]
             : [];
         expect(out.cells.again).toEqual(again);
-        // What is sent while a student works (`out.other`) isn't compared
-        // yet.
+        // What is sent while a student works: an entry's `answered` or
+        // `selected`.
+        const working = (kind: "cells" | "javascript") =>
+            out[kind].other.filter((e: any) =>
+                ["answered", "selected"].includes(e.verb),
+            );
+        if (name in WORKING_DIFFERS) {
+            expect(working("cells")).not.toEqual(working("javascript"));
+        } else {
+            expect(working("cells")).toEqual(working("javascript"));
+        }
         if (name in DIFFERS) {
             expect(out.cells.submitted).not.toEqual(out.javascript.submitted);
         } else {

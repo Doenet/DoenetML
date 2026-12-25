@@ -1418,7 +1418,8 @@ describe("events for a host", () => {
                 componentIdx: id("mathInput"),
                 componentType: "mathInput",
             },
-            result: { response: "x + 1", responseText: "x + 1" },
+            // The expression's tree, as the JavaScript core sends it.
+            result: { response: ["+", "x", 1], responseText: "x + 1" },
             context: { answerAncestor: id("answer") },
         });
         expect(recorded[1]).toMatchObject({
