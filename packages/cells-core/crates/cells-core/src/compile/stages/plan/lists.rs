@@ -805,7 +805,15 @@ impl<'a> Planning<'a> {
     pub(super) fn names_indexed_list(&self, t: TemplateId, p: RefId) -> Option<ComponentType> {
         let ty = match self.indexed_list(t, p, false) {
             Some((rt, x)) => self.rd.referent_row(rt, x).component_type,
-            None => self.gathered_type(t, p)?,
+            None => match self.lists_declared(p) {
+                Some(lists) => {
+                    let mut types =
+                        (lists.iter()).map(|&(b, x)| self.rd.referent_row(b, x).component_type);
+                    let first = types.next()?;
+                    types.all(|ty| ty == first).then_some(first)?
+                }
+                None => self.gathered_type(t, p)?,
+            },
         };
         (is_value_list(ty, false) || is_value_list(ty, true)).then_some(ty)
     }
@@ -842,7 +850,7 @@ impl<'a> Planning<'a> {
     /// one can't have one.
     pub(super) fn need_live_lists(&self, t: TemplateId, p: RefId, otherwise: Error) -> Error {
         let lists = match self.ar.refs[p.index()].steps[..] {
-            [.., Step::Iface(..)] => self.lists_in_cases(p).unwrap_or_default(),
+            [.., Step::Iface(..)] => self.lists_declared(p).unwrap_or_default(),
             _ => self.lists_by_index(t, p),
         };
         let cap: Option<Vec<NodeId>> = lists
@@ -906,6 +914,23 @@ impl<'a> Planning<'a> {
             Some(prop) => self.rd.points_in_prop(&self.ar, rt, x, prop).ok()?,
             None if whole => self.indexed_len((rt, x), &mut Vec::new(), true),
             None => None,
+        }
+    }
+
+    /// The list of points reference `p` of template `t` names one of, or
+    /// the shape whose points it names, by an index into a repeat
+    /// (`$r[$i].P.vertices`) or a name every branch of a choice declares: of
+    /// several, the first.
+    pub(super) fn points_by_index(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        if !self.rd.names_points_by_index(&self.ar, t, p) {
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        match plan.steps.last() {
+            Some(Step::Iface(..)) if plan.prop.is_none() => {
+                self.lists_declared(p)?.first().copied()
+            }
+            _ => self.indexed_elem(t, plan, false),
         }
     }
 
@@ -1088,6 +1113,31 @@ impl<'a> Planning<'a> {
         let mut plan = self.ar.refs[p.index()].clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
         Some(self.ar.push_ref(plan))
+    }
+
+    /// Reference `p` of template `t`, naming whole a select of one each of
+    /// whose options holds a list, as the list it shows, whose items a
+    /// capped list reads one by one. None for any other.
+    fn picked_list(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        if def.reactive || def.num_to_select != Some(1) {
+            return None;
+        }
+        let q = self.shown_list(t, p);
+        // Read through the interface of the branch picked.
+        let mut plan = self.ar.refs[q.index()].clone();
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        let q = self.ar.push_ref(plan);
+        self.lists_in_cases(q)?;
+        Some(q)
     }
 
     /// Whether reference `p` of template `t` names bare a conditional with no
@@ -1916,7 +1966,10 @@ impl<'a> Planning<'a> {
                     self.rd.name_chosen(&mut self.ar, t, p);
                     self.name_held_collection(t, p);
                 }
-                if let Some(q) = self.shown_item(t, p) {
+                let shown = self
+                    .shown_item(t, p)
+                    .or_else(|| capped.then(|| self.picked_list(t, p)).flatten());
+                if let Some(q) = shown {
                     *piece = ListPiece::Reference(q);
                 } else if let Some(q) = self.blank_valueless(t, e, piece, p) {
                     *piece = ListPiece::Reference(q);
@@ -2340,6 +2393,31 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The lists the branches of a choice hold or declare that interface
+    /// reference `p` names whole (`$cc.x`), where each has one: each its
+    /// branch and element.
+    pub(super) fn lists_declared(&self, p: RefId) -> Option<Vec<(TemplateId, ElemId)>> {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        if path.is_empty() {
+            return self.lists_in_cases(p);
+        }
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        (self.rd.choice(*cid).branches.iter())
+            .map(|&b| {
+                let NameHit::One(x) = self.rd.iface_hit(b, path) else {
+                    return None;
+                };
+                let ty = self.rd.referent_row(b, x).component_type;
+                (is_value_list(ty, false) || ty.lists_points()).then_some((b, x))
+            })
+            .collect()
     }
 
     /// The lists the cases of the conditional hold whose interface reference

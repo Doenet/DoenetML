@@ -188,8 +188,14 @@ list in each branch under a name no author can write
 - A sort beside a list reads the lists made, whole, by index and by
   property. A `copy`, or an extend by another tag, is still of what the
   name is.
-- A group is read whole as it is, with its own `hide`; only an index or a
-  property after its name reads the list.
+- A group is shown whole as it is, with its own `hide`; an index or a
+  property after its name, and what reads its items or its value (a list,
+  an operator, a value tag), read the list.
+- The reference in the group may be to a conditional or a select of one
+  pick that shows a list: the list is of the one it shows.
+- A group of a reference to one value (`<group name="x">$m</group>`)
+  beside a value stands for that value (`make_named_value`), unless the
+  group has an attribute of its own.
 - Lists of points are left out, as above.
 - The list made in a case takes its source's display settings as its own
   (`case_list_setting`), since the stand-in chooses among ports and

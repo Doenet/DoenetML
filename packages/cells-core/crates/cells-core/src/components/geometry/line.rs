@@ -293,9 +293,8 @@ pub(super) fn plan_as(
             Err(Error::BadMath { .. }) => None,
             value => value?,
         };
-        // One written with no reference in it, where the document reads a
-        // line's `equation`: held as math, so a write replaces it as the
-        // current core's does (#4102).
+        // One written with no reference in it is held as math, so a write
+        // replaces it as the current core's does (#4102).
         let given = if attrs.equation.is_some() {
             GivenId::Attr(attr::equation, 0)
         } else {
@@ -317,17 +316,13 @@ pub(super) fn plan_as(
         };
         let value: Option<[Wire; 3]> = match (value, written) {
             (Some([eq, x, y]), _) => Some([eq.into(), x.into(), y.into()]),
-            (None, Some(id))
-                if coeffs.is_some()
-                    && crate::compile::reads_name("equation")
-                    && ctx.expr_reads_nothing(id) =>
-            {
-                Some([
-                    Wire::given_as(given, Source::Flow(Flow::MathHandle(id, Post::None))),
-                    ctx.symbol(&vx).into(),
-                    ctx.symbol(&vy).into(),
-                ])
-            }
+            // Whether or not anything reads `equation`: what a drag is
+            // saved under is the same whatever reads the line.
+            (None, Some(id)) if coeffs.is_some() && ctx.expr_reads_nothing(id) => Some([
+                Wire::given_as(given, Source::Flow(Flow::MathHandle(id, Post::None))),
+                ctx.symbol(&vx).into(),
+                ctx.symbol(&vy).into(),
+            ]),
             _ => None,
         };
         let mut held = None;

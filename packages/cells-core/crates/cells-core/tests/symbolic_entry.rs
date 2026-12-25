@@ -363,3 +363,23 @@ fn a_number_refuses_what_a_reader_empties() {
         assert_eq!(doc.value("i", "value"), Some(3.0), "{tag} {input}");
     }
 }
+
+#[test]
+fn a_numeric_function_at_a_blank_is_the_blank() {
+    let mut doc = load(
+        r#"<mathInput name="i"/><function name="f" variables="u" symbolic="false">1+u</function><p name="p"><math>$$f($i)</math>|<number>$$f($i)</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿|＿");
+    type_into(&mut doc, "i", "2");
+    assert_eq!(text(&doc, "p"), "3|3");
+}
+
+#[test]
+fn a_math_of_a_number_with_no_value_shows_nan() {
+    let doc = load(
+        r#"<number name="n">abc</number><mathInput name="i"/><p name="p"><math>$n</math>|<math>($n,2)</math>|<math>($i,2)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "NaN|(NaN, 2)|(＿, 2)");
+}
