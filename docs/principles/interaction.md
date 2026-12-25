@@ -342,11 +342,6 @@ expectedFailures:
         reason: "the number takes the blank as NaN"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3202"
-        reason: "the number takes the blank as NaN"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case

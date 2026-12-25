@@ -110,12 +110,23 @@ impl<'a> Planning<'a> {
     }
 
     /// Whether a reference may name element `e`'s `styleNumber`
-    /// ([`named_styles`]).
+    /// ([`named_with`]).
     fn style_is_named(&self, t: TemplateId, e: ElemId) -> bool {
+        self.is_among(t, e, &self.style_named)
+    }
+
+    /// Whether element `e` writes one of the names `named`
+    /// ([`named_with`]).
+    pub(super) fn is_among(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        named: &std::collections::HashSet<String>,
+    ) -> bool {
         let node = self.rd.own_row(t, e).node;
-        !self.style_named.is_empty()
+        !named.is_empty()
             && node != NodeId::NONE
-            && name_of(self.rd.dast, node).is_some_and(|name| self.style_named.contains(&name))
+            && name_of(self.rd.dast, node).is_some_and(|name| named.contains(&name))
     }
 
     /// The `styleNumber` of element `of`, read from template `t`, itself
@@ -656,18 +667,18 @@ fn name_of(dast: &Dast, n: NodeId) -> Option<String> {
     Some(dast.str(*text).trim().to_ascii_lowercase())
 }
 
-/// The names, in lower case, of the components whose `styleNumber` a
-/// reference may name (`$c.styleNumber`), and of those they extend, whose
-/// style number theirs is.
-pub(super) fn named_styles(dast: &Dast) -> std::collections::HashSet<String> {
+/// The names, in lower case, of the components whose `prop`
+/// (`styleNumber`, a flag) a reference may name (`$c.styleNumber`), and of
+/// those they extend, whose own theirs is.
+pub(super) fn named_with(dast: &Dast, prop: &str) -> std::collections::HashSet<String> {
     let mut named = std::collections::HashSet::new();
-    if !dast.mentions_part("styleNumber") {
+    if !dast.mentions_part(prop) {
         return named;
     }
     let nodes = || (0..dast.len() as u32).map(NodeId::new);
     for n in nodes() {
-        if let [.., of, prop] = dast.macro_path(n)
-            && dast.strings.get(*prop).eq_ignore_ascii_case("styleNumber")
+        if let [.., of, named_prop] = dast.macro_path(n)
+            && dast.strings.get(*named_prop).eq_ignore_ascii_case(prop)
         {
             named.insert(dast.strings.get(*of).to_ascii_lowercase());
         }
