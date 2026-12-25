@@ -2999,7 +2999,13 @@ mod tests {
         // or a math input reads it as math (ADR 0139, amended).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
-        const PLAN_CTX_METHODS: usize = 220;
+        // `is_nothing`: the blank of an item in error is of no type among a
+        // sort's items (LISTS-2.8, #4575).
+        // `repeats_with_text`: iterations a sort would read the first
+        // component of alone are refused.
+        // `names_ordered_value`: a value of a sort of what the load can't
+        // tell is refused, not read as a number.
+        const PLAN_CTX_METHODS: usize = 223;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

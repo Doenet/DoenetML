@@ -941,6 +941,14 @@ pub(crate) fn operands_of(
                         });
                         continue;
                     }
+                    // An entry of a sort of what the load can't tell: read as
+                    // a number, it would be a handle of its value.
+                    None if ctx.names_ordered_value(*p) => {
+                        return Err(Error::Unsupported(format!(
+                            "`{}` in a <{tag}>: what it lists has no type the document gives when it loads",
+                            ctx.ref_shown(*p)
+                        )));
+                    }
                     None => ValueKind::Number,
                 },
                 Some(ValueKind::List) => {

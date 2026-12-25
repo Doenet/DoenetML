@@ -3120,6 +3120,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.held_by_group(self.t, p)
     }
 
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
     /// Whether reference `p` names a repeat whose iterations each hold a
     /// component and text beside it, of which a reader of values would
     /// leave the text out.

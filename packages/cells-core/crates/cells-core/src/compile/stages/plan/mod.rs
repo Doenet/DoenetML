@@ -331,7 +331,14 @@ impl<'a> Planning<'a> {
                 other => other,
             };
             let plan = match planned {
-                Ok(p) => RefChildPlan::Ref(p),
+                Ok(p) => {
+                    if self.ar.refs[p.index()].prop.is_some()
+                        && self.rd.ordered_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                    {
+                        self.ar.boolean_refs.insert(p);
+                    }
+                    RefChildPlan::Ref(p)
+                }
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
                 Err(error) => {

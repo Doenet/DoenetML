@@ -86,6 +86,10 @@ pub(crate) struct Plans {
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
     pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so (a tally's `categories`), as
+    /// planning found them.
+    pub(crate) boolean_refs: crate::fx::HashSet<RefId>,
     pub(crate) choices: Vec<ChoiceDef>,
     /// The source's version hash.
     pub(crate) version: u64,
