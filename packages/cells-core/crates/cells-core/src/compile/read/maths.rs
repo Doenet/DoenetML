@@ -640,7 +640,11 @@ impl SourceReader<'_> {
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
                 && !placeholder_an_entry(around.toks, k)
             {
-                let display = self.dast.macro_display(m);
+                // By its index too (`$r[2]`), where a list is one item.
+                let display = match self.dast.is_macro(m) && self.dast.macro_has_index(m) {
+                    true => self.dast.macro_written(m).to_string(),
+                    false => self.dast.macro_display(m).to_string(),
+                };
                 ar.mix_ref(p, &list_in_math(&display))
             } else {
                 p
@@ -1490,7 +1494,7 @@ impl SourceReader<'_> {
         let parts = expr::bracket_parts(&toks);
         let list_of = |ar: &Arenas, part: &[Token]| match part {
             [Token::Cell(p)]
-                if self.names_a_list(ar, t, *p)
+                if self.names_a_list_anywhere(ar, t, *p)
                     || self.names_a_collect(ar, t, *p)
                     || self.names_live_list(ar, t, *p) =>
             {
