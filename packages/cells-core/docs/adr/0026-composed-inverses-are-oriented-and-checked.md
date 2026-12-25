@@ -541,3 +541,11 @@ value through `+ − × ÷` by constants takes no change"). An author's `Mul`,
 the coordinate, a binding warns (`cells-request-lands-nowhere`), and an
 action whose target is one is an error at load. `Min` and `Max` keep
 decision 3.
+
+An input of such an operator counts as changeable when an operator of the
+author's reads something changeable, even if no request can be written
+through it. Before, `$a + $b` led nowhere once its inverse dropped, so
+`$a + $b + $c` or `$a^2 + $c` took `$c` for the one changeable value and
+wrote it. A component's own computation (a `<mean>`, a `<math>`'s value, a
+function's) doesn't count, as in the JavaScript core: beside one, `$c` is
+written.

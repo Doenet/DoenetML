@@ -189,3 +189,36 @@ fn a_product_of_two_changeable_values_leaves_its_coordinate() {
         assert_eq!(doc.value("p", "x"), Some(12.0), "{x}");
     }
 }
+
+#[test]
+fn a_changeable_value_beside_a_formula_that_cant_be_undone_isnt_written() {
+    // `$c` isn't the one changeable value of these (INTERACTION-2.2).
+    for (s, x) in [
+        ("", "$a + $b + $c"),
+        ("", "$c + $a + $b"),
+        ("", "$a $b $c"),
+        ("", "$a^2 + $c"),
+        ("", "sin($a) + $c"),
+        ("", "$a $b + $c"),
+        (r#"<number name="s">$a + $b</number>"#, "$s + $c"),
+        (r#"<number name="s">$a^2</number>"#, "$c - $s"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<numberInput name="a" value="2"/><numberInput name="b" value="4"/><numberInput name="c" value="1"/>{s}
+            <graph><point name="p" x="{x}" y="0"/></graph>"#
+        ))
+        .unwrap();
+        drag(&mut doc, "p", 60.0, 0.0);
+        for (name, value) in [("a", 2.0), ("b", 4.0), ("c", 1.0)] {
+            assert_eq!(doc.value(name, "value"), Some(value), "{x}: {name}");
+        }
+    }
+    // Held, the formula is a constant, and `$c` takes it.
+    let mut doc = load(
+        r#"<numberInput name="a" value="2"/><numberInput name="b" value="4"/><numberInput name="c" value="1"/>
+        <number name="s" fixed>$a + $b</number><graph><point name="p" x="$s + $c" y="0"/></graph>"#,
+    )
+    .unwrap();
+    assert_eq!(drag(&mut doc, "p", 60.0, 0.0), 0);
+    assert_eq!(doc.value("c", "value"), Some(54.0));
+}
