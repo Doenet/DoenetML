@@ -156,6 +156,16 @@ the spec is silent (#4803).
   inside an iteration (`$r[2].A`), follows its dimension; one made from a
   whole iteration (`vertices="$r[1]"`) still drops a third coordinate, a
   gap to close.
+- A shape over a repeat's points (ADR 0075) has, in each vertex, the
+  coordinates of that iteration's point. So has one over a list of points
+  whose length a value gives (`vertices="$cobweb.vertices"`), two each: it
+  is a shape over iterations too, its count the list's live length.
+  `$L.vertices` of such a shape, read whole, is still refused.
+- A list of maths where points are read (`vertices="$l"`, `<list
+  type="point">$l</list>`) is a point from each when each is written as a
+  pair. Any other (a triple among them, a `<mathInput list>`, a function's
+  `maxima`) is refused at load, a gap to close: it was read as one point,
+  or lost a coordinate, with nothing said.
 - **Gaps to close, not accepted differences** (the JavaScript core shows
   each with three coordinates): a vector given such a vertex as its tail or
   head has no value; a `copy` of a vertex is an error at load; an `extend`,

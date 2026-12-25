@@ -1102,6 +1102,68 @@ fn a_repeat_over_a_shapes_points_keeps_every_coordinate() {
     assert_eq!(common::text(&doc, "e"), "(3, 4), (9, 2)");
 }
 
+/// A shape over a list of points whose length a value gives (a cobweb's
+/// vertices) has a vertex for each, which writes back; one over a
+/// repeat's points has as many coordinates as they do (#2989).
+#[test]
+fn a_shape_over_points_a_value_counts_has_a_vertex_for_each() {
+    let mut doc = load(
+        r#"<function name="f">x/2+1</function>
+        <mathInput name="n" prefill="3"><label>n</label></mathInput>
+        <graph decorative>
+            <cobwebPolyline name="cw" function="$f" initialPoint="(1,0)" numPoints="$n"/>
+            <polyline name="L" vertices="$cw.vertices"/>
+            <repeat name="r" for="1 2 3" valueName="i"><point name="P">($i,2,3)</point></repeat>
+            <polygon name="g" vertices="$r"/></graph>
+        <mathInput name="b" bindValueTo="$L.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$L.numVertices|$L.vertices[2]|$g.vertices[2]</p><p name="q">$cw.vertices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "3|(0, 0)|(2, 2, 3)");
+    common::type_into(&mut doc, "n", "4");
+    common::set(&mut doc, "b", "value", 7.0);
+    assert_eq!(common::text(&doc, "p"), "4|(7, 0)|(2, 2, 3)");
+    assert_eq!(common::text(&doc, "q"), "(1, 0), (7, 0), (0, 0), (0, 0)");
+}
+
+/// A list of maths written as pairs is a point from each where points are
+/// read; one that isn't, or whose count a value gives, is refused, never
+/// one point or a third coordinate dropped (#2989).
+#[test]
+fn a_list_of_maths_read_as_points_is_a_point_from_each_or_an_error() {
+    let mut doc = load(
+        r#"<list name="a">(1,2) (3,4)</list><list name="y">$a (5,5)</list>
+        <graph decorative><polygon name="s" vertices="$y"/></graph>
+        <list name="k" type="point">$y</list>
+        <mathInput name="b" bindValueTo="$s.vertices[2].x"><label>b</label></mathInput>
+        <p name="p">$s.vertices|$k|$k[2]|$k.numItems|$a</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (3, 4), (5, 5)|(1, 2), (3, 4), (5, 5)|(3, 4)|3|(1, 2), (3, 4)"
+    );
+    common::set(&mut doc, "b", "value", 9.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "(1, 2), (9, 4), (5, 5)|(1, 2), (9, 4), (5, 5)|(9, 4)|3|(1, 2), (9, 4)"
+    );
+    for given in ["$t", "$n", "$f.maxima"] {
+        let doc = load(&format!(
+            r#"<list name="t">(1,2) (3,4,5)</list><function name="f">sin(x)</function>
+            <mathInput list name="n" prefill="(1,2), (4,5)"><label>n</label></mathInput>
+            <graph decorative><polyline name="s" vertices="{given}"/></graph>"#
+        ))
+        .unwrap();
+        let said = format!("{:?}", doc.diagnostics());
+        assert!(
+            said.contains("a list of maths read as points"),
+            "{given}: {said}"
+        );
+    }
+}
+
 /// A reference that is a coordinate of a written point is no point: a
 /// shape with one keeps two dimensions.
 #[test]

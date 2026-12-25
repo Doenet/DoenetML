@@ -825,6 +825,12 @@ impl<'a> Planning<'a> {
         }
         // A sort of points gives points.
         let points_in_order = points && self.rd.orders_only_points(rt, x);
+        // A list of maths among points (`<list>(1,2) (3,4)</list>`): a point
+        // from each (#2989).
+        let points = points
+            && !(plan.entries.is_empty()
+                && ty.list_entry() == Some(crate::components::EntryKind::Math)
+                && is_value_list(ty, false));
         if !points_in_order && !is_value_list(ty, points) {
             return Splice::Value;
         }
@@ -2154,10 +2160,21 @@ impl<'a> Planning<'a> {
                 ListPiece::Reference(p) | ListPiece::Element(p) => match self.splice(t, e, p) {
                     // An entry past a list's end: a missing point (ADR 0046).
                     Splice::Nothing => out.push(GivenPoint::Ref(p)),
+                    Splice::Entries(_)
+                        if self.rd.names_math_list(&self.ar, t, p)
+                            && !self.rd.names_pairs(&mut self.ar, t, p, 0) =>
+                    {
+                        return Err(crate::compile::read::points_in_a_math());
+                    }
                     Splice::Entries(n) => {
                         for k in 1..=n {
                             out.push(GivenPoint::Ref(self.entry_ref(t, p, k)));
                         }
+                    }
+                    // A list of maths as many as the source doesn't count:
+                    // refused, not read as one point (#2989).
+                    Splice::Value if self.rd.names_math_list(&self.ar, t, p) => {
+                        return Err(crate::compile::read::points_in_a_math());
                     }
                     Splice::Value => match self.rd.array_items_of_plan(&self.ar, t, p)? {
                         Some(n) => out.extend((0..n).map(|k| GivenPoint::Item(p, k))),
