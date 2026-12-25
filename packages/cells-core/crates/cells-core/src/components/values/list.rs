@@ -257,6 +257,15 @@ pub(super) fn entry_ports(
                     None => return Err(Error::Unsupported("an entry that is no value".into())),
                 }
             }
+            // A text read as math, as a `<math>` of it reads one (`$t` of
+            // `<text name="t">x</text>` is `x`): its cell alone holds its
+            // place among the texts, a number.
+            ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Text) => {
+                match ctx.operand_expr(&Source::reference(*q)) {
+                    Some(id) => Source::Flow(Flow::MathEntry(id)),
+                    None => return Err(Error::Unsupported("an entry that is no value".into())),
+                }
+            }
             ListEntry::Ref(q) => Source::reference(*q),
             other => {
                 let id = ctx

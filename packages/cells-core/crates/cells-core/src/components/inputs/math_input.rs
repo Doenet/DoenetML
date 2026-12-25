@@ -606,14 +606,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                                 // symbols.
                                 && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Exact)) =>
                 {
-                    Source::op(
+                    // What a reference in it names may be symbolic
+                    // (`<math simplify>$k+1</math>`, `$k` being `3x`), which
+                    // the type pass tells: its expression then.
+                    let number = wiring.hidden(Source::op(
                         OpSpec::Sym(SymKind::NumberAsMath {
                             writes: true,
                             symbolic: false,
                         }),
                         vec![*arg],
-                    )
-                    .into()
+                    ));
+                    let expr = wiring.hidden(Source::Flow(Flow::MathHandle(id, Post::None)));
+                    Source::held_of(expr, number).into()
                 }
                 // A math the build lowers to a chain of numbers (`2$n`, `$n/2`,
                 // a number or such a math each reference names): its number

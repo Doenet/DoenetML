@@ -76,7 +76,7 @@ impl PlannedOp {
             // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
                 post, blank, lone, ..
-            } if post.writes_through(*blank || *lone) => u64::MAX,
+            } if post.writes_through(*blank, *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
