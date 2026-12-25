@@ -121,10 +121,10 @@ spec! {
         expect { "P.x" = -2, "P.y" = 7 }
     }
 
-    // #3380: a repeat of objects written in the constraint, its count
-    // written: each iteration's object a target. One whose count follows a
-    // value is an error at the constraint, the point made without it: no
-    // object may be left out unseen.
+    // #3380: a repeat of objects written in the constraint: each
+    // iteration's object a target, as many as the count has now. One of
+    // more objects than a constraint reads is an error: none may be left
+    // out unseen.
     case "constrained to the lines of a repeat" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="2" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
         expect { "P.y" = 2 }
@@ -132,11 +132,23 @@ spec! {
         expect { "P.y" = 1 }
     }
 
-    case "a repeat in a constraint whose count follows a value is refused" {
+    case "a repeat in a constraint whose count follows a value" {
         doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="$n" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>
-                  <mathInput name="n" prefill="2"/>"#;
-        diagnostics["cells-unsupported"]
+                  <mathInput name="n" prefill="0"/>"#;
         expect { "P.y" = 2.9 }
+        request { "n.value" = 2 }
+        expect { "P.y" = 2 }
+        request { "n.value" = 20 }
+        expect { "P.y" = 3 }
+        request { "P.x" = 1, "P.y" = 17.8 }
+        expect { "P.y" = 18 }
+        request { "n.value" = 5 }
+        expect { "P.y" = 5 }
+    }
+
+    case "refused: a repeat of more objects than a constraint reads" {
+        doenet r#"<graph><point name="P">(1.2,2.9)<constrainTo><repeatForSequence from="1" to="60" valueName="v"><line through="(0,$v) (1,$v)"/></repeatForSequence></constrainTo></point></graph>"#;
+        diagnostics["cells-unsupported"]
     }
 
     // A coordinate that is a math list's entry is the number that entry
@@ -652,6 +664,23 @@ spec! {
                  "E.coords" = (4, 5), "F.coords" = (4, 5, 7), "G.z" = 3, "H.displacement" = (4, 5), "I.coords" = (4, 5, 7) }
         request { "E.x" = 9 }
         expect { "E.coords" = (9, 5), "F.coords" = (9, 5, 7) }
+    }
+
+    case "an input that starts with an array gives a blank coordinate, with an info (#3371)" {
+        doenet r#"<mathInput name="mi" prefill="[5,6]"><label>mi</label></mathInput><point name="P">$mi</point><text name="t">$P</text>"#;
+        diagnostics["doenet-i0053"]
+        expect { "t.value" = "＿" }
+    }
+
+    // A coordinate that is no real number is its math (#3373), and a point
+    // worked out from maths keeps their symbols (#4400, #4070).
+    case "a complex coordinate, and symbols in arithmetic over points, keep their math" {
+        doenet r#"<point name="C">(sqrt(-1), 1)</point><point name="D" x="sqrt(-4)" y="2"/>
+                  <math name="m">⟨1,2⟩</math><math name="n">(a,2)</math>
+                  <point name="E">$m + (1,1)</point><vector name="F">2$n</vector>
+                  <graph><polygon name="g" vertices="$m $n+(1,b)"/></graph>
+                  <text name="t">$C $D $E $F $g.vertices $E.x</text>"#;
+        expect { "E.x" = 2, "E.y" = 3, "t.value" = "(i, 1) (2 i, 2) (2, 3) (2 a, 4) (1, 2), (a + 1, b + 2) 2" }
     }
 
     case "refused: a list in xs whose count follows a value" {

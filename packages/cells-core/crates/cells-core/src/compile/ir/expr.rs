@@ -346,57 +346,84 @@ pub(crate) enum Lowered {
 }
 
 impl Func {
+    /// The names math text calls each by, the first the one it is spelled
+    /// by ([`Func::name`]).
+    const NAMES: &[(&str, Func)] = &[
+        ("round", Func::Round),
+        ("floor", Func::Floor),
+        ("min", Func::Min),
+        ("max", Func::Max),
+        ("clamp", Func::Clamp),
+        ("mod", Func::Mod),
+        ("sqrt", Func::Sqrt),
+        ("cbrt", Func::Cbrt),
+        ("abs", Func::Abs),
+        ("sign", Func::Sign),
+        ("ceil", Func::Ceil),
+        ("exp", Func::Exp),
+        ("log", Func::Ln),
+        ("ln", Func::Ln),
+        ("log10", Func::Log10),
+        ("sin", Func::Sin),
+        ("cos", Func::Cos),
+        ("tan", Func::Tan),
+        ("sec", Func::Sec),
+        ("csc", Func::Csc),
+        ("cot", Func::Cot),
+        ("asin", Func::Asin),
+        ("arcsin", Func::Asin),
+        ("acos", Func::Acos),
+        ("arccos", Func::Acos),
+        ("atan", Func::Atan),
+        ("arctan", Func::Atan),
+        ("asec", Func::Asec),
+        ("arcsec", Func::Asec),
+        ("acsc", Func::Acsc),
+        ("arccsc", Func::Acsc),
+        ("acot", Func::Acot),
+        ("arccot", Func::Acot),
+        ("sinh", Func::Sinh),
+        ("cosh", Func::Cosh),
+        ("tanh", Func::Tanh),
+        ("sech", Func::Sech),
+        ("csch", Func::Csch),
+        ("coth", Func::Coth),
+        ("asinh", Func::Asinh),
+        ("arcsinh", Func::Asinh),
+        ("acosh", Func::Acosh),
+        ("arccosh", Func::Acosh),
+        ("atanh", Func::Atanh),
+        ("arctanh", Func::Atanh),
+        ("acoth", Func::Acoth),
+        ("arccoth", Func::Acoth),
+        ("acsch", Func::Acsch),
+        ("arccsch", Func::Acsch),
+        ("asech", Func::Asech),
+        ("arcsech", Func::Asech),
+        ("erf", Func::Erf),
+        ("factorial", Func::Factorial),
+        ("arg", Func::Arg),
+        ("re", Func::Re),
+        ("im", Func::Im),
+        ("atan2", Func::Atan2),
+        ("nPr", Func::NPr),
+        ("nCr", Func::NCr),
+        ("nthroot", Func::NthRoot),
+    ];
+
     pub(crate) fn named(name: &str) -> Option<Func> {
-        Some(match name {
-            "round" => Func::Round,
-            "floor" => Func::Floor,
-            "min" => Func::Min,
-            "max" => Func::Max,
-            "clamp" => Func::Clamp,
-            "mod" => Func::Mod,
-            "sqrt" => Func::Sqrt,
-            "cbrt" => Func::Cbrt,
-            "abs" => Func::Abs,
-            "sign" => Func::Sign,
-            "ceil" => Func::Ceil,
-            "exp" => Func::Exp,
-            "log" | "ln" => Func::Ln,
-            "log10" => Func::Log10,
-            "sin" => Func::Sin,
-            "cos" => Func::Cos,
-            "tan" => Func::Tan,
-            "sec" => Func::Sec,
-            "csc" => Func::Csc,
-            "cot" => Func::Cot,
-            "asin" | "arcsin" => Func::Asin,
-            "acos" | "arccos" => Func::Acos,
-            "atan" | "arctan" => Func::Atan,
-            "asec" | "arcsec" => Func::Asec,
-            "acsc" | "arccsc" => Func::Acsc,
-            "acot" | "arccot" => Func::Acot,
-            "sinh" => Func::Sinh,
-            "cosh" => Func::Cosh,
-            "tanh" => Func::Tanh,
-            "sech" => Func::Sech,
-            "csch" => Func::Csch,
-            "coth" => Func::Coth,
-            "asinh" | "arcsinh" => Func::Asinh,
-            "acosh" | "arccosh" => Func::Acosh,
-            "atanh" | "arctanh" => Func::Atanh,
-            "acoth" | "arccoth" => Func::Acoth,
-            "acsch" | "arccsch" => Func::Acsch,
-            "asech" | "arcsech" => Func::Asech,
-            "erf" => Func::Erf,
-            "factorial" => Func::Factorial,
-            "arg" => Func::Arg,
-            "re" => Func::Re,
-            "im" => Func::Im,
-            "atan2" => Func::Atan2,
-            "nPr" => Func::NPr,
-            "nCr" => Func::NCr,
-            "nthroot" => Func::NthRoot,
-            _ => return None,
-        })
+        Self::NAMES
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|&(_, f)| f)
+    }
+
+    /// A name [`Func::named`] reads it by.
+    pub(crate) fn name(self) -> &'static str {
+        Self::NAMES
+            .iter()
+            .find(|(_, f)| *f == self)
+            .map_or("", |&(n, _)| n)
     }
 
     /// Whether the symbolic engine reads and prints a call to it, so a
@@ -494,7 +521,7 @@ impl Func {
         let x = args[0];
         match self {
             Func::Round => crate::program::round_to_decimals(x, 0.0),
-            Func::Floor => args[0].floor(),
+            Func::Floor => crate::program::snap_to_integer(x, f64::floor),
             Func::Min => args.iter().copied().reduce(f64::min).unwrap(),
             Func::Max => args.iter().copied().reduce(f64::max).unwrap(),
             Func::Clamp => args[0].clamp(args[1], args[2]),
@@ -511,7 +538,7 @@ impl Func {
                     x
                 }
             }
-            Func::Ceil => x.ceil(),
+            Func::Ceil => crate::program::snap_to_integer(x, f64::ceil),
             Func::Exp => crate::fmath::exp(x),
             Func::Ln => crate::program::ln(x),
             Func::Log10 => crate::program::log10(x),
@@ -1154,7 +1181,18 @@ pub(crate) fn dangling_operator(toks: &[Token]) -> bool {
         let nothing_before = before.is_none_or(|t| t.opens() || *t == Token::Comma);
         // Nothing to its right: the end, a closing bracket or a comma.
         let nothing_after = after.is_none_or(|t| t.closes() || *t == Token::Comma);
-        let first = &run[0];
+        // A factorial ends the term before it (`5!/3!`, `x!!`); the `!` of
+        // a `!=` is no factorial.
+        let mut run = run;
+        while !nothing_before
+            && let [Token::Op('!'), rest @ ..] = run
+            && !matches!(rest, [Token::Eq, ..])
+        {
+            run = rest;
+        }
+        let [first, ..] = run else {
+            continue;
+        };
         let last = &run[run.len() - 1];
         // A sign may start a term; a lone `!` (a factorial, or a not) is
         // not looked at.

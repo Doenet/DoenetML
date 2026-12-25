@@ -50,7 +50,7 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = one {
                     self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
-                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::CoordEntry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
                     // Its number, or the symbol that shows it (`(a, 2)`).
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
@@ -89,7 +89,7 @@ impl<'c> Builder<'c> {
                 if let &[slot] = targets.as_slice()
                     && let Some(expr) = self.math_target(slot)
                 {
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::CoordCount), &[expr], scope));
                 }
                 self.const_slot(targets.len() as f64)
             }
@@ -783,9 +783,11 @@ impl<'c> Builder<'c> {
         let nan = self.const_slot(f64::NAN);
         let (expr, node) = match slots[..] {
             [one] if one != missing => {
-                // Its expression where it is a math cell, else its number.
+                // Its expression where it is a math cell, a blank where the
+                // cell holds none (VALUES-1.3), else its number.
                 match self.value_type(one) {
-                    crate::program::ValueType::Math => (one, one),
+                    crate::program::ValueType::Math if then.number => (one, one),
+                    crate::program::ValueType::Math => (one, missing),
                     _ => (nan, one),
                 }
             }
@@ -1090,7 +1092,7 @@ impl<'c> Builder<'c> {
             return Ok(vec![s]);
         }
         // A number, a text or a boolean an author indexes has no entries.
-        if entry.width == EntryIndex::INSIDE {
+        if entry.authored() {
             return Ok(vec![self.missing_slot()]);
         }
         Ok(vec![match cell {

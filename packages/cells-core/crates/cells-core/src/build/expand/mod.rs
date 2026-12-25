@@ -1686,7 +1686,7 @@ impl<'c> Builder<'c> {
             }
         }
         self.place_sites()?;
-        self.resolve_links();
+        let without = self.resolve_links();
         self.choice_sources();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
@@ -1695,6 +1695,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()
     }
@@ -1705,11 +1706,25 @@ impl<'c> Builder<'c> {
     /// (ADR 0041, decision 4); a reference to anything else but one
     /// component (an iteration, an entry by a cell, an entry past the
     /// end) names none.
-    fn resolve_links(&mut self) {
+    /// The components that write none of what they act on, for
+    /// [`Self::take_targets`].
+    fn resolve_links(&mut self) -> Vec<(CompIdx, u16)> {
+        let targets = |ty: ComponentType| {
+            (ty.def().attributes.iter())
+                .position(|a| a.kind == crate::components::AttrKind::Component)
+                .map(|i| i as u16)
+        };
+        let mut without = Vec::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let tpl = &self.compiled.plans.templates[inst.template.index()];
-            for &(attr, p) in &tpl.plan(inst.elem).links {
+            let links = &tpl.plan(inst.elem).links;
+            if let Some(attr) = targets(self.components.component_type[inst.comp.index()])
+                && !links.iter().any(|&(a, _)| a == attr)
+            {
+                without.push((inst.comp, attr));
+            }
+            for &(attr, p) in links {
                 let Ok((Resolved::Comp(c), prop)) = self.resolve(p, inst.scope) else {
                     continue;
                 };
@@ -1727,6 +1742,32 @@ impl<'c> Builder<'c> {
         self.components
             .links
             .order_by_key(|&(c, attr, _)| (c, attr));
+        without
+    }
+
+    /// A copy or an extend that writes no target acts on its source's:
+    /// `without` names them, and what has no source.
+    fn take_targets(&mut self, without: &[(CompIdx, u16)]) {
+        let mut given = Vec::new();
+        for &(c, attr) in without {
+            let mut source = self.components.referent(c);
+            while let Some(r) = source
+                && without.contains(&(r, attr))
+            {
+                source = self.components.referent(r);
+            }
+            given.extend(
+                source
+                    .and_then(|r| self.components.linked(r, attr).next())
+                    .map(|target| (c, attr, target)),
+            );
+        }
+        if !given.is_empty() {
+            self.components.links.extend(given);
+            self.components
+                .links
+                .order_by_key(|&(c, attr, _)| (c, attr));
+        }
     }
 
     /// Hold every slot of every element the compile says is held, each by
@@ -3098,6 +3139,28 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // The item of a repeat over a literal list: its piece's.
+        let piece = self.compiled.plans.templates[inst.template.index()]
+            .plan(inst.elem)
+            .piece_of()
+            .get((self.scopes[inst.scope].2 as usize).wrapping_sub(1))
+            .copied()
+            .flatten();
+        if let Some(p) = piece
+            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
+        {
+            let owner = prop
+                .and_then(|rp| self.entry_named(rp.sel, p))
+                .and_then(|j| {
+                    let s = self.components.child_start[owner.index()] as usize;
+                    let n = self.components.child_count[owner.index()] as usize;
+                    self.components.child_list[s..s + n]
+                        .get(j as usize)?
+                        .as_comp()
+                })
+                .unwrap_or(owner);
+            self.components.settings_from.insert(comp, owner);
+        }
         // One named through a choice that has no such name, its reference
         // being an error, has none to show by.
         let named = |p: RefId| {

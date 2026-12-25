@@ -619,8 +619,9 @@ impl Record {
     }
 
     /// Every reference and math text the record holds rewritten, for a
-    /// record read from another template.
-    pub(in crate::compile) fn rebase(&mut self, rw: &mut dyn Rewriter) {
+    /// record read from another template. Whether it lost content the path
+    /// can't rewrite: elements among math or text, and members.
+    pub(in crate::compile) fn rebase(&mut self, rw: &mut dyn Rewriter) -> Lost {
         for v in &mut self.values {
             match v {
                 AttrValue::Scalar(s) => rebase_source(s, rw),
@@ -636,21 +637,7 @@ impl Record {
                     }
                 }
                 AttrValue::Ref(p) => rw.reference(p),
-                AttrValue::Entries(pieces) => {
-                    for piece in pieces {
-                        match piece {
-                            ListPiece::Reference(p) | ListPiece::Element(p) => rw.reference(p),
-                            ListPiece::Math(frags) => {
-                                for frag in frags {
-                                    if let PieceFrag::Ref(p) = frag {
-                                        rw.reference(p);
-                                    }
-                                }
-                            }
-                            ListPiece::Text(_) => {}
-                        }
-                    }
-                }
+                AttrValue::Entries(pieces) => rebase_pieces(pieces, rw),
                 AttrValue::Content(v) => match &mut v.value {
                     ChildValue::Reference(p) => rw.reference(p),
                     // Math text names nodes planned where the referent
@@ -662,24 +649,66 @@ impl Record {
             }
         }
         if rw.same_template() {
-            return;
+            return Lost::default();
         }
-        // Children name nodes planned where the referent sits, which a
-        // path cannot rewrite: a copy through a path takes none of them,
-        // but math text alone (`<point>(1, 2)</point>`), which names no
-        // node and reads the same from any template.
-        let text = match &self.children.content {
-            Content::Math(nodes) => rw.text_only(nodes),
-            _ => false,
-        };
-        self.children = if text {
-            Children {
-                content: std::mem::take(&mut self.children.content),
-                groups: Vec::new(),
+        // Children name nodes planned where the referent sits. A list's
+        // pieces and a sole reference are planned already, and rewritten;
+        // text and references are read where they are written
+        // (`Arenas::written_at`); an element among them, or a member, a
+        // path cannot rewrite, so the copy takes none and its planning
+        // says so.
+        let members = self.children.groups.iter().any(|g| !g.is_empty());
+        self.children.groups.clear();
+        let keeps = match &mut self.children.content {
+            Content::Absent => true,
+            Content::Math(nodes) => rw.no_elements(nodes),
+            Content::List(pieces) => {
+                rebase_pieces(pieces, rw);
+                true
             }
-        } else {
-            Children::default()
+            Content::Value(v) => match &mut v.value {
+                ChildValue::Blank | ChildValue::Text { .. } => true,
+                ChildValue::Reference(p) => {
+                    rw.reference(p);
+                    v.nodes = Box::new([]);
+                    true
+                }
+                ChildValue::Math => rw.no_elements(&v.nodes),
+            },
         };
+        if !keeps {
+            self.children.content = Content::Absent;
+        }
+        Lost {
+            content: !keeps,
+            members,
+        }
+    }
+}
+
+/// What a record read from another template lost ([`Record::rebase`]).
+#[derive(Debug, Clone, Copy, Default)]
+pub(in crate::compile) struct Lost {
+    /// Its math text or value, an element in it.
+    pub(in crate::compile) content: bool,
+    /// Its members (a point's constraints).
+    pub(in crate::compile) members: bool,
+}
+
+/// Every reference in a list's pieces rewritten.
+fn rebase_pieces(pieces: &mut [ListPiece], rw: &mut dyn Rewriter) {
+    for piece in pieces {
+        match piece {
+            ListPiece::Reference(p) | ListPiece::Element(p) => rw.reference(p),
+            ListPiece::Math(frags) => {
+                for frag in frags {
+                    if let PieceFrag::Ref(p) = frag {
+                        rw.reference(p);
+                    }
+                }
+            }
+            ListPiece::Text(_) => {}
+        }
     }
 }
 
@@ -1578,6 +1607,7 @@ impl Reader<'_> {
         let d = self.dast;
         let mut pieces = Vec::new();
         let mut frags: Vec<PieceFrag> = Vec::new();
+        let mut selects: Vec<Vec<RefId>> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
         let bracket = |c: char| match c {
@@ -1647,7 +1677,19 @@ impl Reader<'_> {
                     if !piece.is_empty() {
                         frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     }
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    // A select of several is its picks (LISTS-1.7, #4534).
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    if depth <= 0 {
+                        frags.push(PieceFrag::Ref(refs[0]));
+                        selects.extend((refs.len() > 1).then_some(refs));
+                        continue;
+                    }
+                    for (k, p) in refs.into_iter().enumerate() {
+                        if k > 0 {
+                            frags.push(PieceFrag::Text(", ".into()));
+                        }
+                        frags.push(PieceFrag::Ref(p));
+                    }
                 }
                 // An element written in the value (`$$f(<math>3</math>)`,
                 // whose arguments are its `<evaluate>`'s `input`) is
@@ -1670,7 +1712,7 @@ impl Reader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas);
-        Ok(pieces)
+        Ok(self.with_picks(ar, pieces, &selects))
     }
 
     /// Content nodes read as a list's entries ([`ListPiece`]), as
@@ -2064,6 +2106,18 @@ impl Reader<'_> {
                         // Its text, references and all, is kept already.
                         Source::Flow(Flow::Math(id)) => {
                             v = self.plan_coord(ar, t, id, &[]);
+                        }
+                        // One that is no real number, `sqrt(-1)`, is its
+                        // math (#3373).
+                        ref given
+                            if given
+                                .literal()
+                                .is_some_and(|v| v.is_nan() && !crate::program::is_missing(v)) =>
+                        {
+                            let toks = toks()?;
+                            if let Ok(id) = crate::compile::ir::lower::parse(&toks, &mut ar.arena) {
+                                v = self.plan_coord(ar, t, id, &toks);
+                            }
                         }
                         ref given if given.literal().is_some() => {
                             v = self.exact_literal(ar, v, &toks()?);
@@ -2594,8 +2648,20 @@ impl SourceReader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
+        Ok(self.with_picks(ar, pieces, &selects))
+    }
+
+    /// `pieces` with the picks of each select of several in `selects`, read
+    /// as its first pick's reference: alone in its entry, an entry each.
+    fn with_picks(
+        &self,
+        ar: &mut Arenas,
+        pieces: Vec<ListPiece>,
+        selects: &[Vec<RefId>],
+    ) -> Vec<ListPiece> {
+        let d = self.dast;
         if selects.is_empty() {
-            return Ok(pieces);
+            return pieces;
         }
         let mut out = Vec::with_capacity(pieces.len());
         for piece in pieces {
@@ -2636,7 +2702,7 @@ impl SourceReader<'_> {
                 piece => out.push(piece),
             }
         }
-        Ok(out)
+        out
     }
 
     /// What reference `n` gives a list written in `t`: itself, or, of a

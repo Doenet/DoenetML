@@ -11,6 +11,32 @@
 import { cesc } from "@doenet/utils";
 import { getDiagnosticsByType } from "../../support/diagnostics";
 
+/**
+ * The texts each of `selectors` shows from now on, each change once, the
+ * one it shows now first: a MathJax math's TeX source and its typeset text
+ * are read alike.
+ */
+function recordTexts(selectors) {
+    const seen = Object.fromEntries(selectors.map((sel) => [sel, []]));
+    cy.document().then((doc) => {
+        const read = () => {
+            for (const sel of selectors) {
+                const el = doc.querySelector(sel);
+                if (!el) continue;
+                const text = el.textContent.replace(/\\[()]|\s/g, "");
+                const list = seen[sel];
+                if (text && list[list.length - 1] !== text) list.push(text);
+            }
+        };
+        read();
+        new doc.defaultView.MutationObserver(read).observe(doc.body, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+        });
+    });
+    return seen;
+}
 import { knownFailure } from "./prototype";
 
 /** A value as the page draws it: a minus sign for a negative number. */
@@ -2502,11 +2528,19 @@ describe(
             cy.get("#a").should("have.text", "1");
             cy.get("#a2").should("have.text", "1");
 
+            // Each value shows for one animation interval, 100 ms, so polling
+            // for "2" can miss it on a loaded machine (stream 6's full run).
+            // Record every text each element shows instead, and check the
+            // same claims: each value of the sequence, in order, then the
+            // last one kept.
+            const seen = recordTexts(["#a", "#a2"]);
             cy.get("#b").click();
-            cy.get("#a").should("have.text", "2");
-            cy.get("#a2").should("have.text", "2");
             cy.get("#a").should("have.text", "3");
             cy.get("#a2").should("have.text", "3");
+            cy.wrap(seen).should((s) => {
+                expect(s["#a"]).to.deep.equal(["1", "2", "3"]);
+                expect(s["#a2"]).to.deep.equal(["1", "2", "3"]);
+            });
         });
     },
 );

@@ -37,21 +37,24 @@ impl Document {
     /// are those submitted.
     pub fn submission(&self, answer: CompIdx) -> Vec<SubmittedResponse> {
         let own_list = self.answer_submitted_list(answer);
+        let own_cell = (self.component_type(answer).def().submit)
+            .map(|submit| self.comp_cells(answer)[submit.submitted]);
         // The inputs that name it with `forAnswer`, then its own, each as
-        // they stand in the document, then the values it records.
-        let mut recorded: Vec<_> = self
-            .answer_recorded(answer)
-            .into_iter()
-            .enumerate()
-            .collect();
-        recorded.order_by_key(|&(_, (_, input))| match input {
-            Some(input) => (u8::from(self.is_within(input, answer)), input.index()),
-            None => (2, 0),
+        // they stand in the document, then what it reads or names from
+        // elsewhere, an input or a value, in the order it does.
+        let mut recorded = self.answer_recorded(answer);
+        recorded.order_by_key(|&(_, input)| match input {
+            Some(input) if self.is_within(input, answer) => (1, input.index()),
+            Some(input) if self.input_answer(input) == Some(answer) => (0, input.index()),
+            _ => (2, 0),
         });
         recorded
             .into_iter()
-            .flat_map(|(k, (submitted, input))| {
-                let own: &[CellIdx] = if k == 0 { &own_list } else { &[] };
+            .flat_map(|(submitted, input)| {
+                let own: &[CellIdx] = match own_cell == Some(submitted) {
+                    true => &own_list,
+                    false => &[],
+                };
                 let (response, text, component_type) = match input {
                     Some(input) => self.input_submission(input, submitted, own),
                     None => return self.recorded_submission(answer, submitted),
@@ -255,6 +258,17 @@ impl Document {
             if kind == "untold" {
                 return Vec::new();
             }
+            // One of a live count: its entries, none past its end.
+            if kind == "live" {
+                let listed = self.recorded_entries(of, true).unwrap_or_default();
+                let (items, texts): (Vec<Value>, Vec<String>) = listed.into_iter().unzip();
+                return vec![SubmittedResponse {
+                    response: Value::Array(items),
+                    text: texts.join(", "),
+                    component_type: name.into(),
+                    source: None,
+                }];
+            }
             component_type = kind.into();
             // The entries of a property, a response each.
             if kind == "each" {
@@ -273,7 +287,7 @@ impl Document {
                     .collect();
             }
             source = (!name.is_empty()).then(|| name.into());
-            let listed = self.recorded_entries(of);
+            let listed = self.recorded_entries(of, false);
             match kind {
                 _ if listed.is_some() => {
                     let (items, texts): (Vec<Value>, Vec<String>) =
@@ -360,8 +374,9 @@ impl Document {
     }
 
     /// The entries response `c` submitted of a list of texts or booleans it
-    /// holds one cell each of; none for any other response.
-    fn recorded_entries(&self, c: CompIdx) -> Option<Vec<(Value, String)>> {
+    /// holds one cell each of; none for any other response. Where it is
+    /// `live`, those after the last that holds a value are past its end.
+    fn recorded_entries(&self, c: CompIdx, live: bool) -> Option<Vec<(Value, String)>> {
         let (_, submitted) = self.list_response(c)?;
         let ty = self.component_type(c);
         let flags = ty.shape().sequence_position("submittedFlags")?;
@@ -370,8 +385,23 @@ impl Document {
             .sequence_slots(cells.len(), flags)
             .map(|pi| cells[pi])
             .collect();
+        let held = |&(k, cell): &(usize, &CellIdx)| {
+            !self.cells[cell.index()].is_nan()
+                || flags
+                    .get(k)
+                    .is_some_and(|c| !self.cells[c.index()].is_nan())
+        };
+        let count = match live {
+            true => submitted
+                .iter()
+                .enumerate()
+                .filter(held)
+                .last()
+                .map_or(0, |(k, _)| k + 1),
+            false => submitted.len(),
+        };
         Some(
-            submitted
+            submitted[..count]
                 .iter()
                 .enumerate()
                 .map(|(k, &cell)| {

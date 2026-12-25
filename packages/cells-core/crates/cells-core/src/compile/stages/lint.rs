@@ -54,6 +54,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
+    list.extend(numbers_as_booleans(dast, &shown));
     list.extend(modules_own_names(dast, &shown));
     list.extend(ignored_max_num_attempts(dast, &shown));
     list.extend(ignored_aggregate_scores(dast, &shown));
@@ -296,6 +297,25 @@ fn rejected_values(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnost
         .iter()
         .filter(|(n, ..)| !shown.contains(n))
         .map(|&(n, a, why)| rejected_value(d, n, a, why))
+        .collect()
+}
+
+/// A warning at each boolean attribute written with a number where true or
+/// false is wanted, or the other way (`hide="not 1"`): a type mix, as
+/// loading read it ([`Dast::mixed`], VALUES-1.4, #4485).
+fn numbers_as_booleans(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    d.mixed()
+        .iter()
+        .filter(|(n, _)| !shown.contains(n))
+        .map(|&(n, a)| {
+            let name = d.attr_name(a).to_string();
+            let message = format!(
+                "the `{name}` attribute mixes a number with true and false: write `true` or `false`, or a comparison"
+            );
+            let mut w = Diagnostic::warning("doenet-w0203", Some(n), message);
+            w.attribute = Some(name);
+            w
+        })
         .collect()
 }
 
@@ -2142,17 +2162,6 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
         "triangle",
         "regionHalfPlane",
     ];
-    const BLOCKS: &[&str] = &[
-        "p",
-        "div",
-        "section",
-        "subsection",
-        "subsubsection",
-        "aside",
-        "example",
-        "problem",
-        "exercise",
-    ];
     let el = |n: NodeId| (d.kind(n) == NodeKind::Element && !shown.contains(&n)).then(|| d.str(n));
     let watched = |t: &str| {
         SHAPES.contains(&t) || matches!(t, "graph" | "legend" | "xLabel" | "yLabel" | "slider")
@@ -2263,7 +2272,12 @@ fn misplaced_graphics(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagn
             "graph" => {
                 let mut kids = Vec::new();
                 flat(d, n, &structure, &mut kids);
-                let refused = |c: NodeId| text(c) || el(c).is_some_and(|k| BLOCKS.contains(&k));
+                let refused = |c: NodeId| {
+                    text(c)
+                        || el(c)
+                            .and_then(ComponentType::from_tag)
+                            .is_some_and(crate::components::has_no_place_in_a_graph)
+                };
                 if kids.iter().any(|&c| refused(c)) {
                     warn(
                         n,
@@ -2538,21 +2552,22 @@ pub(crate) fn source_content_nodes(d: &Dast) -> crate::fx::HashSet<NodeId> {
 /// that input is labeled (#2927), as the current core counts it.
 fn labeled_for(d: &Dast) -> crate::fx::HashSet<String> {
     // A label placed in a graph is drawn there, at its anchor or its
-    // point, and names no input (DIAGNOSTICS-1.3).
-    let mut in_graph = crate::fx::HashSet::default();
+    // point, and one in a `<setup>` nowhere: neither names an input
+    // (DIAGNOSTICS-1.3, #4649).
+    let mut elsewhere = crate::fx::HashSet::default();
     let mut stack: Vec<NodeId> = NodeId::below(d.len())
-        .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "graph")
+        .filter(|&n| d.kind(n) == NodeKind::Element && matches!(d.str(n), "graph" | "setup"))
         .collect();
     while let Some(n) = stack.pop() {
         for &c in d.children(n) {
-            if d.kind(c) == NodeKind::Element && in_graph.insert(c) {
+            if d.kind(c) == NodeKind::Element && elsewhere.insert(c) {
                 stack.push(c);
             }
         }
     }
     NodeId::below(d.len())
         .filter(|&n| d.kind(n) == NodeKind::Element && d.str(n) == "label")
-        .filter(|n| !in_graph.contains(n))
+        .filter(|n| !elsewhere.contains(n))
         .filter_map(|n| d.attr_peek(n, "for"))
         // The last name of its reference (`$t`, `$sec.t`: `t`), as the
         // input's `name` is written.

@@ -615,8 +615,8 @@ expectedFailures:
         fails:
             - "after step 5 (submit): shows"
     cells:
-        ref: "#3444, #3722, #3743"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a choice input with nothing chosen and a missing text response show nothing, not a blank"
+        ref: "#3444, #3743"
+        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a missing text response shows nothing, not a blank"
         fails:
             - "after step 5 (submit): shows"
 ```
@@ -681,7 +681,7 @@ expectedFailures:
             - "after step 2 (submit): p shows"
     cells:
         ref: "#4338"
-        reason: "a number an award reads isn't recorded as the response: the answer records the input instead, or a blank"
+        reason: "a number response that is NaN is recorded as a blank: a saved state keeps the two alike"
         fails:
             - "after step 2 (submit): p shows"
             - "after step 4 (submit): p shows"
@@ -755,11 +755,6 @@ expectedFailures:
         reason: "a missing number response is recorded as NaN, not as a blank"
         fails:
             - "after step 5 (submit): p shows"
-    cells:
-        ref: "#4338"
-        reason: "a choice input's place not chosen yet is recorded, and shown, as no number response"
-        fails:
-            - "after step 5 (submit): p shows"
 ```
 
 ```yaml case
@@ -803,13 +798,11 @@ expectedFailures:
         fails:
             - "after step 16 (submit): p2 shows"
     cells:
-        ref: "#3679, #4338"
-        reason: "referencesAreResponses on an award is refused, and an entry an award reads isn't always recorded, so it isn't counted, shows a blank and can earn credit"
+        ref: "#3679"
+        reason: "referencesAreResponses on an award is refused"
         fails:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
-            - "after step 16 (submit): c shows"
-            - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -872,13 +865,6 @@ expectedFailures:
         fails:
             - "after step 6 (submit): s shows"
             - "after step 2 (submit): q shows"
-    cells:
-        ref: "#3688, #4338, #4555"
-        reason: "a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
-        fails:
-            - "after step 1 (submit): p shows"
-            - "after step 2 (submit): q shows"
-            - "after step 6 (submit): s shows"
 ```
 
 ```yaml case
@@ -940,10 +926,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <when> that holds a text beside a repeat, and no comparison, is unsupported; the reference is the error"
+        reason: "a <when> that holds a text beside a repeat, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><repeat'
 ```
 
 ```yaml case
@@ -990,9 +975,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <when> that holds a math beside a select of texts, and no comparison, is refused, so the answer and its copy are error boxes"
+        reason: "a <when> that holds a text beside a math, and no comparison, is a type mix, false with a warning at the when; the reference is the error"
         fails:
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><math'
 ```
 
 ### TYPES-2.4: saved state never decides a type

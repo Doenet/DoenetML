@@ -47,24 +47,31 @@ impl Document {
         v
     }
 
-    /// An answer's responses as (live cell, submitted cell): its own pair,
-    /// then one per `response` child its awards reference, each once.
+    /// An answer's responses as (live cell, submitted cell), each once: one
+    /// per `response` child its awards reference, in order, and its own
+    /// pair, before them where it is none of theirs.
     pub fn answer_responses(&self, answer: CompIdx) -> Vec<(CellIdx, CellIdx)> {
-        // What a submit copies of `c`: its response, and where it goes.
-        let pair = |c: CompIdx| {
-            let submit = self.component_type(c).def().submit?;
-            let cells = self.comp_cells(c);
-            Some((cells[submit.response], cells[submit.submitted]))
-        };
-        let mut out: Vec<(CellIdx, CellIdx)> = pair(answer).into_iter().collect();
+        let mut out: Vec<(CellIdx, CellIdx)> = Vec::new();
         for r in self.response_components(answer) {
-            if let Some(pair) = pair(r)
+            if let Some(pair) = self.submit_pair(r)
                 && !out.contains(&pair)
             {
                 out.push(pair);
             }
         }
+        if let Some(own) = self.submit_pair(answer)
+            && !out.contains(&own)
+        {
+            out.insert(0, own);
+        }
         out
+    }
+
+    /// What a submit copies of `c`: its response, and where it goes.
+    fn submit_pair(&self, c: CompIdx) -> Option<(CellIdx, CellIdx)> {
+        let submit = self.component_type(c).def().submit?;
+        let cells = self.comp_cells(c);
+        Some((cells[submit.response], cells[submit.submitted]))
     }
 
     /// The entries of `c`'s list response, as (live cells, submitted
@@ -90,8 +97,8 @@ impl Document {
     /// The submitted entries of an answer's own list response, the places
     /// a `<choiceInput selectMultiple>` chose as submitted, in the order
     /// chosen, the missing value past its length (ADR 0077, amended); none
-    /// when its response is one value. Its response is then the first
-    /// that [`answer_recorded`](Self::answer_recorded) gives.
+    /// when its response is one value. Its response is then its own among
+    /// those that [`answer_recorded`](Self::answer_recorded) gives.
     pub fn answer_submitted_list(&self, answer: CompIdx) -> Vec<CellIdx> {
         self.list_response(answer)
             .map(|(_, submitted)| submitted)
@@ -262,20 +269,29 @@ impl Document {
     /// What an answer records at submit, one entry per response: its
     /// submitted cell and the input it reads, none for a value it
     /// records (ADR 0098). Its own response is left out when it reads no
-    /// input (a blank `response=`).
+    /// input (a blank `response=`). In the order the awards read them, an
+    /// input of its own that none reads after those.
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
-        let own = self.component_type(answer).def().submit.is_some();
+        let own = self.submit_pair(answer);
         let responses = self.answer_responses(answer);
+        // Its own response is one of its `response` children's, a value it
+        // records, or one of no input.
+        let recorded_value =
+            (self.response_components(answer).into_iter()).any(|r| self.submit_pair(r) == own);
         // A boolean answer's own response is its input's, which a `<when>`
         // naming that input has a `response` for too: recorded once. In a
-        // copied answer that one is a copy of the input.
-        let first = responses.first().filter(|_| own).map(|&(live, _)| live);
-        responses
+        // copied answer that one is a copy of the input. The answer's own,
+        // first here, stands in its place, after the `kept` before it.
+        let mut before = None;
+        let mut kept = 0;
+        let mut recorded: Vec<(CellIdx, Option<CompIdx>)> = responses
             .into_iter()
             .enumerate()
             .filter_map(|(k, (response, submitted))| {
                 let read: Vec<CellIdx> = self.reads_through(response).collect();
-                if k > 0 && first.is_some_and(|first| read.contains(&first)) {
+                let is_own = own == Some((response, submitted));
+                if !is_own && own.is_some_and(|(live, _)| read.contains(&live)) {
+                    before.get_or_insert(kept);
                     return None;
                 }
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
@@ -295,9 +311,18 @@ impl Document {
                     })
                     .or_else(|| found.first().copied())
                     .or_else(|| self.referents_input(answer, k));
-                (input.is_some() || !(own && k == 0)).then_some((submitted, input))
+                let entry =
+                    (input.is_some() || !is_own || recorded_value).then_some((submitted, input));
+                kept += usize::from(entry.is_some());
+                entry
             })
-            .collect()
+            .collect();
+        if let Some(place) = before
+            && own.is_some_and(|(_, own)| recorded.first().is_some_and(|&(s, _)| s == own))
+        {
+            recorded[..place].rotate_left(1);
+        }
+        recorded
     }
 
     /// What a press, a check work or `autoSubmit` submitted since this was

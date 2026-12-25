@@ -1280,7 +1280,7 @@ and `initialValue` says what the author means, whatever `x0` is written as.
 **Related.** COPIES-1.5, COPIES-1.6, PLACEMENT-1.3, INTERACTION-1.1, INTERACTION-1.3.
 
 **Status.** Known violations: #3244 (`initialValue` is not implemented on the value tags), #4260 (a
-slider follows the value until it is moved), #4232 (the cells core: a slider writes back to it).
+slider follows the value until it is moved).
 
 **Cases.**
 
@@ -1600,7 +1600,7 @@ written on the copy applies.
 
 **Related.** REFERENCES-1.5, COPIES-1.1, COPIES-2.3, INHERITANCE-1.7.
 
-**Status.** Known violation: #4649 (the cells core: a `<label for>` in a `<setup>` labels its input, so it isn't reported).
+**Status.** Holds.
 
 **Cases.**
 
@@ -1623,12 +1623,6 @@ expect:
 name: a copy of a label doesn't take its for, and one written on the copy applies
 doenetML: <setup><label name="l" for="$mi">L</label></setup><p><label copy="$l"/></p><p><label copy="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
 expect: { shows: "L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
-expectedFailures:
-    cells:
-        ref: "#4649"
-        reason: "the label in the <setup> still labels the input, so it isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ### COPIES-1.10: children written inside a copy come after the source's; on a value or object, those that make its value replace the source's
@@ -1665,8 +1659,8 @@ whole copy, they would make it act as `<list copy="$r"><text>x</text></list>`.
 **Status.** Known violations: #2804 (a name inside the content the copy replaced, `$P2.h`, is a
 blank with no message), #4479 (the cells core: content on a copy of a point doesn't replace its `x`,
 `y`, `xs` or `coords`), #4519 (the JavaScript core: a constraint in a copy of a list of points is an
-error), #4521 (the cells core ignores content in a copy of a property), #4426 (and a `<choice>` written in a copy of a `<choiceInput>` isn't
-added).
+error), #4521 (the cells core ignores content in a copy of a property), #4426 (the cells core: a `<choice>` of words
+written in a copy of a `<choiceInput>` of maths is an error).
 
 **Cases.**
 
@@ -1801,6 +1795,28 @@ doenetML: |
 expect: { renders: { a: { coords: [1, 3] }, b: { coords: [1, 3] }, c: { coords: [5, 6] }, d: { coords: [5, 6] }, P: { coords: [1.2, 3.4] } } }
 steps:
     - { do: drag, name: a, to: [4.4, 7.6], expect: { renders: { a: { coords: [4, 8] }, P: { coords: [1.2, 3.4] } } } }
+```
+
+```yaml case
+name: a copy in a case, an option or an iteration of what is written outside it holds what its source holds
+principle: COPIES-1.1
+doenetML: |
+    <mathInput name="mi" prefill="3"/><setup><text name="t">hi</text><text name="u">$t, <math>$mi^2</math></text><boolean name="b">true</boolean><boolean name="c">$mi > 2</boolean><list name="l" type="math">$mi 4</list><point name="P">(1,$mi)</point></setup>
+    <p name="p"><conditionalContent condition="true"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></conditionalContent></p>
+    <p name="q"><select><option><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></option></select></p>
+    <repeatForSequence name="r" length="1"><p name="s"><text copy="$t"/>|<text copy="$u"/>|<boolean copy="$b"/>|<boolean copy="$c"/>|<list copy="$l"/>|<point copy="$P"/></p></repeatForSequence>
+expect: { showsOf: [{ name: p, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: q, shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }, { name: "r[1].s", shows: "hi|hi, 3²|true|true|3, 4|(1, 3)" }] }
+steps:
+    - { do: typeMath, name: mi, value: "1", expect: { showsOf: [{ name: p, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: q, shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }, { name: "r[1].s", shows: "hi|hi, 1²|true|false|1, 4|(1, 1)" }] } }
+```
+
+```yaml case
+name: a copy or an extend with a style of its own, in an iteration, reads its source's references where they are written
+principle: [COPIES-1.1, NAMES-1.4]
+doenetML: |
+    <setup><number name="n">3</number><text name="t">n is $n</text><boolean name="c">$n = 3</boolean><list name="l" type="math">$n 4</list></setup>
+    <repeatForSequence name="r" length="1"><setup><number name="n">7</number></setup><p name="s"><text copy="$t" styleNumber="2"/>|<text extend="$t" styleNumber="2"/>|<boolean copy="$c" styleNumber="2"/>|<list copy="$l" maxNumber="1"/>|$n</p></repeatForSequence>
+expect: { showsOf: [{ name: "r[1].s", shows: "n is 3|n is 3|true|3|7" }] }
 ```
 
 ```yaml case

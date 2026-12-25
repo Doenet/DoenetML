@@ -257,3 +257,34 @@ fn a_credit_that_is_no_number_earns_nothing() {
         }
     }
 }
+
+/// An answer lost for what the author wrote is no item of the score, and
+/// one this core alone refuses is one that earns nothing (#4818).
+#[test]
+fn an_answer_lost_for_the_authors_error_is_not_scored() {
+    let other = r#"<answer name="b"><mathInput name="m"/><award>1</award></answer>"#;
+    for (lost, credit) in [
+        (r#"<answer><foo/></answer>"#, 1.0),
+        (r#"<answer><award><foo/></award></answer>"#, 1.0),
+        (r#"<answer extend="$nope"/>"#, 1.0),
+        (r#"<p name="q">x</p><answer copy="$q"/>"#, 1.0),
+        (
+            r#"<section aggregateScores><answer><foo/></answer></section>"#,
+            1.0,
+        ),
+        (r#"<answer><answer>1</answer></answer>"#, 0.5),
+        // Built, and an item: no name it reads names anything.
+        (
+            r#"<answer><award><when>$nope=1</when></award></answer>"#,
+            0.5,
+        ),
+    ] {
+        let source = format!(r#"<document name="d">{lost}{other}</document>"#);
+        for mut doc in [load(&source).unwrap(), load_unpruned(&source).unwrap()] {
+            type_into(&mut doc, "m", "1");
+            let b = doc.resolve_path("b").unwrap();
+            doc.submit(b);
+            assert_eq!(doc.value("d", "creditAchieved"), Some(credit), "{lost}");
+        }
+    }
+}

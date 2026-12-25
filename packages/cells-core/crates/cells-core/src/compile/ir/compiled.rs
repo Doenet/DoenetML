@@ -3,7 +3,7 @@
 //! build reads them.
 
 use crate::compile::*;
-use crate::program::{OpSpec, SymKind};
+use crate::program::{OpSpec, SymKind, TextRead};
 
 /// A document as compiled, kept: its source and the plans made from it,
 /// once. What a load keeps to rebuild from, and what a test builds again.
@@ -85,9 +85,10 @@ pub(crate) struct Plans {
     /// sits in its expression (ADR 0089), as the type pass settled it. A
     /// reference not here names one cell.
     pub(crate) leaf_shapes: HashMap<RefId, LeafShape>,
-    /// The references inside math whose text is read as LaTeX
-    /// (VALUES-2.7), as the reader found them.
-    pub(crate) latex_texts: crate::fx::HashSet<RefId>,
+    /// The references inside math whose text is read as LaTeX, or by the
+    /// settings of the math that reads it (VALUES-2.7), and how, as the
+    /// reader found them.
+    pub(crate) text_reads: crate::fx::FxMap<RefId, TextRead>,
     /// The references an evaluation inlined into math text reads (ADR
     /// 0088), as the reader found them.
     pub(crate) inlined_refs: crate::fx::HashSet<RefId>,
@@ -125,15 +126,21 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+    /// The answers that could not be built for an error of the author's, or
+    /// were left with nothing to check by one, by node: no scored items
+    /// (#4818).
+    pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
 }
 
 impl Plans {
     /// The operator that parses the text reference `p` names into the math
-    /// it writes: as LaTeX where the reader says so (VALUES-2.7).
+    /// it writes: as LaTeX, or by the math's settings, where the reader
+    /// says so (VALUES-2.7).
     pub(crate) fn parse_of_text(&self, p: RefId) -> OpSpec {
-        OpSpec::Sym(match self.latex_texts.contains(&p) {
-            true => SymKind::LatexAsMath,
-            false => SymKind::TextAsMath,
+        OpSpec::Sym(match self.text_reads.get(&p) {
+            Some(read) if !read.is_plain() => SymKind::TextAsMathIn(*read),
+            Some(TextRead { latex: true, .. }) => SymKind::LatexAsMath,
+            _ => SymKind::TextAsMath,
         })
     }
 }

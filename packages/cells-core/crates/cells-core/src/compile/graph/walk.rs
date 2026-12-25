@@ -742,9 +742,11 @@ impl<'c> Stamp<'c> {
         let nan = self.constant(f64::NAN);
         let (expr, node) = match nodes[..] {
             [Some(one)] if one != missing => {
-                // Its expression where it is a math cell, else its number.
+                // Its expression where it is a math cell, a blank where the
+                // cell holds none (VALUES-1.3), else its number.
                 match self.value_type(one) {
-                    PortType::Math => (one, one),
+                    PortType::Math if then.number => (one, one),
+                    PortType::Math => (one, missing),
                     _ => (nan, one),
                 }
             }
@@ -772,7 +774,8 @@ impl<'c> Stamp<'c> {
             plain: false,
         });
         let s = self.op(t, spec, inputs);
-        self.label(s, node, &label);
+        let read = if node == missing { expr } else { node };
+        self.label(s, read, &label);
         (vec![Some(s)], Label::new())
     }
 
@@ -1174,7 +1177,7 @@ impl<'c> Stamp<'c> {
             return self.entry_of_math(expr, cell, entry, label, t);
         }
         // A number, a text or a boolean an author indexes has no entries.
-        if entry.width == EntryIndex::INSIDE {
+        if entry.authored() {
             return (vec![None], label);
         }
         match cell {

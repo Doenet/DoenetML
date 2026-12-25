@@ -76,7 +76,7 @@ pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
-pub(crate) use stages::plan::constant_math;
+pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
@@ -302,10 +302,39 @@ pub(crate) fn compile(
     })
 }
 
+/// A type mix in text (`not 1`) is told at what holds the text (VALUES-1.4,
+/// #4485): the tag whose content it is, or the attribute.
+fn tell_at_owners(dast: &Dast, list: &mut [Diagnostic]) {
+    let in_text = |d: &Diagnostic| {
+        d.code == "doenet-w0203"
+            && d.attribute.is_none()
+            && d.node.is_some_and(|n| dast.kind(n) == NodeKind::Text)
+    };
+    if !list.iter().any(in_text) {
+        return;
+    }
+    for d in list.iter_mut().filter(|d| in_text(d)) {
+        let text = d.node.expect("a text");
+        for n in NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element) {
+            if dast.children(n).contains(&text) {
+                d.node = Some(n);
+                break;
+            }
+            let of = (dast.attrs(n)).find(|&a| dast.attr_children(a).contains(&text));
+            if let Some(a) = of {
+                d.node = Some(n);
+                d.attribute = Some(dast.attr_name(a).to_string());
+                break;
+            }
+        }
+    }
+}
+
 /// What is wrong with a choice a repeat gives is told at what the author
 /// wrote, once for all the choices written for it; with a condition an
 /// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    tell_at_owners(dast, list);
     for d in list.iter_mut() {
         let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
         d.node = of.or(d.node);
@@ -582,6 +611,46 @@ fn name_what_copies_are_of(dast: &Dast, errors: &mut [Diagnostic]) {
     }
 }
 
+/// The `<answer>`s of `plans` that stand as an error for what the author
+/// wrote (each error at or inside it a `doenet-` one), which are no scored
+/// items; one this core alone refuses (`cells-`) is, and earns nothing, so
+/// that the lost question shows (#4818).
+fn unscored_answers<'d, I: Iterator<Item = &'d Diagnostic>>(
+    dast: &Dast,
+    plans: &Plans,
+    errors: &dyn Fn() -> I,
+) -> HashSet<NodeId> {
+    let refused = plans
+        .templates
+        .iter()
+        .flat_map(|t| t.view().rows())
+        .filter(|el| el.component_type.plays(Role::Refused))
+        .map(|el| el.node)
+        .filter(|&n| !n.is_none() && dast.str(n) == "answer");
+    refused
+        .filter(|&answer| {
+            let mut inside: HashSet<NodeId> = HashSet::default();
+            let mut next = vec![answer];
+            while let Some(n) = next.pop() {
+                if inside.insert(n) {
+                    next.extend(dast.children(n));
+                    next.extend(dast.attrs(n).flat_map(|a| dast.attr_children(a)));
+                }
+            }
+            let mut authors = false;
+            for d in errors() {
+                if d.kind == Kind::Error && d.node.is_some_and(|n| inside.contains(&n)) {
+                    if !d.code.starts_with("doenet-") {
+                        return false;
+                    }
+                    authors = true;
+                }
+            }
+            authors
+        })
+        .collect()
+}
+
 /// The compile's loop: plan `dast`, boxing every element that fails where
 /// it fails; then run `check` on the plan. An element `check` fails on, or
 /// a failure no element could carry, is boxed and the plan made again;
@@ -772,6 +841,8 @@ fn plan_and_check<T>(
                     cycle_boxed.contains(&n) || !(boxed.contains(&n) || refused.contains(&n))
                 })
         });
+        let refused = unscored_answers(dast, &plans, &|| errors.iter().chain(&boxed_here));
+        plans.unscored.extend(refused);
         match check(dast, &mut plans) {
             Ok(checked) => {
                 crate::trace::count("boxed", boxed_here.len());
@@ -951,8 +1022,9 @@ impl Compiler {
             extra_strings,
             warnings,
             list_answers,
+            unscored,
             for_answers,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             style_zero,
@@ -976,6 +1048,7 @@ impl Compiler {
                     checked: Checked::default(),
                 })
                 .collect(),
+            unscored: unscored.into_iter().collect(),
             refs,
             gathered_counts,
             arena,
@@ -984,7 +1057,7 @@ impl Compiler {
             entry_words,
             sym_trees: HashMap::default(),
             leaf_shapes,
-            latex_texts,
+            text_reads,
             inlined_refs,
             boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))

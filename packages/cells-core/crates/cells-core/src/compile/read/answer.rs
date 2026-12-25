@@ -725,6 +725,11 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // One boxed as an error: the error is at it.
+                _ if ty.plays(Role::Refused) => {
+                    let of = self.outlined(t).elems[k.index()].written();
+                    return Err(Error::BoxedReferent(self.dast.str(of).to_string()));
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -1070,7 +1075,8 @@ impl SourceReader<'_> {
     /// reads it (#3680): at a `<conditionalContent>` each of whose cases
     /// holds one element, all of one type, the element its chosen case
     /// holds, through its interface (ADR 0076 §5), so the response is of
-    /// that type; else `p` itself.
+    /// that type; else `p` itself. With no else, its value, missing while
+    /// no case is shown: read by its default prop, never the case whole.
     pub(in crate::compile) fn through_cases_of_ones(
         &self,
         ar: &mut Arenas,
@@ -1085,11 +1091,20 @@ impl SourceReader<'_> {
             return p;
         };
         let rt = self.template_up(t, plan.hops);
-        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+        let Some((cid, no_else)) = self.cases_of_ones(rt, x) else {
             return p;
         };
         let mut plan = plan.clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
+        if no_else {
+            let b = self.choice(cid).branches[0];
+            let one = self.one_elem(b);
+            let ty = one.map(|one| self.outlined(b).elems[one.index()].component_type);
+            let Some((ty, sel)) = ty.and_then(|ty| Some((ty, ty.default_sel()?))) else {
+                return p;
+            };
+            plan.prop = Some(RefProp::of(ty, sel));
+        }
         ar.push_ref(plan)
     }
 
@@ -1211,6 +1226,43 @@ impl SourceReader<'_> {
     /// written (ANSWERS-1.2): every input under it, in order, not into an
     /// answer in it. `None` for any other child, or one holding an award,
     /// which belongs to the answer itself.
+    /// Whether what sits in child `k` of an answer, a conditional or a
+    /// select or content holding one, has an input in a case, which only a
+    /// `<when>` reaches (`$cc.i`). `None` where a case holds an award,
+    /// which would be the answer's.
+    pub(in crate::compile) fn inputs_in_cases(&self, t: TemplateId, k: ElemId) -> Option<bool> {
+        self.inputs_in_cases_of(t, k, false)
+    }
+
+    fn inputs_in_cases_of(&self, t: TemplateId, k: ElemId, cased: bool) -> Option<bool> {
+        let el = &self.outlined(t).elems[k.index()];
+        let ty = el.component_type;
+        if cased && (ty.plays(Role::Award) || ty.plays(Role::When)) {
+            return None;
+        }
+        if ty.def().machinery == Some(Machinery::Answer) {
+            return Some(false);
+        }
+        if ty.response().is_some() {
+            return Some(cased && el.written() != NodeId::NONE);
+        }
+        let mut found = false;
+        if let Body::Choice(cid) = el.body {
+            for &b in &self.settled.choices[cid.index()].branches {
+                for c in &self.outlined(b).children {
+                    if let Child::Elem(c) = *c {
+                        found |= self.inputs_in_cases_of(b, c, true)?;
+                    }
+                }
+            }
+            return Some(found);
+        }
+        for c in self.elem_children(t, k) {
+            found |= self.inputs_in_cases_of(t, c, cased)?;
+        }
+        Some(found)
+    }
+
     pub(in crate::compile) fn inputs_inside(
         &self,
         t: TemplateId,
@@ -1222,6 +1274,11 @@ impl SourceReader<'_> {
         // A `<repeat>`: its inputs are each iteration's, a response per
         // iteration (`iteration_responses`), none the answer's own.
         if matches!(el.body, Body::Repeat { .. }) && el.written() != NodeId::NONE {
+            return Some(Vec::new());
+        }
+        // A conditional or a select: its inputs are its cases', each a
+        // response of the `<when>` that names it.
+        if matches!(el.body, Body::Choice(_)) && self.inputs_in_cases(t, k) == Some(true) {
             return Some(Vec::new());
         }
         let content = ty.typing().is_some_and(|x| x.kind == TypeKind::Content);

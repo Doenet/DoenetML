@@ -1226,7 +1226,9 @@ fn planned(wiring: &mut ElemWiring, texts: Texts, value: Wire, expr: Wire, defau
         vec![at.immediateBase, at.expr],
     ));
     let pick = wiring.hidden(Source::computed_k(OpSpec::Add, current, 1.0));
-    let entry = |k: f64| Wire::from(Source::computed_k(OpSpec::Sym(SymKind::Entry), at.expr, k));
+    // Its coordinates, of a tuple or a vector alone (LISTS-1.3, #3241).
+    let coordinate = OpSpec::Sym(SymKind::EntryInside { coordinate: true });
+    let entry = |k: f64| Wire::from(Source::computed_k(coordinate, at.expr, k));
     let (x, y, z) = (entry(1.0), entry(2.0), entry(3.0));
     // A list's items, none when it is blank.
     let count = wiring.hidden(Source::computed(

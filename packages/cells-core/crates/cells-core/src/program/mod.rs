@@ -26,16 +26,16 @@ pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
     ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
-pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
     symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo};
+pub(crate) use scalar::{round_to_decimals, snap_to_integer};
 pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::shape_pivot;
@@ -952,6 +952,46 @@ fn symbolic_measures(
     }
 }
 
+/// The inverse of a mean of points where a coordinate of it is a symbolic
+/// number: every point moved by what the mean is asked to, less what it is,
+/// as math (`(q + 8)/2`, #3441). `now` is the points and their mean; false
+/// where a coordinate asked, or one it moves, is a blank.
+#[cold]
+#[inline(never)]
+pub(crate) fn translate_as_math(
+    engine: &mut Engine,
+    [points, mean]: [&[f64]; 2],
+    asked: &[Option<f64>],
+    cells: &[CellIdx],
+    out: &mut Produced,
+) -> bool {
+    use math_expressions::Expr;
+    let mut moved = points.to_vec();
+    for j in 0..2 {
+        let Some(to) = asked[j] else {
+            continue;
+        };
+        let (Some(to), Some(from)) = (engine.coordinate_expr(to), engine.coordinate_expr(mean[j]))
+        else {
+            return false;
+        };
+        let by = Expr::Add(vec![to, Expr::Neg(Box::new(from))]);
+        for x in moved.iter_mut().skip(j).step_by(2) {
+            let Some(at) = engine.coordinate_expr(*x) else {
+                return false;
+            };
+            *x = engine.coordinate_value(&Expr::Add(vec![at, by.clone()]));
+        }
+    }
+    out.group(
+        (cells.as_chunks::<2>().0.iter())
+            .zip(moved.as_chunks::<2>().0)
+            .map(|(&cells, &values)| crate::PointRequest { cells, values })
+            .collect(),
+    );
+    true
+}
+
 /// The second point of a line by its slope or its direction, where the
 /// first has a symbolic number: that number and the displacement, as math
 /// (`b + 0.894`), in the place of NaN (ADR 0139). One the slope or the
@@ -1093,9 +1133,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
-        SymKind::EntryInside => {
+        SymKind::CoordEntry => {
             out[0] = handle(v(0))
-                .filter(|&h| engine.has_entries(h))
+                .filter(|&h| engine.is_coordinates(h))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::CoordCount => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.is_coordinates(h))
+                .map_or(1.0, |h| engine.count(h) as f64)
+        }
+        SymKind::EntryInside { coordinate } => {
+            out[0] = handle(v(0))
+                .filter(|&h| match coordinate {
+                    true => engine.has_coordinates(h),
+                    false => engine.has_entries(h),
+                })
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
@@ -1585,6 +1639,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
+        | SymKind::TextAsMathIn(_)
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
@@ -1970,7 +2025,10 @@ fn run_text(
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
                 SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
-                SymKind::JoinWith { n, kinds, sep } => (n, kinds, false, sep.as_str()),
+                SymKind::JoinWith { n, kinds, sep } => {
+                    let booleans = matches!(sep, texts::Sep::Live { booleans: true });
+                    (n, kinds, booleans, sep.as_str())
+                }
                 _ => unreachable!(),
             };
             if n == 0 {
@@ -2011,7 +2069,14 @@ fn run_text(
                 return;
             }
             let kinds = engine.kinds(kinds, inputs.len());
-            for i in 0..n as usize {
+            let count = match kind {
+                SymKind::JoinWith {
+                    sep: texts::Sep::Live { .. },
+                    ..
+                } => (v(n as usize - 1) as usize).min(n as usize - 1),
+                _ => n as usize,
+            };
+            for i in 0..count {
                 let x = v(i);
                 if words {
                     let empty = x.is_nan() && !is_missing(x) && symbolic_handle(x).is_none()
@@ -2451,6 +2516,26 @@ fn run_text(
                 engine.math_of_text(text).to_value()
             };
         }
+        SymKind::TextAsMathIn(read) => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let texts = texts.as_deref();
+                let text = texts.and_then(|t| t.get(v(0))).unwrap_or("");
+                let functions = read.functions.map(|id| {
+                    let words = texts.and_then(|t| t.get(id.to_value())).unwrap_or("");
+                    words.split_whitespace().map(str::to_string).collect()
+                });
+                let opts = crate::sym::ParseOpts {
+                    latex: read.latex,
+                    no_split: read.no_split,
+                    scientific: read.scientific,
+                    function_symbols: functions,
+                    ..Default::default()
+                };
+                engine.math_of_text_as(text, &opts).to_value()
+            };
+        }
         SymKind::TextListAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
@@ -2695,17 +2780,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            out[0] = if is_missing(v(0)) {
-                f64::NAN
-            } else {
-                // Of the value a reader sees: trimmed, each run of spaces
-                // and line breaks one space (VALUES-2.10).
-                // Counted as characters a reader sees (graphemes, an emoji
-                // with its skin tone one), as a text's `characters` are.
-                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                text_ops::graphemes(&collapsed).len() as f64
-            };
+            // Of the value a reader sees: trimmed, each run of spaces and
+            // line breaks one space (VALUES-2.10), none for a missing text.
+            // Counted as characters a reader sees (graphemes, an emoji with
+            // its skin tone one), as a text's `characters` are.
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            out[0] = text_ops::graphemes(&collapsed).len() as f64;
         }
         SymKind::MathText {
             latex,

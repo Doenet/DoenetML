@@ -1487,20 +1487,10 @@ impl<'c> Stamp<'c> {
         members: Vec<Comp>,
         owner: Comp,
     ) -> u32 {
-        // Members of other types (a choice's cases joined, ADR 0076 §5)
-        // are read by prop name, so the stand-in has its type's props.
-        let n = if members
-            .iter()
-            .all(|&m| self.component_type(m) == component_type)
-        {
-            members
-                .iter()
-                .map(|&m| self.n_public(m))
-                .max()
-                .unwrap_or(component_type.prop_defs().len())
-        } else {
-            component_type.prop_defs().len()
-        };
+        let of: Vec<_> = (members.iter())
+            .map(|&m| (self.shape(m), self.n_public(m)))
+            .collect();
+        let n = ListShape::new(component_type, None).stand_in_props(&of);
         let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
         self.g.made[w as usize].owner = Some(owner);
@@ -2109,7 +2099,7 @@ impl<'c> Stamp<'c> {
                 };
                 if let Some(expr) = one {
                     let k = self.constant(f64::from(j) + 1.0);
-                    let s = self.op(t, OpSpec::Sym(SymKind::Entry), vec![expr, k]);
+                    let s = self.op(t, OpSpec::Sym(SymKind::CoordEntry), vec![expr, k]);
                     self.label(s, expr, &label);
                     // Its number, or the symbol that shows it, as the build
                     // reads it.
@@ -2152,7 +2142,10 @@ impl<'c> Stamp<'c> {
                 if let &[Some(node)] = nodes.as_slice()
                     && let Some(expr) = self.math_target(node)
                 {
-                    return (self.op(t, OpSpec::Sym(SymKind::Count), vec![expr]), None);
+                    return (
+                        self.op(t, OpSpec::Sym(SymKind::CoordCount), vec![expr]),
+                        None,
+                    );
                 }
                 let n = self.constant(nodes.len() as f64);
                 (Some(n), label)
@@ -2558,7 +2551,8 @@ impl<'c> Stamp<'c> {
                 Def::Op(op) => match **op {
                     GraphOp::Spec(OpSpec::Sym(
                         SymKind::Entry
-                        | SymKind::EntryInside
+                        | SymKind::EntryInside { .. }
+                        | SymKind::CoordEntry
                         | SymKind::NumberAsMath { .. }
                         | SymKind::NumberAsWritten { .. },
                     )) => PortType::Math,

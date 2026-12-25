@@ -14,6 +14,28 @@ const _: () = assert!(
     "`Op::Sym` keeps its outputs in a byte"
 );
 
+/// How a math reads a text in it, by its own settings
+/// ([`SymKind::TextAsMathIn`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct TextRead {
+    /// As LaTeX, not text.
+    pub latex: bool,
+    /// `splitSymbols="false"`: a word is one symbol.
+    pub no_split: bool,
+    /// `parseScientificNotation`.
+    pub scientific: bool,
+    /// `functionSymbols`, a string of them with spaces between; none
+    /// where the math writes none.
+    pub functions: Option<crate::dast::StrId>,
+}
+
+impl TextRead {
+    /// Whether it reads as a math of no settings does, but for LaTeX.
+    pub fn is_plain(&self) -> bool {
+        !self.no_split && !self.scientific && self.functions.is_none()
+    }
+}
+
 /// A symbolic instruction: it calls the document's symbolic engine. Inputs are
 /// cells holding numbers or expression handles; every input is in
 /// [`Program::operands`](crate::program::Program::operands). Each one keeps the input values it last ran on and its
@@ -340,7 +362,20 @@ pub enum SymKind {
     /// index reads it (`$x[1]`, NAMES-1.3): [`SymKind::Entry`], but a
     /// scalar has no entries, so every index into one is the missing value
     /// and a write through it is dropped (ADR 0041, amended).
-    EntryInside,
+    EntryInside {
+        /// Read by a coordinate's name (`$m.x`), which only a tuple or a
+        /// vector has, not a matrix (LISTS-1.3, #3241).
+        coordinate: bool,
+    },
+    /// Coordinate `k` (input 1) of the value input 0 holds, read as a
+    /// point: [`SymKind::Entry`], but an array, a set or an interval isn't
+    /// coordinates (LISTS-2.9), so it gives the missing value and takes no
+    /// write (#3371).
+    CoordEntry,
+    /// How many coordinates the value input 0 holds gives a point:
+    /// [`SymKind::Count`], but 1, the blank, of a value that isn't
+    /// coordinates.
+    CoordCount,
     /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
     /// `<sequence type="math">` whose length follows a value): `from +
     /// (k - 1) step`, expanded and simplified as a sequence counted when
@@ -718,6 +753,11 @@ pub enum SymKind {
     /// expression for LaTeX that is no math, the missing value for a
     /// missing text. Reads the strings and makes none.
     LatexAsMath,
+    /// The expression the text of input 0 (a string id) is, read by the
+    /// settings of the math that reads it (`splitSymbols`,
+    /// `functionSymbols`, VALUES-2.7, #4049), as a handle; else as
+    /// [`SymKind::TextAsMath`] and [`SymKind::LatexAsMath`].
+    TextAsMathIn(TextRead),
     /// Math 0 (a handle) read again as a math input reads an entry, where
     /// its LaTeX, text 1, holds one of the strings the input takes out,
     /// text 2, separated by spaces: a prefill followed with
@@ -751,7 +791,7 @@ pub enum SymKind {
     DelimitedLatex,
     /// How many characters the text of input 0 (a string id) holds as a
     /// reader sees it, trimmed and each run of spaces and line breaks one
-    /// space (VALUES-2.10): a text's `numCharacters`; NaN for a missing
+    /// space (VALUES-2.10): a text's `numCharacters`; 0 for a missing
     /// text. Reads the strings and makes none.
     TextLength,
     /// 1 when the text of input 0 (a string id) holds LaTeX between `\(`
@@ -1810,7 +1850,9 @@ impl SymKind {
                 from: 1,
             },
             SymKind::ListItem => Entries::Takes { item: true },
-            SymKind::Entry | SymKind::EntryInside => Entries::Takes { item: false },
+            SymKind::Entry | SymKind::EntryInside { .. } | SymKind::CoordEntry => {
+                Entries::Takes { item: false }
+            }
             SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
             _ => Entries::None,
         }
@@ -1828,7 +1870,8 @@ impl SymKind {
                 ..
             } => 1,
             SymKind::Entry
-            | SymKind::EntryInside
+            | SymKind::EntryInside { .. }
+            | SymKind::CoordEntry
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
@@ -1861,7 +1904,10 @@ impl SymKind {
             // A text read as math writes the text of the math asked: a
             // spreadsheet's cell read as math (#3444, SAVING-2.1); one read
             // as LaTeX, its LaTeX.
-            SymKind::TextAsMath | SymKind::TextListAsMath | SymKind::LatexAsMath => 1,
+            SymKind::TextAsMath
+            | SymKind::TextAsMathIn(_)
+            | SymKind::TextListAsMath
+            | SymKind::LatexAsMath => 1,
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
@@ -2002,6 +2048,7 @@ impl SymKind {
                 | SymKind::TextNumber
                 | SymKind::TextAsNumber { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
@@ -2102,7 +2149,8 @@ impl SymKind {
                 | SymKind::Unapplied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
-                | SymKind::EntryInside
+                | SymKind::EntryInside { .. }
+                | SymKind::CoordEntry
                 | SymKind::ListItem
                 | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
@@ -2135,6 +2183,7 @@ impl SymKind {
                 | SymKind::ListOf { .. }
                 | SymKind::FractionPart { .. }
                 | SymKind::TextAsMath
+                | SymKind::TextAsMathIn(_)
                 | SymKind::TextListAsMath
                 | SymKind::ShownTextAsMath
                 | SymKind::EntryAsMath { .. }
@@ -2290,6 +2339,7 @@ impl OpSpec {
                 | SymKind::Coordinate
                 | SymKind::Derivative
                 | SymKind::Count
+                | SymKind::CoordCount
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
                 | SymKind::NumberAsMath { .. }
@@ -2334,7 +2384,8 @@ impl OpSpec {
                 | SymKind::Compare { .. }
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
-                | SymKind::EntryInside
+                | SymKind::EntryInside { .. }
+                | SymKind::CoordEntry
                 | SymKind::ListItem
                 | SymKind::PointInSpace,
             ) => 2,
@@ -2364,7 +2415,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextOnBlank) => 2,
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
-            OpSpec::Sym(SymKind::TextAsMath) => 1,
+            OpSpec::Sym(SymKind::TextAsMath | SymKind::TextAsMathIn(_)) => 1,
             OpSpec::Sym(SymKind::BooleanWord { .. }) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
             OpSpec::Sym(SymKind::TextListAsMath) => 1,
@@ -2700,8 +2751,11 @@ mod arity {
                 right: true,
             }),
             OpSpec::Sym(SymKind::Entry),
-            OpSpec::Sym(SymKind::EntryInside),
+            OpSpec::Sym(SymKind::EntryInside { coordinate: false }),
+            OpSpec::Sym(SymKind::EntryInside { coordinate: true }),
             OpSpec::Sym(SymKind::Count),
+            OpSpec::Sym(SymKind::CoordEntry),
+            OpSpec::Sym(SymKind::CoordCount),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
                 kinds: 0,
@@ -2773,6 +2827,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
+            OpSpec::Sym(SymKind::TextAsMathIn(TextRead::default())),
             OpSpec::Sym(SymKind::BooleanWord { local: false }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
@@ -3025,6 +3080,7 @@ mod arity {
                     SymKind::FractionPart { .. } => 55,
                     SymKind::TextAsNumber { .. } => 56,
                     SymKind::TextAsMath => 57,
+                    SymKind::TextAsMathIn(_) => 160,
                     SymKind::ListOf { .. } => 58,
                     SymKind::ListAtMost { .. } => 59,
                     // 60 and 61 would be vector tags 88 and 89.
@@ -3117,7 +3173,9 @@ mod arity {
                     SymKind::DirectionWord => 146,
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
-                    SymKind::EntryInside => 144,
+                    SymKind::EntryInside { .. } => 144,
+                    SymKind::CoordEntry => 161,
+                    SymKind::CoordCount => 162,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,
@@ -3127,7 +3185,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 188;
+    const N_TAGS: usize = 191;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

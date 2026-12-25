@@ -637,7 +637,11 @@ pub mod choice {
             attrs.feedbackCodes.as_deref(),
             attrs.feedbackText.as_deref(),
         );
-        let feedback_text = ctx.intern(attrs.feedbackText.as_deref().unwrap_or(""));
+        // Not written, a blank (VALUES-2.3, #4555).
+        let feedback_text = match &attrs.feedbackText {
+            Some(text) => Source::Leaf(Leaf::GivenText(Some(ctx.intern(text)))),
+            None => Source::constant(crate::program::MISSING),
+        };
         let reads_entries = crate::compile::reads_name("feedbacks");
         let (feedbacks, entries, num_feedbacks) = if texts.is_empty() {
             (
@@ -699,7 +703,7 @@ pub mod choice {
             } else {
                 Wire::constant(0.0)
             },
-            feedbackText: Wire::from(Source::Leaf(Leaf::GivenText(Some(feedback_text)))),
+            feedbackText: feedback_text.into(),
             feedbacks,
             feedbackEntries: entries,
             numFeedbacks: num_feedbacks,
@@ -710,6 +714,30 @@ pub mod choice {
 
 pub(crate) mod slider {
     use super::*;
+
+    /// The most values a slider's `items` lists.
+    const MAX_ITEMS: f64 = 1000.0;
+
+    /// The values a slider steps through, by what its `from`, `to` and
+    /// `step` are `written` as; none where one written is no number (a
+    /// reference, whose value can change), where there is no such range,
+    /// and past [`MAX_ITEMS`].
+    pub(crate) fn range_items(written: impl Fn(&str) -> Option<String>) -> Option<Vec<f64>> {
+        let number = |name: &str, default: f64| match written(name) {
+            None => Some(default),
+            Some(t) => t.trim().parse::<f64>().ok().filter(|v| v.is_finite()),
+        };
+        let (from, to) = (number("from", 0.0)?, number("to", 10.0)?);
+        let step = Some(number("step", 1.0)?)
+            .filter(|&s| s > 0.0)
+            .unwrap_or(1.0);
+        let last = ((to - from) / step + 1e-10).floor();
+        (0.0..MAX_ITEMS).contains(&last).then(|| {
+            (0..=last as usize)
+                .map(|k| k as f64 * step + from)
+                .collect()
+        })
+    }
 
     /// A slider's own state, given by attribute `id`, `written`: read once,
     /// where the slider starts, and never written back (COPIES-1.7,
@@ -748,6 +776,7 @@ pub(crate) mod slider {
         text: Number(value),
         needs: Label,
         default_prop: value,
+        sequence: [items] quiet [items],
         props {
             // Shown or not, a display setting (ADR 0071).
             hide: display,
@@ -889,7 +918,19 @@ pub(crate) mod slider {
                 (Some(from), Some(to), Some(step)) => from <= to && (step > 0.0 || !step_ok),
                 _ => false,
             };
-        let mut wiring = ElemWiring::of(ctx.component_type());
+        // The values it steps through (slider.items), of a range written
+        // as numbers: constants, dropped where nothing reads them.
+        let items = if extends {
+            None
+        } else {
+            range_items(|name| match ctx.written_attr_text(name) {
+                None if ctx.written_attr_nodes(name).is_some() => Some(String::new()),
+                text => text,
+            })
+        }
+        .unwrap_or_default();
+        let mut wiring = ElemWiring::with_list(ctx.component_type(), items.len());
+        wiring.set_sequence("items", items.into_iter().map(Wire::constant).collect());
         let index = if always {
             Wire::own(Props::PORTS.indexOnRange)
         } else {
@@ -911,7 +952,7 @@ pub(crate) mod slider {
                 .and_then(|nodes| ctx.content_math(&nodes)),
         };
         let preliminary = match (attrs.bindValueTo, expression) {
-            (Some(p), _) => ctx.entry_number(&mut wiring, p).into(),
+            (Some(p), _) => super::item_slider::bound(ctx, &mut wiring, p).into(),
             (None, Some(id)) => Source::math(id).into(),
             (None, None) => starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
         };
