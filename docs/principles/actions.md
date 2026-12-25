@@ -2418,14 +2418,6 @@ expectedFailures:
             - "after step 2 (click): shows"
             - 'after step 2 (click): no error at "$s.n"'
             - 'after step 2 (click): unexpected warning doenet-w0200 at "$s.n"'
-    cells:
-        ref: "#4333"
-        reason: "$s[2].n is refused (w0223)"
-        fails:
-            - 'after step 1 (click): shows'
-            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
-            - 'after step 2 (click): shows'
-            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv2\" target=\"$s[2].n\" newValue=\"7\"/>"'
 ```
 
 ```yaml case

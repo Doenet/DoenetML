@@ -53,4 +53,11 @@ spec! {
         doenet r#"<graph><bestFitLine name="l"/></graph>"#;
         expect { "l.slope" = f64::NAN, "l.x1" = f64::NAN }
     }
+
+    case "parallelTo and perpendicularTo do nothing, and say so" {
+        doenet r#"<graph><line name="k" through="(0,0) (1,5)"/>
+                    <bestFitLine name="l" data="(0,1) (1,2)" parallelTo="$k" perpendicularTo="$k"/></graph>"#;
+        diagnostics ["cells-attribute-ignored", "cells-attribute-ignored"]
+        expect { "l.slope" = 1 }
+    }
 }
