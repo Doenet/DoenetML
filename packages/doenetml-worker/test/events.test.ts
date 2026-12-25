@@ -1002,6 +1002,10 @@ const PRESSED: Record<string, [string, [string, number][]]> = {
         `<section sectionWideCheckWork>${SHOWN + SHOWN_AGAIN}</section>`,
         [],
     ],
+    "the whole document, with attempts of its own": [
+        SHOWN.replace("><", ` maxNumAttempts="3"><`) + SHOWN_AGAIN,
+        [],
+    ],
     "the whole document, with fewer attempts": [
         SHOWN.replace("><", ` maxNumAttempts="1"><`) + SHOWN_AGAIN,
         [],
@@ -1108,4 +1112,62 @@ it("a submission that shows more content sends its event", async () => {
             .filter((e) => e.verb === "submitted")
             .map((e) => p(e.object).rootName),
     ).toEqual(pressed);
+});
+
+/** Submitting the whole document leaves what is just submitted, so a host
+ * that asks twice takes no more of the reader's attempts, until an entry
+ * changes. */
+it("submits the whole document again only after a change", async () => {
+    const source = `<answer name="a" maxNumAttempts="3"><booleanInput name="b"/><award><when>$b</when></award></answer>`;
+    const sent: any = {};
+    for (const kind of ["javascript", "cells"] as const) {
+        const w: any =
+            kind === "cells" ? new CellsCoreWorker() : new CoreWorker();
+        w.setCoreType(kind);
+        await w.setSource({
+            source,
+            dast: normalizeDocumentDast(
+                lezerToDast(source),
+                kind === "javascript",
+            ),
+        });
+        const events: any[] = [];
+        w.setEventSender((e: any) => events.push(e));
+        w.setStateReporter(() => {});
+        await w.initialize({
+            flags: FLAGS,
+            activityId: "a",
+            docId: "d",
+            attemptNumber: 1,
+        });
+        const input = (await w.returnDast()).elements.find(
+            (e: any) => e?.name === "booleanInput",
+        );
+        await w.submitAllAnswers();
+        await w.submitAllAnswers();
+        await w.dispatchAction({
+            component: "booleanInput",
+            componentIdx: input.data.id,
+            actionName: "updateBoolean",
+            args: { boolean: true },
+        });
+        await w.submitAllAnswers();
+        await w.submitAllAnswers();
+        await new Promise((ok) => setTimeout(ok, 50));
+        const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+        sent[kind] = events
+            .filter((e) => e.verb === "submitted")
+            .filter((e) => p(e.object).componentType === "answer")
+            .map((e) => p(e.result))
+            .map((r) => [
+                r.numSubmissions,
+                r.numAttemptsLeft,
+                r.creditAchieved,
+            ]);
+    }
+    expect(sent.cells).toEqual(sent.javascript);
+    expect(sent.cells).toEqual([
+        [1, 2, 0],
+        [2, 1, 1],
+    ]);
 });
