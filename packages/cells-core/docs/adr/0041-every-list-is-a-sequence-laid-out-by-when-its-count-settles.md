@@ -914,7 +914,7 @@ otherwise.
      among maths make maths), and each item reads its piece by the
      iteration's index. Left: a group whose items are no values of one
      kind (points among numbers, composites written inside it), text
-     among its children, and `$g[k]` (still `cells-not-indexable`).
+     among its children, and `$g[k]` (`doenet-w0188`).
 7. **Glossary.** `GLOSSARY.md` gains *sequence*, *entry*, *capped list* and
    *live length*, and *point list* and *tuple* are rewritten as sequences.
 8. *2026-12-09 (sweep 7, ADR 0113):* the departure that every value but

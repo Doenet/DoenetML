@@ -382,7 +382,8 @@ impl ElemPlan {
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
 /// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
-/// (`fixed`) it writes or the container it sits in does (#4746). None
+/// (`fixed`) it writes or the container it sits in does (#4746), and what
+/// is computed from such a setting (its `text`). None
 /// written as a text or echoed, which the views read as written; none that
 /// reads a port of the element's own past the referent's, which such a
 /// copy does not have, nor a value a change sets.
@@ -393,7 +394,8 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         Source::Flow(Flow::Op(_, args)) => !args.iter().any(|a| matches!(a, Arg::Own(_))),
         _ => false,
     };
-    ty.prop_defs()
+    let mut own: Vec<usize> = ty
+        .prop_defs()
         .iter()
         .enumerate()
         .filter(|(pi, d)| {
@@ -405,7 +407,17 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
                 && plan.props.get(*pi).is_some_and(of_its_own)
         })
         .map(|(pi, _)| pi)
-        .collect()
+        .collect();
+    // What its table computes from one of those, planned as its own: its
+    // text and its LaTeX, rounded as it is.
+    let made: Vec<usize> = (ty.prop_defs().iter().enumerate())
+        .filter(|(pi, d)| {
+            d.computed_from(&own) && matches!(plan.props.get(*pi), Some(Source::Flow(Flow::Op(..))))
+        })
+        .map(|(pi, _)| pi)
+        .collect();
+    own.extend(made);
+    own
 }
 
 /// A stage of the compile, as recorded for the stage that made a box.

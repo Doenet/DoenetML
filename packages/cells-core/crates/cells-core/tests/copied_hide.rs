@@ -116,9 +116,7 @@ fn a_collect_has_no_style_number() {
     .unwrap();
     assert_eq!(text(&doc, "p"), "2");
     assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unknown-prop"),
+        doc.diagnostics().iter().any(|d| d.code == "doenet-w0200"),
         "{:?}",
         doc.diagnostics()
     );

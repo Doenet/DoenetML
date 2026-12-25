@@ -3873,3 +3873,114 @@ cells-limit-reached =
         [true] This `<{ $componentType }>` needs more than can be computed, so part of it is missing. The limit is { $limit }.
        *[other] This `<{ $componentType }>` needs something that is not supported yet, so part of it is missing.
     }
+
+# References. $reference is always the reference as the author wrote it, with
+# its `$`; it and every tag and attribute name stay as written.
+
+reference-goes-too-far =
+    `{ $reference }` can't be used: what it writes after the name names nothing there, or goes further than is supported yet.
+
+# $name is a name an older version made for an entry, such as `x1`; `$P` and
+# `$g` are example names.
+reference-entry-by-made-name =
+    `{ $reference }` reads an entry by the name made for it, `{ $name }`, which is deprecated. Read it by an index instead, such as `$P.xs[2]` for the second coordinate of a point or `$g.vertices[2]` for the second vertex of a polygon.
+
+reference-has-no-value =
+    `{ $reference }` has no value to read here. To read one of its properties, write the property's name after a `.`.
+
+reference-index-form-unsupported =
+    `{ $reference }` can't be used: an index of this form is not supported here yet. Write a whole number, the index of a repeat, or one reference to a number.
+
+reference-index-where-no-entries =
+    `{ $reference }` names nothing: an index selects among what a component makes, such as the entries of a list or the iterations of a repeat, and what it follows here has none.
+
+# $count, given only when $holds is `some`, is how many entries, items,
+# iterations or picks what the index follows has; it has none when $holds is
+# `none`.
+reference-index-past-the-end =
+    { $holds ->
+        [some] `{ $reference }` names nothing: the largest index there is { $count }.
+        [none] `{ $reference }` names nothing: what its index follows has nothing to select.
+       *[unknown] `{ $reference }` names nothing: its index is past the end.
+    }
+
+# $count is how many components the iteration holds.
+reference-iteration-of-several =
+    `{ $reference }` names an iteration that holds { $count } components, so it doesn't say which. Give the component a name, and write that name after a `.`.
+
+reference-to-component-in-error =
+    `{ $reference }` names a component with an error of its own, so nothing can be made from it. Correct that error first.
+
+# The reference is given whole to an attribute, $property, of a
+# `<{ $componentType }>`. $reason is `list` when it names a list, where the
+# attribute takes one text; `notText` when the attribute takes a text and the
+# reference names something else; and `text` when the reference names a text and
+# the attribute takes something else.
+reference-value-of-other-type =
+    { $reason ->
+        [list] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is a list, and one text is needed.
+        [notText] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is not a text, and a text is needed.
+       *[text] `{ $reference }` can't be the `{ $property }` of a `<{ $componentType }>`: it is a text, and another type of value is needed.
+    }
+
+# $componentType is the tag that can't be copied, or `none` when it is
+# something inside the copy.
+copy-unsupported =
+    { $componentType ->
+        [none] This can't be copied: something in it can't be copied yet.
+       *[other] A `<{ $componentType }>` can't be copied.
+    }
+
+# A reference gives $got values where $expected are needed: to the attribute
+# $property of a `<{ $componentType }>`, or, when $componentType is `none`,
+# somewhere with no name.
+reference-value-count =
+    { $componentType ->
+        [none] The reference gives { $got ->
+            [one] { $got } value
+           *[other] { $got } values
+        }, and { $expected ->
+            [one] { $expected } is
+           *[other] { $expected } are
+        } needed.
+       *[other] The reference gives { $got ->
+            [one] { $got } value
+           *[other] { $got } values
+        }, and the `{ $property }` of a `<{ $componentType }>` needs { $expected }.
+    }
+
+# $depth is a whole number, 2 or more.
+repeat-count-reads-iterations =
+    How many iterations this makes depends on a value inside the iterations of another repeat, so a change to that value takes { $depth } passes instead of one, which can be slow.
+
+type-depends-on-itself =
+    The type of this depends on itself, so it can't be decided.
+
+# $types is a list of tags, such as `<math>, <text>`.
+type-from-several =
+    This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
+
+# $reason says what would make the list of lists: a `repeat`, a `collect` or a
+# `select` ($reference, as written, or its tag), or a `group` written in the
+# list. $suggestion, for `collect`, is it with an index.
+list-of-lists-unsupported =
+    { $reason ->
+        [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
+        [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
+        [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+       *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
+    }
+
+# $reason is `maxNumber` when that attribute is 0, else `holdsNone`:
+# $reference, what the `<collect>` gathers from, holds no
+# `<{ $componentType }>`.
+collect-gathers-nothing =
+    { $reason ->
+        [maxNumber] This `<collect>` gathers nothing: its `maxNumber` is 0.
+       *[holdsNone] This `<collect>` gathers nothing: `{ $reference }` holds no `<{ $componentType }>`.
+    }
+
+# $componentType is `constrainTo` or another tag that holds an object a point
+# is kept on; `$line` is an example name.
+constraint-has-no-object =
+    `<{ $componentType }>` has no object to constrain the point to, so it is left out. Write the object in it, such as `<{ $componentType }>$line</{ $componentType }>`.

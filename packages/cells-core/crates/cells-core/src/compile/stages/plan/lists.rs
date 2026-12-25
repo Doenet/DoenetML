@@ -179,12 +179,11 @@ impl<'a> Planning<'a> {
         if k <= n as i64 {
             return None;
         }
-        let has = match n {
-            0 => "has no items".to_string(),
-            1 => "has 1 item".to_string(),
-            n => format!("has {n} items"),
-        };
-        Some((node, self.rd.past_made(node, rt, x, k, has)))
+        Some((
+            node,
+            self.rd
+                .past_made(node, rt, x, k, crate::error::Holds::Items(n)),
+        ))
     }
 
     /// Whether reference `p` of template `t` is a literal index past the

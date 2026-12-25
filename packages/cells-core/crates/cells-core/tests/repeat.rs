@@ -639,7 +639,7 @@ fn a_for_naming_nothing_gives_only_the_references_error() {
         let doc = load(src).unwrap();
         assert_eq!(shown(&doc, "p"), shows, "{src}");
         let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
-        assert_eq!(codes, ["doenet-w0104"], "{src}");
+        assert_eq!(codes, ["doenet-e0104"], "{src}");
     }
 }
 
@@ -802,7 +802,7 @@ fn an_index_past_an_iteration_or_into_a_group_of_it_says_what_it_holds() {
     let said = |at: &str| {
         doc.diagnostics()
             .iter()
-            .find(|d| d.code == "cells-not-indexable" && d.message.contains(at))
+            .find(|d| d.code == "doenet-w0188" && d.message.contains(at))
             .unwrap_or_else(|| panic!("{at}: {:?}", doc.diagnostics()))
             .message
             .clone()
@@ -935,9 +935,9 @@ fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
     assert_eq!(
         said,
         [
-            ("cells-bad-index", false),
             ("cells-no-entry", true),
-            ("cells-no-entry", true)
+            ("cells-no-entry", true),
+            ("doenet-e0104", false)
         ],
         "{:?}",
         doc.diagnostics()
@@ -1071,7 +1071,7 @@ fn a_repeat_over_polygons_of_several_tags_reads_a_polygons_properties() {
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.width</repeat></p>"#),
         "p",
     );
-    assert_eq!(codes, ["cells-unknown-prop"]);
+    assert_eq!(codes, ["doenet-e0106"]);
     let (_, codes) = shows_and_codes(
         &format!(r#"{list}<p name="p"><repeat for="$l" valueName="v">$v.vertices[2]</repeat></p>"#),
         "p",

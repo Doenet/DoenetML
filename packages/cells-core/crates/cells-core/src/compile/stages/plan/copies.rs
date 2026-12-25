@@ -1162,30 +1162,59 @@ impl<'a> Planning<'a> {
             return Ok(());
         }
         // An extend of what names no one element (a name in a pick, read
-        // through the choice's interface) that writes display settings
+        // through the choice's interface), or of a type that shares what a
+        // write sets only as a bare one (a `<math>`), that writes display settings
         // and style settings alone (`hide`, `styleNumber`): a bare copy,
         // those settings its own, which display and style planning read
         // from its attributes (INHERITANCE-2.4, #3894, #3163).
         if let Some(p) = extend
             && !has_children
             && bare
-            && self.extend_referent(t, p).is_none()
-            && !self.ar.refs[p.index()].names_nothing()
+            && match self.extend_referent(t, p) {
+                None => !self.ar.refs[p.index()].names_nothing(),
+                Some(r) => {
+                    ty.def().flags.shown_extend_is_bare
+                        && self.echo_referent_type(t, e, Some(r)) == Some(ty)
+                }
+            }
         {
-            let ty = self.rd.own_row(t, e).component_type;
+            let names_one = self.extend_referent(t, p).is_some();
             let display: Vec<usize> = own_attrs
                 .iter()
                 .filter_map(|o| {
                     ty.prop_defs().iter().position(|d| {
                         matches!(d.from, PropFrom::Display | PropFrom::Style)
                             && d.name.eq_ignore_ascii_case(o)
+                            // An attribute read back (`simplify`) may
+                            // change the value.
+                            && (d.echo.is_none() || !names_one)
                     })
                 })
                 .collect();
             if display.len() == own_attrs.len() {
                 self.plan_bare_copy(t, e);
-                for pi in display {
-                    self.tables[t.index()].plans[e.index()].props[pi] = Source::absent();
+                let props = &mut self.tables[t.index()].plans[e.index()].props;
+                for (pi, def) in ty.prop_defs().iter().enumerate() {
+                    // Its own text and LaTeX, which those settings round.
+                    if display.contains(&pi)
+                        || (def.computed_from(&display) && !unread_derived(def))
+                    {
+                        props[pi] = computed_or_absent(ty, pi);
+                    }
+                }
+                // Of digits and decimals, the one it does not write is off,
+                // whatever its source says (`numberDisplay.js`).
+                let writes = |n: &str| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(n));
+                for (off, other, value) in [
+                    ("displayDigits", "displayDecimals", 0.0),
+                    ("displayDecimals", "displayDigits", f64::NEG_INFINITY),
+                ] {
+                    if writes(other)
+                        && !writes(off)
+                        && let Some(pi) = ty.prop_index(off)
+                    {
+                        props[pi] = Source::constant(value);
+                    }
                 }
                 return Ok(());
             }

@@ -9,9 +9,7 @@ mod common;
 use common::text;
 
 fn unknown(doc: &Document) -> bool {
-    doc.diagnostics()
-        .iter()
-        .any(|d| d.code == "cells-unknown-prop")
+    doc.diagnostics().iter().any(|d| d.code == "doenet-e0106")
 }
 
 #[test]

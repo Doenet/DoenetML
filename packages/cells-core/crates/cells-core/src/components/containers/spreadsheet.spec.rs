@@ -48,7 +48,7 @@ spec! {
         doenet r#"<spreadsheet name="s" minNumRows="2" minNumColumns="2"><cell>a</cell></spreadsheet>
                   <p>$s.cellC1</p><p>$s.cellA3</p><text name="ok">$s.cellA1 $s.cellB2</text>"#;
         expect { "ok.value" = "a " }
-        diagnostics ["cells-bad-index", "cells-bad-index"]
+        diagnostics ["cells-no-entry", "cells-no-entry"]
     }
 
     case "an address past an edge a value decides" {

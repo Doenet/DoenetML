@@ -499,6 +499,7 @@ impl<'c> Builder<'c> {
             .and_then(|sel| self.sel_slots(comp, sel))
             .ok_or_else(|| Error::UnknownProp {
                 name: self.slots().comp_label(comp),
+                tag: component_type.tag().into(),
                 prop: match prop {
                     Some(p) => p.name().into_owned(),
                     None => component_type.default_prop().unwrap_or_default().into(),
