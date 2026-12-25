@@ -269,7 +269,12 @@ impl<'a> PlanCtx<'_, 'a> {
                 };
                 // Its own text where it has one (a `<math>`'s, rounded as
                 // it shows), else its value's (a `<function>`'s formula).
-                match RefProp::named(ty, if latex { "latex" } else { "text" }) {
+                let own = if latex {
+                    RefProp::named(ty, "latex")
+                } else {
+                    shown_text(ty)
+                };
+                match own {
                     Some(own) => (own, None),
                     None => match ty.def().default_prop.and_then(|d| RefProp::named(ty, d)) {
                         Some(prop) => (
@@ -2600,13 +2605,16 @@ impl<'a> PlanCtx<'_, 'a> {
             return self.with_prop(p, "text").ok();
         }
         // Its `text` is made only where read (ADR 0127): else its value.
-        if ty
-            .prop_index("text")
-            .is_some_and(|i| crate::compile::unread_derived(&ty.prop_defs()[i]))
+        let shown = shown_text(ty)?;
+        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
+            && crate::compile::unread_derived(&ty.prop_defs()[i])
         {
             return None;
         }
-        self.with_prop(p, "text").ok()
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(shown);
+        plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -6245,6 +6253,7 @@ pub(crate) fn math_latex(math: Port) -> Source {
             latex: true,
             number: false,
             rounded: false,
+            plain: false,
         }),
         args,
     )
@@ -6301,4 +6310,16 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
         || text
             .split(|ch: char| !ch.is_alphanumeric())
             .any(|w| matches!(w, "and" | "or" | "not"))
+}
+
+/// The prop holding what a text of a value of type `ty` shows: its `text`,
+/// or a math input's private `shownText`, its scripts in Unicode where its
+/// `text` writes them with `_` and `^` (#3603).
+fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+    use crate::compile::ir::RefProp;
+    use crate::components::{PropAt, PropSel};
+    match ty.prop_index("shownText") {
+        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
+        None => RefProp::named(ty, "text"),
+    }
 }

@@ -1349,12 +1349,6 @@ expect: { showsOf: [{ name: p, shows: "＿|＿|＿|＿" }] }
 steps:
     - { do: typeMath, name: mj, value: "0.0000000007", expect: { showsOf: [{ name: mj, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|＿" }] } }
     - { do: typeMath, name: mi, value: "0.0000000007", expect: { showsOf: [{ name: mi, shows: "[0.0000000007]" }, { name: p, shows: "0.0000000007000000000|0.0000000007000000000|0.0000000007000000000|7 * 10^(-10)" }] } }
-expectedFailures:
-    cells:
-        ref: "#3603"
-        reason: "a math input's text writes a small number's power as superscripts (7 * 10⁻¹⁰), where the case writes 10^(-10)"
-        fails:
-            - "after step 2 (typeMath): p shows"
 ```
 
 ### mathInput.hide-nan: a value that is `NaN` shows an empty box, unless `hideNaN="false"`

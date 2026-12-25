@@ -428,6 +428,7 @@ fn bound_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Wire> {
         latex: false,
         number,
         rounded: false,
+        plain: false,
     });
     Ok(Source::op(spec, args).into())
 }
