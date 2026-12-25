@@ -336,6 +336,11 @@
             "origin": "cypress/baseComponent/renderCommas.cy.js:297",
             "known": [
                 {
+                    "diff": "dom:cell",
+                    "issue": 3960,
+                    "note": "criterion 5: a lone `<cell>` is drawn in a boxless table so the markup is valid (DoenetViewer: a bare td in a div, React's nesting warning); layout identical"
+                },
+                {
                     "diff": "dom:document",
                     "issue": 3960
                 },
