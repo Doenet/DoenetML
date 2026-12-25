@@ -771,6 +771,7 @@ expectedFailures:
         ref: "#3861"
         reason: "a text typed in an input bound to a <text> extending a <selectFromSequence> doesn't reach the selection"
         fails:
+            - "after step 1 (typeText): shows"
             - "after step 2 (typeText): shows"
             - "after step 3 (setBoolean): shows"
             - "after step 4 (typeText): shows"

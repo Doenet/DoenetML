@@ -264,7 +264,8 @@ impl<'a> Planning<'a> {
                     Some(ExtendValue::Expr(_))
                 )
                 && (self.rd.own_row(t, e).copy == crate::dast::CopyKind::CopyWithState
-                    || !self.names_a_component(p))
+                    || !self.names_a_component(p)
+                    || self.names_collected(p))
                 && let Some(expr) = component_type.prop_index("expr")
                 && let Some(value) = component_type.prop_index("value")
             {
@@ -547,6 +548,17 @@ impl<'a> Planning<'a> {
             && rp.of.resolve_prop(d.strings.get(name).trim()).is_none()
     }
 
+    /// Whether `p` names an entry of a collect (`$c[2]`): a copy of it
+    /// holds its value, as one of a list's entry does (COPIES-1.5).
+    fn names_collected(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        plan.prop.is_none()
+            && matches!(
+                plan.steps.last(),
+                Some(Step::Item(crate::components::Collection::Gathered, _))
+            )
+    }
+
     /// The props of an element of a type made from an expression
     /// ([`ExtendValue::Expr`]) that `extend="$x.prop"` makes of the value
     /// `p` names.
@@ -753,12 +765,20 @@ impl<'a> Planning<'a> {
             .steps
             .iter()
             .all(|s| matches!(s, Step::Elem(_) | Step::Iter(_)));
-        let other_type = plain_path
-            && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
-                ty != component_type
-                    && ty.structure_kind().is_none()
-                    && ty.type_decl() != crate::components::TypeDecl::ByElement
-            })
+        // A list extending a whole repeat, whose iterations may hold lists,
+        // is refused there too: a repeat stands for no one component.
+        let list_of_repeat = component_type.entry_row().is_some()
+            && self
+                .rd
+                .static_target(&self.ar, t, extend)
+                .is_some_and(|(rt, x)| matches!(self.rd.own_row(rt, x).body, Body::Repeat { .. }));
+        let other_type = (list_of_repeat
+            || plain_path
+                && matches!(self.rd.ref_target_type(&self.ar, t, extend), Ok(Some(ty)) if {
+                    ty != component_type
+                        && ty.structure_kind().is_none()
+                        && ty.type_decl() != crate::components::TypeDecl::ByElement
+                }))
             && !of_prop;
         // A referent typed from what is written in it that holds no
         // components (a `<selectFromSequence>`, a `<sort>`): its props are
@@ -989,7 +1009,9 @@ impl<'a> Planning<'a> {
         let one_value = match ty.def().extend_value {
             Some(ExtendValue::Scalar(_)) => true,
             Some(ExtendValue::Expr(_)) => {
-                self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number)
+                let kind = self.rd.ref_value_kind(&self.ar, t, p);
+                kind == Some(ValueKind::Number)
+                    || (kind == Some(ValueKind::Math) && self.names_collected(p))
             }
             _ => false,
         };
