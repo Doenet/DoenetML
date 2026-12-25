@@ -3479,13 +3479,20 @@ impl<'a> Planning<'a> {
             .collect()
     }
 
-    /// A piece of a point list, `(a, b)`, as its two coordinates.
+    /// A piece of a point list, `(a, b)`, `⟨a, b⟩` or arithmetic over such
+    /// (`(1,2)+(1,1)`, LISTS-1.6), as its two coordinates.
     fn piece_point(&mut self, t: TemplateId, toks: &[Token], text: &str) -> Result<[Source; 2]> {
         let bad = || Error::BadMath {
             text: text.to_string(),
             reason: crate::error::NO_PAIR.into(),
         };
-        let entries = crate::compile::ir::expr::tuple_entries(toks).ok_or_else(bad)?;
+        let Some(entries) = crate::compile::ir::expr::vector_entries(toks) else {
+            let [x, y] = self
+                .rd
+                .vector_point(&mut self.ar, t, toks)?
+                .ok_or_else(bad)?;
+            return Ok([x, y].map(|c| self.rd.plan_vector_coord(&mut self.ar, t, c)));
+        };
         if entries.len() != 2 {
             return Err(bad());
         }

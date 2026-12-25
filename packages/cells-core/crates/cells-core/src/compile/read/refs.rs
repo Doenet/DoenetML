@@ -7905,19 +7905,27 @@ impl<'a> SourceReader<'a> {
 
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,
     /// a `<shuffle>`) and every one it is given is a point: a reference
-    /// naming one, or a point written in it. Its entries are then points,
-    /// two cells each (LISTS-2.3, #4313).
+    /// naming one, or a point written in it, a pair of text beside one
+    /// (#4405). Its entries are then points, two cells each (LISTS-2.3,
+    /// #4313); not where one is written with another count of coordinates,
+    /// each entry then a math.
     fn orders_points(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         if el.node == NodeId::NONE || el.component_type.resolve_prop("componentOrder").is_none() {
             return false;
+        }
+        // As outlining settled it, once it has: a sort of a sort of points
+        // orders points too.
+        if let Some(kind) = self.settled.order_kinds.get(&(t, e)) {
+            return *kind == ValueKind::Point;
         }
         let d = self.dast;
         let node = el.node;
         let mut any = false;
         for &n in d.children(node) {
             match d.kind(n) {
-                NodeKind::Text if d.str(n).trim().is_empty() => {}
+                // Text beside points is pairs: the sort refuses any other.
+                NodeKind::Text => {}
                 NodeKind::Macro => {
                     let Ok(p) = self.plan_ref(ar, t, e, n) else {
                         return false;
@@ -7933,6 +7941,12 @@ impl<'a> SourceReader<'a> {
                     if self.ref_value_kind(ar, t, p) != Some(ValueKind::Point) && !vector() {
                         return false;
                     }
+                    if ar.refs[p.index()].entries.is_empty()
+                        && let Some((rt, x)) = self.static_target(ar, t, p)
+                        && self.written_dims(rt, x).is_some_and(|d| d != 2)
+                    {
+                        return false;
+                    }
                     any = true;
                 }
                 NodeKind::Element
@@ -7942,6 +7956,16 @@ impl<'a> SourceReader<'a> {
                                 == Some(ValueKind::Point)
                     }) =>
                 {
+                    let other = |x: &Child| match x {
+                        Child::Elem(k) => {
+                            self.elem(t, *k).node == n
+                                && self.written_dims(t, *k).is_some_and(|d| d != 2)
+                        }
+                        _ => false,
+                    };
+                    if self.outlined(t).elems[e.index()].children.iter().any(other) {
+                        return false;
+                    }
                     any = true;
                 }
                 _ => return false,
