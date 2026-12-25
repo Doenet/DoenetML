@@ -103,3 +103,69 @@ fn a_letter_or_a_math_drawn_takes_a_write() {
     fresh.restore_state(&doc.save_state()).unwrap();
     assert_eq!(text(&fresh, "p"), "hi there y + 1");
 }
+
+/// Letters and maths drawn from values written elsewhere: the range, what
+/// it excludes, and the combinations (CHOICES-2.6, #4637, #3004).
+#[test]
+fn letters_and_maths_read_their_parameters_from_values_written_elsewhere() {
+    for seed in 0..6 {
+        let doc = cells_core::testing::test_utils::load_with_seed(
+            r#"<setup><math name="f">x</math><math name="st">y</math><number name="n">2</number><text name="a">m</text><text name="z">v</text><number name="k">9</number>
+<list name="ml">x x+y</list><list name="tl" type="text">m <text>v</text></list><math name="e" extend="$f"/><text name="t">$a</text></setup>
+<p name="p1"><selectFromSequence type="math" from="$f" step="$st" length="$n" exclude="x"/></p>
+<p name="p2"><selectFromSequence type="math" from="x" step="y" length="3" exclude="$ml"/></p>
+<p name="p3"><selectFromSequence type="letters" from="$a" to="$z" step="$k" exclude="$t"/></p>
+<p name="p4"><selectFromSequence type="math" from="x" step="y" length="2" numToSelect="2" excludeCombinations="$ml"/></p>
+<p name="p5"><selectFromSequence type="math" from="x" step="y" length="2" numToSelect="2" excludeCombinations="(x+y $e)"/></p>
+<p name="p6"><selectFromSequence type="letters" from="m" step="9" length="2" numToSelect="2" excludeCombinations="$tl"/></p>
+<p name="p7"><selectFromSequence type="letters" from="m" step="9" length="2" numToSelect="2" excludeCombinations="($tl[2] $t)"/></p>"#,
+            seed,
+        )
+        .unwrap();
+        for (name, shows) in [
+            ("p1", "x + y"),
+            ("p2", "x + 2 y"),
+            ("p3", "v"),
+            ("p4", "x + y, x"),
+            ("p5", "x, x + y"),
+            ("p6", "v, m"),
+            ("p7", "m, v"),
+        ] {
+            assert_eq!(text(&doc, name), shows, "{name}, seed {seed}");
+        }
+    }
+}
+
+/// One of them that a reader can change is refused where it is read
+/// (CHOICES-2.3).
+#[test]
+fn letters_and_maths_read_no_value_a_reader_can_change() {
+    let setup = r#"<setup><math name="m">x</math><text name="t">m</text><number name="n">2</number></setup><mathInput bindValueTo="$m"/><textInput bindValueTo="$t"/><mathInput bindValueTo="$n"/>"#;
+    for (attrs, at) in [
+        (r#"type="math" from="$m" step="y" length="2""#, "from"),
+        (r#"type="math" from="x" step="$m" length="2""#, "step"),
+        (r#"type="math" from="x" step="y" length="$n""#, "length"),
+        (
+            r#"type="math" from="x" step="y" length="2" exclude="$m""#,
+            "exclude",
+        ),
+        (
+            r#"type="math" from="x" step="y" length="2" numToSelect="2" excludeCombinations="($m x+y)""#,
+            "excludeCombinations",
+        ),
+        (r#"type="letters" from="$t" length="2""#, "from"),
+        (
+            r#"type="letters" from="m" length="2" exclude="$t""#,
+            "exclude",
+        ),
+    ] {
+        let doc =
+            cells_core::testing::test_utils::load(&format!("{setup}<selectFromSequence {attrs}/>"))
+                .unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| (d.code, d.attribute.as_deref()))
+            .collect();
+        assert_eq!(found, [("doenet-e0070", Some(at))], "{attrs}");
+    }
+}

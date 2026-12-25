@@ -1366,7 +1366,7 @@ describe("events for a host", () => {
         });
     });
 
-    it("names each response's source as a field of the responses reaches it, null for none", async () => {
+    it("names each response's source by the shortest path that reaches it, null for none", async () => {
         const sources = async (source: string) => {
             const { worker, id, parsed } = await recording(source);
             await worker.dispatchAction({
@@ -1389,6 +1389,12 @@ describe("events for a host", () => {
         expect(
             await sources(
                 `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+            ),
+        ).toEqual(["m"]);
+        // Where another bears the name too, through what holds it.
+        expect(
+            await sources(
+                `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer><p name="t"><math name="m">3</math></p>`,
             ),
         ).toEqual(["s.m"]);
     });

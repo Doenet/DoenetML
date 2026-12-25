@@ -538,8 +538,8 @@ fn rendered_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring) -> Result<W
     }
     // Planned for what the document's tags imply alone (a `<text>` of a
     // reference beside a display setting): nothing names it, so nothing
-    // reads what is missing.
-    if !crate::compile::name_in_path("text") {
+    // reads what is missing. Nor does anything read one no name leads to.
+    if !crate::compile::name_in_path("text") || !ctx.can_be_named() {
         return Ok(Wire::absent());
     }
     let tag = ctx.component_type().tag();

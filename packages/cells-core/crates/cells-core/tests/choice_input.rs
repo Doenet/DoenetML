@@ -717,7 +717,7 @@ fn a_cases_choices_the_core_cannot_place_are_refused() {
         format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
         format!("<choiceInput><shuffle><choice>one</choice><choice>1</choice></shuffle>{case}</choiceInput>"),
         format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
-        format!(r#"<answer><choiceInput><choice credit="1">one</choice>{case}</choiceInput></answer>"#),
+        format!(r#"<answer><choiceInput selectMultiple><choice credit="1">one</choice>{case}</choiceInput></answer>"#),
         format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
         r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
         r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
@@ -732,4 +732,52 @@ fn a_cases_choices_the_core_cannot_place_are_refused() {
             doc.diagnostics()
         );
     }
+}
+
+/// What an answer records of a choice input whose choices come and go is
+/// the choice submitted: it, and what it earned, stay when others come or
+/// go, though the place chosen then shows another (#4447, ANSWERS-1.1).
+#[test]
+fn a_submitted_choice_stays_while_a_cases_choices_come_and_go() {
+    for award in ["", "<award><when>$c = one</when></award>"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b" prefill="true"/><answer name="a"><choiceInput name="c"><conditionalContent condition="$b"><choice>x</choice></conditionalContent><choice credit="1">one</choice><choice>two</choice></choiceInput>{award}</answer>
+            <p name="p">$a.creditAchieved|$a.submittedResponse|$a.currentResponse|$c.selectedIndex|$a.justSubmitted</p>"#
+        ))
+        .unwrap();
+        let [a, c] = ["a", "c"].map(|n| doc.resolve_path(n).unwrap());
+        doc.act(c, "updateSelectedIndices", &[2.0]);
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "1|one|one|2|true", "{award}");
+        set(&mut doc, "b", "value", 0.0);
+        assert_eq!(common::text(&doc, "p"), "1|one|two|2|false", "{award}");
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), "0|two|two|2|true", "{award}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(common::text(&doc, "p"), "0|two|one|2|false", "{award}");
+    }
+}
+
+/// Bound to a text, a choice input whose choices come and go chooses the
+/// one of those there that is that text, and none while it isn't there;
+/// choosing writes the text of the choice shown at the place (#4447).
+#[test]
+fn a_bound_choice_input_finds_its_choice_among_those_there() {
+    let mut doc = load(
+        r#"<textInput name="t" prefill="x"/><booleanInput name="b" prefill="true"/><choiceInput name="c" bindValueTo="$t"><conditionalContent condition="$b"><choice>x</choice></conditionalContent><choice>one</choice><choice>two</choice></choiceInput>
+        <p name="p">$t|$c.selectedIndex</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "x|＿");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "one|2");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "one|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "two|2");
 }

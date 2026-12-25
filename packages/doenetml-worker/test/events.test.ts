@@ -364,6 +364,169 @@ const DOCS: Record<string, [string, any[]]> = {
         `<graph><polygon name="p" vertices="(1,2) (3,4) (5,6)"/></graph><answer><award><when>true</when></award><considerAsResponses>$p.vertices</considerAsResponses></answer>`,
         [sub("answer")],
     ],
+    valuesMatrix: [
+        `<matrix name="M"><row>1 2</row></matrix><answer><award><when>$M=<matrix><row>1 2</row></matrix></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesNotMath: [
+        `<answer><award><when>$t.numWords=3 and $p.area=2 and $c.radius=1 and $c.center=(0,0) and $l.slope=1</when></award></answer><text name="t">a b c</text><graph><polygon name="p" vertices="(0,0) (2,0) (0,2)"/><circle name="c"/><line name="l" through="(0,0) (1,1)"/></graph>`,
+        [sub("answer")],
+    ],
+    valuesInterval: [
+        `<interval name="i">(1,2)</interval><subsetOfReals name="r">(1,2)</subsetOfReals><answer><award><when>true</when></award><considerAsResponses>$i $r</considerAsResponses></answer>`,
+        [sub("answer")],
+    ],
+    valuesFunctionConsidered: [
+        `<function name="f">x^2</function><answer><award><when>true</when></award><considerAsResponses>$f</considerAsResponses></answer>`,
+        [sub("answer")],
+    ],
+    valuesEntry: [
+        `<numberList name="s">4 5 6</numberList><math name="m">(a,b)</math><answer><award><when>$s[2]=5 and $m.x1=a and $m=(a,b)</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesInSection: [
+        `<section name="sec"><math name="m">y</math></section><answer><award><when>$sec.m=y</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesTwice: [
+        `<math name="m">y</math><answer><award><when>$m=y</when></award><award credit="0.5"><when>$m=z</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesRepeat: [
+        `<repeat name="r" for="7 8" valueName="v"><math name="m">$v x</math></repeat><answer><award><when>$r[2].m=8x</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesExtended: [
+        `<math name="m">y</math><math name="k" extend="$m"/><number name="n" copy="$q"/><number name="q">3</number><answer><award><when>$k=y and $n=3</when></award></answer>`,
+        [sub("answer")],
+    ],
+    markedSum: [
+        `<math name="m">y</math><answer><award><when><math isResponse>$m+1</math>=y+1</when></award></answer>`,
+        [sub("answer")],
+    ],
+    markedNamed: [
+        `<math name="m">y</math><answer><award><when><math isResponse name="k" extend="$m"/>=y</when></award></answer>`,
+        [sub("answer")],
+    ],
+    markedList: [
+        `<mathInput name="a" prefill="3"/><mathInput name="b" prefill="4"/><answer><award><when><list type="math" isResponse>$a $b</list>=<list type="math">3 4</list></when></award></answer>`,
+        [sub("answer")],
+    ],
+    markedTexts: [
+        `<textInput name="a" prefill="p"/><textInput name="b" prefill="q"/><answer><award><when><list type="text" isResponse>$a $b</list>=<list type="text">p q</list></when></award></answer>`,
+        [sub("answer")],
+    ],
+    consideredInput: [
+        `<answer><mathInput name="a"/><award><when>$a=x</when></award><considerAsResponses>$n $a</considerAsResponses></answer><number name="n">3</number>`,
+        [sub("answer")],
+    ],
+    consideredElements: [
+        `<answer><mathInput name="a"/><award><when>$a=x</when></award><considerAsResponses><math>x+1</math><text>hi</text><point>(1,2)</point></considerAsResponses></answer>`,
+        [sub("answer")],
+    ],
+    valuesNumberListLate: [
+        `<numberInput name="q" prefill="2"/><numberList name="s">1 $q</numberList><answer><award><when>$s=<numberList>1 2</numberList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesTextLate: [
+        `<textInput name="q" prefill="ho"/><answer><award><when>$q=ho</when></award></answer>`,
+        [
+            sub("answer"),
+            st("textInput", { do: "typeText", value: "hi" }),
+            sub("answer"),
+        ],
+    ],
+    valuesListLate: [
+        `<mathInput name="q" prefill="2"/><mathList name="s">1 $q</mathList><answer><award><when>$s=<mathList>1 2</mathList></when></award></answer>`,
+        [
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "9" }),
+            sub("answer"),
+        ],
+    ],
+    valuesLineLate: [
+        `<mathInput name="q" prefill="1"/><graph><line name="l">y=$q x</line></graph><answer><award><when>$l=(y=x)</when></award></answer>`,
+        [
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "9" }),
+            sub("answer"),
+        ],
+    ],
+    markedLate: [
+        `<mathInput name="q" prefill="1"/><answer><award><when><math isResponse>$q+1</math>=2</when></award></answer>`,
+        [
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "9" }),
+            sub("answer"),
+        ],
+    ],
+    inNamedRepeat: [
+        `<repeat name="r" for="1 2" valueName="v"><answer><mathInput name="i"/><award>$v</award></answer></repeat>`,
+        [
+            st("mathInput", { do: "typeMath", value: "x/2" }, 1),
+            sub("answer", 1),
+        ],
+    ],
+    repeatInAnswer: [
+        `<answer><repeat for="1 2" valueName="v"><mathInput name="i"/></repeat><mathInput name="j"/><award><when>$j=1</when></award></answer>`,
+        [sub("answer")],
+    ],
+    copiedSection: [
+        `<section name="s"><answer name="a"><mathInput name="i"/><award>1</award></answer></section><section copy="$s" name="u"/>`,
+        [sub("answer", 1)],
+    ],
+    sameNames: [
+        `<section name="s"><answer name="a"><mathInput name="i"/><award>1</award></answer></section><section name="u"><answer name="a"><mathInput name="i"/><award>1</award></answer></section>`,
+        [sub("answer", 1)],
+    ],
+    copiedOriginal: [
+        `<answer name="a"><mathInput name="i"/><award>1</award></answer><answer copy="$a" name="b"/>`,
+        [sub("answer")],
+    ],
+    copiedNoName: [
+        `<answer name="a"><mathInput name="i"/><award>1</award></answer><answer copy="$a"/>`,
+        [sub("answer", 1)],
+    ],
+    markedBooleans: [
+        `<booleanInput name="a"/><booleanInput name="b"/><answer><award><when><list type="boolean" isResponse>$a $b</list>=<list type="boolean">true false</list></when></award></answer>`,
+        [sub("answer")],
+    ],
+    markedOwn: [
+        `<answer><mathInput name="q"/><award><when><math isResponse>$q+1</math>=x+1</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "x" }), sub("answer")],
+    ],
+    markedMixed: [
+        `<math name="m">y</math><math name="n">z</math><answer><award><when><math isResponse>$m+1</math>=y+1 and $n=z</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesNaN: [
+        `<number name="n">0/0</number><number name="k">1/0</number><answer><award><when>$n=1 and $k=2</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesBlank: [
+        `<mathInput name="q"/><number name="n">$q</number><math name="m"/><text name="t"/><answer><award><when>$n=1 and $m=2 and $t=a</when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesTextList: [
+        `<textList name="s">a b</textList><answer><award><when>$s=<textList>a b</textList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesListEmpty: [
+        `<mathList name="s"/><answer><award><when>$s=<mathList>1 2</mathList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    inNamedParagraph: [
+        `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer>`,
+        [sub("answer")],
+    ],
+    inNamedParagraphTwice: [
+        `<answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer><p name="t"><math name="m">3</math></p>`,
+        [sub("answer")],
+    ],
+    inNamedSection: [
+        `<section name="t"><answer name="a"><p name="s"><mathInput name="m"/></p><award>x</award></answer></section>`,
+        [sub("answer")],
+    ],
     marked: [
         `<answer><award><when><math isResponse>x+1</math>=x and <number isResponse>7</number>=8 and <text isResponse>q</text>=r</when></award></answer>`,
         [sub("answer")],
@@ -624,35 +787,36 @@ const DOCS: Record<string, [string, any[]]> = {
  * and why. Each is expected to differ: take it out of the list when it stops.
  */
 const DIFFERS: Record<string, string> = {
-    ...Object.fromEntries(
-        [
-            "values",
-            "valuesNumber",
-            "valuesMath",
-            "valuesText",
-            "valuesBoolean",
-            "valuesCoord",
-            "valuesCoords",
-            "valuesVector",
-            "valuesLine",
-            "valuesSlider",
-            "valuesNumberList",
-            "valuesMathList",
-            "valuesVertices",
-            "marked",
-            "answerPoint",
-        ].map((name) => [
-            name,
-            "a value an answer records with no input: its type, source or entries",
-        ]),
-    ),
-    extended:
-        "a copied answer's input is `i` from it (ANSWERS-1.2); JavaScript says `b.i`",
     copiedChoice: "JavaScript gives a copied answer no `answerNumber`",
-    inRepeat:
-        "an input in an answer in a repeat has a path from it (ANSWERS-1.2); JavaScript says none",
-    choiceMath:
-        "a choice beside one that is an error is a text in JavaScript, and a math here",
+    copiedNoName: "JavaScript gives a copied answer no `answerNumber`",
+    extended: "JavaScript gives a copied answer no `answerNumber`",
+    inNamedRepeat:
+        "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
+    ...Object.fromEntries(
+        ["inNamedParagraph", "inNamedParagraphTwice", "inNamedSection"].map(
+            (name) => [
+                name,
+                "an input in a `<p>` in its answer has a path; JavaScript says none",
+            ],
+        ),
+    ),
+    repeatInAnswer:
+        "an input in a repeat in its answer is a response of it; JavaScript records none",
+    valuesLine:
+        "a line where a math is read is its equation (REFERENCES-2.2); JavaScript records an empty text, and no credit",
+    valuesLineLate:
+        "a line where a math is read is its equation (REFERENCES-2.2); JavaScript records an empty text, and no credit",
+    valuesFunctionConsidered:
+        "a function is recorded as its formula; JavaScript records an empty text",
+    valuesTwice:
+        "one value named in two whens is one response (ANSWERS-2.1); JavaScript records it twice",
+    consideredInput:
+        "an input named in a when and considered is one response (ANSWERS-2.1); JavaScript records it twice",
+    valuesRepeat: "a value in a repeat's iteration has no path here",
+    markedNamed:
+        "a named `isResponse` math made from one reference is recorded as what it refers to",
+    valuesTextList:
+        "a list of texts a when names by reference isn't recorded here",
 };
 /** The documents whose `answered` and `selected` events differ from the
  * JavaScript core's, and why. Each is expected to differ: take it out of the

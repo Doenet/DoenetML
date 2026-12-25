@@ -228,6 +228,10 @@ pub enum Bracketed {
     /// Alone between a pair of brackets of this kind, `($l)`, `{$l}`: the
     /// value they make of its items.
     Alone(Shape),
+    /// A vector's coordinates, a tuple in round brackets or in angle ones
+    /// as a flag, the last input of what makes it, says
+    /// (`displayWithAngleBrackets`, #3428).
+    Angled,
     /// One entry among others between brackets, `($l, 7)`: its items are
     /// entries there, spliced in by the shape around it.
     Entry,

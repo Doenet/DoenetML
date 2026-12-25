@@ -195,7 +195,7 @@ impl<'a> Planning<'a> {
             return Ok(None);
         }
         // One whose source is known to write none has none to read.
-        if !self.a_source_writes(t, p, name) {
+        if !self.a_source_writes(t, p, name) && !self.rd.dast.mentions_part(name) {
             return Ok(None);
         }
         of.display = RefDisplay::Prop(Box::new(of.display), name);
@@ -226,6 +226,28 @@ impl<'a> Planning<'a> {
             }
         }
         true
+    }
+
+    /// What a graph's `fixAxes` spares of element `e`: all but its bounds
+    /// and its scales, and the ports past the table its bounds are kept in
+    /// (graph.fix-axes).
+    fn all_but_bounds(&self, t: TemplateId, e: ElemId) -> Vec<u16> {
+        const BOUNDS: [&str; 6] = ["xmin", "xmax", "ymin", "ymax", "xScale", "yScale"];
+        let is_bound = |name: &str| BOUNDS.iter().any(|b| b.eq_ignore_ascii_case(name));
+        let ty = self.rd.own_row(t, e).component_type;
+        let given = self.planned.given.get(&(t, e)).into_iter().flatten();
+        let kept = given.filter_map(|(id, port)| match id {
+            GivenId::Attr(a, _) if is_bound(a.name()) => {
+                Some(crate::compile::ir::HOLDS_PAST_TABLE | port.index() as u16)
+            }
+            _ => None,
+        });
+        (ty.prop_defs().iter().enumerate())
+            .filter(|(_, d)| !is_bound(d.name))
+            .map(|(i, _)| i as u16)
+            .chain([crate::compile::ir::SPARES_PAST_TABLE])
+            .chain(kept)
+            .collect()
     }
 
     /// The port of element `e`'s `positionFromAnchor` kept as an echo, if
@@ -316,6 +338,24 @@ impl<'a> Planning<'a> {
                 Some(giver) => Some(self.giver_flag(giver, row.name)?),
                 None => self.source_s_flag(t, e, row.name)?,
             };
+            // One the source names, with no value from elsewhere, is a value
+            // of its own, which an input bound to it writes (#4076).
+            let flag = match flag {
+                None if self.rd.dast.mentions_part(row.name) => Some(0.0),
+                Some(Source::Leaf(Leaf::Const(v))) if self.rd.dast.mentions_part(row.name) => {
+                    Some(v)
+                }
+                _ => None,
+            }
+            .map(|v| {
+                Source::Flow(Flow::Alias(self.hidden_given_flag(
+                    t,
+                    e,
+                    row.name,
+                    Source::given(v),
+                )))
+            })
+            .or(flag);
             // A type with a prop of the attribute's name (a graph's
             // `fixAxes`) holds the flag as a value too, set while it or
             // the element's `fixed` is (ADR 0100).
@@ -340,10 +380,8 @@ impl<'a> Planning<'a> {
                 Source::Flow(Flow::Alias(Arg::Own(port))) => HoldFlag::Own(port),
                 _ => unreachable!("a giver's flag is a constant or a reference"),
             };
-            by.push(HoldBy {
-                flag,
-                spares: Vec::new(),
-            });
+            let spares = self.all_but_bounds(t, e);
+            by.push(HoldBy { flag, spares });
         }
         Ok(Hold(by))
     }
@@ -1158,19 +1196,27 @@ pub(in crate::compile) fn entry_spares(
 }
 
 /// The table ports flag `k` of [`HOLD_PROPS`] does not hold on a
-/// `component_type`: `fixed` spares a button's all but its anchor, and
-/// any other type's itself, as the current core's
+/// `component_type`: `fixed` spares a button's all but where it is and
+/// the settings that say what a reader may do with it, and any other type's itself, as the current core's
 /// `ignoreFixed` does, so what fixed it can release it; `fixLocation`
 /// spares the type's 0/1 props, its settings beside its location
 /// (`draggable`, `hide`, the flags themselves).
 fn spares(component_type: ComponentType, k: usize) -> Vec<u16> {
     // A button has no value for `fixed` to hold: it still acts, writing
-    // through its target (INHERITANCE-1.4). In a graph, `fixed` holds
-    // where it is drawn.
+    // through its target (INHERITANCE-1.4). `fixed` holds where it is
+    // drawn in a graph, and, as an input's, whether it is disabled,
+    // drags or moves (INHERITANCE-1.1, #4252).
     if k == 0 && component_type.is_button() {
         let anchor = component_type.anchor_props().unwrap_or([usize::MAX; 2]);
+        let held = [
+            "positionFromAnchor",
+            "draggable",
+            HOLD_PROPS[1],
+            HOLD_PROPS[DISABLED],
+        ]
+        .map(|name| component_type.prop_index(name));
         return (0..component_type.prop_defs().len())
-            .filter(|pi| !anchor.contains(pi))
+            .filter(|pi| !anchor.contains(pi) && !held.contains(&Some(*pi)))
             .map(|pi| pi as u16)
             .collect();
     }

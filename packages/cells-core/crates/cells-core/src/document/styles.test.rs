@@ -442,3 +442,39 @@ fn a_definition_in_a_case_is_checked_at_load() {
     });
     assert_eq!(n.count(), 2, "{errors:?}");
 }
+
+/// A module's or a group's definitions are written wherever it is copied,
+/// extended or shown (`$m`), not only in the division of its source; the
+/// last copy's own value of what one reads is the division's.
+#[test]
+fn a_copied_module_brings_its_definitions_to_the_division_it_is_in() {
+    let define = r#"<styleDefinition styleNumber="1" lineColor="red"/>"#;
+    let line = |name: &str| format!(r#"<graph><line name="{name}"/></graph>"#);
+    for copy in [
+        r#"<module copy="$m" name="c"/>"#,
+        r#"<module extend="$m" name="c"/>"#,
+        r#"<module copy="$x" name="c"/>"#,
+        "$m",
+    ] {
+        let doc = load(&format!(
+            r#"<section><module name="m">{define}{}</module></section><section><module name="x" copy="$m"/></section><section>{copy}{}</section>{}"#,
+            line("l"),
+            line("k"),
+            line("out"),
+        ))
+        .unwrap();
+        assert_eq!(style_value(&doc, "k", "lineColor"), "red", "{copy}");
+        if copy != "$m" {
+            assert_eq!(style_value(&doc, "c.l", "lineColor"), "red", "{copy}");
+        }
+        assert_ne!(style_value(&doc, "out", "lineColor"), "red", "{copy}");
+    }
+    let doc = load(&format!(
+        r#"<setup><module name="m"><moduleAttributes><text name="col">red</text></moduleAttributes><styleDefinition styleNumber="1" lineColor="$col"/></module></setup><section><module copy="$m"/><module copy="$m" col="green"/>{}</section>{}"#,
+        line("k"),
+        line("out"),
+    ))
+    .unwrap();
+    assert_eq!(style_value(&doc, "k", "lineColor"), "green");
+    assert_eq!(style_value(&doc, "out", "lineColor"), "red");
+}

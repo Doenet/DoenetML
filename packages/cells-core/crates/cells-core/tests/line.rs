@@ -116,3 +116,45 @@ fn an_equation_of_no_line_is_a_blank_line_with_a_warning() {
         assert_eq!(said, [None, Some("equation")], "{math}");
     }
 }
+
+/// A line through a point with a symbol has its equation, slope,
+/// intercepts and coefficients as math, as the current core does
+/// (ADR 0139, #4066), its second point by a slope or a direction too; one
+/// whose slope is a symbol is blank.
+#[test]
+fn a_line_through_symbolic_points_has_its_equation() {
+    for (line, shown) in [
+        (
+            r#"through="(a,b) (c,d)""#,
+            "0 = a d - b c + x (b - d) + y (-a + c) | (b - d)/(a - c) | (a d - b c)/(-b + d) | (a d - b c)/(a - c) | b - d | -a + c | a d - b c",
+        ),
+        (
+            r#"through="$A (3,m)" variables="s t""#,
+            "0 = m + s (-m + 2) + 2 t - 6 | (m - 2)/2 | (m - 6)/(m - 2) | (-m + 6)/2 | -m + 2 | 2 | m - 6",
+        ),
+        (
+            r#"through="(1,b)" slope="2""#,
+            "0 = -0.447 b - 0.894 x + 0.447 y + 0.894 | 2 | 1.12 (-0.447 b + 0.894) | 2.24 (0.447 b - 0.894) | -0.894 | 0.447 | -0.447 b + 0.894",
+        ),
+        (
+            r#"through="(a,2) (a,5)""#,
+            "0 = 3 a - 3 x | ∞ | a | NaN | -3 | 0 | 3 a",
+        ),
+        (r#"through="(a,b) (a,b)""#, "＿ | ＿ | ＿ | ＿ | 0 | 0 | 0"),
+        (
+            r#"through="(a,b)" slope="m""#,
+            "＿ | ＿ | ＿ | ＿ | ＿ | ＿ | ＿",
+        ),
+        (
+            r#"through="(1,2) (3,5)""#,
+            "0 = -3 x + 2 y - 1 | 1.5 | -0.333 | 0.5 | -3 | 2 | -1",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><point name="A">(1,2)</point></setup><line name="l" {line}/>
+            <p name="p">$l.equation | $l.slope | $l.xIntercept | $l.yIntercept | $l.coeffvar1 | $l.coeffvar2 | $l.coeff0</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{line}");
+    }
+}

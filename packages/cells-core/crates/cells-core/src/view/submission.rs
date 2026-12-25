@@ -35,34 +35,32 @@ impl Document {
     /// records: read just after the submission, while the choices chosen
     /// are those submitted.
     pub fn submission(&self, answer: CompIdx) -> Vec<SubmittedResponse> {
-        let sources = self.answer_response_sources(answer);
         let own_list = self.answer_submitted_list(answer);
         // The inputs that name it with `forAnswer`, then its own, each as
         // they stand in the document, then the values it records.
         let mut recorded: Vec<_> = self
             .answer_recorded(answer)
             .into_iter()
-            .zip(sources)
             .enumerate()
             .collect();
-        recorded.sort_by_key(|&(_, ((_, input), _))| match input {
+        recorded.sort_by_key(|&(_, (_, input))| match input {
             Some(input) => (u8::from(self.is_within(input, answer)), input.index()),
             None => (2, 0),
         });
         recorded
             .into_iter()
-            .map(|(k, ((submitted, input), source))| {
+            .flat_map(|(k, (submitted, input))| {
                 let own: &[CellIdx] = if k == 0 { &own_list } else { &[] };
                 let (response, text, component_type) = match input {
                     Some(input) => self.input_submission(input, submitted, own),
-                    None => self.value_submission(submitted),
+                    None => return self.recorded_submission(answer, submitted),
                 };
-                SubmittedResponse {
+                vec![SubmittedResponse {
                     response,
                     text,
                     component_type,
-                    source,
-                }
+                    source: input.and_then(|input| self.input_path(answer, input)),
+                }]
             })
             .collect()
     }
@@ -74,6 +72,47 @@ impl Document {
         let maths = self.chooses_maths(input);
         self.choice_response(input, place, maths)
             .map(|(_, text)| text)
+    }
+
+    /// The shortest path that names `input` from beside `answer`: `i`, or
+    /// `b.i` where `i` alone names another (a copied answer's original's),
+    /// or `r[2].i`; none where no path reaches it (one in a repeat with no
+    /// name).
+    fn input_path(&self, answer: CompIdx, input: CompIdx) -> Option<String> {
+        let mut path = self.name(input)?.to_string();
+        // A clone's from the document, where its original's name is taken.
+        let written = self.components.dast_node[input.index()] != NodeId::NONE;
+        let beside = self.parent(answer).filter(|_| written);
+        let names_it = |path: &str| self.reaches(path, beside) == Some(input);
+        let mut below = input;
+        let mut at = self.parent(input);
+        let mut found = names_it(&path).then(|| path.clone());
+        while let Some(c) = at {
+            // In a repeat, the iteration it is in, reached by name alone.
+            let k = self.iteration_of(c, below);
+            if k.is_some() && self.name(c).is_none() {
+                return None;
+            }
+            if let Some(n) = self.name(c)
+                && found.is_none()
+            {
+                let step = match k {
+                    Some(k) => format!("{n}[{k}]"),
+                    None => n.to_string(),
+                };
+                // From here to the input alone, else through each name
+                // between.
+                let own = path.rsplit('.').next().unwrap_or(&path);
+                found = Some(format!("{step}.{own}")).filter(|path| names_it(path));
+                path = format!("{step}.{path}");
+                if found.is_none() {
+                    found = names_it(&path).then(|| path.clone());
+                }
+            }
+            below = c;
+            at = self.parent(c);
+        }
+        found
     }
 
     /// Whether `c` is somewhere inside `outer`.
@@ -155,6 +194,75 @@ impl Document {
         }
     }
 
+    /// What `answer` submitted of a value of the document, in cell
+    /// `submitted`, as the type its response says it is (`recorded`).
+    fn recorded_submission(&self, answer: CompIdx, submitted: CellIdx) -> Vec<SubmittedResponse> {
+        let (mut response, mut text, mut component_type) = self.value_submission(submitted);
+        let of = self.response_components(answer).into_iter().find(|&c| {
+            self.component_type(c)
+                .def()
+                .submit
+                .is_some_and(|s| self.comp_cells(c)[s.submitted] == submitted)
+        });
+        let told = of
+            .and_then(|c| prop_cell(self, c, "recorded"))
+            .and_then(|cell| self.text_of(self.cells[cell.index()]))
+            .filter(|told| !told.is_empty());
+        let mut source = None;
+        if let Some(told) = told {
+            let (kind, name) = told.split_once(' ').unwrap_or((told, ""));
+            component_type = kind.into();
+            // The entries of a property, a response each.
+            if kind == "each" {
+                let texts = self.math_item_texts(submitted);
+                let (items, texts) = match (entries(&response), texts) {
+                    (Some(items), Some(texts)) => (items, texts),
+                    _ => (vec![response], vec![text]),
+                };
+                return (items.into_iter().zip(texts))
+                    .map(|(entry, text)| SubmittedResponse {
+                        text,
+                        response: as_vector(entry),
+                        component_type: name.into(),
+                        source: None,
+                    })
+                    .collect();
+            }
+            source = (!name.is_empty()).then(|| name.into());
+            let listed = of.and_then(|c| self.recorded_entries(c));
+            match kind {
+                _ if listed.is_some() => {
+                    let (items, texts): (Vec<Value>, Vec<String>) =
+                        listed.into_iter().flatten().unzip();
+                    (response, text) = (Value::Array(items), texts.join(", "));
+                }
+                "boolean" => {
+                    let on = self.cells[submitted.index()] == 1.0;
+                    (response, text) = (on.into(), on.to_string());
+                }
+                _ if kind.ends_with("List") => {
+                    let kept = std::mem::take(&mut response);
+                    response = Value::Array(match entries(&kept) {
+                        Some(items) => items.into_iter().map(as_vector).collect(),
+                        None if self.cells[submitted.index()].is_nan() => Vec::new(),
+                        None => vec![as_vector(kept)],
+                    });
+                    if response.as_array().is_some_and(Vec::is_empty) {
+                        text = String::new();
+                    }
+                }
+                "point" | "vector" | "coords" => response = as_vector(response),
+                _ => {}
+            }
+        }
+        vec![SubmittedResponse {
+            response,
+            text,
+            component_type,
+            source,
+        }]
+    }
+
     /// What an answer submitted of a value it records (ADR 0098).
     fn value_submission(&self, submitted: CellIdx) -> (Value, String, String) {
         let v = self.cells[submitted.index()];
@@ -167,11 +275,15 @@ impl Document {
                 let (value, text) = self.math_response(submitted);
                 (value, text, "math".into())
             }
-            _ => (
-                serde_json::Number::from_f64(v).map_or(Value::Null, Value::Number),
-                crate::program::texts::js_number_text(v),
-                "number".into(),
-            ),
+            _ => {
+                let text = crate::program::texts::js_number_text(v);
+                let value = match serde_json::Number::from_f64(v) {
+                    Some(n) => Value::Number(n),
+                    // As that core writes one JSON has no form for.
+                    None => special_number(&text),
+                };
+                (value, text, "number".into())
+            }
         }
     }
 
@@ -179,7 +291,17 @@ impl Document {
     /// records maths then (TYPES-1.1), as an answer's `<choice>`s do too.
     fn chooses_maths(&self, input: CompIdx) -> bool {
         let choices = children_of_type(self, choice_source(self, input), "choice");
-        !choices.is_empty() && choices.iter().all(|&c| self.choice_math(c).is_some())
+        // An error's box in place of what a choice holds is no math.
+        let boxes = self.error_boxes();
+        let in_error = |choice: CompIdx| {
+            boxes.iter().any(|b| {
+                b.place == crate::document::BoxPlace::Instead && self.parent(b.at) == Some(choice)
+            })
+        };
+        !choices.is_empty()
+            && choices
+                .iter()
+                .all(|&c| self.choice_math(c).is_some() && !in_error(c))
     }
 
     /// The math a `<choice>` holds alone, as a number is too; none for one
@@ -193,10 +315,40 @@ impl Document {
             .filter(|cell| self.value_types[cell.index()] == ValueType::Math)
     }
 
+    /// The entries response `c` submitted of a list of texts or booleans it
+    /// holds one cell each of; none for any other response.
+    fn recorded_entries(&self, c: CompIdx) -> Option<Vec<(Value, String)>> {
+        let (_, submitted) = self.list_response(c)?;
+        let ty = self.component_type(c);
+        let flags = ty.shape().sequence_position("submittedFlags")?;
+        let cells = self.comp_cells(c);
+        let flags: Vec<CellIdx> = ty
+            .sequence_slots(cells.len(), flags)
+            .map(|pi| cells[pi])
+            .collect();
+        Some(
+            submitted
+                .iter()
+                .enumerate()
+                .map(|(k, &cell)| {
+                    let v = self.cells[cell.index()];
+                    if self.value_types[cell.index()] == ValueType::Text && !v.is_nan() {
+                        let text = self.text_of(v).unwrap_or_default().to_string();
+                        return (text.clone().into(), text);
+                    }
+                    let on = flags
+                        .get(k)
+                        .is_some_and(|cell| self.cells[cell.index()] == 1.0);
+                    (on.into(), on.to_string())
+                })
+                .collect(),
+        )
+    }
+
     /// A math cell's tree and its text, the blank where it holds none.
     fn math_response(&self, cell: CellIdx) -> (Value, String) {
         match serde_json::from_str(&self.math_ast(cell)) {
-            Ok(value) => (value, self.math_text(cell)),
+            Ok(value) => (with_special_numbers(value), self.math_text(cell)),
             Err(_) => (BLANK.into(), BLANK.into()),
         }
     }
@@ -215,6 +367,36 @@ impl Document {
             .and_then(|cell| self.text_of(self.cells[cell.index()]))
             .map_or_else(|| self.rendered_text(choice), str::to_string);
         Some((text.clone().into(), text))
+    }
+}
+
+/// A point's tree as that core holds one: a vector, not a tuple.
+fn as_vector(mut value: Value) -> Value {
+    if let Value::Array(items) = &mut value
+        && items.first().is_some_and(|head| head == "tuple")
+    {
+        items[0] = "vector".into();
+    }
+    value
+}
+
+/// A number JSON has no form for, `NaN` or `Infinity`, as that core writes
+/// it.
+fn special_number(text: &str) -> Value {
+    serde_json::json!({ "objectType": "special-numeric", "stringValue": text })
+}
+
+/// `tree` with each number JSON has no form for as that core writes it.
+fn with_special_numbers(tree: Value) -> Value {
+    match tree {
+        Value::Array(items) => items.into_iter().map(with_special_numbers).collect(),
+        Value::Object(o) => match o.get("$").and_then(Value::as_str) {
+            Some("Inf") => special_number("Infinity"),
+            Some("-Inf") => special_number("-Infinity"),
+            Some("NaN") => special_number("NaN"),
+            _ => Value::Object(o),
+        },
+        other => other,
     }
 }
 

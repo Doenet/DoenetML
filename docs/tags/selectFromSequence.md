@@ -377,23 +377,6 @@ doenetML: |
 variants: [1, 2, 3, 4, 5, 6, 7, 8]
 # each list written bare is one combination, which leaves one order of two values
 expect: { shows: "«m» true «l» true x + y, x v, m" }
-expectedFailures:
-    cells:
-        ref: "#4637"
-        reason: "combinations of letters or maths read from references are refused (cells-unsupported)"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
-            - "after the load (variant 3): shows"
-            - "after the load (variant 4): shows"
-            - "after the load (variant 5): shows"
-            - "after the load (variant 6): shows"
-            - "after the load (variant 7): shows"
-            - "after the load (variant 8): shows"
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"m\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence name=\"l\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"math\" from=\"x\" step=\"y\" length=\"2\"'
-            - 'unexpected error cells-unsupported at "<selectFromSequence type=\"letters\" from=\"m\" step=\"9\"'
 ```
 
 ```yaml case

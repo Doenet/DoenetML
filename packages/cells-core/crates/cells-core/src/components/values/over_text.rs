@@ -253,6 +253,7 @@ pub(crate) mod boolean_list {
                 OpSpec::Sym(SymKind::TextEquals {
                     case_insensitive: true,
                     exact: false,
+                    blanks: true,
                 }),
                 vec![piece, word],
             ),
