@@ -3257,7 +3257,9 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
-        const PLAN_CTX_METHODS: usize = 255;
+        // `names_a_part`: a coordinate that is no number shows its math in a
+        // text (ADR 0139).
+        const PLAN_CTX_METHODS: usize = 256;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

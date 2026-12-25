@@ -2759,6 +2759,14 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shown_by(self.t, p)
     }
 
+    /// Whether `p` names a property of what has no value of its own (a
+    /// point's `x`), not a component's value.
+    pub(crate) fn names_a_part(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()]
+            .prop
+            .is_some_and(|rp| rp.of.prop_index("value").is_none())
+    }
+
     /// Whether reference `p` names a list written `displayWithCommas="false"`
     /// (or `asList="false"`), whose items a text holds with nothing between
     /// them (LISTS-1.1, #4311), as the view shows them.
