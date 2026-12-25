@@ -2079,3 +2079,49 @@ fn an_item_in_error_is_a_blank_in_its_list() {
         assert_eq!(text(&doc, "t"), shown, "{items}");
     }
 }
+
+/// What does nothing where it is written is a warning (DIAGNOSTICS-2.1,
+/// DIAGNOSTICS-2.8): a style no division reads (#4196, #4197), a collect
+/// that can gather nothing (#3887), and a place on a tabular's row or cell
+/// (#4037). None where something reads it, or could be gathered.
+#[test]
+fn what_does_nothing_where_it_is_written_is_a_warning() {
+    for (src, codes) in [
+        (
+            r#"<p><stylePalette palette="okabeIto"/>a</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<p><setup><styleDefinition styleNumber="2"/></setup>a</p>"#,
+            vec!["doenet-w0107"],
+        ),
+        (
+            r#"<setup><stylePalette palette="okabeIto"/></setup><section><group><styleDefinition styleNumber="2" lineColor="red"/></group></section>"#,
+            vec![],
+        ),
+        (
+            r#"<p name="q"><math>1</math></p><collect from="$q" componentType="point"/>"#,
+            vec!["cells-collect-gathers-nothing"],
+        ),
+        (
+            r#"<p name="q"><math>1</math></p><collect from="$q" componentType="math" maxNumber="0"/>"#,
+            vec!["cells-collect-gathers-nothing"],
+        ),
+        (
+            r#"<math name="m">1</math><p name="q">$m</p><collect from="$q" componentType="point"/>"#,
+            vec![],
+        ),
+        (
+            r#"<tabular><row rowNum="5"><cell colNum="3">A</cell></row></tabular>"#,
+            vec!["cells-attribute-ignored"; 2],
+        ),
+        (
+            r#"<spreadsheet><row rowNum="2"><cell colNum="3">1</cell></row></spreadsheet>"#,
+            vec![],
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}

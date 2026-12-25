@@ -63,6 +63,7 @@ pub(crate) fn take_out_invalid(d: &mut Dast) {
                 },
                 ("length", _) => match number() {
                     None => Some(Rejected::Number),
+                    Some(v) if v == f64::INFINITY => Some(Rejected::Number),
                     Some(v) => (crate::program::js_round(v) < 0.0).then_some(Rejected::Negative),
                 },
                 (_, None | Some(SeqKind::Math)) => None,

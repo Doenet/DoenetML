@@ -298,7 +298,7 @@ pub(super) fn plan_as(
         };
         let coords = coords
             .into_iter()
-            .map(|c| ctx.as_number(&mut wiring, c))
+            .map(|c| as_coordinate(ctx, &mut wiring, c))
             .collect();
         Some(given_coords(coords, children_leaf))
     } else {
@@ -398,7 +398,7 @@ pub(super) fn plan_as(
             },
         );
     }
-    let [ox, oy, oz] = overrides.map(|o| o.map(|o| ctx.as_number(&mut wiring, o)));
+    let [ox, oy, oz] = overrides.map(|o| o.map(|o| as_coordinate(ctx, &mut wiring, o)));
     let (x, y, z) = (coord(0, ox), coord(1, oy), coord(2, oz));
     let (z, num_dimensions) = match follows {
         Some(p) => {
@@ -527,6 +527,24 @@ pub(super) fn plan_as(
             .chain(extra),
     );
     Ok(wiring)
+}
+
+/// A coordinate that is one reference, as the number it is: a list's entry
+/// (`($ml[1], 2)`), whose cell may hold math, the number that math is, or
+/// the math itself when it is none, as a `<math>`'s is (LISTS-1.2, #4440);
+/// a text, the math it writes.
+fn as_coordinate(ctx: &PlanCtx<'_, '_>, wiring: &mut ElemWiring, coord: Source) -> Source {
+    match coord {
+        Source::Flow(Flow::Alias(arg @ Arg::Ref(p, crate::compile::ir::Sel::Whole)))
+            if matches!(
+                ctx.entry_kind(&ListEntry::Ref(p)),
+                None | Some(ValueKind::Math)
+            ) =>
+        {
+            Source::op(OpSpec::Sym(SymKind::Coordinate), vec![arg, arg])
+        }
+        coord => ctx.as_number(wiring, coord),
+    }
 }
 
 /// A point's coordinates, a literal coordinate a given leaf whose identity

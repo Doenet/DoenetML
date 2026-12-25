@@ -616,4 +616,13 @@ spec! {
                   <point extend="$c.selectedValue"/>"#;
         diagnostics["doenet-e0065"]
     }
+
+    // A list's entry is its item (LISTS-1.2, #4440): a number, or a symbol,
+    // which the point keeps.
+    case "coordinates that are entries of lists of numbers and maths" {
+        doenet r#"<list name="nl" type="number">1 2.5</list><list name="ml" type="math">x 4</list>
+                  <point name="P">($nl[1], $ml[1])</point><point name="Q">($ml[2], $nl[2])</point>
+                  <text name="t">$P</text>"#;
+        expect { "P.x" = 1, "Q.x" = 4, "Q.y" = 2.5, "t.value" = "(1, x)" }
+    }
 }

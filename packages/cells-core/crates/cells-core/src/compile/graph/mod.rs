@@ -1551,12 +1551,17 @@ impl<'c> Stamp<'c> {
                 // A coordinate read from a value, as the build wires it.
                 Flow::Op(spec, args)
                     if matches!(**spec, OpSpec::Sym(SymKind::Coordinate))
-                        && matches!(**args, [Arg::Ref(..), Arg::Ref(..)]) =>
+                        && let [Arg::Ref(read, _), Arg::Ref(..)] = **args =>
                 {
                     let expr = self.arg(t, e, pi, from, args[0]);
                     let number = self.arg(t, e, pi, from, args[1]);
                     if self.value_type(expr) == PortType::Math {
                         Def::op(GraphOp::Spec(**spec), vec![expr])
+                    } else if self.value_type(expr) == PortType::Text {
+                        // The math the text writes, parsed in the tick.
+                        let parse = self.c.plans.parse_of_text(read);
+                        let math = self.op(t, parse, vec![expr]);
+                        Def::op(GraphOp::Spec(**spec), vec![math])
                     } else {
                         Def::Alias(number)
                     }
