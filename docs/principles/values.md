@@ -519,7 +519,7 @@ notation means a value read and written back through the reference round-trips.
 
 **Status.** Known violations: #2408 (`<math format="latex">` parses a text of unknown notation as
 plain text); #4049 (the JavaScript core doesn't apply a math's `splitSymbols` and `functionSymbols` to a text
-it reads), #4516 (the cells core shows `NaN` for a number of a `<latex>` that comes to hold no number after the load), #4524 (the JavaScript core
+it reads), #4524 (the JavaScript core
 ignores `isLatex` on a text in a number).
 
 **Cases.**

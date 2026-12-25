@@ -2299,6 +2299,11 @@ impl Outlining<'_> {
                     r.hops = 0;
                 }
                 ExtendAs::Prop(dp) => {
+                    // Its LaTeX, read there as a number (`read_as_number`):
+                    // missing while it writes none (#4516). A copy starts
+                    // from the number itself, a seed being held as it is.
+                    let linked = !self.outlined(t).elems[e.index()].copy.unlinked();
+                    let dp = if of_latex && linked { "value" } else { dp };
                     let named = self.rd().prop_named(&self.ar, t, p, dp)?;
                     let r = self.ar.ref_mut(p);
                     r.prop = named;
