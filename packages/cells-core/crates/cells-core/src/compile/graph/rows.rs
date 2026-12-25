@@ -19,7 +19,7 @@ impl<'c> Stamp<'c> {
                 || (self.component_type(Comp::Elem(t, e)).holds_list_points()
                     && self.c.plans.templates[t.index()]
                         .plan(e)
-                        .points_from_elsewhere())
+                        .points_from_elsewhere(self.c.plans.templates[t.index()].row(e).copy))
                 || self.c.plans.templates[t.index()].plan(e).keeps_children
             {
                 continue;

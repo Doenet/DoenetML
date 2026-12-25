@@ -22,6 +22,13 @@ fn whole_type(ty: ComponentType) -> Option<ComponentType> {
     }
 }
 
+/// Whether `ty` is a list over a value, one written whole.
+pub(in crate::compile) fn is_whole(ty: ComponentType) -> bool {
+    crate::components::values::over_value::is_over_value(ty)
+        || ty == Role::WrittenTexts.ty()
+        || ty == Role::WrittenBooleans.ty()
+}
+
 /// Whether attribute `name` of a list is one a list over a value reads. A
 /// `<list>`'s `type` says what it settled as; a list over a value reads
 /// `maxNumber` too (ACTIONS-1.4), and passes its `styleNumber` to its items
@@ -118,6 +125,7 @@ impl Outlining<'_> {
             self.retype_extended_props();
             self.restep_extended_entries();
         }
+        self.hold_clones_of_lists(&mut settled);
         // A container copy holding a clone of one (`<section
         // extend="$s"/>`) is refused, as one holding a repeat is: a
         // repeat-like element no clone stands for (ADR 0041, step 4), its
@@ -134,7 +142,11 @@ impl Outlining<'_> {
                 let [Step::Elem(c)] = plan.steps[..] else {
                     continue;
                 };
-                if plan.hops != 0 || plan.prop.is_some() || !settled.contains(&(t, c)) {
+                if plan.hops != 0
+                    || plan.prop.is_some()
+                    || !settled.contains(&(t, c))
+                    || settled.contains(&(t, e))
+                {
                     continue;
                 }
                 let tag = self.outlined(t).elems[c.index()].component_type.tag();
@@ -340,8 +352,8 @@ impl Outlining<'_> {
     ) -> HashSet<(TemplateId, ElemId)> {
         let d = self.dast;
         let mut lists = Vec::new();
-        for (ti, tpl) in self.settled.templates.iter().enumerate() {
-            for (ei, _) in tpl.elems.iter().enumerate() {
+        for ti in 0..self.settled.templates.len() {
+            for ei in 0..self.outlined(TemplateId::from_index(ti)).elems.len() {
                 let (t, x) = (TemplateId::from_index(ti), ElemId::from_index(ei));
                 if made.contains(&(t, x)) || self.tables[t.index()].is_box(x) {
                     continue;
@@ -359,6 +371,7 @@ impl Outlining<'_> {
                 {
                     continue;
                 }
+                let scope = el.name_scope;
                 let kids = d.children(el.node);
                 if kids.is_empty()
                     || !kids
@@ -384,20 +397,37 @@ impl Outlining<'_> {
                     continue;
                 }
                 let pieces = crate::components::values::list::split_pieces(&text);
-                let written = |piece: &str| crate::compile::tuple_dims(piece) != Some(2);
-                let alone = pieces.iter().filter(|p| p.trim() == REF).count();
-                let refs: Vec<NodeId> = kids
+                let mut macros = kids
                     .iter()
                     .copied()
-                    .filter(|&n| d.kind(n) == NodeKind::Macro)
+                    .filter(|&n| d.kind(n) == NodeKind::Macro);
+                let pieces: Vec<(String, Vec<NodeId>)> = pieces
+                    .into_iter()
+                    .map(|p| {
+                        let held = macros.by_ref().take(p.matches(REF).count()).collect();
+                        (p, held)
+                    })
                     .collect();
-                // Each reference a piece of its own.
-                if alone != refs.len() {
+                // The references that are pieces of their own; a piece that
+                // holds one inside brackets and is no pair is left to the
+                // list's planner, and one that holds it outside them is one
+                // coordinate (`$a+1`, #4389).
+                let (mut refs, mut planned, mut spatial) = (Vec::new(), false, false);
+                for (piece, held) in pieces {
+                    if piece.trim() == REF {
+                        refs.extend(held);
+                    } else if crate::compile::tuple_dims(&piece) == Some(2) {
+                        planned |= !held.is_empty();
+                    } else if !self.is_pair_arithmetic((t, scope), &piece, REF, &held) {
+                        planned |= !held.is_empty() && piece.contains(['(', ')']);
+                        spatial = true;
+                    }
+                }
+                if planned {
                     continue;
                 }
-                let spatial = pieces.iter().any(|p| p.trim() != REF && written(p));
                 if spatial || !refs.is_empty() {
-                    lists.push((t, x, over, el.name_scope, refs, spatial));
+                    lists.push((t, x, over, scope, refs, spatial));
                 }
             }
         }
@@ -424,6 +454,33 @@ impl Outlining<'_> {
                 return out;
             }
         }
+    }
+
+    /// Whether `piece` of a list of points in `scope` of template `t` is
+    /// arithmetic that gives a pair (`(1,2)+(1,1)`, `2$P`); each `mark` in it
+    /// stands for the next of the references `held`.
+    fn is_pair_arithmetic(
+        &mut self,
+        (t, scope): (TemplateId, ElemId),
+        piece: &str,
+        mark: &str,
+        held: &[NodeId],
+    ) -> bool {
+        use crate::compile::ir::expr::{Token, tokenize};
+        let rd = Reader::new(self.dast, &self.settled);
+        let mut toks = Vec::new();
+        for (k, text) in piece.split(mark).enumerate() {
+            if let Some(&m) = k.checked_sub(1).and_then(|k| held.get(k)) {
+                let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, m) else {
+                    return false;
+                };
+                toks.push(Token::Cell(p));
+            }
+            if tokenize(text, &mut toks).is_err() {
+                return false;
+            }
+        }
+        matches!(rd.vector_point(&mut self.ar, t, &toks), Ok(Some(_)))
     }
 
     /// Whether reference `m`, written in `scope` of template `t`, names a
@@ -784,6 +841,17 @@ impl Outlining<'_> {
     /// Make element `e` of template `t` a list over a math value of type
     /// `over`, with a body holding its item.
     fn make_over_value(&mut self, t: TemplateId, e: ElemId, over: ComponentType) {
+        // It holds what it copies by itself, with no clones to make.
+        if self.ref_copies.remove(&(t, e)) {
+            self.container_copies.retain(|&c| c != (t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = false;
+        }
+        self.make_list_over(t, e, over);
+    }
+
+    /// Give list `e` of template `t` type `over`, over a value, with a
+    /// body holding its item.
+    fn make_list_over(&mut self, t: TemplateId, e: ElemId, over: ComponentType) {
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.component_type = over;
         el.planned_as = over;
@@ -792,6 +860,62 @@ impl Outlining<'_> {
         let it = self.add_synthetic(sub, item, StrId::NONE);
         self.outlined_mut(sub).children = vec![Child::Elem(it)];
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
+    }
+
+    /// Settle each clone a copy holds of a list in `settled` whose content
+    /// is its own text as a list holding what that loads with, as a copy
+    /// written of it is (COPIES-1.1): added to `settled`, a copy of the
+    /// copy holding a clone of it. One with components written in it is a
+    /// list over its clones of them.
+    fn hold_clones_of_lists(&mut self, settled: &mut HashSet<(TemplateId, ElemId)>) {
+        loop {
+            let mut held = Vec::new();
+            for t in (0..self.settled.templates.len()).map(TemplateId::from_index) {
+                for e in ElemId::below(self.outlined(t).elems.len()) {
+                    let el = &self.outlined(t).elems[e.index()];
+                    if let Some(ep) = el.extend.filter(|_| el.cloned && el.copy.unlinked())
+                        && let Some((rt, c)) = self.rd().static_target(&self.ar, t, ep)
+                        && settled.contains(&(rt, c))
+                        && !settled.contains(&(t, e))
+                    {
+                        let of = &self.outlined(rt).elems[c.index()];
+                        if of.children.iter().any(|c| matches!(c, Child::Elem(_)))
+                            && is_whole(of.component_type)
+                        {
+                            held.push((t, e, None, of.component_type));
+                        } else if let Some(over) = self.holds_own_text(rt, c, 0) {
+                            held.push((t, e, Some(ep), over));
+                        }
+                    }
+                }
+            }
+            if held.is_empty() {
+                return;
+            }
+            for (t, e, ep, over) in held {
+                settled.insert((t, e));
+                // One with a component written in it is over its clones.
+                let Some(ep) = ep else {
+                    self.make_list_over(t, e, over);
+                    continue;
+                };
+                self.outlined_mut(t).elems[e.index()].cloned = false;
+                self.work.clones.of.remove(&(t, e));
+                self.hold_copy(t, e, ep, over);
+            }
+        }
+    }
+
+    /// The list a copy of one, element `e` of template `t`, was made of,
+    /// where components are written in it, which `e` holds clones of.
+    fn list_with_components(&self, t: TemplateId, e: ElemId) -> Option<(TemplateId, ElemId)> {
+        let map = self.work.clones.maps.get(&(t, e))?;
+        #[allow(clippy::iter_over_hash_type, reason = "one element maps to the copy")]
+        let x = (map.elems.iter()).find_map(|(&x, &y)| (y == e).then_some(x))?;
+        (self.outlined(map.from).elems[x.index()].children)
+            .iter()
+            .any(|c| matches!(c, Child::Elem(_)))
+            .then_some((map.from, x))
     }
 
     /// Settle element `e` of template `t`, a bare `copy` of a list over a
@@ -810,6 +934,16 @@ impl Outlining<'_> {
             return false;
         };
         let (node, scope, extend) = (el.node, el.name_scope, el.extend);
+        // One of a list with components written in it holds its clones of
+        // them, and is over them as that list is over its own (#4438).
+        if let Some(from) = self.list_with_components(t, e) {
+            let of = self.outlined(from.0).elems[from.1.index()].component_type;
+            let joins = of == over;
+            if joins {
+                self.make_list_over(t, e, over);
+            }
+            return joins;
+        }
         // One of a value (an input's) isn't planned as an extend.
         let planned = extend.or_else(|| {
             let d = self.dast;
@@ -1401,10 +1535,7 @@ impl Outlining<'_> {
             .then_some(first);
         }
         let ty = self.outlined(t).elems[x.index()].component_type;
-        (crate::components::values::over_value::is_over_value(ty)
-            || ty == Role::WrittenTexts.ty()
-            || ty == Role::WrittenBooleans.ty())
-        .then_some(ty)
+        is_whole(ty).then_some(ty)
     }
 
     /// The lists a write to element `x` of template `t` as a whole lands

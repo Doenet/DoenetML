@@ -47,6 +47,11 @@ pub(crate) struct SectionVariants {
     /// Every variant name its control names or makes, before any is left
     /// out: `allVariantNames`.
     pub(crate) all_names: Vec<String>,
+    /// How many of `all_names` there are variants for: no more than the
+    /// unique combinations, where each is one.
+    available: usize,
+    /// Whether its control excludes every variant, so none is left out.
+    all_excluded: bool,
     /// Each variant's seed, by index.
     pub(crate) seeds: Vec<String>,
     /// Each variant's unique combination, from 1, by index.
@@ -223,6 +228,7 @@ impl Variants {
                 seeds: vec!["1".into()],
                 unique_indices: vec![1],
                 unique: false,
+                ..Default::default()
             },
         }
     }
@@ -783,6 +789,10 @@ struct Control {
     unique: Option<bool>,
 }
 
+/// How many variants an error at a name of none lists before it shortens
+/// the list.
+const MOST_LISTED: usize = 8;
+
 /// The page an info about unique variants links to (CHOICES-2.10).
 pub(crate) const UNIQUE_VARIANTS_PAGE: &str =
     "https://docs.doenet.org/concepts/variants#unique-variants";
@@ -963,6 +973,126 @@ impl<'a> Analysis<'a> {
             ));
         }
         out
+    }
+
+    /// The errors in what the `<variantControl>` at `n` names of the
+    /// `variants` of the `tag` holding it, each at its attribute: a name of
+    /// no variant (`doenet-e0079`), and names that exclude every variant
+    /// (`doenet-e0087`), as the current core's (CHOICES-2.9).
+    fn name_diagnostics(&mut self, n: NodeId, tag: &str, variants: &SectionVariants) {
+        let d = self.rd.dast;
+        let of = match tag {
+            "document" => "document".to_string(),
+            tag => format!("`<{tag}>`"),
+        };
+        let available = &variants.all_names[..variants.available];
+        // Each as its author wrote it.
+        let as_written = |names: &str| -> Vec<String> {
+            (d.attr_peek(n, names).and_then(|a| self.rd.attr_text(a)))
+                .map(|t| t.split_whitespace().map(str::to_string).collect())
+                .unwrap_or_default()
+        };
+        let own_names = as_written("variantNames");
+        let mut found = Vec::new();
+        let mut names_some = false;
+        for attribute in ["variantsToInclude", "variantsToExclude"] {
+            let including = attribute == "variantsToInclude";
+            let mut unknown: Vec<String> = Vec::new();
+            for name in as_written(attribute) {
+                let lower = name.to_lowercase();
+                if available.contains(&lower) {
+                    names_some |= including;
+                } else if !unknown.iter().any(|u| u.to_lowercase() == lower) {
+                    unknown.push(name);
+                }
+            }
+            if unknown.is_empty() {
+                continue;
+            }
+            let quoted: Vec<String> = unknown.iter().map(|u| format!("`{u}`")).collect();
+            let named = match quoted.as_slice() {
+                [rest @ .., last] if rest.len() > 1 => format!("{}, and {last}", rest.join(", ")),
+                _ => crate::diagnostics::Arg::List(quoted.clone()).to_string(),
+            };
+            // A long list of variants by its first few and its last.
+            let mut shown: Vec<String> = available
+                .iter()
+                .map(|v| {
+                    let own = own_names.iter().find(|w| w.to_lowercase() == *v);
+                    format!("`{}`", own.unwrap_or(v))
+                })
+                .collect();
+            if shown.len() > MOST_LISTED {
+                shown.splice(MOST_LISTED - 2..available.len() - 1, ["…".to_string()]);
+            }
+            let shown = shown.join(", ");
+            let one = unknown.len() == 1;
+            let all = including && !names_some;
+            let outcome = match (all, one) {
+                (true, _) => "As `variantsToInclude` names no variant, every variant is included.",
+                (false, true) => "The name is ignored.",
+                (false, false) => "The names are ignored.",
+            };
+            let message = format!(
+                "`{attribute}` names {named}, which {} of this {of}. {} {shown}. {outcome}",
+                if one {
+                    "is not a variant"
+                } else {
+                    "are not variants"
+                },
+                match available.len() {
+                    1 => "Its one variant is named".to_string(),
+                    n => format!("Its {n} variants are named"),
+                },
+            );
+            let mut args = crate::diagnostics::texts(Vec::from([
+                ("attribute", attribute.to_string()),
+                ("component", tag.to_string()),
+                ("numVariants", available.len().to_string()),
+                ("variants", shown),
+                (
+                    "outcome",
+                    if all { "allVariants" } else { "ignored" }.to_string(),
+                ),
+            ]));
+            args.insert("names", quoted.into());
+            found.push((attribute, "doenet-e0079", message, args));
+        }
+        if variants.all_excluded {
+            let within = if names_some {
+                " that `variantsToInclude` names"
+            } else {
+                ""
+            };
+            let message = format!(
+                "`variantsToExclude` excludes every variant of this {of}{within}, which leaves none. Every variant is included."
+            );
+            let args = crate::diagnostics::texts(Vec::from([
+                ("component", tag.to_string()),
+                (
+                    "withInclude",
+                    if names_some { "yes" } else { "no" }.to_string(),
+                ),
+            ]));
+            found.push(("variantsToExclude", "doenet-e0087", message, args));
+        }
+        for (attribute, code, message, args) in found {
+            // A copy's control is told once, where it is written.
+            if (self.out.diagnostics.iter()).any(|x| {
+                x.node == Some(n) && x.code == code && x.attribute.as_deref() == Some(attribute)
+            }) {
+                continue;
+            }
+            self.out.diagnostics.push(crate::Diagnostic {
+                kind: crate::DiagnosticKind::Error,
+                level: None,
+                code,
+                message,
+                node: Some(n),
+                args,
+                attribute: Some(attribute.to_string()),
+            });
+        }
     }
 
     fn control(&self, n: NodeId) -> Control {
@@ -1624,6 +1754,7 @@ impl<'a> Analysis<'a> {
                         seeds: (1..=n).map(|i| i.to_string()).collect(),
                         unique_indices: (1..=n as u64).collect(),
                         unique: true,
+                        ..Default::default()
                     };
                     return Some(self.push(VNode {
                         node: NodeId::NONE,
@@ -1635,6 +1766,7 @@ impl<'a> Analysis<'a> {
                 }
             }
         }
+        let control_node = control;
         let control = control.map(|c| self.control(c)).unwrap_or_default();
         let mark = self.out.diagnostics.len();
         let under = self.gather(t, &kids);
@@ -1655,6 +1787,18 @@ impl<'a> Analysis<'a> {
             .try_fold(1.0, |a, &k| self.out.nodes[k].count.map(|c| a * c))
             .filter(|&n| n > 0.0);
         let variants = section_variants(&control, product);
+        if let Some(n) = control_node {
+            let tag = if is_document {
+                "document".to_string()
+            } else {
+                // A division is written by its type (`<section>`).
+                let (d, el) = (self.rd.dast, self.elem(t, e).node);
+                (d.attr_peek(el, "type").filter(|_| d.str(el) == "division"))
+                    .and_then(|a| self.rd.attr_text(a))
+                    .map_or_else(|| d.str(el).to_string(), |ty| ty.trim().to_string())
+            };
+            self.name_diagnostics(n, &tag, &variants);
+        }
         let count = Some(variants.names.len() as f64);
         Some(self.push(VNode {
             node: NodeId::NONE,
@@ -1693,23 +1837,34 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
     } else {
         names.truncate(num_specified);
     }
-    let exclude = control.exclude.clone().unwrap_or_default();
-    let include: Vec<String> = match &control.include {
-        Some(inc) if !inc.is_empty() => {
-            let mut seen = Vec::new();
-            for v in inc {
-                if !seen.contains(v) && names.contains(v) {
-                    seen.push(v.clone());
-                }
-            }
-            seen.into_iter().filter(|x| !exclude.contains(x)).collect()
-        }
-        _ => names
-            .iter()
-            .filter(|x| !exclude.contains(x))
-            .cloned()
-            .collect(),
+    let unique = match (control.unique, product) {
+        (Some(false), _) => None,
+        (_, Some(n)) if n > 0.0 && n <= MAX_UNIQUE => Some(n as u64),
+        _ => None,
     };
+    // The variants there are: no more than the unique ones.
+    let most = unique.map_or(names.len(), |n| names.len().min(n as usize));
+    let available = &names[..most];
+    // Names of no variant are ignored; where none is left to include, or
+    // every one is excluded, every variant is included (CHOICES-2.9).
+    let known = |written: &Option<Vec<String>>| {
+        let mut seen: Vec<String> = Vec::new();
+        for v in written.iter().flatten() {
+            if !seen.contains(v) && available.contains(v) {
+                seen.push(v.clone());
+            }
+        }
+        seen
+    };
+    let (mut include, exclude) = (known(&control.include), known(&control.exclude));
+    if include.is_empty() {
+        include = available.to_vec();
+    }
+    include.retain(|x| !exclude.contains(x));
+    let all_excluded = include.is_empty();
+    if all_excluded {
+        include = available.to_vec();
+    }
     let mut seeds = control.seeds.clone().unwrap_or_default();
     if seeds.len() < num_specified {
         seeds = (1..=num_specified).map(|i| i.to_string()).collect();
@@ -1717,7 +1872,7 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
         seeds.truncate(num_specified);
     }
     // (variant, index from 1, seed)
-    let mut chosen: Vec<(String, u64, String)> = include
+    let chosen: Vec<(String, u64, String)> = include
         .into_iter()
         .map(|v| {
             let index = names.iter().position(|x| *x == v).expect("a name") as u64 + 1;
@@ -1725,18 +1880,14 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
             (v, index, seed)
         })
         .collect();
-    let unique = match (control.unique, product) {
-        (Some(false), _) => None,
-        (_, Some(n)) if n > 0.0 && n <= MAX_UNIQUE => Some(n as u64),
-        _ => None,
-    };
     let mut out = SectionVariants {
+        available: most,
+        all_excluded,
         all_names: names.clone(),
         ..Default::default()
     };
     match unique {
         Some(n_unique) => {
-            chosen.retain(|c| c.1 <= n_unique);
             let max_index = chosen.iter().map(|c| c.1).max().unwrap_or(0);
             let shuffled = unique_order(n_unique, max_index);
             for (v, index, seed) in chosen {
@@ -1753,12 +1904,6 @@ fn section_variants(control: &Control, product: Option<f64>) -> SectionVariants 
                 out.seeds.push(seed);
             }
         }
-    }
-    if out.names.is_empty() {
-        // No variant left: the first, as a document must have one.
-        out.names.push(names[0].clone());
-        out.seeds.push(seeds[0].clone());
-        out.unique_indices.push(1);
     }
     out
 }

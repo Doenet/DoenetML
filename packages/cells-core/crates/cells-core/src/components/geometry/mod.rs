@@ -344,11 +344,26 @@ pub(crate) mod constrain_to_interior {
         /// `constraints` group (ADR 0080).
         tags: ["constrainToInterior"],
         flags: [owned],
+        // Where it is named, its attribute read back, as `<constrainTo>`'s.
+        props {
+            relativeToGraphScales: by_planner { boolean },
+        }
         attributes {
             relativeToGraphScales: Bool(false),
         }
         children: Value,
         owner: Point,
+        planner: Plan(plan),
+    }
+
+    /// Its props, where it is named in its point.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let a = Attrs::of(ctx.record());
+        let mut wiring = ElemWiring::of(ComponentType::ConstrainToInterior);
+        wiring.set_planned(Planned {
+            relativeToGraphScales: Wire::constant(f64::from(a.relativeToGraphScales)),
+        });
+        Ok(wiring)
     }
 }
 
