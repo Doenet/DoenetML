@@ -9,7 +9,9 @@
 use super::Planning;
 use crate::compile::*;
 
+mod constant;
 mod counted;
+pub(crate) use constant::constant_condition;
 
 /// How many references deep a comparison follows a math that holds one
 /// reference to find whether it is written `unordered` (ADR 0104).
@@ -1542,7 +1544,7 @@ impl<'t> CondParser<'t> {
     /// word `true` or `false` (#3539): a number, a math or a list by a
     /// reference, or an expression of them. A call that tells
     /// (`isblank(v)`) is true or false.
-    fn mixed_with_word(&self, a: &Operand, b: &Operand) -> Option<(NodeId, String)> {
+    fn mixed_with_word(&self, a: &Operand, b: &Operand) -> Option<(Option<NodeId>, String)> {
         let word = |o: &Operand| {
             matches!(&self.toks[o.span.clone()], [Token::Ident(w)]
                 if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
@@ -1558,7 +1560,7 @@ impl<'t> CondParser<'t> {
                     let display = self.dast.macro_display(k.node);
                     let at = if display.starts_with('<') { "" } else { "$" };
                     let message = format!("`{at}{display}` is a list, not true or false");
-                    Some((k.node, message))
+                    Some((Some(k.node), message))
                 }
                 ValueKind::Text => None,
                 _ => self.not_boolean(a),
@@ -1573,31 +1575,28 @@ impl<'t> CondParser<'t> {
             return None;
         }
         let message = "a number or a math is compared with `true` or `false`, which it never is: compare it with a number, as `$n != 0`";
-        let node = self.owner().or_else(|| self.src.0.first().copied())?;
-        Some((node, message.to_string()))
+        Some((None, message.to_string()))
     }
 
     /// Where and why operand `a` is not true or false, when it is surely
     /// a value of another type: a reference to a number, a math or a text
     /// alone, or a literal number (VALUES-1.4).
-    fn not_boolean(&self, a: &Operand) -> Option<(NodeId, String)> {
+    fn not_boolean(&self, a: &Operand) -> Option<(Option<NodeId>, String)> {
         match &self.toks[a.span.clone()] {
             [Token::Cell(p)] => {
                 let k = self.kind_of(*p)?;
                 match k.kind {
                     ValueKind::Number | ValueKind::Math | ValueKind::Text | ValueKind::Point => {
                         let display = self.dast.macro_display(k.node);
-                        Some((k.node, not_a_boolean(&display, k.kind)))
+                        Some((Some(k.node), not_a_boolean(&display, k.kind)))
                     }
                     ValueKind::Boolean | ValueKind::List => None,
                 }
             }
-            [Token::Num(v)] => self.src.0.first().map(|&n| {
-                (
-                    n,
-                    format!("`{v}` is a number, not true or false: write `true` or `false`"),
-                )
-            }),
+            [Token::Num(v)] => Some((
+                None,
+                format!("`{v}` is a number, not true or false: write `true` or `false`"),
+            )),
             _ => None,
         }
     }
@@ -1908,7 +1907,7 @@ impl<'t> CondParser<'t> {
             // A lone operand holds only when it is a boolean: a number, a
             // math or a text is a type mix (VALUES-1.4).
             if let Some(mix) = self.not_boolean(&a) {
-                return Ok(two_valued(wiring, cp.ar.type_mix(mix.0, &mix.1)));
+                return Ok(two_valued(wiring, self.mix_at(cp, mix.0, &mix.1)));
             }
             if let Some(mix) = self.booleans_mixed(cp, &[&a]) {
                 return Ok(two_valued(wiring, mix));
@@ -1926,13 +1925,13 @@ impl<'t> CondParser<'t> {
             // A word, a symbol or a number written as an expression, with
             // no reference in it, is no boolean: a type mix at the tag
             // that holds it, false (VALUES-1.4, #3540, #3553).
-            if let Some(owner) = self.literal_not_boolean(&a) {
+            if self.literal_not_boolean(&a) {
                 let written = render_tokens(&self.toks[a.span.clone()]);
                 let message = format!(
                     "`{}` is not true or false: write `true` or `false`, or compare it",
                     written.trim()
                 );
-                return Ok(two_valued(wiring, cp.ar.type_mix(owner, &message)));
+                return Ok(two_valued(wiring, self.mix_at(cp, None, &message)));
             }
             let a = self.number(cp, wiring, &a);
             if when_part {
@@ -1954,7 +1953,7 @@ impl<'t> CondParser<'t> {
             let b = self.condition_operand(cp, wiring)?;
             // What is not true or false equals no condition (VALUES-1.4).
             if let Some((node, message)) = mix {
-                return Ok(two_valued(wiring, cp.ar.type_mix(node, &message)));
+                return Ok(two_valued(wiring, self.mix_at(cp, node, &message)));
             }
             let a = self.number(cp, wiring, &a);
             return Ok(same_truth(wiring, a, rel, b));
@@ -2073,16 +2072,7 @@ impl<'t> CondParser<'t> {
     /// The relation the tokens at the cursor write, and how many tokens
     /// it spans.
     fn relation(&self) -> Option<(&'static str, usize)> {
-        match (self.peek(0), self.peek(1)) {
-            (Some(Token::Op('<')), Some(Token::Eq)) => Some(("<=", 2)),
-            (Some(Token::Op('>')), Some(Token::Eq)) => Some((">=", 2)),
-            (Some(Token::Op('!')), Some(Token::Eq)) => Some(("!=", 2)),
-            (Some(Token::Eq), Some(Token::Eq)) => Some(("=", 2)),
-            (Some(Token::Op('<')), _) => Some(("<", 1)),
-            (Some(Token::Op('>')), _) => Some((">", 1)),
-            (Some(Token::Eq), _) => Some(("=", 1)),
-            _ => None,
-        }
+        relation_at(&self.toks[self.pos..])
     }
 
     /// Whether `a rel b` holds: one link of a comparison.
@@ -2107,7 +2097,7 @@ impl<'t> CondParser<'t> {
                 .mixed_with_word(&a, &b)
                 .or_else(|| self.mixed_with_word(&b, &a))
         {
-            return Ok(mix_compared(wiring, cp.ar.type_mix(node, &message), rel));
+            return Ok(mix_compared(wiring, self.mix_at(cp, node, &message), rel));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             _ if self.counting => None,
@@ -2436,26 +2426,41 @@ impl<'t> CondParser<'t> {
         cp.sym_operand(wiring, text, post)
     }
 
-    /// The tag holding the condition, when operand `a`, standing alone
-    /// where a boolean is read, is written with no reference and is not
-    /// `true` or `false`: a word, a symbol or a number.
-    fn literal_not_boolean(&self, a: &Operand) -> Option<NodeId> {
+    /// Whether operand `a`, standing alone where a boolean is read, is
+    /// written with no reference and is not `true` or `false`: a word, a
+    /// symbol or a number.
+    fn literal_not_boolean(&self, a: &Operand) -> bool {
         let toks = &self.toks[a.span.clone()];
-        if toks.iter().any(|t| matches!(t, Token::Cell(_)))
-            || matches!(toks, [Token::Ident(w)]
+        !toks.iter().any(|t| matches!(t, Token::Cell(_)))
+            && !matches!(toks, [Token::Ident(w)]
                 if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
-        {
-            return None;
-        }
-        self.owner()
     }
 
-    /// The tag whose content the condition is.
-    fn owner(&self) -> Option<NodeId> {
-        let first = *self.src.0.first()?;
+    /// A type mix at reference `node`; at the whole tag or attribute that
+    /// holds the condition where it is of what is written there (VALUES-1.4,
+    /// #4485).
+    fn mix_at(&self, cp: &mut Planning, node: Option<NodeId>, message: &str) -> Source {
+        if let Some(node) = node {
+            return cp.ar.type_mix(node, message);
+        }
         let d = self.dast;
-        NodeId::below(d.len())
-            .find(|&k| d.kind(k) == NodeKind::Element && d.children(k).contains(&first))
+        let Some(&first) = self.src.0.first() else {
+            return Source::constant(crate::program::MISSING);
+        };
+        let elements = || NodeId::below(d.len()).filter(|&n| d.kind(n) == NodeKind::Element);
+        if let Some(tag) = elements().find(|&n| d.children(n).contains(&first)) {
+            return cp.ar.type_mix(tag, message);
+        }
+        let written = elements()
+            .flat_map(|n| d.attrs(n).map(move |a| (n, a)))
+            .find(|&(_, a)| d.attr_children(a).contains(&first));
+        let Some((n, a)) = written else {
+            return cp.ar.type_mix(first, message);
+        };
+        let mut w = crate::Diagnostic::warning("doenet-w0203", Some(n), message.to_string());
+        w.attribute = Some(d.attr_name(a).to_string());
+        cp.ar.report(w);
+        Source::constant(crate::program::MISSING)
     }
 
     /// Whether operand `a` is one reference to a list.
@@ -2736,6 +2741,20 @@ fn split_set_relation(s: &str) -> Option<(String, &'static str, String)> {
     let (at, end, rel) = found?;
     let (lhs, rhs) = (s[..at].trim(), s[end..].trim());
     (!lhs.is_empty() && !rhs.is_empty()).then(|| (lhs.to_string(), rel, rhs.to_string()))
+}
+
+/// The comparison `toks` start with, and how many of them write it.
+fn relation_at(toks: &[Token]) -> Option<(&'static str, usize)> {
+    match toks {
+        [Token::Op('<'), Token::Eq, ..] => Some(("<=", 2)),
+        [Token::Op('>'), Token::Eq, ..] => Some((">=", 2)),
+        [Token::Op('!'), Token::Eq, ..] => Some(("!=", 2)),
+        [Token::Eq, Token::Eq, ..] => Some(("=", 2)),
+        [Token::Op('<'), ..] => Some(("<", 1)),
+        [Token::Op('>'), ..] => Some((">", 1)),
+        [Token::Eq, ..] => Some(("=", 1)),
+        _ => None,
+    }
 }
 
 /// Tokens that only appear in conditions, never in their math operands.

@@ -2553,6 +2553,21 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of a `<tag>` takes true or false.
+pub(crate) fn attr_is_boolean(tag: &str, attr: &str) -> bool {
+    use crate::compile::api::ValueKind as K;
+    ComponentType::from_tag(tag).is_some_and(|ty| {
+        let def = ty
+            .prop_defs()
+            .iter()
+            .find(|d| d.attr_name().eq_ignore_ascii_case(attr));
+        // One echoed as its own name has no definition here (a text's
+        // `draggable`).
+        let kind = ty.prop_type(def.map_or(attr, |d| d.name));
+        matches!(kind, Some(t @ PropType::Is(_)) if t.value_kind() == Some(K::Boolean))
+    })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and

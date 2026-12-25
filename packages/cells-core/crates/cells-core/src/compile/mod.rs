@@ -75,7 +75,7 @@ pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
-pub(crate) use stages::plan::constant_math;
+pub(crate) use stages::plan::{constant_condition, constant_math};
 pub(crate) use stages::seal::keys;
 
 /// A failed compile, check or first build: the error, and the node of the
