@@ -12,6 +12,10 @@ use crate::compile::*;
 use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 use crate::program::TextRead;
 
+/// The attribute, and the prop, that says which symbol a value is written
+/// in.
+const SYMBOL: &str = "variable";
+
 /// Planning, copies: `extend` with a prop path, container copies, clones, and
 /// the copy rules around a `Plan` type's planner. Reads the referent's record
 /// and type, never its plan (ADR 0029).
@@ -164,6 +168,7 @@ impl<'a> Planning<'a> {
             && plan.prop.is_some_and(|rp| {
                 rp.sel.is_list_parts()
                     || matches!(rp.sel, PropSel::At(PropAt::List) | PropSel::TableList)
+                    || rp.is_points_as_math()
             })
         {
             return Err(Error::ExtendsSeveral {
@@ -200,9 +205,8 @@ impl<'a> Planning<'a> {
             && (plan
                 .prop
                 .is_some_and(|rp| Some(rp.sel) == rp.of.resolve_prop("expr"))
-                // Or a copy of a value that is a math (a math input's).
-                || self.rd.own_row(t, e).copy.unlinked()
-                    && self.rd.names_live_math(&self.ar, t, p))
+                // Or a value that is a math (a math input's).
+                || self.rd.names_live_math(&self.ar, t, p))
         {
             self.plan_extend_prop_as_children(t, e, p)?;
             if self.rd.own_row(t, e).copy.unlinked() {
@@ -877,14 +881,45 @@ impl<'a> Planning<'a> {
                 .collect();
             Some(record.given_children(pieces))
         };
-        let record =
+        let mut record =
             record.ok_or_else(|| Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p)))?;
+        // The symbol its source is written in is its own, where it writes
+        // none: an extend of an input in `t` is in `t`.
+        if let Some(q) = self.symbol_of_extended(p)
+            && let Some(i) = (component_type.def().attributes.iter())
+                .position(|d| d.name == SYMBOL && matches!(d.kind, AttrKind::Content))
+        {
+            record = record.given_attr(
+                i,
+                record::AttrValue::Content(record::ValueChildren {
+                    nodes: Box::default(),
+                    value: record::ChildValue::Reference(q),
+                    element: None,
+                    references: 1,
+                }),
+            );
+        }
         // Where the planner reads its math as parsed (a subset of the
         // reals), that math is the reference.
         let math = (kind == ChildrenKind::Math && !writes)
             .then(|| crate::compile::api::ParsedMath::Expr(self.value_as_math(t, p)));
         self.plan_record(t, e, component_type, record, math)?;
         Ok(made)
+    }
+
+    /// A reference to the symbol the element `p` names whole is written in
+    /// (its `variable`), where it holds one: `p` is its value.
+    fn symbol_of_extended(&mut self, p: RefId) -> Option<RefId> {
+        let mut plan = self.ar.refs[p.index()].clone();
+        let rp = plan.prop.filter(|_| plan.entries.is_empty())?;
+        let value = rp.of.default_prop()?;
+        let path = self.rd.dast.macro_path(plan.node);
+        let named = path.last().map(|&s| self.rd.dast.strings.get(s).trim());
+        if rp.name() != value || named == Some(value) {
+            return None;
+        }
+        plan.prop = Some(RefProp::named(rp.of, SYMBOL)?);
+        Some(self.ar.push_ref(plan))
     }
 
     /// Plans element `e` from `record` by its type's planner, as an element

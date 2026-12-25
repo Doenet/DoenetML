@@ -962,6 +962,51 @@ impl<'a> Planning<'a> {
         Ok(Some((vars, open)))
     }
 
+    /// Repeat `e` of template `t` over the picks of select `cid`, which
+    /// reference `p` names whole: the item a bare copy of the component
+    /// pick `i` holds (REPEATS-2.1).
+    pub(super) fn plan_repeat_of_picks(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        p: RefId,
+        cid: ChoiceId,
+    ) -> Result<()> {
+        let Some((sub, body)) = self.rd.body_rows(t, e) else {
+            unreachable!("a repeat has a body template")
+        };
+        crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
+        // As many as it picks: a literal, or its `numItems`.
+        let count = match self.rd.choice(cid).num_to_select {
+            Some(n) => Source::constant(f64::from(n)),
+            None => {
+                let ty = crate::components::ComponentType::from_tag("select");
+                let mut counted = self.ar.refs[p.index()].clone();
+                counted.prop =
+                    ty.and_then(|ty| Some(RefProp::of(ty, ty.resolve_prop("numItems")?)));
+                Source::reference(self.ar.push_ref(counted))
+            }
+        };
+        let item = self.has_item(t, e).then(|| body[0].component_type);
+        let types = self.rd.option_types(cid);
+        if item.is_some_and(|it| types.iter().any(|&ty| ty != Some(it))) {
+            return Err(Error::Unsupported(
+                "<repeat for> over a <select> whose options hold several components".into(),
+            ));
+        }
+        let base = self.ar.refs[p.index()].clone();
+        let spelled = display_of(self.rd.dast, &base);
+        let mut steps = base.steps.clone();
+        steps.push(Step::Item(
+            crate::components::Collection::Picks,
+            IndexPlan {
+                terms: vec![IndexTerm::Iter(0)],
+            },
+        ));
+        self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
+        Ok(())
+    }
+
     /// `<repeat for="$fi.iterates">`: `count` aliases the number of
     /// iterates, and the item `$x` of iteration `k` aliases every prop of
     /// the tuple of iteration `k` of the `<functionIterates>`. Over
@@ -1055,36 +1100,7 @@ impl<'a> Planning<'a> {
         // Over a `<select>`, its picks: the item is a bare copy of the
         // component pick `i` holds (REPEATS-2.1).
         if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
-            crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
-            // As many as it picks: a literal, or its `numItems`.
-            let count = match self.rd.choice(cid).num_to_select {
-                Some(n) => Source::constant(f64::from(n)),
-                None => {
-                    let ty = crate::components::ComponentType::from_tag("select");
-                    let mut counted = self.ar.refs[p.index()].clone();
-                    counted.prop =
-                        ty.and_then(|ty| Some(RefProp::of(ty, ty.resolve_prop("numItems")?)));
-                    Source::reference(self.ar.push_ref(counted))
-                }
-            };
-            let item = self.has_item(t, e).then(|| body[0].component_type);
-            let types = self.rd.option_types(cid);
-            if item.is_some_and(|it| types.iter().any(|&ty| ty != Some(it))) {
-                return Err(Error::Unsupported(
-                    "<repeat for> over a <select> whose options hold several components".into(),
-                ));
-            }
-            let base = self.ar.refs[p.index()].clone();
-            let spelled = display_of(self.rd.dast, &base);
-            let mut steps = base.steps.clone();
-            steps.push(Step::Item(
-                crate::components::Collection::Picks,
-                IndexPlan {
-                    terms: vec![IndexTerm::Iter(0)],
-                },
-            ));
-            self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
-            return Ok(());
+            return self.plan_repeat_of_picks(t, e, p, cid);
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
         // A reference that names nothing: no iterations, and no error but
@@ -1147,7 +1163,9 @@ impl<'a> Planning<'a> {
                 rp.of.item_values() && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
             })
             && self.static_entries(t, fp).is_some();
+        // So is one entry of a sort or a shuffle (`$so[2]`, #3858).
         if one_value
+            || self.rd.one_entry_kind(&self.ar, t, fp).is_some()
             || indexed_list
             || coordinates
             || sequence
@@ -1744,6 +1762,44 @@ impl<'a> Planning<'a> {
                 .rd
                 .body_rows(rt, re)
                 .is_some_and(|(_, rows)| rows.is_empty());
+            // An item of another type, which the repeat's `type` gives: the
+            // entry read as that type.
+            let converted = match item {
+                Some(it) if it != declared.ty && !none => {
+                    let q = self.ar.push_ref(RefPlan {
+                        then: None,
+                        hops: base.hops + 1,
+                        steps: steps.clone(),
+                        prop: declared
+                            .ty
+                            .default_sel()
+                            .map(|s| RefProp::of(declared.ty, s)),
+                        entries: Vec::new(),
+                        display: RefDisplay::Spelled(format!("{spelled}[i]").into()),
+                        node: NodeId::NONE,
+                    });
+                    let have = [
+                        EntryKind::Number,
+                        EntryKind::Text,
+                        EntryKind::Boolean,
+                        EntryKind::Math,
+                    ]
+                    .into_iter()
+                    .find(|&k| super::repeat_literal::item_type(k) == declared.ty);
+                    match it.entry_ports()[..] {
+                        [port] if have.is_some() => self
+                            .typed_entry(t, e, it, q, EntriesOf::List(have))
+                            .map(|(entry, hidden)| {
+                                let mut props = vec![Source::absent(); it.prop_defs().len()];
+                                props[port] = entry;
+                                props.extend(hidden);
+                                props
+                            }),
+                        _ => None,
+                    }
+                }
+                _ => None,
+            };
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
@@ -1778,7 +1834,7 @@ impl<'a> Planning<'a> {
                     })
                     .collect::<Vec<_>>()
             });
-            (count, props)
+            (count, props.or(converted))
         } else {
             // A static sequence: as many iterations as it has entries; a
             // named sequence with a live length of its own (a cobweb's

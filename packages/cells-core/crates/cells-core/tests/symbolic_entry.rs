@@ -431,3 +431,128 @@ fn a_setting_holds_for_what_is_written_and_an_extend_shares_the_content() {
         }
     }
 }
+
+/// A math written as a number shows what is entered as it was entered
+/// (math.content), and is its number to what computes with it, to a point,
+/// and to a math that simplifies it.
+#[test]
+fn a_number_written_in_a_math_keeps_what_is_entered_as_entered() {
+    for (typed, shown, number) in [
+        ("1+1", "1 + 1", "2"),
+        ("2/4", "2/4", "0.5"),
+        ("3^2", "3²", "9"),
+        ("4+(-1)", "4 - 1", "3"),
+    ] {
+        for (math, read) in [("3", "$m"), ("1+2", "$m"), ("(3,7)", "$m.x")] {
+            let mut doc = load(&format!(
+                r#"<math name="m">{math}</math><mathInput name="i">{read}</mathInput><p name="p">{read}</p><p name="n"><number>{read}+1</number></p>"#
+            ))
+            .unwrap();
+            type_into(&mut doc, "i", typed);
+            assert_eq!(text(&doc, "p"), shown, "{typed} into {math}");
+            let input = doc.resolve_path("i").unwrap();
+            let held = doc.prop_cells(input, "expr").unwrap()[0];
+            let entered = shown.replace('²', "^2");
+            assert_eq!(
+                doc.math_text(held),
+                entered,
+                "{typed} into {math}, the input"
+            );
+            let n = number.parse::<f64>().unwrap() + 1.0;
+            assert_eq!(text(&doc, "n"), n.to_string(), "{typed} into {math}");
+        }
+        let mut doc = load(
+            r#"<math name="m">(3,7)</math><math name="s" simplify>3</math><mathInput name="i">$m</mathInput><mathInput name="j">$s</mathInput><p name="p">$m</p><p name="q">$s</p>"#,
+        )
+        .unwrap();
+        type_into(&mut doc, "i", &format!("({typed},7)"));
+        assert_eq!(text(&doc, "p"), format!("({shown}, 7)"));
+        type_into(&mut doc, "j", typed);
+        let simple = if typed == "2/4" { "1/2" } else { number };
+        assert_eq!(text(&doc, "q"), simple, "{typed}, simplified");
+    }
+}
+
+/// What was entered comes back from a save as it was entered.
+#[test]
+fn what_is_entered_in_a_number_is_restored_as_entered() {
+    for math in ["3", "1+2", "(3,7)"] {
+        let read = if math.starts_with('(') { "$m.x" } else { "$m" };
+        let source = format!(
+            r#"<math name="m">{math}</math><mathInput name="i">{read}</mathInput><p name="p">{read} <number>{read}</number></p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        type_into(&mut doc, "i", "1+1");
+        assert_eq!(text(&doc, "p"), "1 + 1 2", "{math}");
+        let saved = doc.save_state();
+        let mut fresh = load(&source).unwrap();
+        fresh.restore_state(&saved).unwrap();
+        assert_eq!(text(&fresh, "p"), "1 + 1 2", "{math}, restored");
+    }
+}
+
+/// `$m.number` is a number, whatever was entered in the math.
+#[test]
+fn the_number_of_a_math_is_no_entry_as_entered() {
+    let mut doc = load(
+        r#"<math name="m">3</math><mathInput name="i">$m</mathInput><p name="p">$m $m.number</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "i", "1+1");
+    assert_eq!(text(&doc, "p"), "1 + 1 2");
+}
+
+/// An answer that compares the form of what was entered sees it, in a math
+/// written as a number too, before and after a reload.
+#[test]
+fn an_answer_compares_the_form_entered_in_a_math() {
+    for math in ["3", "1+2", "(3,7)"] {
+        let read = if math.starts_with('(') { "$m.x" } else { "$m" };
+        let source = format!(
+            r#"<math name="m">{math}</math><mathInput name="i">{read}</mathInput>
+            <answer name="form" symbolicEquality><award><when>{read} = <math>2</math></when></award></answer>
+            <answer name="full" symbolicEquality simplifyOnCompare><award><when>{read} = <math>2</math></when></award></answer>
+            <answer name="value"><award><when>{read} = <math>2</math></when></award></answer>"#
+        );
+        let credits = |doc: &mut cells_core::Document| {
+            ["form", "full", "value"].map(|name| {
+                let answer = doc.resolve_path(name).unwrap();
+                doc.submit(answer);
+                doc.value(name, "creditAchieved").unwrap()
+            })
+        };
+        let mut doc = load(&source).unwrap();
+        for (typed, form) in [("1+1", 0.0), ("2", 1.0)] {
+            type_into(&mut doc, "i", typed);
+            let saved = doc.save_state();
+            assert_eq!(credits(&mut doc), [form, 1.0, 1.0], "{typed} into {math}");
+            let mut fresh = load(&source).unwrap();
+            fresh.restore_state(&saved).unwrap();
+            assert_eq!(
+                credits(&mut fresh),
+                [form, 1.0, 1.0],
+                "{typed} into {math}, restored"
+            );
+        }
+    }
+}
+
+/// A save made when only the simplified number was kept (ADR 0141 before its
+/// amendment) loads to what it held.
+#[test]
+fn a_save_of_the_simplified_number_alone_still_loads() {
+    let source = r#"<math name="m">3</math><mathInput name="i">$m</mathInput><p name="p">$m <number>$m</number></p>"#;
+    // `2/4`, entered then.
+    let saved = serde_json::json!({
+        "v": 3,
+        "core": cells_core::RELEASE,
+        "doc": "31393522b5141396",
+        "state": [[[], "m", "value", "x", { "m": { "tree": ["/", 1, 2] }, "n": 0.5 }]],
+    })
+    .to_string();
+    let mut doc = load(source).unwrap();
+    doc.restore_state(&saved).unwrap();
+    assert_eq!(text(&doc, "p"), "1/2 0.5");
+    type_into(&mut doc, "i", "2/4");
+    assert_eq!(text(&doc, "p"), "2/4 0.5");
+}
