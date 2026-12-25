@@ -227,6 +227,16 @@ describe("Coded DAST errors render to the English the parser wrote", () => {
         expectRoundTrip(errors);
     });
 
+    it("an else with a condition", () => {
+        const errors = normalizedErrors(
+            `<conditionalContent><case condition="$a">x</case><else condition="$b">y</else></conditionalContent>`,
+        );
+        expect(codedErrors(errors).map((error) => error.code)).toEqual([
+            "doenet-e0004",
+        ]);
+        expectRoundTrip(errors);
+    });
+
     it("an answer whose name is not plain text", () => {
         // Driven through `answerSugar` rather than the whole normalization,
         // because the name-validation pass rejects `name="$x"` first and this
