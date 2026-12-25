@@ -9,6 +9,7 @@
 //! back is the JavaScript core's after its `Union` merges and its
 //! `mergeIntervals` closes intervals at their points.
 
+use crate::order::InOrder as _;
 use math_expressions as me;
 use me::expr::SeqKind;
 use me::{Expr, MathConst, Number, RelOp};
@@ -89,7 +90,7 @@ impl Subset {
             })
             .filter(|p| p.lo < p.hi || (p.lo == p.hi && p.lo_in && p.hi_in))
             .collect();
-        ps.sort_by(|a, b| a.lo.total_cmp(&b.lo).then(b.lo_in.cmp(&a.lo_in)));
+        ps.order_by(|a, b| a.lo.total_cmp(&b.lo).then(b.lo_in.cmp(&a.lo_in)));
         let mut out: Vec<Piece> = Vec::with_capacity(ps.len());
         for p in ps {
             if let Some(c) = out.last_mut()
@@ -336,7 +337,7 @@ impl Subset {
                         add(p.hi, p.hi_in);
                     }
                 }
-                points.sort_by(|a, b| a.0.total_cmp(&b.0));
+                points.order_by(|a, b| a.0.total_cmp(&b.0));
                 points
                     .into_iter()
                     .map(|(x, inside)| {

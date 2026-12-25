@@ -117,6 +117,9 @@ pub(in crate::compile) struct Arenas {
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
     pub(in crate::compile) copied_when: bool,
+    /// Whether a when is planned as its own props show it: what its
+    /// references name now, not what the answer submitted of it.
+    pub(in crate::compile) live_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
@@ -274,6 +277,20 @@ impl<'a> SourceReader<'a> {
         self.settled.when_refs.get(&at).copied()
     }
 
+    /// The name of the component marked `isResponse` that reference `node`
+    /// is the source of (`Settled::marked_names`).
+    pub(in crate::compile) fn marked_name(&self, node: NodeId) -> Option<&'a StrId> {
+        self.settled.marked_names.get(&node)
+    }
+
+    /// The names of the components marked `isResponse` that are made from
+    /// inputs, by answer and input (`Settled::marked_inputs`).
+    pub(in crate::compile) fn marked_inputs(
+        &self,
+    ) -> impl Iterator<Item = (&'a (TemplateId, ElemId, (u32, ElemId)), &'a StrId)> {
+        self.settled.marked_inputs.iter()
+    }
+
     /// Every `response` outlining made in answer `e` of template `t` for a
     /// value that is no input (ADR 0098), each with the reference that
     /// reads the live value.
@@ -345,7 +362,7 @@ impl<'a> SourceReader<'a> {
             .filter(move |(_, (_, owner))| *owner == (t, e))
             .map(|(&(tb, x), &(r, _))| (tb, x, r))
             .collect();
-        found.sort_by_key(|&(tb, x, _)| (tb, x));
+        found.order_by_key(|&(tb, x, _)| (tb, x));
         found.into_iter()
     }
 
@@ -416,6 +433,26 @@ impl Arenas {
     pub(in crate::compile) fn push_ref(&mut self, plan: RefPlan) -> RefId {
         self.refs.push(plan);
         RefId::from_index(self.refs.len() - 1)
+    }
+
+    /// Notes that reference `new` is `from` read from elsewhere, in a copy
+    /// of the math `from` is written in: it is read as `from` is, a list in
+    /// brackets as its items there (LISTS-2.9), a text as LaTeX.
+    pub(in crate::compile) fn read_as(&mut self, new: RefId, from: RefId) {
+        if let Some(&bracket) = self.list_brackets.get(&from) {
+            self.list_brackets.insert(new, bracket);
+        }
+        for noted in [
+            &mut self.list_maths,
+            &mut self.latex_texts,
+            &mut self.inlined_refs,
+            &mut self.boolean_refs,
+            &mut self.group_refs,
+        ] {
+            if noted.contains(&from) {
+                noted.insert(new);
+            }
+        }
     }
 
     /// `plan` as read from `by` templates further down, the cells its

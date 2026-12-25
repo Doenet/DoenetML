@@ -85,9 +85,9 @@ impl Built {
         self.walk_end(at)
     }
 
-    /// What `$path` written in `origin` names, as [`resolve_root_path`]
-    /// (Self::resolve_root_path) resolves it from the document; none for
-    /// nothing, or for a name several bear.
+    /// What `$path` written in `origin` names, as
+    /// [`resolve_root_path`](Self::resolve_root_path) resolves it from the
+    /// document; none for nothing, or for a name several bear.
     pub(crate) fn reaches(&self, path: &str, origin: Option<CompIdx>) -> Option<CompIdx> {
         let look = Lookup {
             into_repeats: false,

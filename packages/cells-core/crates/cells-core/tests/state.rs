@@ -958,3 +958,143 @@ fn a_copy_made_in_a_withheld_iteration_keeps_its_own_state() {
     assert_eq!(run(false), [1.0, 1.0]);
     assert_eq!(run(true), [1.0, 1.0]);
 }
+
+/// Each input the case runner has no step for, changed as a reader would,
+/// saved and reloaded into a fresh document (exit criterion 4): what it
+/// shows, the values `props` names (credit among them) and a second save
+/// are the same. The case runner's own save-and-reload check covers the
+/// inputs its steps act on (`roundTripCoverage.test.ts`).
+fn round_trips(src: &str, act: impl Fn(&mut Document), props: &[(&str, &str)]) {
+    let mut doc = load(src).unwrap();
+    act(&mut doc);
+    let saved = doc.save_state();
+    let state: serde_json::Value = serde_json::from_str(&saved).unwrap();
+    assert!(
+        state["state"].as_array().is_some_and(|a| !a.is_empty()),
+        "{src} saved nothing"
+    );
+    let mut fresh = load(src).unwrap();
+    fresh.restore_state(&saved).unwrap();
+    let root = cells_core::CompIdx::new(0);
+    assert_eq!(fresh.rendered_text(root), doc.rendered_text(root), "{src}");
+    for &(name, prop) in props {
+        let (a, b) = (v(&doc, name, prop), v(&fresh, name, prop));
+        assert!(
+            a == b || (a.is_nan() && b.is_nan()),
+            "{name}.{prop}: {a} came back {b}"
+        );
+    }
+    assert_eq!(fresh.save_state(), saved, "a second save of {src}");
+}
+
+fn act_on(doc: &mut Document, name: &str, action: &str, args: &[f64]) {
+    let c = doc.resolve_path(name).unwrap();
+    doc.act(c, action, args);
+}
+
+#[test]
+fn a_fraction_input_round_trips() {
+    round_trips(
+        r#"<fractionInput name="fi"/><p name="p">$fi</p>
+<answer name="a"><award referencesAreResponses="$fi"><when>$fi = 2/3</when></award></answer>"#,
+        |doc| {
+            type_into(doc, "fi[1]", "2");
+            type_into(doc, "fi[2]", "3");
+            let a = doc.resolve_path("a").unwrap();
+            doc.submit(a);
+        },
+        &[("fi", "value"), ("a", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_matrix_input_round_trips() {
+    round_trips(
+        r#"<matrixInput name="m" numRows="2" numColumns="2"/><p name="p">$m</p>"#,
+        |doc| {
+            type_into(doc, "m[1][1][1]", "1");
+            type_into(doc, "m[2][1][2]", "x");
+        },
+        &[],
+    );
+}
+
+#[test]
+fn a_parsons_round_trips() {
+    round_trips(
+        r#"<parsons name="sel" shuffle="false">
+  <block indent="0">a</block><block indent="1">b</block><block indent="1">c</block>
+  <block distractor>d</block>
+</parsons>
+<answer name="ans"><award><when>$sel.correct</when></award></answer>"#,
+        |doc| {
+            act_on(
+                doc,
+                "sel",
+                "updateArrangement",
+                &[1.0, 2.0, 3.0, 0.0, 1.0, 1.0],
+            );
+            act_on(doc, "ans", "submitAnswer", &[]);
+        },
+        &[("sel", "correct"), ("ans", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_matching_round_trips() {
+    round_trips(
+        r#"<matching name="m" shuffleOrder="false">
+  <match><premise>A</premise><response>1</response></match>
+  <match><premise>B</premise><response>2</response></match>
+  <response>3</response></matching>"#,
+        |doc| {
+            act_on(doc, "m", "setMatch", &[1.0, 1.0]);
+            act_on(doc, "m", "setMatch", &[2.0, 3.0]);
+            act_on(doc, "m", "submitAnswer", &[]);
+        },
+        &[("m", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_card_sort_round_trips() {
+    round_trips(
+        r#"<cardSort name="s" shuffleOrder="false">
+  <pile><card>a1</card><card>a2</card></pile>
+  <pile><card>b1</card><card>b2</card></pile>
+</cardSort>"#,
+        |doc| {
+            act_on(doc, "s", "setMatchWith", &[1.0, 2.0]);
+            act_on(doc, "s", "setMatch", &[3.0, 0.0]);
+            act_on(doc, "s", "submitAnswer", &[]);
+        },
+        &[("s", "creditAchieved")],
+    );
+}
+
+#[test]
+fn a_pretzel_round_trips() {
+    round_trips(
+        r#"<pretzel name="p">
+  <problem name="q1"><statement>What is 1+1?</statement><answer>2</answer></problem>
+  <problem name="q2"><statement>What is 1+2?</statement><answer>3</answer></problem>
+</pretzel>"#,
+        |doc| {
+            type_text(doc, "q1[1]", "2");
+            type_text(doc, "q2[1]", "1");
+            act_on(doc, "p", "submitAnswer", &[]);
+        },
+        &[("p", "credit"), ("p", "numSubmissions")],
+    );
+}
+
+#[test]
+fn a_subset_of_reals_input_round_trips() {
+    round_trips(
+        r#"<subsetOfRealsInput name="s"/><p name="p">$s</p>"#,
+        |doc| {
+            act_on(doc, "s", "addPoint", &[2.2]);
+        },
+        &[],
+    );
+}

@@ -138,3 +138,122 @@ fn a_submission_that_rebuilds_records_its_own_credit_alone() {
     assert_eq!(doc.value("b", "creditAchieved"), Some(0.0));
     assert_eq!(doc.value("b", "justSubmitted"), Some(0.0));
 }
+
+/// A weight a reference gives counts as 1, the weight none is written
+/// with, while it is no finite number, and as 0 below 0: no credit is ever
+/// `NaN`, or past 0 to 1 (#4813).
+#[test]
+fn a_weight_that_is_no_number_counts_as_one() {
+    let right = "<award><when>$m = 3</when></award>";
+    let wrong = "<award><when>$m = 4</when></award>";
+    let shapes = [
+        // The document, and its credit by the weight counted.
+        (
+            format!(r#"<answer name="a" weight="$n">{wrong}</answer>"#),
+            [0.0, 1.0],
+        ),
+        (
+            format!(
+                r#"<answer name="a" weight="$n">{right}</answer><answer name="b">{wrong}</answer>"#
+            ),
+            [0.5, 0.0],
+        ),
+        (
+            format!(
+                r#"<problem weight="$n"><answer name="a">{right}</answer></problem><answer name="b">{wrong}</answer>"#
+            ),
+            [0.5, 0.0],
+        ),
+        (
+            format!(
+                r#"<section aggregateScores weight="$n"><answer name="a">{right}</answer></section><answer name="b">{wrong}</answer>"#
+            ),
+            [0.5, 0.0],
+        ),
+        (
+            format!(
+                r#"<proof aggregateScores weight="$n"><answer name="a">{right}</answer></proof><answer name="b">{wrong}</answer>"#
+            ),
+            [0.5, 0.0],
+        ),
+        (
+            format!(
+                r#"<cascade revealAll><section aggregateScores weight="$n"><answer name="a">{right}</answer></section><section><answer name="b">{wrong}</answer></section></cascade>"#
+            ),
+            [0.5, 0.0],
+        ),
+    ];
+    for (body, [as_one, as_zero]) in &shapes {
+        let source = format!(
+            r#"<document name="d"><mathInput name="n"/><mathInput name="m"/>{body}</document>"#
+        );
+        let mut doc = load(&source).unwrap();
+        let credit = |doc: &Document| doc.value("d", "creditAchieved").unwrap();
+        assert_eq!(credit(&doc), 0.0, "{body}, at load");
+        type_into(&mut doc, "m", "3");
+        for a in ["a", "b"] {
+            if let Some(a) = doc.resolve_path(a) {
+                doc.submit(a);
+            }
+        }
+        assert_eq!(credit(&doc), *as_one, "{body}, no weight entered");
+        for (weight, want) in [
+            ("x", as_one),
+            ("0/0", as_one),
+            ("1/0", as_one),
+            ("-1/0", as_one),
+            ("1", as_one),
+            ("0", as_zero),
+            ("-2", as_zero),
+        ] {
+            type_into(&mut doc, "n", weight);
+            assert_eq!(credit(&doc), *want, "{body}, weight {weight}");
+        }
+    }
+}
+
+/// A write to a weight a reference gives still goes to what gives it.
+#[test]
+fn a_write_to_a_weight_goes_through() {
+    let mut doc = load(
+        r#"<number name="n">2</number><answer name="a" weight="$n"><mathInput/><award>1</award></answer>
+        <updateValue name="u" target="$a.weight" newValue="5"/>"#,
+    )
+    .unwrap();
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(doc.value("n", "value"), Some(5.0));
+}
+
+/// An award's or a choice's credit a reference gives earns nothing while it
+/// is no finite number, as in the current core.
+#[test]
+fn a_credit_that_is_no_number_earns_nothing() {
+    for body in [
+        r#"<answer name="a"><award credit="$n"><when>$m = 3</when></award></answer>"#,
+        r#"<answer name="a"><choiceInput name="c"><choice credit="$n">x</choice><choice>y</choice></choiceInput></answer>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<document name="d"><mathInput name="n"/><mathInput name="m"/>{body}</document>"#
+        ))
+        .unwrap();
+        for (credit, want) in [
+            ("x", 0.0),
+            ("0.5", 0.5),
+            ("1/0", 0.0),
+            ("0/0", 0.0),
+            ("-1/0", 0.0),
+            ("7", 1.0),
+        ] {
+            type_into(&mut doc, "n", credit);
+            type_into(&mut doc, "m", "3");
+            if let Some(c) = doc.resolve_path("c") {
+                doc.act(c, "updateSelectedIndices", &[1.0]);
+            }
+            let a = doc.resolve_path("a").unwrap();
+            doc.submit(a);
+            let got = doc.value("d", "creditAchieved");
+            assert_eq!(got, Some(want), "{body}, credit {credit}");
+        }
+    }
+}

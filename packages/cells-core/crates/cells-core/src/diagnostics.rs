@@ -8,6 +8,7 @@
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
 
+use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -406,7 +407,7 @@ mod interned {
 /// The order a list is reported in: by node, so the list follows the
 /// document, with findings about the whole document last.
 pub(crate) fn sort(list: &mut [Diagnostic]) {
-    list.sort_by(|a, b| {
+    list.order_by(|a, b| {
         let key = |d: &Diagnostic| {
             (
                 d.node.unwrap_or(NodeId::NONE),

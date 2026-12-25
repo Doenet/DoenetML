@@ -507,6 +507,18 @@ const DOCS: Record<string, [string, any[]]> = {
         `<mathInput name="q"/><number name="n">$q</number><math name="m"/><text name="t"/><answer><award><when>$n=1 and $m=2 and $t=a</when></award></answer>`,
         [sub("answer")],
     ],
+    valuesBooleanList: [
+        `<booleanList name="s">true false</booleanList><answer><award><when>$s=<booleanList>true false</booleanList></when></award></answer>`,
+        [sub("answer")],
+    ],
+    valuesTextListLate: [
+        `<textInput name="t"/><answer><award><when>$s=<textList>a b</textList></when></award></answer><textList name="s">$t b</textList>`,
+        [st("textInput", { do: "typeText", value: "a" }), sub("answer")],
+    ],
+    markedNamedInput: [
+        `<mathInput name="i"/><answer><award><when><math isResponse name="k" extend="$i"/>=4</when></award></answer>`,
+        [st("mathInput", { do: "typeMath", value: "4" }), sub("answer")],
+    ],
     valuesTextList: [
         `<textList name="s">a b</textList><answer><award><when>$s=<textList>a b</textList></when></award></answer>`,
         [sub("answer")],
@@ -812,11 +824,39 @@ const DIFFERS: Record<string, string> = {
         "one value named in two whens is one response (ANSWERS-2.1); JavaScript records it twice",
     consideredInput:
         "an input named in a when and considered is one response (ANSWERS-2.1); JavaScript records it twice",
-    valuesRepeat: "a value in a repeat's iteration has no path here",
-    markedNamed:
-        "a named `isResponse` math made from one reference is recorded as what it refers to",
-    valuesTextList:
-        "a list of texts a when names by reference isn't recorded here",
+};
+/** The documents whose `answered` and `selected` events differ from the
+ * JavaScript core's, and why. Each is expected to differ: take it out of the
+ * list when it stops. */
+const WORKING_DIFFERS: Record<string, string> = {
+    ...Object.fromEntries(
+        [
+            "mathList",
+            "listLater",
+            "listOne",
+            "listGap",
+            "listContent",
+            "extended",
+        ].map((name) => [
+            name,
+            "a list input is recorded as a `mathInput`; JavaScript names it `_mathListInput`, which the bridge can't tell yet",
+        ]),
+    ),
+    ...Object.fromEntries(
+        [
+            "choiceMathAll",
+            "choiceMathAllMany",
+            "choiceInputMathAll",
+            "choiceInputMathAllMany",
+            "choiceRef",
+            "choiceInputRef",
+            "choiceMath2",
+            "choiceEval",
+        ].map((name) => [
+            name,
+            "a math choice's text is `x^2` (`choice_recorded_text`, as its submission's); JavaScript's `selected` sends it as shown, `x²`",
+        ]),
+    ),
 };
 describe("what a host receives of a submission", () => {
     it.each(Object.keys(DOCS))("%s", async (name) => {
@@ -933,8 +973,17 @@ describe("what a host receives of a submission", () => {
               ]
             : [];
         expect(out.cells.again).toEqual(again);
-        // What is sent while a student works (`out.other`) isn't compared
-        // yet.
+        // What is sent while a student works: an entry's `answered` or
+        // `selected`.
+        const working = (kind: "cells" | "javascript") =>
+            out[kind].other.filter((e: any) =>
+                ["answered", "selected"].includes(e.verb),
+            );
+        if (name in WORKING_DIFFERS) {
+            expect(working("cells")).not.toEqual(working("javascript"));
+        } else {
+            expect(working("cells")).toEqual(working("javascript"));
+        }
         if (name in DIFFERS) {
             expect(out.cells.submitted).not.toEqual(out.javascript.submitted);
         } else {
