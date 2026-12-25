@@ -90,6 +90,7 @@ function parseArgs() {
         doenetML: DEFAULT_DOENETML,
         only: null,
         sharedCore: false,
+        sharedSpeech: false,
     };
     for (let i = 0; i < args.length; i++) {
         if (args[i] === "--counts") {
@@ -101,6 +102,10 @@ function parseArgs() {
         } else if (args[i] === "--shared-core") {
             // Also run `shared-core-N`: the iframes' cores on one worker.
             opts.sharedCore = true;
+        } else if (args[i] === "--shared-speech") {
+            // Also run `shared-speech-N`: the iframes' MathJax speech
+            // workers as one, each viewer keeping its own core worker.
+            opts.sharedSpeech = true;
         } else if (args[i] === "--only") {
             // Regex over scenario names; non-matching scenarios are skipped.
             opts.only = new RegExp(args[++i]);
@@ -403,6 +408,11 @@ const scenarios = [
     ...(opts.sharedCore ? opts.counts : []).map((n) => ({
         name: `shared-core-${n}`,
         url: `${base}/cells-iframes.html?n=${n}&sharedCore=parent`,
+        expectInitialized: n,
+    })),
+    ...(opts.sharedSpeech ? opts.counts : []).map((n) => ({
+        name: `shared-speech-${n}`,
+        url: `${base}/cells-iframes.html?n=${n}&sharedSpeech=parent`,
         expectInitialized: n,
     })),
     ...opts.sizes.map((size) => ({

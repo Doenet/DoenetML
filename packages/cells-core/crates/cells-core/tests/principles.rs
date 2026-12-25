@@ -1241,14 +1241,14 @@ fn names_1_2_the_nearest_of_two_nested_names_wins() {
     assert_eq!(doc.value("b", "value"), Some(3.0));
 }
 
-/// NAMES-1.3 (#3078, decided on #2880): an index is rounded to an integer,
-/// read live or written as a literal, into a list, a point's coordinates
-/// and a repeat's iterations; one that rounds below 1 names nothing.
+/// NAMES-1.3 (#3078, decided on #2880): a computed index is rounded to an
+/// integer, into a list, a point's coordinates and a repeat's iterations;
+/// one that rounds below 1 names nothing.
 #[test]
 fn names_1_3_an_index_is_rounded() {
     let mut doc = load(
         r#"<list name="l">10 20 30</list><mathInput name="i" prefill="2.4"/>
-           <number name="a">$l[$i]</number><number name="b">$l[2.6]</number>
+           <number name="a">$l[$i]</number><number name="b">$l[$i+0.2]</number>
            <point name="P">(3,4)</point><number name="c">$P.coords[$i]</number>
            <repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>
            <number name="d">$r[$i].n</number>"#,
@@ -1259,9 +1259,50 @@ fn names_1_3_an_index_is_rounded() {
     assert_eq!(v(&doc, "c", "value"), 4.0);
     assert_eq!(v(&doc, "d", "value"), 2.0);
     type_into(&mut doc, "i", "1.5");
+    let each = load(
+        r#"<list name="l">10 20 30</list><repeat for="1 2" valueName="v" indexName="k"><number name="n">$l[$k+0.6]</number></repeat>
+           <p name="p">$l[$k2-0.6]</p><number name="k2">2</number>"#,
+    )
+    .unwrap();
+    assert!(
+        !each
+            .diagnostics()
+            .iter()
+            .any(|d| format!("{:?}", d.kind) == "Error"),
+        "{:?}",
+        each.diagnostics()
+    );
     assert_eq!(v(&doc, "a", "value"), 20.0);
     type_into(&mut doc, "i", "0.4");
     assert!(v(&doc, "a", "value").is_nan());
+}
+
+/// An index written as a number that is no whole number is an error, not
+/// rounded (DIAGNOSTICS-2.7, #3078, #4416); `2.0` is a whole number.
+#[test]
+fn a_written_index_that_is_no_whole_number_is_an_error() {
+    let list = r#"<list name="l">10 20 30</list>"#;
+    let several = r#"<answer name="a"><choiceInput name="ci" selectMultiple><choice credit="1">x</choice><choice>y</choice></choiceInput></answer>"#;
+    let repeat =
+        r#"<repeat name="r" for="1 2 3" valueName="v"><number name="n">$v</number></repeat>"#;
+    for (source, reads) in [
+        (list, "<p>$l[1.5]</p>"),
+        (list, "<number>$l[1.5]</number>"),
+        (list, r#"<number extend="$l[2.6]"/>"#),
+        (r#"<point name="P">(3,4)</point>"#, "<p>$P[1.5]</p>"),
+        (repeat, "<p>$r[1.5].n</p>"),
+        (several, r#"<text extend="$a.currentResponses.ci[1.5]"/>"#),
+        (several, "<p>$a.currentResponses.ci[1.5]</p>"),
+    ] {
+        let doc = load(&format!("{source}{reads}")).unwrap();
+        let errors = (doc.diagnostics().iter())
+            .filter(|d| format!("{:?}", d.kind) == "Error")
+            .count();
+        assert_eq!(errors, 1, "{reads}: {:?}", doc.diagnostics());
+    }
+    let doc = load(&format!(r#"{list}<number name="n">$l[2.0]</number>"#)).unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(v(&doc, "n", "value"), 20.0);
 }
 
 /// REFERENCES-1.9 (#3015): an extend of an answer is the same answer, its
