@@ -41,7 +41,6 @@
 *@videoCreditLabel                 #2866
 *@z                                #2866
 *.absoluteMeasurements             #2866
-*.allIterates                      #2866
 *.alwaysVisible                    #2866
 *.anchor                           #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
@@ -71,8 +70,6 @@
 *.prefigureXML                     #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
-*.styleDescription                 #2866
-*.styleDescriptionWithNoun         #2866
 *.submittedResponse                #2866
 *.vAligns                          #2866
 *.widths                           #2866
@@ -110,9 +107,6 @@ chart.yMin                         #2866  parked: chart geometry, with the PreFi
 clampFunction@extrema              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@maxima               #2866  accepted: the current core declares it and never gives it a value
 clampFunction@minima               #2866  accepted: the current core declares it and never gives it a value
-clampFunction@numInputs            #2866
-clampFunction@numOutputs           #2866
-clampFunction@symbolic             #2866
 clampFunction@through              #2866  accepted: the current core declares it and never gives it a value
 clampFunction@throughSlopes        #2866  accepted: the current core declares it and never gives it a value
 clampFunction.latex                #2866  accepted: the current core declares it and never gives it a value
@@ -207,9 +201,6 @@ stickyGroup@applyStyleToLabel      #2866
 wrapFunctionPeriodic@extrema       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@maxima        #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@minima        #2866  accepted: the current core declares it and never gives it a value
-wrapFunctionPeriodic@numInputs     #2866
-wrapFunctionPeriodic@numOutputs    #2866
-wrapFunctionPeriodic@symbolic      #2866
 wrapFunctionPeriodic@through       #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic@throughSlopes #2866  accepted: the current core declares it and never gives it a value
 wrapFunctionPeriodic.latex         #2866  accepted: the current core declares it and never gives it a value

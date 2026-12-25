@@ -1131,12 +1131,6 @@ expect:
     shows: "1, 2.5, 3 x, y + 1, (a, b) a, b, c true, false, true (1, 2), [3, 4] ＿ + 1 a, b, c 6.5 3 1, 2.5, 3, 4 | x, y + 1, (a, b), z | a, b, c, d | true, false, true, false 2.5 (a, b) a false [3, 4] a (1, x) true"
     diagnostics:
         - { level: warning, marks: $ml, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4440"
-        reason: "a point made from a number entry and a math entry that is a symbol shows (1, 0), dropping the symbol"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -7604,12 +7598,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4699"
-        reason: "the error doesn't suggest `number`"
-        fails:
-            - 'after the load: no error at "type=\"integer\"" quoting'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"integer\""'
 ```
 
 ```yaml case
@@ -7626,14 +7614,6 @@ expectedFailures:
         reason: "the attribute's error shows no box"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4692"
-        reason: 'a content tag in type is e0099, without quoting type="content"'
-        fails:
-            - 'after the load: no error at "type=\"p\"" quoting ["type=\"content\""]'
-            - 'after the load: no error at "type=\"section\"" quoting ["type=\"content\""]'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"p\""'
-            - 'after the load: unexpected error doenet-e0099 at "type=\"section\""'
 ```
 
 ```yaml case

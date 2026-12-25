@@ -7,6 +7,7 @@ use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{AggOp, Aggregate, Collection};
 use crate::error::{Error, Result};
+use crate::limits::MAX_MATRIX_BOXES;
 use crate::program::{Post, SymKind};
 
 component! {
@@ -80,8 +81,8 @@ component! {
     }
     presentation { showSizeControls, minComponentWidth }
     attributes {
-        numRows: Scalar,
-        numColumns: Scalar,
+        numRows: Value,
+        numColumns: Value,
         prefill: Content,
         defaultEntry: Content,
         format: Text,
@@ -304,6 +305,33 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let h = engine.import(tree);
         engine.matrix_size(h)
     });
+    // A size written is one its boxes can be read in (DIAGNOSTICS-2.8).
+    let mut written = |name: &'static str, source: Option<Source>| match source {
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            let n = crate::components::values::whole_count(
+                ctx,
+                name,
+                v,
+                0..=MAX_MATRIX_BOXES,
+                "a whole number from 0 to 253",
+            );
+            (source.filter(|_| n.is_some()), n)
+        }
+        source => (source, None),
+    };
+    let (rows, n_rows) = written("numRows", attrs.numRows);
+    let (columns, n_columns) = written("numColumns", attrs.numColumns);
+    let boxes =
+        n_rows.unwrap_or(prefill_size.0 as usize) * n_columns.unwrap_or(prefill_size.1 as usize);
+    if (n_rows.is_some() || rows.is_none())
+        && (n_columns.is_some() || columns.is_none())
+        && boxes > MAX_MATRIX_BOXES
+    {
+        return Err(Error::TooLarge(format!(
+            "a <matrixInput> of {boxes} boxes is larger than the core builds: more than \
+             {MAX_MATRIX_BOXES} boxes"
+        )));
+    }
     let mut size = |source: Option<Source>, a: Attr, v: u32| {
         let raw = Wire::attr(a, source).unwrap_or_else(|| Wire::given_by(a, f64::from(v)));
         let raw = wiring.hidden_wire(raw);
@@ -311,8 +339,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let zero = wiring.hidden(Source::constant(0.0));
         Wire::computed(OpSpec::NanTo, vec![rounded, zero])
     };
-    let num_rows = size(attrs.numRows, attr::numRows, prefill_size.0);
-    let num_columns = size(attrs.numColumns, attr::numColumns, prefill_size.1);
+    let num_rows = size(rows, attr::numRows, prefill_size.0);
+    let num_columns = size(columns, attr::numColumns, prefill_size.1);
     wiring.set_planned(Planned {
         valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),
         focused: Wire::param(param::FOCUSED, 0.0),

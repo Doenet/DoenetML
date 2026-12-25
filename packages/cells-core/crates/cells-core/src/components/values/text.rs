@@ -229,14 +229,15 @@ fn of_reference(
 ) -> Wire {
     let one = ListEntry::Ref(p);
     match ctx.reference_entries(p) {
+        // An empty list has no items, so its text is empty (LISTS-1.2,
+        // #4563).
+        Some(entries) if entries.is_empty() => empty_text(ctx).into(),
         Some(entries) => {
             let kind = entries.first().and_then(|e| ctx.entry_kind(e));
             if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
                 return source.into();
             }
             match &entries[..] {
-                // A list of no entries shows nothing (VALUES-1.2).
-                [] => Source::constant(ctx.intern("").to_value()).into(),
                 [ListEntry::Ref(q)] if kind == Some(ValueKind::Text) => {
                     Source::reference(*q).into()
                 }
@@ -258,6 +259,12 @@ fn of_reference(
                 .into(),
         },
     }
+}
+
+/// The empty text, computed: no value to write.
+fn empty_text(ctx: &mut PlanCtx<'_, '_>) -> Source {
+    let empty = ctx.intern("");
+    Source::constant(empty.to_value())
 }
 
 /// A text's pieces, reference `p` to its `characters`, `words` or `list`
@@ -326,8 +333,8 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     }
     if let Some(entries) = ctx.reference_entries(p) {
         if entries.is_empty() {
-            // It shows nothing (VALUES-1.2).
-            return Source::constant(ctx.intern("").to_value());
+            // Typed a text, which what joins it reads it as.
+            return Source::Leaf(Leaf::GivenText(Some(ctx.intern(""))));
         }
         let kind = entries.first().and_then(|e| ctx.entry_kind(e));
         if let Some(source) = hiding(ctx, wiring, p, &entries, kind) {
@@ -406,7 +413,8 @@ fn live_joined(
     let booleans = kind == Some(ValueKind::Boolean);
     let empty = ctx.intern("");
     if items.is_empty() {
-        return Source::constant(empty.to_value());
+        // Typed a text, as an empty list's.
+        return Source::Leaf(Leaf::GivenText(Some(empty)));
     }
     let count = wiring.hidden(Source::reference(count));
     // As many items as the DoenetML writes are all of them.
