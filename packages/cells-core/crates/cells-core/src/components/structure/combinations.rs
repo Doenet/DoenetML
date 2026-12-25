@@ -22,6 +22,17 @@ pub(crate) enum ComboEntry {
     Ref(RefId),
 }
 
+/// The error of a choice that can't be made whatever is drawn, with the
+/// current core's code for it and its words.
+pub(crate) fn refused(code: &'static str, message: &str) -> Error {
+    Error::UnusableParameters {
+        code,
+        attr: None,
+        message: message.into(),
+        args: Vec::new(),
+    }
+}
+
 /// The combinations `excludeCombinations` lists, each as many entries as
 /// the selection draws values: a parenthesized group (`(1 _ 3)`), a group
 /// with references in it (`($a 2)`), or a reference to a list (`$ec`),
@@ -42,7 +53,7 @@ pub(crate) fn parse(
             message: format!(
                 "the brackets in the `excludeCombinations` of `<{tag}>` don't all match, so it names no combinations: write each in brackets of its own, as in `(1 2) (2 1)`"
             ),
-            args: Vec::new(),
+            args: crate::diagnostics::unbalanced("excludeCombinations").to_vec(),
         });
     }
     let text_entries = |text: &str, out: &mut Vec<ComboEntry>| {

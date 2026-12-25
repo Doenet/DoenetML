@@ -485,12 +485,6 @@ expectedFailures:
             - 'after step 2 (load): p shows'
             - 'after step 2 (load): no error at "$a[2][1][3]"'
             - 'after step 2 (load): unexpected warning doenet-w0100 at "$a[2][1][3]": Cannot reference index `$a[2][1][3]`'
-    cells:
-        ref: "#3794"
-        reason: "an index that stops at a repeat inside an iteration's repeat is refused (cells-uncopyable-type)"
-        fails:
-            - "after step 1 (load): p2 shows"
-            - 'after step 1 (load): unexpected error cells-uncopyable-type at "$r[2][2]"'
 ```
 
 ```yaml case

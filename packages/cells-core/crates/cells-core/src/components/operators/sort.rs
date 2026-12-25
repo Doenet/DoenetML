@@ -102,9 +102,6 @@ pub(crate) enum Order {
     Drawn,
 }
 
-/// The diagnostic for a `type` that names no reading of bare text.
-pub(crate) const INVALID_TYPE: &str = "cells-invalid-type";
-
 /// What the operands are read as, decided once per element.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -946,13 +943,11 @@ pub(crate) fn pieces_of(
         Some(t) if t == "boolean" => Pieces::Boolean,
         other => {
             if let Some(t) = other {
-                let tag = ctx.component_type().tag();
-                ctx.warn(
-                    INVALID_TYPE,
-                    &format!(
-                        "Invalid type {t} for {tag} component: reading the values as though no type had been given"
-                    ),
-                );
+                ctx.error_not_boxing(&Error::BadKeyword {
+                    attr: "type".into(),
+                    text: t,
+                    allowed: "number, math, text, boolean".into(),
+                });
             }
             let all_numbers = entries.iter().all(|e| match e {
                 ListEntry::Text(_, text) => {

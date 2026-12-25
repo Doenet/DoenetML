@@ -2089,13 +2089,13 @@ expectedFailures:
             - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
     cells:
-        ref: "#4112, #4106"
-        reason: "an arity error at load that doesn't quote $refs, and the list of references can never take a change: a warning at swap, and nothing is written"
+        ref: "#4112"
+        reason: "no error at load: refsMore is a button whose click is refused with an info"
         fails:
+            - "after the load: shows"
             - 'after the load: no error at "<updateValue name=\"refsMore\"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
+            - "after step 1 (click): shows"
             - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
-            - 'after step 1 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"refsMore\"'
 ```
 
 ```yaml case

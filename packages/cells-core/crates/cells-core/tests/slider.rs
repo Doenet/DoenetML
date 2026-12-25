@@ -60,7 +60,7 @@ fn value(doc: &cells_core::Document, s: &str) -> f64 {
 #[test]
 fn a_literal_step_of_zero_or_less_is_an_error_and_the_step_is_one() {
     let src = r#"<slider name="a" step="0"/><slider name="b" step="-1"/>"#;
-    assert_eq!(error_codes(src), ["cells-bad-number", "cells-bad-number"]);
+    assert_eq!(error_codes(src), ["doenet-i0051", "doenet-i0051"]);
     let mut doc = load(src).unwrap();
     for s in ["a", "b"] {
         assert_eq!(value(&doc, s), 0.0);

@@ -102,7 +102,7 @@ pub(crate) type Args = BTreeMap<&'static str, Arg>;
 
 /// The values the catalog's entries pick a plural by
 /// (`locales/en/diagnostics.ftl`, a `[one]` form), sent as numbers.
-const COUNTS: [&str; 16] = [
+const COUNTS: [&str; 17] = [
     "childCount",
     "count",
     "expected",
@@ -116,6 +116,7 @@ const COUNTS: [&str; 16] = [
     "numDimensions",
     "numInputs",
     "numRows",
+    "numValues",
     "numVariants",
     "outputs",
     "secondCount",
@@ -148,6 +149,68 @@ fn shown_label(label: &str) -> String {
         _ if label.starts_with(['$', '<']) => label.to_string(),
         _ => format!("${label}"),
     }
+}
+
+/// An attribute that does nothing as written, a warning at it
+/// (DIAGNOSTICS-2.8): the one code of every such attribute, whose entry
+/// [`ignored`], [`ignored_beside`] and [`past_the`] fill.
+pub(crate) const IGNORED: &str = "cells-attribute-ignored";
+
+/// The values of [`IGNORED`]'s entry for attribute `attr`, ignored for
+/// `reason`, one of the entry's.
+pub(crate) fn ignored(attr: &str, reason: &str) -> Vec<(&'static str, String)> {
+    vec![
+        ("attribute", attr.to_string()),
+        ("reason", reason.to_string()),
+    ]
+}
+
+/// [`ignored`], in deference to attribute `because`.
+pub(crate) fn ignored_beside(attr: &str, because: &str) -> Vec<(&'static str, String)> {
+    let mut args = ignored(attr, "beside");
+    args.push(("because", because.to_string()));
+    args
+}
+
+/// The values of the entry of an attribute not supported
+/// (`cells-unsupported-attribute`), for `attr` of a `<{tag}>`, which
+/// follows no reference.
+pub(crate) fn given_by_reference(attr: &str, tag: &str) -> [(&'static str, String); 3] {
+    [
+        ("attribute", attr.to_string()),
+        ("componentType", tag.to_string()),
+        ("reason", "reference".to_string()),
+    ]
+}
+
+/// The values of the entry of a setting read from what a reader enters
+/// (`cells-setting-default`): `attr`, and the default used while it can't
+/// be, none where that is the style's own.
+pub(crate) fn setting_default(attr: &str, default: Option<String>) -> Vec<(&'static str, String)> {
+    vec![
+        ("attribute", attr.to_string()),
+        (
+            "hasDefault",
+            if default.is_some() { "true" } else { "other" }.to_string(),
+        ),
+        ("default", default.unwrap_or_default()),
+    ]
+}
+
+/// The values of the entry of a bad value (`cells-bad-attribute-value`)
+/// for attribute `attr`, whose brackets don't all match.
+pub(crate) fn unbalanced(attr: &str) -> [(&'static str, String); 2] {
+    [
+        ("attribute", attr.to_string()),
+        ("wanted", "brackets".to_string()),
+    ]
+}
+
+/// [`ignored`], of the points in `attr` past the first `used`.
+pub(crate) fn past_the(attr: &str, used: usize) -> Vec<(&'static str, String)> {
+    let mut args = ignored(attr, "extra");
+    args.push(("used", used.to_string()));
+    args
 }
 
 /// Something past what this core computes or draws, or not supported yet:
@@ -369,7 +432,6 @@ impl Error {
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
             Error::UnusableParameters { attr, .. } => attr.as_deref(),
-            Error::AttributeIgnored { attr, .. } => Some(attr),
             Error::ChoiceNotConstant(c) => Some(&c.attr),
             Error::ChoiceNotAnalysable { attr, .. } => Some(attr),
             Error::UnsupportedAttribute { attr, .. }
@@ -645,8 +707,87 @@ impl Error {
                 ("numToSelect", need.to_string()),
                 ("length", length.to_string()),
             ]),
-            Error::BadNumber { attr, text } => {
+            Error::BadNumber { attr, text } | Error::BadSize { attr, text } => {
                 BTreeMap::from([("attribute", attr.clone()), ("value", text.clone())])
+            }
+            Error::BadValue { attr, text } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                (
+                    "wanted",
+                    if text.is_empty() { "some" } else { "other" }.to_string(),
+                ),
+            ]),
+            Error::BadParameter { attr, text, wanted } => {
+                let mut args = BTreeMap::from([
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("wanted", wanted.key().to_string()),
+                ]);
+                if let crate::error::Wanted::Whole(least, most) = wanted {
+                    args.insert("least", least.to_string());
+                    args.insert("most", most.to_string());
+                }
+                args
+            }
+            Error::BadKeyword {
+                attr,
+                text,
+                allowed,
+            } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("allowed", allowed.clone()),
+            ]),
+            Error::BadStyleValue { attr, text, takes } => {
+                let (key, allowed) = match takes.strip_prefix("one of ") {
+                    Some(words) => ("keyword", words),
+                    None => (
+                        match takes.as_str() {
+                            "a number" => "number",
+                            "a number from 0 to 1" => "opacity",
+                            "a number 0 or more" => "notNegative",
+                            "true or false" => "boolean",
+                            _ => "color",
+                        },
+                        "",
+                    ),
+                };
+                BTreeMap::from([
+                    ("attribute", attr.clone()),
+                    ("value", text.clone()),
+                    ("takes", key.to_string()),
+                    ("allowed", allowed.to_string()),
+                ])
+            }
+            Error::BadVariable { text, .. } => BTreeMap::from([("value", text.clone())]),
+            Error::SliderEmptyRange { from, to } => {
+                BTreeMap::from([("from", from.clone()), ("to", to.clone())])
+            }
+            Error::ClampEmptyRange { lower, upper } => {
+                BTreeMap::from([("lower", lower.clone()), ("upper", upper.clone())])
+            }
+            Error::UnsupportedAttribute { tag, attr } => BTreeMap::from([
+                ("attribute", attr.clone()),
+                ("componentType", tag.clone()),
+                ("reason", "other".to_string()),
+            ]),
+            Error::ChoiceDomain {
+                tag, when, left, ..
+            } => {
+                let mut args = BTreeMap::from([
+                    ("componentType", tag.clone()),
+                    ("kind", "unproven".to_string()),
+                    ("when", when.clone()),
+                ]);
+                if let Some((left, need)) = left {
+                    let primes = tag == "selectPrimeNumbers";
+                    let kind = if primes { "primes" } else { "values" };
+                    args.insert("kind", kind.to_string());
+                    args.insert("numValues", left.to_string());
+                    args.insert("numToSelect", need.to_string());
+                }
+                args
             }
             // The loop is named by a label, not a tag: the message without
             // one (`composite-circular-dependency`, CORE-REQUESTS row 80).
@@ -664,7 +805,11 @@ impl Error {
                     ("changeableType", changeable.clone()),
                     ("kind", if c.sampler { "sampler" } else { "other" }.into()),
                 ]),
-                None => BTreeMap::new(),
+                None => BTreeMap::from([
+                    ("attribute", c.attr.clone()),
+                    ("componentType", c.tag.clone()),
+                    ("reference", c.reference.clone()),
+                ]),
             },
             _ => BTreeMap::new(),
         }
@@ -745,12 +890,13 @@ impl Error {
             BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
-            BadNumber { .. } => "cells-bad-number",
+            // As the current core words it, but an error (DIAGNOSTICS-2.8).
+            BadNumber { .. } => "doenet-i0051",
             SliderEmptyRange { .. } => "cells-slider-empty-range",
             ClampEmptyRange { .. } => "cells-clamp-empty-range",
             BadStyleValue { .. } => "cells-bad-style-value",
-            BadVariable { .. } => "cells-bad-variable",
-            BadDomain { .. } => "cells-bad-domain",
+            BadVariable { .. } => "doenet-w0017",
+            BadDomain { .. } => "doenet-w0039",
             // composite-circular-dependency
             Cycle(_) | CycleAt { .. } => "doenet-e0005",
             DynamicIndex(_) => "cells-dynamic-index",
@@ -816,11 +962,10 @@ impl Error {
             OnlyFromItsTag { .. } => "doenet-e0071",
             ChoiceNotConstant(c) if c.changeable.is_some() => "doenet-e0070",
             ChoiceNotConstant(_) => "cells-choice-not-constant",
-            ChoiceDomain { .. } => "cells-choice-domain",
+            ChoiceDomain { .. } => "doenet-e0073",
             ChoiceNotAnalysable { .. } => "doenet-e0074",
             SelectTooFewValues { .. } => "doenet-e0036",
             UnusableParameters { code, .. } => code,
-            AttributeIgnored { .. } => "cells-attribute-ignored",
             CopyWithStateRedraws { .. } => "doenet-e0068",
             CopyWithStateAddsOptions { .. } => "doenet-e0069",
             TooLarge(_) => "cells-too-large",
