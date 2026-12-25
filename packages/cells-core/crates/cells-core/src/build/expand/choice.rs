@@ -480,6 +480,9 @@ impl<'c> Builder<'c> {
             PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
             PickCount { most, .. } => most,
         };
+        if num_to_select as usize > crate::limits::MAX_PICKS {
+            return Err(crate::limits::too_many_picks(f64::from(num_to_select)));
+        }
         // The options picked for the variant it is in (ADR 0085), in an
         // order drawn when it picks more than one.
         if !def.for_variants.is_empty()
