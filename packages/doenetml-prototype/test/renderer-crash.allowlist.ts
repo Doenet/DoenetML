@@ -47,11 +47,11 @@ export const CRASH_KNOWN: Record<string, Known> = {
     "core: Error: The cells core stopped: panicked at /rustc/NdNbNbNeNdNdfdNaNaNefaeNfNdN/library/alloc/src/raw_vec/mod.rs:N:N:":
         {
             seen: "fuzz",
-            reason: 'core: a capacity overflow on a huge count, `<matrix numRows="1e308"/>`, `<derivative numInputs="1e308"/>` (sent to S for CORE-REQUESTS)',
+            reason: 'core: a capacity overflow on a huge count, `<matrix numRows="1e308"/>`, `<derivative numInputs="1e308"/>`: CORE-REQUESTS row 241, criterion 5',
         },
     "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/ir/wiring.rs:N:N:":
         {
             seen: "fuzz",
-            reason: 'core: `<list maxNumber="NaN"/>` panics in wiring.rs (sent to S for CORE-REQUESTS)',
+            reason: 'core: `<list maxNumber="NaN"/>` panics in wiring.rs: CORE-REQUESTS row 242, criterion 5',
         },
 };
