@@ -102,6 +102,9 @@ struct Planning<'a> {
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
+    /// The components whose `styleNumber` a reference may name
+    /// (`style::named_styles`).
+    style_named: std::collections::HashSet<String>,
     /// What container copies' clones were cloned from (ADR 0056).
     clones: Clones,
     /// What each answer response planned reads of its input, by template
@@ -194,6 +197,7 @@ pub(in crate::compile) fn plan<'a>(
     // past it (an answer's choice input with many choices, made or written
     // there) is refused, never left to read port 255 for every port past it.
     planning.refuse_past_max_ports();
+    planning.copy_component_rows();
     let Planning {
         tables,
         ar,
@@ -242,6 +246,7 @@ impl<'a> Planning<'a> {
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
+            style_named: style::named_styles(rd.dast),
             flags_named,
             hide_named,
             hidden_named,

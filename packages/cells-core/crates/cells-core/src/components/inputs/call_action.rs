@@ -123,13 +123,17 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         {
             // An action the tag has that this core does not run: a gap of
             // this core, the current core's warning, and the button does
-            // nothing. Named as the author wrote the target.
-            let reference = ctx.ref_shown(target);
-            let _ = ctx.warn_with(
-                NO_SUCH_ACTION,
-                &format!("Cannot call {name} on component `{reference}`"),
-                &[("action", name.to_string()), ("reference", reference)],
-            );
+            // nothing. Named as the author wrote the target. A button gives
+            // `movePoint` no place to move to, so it moves nothing in the
+            // current core either, with no diagnostic (#4572).
+            if !name.eq_ignore_ascii_case("movePoint") {
+                let reference = ctx.ref_shown(target);
+                let _ = ctx.warn_with(
+                    NO_SUCH_ACTION,
+                    &format!("Cannot call {name} on component `{reference}`"),
+                    &[("action", name.to_string()), ("reference", reference)],
+                );
+            }
         } else if !ty
             .def()
             .actions

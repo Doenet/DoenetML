@@ -630,7 +630,7 @@ impl<'a> Planning<'a> {
     /// Element `e`'s own flag `name`, a given `source`, in a hidden port
     /// after its planned ones, saved as the attribute's given leaf is: the
     /// argument that reads it.
-    fn hidden_given_flag(
+    pub(super) fn hidden_given_flag(
         &mut self,
         t: TemplateId,
         e: ElemId,

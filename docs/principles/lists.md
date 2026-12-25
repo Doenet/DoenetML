@@ -705,9 +705,7 @@ expectedFailures:
         reason: "a paragraph holding a list has no text"
         fails:
             - 'after the load: $b.text is'
-            - 'after the load: $c.text is'
             - 'after the load: unexpected warning cells-unsupported at "<p name=\"b\">$r|$r[1]|$rr[1]</p>"'
-            - 'after the load: unexpected warning cells-unsupported at "<p name=\"c\">$g|<group extend=\"$g\"/>|<list extend=\"$cs\"/>|<group asList><differences>'
 ```
 
 ### LISTS-1.2: a list is read, shown and indexed as its entries

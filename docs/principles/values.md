@@ -3922,12 +3922,6 @@ expectedFailures:
 name: a text compares by its trimmed value
 doenetML: <text name="t">  a   b  </text><text name="u">a b</text><p><boolean>$t = $u</boolean></p>
 expect: { shows: a b a b true }
-expectedFailures:
-    cells:
-        ref: "#21"
-        reason: "false: the spaces are kept"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

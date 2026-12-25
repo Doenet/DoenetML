@@ -151,7 +151,7 @@ pub(crate) fn layout_following(
             let size = wiring.hidden(Source::computed(choice, names));
             let equals = OpSpec::Sym(SymKind::TextEquals {
                 case_insensitive: false,
-                exact: true,
+                matching: crate::program::TextMatch::Whole,
                 blanks: true,
             });
             let mut pick = constant(wiring, 0.0);

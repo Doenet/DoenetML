@@ -435,13 +435,6 @@ expectedFailures:
         fails:
             - "after the load: shows"
             - 'after the load: no warning at "n=\"\""'
-    cells:
-        ref: "#4214"
-        reason: "an error at the whole tag, with an error box, not a warning at the attribute"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "n=\"\""'
-            - 'after the load: unexpected error doenet-e0072 at "<module copy=\"$m\" n=\"\"/>"'
 ```
 
 ```yaml case
