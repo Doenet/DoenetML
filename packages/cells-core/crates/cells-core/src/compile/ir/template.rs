@@ -132,6 +132,17 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
+    /// Whether this is the hidden index outlining makes in a repeat's body
+    /// (`indexName`, or the cell an item reads its entry by). A clone of a
+    /// component of the same type has no node either, and is none.
+    pub(crate) fn is_iteration_index(&self) -> bool {
+        self.component_type.plays(crate::components::Role::Index)
+            && self.node == NodeId::NONE
+            && self.source == NodeId::NONE
+            && !self.cloned
+            && self.extend.is_none()
+    }
+
     /// The DoenetML the element is written as: its own node, else, for a
     /// clone that stands for its original's DoenetML (a child of an
     /// `<answer>` copy that writes content of its own, ADR 0056), that

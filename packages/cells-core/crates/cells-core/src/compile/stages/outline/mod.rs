@@ -390,6 +390,7 @@ impl<'a> Outlining<'a> {
             // is reported where it is read.
             let _ = self.expand_container_copy(t, e);
         }
+        self.settle_lists_of_copies();
         self.make_grid_refs();
         crate::trace::span("extends").run(|| self.plan_extends());
         crate::trace::span("over values").run(|| self.settle_over_values());

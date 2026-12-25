@@ -6631,10 +6631,7 @@ impl<'a> SourceReader<'a> {
                         // row, so a reference planned before the repeat (a
                         // `<math>`'s, when parsing) finds it too.
                         let el = &self.outlined(tt).elems[e.index()];
-                        let is_index = el.component_type.plays(Role::Index)
-                            && el.node == NodeId::NONE
-                            && el.source == NodeId::NONE
-                            && !el.cloned;
+                        let is_index = el.is_iteration_index();
                         if is_index {
                             terms.push(IndexTerm::Iter(hops));
                         }
