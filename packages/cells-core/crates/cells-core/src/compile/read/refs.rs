@@ -216,21 +216,12 @@ impl<'a> SourceReader<'a> {
                     && !el.component_type.plays(Role::WrittenTexts)
                     && !el.component_type.plays(Role::WrittenBooleans)
             }
-            _ => self.is_list_input(t, x),
+            _ => {
+                el.node != NodeId::NONE
+                    && self.dast.str(el.node) == "mathInput"
+                    && self.is_list_input(el.node)
+            }
         }
-    }
-
-    /// Whether element `x` of template `t` is a `<mathInput list>`.
-    pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
-        let d = self.dast;
-        let node = self.outlined(t).elems[x.index()].node;
-        node != NodeId::NONE
-            && d.kind(node) == NodeKind::Element
-            && d.str(node) == "mathInput"
-            && d.attr_peek(node, "list").is_some_and(|a| {
-                self.attr_text(a)
-                    .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-            })
     }
 
     /// The plan a `$ref` child reads where its path chooses a component by

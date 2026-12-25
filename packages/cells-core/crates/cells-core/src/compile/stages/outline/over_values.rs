@@ -829,7 +829,7 @@ impl Outlining<'_> {
         }
         let rt = self.rd().template_up(t, plan.hops);
         let holds = match (self.names_whole(p), self.rd().static_target(&self.ar, t, p)) {
-            (Some(x), _) if self.rd().is_list_input(rt, x) => {
+            (Some(x), _) if self.names_list_input(rt, x) => {
                 return self.hold_copy(t, e, p, over);
             }
             (Some(x), _) => self.holds_own_text(rt, x, 0),
@@ -896,6 +896,12 @@ impl Outlining<'_> {
             return Some(ty);
         }
         self.holds_own_text(t, self.only_element(t, x)?, depth + 1)
+    }
+
+    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    fn names_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let node = self.outlined(t).elems[x.index()].node;
+        node != NodeId::NONE && self.dast.str(node) == "mathInput" && self.rd().is_list_input(node)
     }
 
     /// Make `e` a list of type `over` holding what `p` names loads with.
