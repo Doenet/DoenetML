@@ -22,6 +22,10 @@ impl SourceReader<'_> {
     ///
     /// [`Settled::left_out`]: crate::compile::ir::Settled
     pub(in crate::compile) fn is_presentation_child(&self, n: NodeId) -> bool {
+        // A clone of a clone may stand for no node of its own.
+        if n == NodeId::NONE {
+            return false;
+        }
         (self.dast.kind(n) == NodeKind::Element
             && matches!(
                 self.dast.str(n),

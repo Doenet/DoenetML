@@ -1672,6 +1672,9 @@ impl<'a> SourceReader<'a> {
                 ("point", Some(name)) => matches!(name, "extend" | "copy" | "coords"),
                 ("vector", Some(name)) => matches!(name, "tail" | "head"),
                 ("polygon" | "polyline", Some(name)) => name == "vertices",
+                ("line", Some(name)) => name == "through",
+                ("lineSegment", Some(name)) => name == "endpoints",
+                ("ray", Some(name)) => matches!(name, "endpoint" | "through"),
                 _ => false,
             }
         })
@@ -1725,7 +1728,7 @@ impl<'a> SourceReader<'a> {
     /// Some(true) where the DoenetML fixes it, Some(false) where a point
     /// has as many coordinates as a value's entry
     /// ([`names_live_entry`](Self::names_live_entry)).
-    fn written_spatial(
+    pub(in crate::compile) fn written_spatial(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
@@ -3647,7 +3650,7 @@ impl<'a> SourceReader<'a> {
                         // A choice input that selects several: the text of
                         // the choice at that place, live or as submitted
                         // (#4551), the answer's own.
-                        let several = self.records_list(cur_t, e);
+                        let several = self.records_list(ar, cur_t, e);
                         let (x, sel) = if several {
                             let ty = self.outlined(cur_t).elems[e.index()].component_type;
                             (
@@ -10236,7 +10239,7 @@ impl SourceReader<'_> {
     /// answer whose choice input selects several, by its own
     /// `selectMultiple` or, the one its `<choice>`s are sugar for, the
     /// answer's (ADR 0077, amended; ADR 0088).
-    fn records_list(&self, t: TemplateId, x: ElemId) -> bool {
+    fn records_list(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> bool {
         let elems = &self.outlined(t).elems;
         if elems[x.index()]
             .component_type
@@ -10248,15 +10251,33 @@ impl SourceReader<'_> {
         }
         self.elem_children(t, x).into_iter().any(|k| {
             let row = &elems[k.index()];
-            let node = if row.node == NodeId::NONE {
-                elems[x.index()].node
-            } else {
-                row.node
-            };
             crate::components::is_choice_input(row.component_type)
-                && node != NodeId::NONE
-                && self.attr_on(node, "selectMultiple")
+                && if row.node == NodeId::NONE {
+                    self.answer_selects_several(ar, t, x)
+                } else {
+                    self.attr_on(row.node, "selectMultiple")
+                }
         })
+    }
+
+    /// Whether answer `x` of template `t` is written `selectMultiple`: a
+    /// clone's own, else its original's.
+    fn answer_selects_several(&self, ar: &Arenas, t: TemplateId, x: ElemId) -> bool {
+        let (mut t, mut x) = (t, x);
+        for _ in 0..16 {
+            let el = self.elem(t, x);
+            if el.node != NodeId::NONE && self.dast.attr_peek(el.node, "selectMultiple").is_some() {
+                return self.attr_on(el.node, "selectMultiple");
+            }
+            if !el.cloned {
+                return false;
+            }
+            match self.extended_original(ar, t, x) {
+                Ok(Some(original)) => (t, x) = original,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// The responses reference `p` of template `t` reads when it names an
@@ -10389,7 +10410,7 @@ impl SourceReader<'_> {
             let ty = self.outlined(t).elems[x.index()].component_type;
             // A list response, the whole list (ANSWERS-1.2, ADR 0077,
             // amended).
-            let name = match (submitted, self.records_list(t, x)) {
+            let name = match (submitted, self.records_list(ar, t, x)) {
                 (true, false) => "submitted",
                 (false, false) => "response",
                 (true, true) => "submittedIndices",
@@ -10426,7 +10447,7 @@ impl SourceReader<'_> {
                     Err(Error::NoResponse(display.to_string()))
                 }
                 ([], []) => self
-                    .own_choice_text(t, e, submitted)
+                    .own_choice_text(ar, t, e, submitted)
                     .map_or_else(|| prop_of(e), Ok),
                 ([(_, r)], []) | ([], [(_, r)]) => prop_of(*r),
                 // The record of several, bare (`$a.submittedResponses`):
@@ -10521,7 +10542,7 @@ impl SourceReader<'_> {
                 .is_some()
         {
             return self
-                .own_choice_text(t, e, submitted)
+                .own_choice_text(ar, t, e, submitted)
                 .map_or_else(|| prop_of(e), Ok);
         }
         by_path().map_or_else(|| Err(none()), prop_of)
@@ -10633,6 +10654,7 @@ impl SourceReader<'_> {
     /// `submitted` is the place chosen, a number.
     fn own_choice_text(
         &self,
+        ar: &Arenas,
         t: TemplateId,
         e: ElemId,
         submitted: bool,
@@ -10659,7 +10681,7 @@ impl SourceReader<'_> {
         }
         let ty = self.outlined(t).elems[ci.index()].component_type;
         // One that selects several: its chosen texts joined (#3762).
-        let name = match (self.records_list(t, e), submitted) {
+        let name = match (self.records_list(ar, t, e), submitted) {
             (false, true) => "submittedValue",
             (false, false) => "responseValue",
             (true, true) => "submittedValues",

@@ -2,6 +2,8 @@
 //! were given: by a shape's own number, an extend, or a list of them
 //! (#4315).
 
+mod common;
+use cells_core::Document;
 use cells_core::testing::test_utils::load;
 
 /// The text `body` shows after the shapes and lists it reads.
@@ -58,5 +60,53 @@ fn a_count_of_a_list_of_points_counts_each() {
     assert_eq!(
         shown(&format!("{list},$m[4],$m.numItems")),
         "(0,1),(1,0),(0,0),(7,8),(7,8),4"
+    );
+}
+
+/// A point's `xs` given to an operator is its coordinates, as many as it
+/// has, wherever the point is: an entry of a list, a vertex, a point in an
+/// iteration, one whose count a value gives (#2989).
+#[test]
+fn an_operator_over_a_points_xs_reads_each_coordinate() {
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="(3,4)"><label>m</label></mathInput><number name="n">2</number>
+        <list type="point" name="pl">(1,2) (3,4,5)</list><list type="point" name="live">$mi (1,2)</list>
+        <graph decorative><polygon name="g" vertices="(1,2) (4,5) (7,8)"/><line name="l" through="(1,2) (3,4)"/><circle name="c" center="(3,1)"/><point name="Q">$mi</point>
+        <repeatForSequence name="r" to="2" valueName="v"><point name="a">($v,8,9)</point></repeatForSequence></graph>
+        <p name="p"><count>$pl[1].xs</count>|<count>$pl[2].xs</count>|<sum>$pl[2].xs</sum></p>
+        <p name="q"><count>$live[1].xs</count>|<sum>$live[1].xs</sum>|<count>$Q.xs</count>|<max>$Q.xs 1</max></p>
+        <p name="s"><sum>$g.vertices[2].xs</sum>|<sum>$g.vertices[$n].xs</sum>|<count>$g.vertices[2].xs</count>|<sum>$l.points[1].xs</sum>|<sum>$c.center.xs</sum>|<sum>$g.vertices[2]</sum></p>
+        <p name="t"><sum>$r[2].a.xs</sum>|<product>$r[$n].a.xs</product>|<count>$r[1].a.xs $pl[1].xs</count></p>"#,
+    )
+    .unwrap();
+    let text = |doc: &Document, name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    let errors: Vec<_> = doc
+        .diagnostics()
+        .iter()
+        .filter(|d| d.code.starts_with("cells-"))
+        .collect();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(text(&doc, "p"), "2|3|12");
+    assert_eq!(text(&doc, "q"), "2|7|2|4");
+    assert_eq!(text(&doc, "s"), "9|9|2|3|4|(4, 5)");
+    assert_eq!(text(&doc, "t"), "19|144|5");
+    common::type_into(&mut doc, "mi", "(3,4,5)");
+    assert_eq!(text(&doc, "q"), "3|12|3|5");
+}
+
+/// The coordinates of a vertex a value may give three are refused as a
+/// list, not read as one point.
+#[test]
+fn the_xs_of_a_vertex_of_a_live_count_are_refused() {
+    let doc = load(
+        r#"<mathInput name="mi" prefill="(3,4,5)"/><graph><polygon name="g" vertices="$mi (1,2) (0,0)"/></graph><p name="p"><sum>$g.vertices[1].xs</sum></p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.code == "cells-unsupported"),
+        "{:?}",
+        doc.diagnostics()
     );
 }

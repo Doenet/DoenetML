@@ -389,6 +389,8 @@ macro_rules! scored_container {
                     displayDigitsForCreditAchieved: Text,
                     sectionWideCheckWork: OptFlag,
                     maxNumAttempts: Value,
+                    // Read by the answers in it (`nearest_attr`, #3221).
+                    disableAfterCorrect: LiteralFlag,
                     showCorrectness: OptFlag,
                     colorCorrectness: OptFlag,
                 }

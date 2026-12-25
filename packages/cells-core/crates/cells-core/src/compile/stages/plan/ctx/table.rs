@@ -145,7 +145,7 @@ impl PlanCtx<'_, '_> {
     pub(crate) fn reads_prop(&self, name: &str) -> bool {
         let ty = self.component_type();
         ty.prop_index(name)
-            .is_some_and(|i| !crate::compile::unread_derived(&ty.prop_defs()[i]))
+            .is_some_and(|i| !crate::compile::unread_derived(ty.prop_defs()[i]))
     }
 
     /// The furthest column a `<column>` of the tabular lands at, 0 with

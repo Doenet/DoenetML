@@ -158,7 +158,48 @@ impl Outlining<'_> {
         // The reference reads the conditional now, as `follows`.
         self.ar.ref_mut(p).steps.pop();
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
+        // A tag made of a component of its type in each case is that
+        // component, which the attributes written on it are given to: the
+        // tag itself shows no second section, graph or list around it.
+        let Elem {
+            node,
+            component_type: ty,
+            ..
+        } = self.outlined(t).elems[e.index()];
+        let branches = &self.settled.choices[cid.index()].branches;
+        let stands = node != NodeId::NONE
+            && self.dast.kind(node) == NodeKind::Element
+            && !ty.plays(Role::Group)
+            && branches
+                .iter()
+                .zip(xs)
+                .all(|(&b, &x)| self.outlined(b).elems[x.index()].component_type == ty);
+        // Children written inside it belong in that component, which each
+        // case makes: a block with no look of its own holds both; in any
+        // other they would show beside it.
+        let holds_both = matches!(ty.tag(), "p" | "div" | "span");
+        let own_children = !self.outlined(t).elems[e.index()].children.is_empty();
+        if stands && own_children && !holds_both {
+            return Err(Error::Unsupported(
+                "content written inside a copy or extend of what a conditional's cases hold".into(),
+            ));
+        }
         let ne = self.copy_cases(t, e, p, cid, xs, unlinked)?;
+        if stands && !own_children {
+            let made = Role::Group.ty();
+            let branches = match self.outlined(t).elems[ne.index()].body {
+                Body::Choice(id) => self.settled.choices[id.index()].branches.clone(),
+                _ => Vec::new(),
+            };
+            for b in branches {
+                if let Some(r) = self.rd().one_elem(b) {
+                    self.outlined_mut(b).elems[r.index()].node = node;
+                }
+            }
+            let el = &mut self.outlined_mut(t).elems[e.index()];
+            el.component_type = made;
+            el.planned_as = made;
+        }
         let el = &mut self.outlined_mut(t).elems[e.index()];
         el.children.insert(0, Child::Elem(ne));
         el.extend = None;
@@ -231,6 +272,23 @@ impl Outlining<'_> {
             && let Some((cid, xs)) = self.rd().group_items(&self.ar, p)
         {
             return self.copy_iface_cases(t, e, p, cid, &xs);
+        }
+        // Only an answer is made from an answer: refused before the referent
+        // is given its clones, which one that extends another answer gets
+        // once that answer's own children are made.
+        if let Err(Error::AwaitsClones { template, elem }) = self.rd().ref_target(&self.ar, t, p)
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(s) if *s == Step::Elem(ElemId::new(elem)))
+        {
+            let is_answer = |ty: ComponentType| ty.def().machinery == Some(Machinery::Answer);
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            let of = self.outlined(TemplateId::new(template)).elems[elem as usize].component_type;
+            if is_answer(of) && !is_answer(ty) {
+                return Err(Error::ExtendTypeMismatch {
+                    referent: self.ar.ref_display(self.dast, p).to_string(),
+                    referent_type: of.tag().into(),
+                    component_type: ty.tag().into(),
+                });
+            }
         }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         let group = self.outlined(t).elems[e.index()]

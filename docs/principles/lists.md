@@ -10581,9 +10581,7 @@ expectedFailures:
         reason: "hidden content in a typed list is drawn and counts in a choice's text, a group of a list in a list is a list of lists, and an entry's hide and hidden in a sort of a repeat or of a group holding a list are refused: the sort doesn't read their entries' own hides, as are those of an entry of a collect or a sequence in a list"
         fails:
             - 'after the load: shows'
-            - 'after the load: $ch1.text is'
             - 'after the load: $ch3.text is'
-            - 'after the load: $ch4.text is'
             - 'after the load: $ch9.text is'
             - 'after the load: $ch14.text is'
             - 'after the load: unexpected error cells-path-too-deep at "$m9[1].hide"'
