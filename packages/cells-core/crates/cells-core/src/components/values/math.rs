@@ -672,6 +672,21 @@ fn planned_math(
     })
 }
 
+/// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a
+/// point or a vector, which is several numbers and none of what it takes
+/// (DIAGNOSTICS-2.1, #3163).
+pub(crate) fn left_out_of_number(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+    c: crate::dast::NodeId,
+) -> bool {
+    use crate::dast::NodeKind::Element;
+    d.kind(c) == Element
+        && matches!(d.str(c), "point" | "vector")
+        && d.kind(n) == Element
+        && d.str(n) == "number"
+}
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "math.spec.rs"]
 mod spec;
