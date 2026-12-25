@@ -12,7 +12,7 @@ a graph inside a graph has its parent's ranges: cells 35 · essential 10 · cons
 fixAxes given by a reference holds the ranges while it is set: cells 28 · essential 10 · constant 17 · instrs 1 · components 4
 a literal fixAxes holds the ranges: cells 18 · essential 0 · constant 18 · instrs 0 · components 2
 it is laid out as an image, its axes shown unless not: cells 26 · essential 8 · constant 18 · instrs 0 · components 3
-a width a reference gives that is no size is the default: cells 146 · essential 27 · constant 99 · instrs 20 · components 11
+a width a reference gives that is no size is the default: cells 147 · essential 27 · constant 100 · instrs 20 · components 11
 a tick label shows as its ticks unless given: cells 25 · essential 7 · constant 18 · instrs 0 · components 4
 its axes are fixed when it is: cells 24 · essential 4 · constant 20 · instrs 0 · components 4
 its size, alignment and display mode, as given or by default: cells 27 · essential 8 · constant 19 · instrs 0 · components 3

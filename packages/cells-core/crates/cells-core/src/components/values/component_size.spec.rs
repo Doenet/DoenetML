@@ -23,11 +23,11 @@ spec! {
         doenet r#"<module name="m"><moduleAttributes><componentSize name="width">300px</componentSize></moduleAttributes><graph name="g" width="$width"/></module>
                   <module copy="$m" name="m2" width="600px"/>
                   <module copy="$m" name="m3" width="banana"/><module copy="$m" name="m4" width="20%"/>
-                  <text name="s">$m.g.size</text><number name="n">$m.g.width</number>
-                  <text name="s2">$m2.g.size</text><number name="n2">$m2.g.width</number>
+                  <text name="s">$m.g.size</text><text name="n">$m.g.width</text>
+                  <text name="s2">$m2.g.size</text><text name="n2">$m2.g.width</text>
                   <text name="s3">$m3.g.size</text><text name="s4">$m4.g.size</text>"#;
         expect {
-            "s.value" = "small", "n.value" = 255, "s2.value" = "large", "n2.value" = 595,
+            "s.value" = "small", "n.value" = "255px", "s2.value" = "large", "n2.value" = "595px",
             "s3.value" = "medium", "s4.value" = "small",
         }
     }

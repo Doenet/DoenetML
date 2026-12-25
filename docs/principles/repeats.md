@@ -348,12 +348,11 @@ expectedFailures:
         fails:
             - 'after step 1 (typeMath): no info at "<group extend=\"$r[2].m\"/>"'
     cells:
-        ref: "#3811"
-        reason: 'a copy of a withheld iteration shows a blank where its text is, not nothing; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)'
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept"
         fails:
             - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
             - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
-            - "after step 1 (typeMath): shows"
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2]\"/>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[2].m\"/>"'
             - "unexpected info doenet-i0054"

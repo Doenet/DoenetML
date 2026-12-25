@@ -1539,12 +1539,32 @@ impl<'a> SourceReader<'a> {
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
+        // A name whose cases are all lists of one type of component.
+        if let Some(Step::Iface(cid, id)) = plan.steps.last()
+            && !id.is_empty()
+            && self.iface_collection(*cid, id).is_some()
+        {
+            let items: Vec<String> = self
+                .choice(*cid)
+                .branches
+                .iter()
+                .map(|&b| match self.iface_hit(b, id) {
+                    NameHit::One(x) if self.is_written_list(b, x) => {
+                        self.list_item_not_a_value(b, x)
+                    }
+                    _ => None,
+                })
+                .collect::<Option<_>>()?;
+            return Some(NotAValue {
+                form: "list",
+                item_type: items.into_iter().next()?,
+            });
+        }
         let (rt, re) = self.static_target(ar, t, p)?;
         if !matches!(plan.steps.last(), Some(&Step::Elem(x)) if x == re) {
             return None;
         }
         let el = &self.outlined(rt).elems[re.index()];
-        let ty = el.component_type;
         if let Body::Choice(cid) = el.body {
             let item = self
                 .choice(cid)
@@ -1556,40 +1576,49 @@ impl<'a> SourceReader<'a> {
                 item_type: item,
             });
         }
-        // A `<list>` of what has no value is outlined as what holds them,
-        // not a list of values: read by its items.
-        let written_list = el.node != NodeId::NONE
-            && self.dast.kind(el.node) == NodeKind::Element
-            && self.dast.str(el.node) == "list";
-        if !written_list && let Some(item) = self.elem_not_a_value(rt, re, 0) {
-            return Some(NotAValue {
-                form: "one",
-                item_type: item,
-            });
-        }
-        if written_list {
-            let no_value = ty.default_prop().is_none() && ty.value_sel().is_none();
-            let item = el.children.iter().find_map(|c| match *c {
-                Child::Elem(k) => self.elem_not_a_value(rt, k, 0).or_else(|| {
-                    // Content that shows a text (a `<label>`) is no item
-                    // a function takes either, as the current core's.
-                    let ty = self.outlined(rt).elems[k.index()].component_type;
-                    ty.typing()
-                        .is_some_and(|ty| {
-                            no_value
-                                && ty.kind == crate::components::types::TypeKind::Content
-                                && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
-                        })
-                        .then(|| "content".to_string())
-                }),
-                _ => None,
-            })?;
+        if self.is_written_list(rt, re) {
             return Some(NotAValue {
                 form: "list",
-                item_type: item,
+                item_type: self.list_item_not_a_value(rt, re)?,
             });
         }
-        None
+        Some(NotAValue {
+            form: "one",
+            item_type: self.elem_not_a_value(rt, re, 0)?,
+        })
+    }
+
+    /// Whether element `e` of `t` is written as a `<list>`. One of what has
+    /// no value is outlined as what holds them, not a list of values, so it
+    /// is read by its items.
+    fn is_written_list(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.outlined(t).elems[e.index()].node;
+        node != NodeId::NONE
+            && self.dast.kind(node) == NodeKind::Element
+            && self.dast.str(node) == "list"
+    }
+
+    /// What an item of the written list `e` of `t` is, when it is no value
+    /// a function takes.
+    fn list_item_not_a_value(&self, t: TemplateId, e: ElemId) -> Option<String> {
+        let el = &self.outlined(t).elems[e.index()];
+        let ty = el.component_type;
+        let no_value = ty.default_prop().is_none() && ty.value_sel().is_none();
+        el.children.iter().find_map(|c| match *c {
+            Child::Elem(k) => self.elem_not_a_value(t, k, 0).or_else(|| {
+                // Content that shows a text (a `<label>`) is no item a
+                // function takes either, as the current core's.
+                let ty = self.outlined(t).elems[k.index()].component_type;
+                ty.typing()
+                    .is_some_and(|ty| {
+                        no_value
+                            && ty.kind == crate::components::types::TypeKind::Content
+                            && ty.stands_in.is_none_or(|s| s.ty().tag() != "math")
+                    })
+                    .then(|| "content".to_string())
+            }),
+            _ => None,
+        })
     }
 
     /// Whether reference `p`, planned from `t` and written, names whole

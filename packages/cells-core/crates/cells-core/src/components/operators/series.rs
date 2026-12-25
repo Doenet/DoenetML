@@ -54,6 +54,8 @@ component! {
         // The horizontal coordinate of each value.
         sequences: [x],
         sequence_live: [x: numX],
+        // A prop of a series, as the current core's.
+        named: [values],
     }
     attributes {
         x: Entries,

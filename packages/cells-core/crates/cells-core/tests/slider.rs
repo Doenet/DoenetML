@@ -162,3 +162,94 @@ fn a_slider_in_a_graph_or_a_paragraph_is_a_warning_at_it() {
     assert!(children("p").contains(&id_of("t").unwrap()));
     assert_eq!(value(&doc, "s"), 4.0);
 }
+
+/// An `initialValue` read from elsewhere is where the slider starts: moving
+/// the slider writes nothing back, and a later change of what it was read
+/// from doesn't move it (COPIES-1.7, #4232).
+#[test]
+fn an_initial_value_is_read_once_and_never_written_back() {
+    for (start, first) in [("$mi", "4"), ("$mi+1", "5"), ("$n", "4")] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" prefill="4"/><number name="n">$mi</number><slider name="s" initialValue="{start}"/><slider name="t" extend="$s"/><slider name="u" copy="$s"/><p name="p">$mi|$s|$t|$u</p>"#
+        ))
+        .unwrap();
+        let p = |doc: &cells_core::Document| common::text(doc, "p");
+        assert_eq!(p(&doc), format!("4|{first}|{first}|{first}"), "{start}");
+        common::set(&mut doc, "s", "value", 6.0);
+        assert_eq!(p(&doc), format!("4|6|6|{first}"), "{start}");
+        common::set(&mut doc, "mi", "value", 2.0);
+        assert_eq!(p(&doc), format!("2|6|6|{first}"), "{start}");
+    }
+    // One of the numbers written in it.
+    let mut doc = load(
+        r#"<mathInput name="mi" prefill="4"/><slider name="s" initialValue="$mi"><number>1</number><number>4</number><number>9</number></slider><p name="p">$mi|$s</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "4|4");
+    common::set(&mut doc, "s", "preliminaryValue", 9.0);
+    assert_eq!(common::text(&doc, "p"), "4|9");
+    common::set(&mut doc, "mi", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "1|9");
+}
+
+/// A reference or a math written in a slider is one of its values, as a
+/// `<number>` is, and is never written to; what gives several values at
+/// once is refused, not ignored (slider.items, #4271).
+#[test]
+fn what_is_written_in_a_slider_is_its_values() {
+    for (held, first, items) in [
+        ("$n", "3", "3"),
+        ("$n<number>1</number>", "1", "1, 3"),
+        ("<math>5</math><math>2</math>", "2", "2, 5"),
+        ("<label>$n</label>", "0", ""),
+    ] {
+        let shown = if items.is_empty() { "" } else { "$s.items" };
+        let mut doc = load(&format!(
+            r#"<number name="n">3</number><slider name="s">{held}</slider><p name="p">$n|$s|{shown}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|{first}|{items}"),
+            "{held}"
+        );
+        common::set(&mut doc, "s", "preliminaryValue", 0.0);
+        assert_eq!(
+            common::text(&doc, "p"),
+            format!("3|{first}|{items}"),
+            "{held}"
+        );
+    }
+    let codes = |held: &str| -> Vec<&'static str> {
+        let doc = load(&format!(
+            r#"<number name="n">3</number><slider name="s" labelIsName>{held}</slider>"#
+        ))
+        .unwrap();
+        doc.diagnostics().iter().map(|d| d.code).collect()
+    };
+    for held in [
+        r#"<list type="number">3 5</list>"#,
+        r#"<repeatForSequence from="2" to="4" valueName="v"><number>$v</number></repeatForSequence>"#,
+        "<text>a</text>$n",
+    ] {
+        assert_eq!(codes(held), ["cells-unsupported"], "{held}");
+    }
+    // What is an error itself, as `<markers>`, which this core has not, is
+    // reported once.
+    assert_eq!(codes("<markers><number>1</number></markers>").len(), 1);
+    assert_eq!(codes("<markers><number>1</number></markers>$n").len(), 1);
+    // Text is no value of one, and a warning.
+    assert_eq!(codes("3 5"), ["doenet-w0107"]);
+    assert_eq!(codes("<number>3</number> 5"), ["doenet-w0107"]);
+}
+
+/// A slider of texts takes a reference to a text as one of its texts, in
+/// the order written (#4271).
+#[test]
+fn a_reference_to_a_text_is_one_of_a_sliders_texts() {
+    let doc = load(
+        r#"<text name="t">a</text><slider name="s" type="text"><text>b</text>$t<text>c</text></slider><p name="p">$s|$s.items</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "b|b, a, c");
+}

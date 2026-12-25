@@ -2434,21 +2434,28 @@ impl<'a> Planning<'a> {
             let ci_type = self.rd.owned_row(t, e, ci).component_type;
             let ci_public = ci_type.prop_defs().len() + ci_type.list_props(n);
             let mut wiring = ElemWiring::with_list(self.rd.own_row(t, e).component_type, n);
-            wiring.set_sequence(
-                "responseIndices",
-                ci_type
-                    .sequence_slots(ci_public, 1)
-                    .map(|pi| Source::alias(Arg::Elem(ci, Port::table(pi))).into())
-                    .collect(),
-            );
+            // Of choices that come and go, the choices at those places.
+            let first = ci_type.prop_defs().len();
+            let response = ci_type
+                .sequence_slots(ci_public, 1)
+                .map(|pi| {
+                    let place = Arg::Elem(ci, Port::table(pi));
+                    if !come_and_go {
+                        return Source::alias(place).into();
+                    }
+                    let mut args = vec![place];
+                    args.extend((0..n).map(|j| Arg::Elem(ci, Port::table(first + j))));
+                    Source::op(OpSpec::Vec(VecOp::Choose { n: byte(n) }), args).into()
+                })
+                .collect();
+            wiring.set_sequence("responseIndices", response);
+            let shuffled = shuffled && !come_and_go;
             wiring.set_sequence(
                 "submittedIndices",
                 (0..n)
                     .map(|_| Source::given(crate::program::MISSING).into())
                     .collect(),
             );
-            // `choiceOrder`, its first sequence, after its table's props.
-            let first = ci_type.prop_defs().len();
             // The texts of the choices at those places (#4551): live, the
             // input's `selectedValues`, its third sequence; as submitted,
             // the text of the choice each submitted place shows.
@@ -2484,8 +2491,15 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             wiring.set_sequence("submittedTexts", submitted_texts);
-            let credit =
-                Self::multiple_choice_credit(&mut wiring, ci, first, &choices, shuffled, partial);
+            let credit = Self::multiple_choice_credit(
+                &mut wiring,
+                ci,
+                first,
+                &choices,
+                shuffled,
+                partial,
+                come_and_go,
+            );
             let props = self.answer_props(
                 t,
                 e,
@@ -2667,7 +2681,8 @@ impl<'a> Planning<'a> {
     /// ones not chosen (1 when there are none), else 1 when the chosen are
     /// exactly the correct ones. Nothing until submitted. `first` is the
     /// position of the input's `choiceOrder`. A submit records distinct
-    /// places, so the entries count the choices chosen.
+    /// places, so the entries count the choices chosen. Of choices that
+    /// come and go, the entries are the choices themselves.
     fn multiple_choice_credit(
         wiring: &mut ElemWiring,
         ci: ElemId,
@@ -2675,6 +2690,7 @@ impl<'a> Planning<'a> {
         choices: &[ElemId],
         shuffled: bool,
         partial: bool,
+        come_and_go: bool,
     ) -> Source {
         let ports = answer::Props::PORTS;
         let n = choices.len();
@@ -2707,7 +2723,23 @@ impl<'a> Planning<'a> {
         }
         let correct: Vec<Port> = credits
             .iter()
-            .map(|c| wiring.hidden(Source::op(OpSpec::Eq, vec![*c, Arg::Const(1.0)])))
+            .zip(choices)
+            .map(|(c, &choice)| {
+                let right = wiring.hidden(Source::op(OpSpec::Eq, vec![*c, Arg::Const(1.0)]));
+                if !come_and_go {
+                    return right;
+                }
+                // One not shown when the answer was submitted isn't asked
+                // for (#4447): its `submittedRank` is then -1.
+                let there = wiring.hidden(Source::op(
+                    OpSpec::Le,
+                    vec![
+                        Arg::Const(0.0),
+                        Arg::Elem(choice, choice::Props::PORTS.submittedRank),
+                    ],
+                ));
+                wiring.hidden(Source::computed(OpSpec::Mul, vec![right, there]))
+            })
             .collect();
         let sum = |wiring: &mut ElemWiring, ports: Vec<Port>| {
             wiring.hidden(Source::vector(

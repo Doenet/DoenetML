@@ -235,6 +235,14 @@ impl SourceReader<'_> {
         out
     }
 
+    /// How many of the children of element `e` of template `t` are text
+    /// that isn't blank.
+    pub(in crate::compile) fn texts_written(&self, t: TemplateId, e: ElemId) -> usize {
+        (self.outlined(t).elems[e.index()].children.iter())
+            .filter(|c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()))
+            .count()
+    }
+
     /// The list of components that is all branch `b` of a choice holds.
     pub(in crate::compile) fn list_of_components_in(&self, b: TemplateId) -> Option<ElemId> {
         match self.outlined(b).children[..] {

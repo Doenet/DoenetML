@@ -3092,3 +3092,21 @@ fn a_value_copied_from_a_conditional_with_no_else_holds_its_case() {
         assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"));
     }
 }
+
+/// A name every case gives a list of components without a value, given to a
+/// function, is a blank with a warning at the reference, as such a list
+/// itself is (LISTS-1.7, #4581).
+#[test]
+fn a_list_of_components_named_in_cases_is_no_argument_of_a_function() {
+    let mut doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function></setup><booleanInput name="b"><label>b</label></booleanInput>
+<conditionalContent name="cc"><case condition="$b"><list name="z"><circle/><circle/></list></case><else><list name="z"><circle/></list></else></conditionalContent>
+<p name="p">$$f($cc.z)|<evaluate function="$f" input="$cc.z"/>|$$f($cc.z, 3)</p>"#,
+    )
+    .unwrap();
+    let codes: Vec<_> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-w0203"; 3]);
+    assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
+}
