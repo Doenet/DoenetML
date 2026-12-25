@@ -1248,16 +1248,6 @@ expectedFailures:
             - 'after the load: no warning at "type=\"letterS\""'
             - 'after the load: unexpected warning doenet-w0145 at "<shuffle type=\"Number\">1 1</shuffle>"'
             - 'after the load: unexpected warning doenet-w0145 at "<sort type=\"Text\">b a</sort>"'
-    cells:
-        ref: "#4567"
-        reason: "the type is applied with no warning"
-        fails:
-            - 'after the load: no warning at "type=\"LETTERS\""'
-            - 'after the load: no warning at "type=\"Letters\""'
-            - 'after the load: no warning at "type=\"lEtters\""'
-            - 'after the load: no warning at "type=\"Number\""'
-            - 'after the load: no warning at "type=\"Text\""'
-            - 'after the load: no warning at "type=\"letterS\""'
 ```
 
 ### TYPES-2.6: plain text in a list is maths unless `type` says otherwise, typed at load

@@ -1379,6 +1379,30 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.ar.warn_with_args(node, code, message, all)
     }
 
+    /// That the element's content isn't used, its attributes giving all it
+    /// would: a warning, or an info where the content reads an input, which
+    /// decides how much it would give (VALUES-2.6, DIAGNOSTICS-2.2, #4608).
+    pub(crate) fn report_unused_content(
+        &mut self,
+        code: &'static str,
+        message: &str,
+        args: &[(&'static str, String)],
+        lists: Vec<(&'static str, Vec<String>)>,
+    ) {
+        let node = self.node();
+        let rd = &self.p.rd;
+        let scope = rd.own_row(self.t, self.e).name_scope;
+        if node == NodeId::NONE || !rd.reads_an_input(self.t, scope, rd.dast.children(node)) {
+            self.warn_listing(None, code, message, args, lists);
+            return;
+        }
+        let mut d = Diagnostic::info(code, Some(node), message.into());
+        d.args = crate::diagnostics::texts(args.iter().cloned());
+        let lists = lists.into_iter();
+        (d.args).extend(lists.map(|(k, v)| (k, crate::diagnostics::Arg::List(v))));
+        self.p.ar.report(d);
+    }
+
     /// Parameters written as literals that describe no distribution: an
     /// error with the current core's `code` at attribute `attr` when the
     /// element writes it, at the tag otherwise, boxing nothing: what it

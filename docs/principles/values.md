@@ -2536,14 +2536,6 @@ expectedFailures:
             - "after the load: r shows"
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<point name=\"C\"'
-    cells:
-        ref: "#4608"
-        reason: "content a value decides is a warning, not an info"
-        fails:
-            - 'after the load: no info at "<point name=\"A\" x=\"3\" y=\"4\">$l[1]</point>"'
-            - 'after the load: no info at "<point name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</point>"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<point name=\"D\"'
 ```
 
 ```yaml case
@@ -2562,14 +2554,6 @@ expectedFailures:
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"B\"'
             - 'after the load: unexpected info doenet-w0202 at "<vector name=\"C\"'
             - 'after the load: unexpected info doenet-w0008 at "<vector name=\"H\"'
-    cells:
-        ref: "#4608"
-        reason: "content a value decides is a warning, not an info"
-        fails:
-            - 'after the load: no info at "<vector name=\"A\" x=\"3\" y=\"4\">$l[1]</vector>"'
-            - 'after the load: no info at "<vector name=\"D\" x=\"3\" y=\"4\" z=\"5\">$l[1]</vector>"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"A\"'
-            - 'after the load: unexpected warning doenet-w0202 at "<vector name=\"D\"'
 ```
 
 ```yaml case

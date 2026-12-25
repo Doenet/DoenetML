@@ -2994,7 +2994,9 @@ mod tests {
         // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
-        const PLAN_CTX_METHODS: usize = 215;
+        // `report_unused_content`: a point's or a vector's content its
+        // attributes cover, an info where an input decides it (#4608).
+        const PLAN_CTX_METHODS: usize = 216;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
