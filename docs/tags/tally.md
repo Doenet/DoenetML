@@ -62,12 +62,6 @@ expect: { shows: "1, 2 1, 2" }
 name: the categories found read back as the items' type
 doenetML: <p><tally name="b"><boolean>true</boolean><boolean>false</boolean><boolean>true</boolean></tally> $b.categories[1] $b.categories[2]</p><p><tally name="w" type="text">b a b</tally> $w.categories[1] $w.categories[2]</p>
 expect: { shows: "1, 2 false true 1, 2 a b" }
-expectedFailures:
-    cells:
-        ref: "#4344"
-        reason: "the boolean categories read back as 0 and 1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
