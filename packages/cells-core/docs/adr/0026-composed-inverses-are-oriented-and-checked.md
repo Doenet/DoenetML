@@ -546,6 +546,7 @@ An input of such an operator counts as changeable when an operator of the
 author's reads something changeable, even if no request can be written
 through it. Before, `$a + $b` led nowhere once its inverse dropped, so
 `$a + $b + $c` or `$a^2 + $c` took `$c` for the one changeable value and
-wrote it. A component's own computation (a `<mean>`, a `<math>`'s value, a
-function's) doesn't count, as in the JavaScript core: beside one, `$c` is
-written.
+wrote it. A `<math>` of such a formula, and a function's value at a
+changeable input, count too; there the JavaScript core writes `$c`, which
+the rule doesn't allow. A component's own table (a `<mean>`, a `<sum>`)
+doesn't count: beside one, `$c` is written, as in the JavaScript core.
