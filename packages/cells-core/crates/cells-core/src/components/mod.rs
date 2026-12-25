@@ -3378,7 +3378,7 @@ mod tests {
         // `among_live_choices`: a choice whose place others move (#4447).
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
-        const PLAN_CTX_METHODS: usize = 271;
+        const PLAN_CTX_METHODS: usize = 272;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
