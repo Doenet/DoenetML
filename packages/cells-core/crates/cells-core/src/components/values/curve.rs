@@ -64,7 +64,9 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // Its extrema (ADR 0061), as the current core searches them: the
         // grid's width is 200 `xscale` where the domain is unbounded.
-        xscale: by_planner,
+        // Read by its search, no property (a reference to it is unknown, as
+        // on the current core, whose property is `xScale`).
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {
@@ -79,7 +81,7 @@ component! {
         globalSupremum: by_planner { expr_when: globalSupremum },
         // An interpolated function's (ADR 0061): the height an extremum
         // stands out by, and its pieces as one value, for a reader.
-        yscale: by_planner,
+        yscale: by_planner { private },
         pieces: by_planner,
         // An interpolated function's spline for a renderer that draws its
         // cubics (PreFigure, CORE-REQUESTS row 191): its knots, every one,

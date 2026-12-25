@@ -77,6 +77,18 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(ty) = ctx.reference_type(target)?
     {
         let name = name.trim();
+        // An action its target refuses as the DoenetML writes it can never
+        // act (ACTIONS-1.5).
+        if let Some(action) = (ty.def().actions.iter()).find(|a| a.name.eq_ignore_ascii_case(name))
+            && let Some(prop) = action.only_if
+            && let allows = ty.prop_defs()[prop].name
+            && ctx.target_writes_false(target, allows)
+        {
+            return Err(Error::ActionCannotAct(format!(
+                "this <callAction> can never act: `{}` has {allows}=\"false\"",
+                ctx.ref_shown(target)
+            )));
+        }
         // An adder with a static target, and a deleter of a target the
         // DoenetML names, act (ADR 0138); any other is a gap.
         let acts = if name.eq_ignore_ascii_case("addChildren") {

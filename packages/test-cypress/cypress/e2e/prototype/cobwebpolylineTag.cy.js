@@ -125,13 +125,9 @@ describe(
         // Note: this are pretty ridiculous tests, as they are testing complicated doenetml rather than particular features.
         // Leaving them in for now. But we might want to remove them, at least for tests in the CI.
 
-        knownFailure(
-            "#2934",
-            "the calculated values' <md>, whose <mrow>s a <repeat> makes, is sent renderMode display rather than align, so MathJax shows Misplaced & where x0=1 should be; the answers, feedback and all eight drags agree with the JS core (10aad0fb9)",
-            "cobweb graded applet",
-            () => {
-                const externalDoenetMLs = {
-                    cobwebGraded: `
+        it("cobweb graded applet", () => {
+            const externalDoenetMLs = {
+                cobwebGraded: `
 <module name="cobwebAppletGraded">
   <moduleAttributes>
     <function name="function">x(4-x)</function>
@@ -207,7 +203,7 @@ describe(
     (i.e., to <m>x_{$numIterationsRequired}</m>). </feedback>
 
 </module>`,
-                    cobwebApplet: `
+                cobwebApplet: `
 <module name="cobwebApplet">
   <moduleAttributes>
    <function name="function">x(4-x)</function>
@@ -271,11 +267,11 @@ describe(
 
 </module>
 `,
-                };
-                cy.window().then(async (win) => {
-                    win.postMessage(
-                        {
-                            doenetML: `
+            };
+            cy.window().then(async (win) => {
+                win.postMessage(
+                    {
+                        doenetML: `
   <setup>
     <function name="f">2x-x^2/3</function>
   </setup>
@@ -283,400 +279,346 @@ describe(
   <module copy="doenet:cobwebGraded" name="gradedApplet" function="$f" xmin="-0.8" xmax="7" ymin="-1" ymax="4" width="320px" height="200px" attractThreshold="0.2" showNavigation="false" numIterationsRequired="3" initialValueDx="0.2" x0="1" />
   
   `,
-                            externalDoenetMLs,
-                            usePrototype: true,
-                        },
-                        "*",
-                    );
-                });
+                        externalDoenetMLs,
+                        usePrototype: true,
+                    },
+                    "*",
+                );
+            });
 
-                let f = (x) => 2 * x - x ** 2 / 3;
+            let f = (x) => 2 * x - x ** 2 / 3;
 
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Incorrect",
-                );
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Incorrect",
+            );
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Incorrect",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Incorrect",
+            );
 
-                cy.get(cesc("#gradedApplet.startFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(cesc("#gradedApplet.startFeedback")).should("be.visible");
 
-                dragFree("point", [1, 0]);
+            dragFree("point", [1, 0]);
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Incorrect",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Incorrect",
+            );
 
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
 
-                cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue"))
-                    .find("span")
-                    .eq(0)
-                    .click();
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue"))
+                .find("span")
+                .eq(0)
+                .click();
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString("x0=1\n", { noInvisibleTimes: true }),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString("x0=1\n", { noInvisibleTimes: true }),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
 
-                cy.get(cesc("#gradedApplet.startFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(cesc("#gradedApplet.startFeedback")).should("be.visible");
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Incorrect",
-                );
-                cy.get(cesc("#gradedApplet.incorrectFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Incorrect",
+            );
+            cy.get(cesc("#gradedApplet.incorrectFeedback")).should(
+                "be.visible",
+            );
 
-                let x1 = f(1);
-                dragFree("point", [1, x1]);
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "20% Correct",
-                );
-                cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
-                    "be.visible",
-                );
+            let x1 = f(1);
+            dragFree("point", [1, x1]);
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "20% Correct",
+            );
+            cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
+                "be.visible",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}\n`,
-                        {
-                            noInvisibleTimes: true,
-                        },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(`x0=1x1=${Math.round(x1 * 10000) / 10000}\n`, {
+                    noInvisibleTimes: true,
+                }),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.deleteLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Incorrect",
-                );
-                cy.get(cesc("#gradedApplet.startFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(
+                cesc("#gradedApplet.cobwebApplet.deleteLine_button"),
+            ).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Incorrect",
+            );
+            cy.get(cesc("#gradedApplet.startFeedback")).should("be.visible");
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString("x0=1\n", { noInvisibleTimes: true }),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString("x0=1\n", { noInvisibleTimes: true }),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "20% Correct",
-                );
-                cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.cc.initialCorrect_button")).should(
+                "contain.text",
+                "Correct",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "20% Correct",
+            );
+            cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
+                "be.visible",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}\n`,
-                        {
-                            noInvisibleTimes: true,
-                        },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(`x0=1x1=${Math.round(x1 * 10000) / 10000}\n`, {
+                    noInvisibleTimes: true,
+                }),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "20% Correct",
-                );
-                cy.get(cesc("#gradedApplet.incorrectFeedback")).should(
-                    "be.visible",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "20% Correct",
+            );
+            cy.get(cesc("#gradedApplet.incorrectFeedback")).should(
+                "be.visible",
+            );
 
-                dragFree("point", [x1, x1]);
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "40% Correct",
-                );
-                cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
-                    "be.visible",
-                );
+            dragFree("point", [x1, x1]);
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "40% Correct",
+            );
+            cy.get(cesc("#gradedApplet.insufficientFeedback")).should(
+                "be.visible",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}\n`,
-                        {
-                            noInvisibleTimes: true,
-                        },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(`x0=1x1=${Math.round(x1 * 10000) / 10000}\n`, {
+                    noInvisibleTimes: true,
+                }),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "40% Correct",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "40% Correct",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=0\n`,
-                        {
-                            noInvisibleTimes: true,
-                        },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=0\n`,
+                    {
+                        noInvisibleTimes: true,
+                    },
+                ),
+            );
 
-                let x2 = f(x1);
-                dragFree("point", [x1, x2]);
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
+            let x2 = f(x1);
+            dragFree("point", [x1, x2]);
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}\n`,
-                        { noInvisibleTimes: true },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}\n`,
+                    { noInvisibleTimes: true },
+                ),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "60% Correct",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "60% Correct",
+            );
 
-                dragFree("point", [x2, x2]);
+            dragFree("point", [x2, x2]);
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}\n`,
-                        { noInvisibleTimes: true },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}\n`,
+                    { noInvisibleTimes: true },
+                ),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "80% Correct",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "80% Correct",
+            );
 
-                let x3 = f(x2);
-                dragFree("point", [x2, x3]);
+            let x3 = f(x2);
+            dragFree("point", [x2, x3]);
 
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Correct",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}\n`,
-                        { noInvisibleTimes: true },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}\n`,
+                    { noInvisibleTimes: true },
+                ),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "83% Correct",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "83% Correct",
+            );
 
-                dragFree("point", [x3, x3]);
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
+            dragFree("point", [x3, x3]);
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Correct",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}\n`,
-                        { noInvisibleTimes: true },
-                    ),
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}\n`,
+                    { noInvisibleTimes: true },
+                ),
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.addLine_button"),
-                ).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "86% Correct",
-                );
+            cy.get(cesc("#gradedApplet.cobwebApplet.addLine_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "86% Correct",
+            );
 
-                let x4 = f(x3);
-                dragFree("point", [x3, x4]);
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Check Work",
-                );
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
-                cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
-                    "contain.text",
-                    "Correct",
-                );
+            let x4 = f(x3);
+            dragFree("point", [x3, x4]);
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Check Work",
+            );
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).click();
+            cy.get(cesc("#gradedApplet.correctCobwebbing_button")).should(
+                "contain.text",
+                "Correct",
+            );
 
-                cy.get(
-                    cesc("#gradedApplet.cobwebApplet.calculatedValue"),
-                ).should(
-                    "contain.text",
-                    toMathJaxString(
-                        `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}x4=${Math.round(x4 * 10000) / 10000}\n`,
-                        { noInvisibleTimes: true },
-                    ),
-                );
-            },
-        );
+            cy.get(cesc("#gradedApplet.cobwebApplet.calculatedValue")).should(
+                "contain.text",
+                toMathJaxString(
+                    `x0=1x1=${Math.round(x1 * 10000) / 10000}x2=${Math.round(x2 * 10000) / 10000}x3=${Math.round(x3 * 10000) / 10000}x4=${Math.round(x4 * 10000) / 10000}\n`,
+                    { noInvisibleTimes: true },
+                ),
+            );
+        });
 
         knownFailure(
             "#2934",
