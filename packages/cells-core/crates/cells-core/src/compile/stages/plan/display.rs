@@ -239,6 +239,13 @@ impl Planning<'_> {
                     .insert(GivenId::Attr(Attr::declared(row.name, u8::MAX), 0), port);
             }
         }
+        // A collect made again in a copied container reads its source's
+        // attributes, as its `hide` does (#3868).
+        let node = if node == NodeId::NONE && component_type.gathers_components() {
+            self.rd.own_row(t, e).source
+        } else {
+            node
+        };
         if node == NodeId::NONE {
             return Ok(());
         }

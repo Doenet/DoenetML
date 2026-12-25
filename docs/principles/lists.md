@@ -10118,7 +10118,7 @@ expectedFailures:
 the digits a tag shows of its own, such as a round's, and a `<sort>` or `<shuffle>` takes no display settings), #4658 (the
 cells core: a list's usual default digits win over what an entry's value brings, an extend written
 in a list keeps its source's settings over the list's, and a sort's or shuffle's settings win over
-an item written in it), #3851 (the cells core: a collect's display settings don't fill in its entries'), #4283
+an item written in it), #4283
 (both cores: an extend's display settings override an entry's own), #4278 (the cells core: a hidden list shows
 through a reference in another list, and an extend of a list shows its hidden entry).
 
@@ -10238,12 +10238,6 @@ doenetML: |
     <p><collect componentType="math" from="$s" displayDigits="5" /></p>
 expect:
     shows: "3.1 2.72 1.2 3.1, 2.72 1.2 3.1416, 2.7183"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's displayDigits isn't given to its entries: 3.1, 2.72"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -10257,12 +10251,6 @@ doenetML: |
     <p><collect componentType="number" from="$sec" avoidScientificNotation /></p>
 expect:
     shows: "1.2345678901234569 * 10^23 1.23 * 10^(-14) 123456789012345690000000, 0.0000000000000123"
-expectedFailures:
-    cells:
-        ref: "#3851"
-        reason: "the collect's avoidScientificNotation isn't given to its entries"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
