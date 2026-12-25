@@ -1200,9 +1200,13 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
             out[0] = engine.list(&places).to_value();
         }
-        SymKind::ListAtMost { max } => {
+        SymKind::ListAtMost { max, numbers } => {
             out[0] = match handle(v(0)) {
-                Some(h) => engine.list_at_most(h, max as usize).to_value(),
+                Some(h) => {
+                    let h = engine.list_at_most(h, max as usize);
+                    let h = if numbers { engine.list_numbers(h) } else { h };
+                    h.to_value()
+                }
                 None => v(0),
             }
         }

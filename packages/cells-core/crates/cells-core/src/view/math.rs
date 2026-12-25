@@ -10,8 +10,8 @@ use crate::program::ValueType;
 
 use super::elements::{Contract, Props, atom_prop_name};
 use super::graph::insert_text_style;
-use super::read::{BLANK, Reader, children_of_type, prop_cell};
-use super::values::{embedded_input, format_number_decimals, number_latex};
+use super::read::{BLANK, Reader, prop_cell};
+use super::values::{embedded_input, format_number_decimals, md_rows, number_latex};
 
 fn props<const N: usize>(entries: [(&str, Value); N]) -> Props {
     entries
@@ -251,7 +251,8 @@ fn insert_template(template: Option<(String, Vec<u32>)>, out: &mut Props) {
 }
 
 /// What a display keeps of its children: an input written in it (an
-/// `<me>`'s), or a row that holds one (an `<md>`'s).
+/// `<me>`'s), or a row that holds one (an `<md>`'s), those of what stands as
+/// its children (a repeat's) too.
 fn display_input_or_row(doc: &Document, k: CompIdx) -> bool {
     embedded_input(doc, k)
         || (doc.component_type(k).tag() == "mrow"
@@ -356,13 +357,12 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 only_children: Some(display_input_or_row),
                 no_children: false,
                 ..bare_with(|r, c| {
-                    let rows = children_of_type(r.doc, c, "mrow").len();
+                    // Rows, one or more, are aligned, those a repeat, a
+                    // group or a reference gives too.
+                    let rows = !md_rows(r, c).is_empty();
                     let mut out = props([
                         ("latex", r.md_latex(c).into()),
-                        (
-                            "renderMode",
-                            if rows > 1 { "align" } else { "display" }.into(),
-                        ),
+                        ("renderMode", if rows { "align" } else { "display" }.into()),
                     ]);
                     insert_template(r.md_template(c), &mut out);
                     insert_text_style(r, c, &mut out);

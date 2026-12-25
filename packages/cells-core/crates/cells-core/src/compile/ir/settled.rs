@@ -186,6 +186,11 @@ pub(in crate::compile) struct Settled {
     /// `copy` copies, which outlining settled as a list of its own of those
     /// pieces, its `extend` dropped (#4106).
     pub(in crate::compile) copied_lists: HashMap<(TemplateId, ElemId), NodeId>,
+    /// By (template, list), the reference of a bare `copy` of a list whose
+    /// content is its own text and that is over a value, or of a list
+    /// input: outlining settled it as a list of its own, holding what that
+    /// loads with (COPIES-1.1), its `extend` dropped.
+    pub(in crate::compile) held_copies: HashMap<(TemplateId, ElemId), RefId>,
     /// How many each collect of points gathers, by (template, collect),
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.

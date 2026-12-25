@@ -396,4 +396,53 @@ spec! {
         act("mi", "updateValue")
         expect { "mi.expr" = "3" }
     }
+
+    // A text is the math it writes, never the id the core keeps it by
+    // (REFERENCES-2.2, #4147).
+    case "a text sets a number, a math and a coordinate to what it writes" {
+        doenet r#"<textInput name="t" prefill="hello"><label>a</label></textInput><number name="n">1</number><math name="m">3</math>
+                  <graph decorative="true"><point name="P">(1,2)</point></graph>
+                  <updateValue name="u" target="$n" newValue="$t"/><updateValue name="v" target="$m" newValue="$t"/>
+                  <updateValue name="w" target="$P.x" newValue="$t"/><p>$m</p>"#;
+        act("u", "updateValue")
+        expect { "n.value" = 1.0 }
+        act_text("t", "updateImmediateValue", "4")
+        act("t", "updateValue")
+        act("u", "updateValue")
+        expect { "n.value" = 4.0 }
+        act("v", "updateValue")
+        expect { "m.value" = 4.0 }
+        act("w", "updateValue")
+        expect { "P.x" = 4.0 }
+    }
+
+    // A math that is no number is refused by a number, and taken by a
+    // `<math>3</math>` and by a coordinate, as an entry is (INTERACTION-1.1).
+    case "a math that is no number is refused by a number and taken by a math" {
+        doenet r#"<math name="z">z</math><number name="n">1</number><math name="m">3</math>
+                  <graph decorative="true"><circle name="c" center="(1,2)" radius="3"/></graph>
+                  <updateValue name="u" target="$n" newValue="$z"/><updateValue name="v" target="$m" newValue="$z"/>
+                  <updateValue name="w" target="$c.area" newValue="z"/><text name="s">$m</text><p>$c.radius</p>"#;
+        act("u", "updateValue")
+        expect { "n.value" = 1.0 }
+        act("v", "updateValue")
+        expect { "s.value" = "z" }
+        act("w", "updateValue")
+        expect { "c.radius" = 3.0 }
+    }
+
+    // A list of numbers takes numbers alone, all of them or none
+    // (INTERACTION-1.1, ACTIONS-1.4).
+    case "a list of numbers refuses a value with an entry that is no number" {
+        doenet r#"<list name="l" type="number">1 2 3</list><number name="a">1</number><list name="k" type="number">$a 2 3</list>
+                  <updateValue name="u" target="$l" newValue="z"/><updateValue name="v" target="$l" newValue="4 z"/><updateValue name="w" target="$l" newValue="4 5"/>
+                  <updateValue name="x" target="$k" newValue="4 z 5"/><updateValue name="y" target="$k" newValue="4 5 6"/><text name="s">$l | $k</text>"#;
+        act("u", "updateValue")
+        act("v", "updateValue")
+        act("x", "updateValue")
+        expect { "s.value" = "1, 2, 3 | 1, 2, 3", "a.value" = 1.0 }
+        act("w", "updateValue")
+        act("y", "updateValue")
+        expect { "s.value" = "4, 5 | 4, 5, 6", "a.value" = 4.0 }
+    }
 }

@@ -80,6 +80,30 @@ fn joined(
 /// How the written text breaks into items.
 const BY: SplitBy = SplitBy::ListEntry;
 
+/// The text of the list written whole that `p` names.
+fn whole(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<Source> {
+    // Over a list of maths: its text, each entry as it is written
+    // (REFERENCES-2.2).
+    if let Ok(Some(ty)) = ctx.reference_type(p)
+        && super::over_value::is_over_value(ty)
+    {
+        let mut args = vec![
+            ctx.reference_prop(p, "expr")?,
+            ctx.reference_prop(p, "value")?,
+        ];
+        // No display setting: the text of what it holds.
+        args.resize(7, Arg::Const(NO_VALUE));
+        let kind = SymKind::MathText {
+            latex: false,
+            number: false,
+            rounded: false,
+            plain: false,
+        };
+        return Ok(Source::op(OpSpec::Sym(kind), args));
+    }
+    Ok(Source::reference(ctx.with_prop(p, "written")?))
+}
+
 /// Its text: its own pieces joined with commas, so each stays one item; a
 /// given text a write replaces. One that extends another such list, or is
 /// that list again (`<list>$l</list>`), holds its text, written through it.
@@ -89,6 +113,10 @@ fn written(
     wiring: &mut ElemWiring,
     extend: Option<RefId>,
 ) -> Result<Wire> {
+    if let Some(p) = ctx.held_copy() {
+        let list = whole(ctx, p)?;
+        return Ok(super::over_value::held(wiring, list));
+    }
     let pieces = match ctx.copied_list_pieces() {
         Some(pieces) => pieces?,
         None => match (extend, ctx.record().list_pieces()) {
@@ -96,26 +124,7 @@ fn written(
                 if extend.is_none() {
                     ctx.piece_rows(&[ListPiece::Reference(p)]);
                 }
-                // Over a list of maths written whole: its text, each entry
-                // as it is written (REFERENCES-2.2).
-                if let Ok(Some(ty)) = ctx.reference_type(p)
-                    && super::over_value::is_over_value(ty)
-                {
-                    let mut args = vec![
-                        ctx.reference_prop(p, "expr")?,
-                        ctx.reference_prop(p, "value")?,
-                    ];
-                    // No display setting: the text of what it holds.
-                    args.resize(7, Arg::Const(NO_VALUE));
-                    let kind = SymKind::MathText {
-                        latex: false,
-                        number: false,
-                        rounded: false,
-                        plain: false,
-                    };
-                    return Ok(Source::op(OpSpec::Sym(kind), args).into());
-                }
-                return Ok(Source::reference(ctx.with_prop(p, "written")?).into());
+                return Ok(whole(ctx, p)?.into());
             }
             (None, pieces) if !pieces.iter().all(|p| matches!(p, ListPiece::Text(_))) => {
                 let pieces = pieces.to_vec();

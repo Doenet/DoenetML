@@ -48,10 +48,7 @@ fn a_label_without_a_child_follows_its_source_or_its_name() {
            <p name="mp">$myPoint.label</p><p name="n">[$N.label]</p>"#,
     )
     .unwrap();
-    let unknown = doc
-        .diagnostics()
-        .iter()
-        .any(|d| d.code == "cells-unknown-prop");
+    let unknown = doc.diagnostics().iter().any(|d| d.code == "doenet-e0106");
     assert!(!unknown, "{:?}", doc.diagnostics());
     assert_eq!(plain(&doc, "q"), "A");
     assert_eq!(plain(&doc, "pt"), "Pt");
@@ -91,9 +88,7 @@ fn a_title_caption_or_short_description_reads_the_child() {
     )
     .unwrap();
     assert!(
-        !doc.diagnostics()
-            .iter()
-            .any(|d| d.code == "cells-unknown-prop"),
+        !doc.diagnostics().iter().any(|d| d.code == "doenet-e0106"),
         "{:?}",
         doc.diagnostics()
     );

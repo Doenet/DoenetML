@@ -1205,9 +1205,8 @@ errors show no error box), #4120 (a literal `newValue` the target can't hold is 
 `w0203`, not an error, and the `<updateValue>` a button; one reference of a type the target can't
 hold is the same on the JavaScript core, and on the cells core has no diagnostic, and sets a
 `<boolean>` from a number or a text), #3190 (the JavaScript core: a `newValue` from a value that can change
-that the target can't hold isn't refused: a `<number>` shows `NaN`), #4147 (the cells core writes
-a wrong number for such a text), #3770 (the cells core: the info of a click naming no choice stays
-through the steps after it), #2647 (a `type` in another case is applied with no
+that the target can't hold isn't refused: a `<number>` shows `NaN`), #3770 (the cells core: the info
+of a refused click stays through the steps after it), #2647 (a `type` in another case is applied with no
 warning).
 
 **Cases.**
@@ -1570,13 +1569,11 @@ expectedFailures:
             - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
             - "after step 2 (typeText): shows"
     cells:
-        ref: "#4147"
-        reason: "the click writes a wrong number (6 for hello, then 15 for 5 over the 6), with no info"
+        ref: "#3770"
+        reason: "the click's info stays through the steps after it"
         fails:
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no info at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
-            - "after step 2 (typeText): shows"
-            - "after step 3 (click): shows"
+            - 'after step 2 (typeText): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
+            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$n\" newValue=\"$t\"/>"'
 ```
 
 ```yaml case
@@ -1691,12 +1688,6 @@ expectedFailures:
         reason: "a type in another case is applied with no warning"
         fails:
             - 'no warning at "type=\"Text\""'
-    cells:
-        ref: "#4099"
-        reason: "newValue is read as the written type number, not as the math target: the math becomes a blank"
-        fails:
-            - "after step 2 (click): shows"
-            - "after step 3 (click): shows"
 ```
 
 ```yaml case
@@ -1820,10 +1811,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4100"
-        reason: "the math item doesn't change, and the text item is emptied"
+        reason: "the math item doesn't take a math that is no number, with an info"
         fails:
             - "after step 1 (click): p shows"
+            - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$cm[1]\" newValue=\"x+1\"/>"'
             - "after step 2 (click): p shows"
+            - 'after step 2 (click): unexpected info doenet-w0223 at "<updateValue name=\"u1\" target=\"$cm[1]\" newValue=\"x+1\"/>"'
 ```
 
 ```yaml case
@@ -2332,15 +2325,15 @@ expectedFailures:
             - "after step 2 (click): shows"
     cells:
         ref: "#3854"
-        reason: "after a click, the errors at $r.mi (cells-unknown-prop) and $r.mi.value (cells-path-too-deep) are not the ones expected"
+        reason: "after a click, the errors at $r.mi (doenet-w0200) and $r.mi.value (cells-path-too-deep) are not the ones expected"
         fails:
-            - 'after step 1 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 1 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 1 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 2 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 2 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 2 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 3 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 3 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 3 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
-            - 'after step 4 (click): unexpected error cells-unknown-prop at "$r.mi"'
+            - 'after step 4 (click): unexpected error doenet-w0200 at "$r.mi"'
             - 'after step 4 (click): unexpected error cells-path-too-deep at "$r.mi.value"'
 ```
 
@@ -3358,9 +3351,9 @@ expectedFailures:
         reason: "a list has no append action: an error at actionName, an error box in place of the button"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error cells-no-such-action at "actionName=\"append\""'
+            - 'after the load: unexpected error doenet-w0102 at "actionName=\"append\""'
             - "after step 1 (click): shows"
-            - "after step 1 (click): unexpected error cells-no-such-action at \"actionName=\\\"append\\\"\""
+            - "after step 1 (click): unexpected error doenet-w0102 at \"actionName=\\\"append\\\"\""
 ```
 
 ```yaml case

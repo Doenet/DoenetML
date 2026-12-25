@@ -50,9 +50,27 @@ impl SourceReader<'_> {
         if node == NodeId::NONE || depth == 0 {
             return false;
         }
-        // Its value is what it extends or copies, whatever it writes.
-        if d.attr_peek(node, "extend").is_some() || d.attr_peek(node, "copy").is_some() {
-            return false;
+        // Its value is that of the `<math>` it extends or copies, named
+        // alone, where it adds no content.
+        if let Some(a) = d.attr_peek(node, "extend").or(d.attr_peek(node, "copy")) {
+            let blank = |&n: &NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+            let &[of] = d.attr_children(a) else {
+                return false;
+            };
+            if d.kind(of) != NodeKind::Macro || !d.children(node).iter().all(blank) {
+                return false;
+            }
+            let &[name] = d.macro_path(of) else {
+                return false;
+            };
+            let Ok(Some((hops, e))) = self.lookup(rt, scope, name) else {
+                return false;
+            };
+            let t = self.template_up(rt, hops);
+            let source = self.elem(t, e).node;
+            return source != NodeId::NONE
+                && d.str(source) == "math"
+                && self.content_one_number(t, e, source, numbers, depth - 1);
         }
         self.nodes_one_number(rt, scope, d.children(node), numbers, depth)
     }
@@ -97,7 +115,8 @@ impl SourceReader<'_> {
                     names.len() == 1
                         && (crate::components::PropType::Is(ty).value_kind()
                             == Some(crate::compile::api::ValueKind::Number)
-                            || (d.str(row.node) == "math"
+                            || (row.node != NodeId::NONE
+                                && d.str(row.node) == "math"
                                 && self.content_one_number(t, e, row.node, numbers, depth - 1)))
                 }
             }
@@ -377,11 +396,10 @@ impl SourceReader<'_> {
             }
             // An evaluation of a plain function is inlined; any other
             // was built as an `<evaluate>`, read as the value it is (ADR
-            // 0088, amended). In a condition every one takes the inlining
-            // path, which refuses it (PLACEMENT-1.1).
+            // 0088, amended).
             if self.dast.kind(m) == NodeKind::Element
                 && self.dast.str(m) == "evaluate"
-                && (ar.booleans_in_math || self.value_elem(t, m).is_none())
+                && self.value_elem(t, m).is_none()
             {
                 let (inlined, read) = self.inline_evaluation(ar, t, scope, m, depth, binds)?;
                 ar.inlined_refs.extend(read.iter().copied());
@@ -583,6 +601,7 @@ impl SourceReader<'_> {
                 && matches!(self.dast.kind(m), NodeKind::Macro | NodeKind::Element)
                 && (products
                     || self.names_a_list_value(ar, t, p)
+                    || self.names_a_list_prop(ar, t, p)
                     || self.names_a_repeat(ar, t, p)
                     || self.names_iterations(ar, t, p, true)
                     || (toks.len() > 1 && self.names_a_collect(ar, t, p)))
@@ -815,10 +834,6 @@ impl SourceReader<'_> {
                  <evaluate> and write its value as a reference"
             ))
         };
-        // A condition reads no element (PLACEMENT-1.1).
-        if ar.booleans_in_math {
-            return Err(refuse("inside a condition".into()));
-        }
         if depth >= MAX_INLINED_DEPTH {
             return Err(refuse(format!(
                 "nested more than {MAX_INLINED_DEPTH} deep, or of a function that evaluates itself"

@@ -798,6 +798,114 @@ impl<'a> SourceReader<'a> {
         Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
     }
 
+    /// The capped type of the lists collect `e` of template `t` gathers,
+    /// where every one written under its `from`, in a repeat or a choice
+    /// there too, has a live length; None where one hasn't, or where what a
+    /// reference there names is not known.
+    pub(in crate::compile) fn gathers_live_lists(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<ComponentType> {
+        let el = &self.outlined(t).elems[e.index()];
+        let Body::Collect { component_type } = el.body else {
+            return None;
+        };
+        let capped = crate::components::values::list::capped_of(component_type)?;
+        let Some(Settle::CollectsByAttr(_, attr)) = el.component_type.def().settle else {
+            return None;
+        };
+        let node = match el.node {
+            NodeId::NONE => el.source,
+            node => node,
+        };
+        if node == NodeId::NONE {
+            return None;
+        }
+        let m = self.single_macro(self.dast.attr_peek(node, attr)?)?;
+        let all = self.speculatively(ar, |ar| {
+            let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
+            if ar.refs[from.index()].prop.is_some() {
+                return None;
+            }
+            let (ft, fe) = self.static_target(ar, t, from)?;
+            let mut any = false;
+            let all = self.lists_under_live(ar, ft, fe, (component_type, capped), &mut any);
+            Some(all && any)
+        })?;
+        all.then_some(capped)
+    }
+
+    /// Whether each list under element `e` of template `t` of the first of
+    /// `types` or the second, its capped one, is of the second; `any` set
+    /// where there is one. A reference there that names what may hold one
+    /// is not followed: false.
+    fn lists_under_live(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+        types: (ComponentType, ComponentType),
+        any: &mut bool,
+    ) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let held: Vec<TemplateId> = match el.body {
+            Body::Plain => Vec::new(),
+            Body::Repeat { template } => vec![template],
+            Body::Choice(cid) => self.choice(cid).branches.clone(),
+            _ => return false,
+        };
+        let mut children: Vec<(TemplateId, ElemId, &Child)> =
+            el.children.iter().map(|ch| (t, e, ch)).collect();
+        for b in held {
+            children.extend(
+                self.outlined(b)
+                    .children
+                    .iter()
+                    .map(|ch| (b, ROOT_SCOPE, ch)),
+            );
+        }
+        children.into_iter().all(|(t, scope, ch)| match *ch {
+            Child::Elem(x) => {
+                let ty = self.outlined(t).elems[x.index()].component_type;
+                if ty == types.0 || ty == types.1 {
+                    *any = true;
+                    return ty == types.1;
+                }
+                !ty.collected_through()
+                    || ty.lists_entries()
+                    || self.lists_under_live(ar, t, x, types, any)
+            }
+            Child::Macro(id) => {
+                let m = self.outlined(t).ref_children[id.index()].node;
+                if m == NodeId::NONE {
+                    return false;
+                }
+                let Ok(p) = self.plan_ref_naming(ar, t, scope, m) else {
+                    return false;
+                };
+                // A property or an entry of what it names shows as a
+                // component of its own type.
+                let plan = &ar.refs[p.index()];
+                if plan.prop.is_some() || !plan.entries.is_empty() {
+                    return false;
+                }
+                let Some((rt, re)) = self.static_target(ar, t, p) else {
+                    return false;
+                };
+                let named = &self.outlined(rt).elems[re.index()];
+                let ty = named.component_type;
+                if ty == types.0 || ty == types.1 {
+                    *any = true;
+                    return ty == types.1;
+                }
+                matches!(named.body, Body::Plain) && named.children.is_empty()
+            }
+            Child::Text(_) => true,
+        })
+    }
+
     /// `f`, with the references it plans dropped after.
     fn speculatively<T>(&self, ar: &mut Arenas, f: impl FnOnce(&mut Arenas) -> T) -> T {
         let n = ar.refs.len();
@@ -1281,6 +1389,27 @@ impl<'a> SourceReader<'a> {
         self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
     }
 
+    /// Whether reference `p` of template `t` names whole one math that is a
+    /// list of points: a function's `maxima`, or a list input.
+    pub(in crate::compile) fn names_points_as_math(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_math_list(ar, t, p)
+            && match ar.refs[p.index()].prop {
+                Some(rp) => {
+                    crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
+                        && self.static_target(ar, t, p).is_some()
+                }
+                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
+                    let node = self.elem(rt, x).node;
+                    node != NodeId::NONE && self.is_list_input(node)
+                }),
+            }
+    }
+
     /// Whether reference `p` of template `t` names whole a list of maths
     /// each written as a pair, so a point of two coordinates: a piece of
     /// it, or what one names. One of three would lose its third.
@@ -1355,7 +1484,7 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether the input at `node` is written `list`: its value its items.
-    fn is_list_input(&self, node: NodeId) -> bool {
+    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
         self.dast.attr_peek(node, "list").is_some_and(|a| {
             !self
                 .attr_text(a)
