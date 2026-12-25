@@ -23,6 +23,32 @@ pub(crate) fn boxes_reading(
     }
 }
 
+/// The least width of each box of a fraction or a matrix input, in pixels
+/// (`minComponentWidth`): a whole number from 0, as the current core's
+/// integer clamped, 0 where none is written, and what a reference in it
+/// gives now.
+pub(crate) fn min_component_width(
+    wiring: &mut crate::compile::api::ElemWiring,
+    written: Option<crate::compile::api::Source>,
+) -> crate::compile::api::Wire {
+    use crate::compile::api::{Leaf, Source, Wire};
+    use crate::program::OpSpec;
+    match written {
+        None => Wire::constant(0.0),
+        // `max` of a NaN and 0 is 0.
+        Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) => {
+            Wire::constant(v.round().max(0.0))
+        }
+        Some(source) => {
+            let raw = wiring.hidden(source);
+            let rounded = wiring.hidden(Source::computed(OpSpec::Round, vec![raw]));
+            let zero = wiring.hidden(Source::constant(0.0));
+            let number = wiring.hidden(Source::computed(OpSpec::NanTo, vec![rounded, zero]));
+            Source::computed_k(OpSpec::Max, number, 0.0).into()
+        }
+    }
+}
+
 /// Literal math `text`, read as `opts` say, at build time.
 pub(crate) fn literal_math(
     text: &str,
@@ -363,6 +389,9 @@ pub mod choice {
             // the current core reads it. Planned only where the document
             // names it (ADR 0127).
             math: by_planner { derived },
+            // The same, for the record a host keeps of a submission, where
+            // it is a math: absent where it is none.
+            recordedMath: by_planner { private, rendered },
             // Whether it is chosen: of a `selectMultiple` input, whether
             // its `selectedRank` is set; else whether its input's one
             // choice is it.
@@ -628,11 +657,13 @@ pub mod choice {
                 .map_or_else(|| Source::Leaf(Leaf::given_math(None)).into(), Wire::from),
             false => Wire::absent(),
         };
+        let recorded_math = ctx.only_child_math()?.map_or_else(Wire::absent, Wire::from);
         wiring.set_planned(Planned {
             credit: credit.into(),
             writtenCredit: written.into(),
             text,
             math,
+            recordedMath: recorded_math,
             selected,
             submitted,
             selectedRank: rank,

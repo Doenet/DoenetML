@@ -177,6 +177,9 @@ pub struct Loaded {
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
+    /// Each input written elsewhere with `forAnswer` and the answer it
+    /// names (answer.for-answer), by node.
+    pub(crate) for_answers: Arc<[(crate::dast::NodeId, crate::dast::NodeId)]>,
     /// The document as compiled at load, which every rebuild stamps. Kept
     /// only by a document with a repeat, since one without never rebuilds.
     pub compiled: Option<Arc<crate::compile::Compiled>>,
@@ -354,15 +357,17 @@ impl Loaded {
             literal_attrs: Arc::default(),
             given_settings: compiled.plans.given_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
+            for_answers: compiled.plans.for_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
             version: compiled.plans.version,
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
-            style_source: (compiled.plans.style_overrides.values().flatten())
-                .any(|&(k, _)| crate::style::is_scope_setting(k))
-                .then(|| compiled.clone()),
+            style_source: (!compiled.styles.placed.is_empty()
+                || (compiled.plans.style_overrides.values().flatten())
+                    .any(|&(k, _)| crate::style::is_scope_setting(k)))
+            .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,

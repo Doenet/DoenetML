@@ -17,12 +17,28 @@ use crate::components::{AggOp, AttrKind, ChildrenKind, Collection, HOLD_PROPS};
 /// value: what its table computes where read of its other props (a math's
 /// `text`, a boolean's), else nothing.
 fn computed_or_absent(ty: ComponentType, pi: usize) -> Source {
-    let def = &ty.prop_defs()[pi];
+    let def = ty.prop_defs()[pi];
     match def.from {
         crate::components::PropFrom::Computed { .. } => {
             Wire::from_table(ty, Port::table(pi)).source
         }
         _ => Source::absent(),
+    }
+}
+
+/// The prop of a `ty` a value it is made from gives, where `value` is the
+/// prop it shows: the one its children give, when `value` is computed from
+/// it (an `<integer>`'s before it is rounded).
+fn given_value(ty: ComponentType, value: usize) -> usize {
+    use crate::components::PropFrom;
+    let defs = ty.prop_defs();
+    let children = || {
+        defs.iter()
+            .position(|d| matches!(d.from, PropFrom::Children))
+    };
+    match defs[value].from {
+        PropFrom::Computed { .. } => children().unwrap_or(value),
+        _ => value,
     }
 }
 
@@ -272,7 +288,7 @@ impl<'a> Planning<'a> {
                 Some(ExtendValue::Expr(_))
             ) && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Number);
             let scalar = match component_type.def().extend_value {
-                Some(ExtendValue::Scalar(value)) => Some(value),
+                Some(ExtendValue::Scalar(value)) => Some(given_value(component_type, value)),
                 _ if as_number => component_type.prop_index("value"),
                 _ => None,
             };
@@ -368,7 +384,7 @@ impl<'a> Planning<'a> {
                         .map(|rp| rp.of);
                     for name in ["simplify", "expand"] {
                         if let Some(k) = component_type.prop_index(name)
-                            && !crate::compile::unread_derived(&component_type.prop_defs()[k])
+                            && !crate::compile::unread_derived(component_type.prop_defs()[k])
                             && let Some(of) = of
                             && of
                                 .prop_index(name)
@@ -519,6 +535,7 @@ impl<'a> Planning<'a> {
         let props = match component_type.def().extend_value {
             Some(ExtendValue::Scalar(value)) => {
                 // A number reads what may be a math cell as its number.
+                let value = given_value(component_type, value);
                 let mut hidden = Vec::new();
                 let read = self.read_as_number(
                     t,
@@ -591,6 +608,76 @@ impl<'a> Planning<'a> {
             None => return Err(Error::PathTooDeep(self.ar.ref_display(self.rd.dast, p))),
         };
         self.tables[t.index()].plans[e.index()].props = props;
+        Ok(())
+    }
+
+    /// The `valueOnBlank` and `valueOnNaN` element `e` writes, given the
+    /// value reference `p` names by its `extend` or `copy` (VALUES-2.5,
+    /// #4491): the value, unless it would be `＿` or no number. A text, a
+    /// boolean and a list are planned with the reference as their content,
+    /// and read them there.
+    pub(super) fn extended_on_blank(&mut self, t: TemplateId, e: ElemId, p: RefId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (ty, node, scope) = (row.component_type, row.node, row.name_scope);
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        for (name, number_op) in [
+            ("valueOnBlank", OpSpec::BlankTo),
+            ("valueOnNaN", OpSpec::NanTo),
+        ] {
+            let Some(a) = d
+                .attr_peek(node, name)
+                .filter(|_| ty.def().attributes.iter().any(|k| k.name == name))
+            else {
+                continue;
+            };
+            let nodes: Vec<NodeId> = d.attr_children(a).to_vec();
+            let (at, fallback, op) = match ty.def().extend_value {
+                Some(ExtendValue::Scalar(value))
+                    if ty
+                        .prop_type(ty.prop_defs()[value].name)
+                        .is_some_and(crate::components::PropType::is_number) =>
+                {
+                    let read = self
+                        .rd
+                        .plan_value(&mut self.ar, t, scope, name, &nodes, None)?;
+                    let read = self.rd.number_of_text_ref(&self.ar, t, read);
+                    (given_value(ty, value), read, number_op)
+                }
+                Some(ExtendValue::Expr(_)) => {
+                    let Some(expr) = ty.prop_index("expr") else {
+                        continue;
+                    };
+                    let (toks, src) = self.rd.math_tokens(&mut self.ar, t, scope, &nodes)?;
+                    let id = self.rd.parse_tokens(&mut self.ar, &toks, src)?;
+                    self.ar
+                        .sym_text
+                        .insert(id, SymText::Spelled(crate::compile::read::spelled(&toks)));
+                    (
+                        expr,
+                        Source::sym_expr(id, crate::program::Post::None),
+                        OpSpec::Sym(crate::program::SymKind::MathOnBlank),
+                    )
+                }
+                _ => continue,
+            };
+            d.attr(node, name);
+            let may_be_nan = matches!(op, OpSpec::Sym(_)).then(|| {
+                let math = self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math);
+                Source::constant(f64::from(u8::from(math)))
+            });
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            let mut args = vec![Port::table(props.len()), Port::table(props.len() + 1)];
+            if may_be_nan.is_some() {
+                args.push(Port::table(props.len() + 2));
+            }
+            let held = std::mem::replace(&mut props[at], Source::computed(op, args));
+            props.push(held);
+            props.push(fallback);
+            props.extend(may_be_nan);
+        }
         Ok(())
     }
 
@@ -1352,6 +1439,19 @@ impl<'a> Planning<'a> {
                     })
                 })
                 .collect();
+            // A picked math's extend that writes how the content is read
+            // reads the math picked its own way, as a math of it does
+            // (`<math simplify>$s.q</math>`), and writes through to it.
+            if !names_one
+                && display.len() == own_attrs.len()
+                && own_attrs.iter().any(|o| rereads_content(o))
+                && matches!(ty.def().extend_value, Some(ExtendValue::Expr(_)))
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math)
+            {
+                let props = self.extended_expr(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].props = props;
+                return Ok(());
+            }
             if display.len() == own_attrs.len() {
                 self.plan_bare_copy(t, e);
                 let props = &mut self.tables[t.index()].plans[e.index()].props;
@@ -1479,6 +1579,35 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // An extend of a math that writes `simplify` or `expand`: what its
+        // source holds, read its own way (REFERENCES-2.3), so a value
+        // written to either is both's. Text that names something writes to
+        // what it names, which both read already.
+        if let Some(r) = referent.filter(|_| {
+            copy != CopyKind::Copy
+                && copy != CopyKind::CopyWithState
+                && !has_children
+                && (own_attrs.iter()).any(|o| rereads_content(o))
+                && own_attrs.iter().all(|o| {
+                    rereads_content(o)
+                        || ty.prop_defs().iter().any(|d| {
+                            matches!(d.from, PropFrom::Display | PropFrom::Style)
+                                && d.name.eq_ignore_ascii_case(o)
+                        })
+                })
+        }) && self.echo_referent_type(t, e, referent) == Some(ty)
+        {
+            for (id, port) in self.content_held(ty, &wiring) {
+                self.planned.shares.push(Share {
+                    t,
+                    e,
+                    port,
+                    referent: r,
+                    id,
+                    seed: false,
+                });
+            }
+        }
         self.store_wiring(t, e, wiring);
         // An echo the extend does not write is its referent's (ADR 0124),
         // as the merged record the planner read makes the attribute, so
@@ -1502,6 +1631,43 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The ports of `wiring`, a `<math>`'s, that hold its text where the
+    /// text names nothing, before `simplify` and `expand`: its value for a
+    /// number, else its expression, and one an entry for a tuple.
+    fn content_held(&self, ty: ComponentType, wiring: &ElemWiring) -> Vec<(GivenId, Port)> {
+        let port = |name| ty.prop_index(name).map(Port::table);
+        let (Some(value), Some(expr)) = (port("value"), port("expr")) else {
+            return Vec::new();
+        };
+        let own = |k: usize, or: Port| {
+            let id = GivenId::Children(k as u32);
+            (id, wiring.given_port(id).unwrap_or(or))
+        };
+        match wiring.source_of(value) {
+            Some(&Source::Flow(Flow::MathValue(id))) if self.ar.arena.no_cells(id) => {
+                let math = !self.ar.arena.is_numeric(id)
+                    || crate::compile::stages::seal::types::written_math(
+                        &self.ar,
+                        self.rd.dast,
+                        id,
+                    );
+                vec![own(0, if math { expr } else { value })]
+            }
+            Some(Source::Flow(Flow::MathValue(_))) | None => Vec::new(),
+            Some(_) if ty.shape().sequence_position("entries").is_none() => Vec::new(),
+            Some(_) => (wiring.sequence_ports("entries").into_iter().enumerate())
+                .map(|(k, port)| own(k, port))
+                .filter(|&(_, port)| match wiring.source_of(port) {
+                    Some(Source::Leaf(Leaf::Given(..))) => true,
+                    Some(&Source::Flow(
+                        Flow::MathHandle(id, _) | Flow::MathEntry(id) | Flow::WrittenEntry(id),
+                    )) => self.ar.arena.no_cells(id),
+                    _ => false,
+                })
+                .collect(),
+        }
     }
 
     /// What extend `p` of element `e` (its referent `first`) takes from
@@ -1835,6 +2001,14 @@ pub(super) struct Inherited {
 /// components: a bare copy aliases its referent; a copy with
 /// its own attributes keeps the shared state those attributes supply, and
 /// shares the rest with its referent, in both directions.
+/// Whether attribute `name` says how a math's content is read and leaves
+/// what it holds alone.
+fn rereads_content(name: &str) -> bool {
+    ["simplify", "expand"]
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(name))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};

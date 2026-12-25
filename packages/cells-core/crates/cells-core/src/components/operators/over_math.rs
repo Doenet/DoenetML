@@ -467,6 +467,8 @@ pub(crate) fn one_value(
     };
     match ctx.entry_kind(entry) {
         Some(ValueKind::Math) => Some(*p),
+        // A point's coordinates as a list (`$r[2].a.xs`), not the point.
+        Some(ValueKind::Point) if !known && ctx.ref_list_parts(*p) => Some(*p),
         None if !known => Some(*p),
         _ => None,
     }

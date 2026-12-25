@@ -426,3 +426,154 @@ fn an_anchored_value_written_as_not_draggable_refuses_a_drag() {
         assert_eq!(doc.movable(c), !refused, "{name}");
     }
 }
+
+/// Where a value sits against its anchor, not written, is a value of its
+/// own, centered to start, which a bound input writes and a reload keeps
+/// (#4237).
+#[test]
+fn an_anchored_values_position_unwritten_is_written_by_a_bound_input() {
+    let src = r#"<graph decorative><m name="m">x</m><math name="k">y</math><md name="d"><mrow>w</mrow></md><me name="e" extend="$z"/><me name="z">z</me></graph>
+        <textInput name="pm" bindValueTo="$m.positionFromAnchor"><label>a</label></textInput>
+        <textInput name="pk" bindValueTo="$k.positionFromAnchor"><label>a</label></textInput>
+        <textInput name="pd" bindValueTo="$d.positionFromAnchor"><label>a</label></textInput>
+        <textInput name="pe" bindValueTo="$e.positionFromAnchor"><label>a</label></textInput>
+        <p name="p">$m.positionFromAnchor $k.positionFromAnchor $d.positionFromAnchor $e.positionFromAnchor $z.positionFromAnchor</p>"#;
+    let mut doc = load(src).unwrap();
+    assert_eq!(text(&doc, "p"), "center center center center center");
+    for (input, at) in [
+        ("pm", "top"),
+        ("pk", "left"),
+        ("pd", "lowerRight"),
+        ("pe", "right"),
+    ] {
+        let id = doc.intern(at);
+        set(&mut doc, input, "value", id);
+    }
+    assert_eq!(text(&doc, "p"), "top left lowerRight right right");
+    let state = doc.save_state();
+    let mut again = load(src).unwrap();
+    again.restore_state(&state).unwrap();
+    assert_eq!(text(&again, "p"), "top left lowerRight right right");
+}
+
+/// An extend and a copy of a graph have its `fixAxes`, a condition's too:
+/// the value, and what it holds (REFERENCES-1.5, INHERITANCE-1.7, #4067).
+#[test]
+fn an_extend_or_a_copy_of_a_graph_has_its_fix_axes() {
+    let load = |fix: &str| {
+        load(&format!(
+            r#"<booleanInput name="b"/><graph name="g" {fix}/><graph name="x" extend="$g"/><graph name="c" copy="$g"/><graph name="xc" extend="$c"/><graph name="own" copy="$g" fixAxes="false"/><p>$x.fixAxes $c.fixAxes</p>"#
+        ))
+        .unwrap()
+    };
+    let check = |doc: &cells_core::Document, name: &str, on: bool| {
+        let c = doc.resolve_path(name).unwrap();
+        let cell = |p: &str| doc.prop_cells(c, p).unwrap()[0];
+        assert_eq!(
+            doc.cells[cell("fixAxes").index()],
+            f64::from(u8::from(on)),
+            "{name}"
+        );
+        assert_eq!(doc.is_held(cell("xMin")), on, "{name} held");
+    };
+    for (fix, before, after) in [
+        ("fixAxes", true, true),
+        (r#"fixAxes="$b""#, false, true),
+        (r#"fixAxes="not $b""#, true, false),
+        ("", false, false),
+    ] {
+        let mut doc = load(fix);
+        for on in [before, after] {
+            for name in ["g", "x", "c", "xc"] {
+                check(&doc, name, on);
+            }
+            check(&doc, "own", false);
+            set(&mut doc, "b", "value", 1.0);
+        }
+    }
+}
+
+/// A grid is split as a list is: at its commas where it has one outside
+/// brackets, the spaces inside an entry its own (LISTS-1.6, #4069).
+#[test]
+fn a_grid_is_split_at_its_commas() {
+    let doc = load(
+        r#"<mathInput name="a" prefill="2"/><graph name="g1" grid="1,2"/><graph name="g2" grid="pi / 2, 1"/><graph name="g3" grid="2 $a, $a + 1"/><graph name="g4" grid="(1 + 2) 3"/>
+           <graph name="n1" grid="1,,2"/><graph name="n2" grid="1,"/><graph name="n3" grid="$a,"/>"#,
+    )
+    .unwrap();
+    let spacings = |name: &str| {
+        let c = doc.resolve_path(name).unwrap();
+        ["xGridSpacing", "yGridSpacing"]
+            .map(|p| doc.cells[doc.prop_cells(c, p).unwrap()[0].index()])
+    };
+    assert_eq!(spacings("g1"), [1.0, 2.0]);
+    assert_eq!(spacings("g2"), [std::f64::consts::FRAC_PI_2, 1.0]);
+    assert_eq!(spacings("g3"), [4.0, 3.0]);
+    assert_eq!(spacings("g4"), [3.0, 3.0]);
+    for name in ["n1", "n2", "n3"] {
+        assert!(spacings(name)[0].is_nan(), "{name}");
+    }
+}
+
+/// Where a value is from its anchor, not written, is held as its anchor is
+/// (INHERITANCE-1.1, 1.2, #4237): `fixLocation` or `fixed` refuses a bound
+/// input's change of it.
+#[test]
+fn a_held_values_position_takes_no_change() {
+    for hold in ["fixLocation", "fixed"] {
+        let mut doc = load(&format!(
+            r#"<graph decorative><m name="m">x</m></graph><booleanInput name="b" bindValueTo="$m.{hold}"><label>a</label></booleanInput>
+            <textInput name="pm" bindValueTo="$m.positionFromAnchor"><label>a</label></textInput><p name="p">$m.positionFromAnchor</p>"#
+        ))
+        .unwrap();
+        let put = |doc: &mut cells_core::Document, at: &str| {
+            let id = doc.intern(at);
+            set(doc, "pm", "value", id);
+            text(doc, "p")
+        };
+        assert_eq!(put(&mut doc, "top"), "top", "{hold}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(put(&mut doc, "left"), "top", "{hold}");
+        set(&mut doc, "b", "value", 0.0);
+        if hold == "fixLocation" {
+            assert_eq!(put(&mut doc, "left"), "left");
+        }
+    }
+}
+
+/// A disabled input or button takes nothing a reader enters and doesn't
+/// act, but is still dragged in its graph, its anchor written back to the
+/// value it is read from (INHERITANCE-1.4, #4153, #4110).
+#[test]
+fn a_disabled_input_or_button_is_dragged() {
+    for (tag, more) in [
+        ("textInput", ""),
+        ("booleanInput", ""),
+        ("mathInput", ""),
+        ("updateValue", r#" target="$n" newValue="2""#),
+    ] {
+        let mut doc = load(&format!(
+            r#"<number name="n">1</number><graph decorative><{tag} name="w" anchor="$a" disabled{more}><label>w</label></{tag}></graph><mathInput name="a" prefill="(1,3)"><label>a</label></mathInput>"#
+        ))
+        .unwrap();
+        let w = doc.resolve_path("w").unwrap();
+        assert!(doc.comp_disabled(w), "{tag}");
+        let to = |doc: &cells_core::Document| {
+            [
+                common::req(doc, "w", "anchorX", -2.0),
+                common::req(doc, "w", "anchorY", 4.0),
+            ]
+        };
+        let ask = to(&doc);
+        assert!(doc.request_from(w, &ask).dropped.is_empty(), "{tag}");
+        assert_eq!(text(&doc, "a"), "(-2, 4)", "{tag}");
+    }
+    let mut doc = load(
+        r#"<graph decorative><booleanInput name="w" disabled><label>w</label></booleanInput></graph>"#,
+    )
+    .unwrap();
+    let w = doc.resolve_path("w").unwrap();
+    let ask = [common::req(&doc, "w", "value", 1.0)];
+    assert_eq!(doc.request_from(w, &ask).dropped.len(), 1);
+}
