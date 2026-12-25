@@ -966,8 +966,7 @@ two-valued boolean keeps every "not answered yet" condition simple.
 
 **Related.** VALUES-1.2, VALUES-2.4, VALUES-2.5, ANSWERS-1.2, ANSWERS-1.9.
 
-**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #4455 (the
-cells core: a boolean holding a missing boolean is a blank), #3509 (the JavaScript core gives no
+**Status.** Known violations: #2830 (`∋`, `⊆`, `⊇` and their negations aren't evaluated), #3509 (the JavaScript core gives no
 warning at a math that doesn't parse).
 
 **Cases.**
@@ -1195,12 +1194,6 @@ expect:
         - { name: t2, shows: "true|false|true|false|false, false|true|true|false|false" }
         - { name: b2, shows: "true|false|true|true, false|true|false|false" }
         - { name: v, shows: "b, ＿|false, false" }
-expectedFailures:
-    cells:
-        ref: "#4455"
-        reason: "a boolean made from a missing entry shows a blank, not false"
-        fails:
-            - "after the load: v shows"
 ```
 
 ```yaml case
@@ -1253,8 +1246,8 @@ steps:
     - { do: submit, name: "r[2].tw", expect: { showsOf: [{ name: p3, shows: "1|0" }] } }
 expectedFailures:
     cells:
-        ref: "#2992, #4455"
-        reason: "a comparison in an award of a boolean answer is refused, and the answer is an error; an award that is a missing boolean credits an unchecked box"
+        ref: "#2992"
+        reason: "a comparison in an award of a boolean answer is refused, and the answer is an error"
         fails:
             - "after step 6 (submit): p1 shows"
 ```
@@ -1434,10 +1427,9 @@ expectedFailures:
             - 'after the load: no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after the load: no info at "<text extend=\"$cc.t\" hide/>"'
     cells:
-        ref: "#4455, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a missing boolean is a blank, not false; and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
+        ref: "#4592, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a missing point is (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
-            - "after the load: renders P4: label"
             - "after the load: renders P5: label"
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<number extend=\"$cc.n\"/>"'
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<text extend=\"$cc.t\"/>"'
@@ -1695,13 +1687,6 @@ expect: { showsOf: [{ name: "r[1].p", shows: "true|true" }, { name: "r[2].p", sh
 steps:
     - { do: setBoolean, name: "r[2].bi", value: true, expect: { showsOf: [{ name: "r[2].p", shows: "false|true" }] } }
     - { do: setBoolean, name: "r[1].bi", value: false, expect: { showsOf: [{ name: "r[1].p", shows: "false|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4455, #3462"
-        reason: "a boolean of a missing one is a blank, and the list entry the other input wrote is lost at a reload"
-        fails:
-            - "after the load: r[2].p shows"
-            - "after step 1 (setBoolean): r[2].p shows"
 ```
 
 ```yaml case

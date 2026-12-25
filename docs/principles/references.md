@@ -294,8 +294,8 @@ expectedFailures:
             - 'after step 2 (setBoolean): no info at "<boolean extend=\"$cc.B\"/>"'
             - 'after step 2 (setBoolean): no info at "<point extend=\"$cc.P\"/>"'
     cells:
-        ref: "#4455, #4592, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a missing boolean is a blank, not false, and a missing point (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
+        ref: "#4592, #3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a missing point is (＿, ＿); and the info at a tag made from a name in a conditionalContent with no else is decided at load and stays, where the case expects it to go once a case is shown"
         fails:
             - "after the load: r shows"
             - 'after step 1 (setBoolean): unexpected info doenet-i0055 at "<math extend=\"$cc.m\"/>"'

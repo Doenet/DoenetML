@@ -2863,6 +2863,33 @@ impl<'a> Planning<'a> {
         Ok(())
     }
 
+    /// What a boolean answer or an award of one holds as its content
+    /// `nodes`, compared with the submitted value: a condition, or one
+    /// boolean that may be missing as it is, since a blank equals nothing,
+    /// an unchecked box included (VALUES-1.3, #4455).
+    fn correct_boolean(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        nodes: &[NodeId],
+        compare: super::condition::Compare,
+        wiring: &mut ElemWiring,
+    ) -> Result<Port> {
+        let mut written = nodes.iter().copied().filter(|&n| !self.rd.is_blank(n));
+        if let (Some(m), None) = (written.next(), written.next())
+            && self.rd.dast.kind(m) == crate::dast::NodeKind::Macro
+        {
+            let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+            if self.may_be_missing(p)
+                && self.rd.ref_value_kind(&self.ar, t, p)
+                    == Some(crate::compile::read::ValueKind::Boolean)
+            {
+                return Ok(wiring.hidden(Source::reference(p)));
+            }
+        }
+        self.plan_condition_content(t, scope, nodes, compare, wiring)
+    }
+
     /// A boolean answer (ADR 0077): a `<booleanInput>` child's value is
     /// the response, or, with none, the value of the one the answer makes;
     /// the submitted copy is compared with the answer's content (a
@@ -2969,7 +2996,7 @@ impl<'a> Planning<'a> {
                         "an <answer type=\"boolean\"> with nothing to check".into(),
                     ));
                 }
-                None => self.plan_condition_content(t, scope, &content, compare, &mut wiring)?,
+                None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
             Source::computed(OpSpec::Eq, vec![ports.submitted, correct])
         } else {
@@ -3032,13 +3059,9 @@ impl<'a> Planning<'a> {
                         let correct = match form.boolean {
                             Some(b) => award_wiring
                                 .hidden(Source::alias(Arg::Elem(b, boolean::Props::PORTS.value))),
-                            None => self.plan_condition_content(
-                                t,
-                                a,
-                                &form.nodes,
-                                compare,
-                                &mut award_wiring,
-                            )?,
+                            None => {
+                                self.correct_boolean(t, a, &form.nodes, compare, &mut award_wiring)?
+                            }
                         };
                         award_wiring.hidden(Source::op(
                             OpSpec::Eq,

@@ -2108,12 +2108,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether reference `p` reads what a conditional with no `<else>`
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
-        self.p.ar.refs[p.index()].steps.iter().any(|s| {
-            matches!(s, Step::Iface(cid, _) if {
-                let def = self.p.rd.choice(*cid);
-                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
-            })
-        })
+        self.p.shows_nothing_at_times(p)
+    }
+
+    /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
+    pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
+        self.p.may_be_missing(p)
     }
 
     /// The case the `<conditionalContent>` written at `node` in this
