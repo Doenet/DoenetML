@@ -2148,12 +2148,12 @@ impl<'a> PlanCtx<'_, 'a> {
     /// Whether reference `p` reads what a conditional with no `<else>`
     /// shows, missing while no case is.
     pub(crate) fn shows_nothing_at_times(&self, p: RefId) -> bool {
-        self.p.ar.refs[p.index()].steps.iter().any(|s| {
-            matches!(s, Step::Iface(cid, _) if {
-                let def = self.p.rd.choice(*cid);
-                def.reactive && def.conditions.last().is_some_and(|c| c.is_some())
-            })
-        })
+        self.p.shows_nothing_at_times(p)
+    }
+
+    /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
+    pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
+        self.p.may_be_missing(p)
     }
 
     /// The case the `<conditionalContent>` written at `node` in this
@@ -2734,10 +2734,10 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let plan_prop_none = plan.prop.is_none();
         // A number's math keeps its display settings (PROPERTIES-1.1):
-        // `$n.math` is shown as `$n` is.
+        // `$n.math` and `$n.value` are shown as `$n` is.
         let p = match plan.prop {
             None => p,
-            Some(rp) if rp.name() == "math" => {
+            Some(rp) if matches!(&*rp.name(), "math" | "value") => {
                 let mut owner = plan.clone();
                 owner.prop = None;
                 self.p.ar.push_ref(owner)
@@ -2783,6 +2783,14 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ([`Planning::shown_by`]); None for the usual ones.
     pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
         self.p.shown_by(self.t, p)
+    }
+
+    /// Whether `p` names a property of what has no value of its own (a
+    /// point's `x`), not a component's value.
+    pub(crate) fn names_a_part(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()]
+            .prop
+            .is_some_and(|rp| rp.of.prop_index("value").is_none())
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -6560,6 +6568,27 @@ impl Planning<'_> {
                 .flatten()
                 .and_then(|a| self.rd.attr_text(a))
         };
+        // Written with a reference to a text, that text, followed.
+        if let Some(m) = (node != NodeId::NONE)
+            .then(|| d.attr(node, "submitLabel"))
+            .flatten()
+            .filter(|&a| self.rd.attr_text(a).is_none())
+            .map(|a| self.rd.single_macro(a))
+        {
+            let scope = self.rd.own_row(t, e).name_scope;
+            let named = m.and_then(|m| self.rd.plan_ref(&mut self.ar, t, scope, m).ok());
+            if let Some(p) = named
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Text)
+            {
+                return Source::reference(p);
+            }
+            self.ar.error_at(
+                node,
+                &Error::AttributeWrittenAsReference {
+                    attr: "submitLabel".into(),
+                },
+            );
+        }
         let text = if let Some(text) = written("submitLabel") {
             text
         } else if let Some(text) = written("submitLabelNoCorrectness") {

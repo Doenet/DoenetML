@@ -1666,6 +1666,9 @@ pub struct Flags {
     /// read from (`(2e, 1/2)` is `(5.44, 0.5)`), as the current core holds
     /// a circle's (ADR 0141).
     pub center_in_numbers: bool,
+    /// It shows what is written in it, an evaluation as its value
+    /// (`function.evaluate`), so none is inlined in it (ADR 0088, amended).
+    pub shows_evaluations: bool,
     /// It is an interval or a list of them, which a function's `domain` may
     /// name (#4298).
     pub gives_domain: bool,
@@ -2097,6 +2100,13 @@ pub struct ExprOf {
 }
 
 impl PropDef {
+    /// Whether it holds a setting the view draws by, so that one written
+    /// with a reference is drawn as this holds it: an echo (ADR 0124), or
+    /// a check-work button's label, which its planner reads.
+    pub(crate) fn is_setting(&self) -> bool {
+        self.echo.is_some() || self.name == "submitLabel"
+    }
+
     /// Whether it is computed from one of the props at `positions`.
     pub(crate) fn computed_from(&self, positions: &[usize]) -> bool {
         matches!(self.from, PropFrom::Computed { args, .. } if args.iter().any(

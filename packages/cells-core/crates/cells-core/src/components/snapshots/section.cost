@@ -37,5 +37,5 @@ repeated sections number in order: cells 36 · essential 4 · constant 32 · ins
 sections aggregate only when asked and are transparent otherwise: cells 303 · essential 89 · constant 59 · instrs 135 · components 20
 inactive answers do not count: cells 176 · essential 50 · constant 38 · instrs 83 · components 18
 refused: a flag given by a reference: cells 11 · essential 3 · constant 8 · instrs 0 · components 4
-a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 59 · essential 5 · constant 54 · instrs 0 · components 10
+a section's completedColorRequiresCredit, submitLabel and an aside's ownNumber: cells 61 · essential 5 · constant 56 · instrs 0 · components 10
 renameTo on a section or a problem is an error, and the division is made without it: cells 35 · essential 2 · constant 33 · instrs 0 · components 6

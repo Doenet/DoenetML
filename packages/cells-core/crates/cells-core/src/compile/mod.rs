@@ -889,6 +889,7 @@ impl Compiler {
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
+            given_settings: crate::components::derived::given_settings(dast).into(),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1234,7 +1235,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
         read.push(name);
     }
-    // A `<text>` or a `<textList>` of a math or a number, by reference or
+    // A `<text>` of a math or a number, or another tag that reads its
+    // children as one text (a `<split>`, a label, a choice), by reference or
     // written in it, shows its `text`, rounded as its display settings
     // ask (INHERITANCE-1.8, #3582): read where one holds a reference or
     // an element. Only a value's computed `text` ([`SHOWN_TEXT`]): a
@@ -1245,7 +1247,12 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
-                && matches!(dast.str(n), "text" | "textList")
+                && match dast.str(n) {
+                    "text" | "textList" | "split" | "intComma" | "substitute" | "label"
+                    | "title" | "shortDescription" | "choice" => true,
+                    "list" => dast.attr_peek(n, "type").is_some(),
+                    _ => false,
+                }
                 && dast.children(n).iter().any(|&c| {
                     matches!(
                         dast.kind(c),
@@ -1365,33 +1372,10 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
             }
         }
     }
-    // A position against an anchor, or whether a drag moves what is
-    // drawn there, written as a reference (`positionFromAnchor="$pos"`,
-    // `draggable="$d"`) is drawn as its echo holds it, which the view
-    // reads: written so, it is read. So are a legend's `boxed` and
-    // `displayClosedSwatches`.
-    let referenced = |name: &str| {
-        (0..dast.len())
-            .map(crate::dast::NodeId::from_index)
-            .any(|n| {
-                dast.kind(n) == crate::dast::NodeKind::Element
-                    && dast.attr_peek(n, name).is_some_and(|a| {
-                        dast.attr_children(a)
-                            .iter()
-                            .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
-                    })
-            })
-    };
-    for setting in [
-        "positionFromAnchor",
-        "draggable",
-        "boxed",
-        "displayClosedSwatches",
-    ] {
-        if let Some(&name) = all.iter().find(|&&a| a == setting)
-            && !read.contains(&name)
-            && referenced(name)
-        {
+    // A setting written with a reference (`boxed="$b"`, `draggable="$d"`)
+    // is drawn as its echo holds it, which the view reads.
+    for (_, name) in crate::components::derived::given_settings(dast) {
+        if !read.contains(&name) {
             read.push(name);
         }
     }

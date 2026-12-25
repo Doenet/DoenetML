@@ -186,7 +186,7 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.get("#s-prevbutton").should("be.disabled");
     });
 
-    it("slider handle snaps to core-constrained", () => {
+    it("slider handle snaps to core-constrained on mouseup", () => {
         loadPrototype(`
   <slider name="s1" step="2"><label><m>s_1</m></label></slider>
   <slider name="s2" step="1" bindValueTo="$s1"><label><m>s_2</m></label></slider>
@@ -202,6 +202,14 @@ describe("Prototype slider tag Tests", { tags: ["@group1"] }, function () {
         cy.log("drag s2 to 5: the core rounds both sliders to 6");
         cy.get("#s2_input").trigger("mousedown");
         drag("#s2_input", 5);
+
+        // While the drag is held, the dragged handle stays where the pointer
+        // put it; the other slider already shows the core's value.
+        cy.get("#sv1").should("have.text", "6");
+        cy.get("#sv2").should("have.text", "6");
+        cy.get("#s1_input").should("have.value", "6");
+        cy.get("#s2_input").should("have.value", "5");
+
         cy.get("#s2_input").trigger("mouseup");
 
         cy.get("#sv1").should("have.text", "6");

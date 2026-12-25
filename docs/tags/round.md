@@ -207,11 +207,6 @@ expectedFailures:
         reason: "1.5 places is truncated to one: 3.1"
         fails:
             - "after the load: shows"
-    cells:
-        ref: "#4231"
-        reason: "1.5 places is truncated to one: 3.1"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
