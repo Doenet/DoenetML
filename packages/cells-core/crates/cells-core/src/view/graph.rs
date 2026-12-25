@@ -645,33 +645,73 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
         r.kept(cell).filter(|v| !v.is_nan())?;
         serde_json::from_str(&r.doc.math_ast(cell)).ok()
     };
-    let formula = tree("functionExpr")?;
+    let spline = ["splineKnots", "splineCoefficients"].map(&mut tree);
+    let formula = tree("functionExpr");
     let variable = tree("variable").unwrap_or_else(|| "x".into());
-    let (lo, hi) = (
-        r.num(c, &format!("domainMin{suffix}")),
-        r.num(c, &format!("domainMax{suffix}")),
-    );
-    let domain = if lo.is_finite() || hi.is_finite() {
-        json!([[
-            "interval",
-            ["tuple", lo, hi],
-            [
-                "tuple",
-                r.bool(c, &format!("domainMinClosed{suffix}")),
-                r.bool(c, &format!("domainMaxClosed{suffix}"))
-            ]
-        ]])
-    } else {
-        Value::Null
-    };
+    let domain = interval_domain(r, c, suffix);
+    if let [Some(knots), Some(coefficients)] = spline {
+        return Some(interpolated_definition(&knots, &coefficients, domain));
+    }
     Some(json!({
         "functionType": "formula",
-        "formula": formula,
+        "formula": formula?,
         "variables": [variable],
         "numInputs": 1,
         "numOutputs": 1,
         "domain": domain,
     }))
+}
+
+/// A function of one variable's domain (`domainMin` and the rest, with
+/// `suffix` on each name) as the current core's `fDefinitions` hold it;
+/// null for the whole line.
+pub(super) fn interval_domain(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Value {
+    let mut end_of = |name: &str| {
+        r.kept_prop(c, &format!("{name}{suffix}"))
+            .unwrap_or(f64::NAN)
+    };
+    let (lo, hi) = (end_of("domainMin"), end_of("domainMax"));
+    if !lo.is_finite() && !hi.is_finite() {
+        return Value::Null;
+    }
+    // An infinite end as the math tree writes it (`{"$": "Inf"}`), which
+    // the converter's math reads as ±∞; `null` it can't read.
+    let end = |v: f64| -> Value {
+        if v.is_infinite() {
+            json!({ "$": if v > 0.0 { "Inf" } else { "-Inf" } })
+        } else {
+            json!(v)
+        }
+    };
+    json!([[
+        "interval",
+        ["tuple", end(lo), end(hi)],
+        [
+            "tuple",
+            r.bool(c, &format!("domainMinClosed{suffix}")),
+            r.bool(c, &format!("domainMaxClosed{suffix}"))
+        ]
+    ]])
+}
+
+/// An interpolated function as the current core's `fDefinition` of one
+/// (CORE-REQUESTS row 191): its spline's `knots` and each segment's
+/// `coefficients` in `x - x_i`, a tuple and a tuple of tuples, as arrays.
+fn interpolated_definition(knots: &Value, coefficients: &Value, domain: Value) -> Value {
+    let entries = |v: &Value| -> Vec<Value> {
+        v.as_array()
+            .map_or_else(Vec::new, |a| a.iter().skip(1).cloned().collect())
+    };
+    let coeffs: Vec<Value> = entries(coefficients)
+        .iter()
+        .map(|c| entries(c).into())
+        .collect();
+    json!({
+        "functionType": "interpolated",
+        "xs": entries(knots),
+        "coeffs": coeffs,
+        "domain": domain,
+    })
 }
 
 /// What the PreFigure conversion draws a function by (#2925), view only:
@@ -680,7 +720,18 @@ fn curve_formula(r: &mut Reader<'_>, c: CompIdx, suffix: &str) -> Option<Value> 
 /// domain.
 fn function_definition_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     out.insert("componentType".into(), r.doc.component_type(c).tag().into());
-    if prop_cell(r.doc, c, "expr").is_some() {
+    let spline = ["splineKnots", "splineCoefficients"].map(|name| {
+        let cell = prop_cell(r.doc, c, name)?;
+        r.kept(cell).filter(|v| !v.is_nan())?;
+        serde_json::from_str(&r.doc.math_ast(cell)).ok()
+    });
+    if let [Some(knots), Some(coefficients)] = spline {
+        let domain = interval_domain(r, c, "");
+        out.insert(
+            "fDefinitions".into(),
+            json!([interpolated_definition(&knots, &coefficients, domain)]),
+        );
+    } else if prop_cell(r.doc, c, "expr").is_some() {
         out.insert(
             "fDefinitions".into(),
             super::rest::formula_definitions(r, c, Some((1.0, 1.0))),

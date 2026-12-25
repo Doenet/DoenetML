@@ -691,6 +691,16 @@ impl<'a> SourceReader<'a> {
         self.settled.gathered.get(&at).copied()
     }
 
+    /// The lists collect `e` of template `t` gathers, where its source says
+    /// ([`Settled::gathered_lists`]).
+    pub(in crate::compile) fn gathered_lists(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<&[(TemplateId, ElemId)]> {
+        self.settled.gathered_lists.get(&(t, e)).map(Vec::as_slice)
+    }
+
     /// How many components collect `e` of template `t` gathers, where its
     /// source alone says: none for one whose `from` holds a repeat, a
     /// choice or children an action adds, or whose `maxNumber` is no
@@ -701,6 +711,18 @@ impl<'a> SourceReader<'a> {
         t: TemplateId,
         e: ElemId,
     ) -> Option<usize> {
+        self.gathered_members(ar, t, e).map(|found| found.len())
+    }
+
+    /// The components collect `e` of template `t` gathers, in order, as
+    /// [`Self::gathered_count`] counts them: each where it is written, that
+    /// of a `$ref` what it names.
+    pub(in crate::compile) fn gathered_members(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
         let d = self.dast;
         let el = &self.outlined(t).elems[e.index()];
         let Body::Collect { component_type } = el.body else {
@@ -728,15 +750,18 @@ impl<'a> SourceReader<'a> {
             }
         };
         let m = self.single_macro(d.attr_peek(node, attr)?)?;
-        let n = self.speculatively(ar, |ar| {
+        let mut found = self.speculatively(ar, |ar| {
             let from = self.plan_ref_naming(ar, t, el.name_scope, m).ok()?;
             if ar.refs[from.index()].prop.is_some() {
                 return None;
             }
             let (ft, fe) = self.static_target(ar, t, from)?;
-            self.count_under(ar, ft, fe, component_type)
+            let mut found = Vec::new();
+            self.found_under(ar, ft, fe, component_type, &mut found)?;
+            Some(found)
         })?;
-        Some(n.min(max)).filter(|&n| n <= crate::limits::MAX_VEC_IN)
+        found.truncate(max);
+        Some(found).filter(|found| found.len() <= crate::limits::MAX_VEC_IN)
     }
 
     /// `f`, with the references it plans dropped after.
@@ -747,21 +772,21 @@ impl<'a> SourceReader<'a> {
         out
     }
 
-    /// How many components of type `ty` are under element `e` of template
-    /// `t`, not entering one, as a collect gathers them; None where what a
-    /// build makes decides it.
-    fn count_under(
+    /// Adds to `found` the components of type `ty` under element `e` of
+    /// template `t`, not entering one, as a collect gathers them; None where
+    /// what a build makes decides it.
+    fn found_under(
         &self,
         ar: &mut Arenas,
         t: TemplateId,
         e: ElemId,
         ty: ComponentType,
-    ) -> Option<usize> {
+        found: &mut Vec<(TemplateId, ElemId)>,
+    ) -> Option<()> {
         let el = &self.outlined(t).elems[e.index()];
         if !matches!(el.body, Body::Plain) || el.component_type.holds_list_points() {
             return None;
         }
-        let mut n = 0;
         for ch in &el.children {
             match *ch {
                 Child::Elem(x) => {
@@ -770,7 +795,7 @@ impl<'a> SourceReader<'a> {
                         continue;
                     }
                     if row.component_type == ty {
-                        n += 1;
+                        found.push((t, x));
                     } else if ty != crate::components::Role::ListPoint.ty()
                         && !ty.container()
                         && (row.component_type.lists_entries()
@@ -781,12 +806,16 @@ impl<'a> SourceReader<'a> {
                         // yet.
                         return None;
                     } else if row.component_type.collected_through() {
-                        n += self.count_under(ar, t, x, ty)?;
+                        self.found_under(ar, t, x, ty, found)?;
                     }
                 }
                 // A copy of what it names: one of the type is one.
                 Child::Macro(id) => {
                     let m = self.outlined(t).ref_children[id.index()].node;
+                    // One made in place of what is written there.
+                    if m == NodeId::NONE {
+                        return None;
+                    }
                     let p = self.plan_ref_naming(ar, t, e, m).ok()?;
                     // A property or an entry of what it names (`$n.value`,
                     // `$l[2]`) shows as a component of its own type.
@@ -800,7 +829,7 @@ impl<'a> SourceReader<'a> {
                     let (rt, re) = self.static_target(ar, t, p)?;
                     let named = &self.outlined(rt).elems[re.index()];
                     if named.component_type == ty {
-                        n += 1;
+                        found.push((rt, re));
                     } else if !matches!(named.body, Body::Plain)
                         || !named.children.is_empty()
                         || named.component_type.lists_entries()
@@ -812,7 +841,7 @@ impl<'a> SourceReader<'a> {
                 Child::Text(_) => {}
             }
         }
-        Some(n)
+        Some(())
     }
 
     /// The points reference `p`, planned from `t`, gives among a point

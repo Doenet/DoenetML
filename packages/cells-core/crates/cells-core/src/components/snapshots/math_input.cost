@@ -26,3 +26,4 @@ content comes before bindValueTo: cells 46 · essential 21 · constant 14 · ins
 list written with a reference is an error, and the input is plain: cells 27 · essential 10 · constant 13 · instrs 4 · components 5
 a prefill of math with references is followed until an entry: cells 50 · essential 23 · constant 11 · instrs 16 · components 4
 bound to a symbolic coordinate, typing writes it: cells 26 · essential 8 · constant 14 · instrs 4 · components 3
+bound to a boolean, or starting as one, it is a blank with a warning: cells 47 · essential 21 · constant 14 · instrs 12 · components 8

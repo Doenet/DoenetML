@@ -310,11 +310,12 @@ fn more_items_at_load_than_a_reader_takes_is_an_error() {
 #[test]
 fn the_error_of_an_element_read_by_what_holds_it_is_reported() {
     let texts = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence></setup>"#;
+    // Two of them are more items than a sort of texts takes.
     for body in [
-        "<sort>$r</sort>",
-        "<text><sort>$r</sort></text>",
-        "<sort><sort>$r</sort></sort>",
-        "<text><sort><sort>$r</sort></sort></text>",
+        "<sort>$r $r</sort>",
+        "<text><sort>$r $r</sort></text>",
+        "<sort><sort>$r $r</sort></sort>",
+        "<text><sort><sort>$r $r</sort></sort></text>",
     ] {
         assert_eq!(errors(&doc_of(texts, body)).len(), 1, "{body}");
     }
