@@ -416,18 +416,15 @@ steps:
               Q: { style: { markerColor: brown, markerSize: 3 } }
 expectedFailures:
     cells:
-        ref: "#4203"
-        reason: "a value from a reference is ignored, with a warning: style 2 unchanged"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a value typed may be none the definition takes is said at load and stays"
         fails:
-            - "after the load: renders Q: style.markerColor"
-            - "after the load: renders Q: style.markerSize"
-            - 'after the load: unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
-            - "after step 1 (typeText): renders Q: style.markerColor"
-            - "after step 1 (typeText): renders Q: style.markerSize"
-            - 'after step 1 (typeText): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
-            - "after step 2 (typeMath): renders Q: style.markerColor"
-            - "after step 2 (typeMath): renders Q: style.markerSize"
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+            - 'after the load: unexpected info cells-setting-default at "markerColor=\"$c\""'
+            - 'after the load: unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerColor=\"$c\""'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerColor=\"$c\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
 ```
 
 ```yaml case
@@ -480,21 +477,13 @@ expectedFailures:
             - "after step 3 (typeText): renders Q: style.markerColor"
             - 'after step 3 (typeText): no info at "markerColor=\"$c\""'
     cells:
-        ref: "#4203"
-        reason: "a value from a reference is ignored, with a warning and no info: style 2 unchanged"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a value typed may be none the definition takes is said at load and stays"
         fails:
-            - 'after the load: no info at "markerColor=\"$c\""'
-            - 'after the load: no info at "markerSize=\"$s\""'
-            - 'after the load: unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
-            - "after step 1 (typeText): renders Q: style.markerColor"
-            - 'after step 1 (typeText): no info at "markerSize=\"$s\""'
-            - 'after step 1 (typeText): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
-            - "after step 2 (typeMath): renders Q: style.markerColor"
-            - "after step 2 (typeMath): renders Q: style.markerSize"
-            - 'after step 2 (typeMath): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
-            - "after step 3 (typeText): renders Q: style.markerSize"
-            - 'after step 3 (typeText): no info at "markerColor=\"$c\""'
-            - 'after step 3 (typeText): unexpected warning cells-unsupported at "<styleDefinition styleNumber=\"'
+            - 'after step 1 (typeText): unexpected info cells-setting-default at "markerColor=\"$c\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerColor=\"$c\""'
+            - 'after step 2 (typeMath): unexpected info cells-setting-default at "markerSize=\"$s\""'
+            - 'after step 3 (typeText): unexpected info cells-setting-default at "markerSize=\"$s\""'
 ```
 
 ## Where a definition applies

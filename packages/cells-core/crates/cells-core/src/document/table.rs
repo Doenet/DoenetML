@@ -121,6 +121,10 @@ pub struct ComponentTable {
     /// The cells of the style overrides a component writes as a reference,
     /// by the key's position in `style::OVERRIDES` (#3010).
     pub style_cells: crate::fx::HashMap<(CompIdx, u8), CellIdx>,
+    /// The cells of the values a `<styleDefinition>` or `<stylePalette>`
+    /// writes as a reference, by its node and setting
+    /// (`style::setting_key`), which the scopes' tables are made of (#4203).
+    pub(crate) scope_style_cells: std::collections::BTreeMap<(NodeId, u8), CellIdx>,
 }
 
 impl ComponentTable {

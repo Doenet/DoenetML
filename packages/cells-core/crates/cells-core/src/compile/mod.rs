@@ -215,7 +215,7 @@ pub(crate) fn compile(
     };
     // Styles are settled from the source alone, before anything is
     // planned (ADR 0084).
-    let (styles, style_diagnostics) = crate::style::settle(&dast);
+    let (styles, style_diagnostics) = crate::style::settle(&dast, &Default::default());
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
@@ -400,7 +400,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    let (styles, style_diagnostics) = crate::style::settle(dast);
+    let (styles, style_diagnostics) = crate::style::settle(dast, &Default::default());
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // As a load compiles it.
@@ -851,7 +851,7 @@ impl Compiler {
             for (outlined, tables) in settled.templates.iter().zip(&tables) {
                 for (e, el) in outlined.elems.iter().enumerate() {
                     if tables.is_box(ElemId::from_index(e)) {
-                        planned.style_overrides.retain(|(n, _), _| *n != el.node);
+                        planned.style_overrides.retain(|n, _| *n != el.node);
                     }
                 }
             }

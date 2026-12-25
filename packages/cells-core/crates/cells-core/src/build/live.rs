@@ -110,11 +110,8 @@ impl SlotCells {
         if !overrides.is_empty() {
             for c in CompIdx::below(x.components.dast_node.len()) {
                 let node = x.components.dast_node[c.index()];
-                stack.extend(
-                    (0..crate::style::OVERRIDES.len() as u8)
-                        .filter_map(|k| overrides.get(&(node, k)))
-                        .map(|port| self.cell_of(x.slots().slot(c, port.index()))),
-                );
+                let ports = overrides.get(&node).into_iter().flatten();
+                stack.extend(ports.map(|(_, port)| self.cell_of(x.slots().slot(c, port.index()))));
             }
         }
         // What decides which components a collect gathers, read once it is

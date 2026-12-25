@@ -485,6 +485,7 @@ impl Document {
         self.built = built;
         self.session = session;
         self.math.engine.mark_permanent();
+        self.restyle_rebuilt();
         Ok(Settled::Taken(passes))
     }
 
