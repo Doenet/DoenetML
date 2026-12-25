@@ -199,6 +199,28 @@ pub(crate) fn number_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     out
 }
 
+/// The value's `latex` as its editor's own would write it: a word is its
+/// letters, not an `\operatorname`, and it holds no `\,` (the current
+/// core's `stripLatex`).
+fn as_typed(latex: &str) -> String {
+    let latex = latex.replace("\\,", "");
+    let mut parts = latex.split("\\operatorname{");
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        match part.split_once('}') {
+            Some((word, rest)) if !word.contains('{') => {
+                out.push_str(word);
+                out.push_str(rest);
+            }
+            _ => {
+                out.push_str("\\operatorname{");
+                out.push_str(part);
+            }
+        }
+    }
+    out
+}
+
 /// What the student typed comes back as the expression the core parsed
 /// it to, as text and as LaTeX (or the number, for a math input bound to
 /// one), with the LaTeX the field is given (#3359).
@@ -350,7 +372,7 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     let raw = match typing {
         Some(t) => t.latex,
-        None if prefill_latex.is_none() => saved().unwrap_or_else(|| latex.clone()),
+        None if prefill_latex.is_none() => saved().unwrap_or_else(|| as_typed(&latex)),
         None => latex.clone(),
     };
     let mut out = props([
