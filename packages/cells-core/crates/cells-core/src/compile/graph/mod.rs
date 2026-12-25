@@ -1797,6 +1797,10 @@ impl<'c> Stamp<'c> {
                         Def::Const(Known::of(f64::NAN))
                     }
                 }
+                Flow::WrittenEntry(id) => match self.sym_source(*id, Post::None, t) {
+                    Def::Const(k) if k.get().is_none() => Def::Given(Known::NONE),
+                    def => def,
+                },
                 // A tuple's entry: as the build places it.
                 Flow::MathEntry(id) => {
                     if self.port_type(t, e, pi) == PortType::Math {

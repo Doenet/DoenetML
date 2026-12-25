@@ -181,7 +181,7 @@ impl Graph for Cells<'_> {
     fn joint(&self, node: GraphNode) -> bool {
         matches!(
             &self.g.defs[node.index()],
-            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. })))
+            Def::Op(op) if matches!(**op, GraphOp::Spec(OpSpec::Vec(crate::program::VecOp::Constrain { .. } | crate::program::VecOp::ChosenPlaces { .. }) | OpSpec::Sym(crate::program::SymKind::OnFunction { .. })))
         )
     }
 

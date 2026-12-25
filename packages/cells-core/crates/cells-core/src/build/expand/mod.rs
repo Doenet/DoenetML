@@ -3344,6 +3344,12 @@ impl<'c> Builder<'c> {
                         BuiltSource::Const(f64::NAN)
                     }
                 }
+                Flow::WrittenEntry(expr) => {
+                    match self.sym_source(*expr, Post::None, inst.scope)? {
+                        BuiltSource::Const(h) => BuiltSource::Given(h),
+                        source => source,
+                    }
+                }
                 // A tuple's entry: the handle where the compile typed it
                 // math, else lowered (ADR 0064 §1).
                 Flow::MathEntry(expr) => {

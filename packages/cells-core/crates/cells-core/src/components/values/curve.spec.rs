@@ -107,10 +107,8 @@ spec! {
                   </graph>"#;
         expect { "P.coords" = (1, 0.1) }
         request { "P.coords" = (-8, 8) }
-        dropped(1)
         expect { "P.coords" = (-4, 1.6) }
         request { "P.coords" = (9, 0) }
-        dropped(1)
         expect { "P.coords" = (7, 4.9) }
     }
 
@@ -120,7 +118,6 @@ spec! {
                     <point name="P" x="1" y="2"><constrainTo>$f</constrainTo></point>
                   </graph>"#;
         request { "P.coords" = (-8, 8) }
-        dropped(1)
         expect { "P.coords" = (-3.999996, -3.999996) }
     }
 

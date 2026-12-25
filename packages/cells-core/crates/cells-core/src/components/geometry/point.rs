@@ -1642,28 +1642,31 @@ fn on_graph(
     // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
     // held in the domain, and `x` the function there.
     let of = crate::components::values::curve::one_piece(wiring, f[0], f[1], domain);
-    let along = if let Some(scales) = scales {
-        let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
-        args.extend(scales);
-        let range = if flipped {
-            ["ymin", "ymax"]
-        } else {
-            ["xmin", "xmax"]
-        };
-        match graph_props(ctx, range) {
-            Some(range) => args.extend(range.map(|s| Arg::Own(wiring.hidden(s)))),
-            None => args.extend([Arg::Const(NO_VALUE); 2]),
-        }
-        args.extend(of.iter().map(|&port| Arg::Own(port)));
-        wiring.hidden(Source::op(
-            OpSpec::Sym(SymKind::NearestAlong { flipped }),
-            args,
-        ))
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    args.extend(scales.unwrap_or([Arg::Const(1.0); 2]));
+    let range = if flipped {
+        ["ymin", "ymax"]
     } else {
-        let mut held = vec![if flipped { raw_y } else { raw_x }];
-        held.extend(domain);
-        wiring.hidden(Source::vector(VecOp::IntoDomain, held))
+        ["xmin", "xmax"]
     };
+    match graph_props(ctx, range) {
+        Some(range) => args.extend(range.map(|s| Arg::Own(wiring.hidden(s)))),
+        None => args.extend([Arg::Const(NO_VALUE); 2]),
+    }
+    args.extend(of.iter().map(|&port| Arg::Own(port)));
+    // Over the point asked, where the function has a value there.
+    if scales.is_none() {
+        let on = OpSpec::Sym(SymKind::OnFunction { flipped });
+        let x = wiring.hidden(Source::op(on, args));
+        return Ok([
+            Wire::own(x),
+            Wire::own(wiring.hidden(Source::Flow(Flow::VecOut(x, 1)))),
+        ]);
+    }
+    let along = wiring.hidden(Source::op(
+        OpSpec::Sym(SymKind::NearestAlong { flipped }),
+        args,
+    ));
     let mut eval = vec![along];
     eval.extend(of);
     let across = Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval);

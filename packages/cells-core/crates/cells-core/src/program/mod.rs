@@ -36,7 +36,6 @@ pub use scalar::{
 pub(crate) use scalar::{ln, log10, modulo};
 pub use texts::{TextFind, Texts, Typed};
 pub use vector::Statistic;
-pub(crate) use vector::forced_draw;
 pub use vector::{
     Avoid, Dist, Figure, MAX_PRIME, MAX_PRIME_SPAN, MAX_VEC_IN, Order, PairBy, Pivot, Produced,
     Reduction, Reflex, RegularBy, RigidOpts, Scan, VecOp, fewest_in_sequence, primes_between,
@@ -45,6 +44,7 @@ pub use vector::{
 pub use vector::{
     MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
 };
+pub(crate) use vector::{forced_draw, into_domain};
 
 /// Whether the mask of what an operator's inverse may write
 /// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input
@@ -1566,6 +1566,29 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::NearestAlong { flipped } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             out[0] = nearest_along(engine, &vals, flipped);
+        }
+        SymKind::OnFunction { flipped } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            let at = |engine: &mut Engine, along: f64| {
+                let mut across = [f64::NAN];
+                eval_function(engine, &vals[6..], &[along], &mut across);
+                across[0]
+            };
+            let (along, across) = (usize::from(flipped), usize::from(!flipped));
+            let mut t = vector::into_domain(vals[along], &vals[6..6 + DOMAIN_CELLS]);
+            let mut y = at(engine, t);
+            // With no number asked it is over none, and near none.
+            if !y.is_finite() && vals[along].is_finite() && vals[across].is_finite() {
+                let near = nearest_along(engine, &vals, flipped);
+                let there = at(engine, near);
+                (t, y) = if there.is_finite() {
+                    (near, there)
+                } else {
+                    (vals[along], vals[across])
+                };
+            }
+            out[along] = t;
+            out[across] = y;
         }
         SymKind::PackLists { lists, cap, .. } => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
