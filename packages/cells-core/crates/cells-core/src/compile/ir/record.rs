@@ -1096,28 +1096,6 @@ impl Reader<'_> {
         self.attr_text(a).is_none() && self.literal_count(ar, t, scope, a, "maxNumber").is_err()
     }
 
-    /// The component the reference `m` names, read from `scope`, and the
-    /// template it is in (one around `t`, for a name outside a branch or
-    /// an iteration): each part of its path a name, looked up in turn.
-    fn literal_target(
-        &self,
-        t: TemplateId,
-        scope: ElemId,
-        m: NodeId,
-    ) -> Option<(TemplateId, ElemId)> {
-        let path = self.dast.macro_path(m);
-        let (&first, rest) = path.split_first()?;
-        let (hops, mut at) = self.lookup(t, scope, first).ok()??;
-        let t = self.template_up(t, hops);
-        for &part in rest {
-            let (0, next) = self.lookup(t, at, part).ok()?? else {
-                return None;
-            };
-            at = next;
-        }
-        Some((t, at))
-    }
-
     /// The text of component `at`, which a literal attribute reads as a
     /// count: its content written, or, where a module's attribute gives
     /// its content (ADR 0117), what that module instance writes. A

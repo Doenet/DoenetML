@@ -1162,16 +1162,19 @@ impl Planning<'_> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
         let (node, ty) = (row.node, row.component_type);
+        let made = self.rd.iteration_copied(t, e);
+        // One a bare `$r[2]` made is written by no element.
+        let by_reference = made.is_some() && node == NodeId::NONE;
         if !ty.plays(crate::components::Role::Group)
-            || row.cloned
             || row.copy.unlinked()
-            || node == NodeId::NONE
-            || d.kind(node) != NodeKind::Element
-            || d.attr_peek(node, "hide").is_some()
+            || !by_reference
+                && (row.cloned
+                    || node == NodeId::NONE
+                    || d.kind(node) != NodeKind::Element
+                    || d.attr_peek(node, "hide").is_some())
         {
             return;
         }
-        let made = self.rd.iteration_copied(t, e);
         let (Some(p), Some(pi)) = (made.or(row.extend), ty.prop_index("hide")) else {
             return;
         };

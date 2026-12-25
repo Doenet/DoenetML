@@ -1684,12 +1684,17 @@ impl Outlining<'_> {
                 kids.iter()
                     .any(|c| matches!(c, Child::Macro(k) if *k == id))
             };
+            let warned = self.ar.warnings.len();
             let items = self.items_ref(t, id);
             let all = items.is_some();
             let list = items.or_else(|| self.joined_list_ref(t, id));
             let in_graph = all || list.is_none();
             let shown = list.is_some();
             let Some((p, over)) = list.or_else(|| self.drawn_ref(t, id)) else {
+                // Planned only to ask what it names: what is wrong with it
+                // is said where it is read. A clone's index (`$l[$i]` in a
+                // copied iteration) names nothing where the copy stands.
+                self.ar.warnings.truncate(warned);
                 self.work.macros.push((t, id));
                 continue;
             };
