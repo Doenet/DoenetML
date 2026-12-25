@@ -4,6 +4,7 @@
 //! deform it, it takes the nearest allowed move one of its vertices landed
 //! on, if every vertex accepts it, else it stays.
 
+use crate::order::InOrder;
 use crate::program::RigidOpts;
 use crate::tick::snap::Pt;
 
@@ -132,7 +133,7 @@ impl Drag {
                 .map(|(&p, &q)| size(minus(p, q)).powi(2))
                 .sum::<f64>()
         };
-        out.sort_by(|a, b| far(a).total_cmp(&far(b)));
+        out.order_by(|a, b| far(a).total_cmp(&far(b)));
         out
     }
 
