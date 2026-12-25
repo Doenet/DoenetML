@@ -228,15 +228,21 @@ impl Document {
         // A choice input beside other inputs, or written elsewhere with
         // `forAnswer`, is read as the text of the choice chosen (#4604),
         // and one an award names by its `selectedValue` as that, which is
-        // the same cell only where the load keeps both. A cell the load
+        // the same cell only where the load keeps both. One whose choices
+        // come and go is read as the choice chosen (#4447). A cell the load
         // doesn't keep is no answer's reading.
         let texts = || {
             matches!(r, ResponseKind::Index(_))
                 && self.is_live(cell)
-                && ["responseValue", "responseValues", "selectedValue"]
-                    .iter()
-                    .filter_map(|n| ty.prop_index(n))
-                    .any(|k| cells[k] == cell)
+                && [
+                    "responseValue",
+                    "responseValues",
+                    "selectedValue",
+                    "selectedChoice",
+                ]
+                .iter()
+                .filter_map(|n| ty.prop_index(n))
+                .any(|k| cells[k] == cell)
         };
         cells[r.prop()] == cell || texts()
     }
@@ -282,13 +288,19 @@ impl Document {
             .collect()
     }
 
-    /// The cell that counts the submissions of `scored`, an answer or a
-    /// component scored as one block: one an extend shares with what it
-    /// extends, which is the same answer (REFERENCES-1.9), whether or not
-    /// it is built in cells of its own. So a submission of either is one.
-    pub fn submissions_cell(&self, scored: CompIdx) -> Option<CellIdx> {
-        let pi = self.component_type(scored).prop_index("numSubmissions")?;
-        self.reads_through(self.comp_cells(scored)[pi]).last()
+    /// The answers, and the components scored as one block, that a press, a
+    /// check work or `autoSubmit` submitted since this was last asked, each
+    /// once, in turn: of an answer and its extends, which are submitted as
+    /// one, the ones that were. A submit refused may be among them.
+    pub fn take_submitters(&mut self) -> Vec<CompIdx> {
+        let keys = std::mem::take(self.submitters.get_mut());
+        let mut out: Vec<CompIdx> = Vec::new();
+        for c in keys.into_iter().filter_map(|key| self.find_key(key)) {
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+        out
     }
 
     /// The input response `k` of answer `answer`, an extend built in cells

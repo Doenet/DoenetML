@@ -32,9 +32,9 @@ pub(crate) use crate::compile::read::Numbers;
 pub(crate) use ctx::ColumnSetting;
 pub(crate) use ctx::Inner;
 pub(crate) use ctx::PlanCtx;
-pub(crate) use ctx::Reached;
 pub(crate) use ctx::math_latex;
 pub(crate) use ctx::reads_as_condition;
+pub(crate) use ctx::{Reached, Written};
 pub(crate) use display::constant_math;
 pub(crate) use items::ItemCtx;
 use lists::Splice;
@@ -1147,6 +1147,7 @@ impl<'a> Planning<'a> {
         self.plan_anchor(t, e)?;
         self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
+        self.hide_while_withheld(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);

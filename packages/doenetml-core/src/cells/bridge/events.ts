@@ -301,16 +301,15 @@ export function inputEvent(
         exprCell !== undefined && bridge.core.cell_holds(exprCell) === "math"
             ? bridge.core.expr_text(exprCell)
             : undefined;
-    // A choice's text, as the submitted event has it (a math's as it
-    // shows), by its place.
+    // A choice's text as it is shown (`x²`, where its submission's is
+    // `x^2`), by its place.
     const text =
         mathText !== undefined
             ? mathText
             : entry.textProp && Array.isArray(after.value) && c != null
               ? after.value.map(
                     (place) =>
-                        bridge.core.choice_recorded_text(c, Number(place)) ??
-                        "",
+                        bridge.core.choice_shown_text(c, Number(place)) ?? "",
                 )
               : after.text !== undefined
                 ? after.text
@@ -322,7 +321,12 @@ export function inputEvent(
         object: {
             componentIdx: action.componentIdx,
             componentType:
-                entry.entered?.as ?? actionComponentType(bridge, action),
+                entry.entered?.as ??
+                (c != null && bridge.core.takes_list(c)
+                    ? // A math input that takes a list, as the current core
+                      // names it.
+                      "_mathListInput"
+                    : actionComponentType(bridge, action)),
         },
         result: { response: after.value, responseText: text },
     };
@@ -382,8 +386,9 @@ export function submissionCounts(bridge: CellsBridge): Map<number, number> {
 }
 
 /**
- * The `submitted` event of each answer a tick submitted, its
- * `numSubmissions` higher than `before`'s: what it submitted, its credit and
+ * The `submitted` event of each answer a tick submitted, one that was
+ * pressed or that a check work submitted, its `numSubmissions` higher than
+ * `before`'s: what it submitted, its credit and
  * its attempts, in the current core's shape (`Answer.js`'s `submitAnswer`).
  * Whatever submitted it, a button, a check work or `autoSubmit`.
  */
@@ -393,10 +398,15 @@ export function submittedEvents(
     numbers: Map<number, number>,
 ): EventBody[] {
     const after = submissionCounts(bridge);
+    // An answer and its extends are submitted as one, counted in one cell:
+    // an event for each that was, as the JavaScript core sends, not for each
+    // place it is shown.
+    const submitters = new Set(bridge.core.take_submitters());
     const out: EventBody[] = [];
     for (const c of bridge.scored()) {
         const n = after.get(c);
         if (n === undefined || n <= (before.get(c) ?? 0)) continue;
+        if (!submitters.has(c)) continue;
         const answerNumber = numbers.get(bridge.table.node(c));
         out.push(
             bridge.table.componentType(c) === "answer"

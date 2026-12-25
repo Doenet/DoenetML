@@ -6,7 +6,7 @@ use cells_core::CellIdx;
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::{load, load_error, load_via_binary};
 use cells_core::{Child, Document, Request};
-use common::{text, type_into};
+use common::{set, text, type_into};
 
 fn req(cell: CellIdx, value: f64) -> Request {
     Request { cell, value }
@@ -1200,4 +1200,20 @@ fn a_cell_index_reaches_into_repeats_of_different_lengths() {
     assert_eq!(text(&doc, "p"), "[3.2857] [3.4286] [3.1429]");
     type_into(&mut doc, "n", "7");
     assert_eq!(text(&doc, "p"), "[＿] [＿] [＿]");
+}
+
+/// A `<group>` made from an iteration, or from a group in one, shows nothing
+/// while the repeat is too short to have it, and follows it back (#3811).
+#[test]
+fn a_group_made_from_an_iteration_shows_nothing_while_it_is_withheld() {
+    let mut doc = load(
+        r#"<numberInput name="n" value="3"/><repeatForSequence name="r" from="1" to="$n" valueName="v"><group name="m"><text>$v!</text></group><group name="h" hide><text>h</text></group></repeatForSequence>
+<p name="p">[<group extend="$r[2].m"/>][<group extend="$r[2].h"/>][<group extend="$r[2]"/>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[2!][][2!]");
+    set(&mut doc, "n", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "[][][]");
+    set(&mut doc, "n", "value", 2.0);
+    assert_eq!(text(&doc, "p"), "[2!][][2!]");
 }

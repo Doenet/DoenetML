@@ -12,6 +12,43 @@ console.log = (...args) => {
 };
 
 describe("Normalize dast", async () => {
+    it("makes up the names a reference asks for, and no other", () => {
+        const normalized = (source: string) =>
+            toXml(normalizeDocumentDast(lezerToDast(source), "referenced"));
+        for (const [source, expected] of [
+            [
+                `<md><mrow>a</mrow><mrow>b</mrow></md><p>$_mrow2.latex</p>`,
+                `<md><mrow>a</mrow><mrow name="_mrow2">b</mrow></md><p>$_mrow2.latex</p>`,
+            ],
+            [
+                `<md><mrow>a</mrow></md><p>$_md1.latex</p>`,
+                `<md name="_md1"><mrow>a</mrow></md><p>$_md1.latex</p>`,
+            ],
+            // one with a name of its own is counted and keeps it
+            [
+                `<number>1</number><number name="x">2</number><number>3</number><p>$_number2 $_number3</p>`,
+                `<number>1</number><number name="x">2</number><number name="_number3">3</number><p>$_number2 $_number3</p>`,
+            ],
+            [
+                `<group name="g"><number>1</number></group><p>$g._number1</p>`,
+                `<group name="g"><number name="_number1">1</number></group><p>$g._number1</p>`,
+            ],
+            [
+                `<curve through="(1,2) (3,4)" /><p>$_curve1.splineForm</p>`,
+                `<curve through="(1,2) (3,4)" name="_curve1" /><p>$_curve1.splineForm</p>`,
+            ],
+            // without a reference so written nothing is named
+            [
+                `<number>1</number><p name="p">$p</p>`,
+                `<number>1</number><p name="p">$p</p>`,
+            ],
+        ]) {
+            expect(normalized(source)).toEqual(
+                `<document>${expected}</document>`,
+            );
+        }
+    });
+
     it("gives a fraction input its two boxes, unless it is made from another", () => {
         expect(
             toXml(normalizeDocumentDast(lezerToDast(`<fractionInput/>`))),

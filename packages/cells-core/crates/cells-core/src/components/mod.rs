@@ -1854,6 +1854,10 @@ impl ComponentType {
             || self.finds_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
+            // The entries of a list response, which its submit reads.
+            || (self.def().submit.and_then(|s| s.lists))
+                .and_then(|(live, _)| self.shape().sequence_position(live))
+                .is_some_and(|i| self.sequence_slots(n_props, i).any(|at| at == pi))
             || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
     }
 
@@ -3361,7 +3365,10 @@ mod tests {
         // `panel_count`: a side by side's panels, text's among them (#4359).
         // `no_number_written`: a sampler's parameter that is no number
         // (#3938).
-        const PLAN_CTX_METHODS: usize = 268;
+        // `content_written`: a slider's values may be references and maths
+        // (#4271).
+        // `among_live_choices`: a choice whose place others move (#4447).
+        const PLAN_CTX_METHODS: usize = 270;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

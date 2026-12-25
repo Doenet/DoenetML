@@ -64,20 +64,16 @@ component! {
 
 impl ComponentType {
     /// The type of a `<slider>` element of literal `type` `written`,
-    /// whose children `holds` says it holds by tag: one of texts takes
-    /// the texts in it as its values, and one holding `<number>`s the
-    /// numbers (slider.items).
-    pub(crate) fn with_items(
-        self,
-        written: Option<&str>,
-        holds: impl Fn(&str) -> bool,
-    ) -> ComponentType {
+    /// `holds` whether it holds anything but its label: one of texts takes
+    /// the texts in it as its values, and one holding numbers (a
+    /// `<number>`, a `<math>`, a reference) the numbers (slider.items).
+    pub(crate) fn with_items(self, written: Option<&str>, holds: bool) -> ComponentType {
         if self != ComponentType::Slider {
             return self;
         }
         if written.is_some_and(|t| t.trim().eq_ignore_ascii_case("text")) {
             ComponentType::TextSlider
-        } else if holds("number") {
+        } else if holds {
             ComponentType::ItemSlider
         } else {
             self
@@ -100,13 +96,15 @@ impl ComponentType {
         if slider || choices { referent } else { self }
     }
 
-    /// The tag of the children whose count is the entries of this type's
-    /// named sequences: a slider's `items`, one per `<number>` or
-    /// `<text>` in it.
-    pub(crate) fn items_by_children(self) -> Option<&'static str> {
+    /// Whether each child of type `child` in an element of this type is an
+    /// entry of its named sequences: a slider's `items`, one per number or
+    /// text in it; None for a type with no such sequences.
+    pub(crate) fn item_child(self) -> Option<fn(ComponentType) -> bool> {
         match self {
-            ComponentType::ItemSlider => Some("number"),
-            ComponentType::TextSlider => Some("text"),
+            ComponentType::ItemSlider => {
+                Some(|child| matches!(child, ComponentType::Number | ComponentType::Math))
+            }
+            ComponentType::TextSlider => Some(|child| child == ComponentType::Text),
             _ => None,
         }
     }
@@ -139,6 +137,50 @@ fn warn_ignored(ctx: &mut PlanCtx<'_, '_>, written: [(&str, bool); 3]) {
     }
 }
 
+/// What is written in a slider besides its label. Text there is no value of
+/// one: a warning (DIAGNOSTICS-2.1). A list gives several values: refused.
+fn values(ctx: &mut PlanCtx<'_, '_>) -> Result<Vec<Written>> {
+    let mut out = Vec::new();
+    for value in ctx.content_written()? {
+        match value {
+            Written::Text => {}
+            // One that is an error box says so itself.
+            Written::Elem(c)
+                if matches!(c.ty, ComponentType::Label | ComponentType::ShortDescription)
+                    || c.ty.plays(crate::components::Role::Refused) => {}
+            Written::Ref(p) if ctx.reference_entries(p).is_some() => return Err(several()),
+            value => out.push(value),
+        }
+    }
+    warn_text(ctx)?;
+    Ok(out)
+}
+
+/// The refusal of what is not one value a slider takes.
+fn several() -> Error {
+    Error::Unsupported(
+        "a list, a repeat or a component of another type among the values written in a <slider>"
+            .into(),
+    )
+}
+
+/// Text written in a slider, which it doesn't take, a warning at it, as the
+/// current core gives (DIAGNOSTICS-2.1).
+pub(super) fn warn_text(ctx: &mut PlanCtx<'_, '_>) -> Result<()> {
+    if (ctx.content_written()?.iter()).any(|w| matches!(w, Written::Text)) {
+        ctx.warn_with(
+            "doenet-w0107",
+            "Invalid children for `<slider>`: Found invalid children: string",
+            &[
+                ("componentType", "slider".into()),
+                ("children", "string".into()),
+                ("rowOfTabular", "false".into()),
+            ],
+        );
+    }
+    Ok(())
+}
+
 /// Its items, sorted, and the one nearest `preliminaryValue`. `from`,
 /// `to` and `step` are each a warning at the attribute (DIAGNOSTICS-2.8).
 fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -151,16 +193,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ("step", attrs.step.is_some()),
         ],
     );
-    let numbers: Vec<Source> = ctx
-        .children_through(|_| false)
-        .into_iter()
-        .filter(|c| c.ty == ComponentType::Number)
-        .map(|c| {
-            c.inner
-                .port(crate::components::values::number::Props::PORTS.value)
-        })
-        .collect();
-    let n = numbers.len();
+    let held = values(ctx)?;
+    // A `<number>`, a `<math>` or a reference to one of either, read and
+    // never written (#4271).
+    for value in &held {
+        if let Written::Ref(p) = *value
+            && !matches!(
+                ctx.entry_kind(&ListEntry::Ref(p)),
+                Some(ValueKind::Number | ValueKind::Math)
+            )
+        {
+            return Err(several());
+        }
+    }
+    let n = held.len();
     if n == 0 || n >= crate::limits::MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
             "<slider> of {n} numbers: at least 1 and fewer than {}",
@@ -168,6 +214,19 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         )));
     }
     let mut wiring = ElemWiring::with_list(ctx.component_type(), n);
+    let mut numbers: Vec<Source> = Vec::with_capacity(n);
+    for value in held {
+        numbers.push(match value {
+            Written::Elem(c) if c.ty == ComponentType::Number => c
+                .inner
+                .port(crate::components::values::number::Props::PORTS.value),
+            Written::Elem(c) if c.ty == ComponentType::Math => c
+                .inner
+                .port(crate::components::values::math::Props::PORTS.value),
+            Written::Ref(p) => ctx.entry_number(&mut wiring, p),
+            _ => return Err(several()),
+        });
+    }
     let written: Vec<Port> = numbers.into_iter().map(|s| wiring.hidden(s)).collect();
     let sorted = if n > 1 {
         wiring.hidden_vector(
@@ -184,10 +243,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // value it is bound to.
     let preliminary: Wire = match attrs.bindValueTo {
         Some(p) => Source::reference(p).into(),
-        None => match attrs.initialValue {
-            Some(s) => s.into(),
-            None => Wire::given_by(attr::initialValue, NO_VALUE),
-        },
+        None => super::slider::starts_at(&mut wiring, attr::initialValue, attrs.initialValue),
     };
     let at = Props::PORTS;
     let pre = at.preliminaryValue;
@@ -289,22 +345,26 @@ pub(crate) mod text {
                 ("step", attrs.step.is_some()),
             ],
         );
-        let texts: Vec<(Source, Option<String>)> = ctx
-            .children_through(|_| false)
-            .into_iter()
-            .filter(|c| c.ty == ComponentType::Text)
-            .map(|c| {
-                let written = c.record.as_ref().and_then(|r| match r.child_value().value {
-                    ChildValue::Text { text, .. } => Some(text),
-                    _ => None,
-                });
-                (
-                    c.inner
-                        .port(crate::components::values::text::Props::PORTS.value),
-                    written,
-                )
-            })
-            .collect();
+        let mut texts: Vec<(Source, Option<String>)> = Vec::new();
+        for value in values(ctx)? {
+            texts.push(match value {
+                Written::Elem(c) if c.ty == ComponentType::Text => {
+                    let written = c.record.as_ref().and_then(|r| match r.child_value().value {
+                        ChildValue::Text { text, .. } => Some(text),
+                        _ => None,
+                    });
+                    (
+                        c.inner
+                            .port(crate::components::values::text::Props::PORTS.value),
+                        written,
+                    )
+                }
+                Written::Ref(p) if ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Text) => {
+                    (Source::reference(p), None)
+                }
+                _ => return Err(several()),
+            });
+        }
         let n = texts.len();
         if n == 0 || n >= crate::limits::MAX_VEC_IN {
             return Err(Error::Unsupported(format!(
