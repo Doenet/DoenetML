@@ -3482,12 +3482,6 @@ steps:
       value: true
       expect:
           references: [{ ref: $ti2.disabled, value: true }]
-expectedFailures:
-    cells:
-        ref: "#4252"
-        reason: "a text input takes no disabled, and a text input and a button have no disabled property"
-        fails:
-            - "after step 5 (setBoolean): $uv.disabled is"
 ```
 
 ```yaml case
@@ -3582,12 +3576,11 @@ steps:
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
 expectedFailures:
     cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
+        ref: "#4237"
+        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
         fails:
             - "renders item1: anchor is"
             - "renders item2: anchor is"
-            - "$item2.disabled is"
 ```
 
 ```yaml case
@@ -4093,13 +4086,11 @@ steps:
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
 expectedFailures:
     cells:
-        ref: "#4110, #4252"
-        reason: "a drag of a button whose anchor is bound to an input, or that fixLocation holds, moves it where the case keeps it, and its disabled read from an input differs"
+        ref: "#4237"
+        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
         fails:
             - "renders c1: anchor is"
             - "renders t2: anchor is"
-            - "$c2.disabled is"
-            - "$t2.disabled is"
 ```
 
 ```yaml case

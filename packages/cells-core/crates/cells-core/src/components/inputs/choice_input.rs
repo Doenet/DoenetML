@@ -611,12 +611,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         if multiple
             || shuffled > 1
             || !runs.is_empty()
-            || attrs.bindValueTo.is_some()
             || n >= usize::from(u8::MAX)
             || (attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
         {
             return Err(Error::Unsupported(
-                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, bindValueTo, preSelect, or choices shuffled or sorted"
+                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, preSelect, or choices shuffled or sorted"
                     .into(),
             ));
         }

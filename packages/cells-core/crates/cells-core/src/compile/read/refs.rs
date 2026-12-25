@@ -220,6 +220,30 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from `t`, names whole what
+    /// [`holds_several`](Self::holds_several), by its own name or a path of
+    /// names (`$s.i` of a section's `<mathInput list>`).
+    pub(in crate::compile) fn names_what_holds_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        match plan.steps[..] {
+            [Step::Elem(x)] => self.holds_several(ar, self.template_up(t, plan.hops), x),
+            // Not a component an index or a pick chooses in a collect.
+            [.., Step::Elem(last)] => match self.ref_target(ar, t, p) {
+                Ok((_, Some((rt, x)))) => x == last && self.holds_several(ar, rt, x),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     /// The plan a `$ref` child reads where its path chooses a component by
     /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
     /// as its value, its type's default prop, where that is one value (a
@@ -10125,6 +10149,28 @@ impl<'a> SourceReader<'a> {
             && held.iter().any(
                 |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
             )
+    }
+
+    /// How many values template `t` holds for a list: its components, and
+    /// what its text would split into.
+    pub(in crate::compile) fn values_held(&self, t: TemplateId) -> usize {
+        (self.outlined(t).children.iter())
+            .map(|c| match c {
+                Child::Text(id) => {
+                    let text = self.dast.strings.get(*id).trim();
+                    match text.is_empty() {
+                        true => 0,
+                        false => crate::components::values::list::split_pieces(text).len(),
+                    }
+                }
+                c => usize::from(!self.never_shown(t, c)),
+            })
+            .sum()
+    }
+
+    /// Whether template `t` holds a reference among its children.
+    pub(in crate::compile) fn holds_a_reference(&self, t: TemplateId) -> bool {
+        (self.outlined(t).children.iter()).any(|c| matches!(c, Child::Macro(_)))
     }
 
     /// The one element template `t` holds, a setup aside (LISTS-2.4).

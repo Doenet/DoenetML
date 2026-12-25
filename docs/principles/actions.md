@@ -2077,13 +2077,6 @@ steps:
           shows: "8 9 8, 9 8, 9"
           diagnostics:
               - { level: info, marks: '<updateValue name="uv" target="$l" newValue="$own"/>' }
-expectedFailures:
-    cells:
-        ref: "#4101, #4106"
-        reason: "the refusal is a warning, not an info, and the list of references refuses the same count too"
-        fails:
-            - "after step 3 (click): shows"
-            - 'after step 3 (click): unexpected info doenet-w0223 at "<updateValue name=\"uv\" target=\"$l\" newValue=\"$own\"/>"'
 ```
 
 ```yaml case

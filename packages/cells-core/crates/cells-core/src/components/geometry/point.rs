@@ -1262,7 +1262,7 @@ impl Program {
                         && let read = ctx.live_cap()
                         && let Some((count, items)) = ctx.capped_items(p, read) =>
                 {
-                    let count = wiring.hidden(Source::reference(count));
+                    let count = count.port(wiring);
                     let most = crate::components::operators::sort::MAX_READ_ITEMS;
                     wiring.caps(count, read, most);
                     let points = items.into_iter().map(GivenPoint::Ref).collect();

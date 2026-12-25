@@ -32,6 +32,7 @@
 //! (`sortByProp`, its spelling in any case), the missing value last.
 
 use super::operands;
+use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::components::{ComponentType, EntryKind};
@@ -355,7 +356,7 @@ pub(crate) const MAX_READ_ITEMS: usize = crate::limits::MAX_WIDE_VEC_IN - 1;
 pub(crate) fn live_operands(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
-) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+) -> (Vec<ListEntry>, Vec<LiveCount>, bool) {
     let (out, counts, trailing, _) = live_operands_of(ctx, entries, true);
     (out, counts, trailing)
 }
@@ -367,7 +368,7 @@ pub(crate) fn live_operands_of(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
     capped: bool,
-) -> (Vec<ListEntry>, Vec<RefId>, bool, Vec<usize>) {
+) -> (Vec<ListEntry>, Vec<LiveCount>, bool, Vec<usize>) {
     let cap = ctx.live_cap();
     let mut out = Vec::with_capacity(entries.len());
     let mut at = Vec::new();
@@ -392,7 +393,7 @@ pub(crate) fn live_operands_of(
                 last = false;
                 continue;
             }
-            counts.push(q);
+            counts.push(LiveCount::of(q));
             at.push(out.len());
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
@@ -417,14 +418,19 @@ pub(crate) fn live_operands_of(
 /// How many entries are live: the `n` operands other than collections',
 /// and each collection's count, `counts`; NaN when one is past the `cap`
 /// items read of each, so the list shows none rather than some.
-pub(crate) fn live_count(wiring: &mut ElemWiring, cap: usize, n: usize, counts: &[RefId]) -> Port {
+pub(crate) fn live_count(
+    wiring: &mut ElemWiring,
+    cap: usize,
+    n: usize,
+    counts: &[LiveCount],
+) -> Port {
     let read = cap;
     let cap = wiring.hidden(Source::constant(cap as f64));
     let nan = wiring.hidden(Source::constant(NO_VALUE));
     let one = wiring.hidden(Source::constant(1.0));
     let mut total = wiring.hidden(Source::constant(n as f64));
     for &q in counts {
-        let q = wiring.hidden(Source::reference(q));
+        let q = q.port(wiring);
         wiring.caps(q, read, MAX_READ_ITEMS);
         let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
         let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
@@ -665,7 +671,7 @@ pub(crate) fn wire_order(
             let cap = ctx.live_cap();
             let mut keys = live_draws(&mut wiring, n, cap, &starts);
             for (&q, &at) in counts.iter().zip(&starts) {
-                let q = wiring.hidden(Source::reference(q));
+                let q = q.port(&mut wiring);
                 for (j, key) in keys[at..at + cap].iter_mut().enumerate() {
                     let k = wiring.hidden(Source::constant((j + 1) as f64));
                     let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![q, k]));
