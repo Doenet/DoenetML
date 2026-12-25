@@ -1138,9 +1138,21 @@ impl<'a> Planning<'a> {
         // So is each coordinate of a point (`$P.xs`, #2989).
         let coordinates = self.rd.names_parts(&self.ar, fp)
             && (self.static_entries(t, fp).is_some() || self.indexed_dims(t, fp).is_some());
+        // So is each of a named sequence of as many values as are written
+        // (a slider's `items`).
+        let (rp, whole) = {
+            let plan = &self.ar.refs[fp.index()];
+            (plan.prop, plan.entries.is_empty())
+        };
+        let sequence = whole
+            && rp.is_some_and(|rp| {
+                rp.of.item_values() && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            })
+            && self.static_entries(t, fp).is_some();
         if one_value
             || indexed_list
             || coordinates
+            || sequence
             || self.rd.record_responses(&self.ar, t, fp).is_some()
         {
             self.rd.dast.attr(el, "type");
@@ -1393,7 +1405,10 @@ impl<'a> Planning<'a> {
         // One list by an index (`$c[$i]`), each the same type as another.
         let target = self.rd.static_target(&self.ar, t, fp);
         let by_index = target.is_none();
-        let (rt, re) = target.or_else(|| self.lists_by_index(t, fp).first().copied())?;
+        let (rt, re) = target
+            .or_else(|| self.lists_by_index(t, fp).first().copied())
+            .or_else(|| self.points_by_index(t, fp))
+            .or_else(|| self.lists_declared(fp)?.first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
@@ -1622,7 +1637,7 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            let mut own = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                 values: repeat_values(),
@@ -1630,6 +1645,15 @@ impl<'a> Planning<'a> {
                 hide,
             }
             .into_vec();
+            if by_index && table.is_none() {
+                // One iteration, a blank, while the index names none
+                // (LISTS-2.5).
+                let at = prop::repeat_for::Props::PORTS.count.index();
+                let one = Source::computed_k(OpSpec::BlankTo, Port::table(own.len()), 1.0);
+                let held = std::mem::replace(&mut own[at], one);
+                own.push(held);
+            }
+            self.tables[t.index()].plans[e.index()].props = own;
             self.tables[sub.index()].plans[0].props = props;
             return Some(());
         }
@@ -1939,7 +1963,13 @@ impl<'a> Planning<'a> {
                 Vec::new(),
             ),
             (EntryKind::Number, EntryKind::Text) => (
-                Source::op(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), whole()),
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: false,
+                        latex: false,
+                    }),
+                    whole(),
+                ),
                 Vec::new(),
             ),
             (EntryKind::Math, EntryKind::Text) => (math_cell(self), Vec::new()),

@@ -256,8 +256,13 @@ impl Reader<'_> {
         // otherwise (an empty cell's math) is blank.
         // A symbolic number (a coordinate that is no number, #3441) is its
         // math, not a blank.
+        // One lowered to a number (its `expr` no math cell) is `NaN` where
+        // what it computes has no value, a blank only where that is missing
+        // (VALUES-2.3).
         let blank_nan = value.is_nan() && crate::program::symbolic_handle(value).is_none();
-        if missing || (blank_nan && expr.is_some() && !self.numeric_input_value(c)) {
+        let holds_math =
+            expr.is_some_and(|e| self.doc.value_types.get(e.index()) == Some(&ValueType::Math));
+        if missing || (blank_nan && holds_math && !self.numeric_input_value(c)) {
             return BLANK.into();
         }
         // A math lowered to numbers shows its text as written (#3471).
@@ -563,7 +568,7 @@ impl Reader<'_> {
         // A choice input written there is its selected choices, as the
         // current core writes one (`embeddedChildContent`), or a blank
         // when none is (CORE-REQUESTS row 162): not its choices.
-        if doc.component_type(k).tag() == "choiceInput" && doc.components.referent(k).is_none() {
+        if doc.component_type(k).tag() == "choiceInput" && embedded_input(doc, k) {
             let choices = children_of_type(doc, k, "choice");
             let shown = shown_items(doc, k, |cell| self.cell(cell)).unwrap_or(choices);
             let chosen: Vec<String> = selected_places(self, k, shown.len())
@@ -579,9 +584,7 @@ impl Reader<'_> {
             };
         }
         let latex = self.value_latex(k);
-        let embedded = matches!(doc.component_type(k).tag(), "mathInput" | "textInput")
-            && doc.components.referent(k).is_none();
-        if embedded && (latex.trim().is_empty() || latex == BLANK) {
+        if embedded_input(doc, k) && (latex.trim().is_empty() || latex == BLANK) {
             return MATH_BLANK_LATEX.into();
         }
         latex
@@ -649,14 +652,19 @@ pub(crate) fn is_display_math(doc: &Document, c: CompIdx) -> bool {
         .any(|t| is_tag(doc, c, t))
 }
 
-/// An input written inside math notation, not a reference to one: the
-/// current core draws a math input, text input or choice input there over
-/// a slot of the expression (`embeddedInputComponentIndices`).
+/// An input written inside math notation, not a reference to one (`$mi`):
+/// the current core draws a math input, text input or choice input there
+/// over a slot of the expression (`embeddedInputComponentIndices`). One in
+/// a copied or extended container is as its original was written.
 pub(crate) fn embedded_input(doc: &Document, k: CompIdx) -> bool {
     matches!(
         doc.component_type(k).tag(),
         "mathInput" | "textInput" | "choiceInput"
-    ) && doc.components.referent(k).is_none()
+    ) && std::iter::successors(Some(k), |&at| doc.components.referent(at))
+        .take(64)
+        .find_map(|at| doc.written_tag(at))
+        // One the core made (an answer's) was not written as a reference.
+        .is_none_or(|tag| !tag.is_empty())
 }
 
 /// Whether `k` stands as its children (a repeat, a group) and shows them:

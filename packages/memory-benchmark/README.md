@@ -64,6 +64,12 @@ measures.
   browser process tree, from `/proc/<pid>/smaps_rollup`. PSS apportions shared
   pages among sharers, so totals are meaningful across multi-process Chromium.
   Also broken down by process type (`byType`).
+- **`totalPssAllGcMB`** (Linux only): the same total, read again after a
+  forced GC in every worker as well as the page. `totalPssMB` forces a GC in
+  the page only, so it also counts garbage idle workers haven't collected
+  (about 18 MB per viewer is MathJax's speech worker's start-up). Read after
+  `totalPssMB`, so it can't change it; the summary prints both marginals. The
+  budget is read against `totalPssMB`.
 - **`mainRealmJsHeapMB`**: the top page realm's `performance.memory` JS heap.
   It does *not* include worker or iframe heaps, so use PSS for conclusions.
 - **`workers` / `frames`**: live worker and frame counts.

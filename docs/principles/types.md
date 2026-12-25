@@ -860,11 +860,6 @@ expectedFailures:
         fails:
             - "after step 6 (submit): s shows"
             - "after step 2 (submit): q shows"
-    cells:
-        ref: "#4555"
-        reason: "a feedbackText not written is an empty text, not a blank"
-        fails:
-            - "after step 1 (submit): p shows"
 ```
 
 ```yaml case
