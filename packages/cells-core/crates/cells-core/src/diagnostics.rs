@@ -373,6 +373,14 @@ impl Error {
                 ("itemCount", count.to_string()),
                 ("firstType", first.clone()),
             ]),
+            // The cells core's message is the entry's plain one: an input
+            // written, not copied, in a tag that doesn't show its children.
+            Error::InputNotShown { input, tag } => BTreeMap::from([
+                ("input", input.clone()),
+                ("tag", tag.clone()),
+                ("copied", "no".to_string()),
+                ("reason", "other".to_string()),
+            ]),
             Error::UnsupportedTag(tag) => BTreeMap::from([
                 ("componentType", tag.clone()),
                 ("hasSuggestion", "false".to_string()),
