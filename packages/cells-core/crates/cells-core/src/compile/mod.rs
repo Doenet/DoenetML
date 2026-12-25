@@ -375,43 +375,53 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
 /// The values of a refusal this core words itself, in hundreds of places
 /// (`cells-unsupported`, `cells-banned`): the catalog's entry says no more
 /// than what is refused, the attribute, the reference, the copy or the tag it
-/// is reported at. A warning has made it all the same, with a blank.
+/// is reported at; one with a `reason` of its own (`Error::UnsupportedFor`)
+/// advises. A warning has made it all the same, with a blank.
 fn say_what_is_refused(dast: &Dast, list: &mut [Diagnostic]) {
     for d in list {
-        if !matches!(d.code, "cells-unsupported" | "cells-banned") || !d.args.is_empty() {
+        if !matches!(d.code, "cells-unsupported" | "cells-banned") {
             continue;
         }
+        let given = d.args.contains_key("reason");
+        if !given && !d.args.is_empty() {
+            continue;
+        }
+        let mut args = Vec::new();
         let node = d.node.filter(|&n| n != NodeId::NONE);
-        let copied = |n: NodeId| {
-            dast.attrs(n)
-                .filter(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
-                .flat_map(|a| dast.attr_children(a).iter().copied())
-                .find(|&c| dast.kind(c) == NodeKind::Macro)
-        };
-        let args = match node.map(|n| (n, dast.kind(n))) {
-            Some((n, NodeKind::Macro)) => vec![
-                ("reason", "reference".to_string()),
-                ("reference", dast.reference_written(n)),
-            ],
+        let reason = match node.map(|n| (n, dast.kind(n))) {
+            Some((n, NodeKind::Macro)) => {
+                args.push(("reference", dast.reference_written(n)));
+                "reference"
+            }
             Some((n, NodeKind::Element)) => {
-                let mut args = vec![("componentType", dast.str(n).to_string())];
-                let reason = if d.kind == Kind::Warning {
-                    "blank"
-                } else if let Some(attribute) = &d.attribute {
+                args.push(("componentType", dast.str(n).to_string()));
+                let copied = dast
+                    .attrs(n)
+                    .filter(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
+                    .flat_map(|a| dast.attr_children(a).iter().copied())
+                    .find(|&c| dast.kind(c) == NodeKind::Macro);
+                if let Some(attribute) = &d.attribute {
                     args.push(("attribute", attribute.clone()));
-                    "attribute"
-                } else if let Some(m) = copied(n) {
+                }
+                if let Some(m) = copied {
                     args.push(("reference", dast.reference_written(m)));
+                }
+                if d.kind == Kind::Warning {
+                    "blank"
+                } else if d.attribute.is_some() {
+                    "attribute"
+                } else if copied.is_some() {
                     "copy"
                 } else {
                     "tag"
-                };
-                args.push(("reason", reason.to_string()));
-                args
+                }
             }
-            _ => vec![("reason", "other".to_string())],
+            _ => "other",
         };
-        d.args = crate::diagnostics::texts(args);
+        if !given {
+            args.push(("reason", reason.to_string()));
+        }
+        d.args.extend(crate::diagnostics::texts(args));
     }
 }
 

@@ -370,9 +370,10 @@ impl<'a> Planning<'a> {
             && !own_ignored
             && !self.rd.hand_graded(el)?
         {
-            return Err(Error::Unsupported(
-                "an <answer> with nothing to check".into(),
-            ));
+            return Err(Error::UnsupportedFor {
+                reason: "nothingToCheck",
+                message: "an <answer> with nothing to check".into(),
+            });
         }
         let mut forms = Vec::with_capacity(awards.len());
         for &a in &awards {
@@ -2710,9 +2711,10 @@ impl<'a> Planning<'a> {
             // So may one holding an input, which earns nothing (#2928).
             let nothing = content.is_empty() && text_child.is_none();
             if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
-                return Err(Error::Unsupported(
-                    "an <answer type=\"text\"> with nothing to check".into(),
-                ));
+                return Err(Error::UnsupportedFor {
+                    reason: "nothingToCheck",
+                    message: "an <answer type=\"text\"> with nothing to check".into(),
+                });
             }
             let ports = answer::Props::PORTS;
             let credit = if nothing {
@@ -3053,9 +3055,10 @@ impl<'a> Planning<'a> {
                     ));
                 }
                 None if content.is_empty() => {
-                    return Err(Error::Unsupported(
-                        "an <answer type=\"boolean\"> with nothing to check".into(),
-                    ));
+                    return Err(Error::UnsupportedFor {
+                        reason: "nothingToCheck",
+                        message: "an <answer type=\"boolean\"> with nothing to check".into(),
+                    });
                 }
                 None => self.correct_boolean(t, scope, &content, compare, &mut wiring)?,
             };
