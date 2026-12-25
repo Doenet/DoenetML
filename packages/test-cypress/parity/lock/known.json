@@ -464,19 +464,6 @@
         "lock-105c8196df": {
             "origin": "principles/lists.md:4518",
             "known": []
-        },
-        "lock-ca714701f7": {
-            "origin": "docs/reference/tally.mdx:160",
-            "known": [
-                {
-                    "diff": "dom:chart",
-                    "issue": 2922
-                },
-                {
-                    "diff": "pixels",
-                    "issue": 3960
-                }
-            ]
         }
     }
 }

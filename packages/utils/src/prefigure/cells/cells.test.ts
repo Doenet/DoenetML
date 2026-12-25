@@ -128,35 +128,42 @@ describe("graphToPrefigure on the cells view", () => {
         );
     });
 
-    it("draws a curve of a function on its domain cut to the widened range", () => {
-        const { xml } = graphToPrefigure(
-            viewOf([
-                el("polyline", {
-                    componentType: "curve",
-                    curveType: "function",
-                    numericalVertices: [],
-                    selectedStyle: STYLE,
-                    parMin: -10,
-                    parMax: 10,
-                    flipFunction: false,
-                    fDefinitions: [
-                        {
-                            functionType: "formula",
-                            formula: ["^", "x", 2],
-                            variables: ["x"],
-                            domain: [
-                                [
-                                    "interval",
-                                    ["tuple", -1, 50],
-                                    ["tuple", false, false],
-                                ],
+    it("draws a curve of a function on the range the view sends, else its domain cut to the widened range", () => {
+        const curve = (bounds: Record<string, unknown>) =>
+            el("polyline", {
+                componentType: "curve",
+                curveType: "function",
+                numericalVertices: [],
+                selectedStyle: STYLE,
+                flipFunction: false,
+                ...bounds,
+                fDefinitions: [
+                    {
+                        functionType: "formula",
+                        formula: ["^", "x", 2],
+                        variables: ["x"],
+                        domain: [
+                            [
+                                "interval",
+                                ["tuple", -1, 50],
+                                ["tuple", false, false],
                             ],
-                        },
-                    ],
-                }),
-            ]),
+                        ],
+                    },
+                ],
+            });
+        // As the view sends it: the JS core's `parMin` and `parMax`.
+        expect(
+            graphToPrefigure(viewOf([curve({ parMin: -1, parMax: 12 })])).xml,
+        ).toContain('domain="(-1,12)"');
+        // A written range wins over the domain (CORE-REQUESTS row 189).
+        expect(
+            graphToPrefigure(viewOf([curve({ parMin: -1, parMax: 1 })])).xml,
+        ).toContain('domain="(-1,1)"');
+        // None sent: the domain cut to the graph's range widened by a tenth.
+        expect(graphToPrefigure(viewOf([curve({})])).xml).toContain(
+            'domain="(-1,12)"',
         );
-        expect(xml).toContain('domain="(-1,12)"');
     });
 
     it("draws a spline from its through points and control points", () => {

@@ -3440,6 +3440,8 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
+        // `is_a_list_given`: a list given to a function is its items, none
+        // for an empty one (#4581).
         // `ref_written_items`: an update of a list of points with a sum of a
         // reference, whose count is fixed (#4389).
         const PLAN_CTX_METHODS: usize = 284;
