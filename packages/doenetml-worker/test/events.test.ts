@@ -525,6 +525,17 @@ const DOCS: Record<string, [string, any[]]> = {
         `<textInput name="t"/><answer><award><when>$s=<textList>a b</textList></when></award></answer><textList name="s">$t b</textList>`,
         [st("textInput", { do: "typeText", value: "a" }), sub("answer")],
     ],
+    // A list whose count only the run knows: its entries, none past its end.
+    valuesBooleanListLive: [
+        `<mathInput name="n" prefill="2"/><booleanList name="s"><repeatForSequence length="$n" valueName="v"><boolean>$v > 1</boolean></repeatForSequence></booleanList><answer><award><when>$s=<booleanList>false true</booleanList></when></award></answer>`,
+        [
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "3" }),
+            sub("answer"),
+            st("mathInput", { do: "typeMath", value: "0" }),
+            sub("answer"),
+        ],
+    ],
     markedNamedInput: [
         `<mathInput name="i"/><answer><award><when><math isResponse name="k" extend="$i"/>=4</when></award></answer>`,
         [st("mathInput", { do: "typeMath", value: "4" }), sub("answer")],

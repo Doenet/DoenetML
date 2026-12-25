@@ -26,16 +26,16 @@ pub use constrain::Target;
 pub use instr::{
     BEZIER_POINT_CELLS, DOMAIN_CELLS, Entries, INTERPOLATE_POINT_CELLS, Instr, InstrIdx, MemoIdx,
     ODE_FIXED, OperandIdx, Operands, PIECE_CELLS, Post, SAMPLES, Simplify, SimplifyLevel, SymEntry,
-    SymIdx, SymKind, TapeIdx, VecIdx, in_domain, simplify_level, substitute_post,
+    SymIdx, SymKind, TapeIdx, TextRead, VecIdx, in_domain, simplify_level, substitute_post,
 };
 pub use range::Range;
 pub(crate) use scalar::math_pow;
-pub(crate) use scalar::round_to_decimals;
 pub use scalar::{
     EQ_TOL, Inverse, MISSING, Op, OpSpec, WHOLE, is_blank_number, is_missing, is_whole, js_round,
     symbolic, symbolic_handle, symbolic_with_blank, unsymbolic,
 };
 pub(crate) use scalar::{ln, log10, modulo};
+pub(crate) use scalar::{round_to_decimals, snap_to_integer};
 pub use texts::{TextFind, TextMatch, Texts, Typed};
 pub use vector::Statistic;
 pub(crate) use vector::shape_pivot;
@@ -1144,9 +1144,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .filter(|&h| engine.is_coordinates(h))
                 .map_or(1.0, |h| engine.count(h) as f64)
         }
-        SymKind::EntryInside => {
+        SymKind::EntryInside { coordinate } => {
             out[0] = handle(v(0))
-                .filter(|&h| engine.has_entries(h))
+                .filter(|&h| match coordinate {
+                    true => engine.has_coordinates(h),
+                    false => engine.has_entries(h),
+                })
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
@@ -1636,6 +1639,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
+        | SymKind::TextAsMathIn(_)
         | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
@@ -2021,7 +2025,10 @@ fn run_text(
         SymKind::Join { .. } | SymKind::JoinWith { .. } => {
             let (n, kinds, booleans, sep) = match kind {
                 SymKind::Join { n, kinds, booleans } => (n, kinds, booleans, ", "),
-                SymKind::JoinWith { n, kinds, sep } => (n, kinds, false, sep.as_str()),
+                SymKind::JoinWith { n, kinds, sep } => {
+                    let booleans = matches!(sep, texts::Sep::Live { booleans: true });
+                    (n, kinds, booleans, sep.as_str())
+                }
                 _ => unreachable!(),
             };
             if n == 0 {
@@ -2062,7 +2069,14 @@ fn run_text(
                 return;
             }
             let kinds = engine.kinds(kinds, inputs.len());
-            for i in 0..n as usize {
+            let count = match kind {
+                SymKind::JoinWith {
+                    sep: texts::Sep::Live { .. },
+                    ..
+                } => (v(n as usize - 1) as usize).min(n as usize - 1),
+                _ => n as usize,
+            };
+            for i in 0..count {
                 let x = v(i);
                 if words {
                     let empty = x.is_nan() && !is_missing(x) && symbolic_handle(x).is_none()
@@ -2500,6 +2514,26 @@ fn run_text(
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::TextAsMathIn(read) => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let texts = texts.as_deref();
+                let text = texts.and_then(|t| t.get(v(0))).unwrap_or("");
+                let functions = read.functions.map(|id| {
+                    let words = texts.and_then(|t| t.get(id.to_value())).unwrap_or("");
+                    words.split_whitespace().map(str::to_string).collect()
+                });
+                let opts = crate::sym::ParseOpts {
+                    latex: read.latex,
+                    no_split: read.no_split,
+                    scientific: read.scientific,
+                    function_symbols: functions,
+                    ..Default::default()
+                };
+                engine.math_of_text_as(text, &opts).to_value()
             };
         }
         SymKind::TextListAsMath => {

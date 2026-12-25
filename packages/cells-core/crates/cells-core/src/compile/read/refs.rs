@@ -4977,6 +4977,26 @@ impl<'a> SourceReader<'a> {
                                     ]),
                                 );
                             }
+                            // A math's other name for its `numDimensions`,
+                            // retired: still read, with a warning (#3585).
+                            if name == "numListItems"
+                                && sel.is_some()
+                                && component_type.named_prop("numDimensions").is_some()
+                            {
+                                ar.warn_with(
+                                    m,
+                                    "cells-renamed-prop",
+                                    &format!(
+                                        "`${display}`: the property `{name}` of a `<{}>` is deprecated: use `numDimensions` instead",
+                                        component_type.tag()
+                                    ),
+                                    Vec::from([
+                                        ("reference", format!("${display}")),
+                                        ("name", name.to_string()),
+                                        ("to", "numDimensions".to_string()),
+                                    ]),
+                                );
+                            }
                             // A prop of a name every branch declares as a
                             // collection that this branch's lacks and
                             // another's has (`$cc.x.displayDigits` of a
@@ -5499,6 +5519,18 @@ impl<'a> SourceReader<'a> {
                                 prop = part_sel(j).map(prop_of);
                                 break;
                             }
+                            // A matrix written as one, or an array, has no
+                            // coordinates either.
+                            if sel.is_none()
+                                && named_entry(name).is_some()
+                                && self.holds_no_coordinates(cur_t, e)
+                            {
+                                return Err(Error::UnknownProp {
+                                    name: self.elem_label(cur_t, e),
+                                    tag: self.written_tag(cur_t, e),
+                                    prop: name.into(),
+                                });
+                            }
                             // `$m.x2`, `$m.y`: an entry of the value a math
                             // or a math input holds, by the current core's
                             // names (ADR 0041).
@@ -5538,7 +5570,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 entries.push(EntryIndex {
                                     index: IndexPlan::constant(k),
-                                    width: EntryIndex::INSIDE,
+                                    width: EntryIndex::COORDINATE,
                                 });
                                 prop = Some(prop_of(hsel));
                                 break;
@@ -5559,7 +5591,7 @@ impl<'a> SourceReader<'a> {
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
                             let sel = sel.filter(|_| {
-                                !(crate::components::values::list::is_settled_list(component_type)
+                                !(crate::components::values::list::is_typed_list(component_type)
                                     && crate::components::values::list::names_nothing(name))
                             });
                             // The style number written on a collect is for
@@ -7949,6 +7981,39 @@ impl<'a> SourceReader<'a> {
                         | Token::Opaque(_)
                 )
             })
+    }
+
+    /// Whether element `e` of template `t` is a math written as text that is
+    /// a matrix in LaTeX, or an array (`[1, 2]`), and nothing else: a value
+    /// with entries that are no coordinates (LISTS-1.3, #3241).
+    fn holds_no_coordinates(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || el.cloned
+            || el.extend.is_some()
+            || el.component_type != el.planned_as
+            || el.component_type.handle_sel().is_none()
+        {
+            return false;
+        }
+        let children = d.children(el.node);
+        if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return false;
+        }
+        let text: String = children.iter().map(|&c| d.str(c)).collect();
+        let text = text.trim();
+        // One environment, from its beginning to the text's end.
+        if d.attr_peek(el.node, "format").is_some() {
+            return text
+                .strip_prefix("\\begin{")
+                .and_then(|rest| rest.split_once("matrix}"))
+                .and_then(|(kind, rest)| rest.strip_suffix(&format!("\\end{{{kind}matrix}}")))
+                .is_some_and(|inside| !inside.contains("\\begin{"));
+        }
+        text.strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .is_some_and(|inside| !inside.contains(['[', ']', '(', ')']))
     }
 
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,

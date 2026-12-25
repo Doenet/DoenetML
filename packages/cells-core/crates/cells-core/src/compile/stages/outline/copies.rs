@@ -2190,10 +2190,17 @@ impl Outlining<'_> {
             // `1e3`, only spaces) is missing, with an info at it
             // (REFERENCES-2.2, VALUES-2.8, `doenet-i0053`): what the text
             // holds is decided as the document loads.
+            // So is one of a `<latex>` whose LaTeX is no number (#4516).
+            let of_latex = crate::components::values::text::a_number_of_latex(component_type, rt);
+            let number = |text: &str| match of_latex {
+                true => crate::sym::Engine::new().number_of_latex(text),
+                false => crate::sym::Engine::new().number_of_text(text),
+            };
             if let Some((rt_t, re)) = at
-                && crate::components::values::text::a_number_of_text(component_type, rt)
+                && (of_latex
+                    || crate::components::values::text::a_number_of_text(component_type, rt))
                 && let Some(text) = self.written_text_of(rt_t, re)
-                && crate::program::is_missing(crate::sym::Engine::new().number_of_text(&text))
+                && crate::program::is_missing(number(&text))
             {
                 let held = match text.trim() {
                     "" => "no text".to_string(),
@@ -2205,6 +2212,13 @@ impl Outlining<'_> {
                 );
                 let node = self.outlined(t).elems[e.index()].node;
                 self.ar.warn(node, "doenet-i0053", &message);
+                if of_latex {
+                    let r = self.ar.ref_mut(p);
+                    r.steps = vec![Step::Nothing];
+                    r.hops = 0;
+                    self.outlined_mut(t).elems[e.index()].extend = Some(p);
+                    return Ok(Some(p));
+                }
             }
             // A `<math>` extending a `<mathInput list>`: a list is not one
             // value, so it is the blank, as on the current core (LISTS-1.7,

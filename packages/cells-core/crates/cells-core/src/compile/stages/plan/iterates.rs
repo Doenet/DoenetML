@@ -422,10 +422,12 @@ impl<'a> Planning<'a> {
         }
         // Its formula, a free symbol of which the iterates hold too.
         let node = self.rd.referent_row(ft, fe).node;
-        let vars = match self.referenced_variables(node) {
+        // Whether how many there are only a value says too (a list input).
+        let mut open = false;
+        let mut vars = match self.referenced_variables(ft, fe, node)? {
             // Which symbol each is, only a value says: an evaluation binds it.
-            Some(vars) => {
-                plain = false;
+            Some((vars, live)) => {
+                (plain, open) = (false, live);
                 vars
             }
             None => self.function_variables(node),
@@ -437,6 +439,11 @@ impl<'a> Planning<'a> {
             Some(entries) if entries.len() > 1 => entries,
             _ => vec![toks],
         };
+        // Only as many as the formula has entries can be iterated: with
+        // another number an evaluation is a blank.
+        if open {
+            vars.extend((vars.len()..parts.len()).map(nameless));
+        }
         // An iterate of a linear function is a linear one of the first.
         let mut linear = true;
         let mut sizes = Vec::with_capacity(parts.len());
@@ -915,24 +922,44 @@ impl<'a> Planning<'a> {
     }
 
     /// The variables of `<function>` node `fnode` when references give some
-    /// of them (`variables="$x $y"`, #4404): each reference one, by a name
-    /// no formula writes. None when all are written.
-    fn referenced_variables(&self, fnode: NodeId) -> Option<Vec<String>> {
+    /// of them (`variables="$x $y"`, `variables="$vars"`, #4404), read from
+    /// template `t` in `scope`: each reference one, or as many as the list
+    /// it names has, by names no formula writes; and whether one names a
+    /// list whose length only the run knows. None when all are written.
+    fn referenced_variables(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        fnode: NodeId,
+    ) -> Result<Option<(Vec<String>, bool)>> {
         let d = self.rd.dast;
-        let pieces = d.attr_children(d.attr_peek(fnode, "variables")?);
+        let Some(a) = d.attr_peek(fnode, "variables") else {
+            return Ok(None);
+        };
+        let pieces = d.attr_children(a);
         if !pieces.iter().any(|&c| d.kind(c) != NodeKind::Text) {
-            return None;
+            return Ok(None);
         }
         let mut vars = Vec::new();
+        let mut open = false;
         for &c in pieces {
             if d.kind(c) == NodeKind::Text {
                 let names = d.str(c).split(|c: char| c.is_whitespace() || c == ',');
                 vars.extend(names.filter(|v| !v.is_empty()).map(str::to_string));
-            } else {
-                vars.push(format!("$ {}", vars.len()));
+                continue;
             }
+            let mut n = 1;
+            if d.kind(c) == NodeKind::Macro {
+                let p = self.rd.plan_ref(&mut self.ar, t, scope, c)?;
+                if let Some(entries) = self.static_entries(t, p) {
+                    n = entries;
+                } else if self.rd.names_a_list_value(&self.ar, t, p) {
+                    (n, open) = (0, true);
+                }
+            }
+            vars.extend((vars.len()..vars.len() + n).map(nameless));
         }
-        Some(vars)
+        Ok(Some((vars, open)))
     }
 
     /// `<repeat for="$fi.iterates">`: `count` aliases the number of
@@ -2233,4 +2260,10 @@ impl<'a> Planning<'a> {
 enum EntriesOf {
     Handle,
     List(Option<crate::components::EntryKind>),
+}
+
+/// A name for the `k`-th variable of a function, given by a reference,
+/// which no formula writes.
+fn nameless(k: usize) -> String {
+    format!("$ {k}")
 }

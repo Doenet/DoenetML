@@ -25,3 +25,18 @@ fn a_vector_in_angle_brackets_is_a_tuple() {
         assert_eq!(reference::check(&doc), None);
     }
 }
+
+/// A list gives as many variables as it has, written or typed (#4404).
+#[test]
+fn a_list_gives_the_variables() {
+    for vars in [
+        r#"<list type="math" name="vars">x y</list>"#,
+        r#"<mathInput list name="vars" prefill="x,y"/>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup>{vars}<function name="f" variables="$vars">(xy, x+y)</function><functionIterates name="fi" function="$f" initialValue="(2,1)" numIterates="2"/></setup><p name="p">$fi.iterates</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "(2, 3), (6, 5)", "{vars}");
+    }
+}

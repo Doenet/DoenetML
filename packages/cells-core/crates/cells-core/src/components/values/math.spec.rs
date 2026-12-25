@@ -636,6 +636,8 @@ spec! {
             "l.numItems" = 2, "k.numItems" = 1, "c.value" = 2,
             "a.expr" = "[[1], [x]]", "b.expr" = "[[3]]", "s.numItems" = 2,
         }
+        // Its other name for `numDimensions`, retired (#3585).
+        diagnostics["cells-renamed-prop"]
     }
 
     // An `<m>` written in a math, or in a list of maths, is the math its

@@ -515,6 +515,7 @@ export const CELLS_DIAGNOSTIC_CODES = {
     "cells-dropped-coordinate": "coordinate-third-dropped",
     "cells-dynamic-index": "reference-index-form-unsupported",
     "cells-entry-name": "reference-entry-by-made-name",
+    "cells-renamed-prop": "reference-renamed-property",
     "cells-graph-bounds-cross": "graph-bounds-cross",
     "cells-is-response-outside-award": "is-response-outside-award",
     "cells-iterates-cannot": "function-iterates-none",
