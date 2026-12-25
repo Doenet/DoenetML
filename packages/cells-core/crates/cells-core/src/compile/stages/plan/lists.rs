@@ -2706,6 +2706,64 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].keeps_children = true;
     }
 
+    /// Every copy of a list of components with the rows it has: the clones
+    /// of its referent's children, which it shows in the same order
+    /// (LISTS-2.5). One outlining gave none is refused: its entries are
+    /// positions, never shown as the list's.
+    pub(super) fn copy_component_rows(&mut self) {
+        let mut kept: HashSet<(TemplateId, ElemId)> = HashSet::default();
+        let mut waiting = Vec::new();
+        for (t, tb) in self.tables.iter().enumerate() {
+            let t = TemplateId::from_index(t);
+            for (e, plan) in tb.plans.iter().enumerate() {
+                let e = ElemId::from_index(e);
+                if plan.keeps_children {
+                    kept.insert((t, e));
+                } else if let Some(p) = plan.extend
+                    && self
+                        .rd
+                        .own_row(t, e)
+                        .component_type
+                        .resolve_prop("componentOrder")
+                        .is_some()
+                    && !tb.is_box(e)
+                {
+                    waiting.push((t, e, p));
+                }
+            }
+        }
+        // A copy of a copy after the one it copies.
+        while !kept.is_empty() && !waiting.is_empty() {
+            let mut found = Vec::new();
+            waiting.retain(|&(t, e, p)| {
+                let of = match self.rd.ref_target(&self.ar, t, p) {
+                    Ok((_, Some(of))) => kept.contains(&of),
+                    _ => false,
+                };
+                if of {
+                    found.push((t, e));
+                }
+                !of
+            });
+            if found.is_empty() {
+                break;
+            }
+            for (t, e) in found {
+                kept.insert((t, e));
+                if self.rd.own_row(t, e).children.is_empty() {
+                    let tag = self.rd.own_row(t, e).component_type.tag();
+                    self.box_in_place(
+                        t,
+                        e,
+                        Error::Unsupported(format!("a copy of a <{tag}> of components here")),
+                    );
+                } else {
+                    self.component_rows(t, e);
+                }
+            }
+        }
+    }
+
     /// Whose display settings the value reference `p` of template `t` names
     /// shows by, in a text as on the page (LISTS-1.5): of an entry of a
     /// list (`$l[2]`), the first of the item written there, the list, and

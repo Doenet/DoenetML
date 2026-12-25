@@ -2564,8 +2564,78 @@ impl Outlining<'_> {
             }
             match self.container_ref(t, id, false) {
                 Some(e) => self.replace_ref_child(t, id, e),
-                None => self.work.macros.push((t, id)),
+                None => {
+                    self.refuse_order_as_value(t, id);
+                    self.work.macros.push((t, id));
+                }
             }
+        }
+    }
+
+    /// Refuse each `<list>` that one of components is an item of: it would
+    /// hold them in that one's order, which only its own children stand in.
+    fn refuse_orders_in_lists(&mut self) {
+        let d = self.dast;
+        let mut lists = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node == NodeId::NONE
+                    || d.kind(el.node) != NodeKind::Element
+                    || d.str(el.node) != "list"
+                {
+                    continue;
+                }
+                let e = ElemId::from_index(ei);
+                for &m in d.children(el.node) {
+                    if d.kind(m) == NodeKind::Macro {
+                        lists.push((TemplateId::from_index(ti), e, el.node, m));
+                    }
+                }
+            }
+        }
+        for (t, e, node, m) in lists {
+            if self.boxes.prior.contains(&node) {
+                continue;
+            }
+            if let Some(tag) = self.order_named(t, e, m) {
+                let error =
+                    Error::Unsupported(format!("a <{tag}> of components as an item of a <list>"));
+                self.boxes.fail(error, Some(node));
+            }
+        }
+    }
+
+    /// The tag of the `<sort>` or `<shuffle>` of components reference `m`,
+    /// read from `scope` of template `t`, names whole.
+    fn order_named(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<&'static str> {
+        let n = self.ar.refs.len();
+        let of = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.prop.is_none() && plan.entries.is_empty()
+            })
+            .and_then(|p| self.rd().static_target(&self.ar, t, p));
+        self.ar.truncate_refs(n);
+        of.filter(|&(rt, r)| self.shows_components_in_order(rt, r))
+            .map(|(rt, r)| self.outlined(rt).elems[r.index()].component_type.tag())
+    }
+
+    /// Refuse `$ref` child `id` where it reads a `<sort>` or `<shuffle>` of
+    /// components as a value, which those have none of: its entries are
+    /// positions, no value of theirs (LISTS-2.5).
+    fn refuse_order_as_value(&mut self, t: TemplateId, id: RefChildId) {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        if self.boxes.prior.contains(&m) {
+            return;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        if let Some(tag) = self.order_named(t, scope, m) {
+            let error = Error::Unsupported(format!(
+                "a <{tag}> of components read where a value is: they have none"
+            ));
+            self.boxes.fail(error, Some(m));
         }
     }
 
@@ -2890,9 +2960,16 @@ impl Outlining<'_> {
                     // The document shows its children too (REFERENCES-1.2).
                     ty.container() || ty.plays(Role::Root)
                 });
-            (el.node != NodeId::NONE
-                && ty.container()
-                && !ty.copyable()
+            // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
+            // whose children are those it shows; a list takes its items.
+            let ordered = group_shown
+                && !owner.is_some_and(|o| {
+                    let ty = self.outlined(t).elems[o.index()].component_type;
+                    ty.plays(Role::ItemList)
+                })
+                && self.shows_components_in_order(rt, r);
+            ((el.node != NodeId::NONE || el.cloned)
+                && (ty.container() && !ty.copyable() || ordered)
                 && (ty.structure_kind().is_none() || group_shown)
                 && ty.def().machinery.is_none()
                 && !self.tables[rt.index()].is_box(r))
@@ -3002,6 +3079,81 @@ impl Outlining<'_> {
         for site in &mut self.outlined_mut(t).sites {
             if matches!(site.child, Child::Macro(k) if k == id) {
                 site.child = Child::Elem(e);
+            }
+        }
+    }
+
+    /// Whether element `e` of template `t` is a `<sort>` or `<shuffle>` of
+    /// components (LISTS-2.5), or a copy of one.
+    fn shows_components_in_order(&self, t: TemplateId, e: ElemId) -> bool {
+        self.rd().orders_components(t, e).is_some()
+            || self.ref_copies.contains(&(t, e))
+                && self.outlined(t).elems[e.index()]
+                    .component_type
+                    .resolve_prop("componentOrder")
+                    .is_some()
+    }
+
+    /// Each `<sort>` or `<shuffle>` written to extend or copy one of
+    /// components (LISTS-2.5): a container's copy, its children clones of
+    /// those the other shows. Run once `$ref` children are among those
+    /// ([`Self::add_ordered_refs`]); one extending another such copy is
+    /// found once that is.
+    pub(super) fn find_copies_of_orders(&mut self) {
+        let d = self.dast;
+        let mut orders = self
+            .settled
+            .templates
+            .iter()
+            .enumerate()
+            .flat_map(|(ti, tpl)| {
+                (0..tpl.elems.len())
+                    .map(move |ei| (TemplateId::from_index(ti), ElemId::from_index(ei)))
+            });
+        if !orders.any(|(t, e)| self.rd().orders_components(t, e).is_some()) {
+            return;
+        }
+        self.refuse_orders_in_lists();
+        let mut waiting = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.node != NodeId::NONE
+                    && !el.cloned
+                    && d.kind(el.node) == NodeKind::Element
+                    && let Some(a) = d.attr_peek(el.node, "extend")
+                    && el.component_type.resolve_prop("componentOrder").is_some()
+                    && let Some(m) = self.rd().single_macro(a)
+                {
+                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                    waiting.push((t, e, el.name_scope, m));
+                }
+            }
+        }
+        loop {
+            let before = waiting.len();
+            waiting.retain(|&(t, e, scope, m)| {
+                let n = self.ar.refs.len();
+                let target = Reader::new(self.dast, &self.settled)
+                    .plan_ref_naming(&mut self.ar, t, scope, m)
+                    .ok()
+                    .filter(|p| {
+                        let plan = &self.ar.refs[p.index()];
+                        plan.prop.is_none() && plan.entries.is_empty()
+                    })
+                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
+                self.ar.truncate_refs(n);
+                let copies = target.is_some_and(|(rt, r)| {
+                    (rt, r) != (t, e) && self.shows_components_in_order(rt, r)
+                });
+                if copies {
+                    self.ref_copies.insert((t, e));
+                    self.container_copies.push((t, e));
+                    self.outlined_mut(t).elems[e.index()].clones_pending = true;
+                }
+                !copies
+            });
+            if waiting.is_empty() || waiting.len() == before {
+                break;
             }
         }
     }

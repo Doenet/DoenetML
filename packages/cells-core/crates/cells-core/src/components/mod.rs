@@ -2985,7 +2985,9 @@ mod tests {
         // container a section-wide check work may be under.
         // The list plan (step 4) added `component_rows`, a sort's or a
         // shuffle's components as its rows (LISTS-2.5), and `item_refs`,
-        // the items of a list of components it is given by reference.
+        // the items of a list of components it is given by reference;
+        // `names_components_in_order`, a `<text>` reading a shuffle of
+        // components, which has no value.
         // ADR 0100 added `own_ports_expr`, a math cell over the element's
         // own ports (a parabola's equation over its coefficients).
         // ADR 0104 added `lenient_math`, an attribute's math read as a
@@ -3360,7 +3362,7 @@ mod tests {
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
         // `panel_count`: a side by side's panels, text's among them (#4359).
-        const PLAN_CTX_METHODS: usize = 267;
+        const PLAN_CTX_METHODS: usize = 268;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
