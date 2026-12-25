@@ -2261,7 +2261,15 @@ impl<'a> Planning<'a> {
         let width = if of_points {
             2
         } else {
-            plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8)
+            plan.prop.map_or(1, |rp| match rp.sel {
+                // A named sequence's entries are its own, one value each or
+                // points, whatever the type's list holds (a cobweb's
+                // `correctVertices`, beside its vertices).
+                PropSel::At(PropAt::Sequence(i)) => {
+                    crate::components::ListShape::new(rp.of, None).sequence_width(i) as u8
+                }
+                _ => rp.of.list_width().max(1) as u8,
+            })
         };
         plan.entries.push(EntryIndex {
             index: IndexPlan::constant(k as i64),
@@ -2406,7 +2414,9 @@ fn iterates_first(ty: ComponentType, prop: Option<RefProp>) -> Option<usize> {
     }
 }
 
-fn is_value_list(ty: ComponentType, points: bool) -> bool {
+/// Whether elements of type `ty` are lists of values, of points when
+/// `points`: a math holding a tuple is none.
+pub(in crate::compile) fn is_value_list(ty: ComponentType, points: bool) -> bool {
     (ty.def().static_count.is_some()
         || ty.def().counted_entries.is_some()
         || ty.def().children.kind == crate::components::ChildrenKind::List

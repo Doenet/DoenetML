@@ -1555,10 +1555,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    /// text as its value ([`Flags::value_in_text`]): its default prop, or
+    /// a line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
-            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+            && self
+                .default_prop()
+                .and_then(|n| self.prop_index(n))
+                .or_else(|| self.prop_index("equation"))
+                == Some(pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is one
@@ -2982,9 +2987,11 @@ mod tests {
         // holds, for the error that says so (#3045).
         // `written_items`: a repeat's items where the DoenetML fixes how
         // many, in a list or a sort of any number of them (#3847).
+        // `live_point`: the dimension of a shape follows that of the points
+        // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
-        const PLAN_CTX_METHODS: usize = 213;
+        const PLAN_CTX_METHODS: usize = 214;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
