@@ -969,7 +969,13 @@ impl<'a> Planning<'a> {
                 .iter()
                 .filter(|&&k| type_of(k).tag() == "choice")
                 .count();
-            return if choices == kids.len() && choices > 0 {
+            // Those of a `<conditionalContent>` come and go (#4447).
+            let (d, node) = (self.rd.dast, self.rd.own_row(rt, x).written());
+            let come_and_go = node != NodeId::NONE
+                && d.children(node)
+                    .iter()
+                    .any(|&k| d.choice_cases(k).is_some());
+            return if choices == kids.len() && choices > 0 && !come_and_go {
                 Splice::Entries(choices)
             } else {
                 Splice::Value

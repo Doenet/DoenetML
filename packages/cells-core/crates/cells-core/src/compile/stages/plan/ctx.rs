@@ -4,6 +4,7 @@ use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
+use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -1383,6 +1384,49 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         runs
+    }
+
+    /// Each `<conditionalContent>` among a choice input's `<choice>`s
+    /// (#4447): where its choices start among them, from 0, and its cases.
+    /// The outline makes their choices the input's own. An error for one
+    /// that holds more than choices with no name.
+    pub(crate) fn choice_conditionals(&self) -> Result<Vec<(usize, Vec<ChoiceCase>)>> {
+        let (d, node) = (self.p.rd.dast, self.elem().written());
+        let mut out = Vec::new();
+        if node == NodeId::NONE {
+            return Ok(out);
+        }
+        if self.elem().copy != crate::dast::CopyKind::Extend
+            && let Some(from) = self.extend_node()
+            && (d.children(from).iter())
+                .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "conditionalContent")
+        {
+            return Err(Error::Unsupported(
+                "a copy of a <choiceInput> with a <conditionalContent> among its choices".into(),
+            ));
+        }
+        let mut at = 0;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                "conditionalContent" => {
+                    let cases = d.choice_cases(k).ok_or_else(|| {
+                        Error::Unsupported(
+                            "a <conditionalContent> among the choices of a <choiceInput> that holds more than <choice>s without a name"
+                                .into(),
+                        )
+                    })?;
+                    let start = at;
+                    at += cases.iter().map(|c| c.choices.len()).sum::<usize>();
+                    out.push((start, cases));
+                }
+                _ => {}
+            }
+        }
+        Ok(out)
     }
 
     /// The error of an element whose written content is an input and

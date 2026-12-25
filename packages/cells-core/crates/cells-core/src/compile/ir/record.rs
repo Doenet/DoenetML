@@ -1247,6 +1247,25 @@ impl Reader<'_> {
                 }
                 continue;
             }
+            // A `<conditionalContent>` among choices holds choices of the
+            // input, each there while its case is shown (#4447).
+            if choice_of(decl).is_some()
+                && let Some(cases) = d.choice_cases(n)
+            {
+                for m in cases.into_iter().flat_map(|c| c.choices) {
+                    let member = self.parse_member(ar, t, scope, m, decl, None)?;
+                    if made_by_reference(d, m) {
+                        continue;
+                    }
+                    let g = decl
+                        .groups
+                        .iter()
+                        .position(|g| g.types.contains(&member.component_type))
+                        .expect("a member's group");
+                    children.groups[g].push(member);
+                }
+                continue;
+            }
             // A `<conditionalContent>` of members is one, its cases'
             // applied while that case is shown (ADR 0135):
             // `<point><conditionalContent><case condition="$b">

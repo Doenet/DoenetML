@@ -6622,3 +6622,46 @@ fn math_notation_shows_a_vector_and_a_line_named_in_it() {
     assert_eq!(latex("m6"), r"\text{C}");
     assert_eq!(latex("md"), r"\notag w = \left( 1, 0 \right)");
 }
+
+/// The choices of a `<conditionalContent>` in a choice input are drawn
+/// while its case is shown, and an update sends those there then (#4447).
+#[test]
+fn a_choice_input_draws_the_choices_of_the_cases_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="ci" inline><choice>x</choice><conditionalContent condition="$b"><choice>y</choice></conditionalContent><choice>z</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let id = v.id_of(doc.resolve_path("ci").unwrap()).unwrap();
+    let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+        panic!("an element");
+    };
+    assert_eq!(children.len(), 2);
+    assert_eq!(
+        props(&root.elements[&id])["choiceTexts"],
+        serde_json::json!(["x", "z"])
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    for (on, shown) in [(1.0, vec!["x", "y", "z"]), (0.0, vec!["x", "z"])] {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(&doc, &tick);
+        let changed = &diff.elements[&id];
+        let kids = changed.new_children.as_ref().map(Vec::len).or_else(|| {
+            match &changed.new_flat_dast_element {
+                Some(FlatDastElement::Element { children, .. }) => Some(children.len()),
+                _ => None,
+            }
+        });
+        assert_eq!(kids, Some(shown.len()), "{on}");
+        let now = match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["choiceTexts"].clone(),
+            (None, Some(whole)) => props(whole)["choiceTexts"].clone(),
+            _ => panic!("the choice input changes"),
+        };
+        assert_eq!(now, serde_json::json!(shown), "{on}");
+    }
+}

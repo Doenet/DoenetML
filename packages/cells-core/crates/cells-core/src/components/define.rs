@@ -1267,6 +1267,7 @@ pub(crate) const fn sequence_only(
     names: &'static [&'static str],
     quiet: &'static [&'static str],
     written: &'static [&'static str],
+    sequence_lives: &'static [(&'static str, &'static str)],
 ) -> super::ListProp {
     super::ListProp {
         names: &[],
@@ -1289,7 +1290,7 @@ pub(crate) const fn sequence_only(
         quiet,
         unnamed: &[],
         written,
-        sequence_lives: &[],
+        sequence_lives,
         own_hides: false,
     }
 }
@@ -1680,7 +1681,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])? $(live [$($seqlseq:ident : $seqllive:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1825,6 +1826,7 @@ macro_rules! component {
                     &[$(stringify!($seqname)),+],
                     &[$($(stringify!($seqquiet)),+)?],
                     &[$($(stringify!($seqwritten)),+)?],
+                    &[$($((stringify!($seqlseq), stringify!($seqllive))),+)?],
                 )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
                 $(.list($crate::components::ListProp {

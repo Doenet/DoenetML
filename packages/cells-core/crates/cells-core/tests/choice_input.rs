@@ -640,3 +640,96 @@ fn a_choices_text_is_all_its_contents() {
             .any(|d| d.message.contains("this <choice>'s text is not known"))
     );
 }
+
+const WITH_A_CASE: &str = r#"<booleanInput name="b"/><choiceInput name="c"><choice>one</choice><conditionalContent condition="$b"><choice>two</choice></conditionalContent><choice>three</choice></choiceInput>"#;
+
+/// A `<conditionalContent>`'s choices are there while its case is shown:
+/// a place counts the choices shown, so the place chosen stays and its
+/// choice changes, a blank past the last one (choiceInput.order, #4447).
+#[test]
+fn a_cases_choices_are_there_while_it_is_shown() {
+    let mut doc = load(&format!(
+        r#"{WITH_A_CASE}<p name="p">$c.selectedValue|$c.numChoices|$c.choiceTexts|$c.choiceOrder</p>"#
+    ))
+    .unwrap();
+    let p = |doc: &cells_core::Document| common::text(doc, "p");
+    assert_eq!(p(&doc), "|2|one, three|1, 3");
+    set(&mut doc, "c", "selectedIndex", 2.0);
+    assert_eq!(p(&doc), "three|2|one, three|1, 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(p(&doc), "two|3|one, two, three|1, 2, 3");
+    set(&mut doc, "c", "selectedIndex", 3.0);
+    assert_eq!(p(&doc), "three|3|one, two, three|1, 2, 3");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(p(&doc), "＿|2|one, three|1, 3");
+    assert_eq!(v(&doc, "c", "selectedIndex"), 3.0);
+}
+
+/// The first case that holds is shown, else the `<else>`'s, and an input
+/// may have no choice at all.
+#[test]
+fn an_else_gives_its_choices_when_no_case_holds() {
+    let mut doc = load(
+        r#"<mathInput name="n" prefill="0"/><choiceInput name="c"><conditionalContent><case condition="$n > 1"><choice>a</choice><choice>b</choice></case><case condition="$n > 0"><choice>c</choice></case><else><choice>d</choice></else></conditionalContent><conditionalContent condition="$n > 1"><choice>e</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts|$c.numChoices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "d|1");
+    common::type_into(&mut doc, "n", "1");
+    assert_eq!(common::text(&doc, "p"), "c|1");
+    common::type_into(&mut doc, "n", "2");
+    assert_eq!(common::text(&doc, "p"), "a, b, e|3");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="c"><conditionalContent condition="$b"><choice>a</choice></conditionalContent></choiceInput><p name="p">$c.choiceTexts|$c.numChoices</p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&doc, "p"), "|0");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "a|1");
+}
+
+/// A list, a count, a sort and a repeat over the choices' texts hold those
+/// shown now, of an extend of the input too.
+#[test]
+fn what_reads_a_cases_choices_holds_those_shown() {
+    let mut doc = load(&format!(
+        r#"{WITH_A_CASE}<choiceInput name="e" extend="$c"/><p name="p"><list extend="$c.choiceTexts"/>|$c.choiceTexts[3]|<count>$c.choiceTexts</count>|<list>$c.choiceTexts x</list>|<sort type="text">$c.choiceTexts</sort>|<repeat for="$c.choiceTexts" valueName="v">($v)</repeat>|<count>$e.choiceTexts</count></p>"#
+    ))
+    .unwrap();
+    let hidden = "one, three|＿|2|one, three, x|one, three|(one), (three)|2";
+    assert_eq!(common::text(&doc, "p"), hidden);
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        common::text(&doc, "p"),
+        "one, two, three|three|3|one, two, three, x|one, three, two|(one), (two), (three)|3"
+    );
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), hidden);
+}
+
+/// What a case's choices can't do yet is refused, never read as another.
+#[test]
+fn a_cases_choices_the_core_cannot_place_are_refused() {
+    let case = r#"<conditionalContent condition="$b"><choice>two</choice></conditionalContent>"#;
+    for source in [
+        format!("<choiceInput selectMultiple><choice>one</choice>{case}</choiceInput>"),
+        format!("<choiceInput shuffleOrder><choice>one</choice>{case}</choiceInput>"),
+        format!("<choiceInput><choice preSelect>one</choice>{case}</choiceInput>"),
+        format!("<choiceInput><shuffle><choice>one</choice><choice>1</choice></shuffle>{case}</choiceInput>"),
+        format!(r#"<choiceInput name="c"><choice>one</choice>{case}</choiceInput><choiceInput copy="$c"/>"#),
+        format!(r#"<answer><choiceInput><choice credit="1">one</choice>{case}</choiceInput></answer>"#),
+        format!(r#"<answer><choice credit="1">one</choice>{case}</answer>"#),
+        r#"<choiceInput><conditionalContent condition="$b"><choice name="k">two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent name="cc" condition="$b"><choice>two</choice></conditionalContent></choiceInput>"#.into(),
+        r#"<choiceInput><conditionalContent condition="$b">two</conditionalContent></choiceInput>"#.into(),
+    ] {
+        let doc = load(&format!(r#"<booleanInput name="b"/>{source}"#)).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.code.starts_with("cells-unsupported")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}

@@ -480,7 +480,10 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
-    out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
+    out.insert(
+        "choiceOrder".into(),
+        (1..=shown.len()).collect::<Vec<usize>>().into(),
+    );
     // A disabled choice is drawn disabled (choiceInput.choice-disabled).
     let disabled: Vec<bool> = shown.iter().map(|&k| r.bool(k, "disabled")).collect();
     out.insert("choicesDisabled".into(), disabled.into());
@@ -1121,7 +1124,12 @@ pub(crate) fn shown_items(
                 .flatten()
         })
         .collect();
-    if shown.iter().all(Option::is_some) {
+    // Choices that come and go (#4447): those there are, then none; the
+    // first place 0 where there are none.
+    let there = shown.iter().take_while(|k| k.is_some()).count();
+    let rest_none = shown.iter().skip(there).all(Option::is_none);
+    let none_there = cells.first().is_some_and(|&cell| read(cell) == 0.0);
+    if rest_none && (there > 0 || none_there) {
         Some(shown.into_iter().flatten().collect())
     } else {
         Some(items)
