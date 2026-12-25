@@ -1911,16 +1911,10 @@ expectedFailures:
             - 'after step 3 (typeMath): no error at "$t[3]"'
             - 'after step 3 (typeMath): no error at "$s[4]"'
     cells:
-        ref: "#4284, #2674, #4466"
-        reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at $l[$k] is decided at load, so it stays while the index names an entry"
         fails:
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 3 (typeMath): p1 shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
 ```
 
