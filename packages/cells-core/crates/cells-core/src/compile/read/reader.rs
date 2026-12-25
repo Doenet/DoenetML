@@ -2,8 +2,6 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
-use std::collections::BTreeMap;
-
 use crate::compile::*;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
@@ -588,7 +586,7 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
-        self.warn_with(node, code, message, BTreeMap::new())
+        self.warn_with(node, code, message, Vec::new())
     }
 
     /// A warning about the element at `node`, reported as a warning
@@ -600,7 +598,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.args = crate::diagnostics::texts(args);
@@ -642,7 +640,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         self.warn_with(node, code, message, args);
         if let Some(d) = self
@@ -662,7 +660,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
     }
@@ -713,7 +711,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
     }

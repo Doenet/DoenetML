@@ -9,7 +9,7 @@ use crate::components::{AttrDecl, AttrKind, ChildrenDecl, ChildrenKind};
 
 /// The attributes that say how a math or an entry is read (TYPES-2.5): a
 /// reference in one is an error at it, and the element is made without it.
-const READING_SETTINGS: &[&str] = &[
+pub(crate) const READING_SETTINGS: &[&str] = &[
     "format",
     "splitSymbols",
     "functionSymbols",
@@ -766,7 +766,7 @@ impl Reader<'_> {
                     ),
                 );
                 warning.attribute = Some(written.clone());
-                warning.args = crate::diagnostics::texts([
+                warning.args = crate::diagnostics::texts(vec![
                     ("attribute", written),
                     ("suggestion", declared.to_string()),
                     ("componentType", "module".to_string()),
@@ -1943,7 +1943,7 @@ impl Reader<'_> {
         // the blank (VALUES-1.2, DIAGNOSTICS-2.2).
         let blank_on_bad_math = |ar: &mut Arenas, r: Result<Source>| match r {
             Err(error @ Error::BadMath { .. }) => {
-                ar.warn(node, error.code(), &error.to_string());
+                ar.warn_with(node, error.code(), &error.to_string(), error.args());
                 Ok(Source::constant(crate::program::MISSING))
             }
             other => other,
@@ -2054,8 +2054,10 @@ impl Reader<'_> {
                             ),
                         );
                         warning.attribute = Some("credit".to_string());
-                        warning.args =
-                            crate::diagnostics::texts([("value", text), ("componentType", tag)]);
+                        warning.args = crate::diagnostics::texts(vec![
+                            ("value", text),
+                            ("componentType", tag),
+                        ]);
                         // The record is read again where its element is
                         // planned: one warning.
                         if !ar

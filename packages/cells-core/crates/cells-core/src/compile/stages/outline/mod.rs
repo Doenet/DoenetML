@@ -1095,7 +1095,7 @@ impl<'a> Outlining<'a> {
             };
             diagnostic.attribute = Some("indexName".into());
             diagnostic.args =
-                crate::diagnostics::texts([("componentType", tag.to_string()), ("name", name)]);
+                crate::diagnostics::texts(vec![("componentType", tag.to_string()), ("name", name)]);
             self.ar.report(diagnostic);
         }
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
@@ -1631,7 +1631,7 @@ impl<'a> Outlining<'a> {
                         ),
                     );
                     warning.attribute = Some(written.clone());
-                    warning.args = crate::diagnostics::texts([
+                    warning.args = crate::diagnostics::texts(vec![
                         ("kind", "value".to_string()),
                         ("attribute", written.clone()),
                         ("value", tag.to_string()),
@@ -2149,7 +2149,7 @@ impl<'a> Outlining<'a> {
             node,
             "doenet-w0107",
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
-            std::collections::BTreeMap::from([
+            Vec::from([
                 ("componentType", parent.to_string()),
                 ("children", children.clone()),
                 ("rowOfTabular", "false".to_string()),

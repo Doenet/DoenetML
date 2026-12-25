@@ -457,6 +457,10 @@ reference-no-referent = આ સંદર્ભ માટે કંઈ મળ્�
 
 reference-multiple-referents = આ સંદર્ભ માટે એકથી વધુ લક્ષ્ય મળ્યાં: `{ $reference }`
 
+reference-names-nothing = આ સંદર્ભ માટે કંઈ મળ્યું નથી: `{ $reference }`
+
+reference-names-several = આ સંદર્ભ માટે એકથી વધુ લક્ષ્ય મળ્યાં: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` ના { $attribute } ગુણધર્મ માટે અમાન્ય રૂપ.

@@ -528,6 +528,10 @@ reference-no-referent = ПыщӀэм и объект къэгъуэтакъым:
 
 reference-multiple-referents = ПыщӀэм и объект куэд къэгъуэтащ: `{ $reference }`
 
+reference-names-nothing = ПыщӀэм и объект къэгъуэтакъым: `{ $reference }`
+
+reference-names-several = ПыщӀэм и объект куэд къэгъуэтащ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` и { $attribute } атрибутым и формат тэмэмкъым.

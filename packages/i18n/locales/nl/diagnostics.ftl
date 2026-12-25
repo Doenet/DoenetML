@@ -476,6 +476,10 @@ reference-no-referent = Geen doel gevonden voor de verwijzing: `{ $reference }`
 
 reference-multiple-referents = Meerdere doelen gevonden voor de verwijzing: `{ $reference }`
 
+reference-names-nothing = Geen doel gevonden voor de verwijzing: `{ $reference }`
+
+reference-names-several = Meerdere doelen gevonden voor de verwijzing: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Ongeldig formaat voor het attribuut { $attribute } van `<{ $componentType }>`.

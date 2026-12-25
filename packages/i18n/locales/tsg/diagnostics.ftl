@@ -517,6 +517,10 @@ reference-no-referent = Way kiyabaakan nga tinuyu' sin rupa: `{ $reference }`
 
 reference-multiple-referents = Mataud tinuyu' in kiyabaakan sin rupa: `{ $reference }`
 
+reference-names-nothing = Way kiyabaakan nga tinuyu' sin rupa: `{ $reference }`
+
+reference-names-several = Mataud tinuyu' in kiyabaakan sin rupa: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sala' in format sin atribut { $attribute } sin `<{ $componentType }>`.

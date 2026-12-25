@@ -1004,7 +1004,7 @@ fn is_absent(source: &Source) -> bool {
 /// Planning, presentation settings written as a text (ADR 0089).
 impl Planning<'_> {
     /// `source` as a hidden port of element `e`'s plan, after its own.
-    fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
+    pub(super) fn hide(&mut self, t: TemplateId, e: ElemId, source: Source) -> Port {
         let props = &mut self.tables[t.index()].plans[e.index()].props;
         props.push(source);
         Port::table(props.len() - 1)
@@ -1141,7 +1141,7 @@ impl Planning<'_> {
         self.ar.report(d);
     }
 
-    fn choice_text(&mut self, text: &str) -> Source {
+    pub(super) fn choice_text(&mut self, text: &str) -> Source {
         let id = self.ar.intern_literal(self.rd.dast, text);
         Source::Leaf(Leaf::GivenText(Some(id)))
     }
@@ -1315,7 +1315,7 @@ impl Planning<'_> {
                         self.rd.dast.macro_display(m)
                     ),
                     node: Some(node),
-                    args: crate::diagnostics::texts([
+                    args: crate::diagnostics::texts(vec![
                         ("attribute", attr.clone()),
                         ("componentType", tag),
                     ]),

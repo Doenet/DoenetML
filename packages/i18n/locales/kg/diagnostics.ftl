@@ -474,6 +474,10 @@ reference-no-referent = Kima ve kyamonana mu ntinu: `{ $reference }`
 
 reference-multiple-referents = Bima biwombo byamonana mu ntinu: `{ $reference }`
 
+reference-names-nothing = Kima ve kyamonana mu ntinu: `{ $reference }`
+
+reference-names-several = Bima biwombo byamonana mu ntinu: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mpila yambi ya attribute { $attribute } ya `<{ $componentType }>`.

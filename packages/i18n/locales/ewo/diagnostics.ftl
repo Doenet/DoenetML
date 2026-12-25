@@ -477,6 +477,10 @@ reference-no-referent = Éziŋ a yenene asu bilá : `{ $reference }`
 
 reference-multiple-referents = Bilá bebaŋ a yenene asu bilá : `{ $reference }`
 
+reference-names-nothing = Éziŋ a yenene asu bilá : `{ $reference }`
+
+reference-names-several = Bilá bebaŋ a yenene asu bilá : `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Nfasô a si mvɛ̃ te asu attribute { $attribute } ya `<{ $componentType }>`.

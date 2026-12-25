@@ -483,6 +483,10 @@ reference-no-referent = קיין אָביעקט איז ניט געפֿונען �
 
 reference-multiple-referents = מער ווי איין אָביעקט איז געפֿונען געוואָרן פֿאַר דער רעפֿערענץ: `{ $reference }`
 
+reference-names-nothing = קיין אָביעקט איז ניט געפֿונען געוואָרן פֿאַר דער רעפֿערענץ: `{ $reference }`
+
+reference-names-several = מער ווי איין אָביעקט איז געפֿונען געוואָרן פֿאַר דער רעפֿערענץ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = אומגילטיקער פֿאָרמאַט פֿאַרן אַטריבוט { $attribute } פֿון `<{ $componentType }>`.

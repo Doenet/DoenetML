@@ -439,6 +439,10 @@ reference-no-referent = 未找到该引用所指的对象：`{ $reference }`
 
 reference-multiple-referents = 该引用指向了多个对象：`{ $reference }`
 
+reference-names-nothing = 未找到该引用所指的对象：`{ $reference }`
+
+reference-names-several = 该引用指向了多个对象：`{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` 的属性 { $attribute } 格式无效。

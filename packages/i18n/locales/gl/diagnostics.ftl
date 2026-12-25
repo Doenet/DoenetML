@@ -479,6 +479,10 @@ reference-no-referent = Non se atopou ningún referente para a referencia: `{ $r
 
 reference-multiple-referents = Atopáronse varios referentes para a referencia: `{ $reference }`
 
+reference-names-nothing = Non se atopou ningún referente para a referencia: `{ $reference }`
+
+reference-names-several = Atopáronse varios referentes para a referencia: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Formato non válido para o atributo { $attribute } de `<{ $componentType }>`.

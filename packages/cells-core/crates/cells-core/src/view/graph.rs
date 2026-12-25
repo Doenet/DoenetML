@@ -32,16 +32,6 @@ pub(crate) fn flag_or(doc: &Document, c: CompIdx, name: &str, fallback: bool) ->
     }
 }
 
-/// The flag `name` of `c`: its echo where the document reads it or writes
-/// it as a reference (ADR 0127), else as written ([`flag_or`]).
-pub(crate) fn flag_followed(r: &mut Reader<'_>, c: CompIdx, name: &str, fallback: bool) -> bool {
-    let echo = crate::view::read::echo_cell(r.doc, c, name);
-    match echo.and_then(|cell| r.kept(cell)) {
-        Some(v) => v != 0.0,
-        None => flag_or(r.doc, c, name, fallback),
-    }
-}
-
 /// A number as a `Math` prop: the serialized AST the renderers parse.
 fn math_object(v: f64) -> Value {
     json!({ "math_object": js_number(v) })
@@ -64,13 +54,6 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     if prop_cell(r.doc, c, "anchorX").is_none() {
         return Props::new();
     }
-    // Its echo where planned (written as a reference, or read), else as
-    // written: an echo not planned holds no text.
-    let echo = crate::view::read::echo_cell(r.doc, c, "positionFromAnchor")
-        .and_then(|cell| r.kept(cell))
-        .filter(|&v| !crate::program::is_missing(v))
-        .filter(|id| !id.is_nan())
-        .map(|id| crate::view::read::string(r.doc, id));
     // One that is no position is centered (`positionFromAnchor.js`).
     const POSITIONS: [&str; 9] = [
         "center",
@@ -83,12 +66,13 @@ pub(crate) fn anchor_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         "left",
         "right",
     ];
-    let position = echo
-        .or_else(|| r.doc.attr_through(c, "positionFromAnchor"))
+    let position = r
+        .doc
+        .attr_through(c, "positionFromAnchor")
         .map(|p| p.trim().to_lowercase())
         .filter(|p| POSITIONS.contains(&p.as_str()))
         .unwrap_or_else(|| "center".into());
-    let draggable = flag_followed(r, c, "draggable", true);
+    let draggable = flag_or(r.doc, c, "draggable", true);
     let mut out = props([
         (
             "numericalAnchor",
@@ -1221,7 +1205,7 @@ pub(crate) fn contracts() -> Vec<(&'static str, Contract)> {
                 let mut out = props([
                     ("legendElements", legend_elements(r, c).into()),
                     ("position", position.into()),
-                    ("boxed", flag_followed(r, c, "boxed", false).into()),
+                    ("boxed", flag_or(r.doc, c, "boxed", false).into()),
                 ]);
                 // Its layer, 1 unless written (docs/tags/legend.md): above
                 // the curves it describes at layer 0, its box covering them.
@@ -1808,7 +1792,7 @@ fn legend_elements(r: &mut Reader<'_>, c: CompIdx) -> Vec<Value> {
             "point" | "equilibriumPoint" | "endpoint"
         )
     };
-    let closed_swatches = flag_followed(r, c, "displayClosedSwatches", false);
+    let closed_swatches = flag_or(r.doc, c, "displayClosedSwatches", false);
     // Its kind of swatch: 0 a line, 1 a marker, 2 a rectangle.
     let kind = |k: CompIdx| -> usize {
         if is_point(k) {

@@ -508,6 +508,10 @@ reference-no-referent = Wi kyaan fain notn fi di refrans: `{ $reference }`
 
 reference-multiple-referents = Wi fain muo dan wan tin fi di refrans: `{ $reference }`
 
+reference-names-nothing = Wi kyaan fain notn fi di refrans: `{ $reference }`
+
+reference-names-several = Wi fain muo dan wan tin fi di refrans: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Di faamat fi di atribyut { $attribute } a `<{ $componentType }>` no valid.
