@@ -727,7 +727,8 @@ impl Document {
     /// the own value of a type with a value and no expression (a
     /// `<number>`, an `<integer>`, a `<slider>`), or a number leaf that is
     /// no math's value (ADR 0139, amended). A `<number>` that shows a
-    /// math's value or a coordinate shares its cell and doesn't own it.
+    /// math's value or a coordinate shares its cell and doesn't own it. An
+    /// entry a list of numbers holds takes none either.
     fn writes_math_to_number(&self, inv: &crate::tick::invert::Inversion) -> bool {
         let symbolic = |v: f64| crate::program::symbolic_handle(v).is_some();
         if !inv.writes.iter().any(|&(_, v)| symbolic(v)) {
@@ -737,8 +738,12 @@ impl Document {
         let numbers = self.value_cells(Self::number_value);
         inv.writes.iter().any(|(cell, v)| {
             symbolic(*v)
-                && (numbers.contains(cell) && self.owned_by_a_number(*cell)
-                    || inv.symbolic_leaves.contains(cell) && !maths.contains(cell))
+                && (self.owned_by(*cell, |ty| {
+                    numbers.contains(cell) && Self::number_value(ty).is_some()
+                        // A math's own list is its tuple's entries.
+                        || ty.prop_index("expr").is_none()
+                            && ty.shape().entry() == Some(crate::components::EntryKind::Number)
+                }) || inv.symbolic_leaves.contains(cell) && !maths.contains(cell))
         })
     }
 
@@ -750,11 +755,15 @@ impl Document {
     }
 
     /// Whether the element whose state essential cell `cell` is, not one
-    /// that shares it, is of a type with a value and no expression.
-    fn owned_by_a_number(&self, cell: CellIdx) -> bool {
+    /// that shares it, is of a type `of` holds of.
+    fn owned_by(
+        &self,
+        cell: CellIdx,
+        of: impl Fn(crate::components::ComponentType) -> bool,
+    ) -> bool {
         (cell.index().checked_sub(self.essentials().start))
             .and_then(|k| self.built.structure.essential_keys.get(k))
-            .is_some_and(|&(key, _)| Self::number_value(self.loaded.keys.key_type(key)).is_some())
+            .is_some_and(|&(key, _)| of(self.loaded.keys.key_type(key)))
     }
 
     /// The cell of the prop `of` gives for a component's type, of every
