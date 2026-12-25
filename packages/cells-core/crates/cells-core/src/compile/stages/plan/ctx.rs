@@ -2411,7 +2411,8 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether `p` names whole what holds several maths, one value here: a
-    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    /// list input, or a repeat or a collect (the reader's
+    /// `holds_several`).
     pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         let [Step::Elem(x)] = r.steps[..] else {
@@ -5170,6 +5171,12 @@ impl<'a> PlanCtx<'_, 'a> {
             Source::reference(rd.plan_with_prop(ar, self.t, p, "z")?),
             Source::reference(rd.plan_with_prop(ar, self.t, p, "numDimensions")?),
         ]))
+    }
+
+    /// Whether `p` names whole a point of a shape that is in space only
+    /// while a value's points are (ADR 0137).
+    pub(crate) fn names_live_shape(&mut self, p: RefId) -> bool {
+        self.p.rd.names_live_shape(&mut self.p.ar, self.t, p)
     }
 
     /// The first two entries of the math `p` names whole, where it is

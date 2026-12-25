@@ -1078,6 +1078,25 @@ impl<'a> Outlining<'a> {
                 "extend on a <{tag}>: reference its iterations instead, as $r[2]"
             )));
         }
+        // An input made of boxes (a `<matrixInput>`): an extend's boxes are
+        // its source's, so it has no size or start of its own, and a
+        // `copyWithState`'s would start as the `prefill`, not as they are.
+        if repeats && component_type.is_input() {
+            let own = ["numRows", "numColumns", "prefill", "defaultEntry"]
+                .into_iter()
+                .find(|n| d.attr_peek(el, n).is_some());
+            match (d.copy_kind(el), own) {
+                (Some(CopyKind::CopyWithState), _) => {
+                    return Err(Error::Unsupported(format!("copyWithState of a <{tag}>")));
+                }
+                (Some(CopyKind::Extend), Some(name)) => {
+                    return Err(Error::Unsupported(format!(
+                        "`{name}` on an extend of a <{tag}>, whose boxes are its source's"
+                    )));
+                }
+                _ => {}
+            }
+        }
         // The same name for an iteration's value and its index would make
         // one of them unreachable (REPEATS-1.1): an error at `indexName`,
         // and the repeat is made as if it were not written (DIAGNOSTICS-2.8,

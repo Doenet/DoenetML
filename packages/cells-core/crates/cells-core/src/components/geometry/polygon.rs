@@ -346,6 +346,7 @@ pub(super) fn plan_vertices(
         &vertices,
         &vertex_ports,
         Some([ports.cx, ports.cy]),
+        None,
     )?;
     let dims = match component_type {
         ComponentType::Polygon => (ports.numDimensions, ports.inSpace),
@@ -499,13 +500,15 @@ pub(super) fn held_point(
 /// their defaults, in the plane), and the ports of its `center`. None when
 /// the DoenetML gives every point two coordinates. A point of a list over a
 /// value has as many as that value's entry, so the shape's dimension
-/// follows it (#2989).
+/// follows it (#2989). A point at its default is `rise` above the first,
+/// where that is given, else at 0.
 pub(super) fn in_space(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     points: &[GivenPoint],
     xy: &[[Port; 2]],
     center: Option<[Port; 2]>,
+    rise: Option<Port>,
 ) -> Result<Option<Space>> {
     let spatial = points.iter().any(|p| p.z().is_some());
     let mut follows = false;
@@ -527,7 +530,12 @@ pub(super) fn in_space(
                 live.push(three);
                 z
             }
-            _ => wiring.hidden(Source::constant(0.0)),
+            _ => match (rise, zs.first()) {
+                (Some(rise), Some(&first)) if k >= points.len() => {
+                    wiring.hidden(Source::computed(OpSpec::Add, vec![first, rise]))
+                }
+                _ => wiring.hidden(Source::constant(0.0)),
+            },
         };
         zs.push(z);
     }
