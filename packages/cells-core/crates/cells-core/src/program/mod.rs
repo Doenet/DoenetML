@@ -1803,8 +1803,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 1.0,
             };
         }
-        SymKind::SubstituteFunction { .. } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+        SymKind::SubstituteFunction { lists, .. } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            // A list with no items is missing, and gives no input.
+            for (k, v) in vals.iter_mut().skip(10).take(64).enumerate() {
+                if lists >> k & 1 == 1 && is_missing(*v) {
+                    *v = engine.empty_list().to_value();
+                }
+            }
             out[0] = substitute_function(engine, &vals).to_value();
         }
         SymKind::IterateFunction { n } => {

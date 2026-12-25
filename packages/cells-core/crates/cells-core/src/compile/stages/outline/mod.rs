@@ -355,7 +355,7 @@ impl<'a> Outlining<'a> {
         self.mark_superseded();
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
-        self.make_case_lists();
+        self.make_case_lists(0);
         self.type_copies_of_substitutes();
         self.repeat_computed_picks();
         let waiting = self.work.macros.len();
@@ -392,8 +392,15 @@ impl<'a> Outlining<'a> {
         }
         self.repeat_computed_picks();
         // The lists a copied choice's options hold settle now, as the
-        // source's did.
+        // source's did, those made of what its cases hold among them.
+        let copied = self.settled.choices.len() > with_props;
+        if copied {
+            self.make_case_lists(with_props);
+        }
         self.settle_lists();
+        if copied {
+            self.drop_unlike_case_lists();
+        }
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs(templates);
         self.make_awaiting_container_refs();

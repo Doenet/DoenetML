@@ -1205,12 +1205,22 @@ impl<'a> Planning<'a> {
         let [ListPiece::Reference(p) | ListPiece::Element(p)] = *pieces else {
             return None;
         };
-        if !self.shows_none_at_times(t, p) {
+        let mut plan = self.ar.refs[p.index()].clone();
+        // The list made in each case of what it holds, where they hold
+        // different numbers of values (#4581).
+        let p = if let Some(cid) = self.rd.whole_cases_list(&plan) {
+            if self.rd.choice(cid).conditions.iter().any(Option::is_none) {
+                return None;
+            }
+            plan.steps.pop();
+            self.ar.push_ref(plan.clone())
+        } else if self.shows_none_at_times(t, p) {
+            p
+        } else {
             return None;
-        }
+        };
         let (rt, x) = self.choice_named(t, p)?;
         let ty = self.rd.referent_row(rt, x).component_type;
-        let mut plan = self.ar.refs[p.index()].clone();
         plan.prop = Some(RefProp::named(ty, "choice")?);
         Some(self.ar.push_ref(plan))
     }
