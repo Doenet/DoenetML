@@ -131,4 +131,29 @@ spec! {
         request { "vs[2].x" = 5, "vs[2].y" = 4 }
         expect { "r[2].P.coords" = (5, 4), "r[1].P.coords" = (0, 1) }
     }
+
+    case "a list of points among an operator's operands is its points" {
+        doenet r#"<graph><polygon name="g" vertices="(3,4) (1,2) (5,0)"/></graph>
+                  <sort name="o">$g.vertices</sort><max name="p2">$g.vertices</max>
+                  <sum name="p3">$g.vertices (7,8)</sum><mean name="p4">$g.vertices</mean>
+                  <sum name="p5" simplify>$g.vertices</sum>"#;
+        expect { "o[1].coords" = (1, 2), "o[3].coords" = (5, 0), "p2.expr" = "max((3, 4), (1, 2), (5, 0))",
+                 "p3.expr" = "(3, 4) + (1, 2) + (5, 0) + (7, 8)",
+                 "p4.expr" = "((3, 4) + (1, 2) + (5, 0))/3", "p5.expr" = "(9, 6)" }
+        request { "g.vertex1" = (0, 1) }
+        expect { "p5.expr" = "(6, 3)" }
+    }
+
+    case "points written after a list of points of a live length follow its count" {
+        doenet r#"<function name="f">x/2</function><mathInput name="n" prefill="2"/>
+                  <graph><cobwebPolyline name="cw" function="$f" numPoints="$n" initialPoint="(2,0)"/></graph>
+                  <pointList name="l">(9,9) $cw.vertices (7,8) (5,6)</pointList>"#;
+        diagnostics["doenet-w0267"]
+        expect { "l.numPoints" = 5, "l.point4" = (7, 8), "l.point5" = (5, 6) }
+        request { "n.expr" = "3" }
+        expect { "l.numPoints" = 6, "l.point4" = (0, 0), "l.point5" = (7, 8), "l.point6" = (5, 6) }
+        request { "l.point5" = (1, 1) }
+        request { "n.expr" = "1" }
+        expect { "l.numPoints" = 4, "l.point2" = (2, 0), "l.point3" = (1, 1) }
+    }
 }

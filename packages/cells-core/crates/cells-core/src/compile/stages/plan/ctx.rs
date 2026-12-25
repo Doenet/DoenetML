@@ -1043,8 +1043,8 @@ impl<'a> PlanCtx<'_, 'a> {
     /// and an element's its LaTeX, a space between two side by side, and
     /// an input written there and left empty a blank to write on
     /// (`MATH_BLANK_LATEX`). In hidden ports of `wiring`. None when only a
-    /// build knows: an element that has no LaTeX or text (a `<p>`), or a
-    /// row's `number` that is a reference.
+    /// build knows: an element that has no LaTeX or text (a `<p>`), a row's
+    /// `number` or `hide` that is a reference, or rows a repeat gives.
     pub(crate) fn notation_latex(
         &mut self,
         wiring: &mut ElemWiring,
@@ -1069,9 +1069,23 @@ impl<'a> PlanCtx<'_, 'a> {
                 None => None,
             });
         };
+        // The rows a repeat, a group or a conditional gives among them only a
+        // build knows.
+        if children.iter().any(|ch| {
+            matches!(*ch, Child::Elem(k)
+                if self.p.rd.own_row(t, k).component_type.structure_kind().is_some())
+        }) {
+            return Ok(None);
+        }
         let mut parts = Vec::new();
-        for (i, &row) in row_elems.iter().enumerate() {
-            if i > 0 {
+        for &row in &row_elems {
+            // A hidden row is left out, as its display leaves it.
+            match self.written_hide(row) {
+                None => return Ok(None),
+                Some(true) => continue,
+                Some(false) => {}
+            }
+            if !parts.is_empty() {
                 parts.push(self.literal_port(wiring, "\\\\"));
             }
             let numbered = match self.written_flag(row, "number") {
@@ -2681,17 +2695,23 @@ impl<'a> PlanCtx<'_, 'a> {
         if notation && plan_prop_none {
             return self.with_prop(p, "text").ok();
         }
-        // Its `text` is made only where read (ADR 0127): else its value.
         let shown = shown_text(ty)?;
-        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
-            && crate::compile::unread_derived(&ty.prop_defs()[i])
-        {
-            return None;
-        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         plan.prop = Some(shown);
         plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// The kind of the entry `p` names in a list that orders its operands
+    /// ([`Planning::operands_kind`]).
+    pub(crate) fn operands_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        self.p.operands_kind(self.t, p)
+    }
+
+    /// Whose display settings the value `p` names shows by in a text
+    /// ([`Planning::shown_by`]); None for the usual ones.
+    pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
+        self.p.shown_by(self.t, p)
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -4260,6 +4280,27 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The pieces of a text `p` names whole (`$t.list`, #2988): a reference
+    /// to how many there are and one to each of the first `cap`.
+    pub(crate) fn piece_items(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let name = self.p.rd.pieces_count(&self.p.ar, p)?;
+        let mut count = self.p.ar.refs[p.index()].clone();
+        let of = count.prop?.of;
+        count.prop = Some(RefProp::of(of, of.resolve_prop(name)?));
+        let count = self.p.ar.push_ref(count);
+        let items = (1..=cap)
+            .map(|k| {
+                let mut one = self.p.ar.refs[p.index()].clone();
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(k as i64),
+                    width: EntryIndex::IN_HANDLE,
+                });
+                self.p.ar.push_ref(one)
+            })
+            .collect();
         Some((count, items))
     }
 
@@ -6494,12 +6535,19 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,
 /// or a math input's private `shownText`, its scripts in Unicode where its
-/// `text` writes them with `_` and `^` (#3603).
-fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+/// `text` writes them with `_` and `^` (#3603). None where it is not made:
+/// one no reference names (ADR 0127), whose value is read instead.
+pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
     use crate::compile::ir::RefProp;
     use crate::components::{PropAt, PropSel};
-    match ty.prop_index("shownText") {
-        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
-        None => RefProp::named(ty, "text"),
+    let shown = match ty.prop_index("shownText") {
+        Some(i) => RefProp::of(ty, PropSel::At(PropAt::Position(i))),
+        None => RefProp::named(ty, "text")?,
+    };
+    match shown.sel {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+            None
+        }
+        _ => Some(shown),
     }
 }

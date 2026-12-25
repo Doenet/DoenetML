@@ -426,6 +426,39 @@ impl<'a> SourceReader<'a> {
         })
     }
 
+    /// The prop that counts the pieces reference `p` names whole, by a path
+    /// of names alone: `numListItems` for a text's `list`, `numWords` for
+    /// its `words`, `numCharacters` for a text input's `characters`
+    /// (#2988). A list
+    /// that reads them has each as an entry (LISTS-2.5). None for anything
+    /// else.
+    pub(in crate::compile) fn pieces_count(&self, ar: &Arenas, p: RefId) -> Option<&'static str> {
+        use crate::program::text_ops::SplitBy;
+        let plan = &ar.refs[p.index()];
+        if plan.then.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let rp = plan.prop?;
+        match crate::components::operators::split::pieces::split_of(rp.of, &rp.name())? {
+            SplitBy::ListItem => Some("numListItems"),
+            SplitBy::TextWord => Some("numWords"),
+            // A `<text>`'s count is of the text as shown, each run of
+            // spaces one, and its pieces are of the text as held.
+            SplitBy::Character
+                if matches!(
+                    rp.of.response(),
+                    Some(crate::components::ResponseKind::Text(_))
+                ) =>
+            {
+                Some("numCharacters")
+            }
+            _ => None,
+        }
+    }
+
     /// Has reference `p` of template `t`, read as a value, name the list of
     /// the values chosen where it is a bare one to a choice input that
     /// selects several (choiceInput.select-multiple, #3691), so what takes
@@ -8914,7 +8947,19 @@ impl<'a> SourceReader<'a> {
             (false, false) => ("option", "option picked"),
         };
         let named = name_put_in(d, m, i, index, "P");
+        let mut args = self.branch_args(def, &self.elem_label(def.at.0, def.at.1), &several);
+        args.extend([
+            ("reference", format!("${}", d.macro_written(m))),
+            (
+                "what",
+                if index.is_some() { "index" } else { "property" }.to_string(),
+            ),
+            ("hasSuggestion", "true".to_string()),
+            ("suggestion", format!("${named}")),
+        ]);
         Some(Error::IndexIntoBranches {
+            // reference-branches-hold-several
+            code: "doenet-w0191",
             written: format!("${}", d.macro_written(m)),
             reason: format!(
                 "{} after a `<{}>` reads what the {shown} holds, which must be one component in every {branch}, and {} several. To use a component inside, give it a name in each, such as `P`, and write `${named}`.",
@@ -8929,8 +8974,48 @@ impl<'a> SourceReader<'a> {
                 who_holds(def, &several),
             ),
             mark: m,
-            args: Box::default(),
+            args: Box::new(args),
         })
+    }
+
+    /// The values that say which branches of choice `def`, labelled `label`,
+    /// a message is about: those numbered `which`, the `<else>` apart.
+    fn branch_args(
+        &self,
+        def: &ChoiceDef,
+        label: &str,
+        which: &[usize],
+    ) -> Vec<(&'static str, String)> {
+        let unnamed = label.starts_with('<');
+        let (otherwise, numbered): (Vec<usize>, Vec<usize>) =
+            which.iter().partition(|&&k| is_else(def, k));
+        let flag = |yes: bool| if yes { "true" } else { "other" }.to_string();
+        vec![
+            (
+                "branch",
+                if def.reactive { "case" } else { "option" }.to_string(),
+            ),
+            ("hasName", flag(!unnamed)),
+            (
+                "container",
+                match unnamed {
+                    true => self.outlined(def.at.0).elems[def.at.1.index()]
+                        .component_type
+                        .tag()
+                        .to_string(),
+                    false => label.to_string(),
+                },
+            ),
+            ("withElse", flag(!otherwise.is_empty())),
+            (
+                "ordinals",
+                numbered
+                    .iter()
+                    .map(|k| (k + 1).to_string())
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ),
+        ]
     }
 
     /// Whether child `c` is text of nothing but spaces.
@@ -9084,23 +9169,39 @@ impl<'a> SourceReader<'a> {
             .filter(|&k| held[k].is_some())
             .collect();
         let source = held.iter().flatten().flatten().next().cloned();
+        let mut args = self.branch_args(def, &label, &several);
+        args.push(("reference", format!("${}", self.dast.macro_written(mark))));
         let detail = if several.is_empty() {
-            let mut types = def.branches.iter().filter_map(|&b| {
-                self.one_elem(b)
-                    .map(|x| self.outlined(b).elems[x.index()].component_type)
+            // One holding no component holds text.
+            let mut tags = def.branches.iter().map(|&b| {
+                self.one_elem(b).map_or("text", |x| {
+                    self.outlined(b).elems[x.index()].component_type.tag()
+                })
             });
-            let first = types.next();
-            let second = types.find(|&ty| Some(ty) != first);
-            match (first, second) {
-                (Some(a), Some(b)) => format!(
-                    "one holds a `<{}>` and another a `<{}>`. Hold one type in each.",
-                    a.tag(),
-                    b.tag()
-                ),
-                _ => "their types do not join. Hold one type in each.".into(),
-            }
+            let first = tags.next().unwrap_or("text");
+            // Text in each: an index into a text (NAMES-1.3).
+            let Some(second) = tags.find(|&tag| tag != first) else {
+                return Error::AtNode {
+                    mark,
+                    error: Box::new(Error::NotIndexable(display.to_string())),
+                };
+            };
+            args.extend([
+                ("reason", "types".to_string()),
+                ("firstType", first.to_string()),
+                ("secondType", second.to_string()),
+            ]);
+            format!("one holds a `<{first}>` and another a `<{second}>`. Hold one type in each.")
         } else {
             let who = who_holds(def, &several);
+            args.extend([
+                ("reason", "several".to_string()),
+                (
+                    "byReference",
+                    if source.is_some() { "true" } else { "other" }.to_string(),
+                ),
+            ]);
+            args.extend(source.clone().map(|s| ("source", s)));
             match &source {
                 Some(source) => format!(
                     "{who} several. To use a component inside, write the group as `<group name=\"h\" extend=\"{source}\"/>` in each, and refer to the component by both names: a name inside `{source}` is the copy's own."
@@ -9110,14 +9211,14 @@ impl<'a> SourceReader<'a> {
                 ),
             }
         };
-        let _ = display;
         Error::IndexIntoBranches {
+            code: INTO_BRANCHES,
             written: format!("${}", self.dast.macro_written(mark)),
             reason: format!(
                 "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
-            args: Box::default(),
+            args: Box::new(args),
         }
     }
 
@@ -9167,7 +9268,15 @@ impl<'a> SourceReader<'a> {
             ("option", "the pick")
         };
         let choice = self.elem_label(def.at.0, def.at.1);
+        let mut args = self.branch_args(def, &self.names().path_text(id).to_string(), &[]);
+        args.extend([
+            ("reference", format!("${}", self.dast.macro_written(mark))),
+            ("reason", "types".to_string()),
+            ("firstType", a.tag().to_string()),
+            ("secondType", b.tag().to_string()),
+        ]);
         Some(Error::IndexIntoBranches {
+            code: INTO_BRANCHES,
             written: format!("${}", self.dast.macro_written(mark)),
             reason: format!(
                 "`{}` shows a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so what the index reaches into would change with {shown}. Hold one type in each.",
@@ -9176,7 +9285,7 @@ impl<'a> SourceReader<'a> {
                 b.tag(),
             ),
             mark,
-            args: Box::default(),
+            args: Box::new(args),
         })
     }
 
@@ -9854,17 +9963,25 @@ impl<'a> SourceReader<'a> {
     }
 }
 
+/// Whether branch `k` of choice `def` is its `<else>`.
+fn is_else(def: &ChoiceDef, k: usize) -> bool {
+    def.reactive && def.conditions.get(k).is_some_and(Option::is_none)
+}
+
+/// The code of an index after a choice, or after what a name in each of its
+/// branches shows, that names no one component (reference-index-into-branches).
+const INTO_BRANCHES: &str = "doenet-e0095";
+
 /// Which of choice `def`'s branches `several` hold several, for a message:
 /// `options 2 and 3 hold`, `case 1 and the &lt;else&gt; hold`.
 fn who_holds(def: &ChoiceDef, several: &[usize]) -> String {
     let branch = if def.reactive { "case" } else { "option" };
-    let is_else = |k: usize| def.reactive && def.conditions.get(k).is_some_and(Option::is_none);
     let cases: Vec<String> = several
         .iter()
-        .filter(|&&k| !is_else(k))
+        .filter(|&&k| !is_else(def, k))
         .map(|k| (k + 1).to_string())
         .collect();
-    let with_else = several.iter().any(|&k| is_else(k));
+    let with_else = several.iter().any(|&k| is_else(def, k));
     let cases = match cases.len() {
         0 => String::new(),
         1 => format!("{branch} {}", cases[0]),

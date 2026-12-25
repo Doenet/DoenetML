@@ -679,6 +679,7 @@ impl<'a> Planning<'a> {
                 if shows_number
                     && (self.rd.names_several_whole(&self.ar, t, *p)
                         || self.rd.names_a_collect(&self.ar, t, *p)
+                        || self.rd.names_a_list_prop(&self.ar, t, *p)
                         || self.rd.names_a_list_value(&self.ar, t, *p)) =>
             {
                 let node = self.ar.refs[p.index()].node;
