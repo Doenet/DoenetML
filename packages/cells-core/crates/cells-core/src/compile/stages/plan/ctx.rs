@@ -6023,7 +6023,11 @@ impl<'a> PlanCtx<'_, 'a> {
                 },
                 _ => None,
             };
-            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+            // A split counts its pieces by another name.
+            let Some(p) = counts.and_then(|k| {
+                self.child_prop(k, "numItems")
+                    .or_else(|| self.child_prop(k, "numComponents"))
+            }) else {
                 n += 1;
                 continue;
             };

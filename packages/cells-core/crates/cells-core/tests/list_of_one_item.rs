@@ -34,6 +34,7 @@ fn a_tag_of_several_values_alone_is_its_items() {
             r#"<sequence type="math" from="x" step="x" length="3"/>"#,
             "3|3|2 x|x, 2 x, 3 x",
         ),
+        ("<split>x+1</split>", "3|3|+|x, +, 1"),
         ("<sort>3 1 2</sort>", "3|3|2|1, 2, 3"),
         ("<sort>b a</sort>", "2|2|b|a, b"),
         (r#"<shuffle type="text">a a</shuffle>"#, "2|2|a|a, a"),
