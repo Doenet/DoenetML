@@ -1297,16 +1297,6 @@ steps:
               - { ref: $mi, value: "y = -x + 3" }
               - { ref: $mu, value: "v = 3u - 2" }
               - { ref: $g3.l.slope, value: -1 }
-expectedFailures:
-    cells:
-        ref: "#4102"
-        reason: "the drag isn't written back to the input"
-        fails:
-            - "after step 1 (drag): $mi is"
-            - "after step 1 (drag): $g1.l.yIntercept is"
-            - "after step 1 (drag): $g2.l.yIntercept is"
-            - "after step 2 (drag): $mu is"
-            - "after step 2 (drag): $g3.k.yIntercept is"
 ```
 
 ```yaml case
