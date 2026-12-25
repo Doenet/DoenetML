@@ -1977,7 +1977,7 @@ equals itself; what shows as `＿` equals nothing.
 
 **Related.** VALUES-1.3, VALUES-2.5.
 
-**Status.** Known violation: #4486 (the cells core: a text of a blank math isn't a blank).
+**Status.** Holds.
 
 **Cases.**
 
@@ -2033,13 +2033,6 @@ expect:
 steps:
     - { do: typeText, name: ti, value: hello, expect: { showsOf: [{ name: s, shows: "[hello] [] [＿] [ahello b] [＿] [x ＿ y]" }, { name: eq, shows: "false|false|true|false" }] } }
     - { do: typeMath, name: mi, value: "2", expect: { showsOf: [{ name: s, shows: "[hello] [] [2] [ahello b] [2] [x 2 y]" }, { name: bk, shows: "true|false|false" }, { name: bh, shows: "true|false|false|true|true" }] } }
-expectedFailures:
-    cells:
-        ref: "#4486"
-        reason: "a text of a blank math is a text that holds ＿, equal to itself"
-        fails:
-            - "after the load: bk shows"
-            - "after the load: bh shows"
 ```
 
 ```yaml case
@@ -2176,17 +2169,6 @@ expectedFailures:
             - 'after the load: no warning at "<math name=\"bad\">@</math>"'
             - 'after step 1 (typeText): no warning at "<math name=\"bad\">@</math>"'
             - 'after step 2 (typeMath): no warning at "<math name=\"bad\">@</math>"'
-    cells:
-        ref: "#4486, #4490"
-        reason: "a text of a blank math isn't blank, and a blank written in an <isBlank> is a warning"
-        fails:
-            - "after the load: t shows"
-            - 'after the load: unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after the load: unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
-            - 'after step 1 (typeText): unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after step 1 (typeText): unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
-            - 'after step 2 (typeMath): unexpected warning cells-bad-math at "<isBlank>＿</isBlank>"'
-            - 'after step 2 (typeMath): unexpected warning cells-bad-math at "<isBlank>()</isBlank>"'
 ```
 
 ```yaml case
@@ -2686,7 +2668,7 @@ not the reference, and shows `NaN` for `<number>$b</number>`); #2854 (some mixes
 warning); #3553 (a number written as an expression in a `<boolean>`, such as `abs(-2)`, is `true`
 when it isn't zero, with no warning), #4485 (the cells core reads a number in a boolean attribute as
 true or false, with no warning), #4513 (the cells core: a component a value tag can't read is an
-error or has no warning), #4541 (a boolean in a point's `x` counts as 1), #4542 (and a number in
+error or has no warning), #4541 (a boolean in a list of points counts as 1), #4542 (and a number in
 `<and>`, `<or>` or `<not>` as true).
 
 **Cases.**
@@ -3517,10 +3499,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#4541"
-        reason: "a boolean in x or in a list of points is 1 with no warning, and one alone in a point is an error"
+        reason: "a boolean in a list of points is 1 with no warning, and one alone in a point is an error"
         fails:
             - "after the load: p shows"
-            - "after the load: renders Q: coords"
             - 'after the load: no warning at "$b"'
             - 'after the load: unexpected error cells-arity-mismatch at "<point>$b</point>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<list type=\"point\">(1,2) $b</list>"'
@@ -3730,12 +3711,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$n\""'
             - 'after the load: unexpected warning doenet-w0203 at "hide=\"$b = 1\""'
             - 'after the load: unexpected warning doenet-w0203 at "<boolean copy=\"$c\">$n</boolean>"'
-    cells:
-        ref: "#4541"
-        reason: "a boolean in x is 1, with no warning"
-        fails:
-            - "after the load: renders Q: coords"
-            - 'after the load: no warning at "$b"'
 ```
 
 ---
