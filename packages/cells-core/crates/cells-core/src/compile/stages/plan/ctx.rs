@@ -2178,6 +2178,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.target_through_one(self.t, p)
     }
 
+    /// Reference `p` to a select of one whose pick is one list written
+    /// whole, as that list; None for any other.
+    pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
+        self.p.one_pick_whole(self.t, p)
+    }
+
     /// How a point is constrained to what `p` names: its type's
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
@@ -5360,12 +5366,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        let mut n = 0;
+        self.child_count_of(self.e)
+    }
+
+    /// The most components a `held_by` among the element's children
+    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
+    /// children, or of such a one's, is one it can't count
+    /// ([`Self::child_count`]) or a reference.
+    pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
+        let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
             match c {
                 Child::Text(_) => {}
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty == held_by {
+                        most = most.max(self.child_count_of(k)?);
+                    } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(most)
+    }
+
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, e, k).component_type;
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }

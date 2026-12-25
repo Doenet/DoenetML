@@ -3677,7 +3677,14 @@ impl<'a> SourceReader<'a> {
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
-                            Body::Repeat { .. } => !iface_single,
+                            // So is a list over a value in every option: an
+                            // entry of the pick's value (#4531).
+                            Body::Repeat { .. } => {
+                                !iface_single
+                                    && !crate::components::values::over_value::is_over_value(
+                                        self.outlined(cur_t).elems[x.index()].component_type,
+                                    )
+                            }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
@@ -3775,7 +3782,14 @@ impl<'a> SourceReader<'a> {
                         && match self.outlined(cur_t).elems[x.index()].body {
                             // In a select's one option, the same in every
                             // pick: indexed as written (#3901).
-                            Body::Repeat { .. } => !iface_single,
+                            // So is a list over a value in every option: an
+                            // entry of the pick's value (#4531).
+                            Body::Repeat { .. } => {
+                                !iface_single
+                                    && !crate::components::values::over_value::is_over_value(
+                                        self.outlined(cur_t).elems[x.index()].component_type,
+                                    )
+                            }
                             Body::Choice(c) => !(iface_single && !self.choice(c).reactive),
                             _ => self.elem(cur_t, x).component_type.holds_list_points(),
                         }
@@ -5785,8 +5799,8 @@ impl<'a> SourceReader<'a> {
         if indices.len() < 2 {
             return Err(Error::Unsupported(format!(
                 "'${display}': both of a curve's control vectors or points at a through point, \
-                 or all of them: name a side's ({})",
-                members.join(", ")
+                 or all of them: name one by a second index, 1 for the side before the point \
+                 and 2 for the side after (`$c.{written}[2][1]`)"
             )));
         }
         let side = self.plan_entry_index(ar, t, scope, indices[1], display)?;

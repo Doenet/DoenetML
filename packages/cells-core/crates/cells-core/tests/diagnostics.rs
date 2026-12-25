@@ -1192,3 +1192,35 @@ fn unusable_parameters_send_their_values() {
         ])
     );
 }
+
+/// `type` on an extend of a list says where `type` can be written: on
+/// the `<list>` the extend names, when that is a `<list>` written as one
+/// (`sourceIsList`), else nowhere but a `copy` (doenet-e0056).
+#[test]
+fn a_type_on_a_lists_extend_says_whether_the_source_takes_one() {
+    let source_is_list = |src: &str| -> Option<String> {
+        let list = diagnose_src(src);
+        let d = list
+            .iter()
+            .find(|d| d.code == "doenet-e0056")
+            .unwrap_or_else(|| panic!("no doenet-e0056: {list:?}"));
+        d.args
+            .iter()
+            .find(|(k, _)| k.to_string() == "sourceIsList")
+            .map(|(_, v)| v.to_string())
+    };
+    assert_eq!(
+        source_is_list(
+            r#"<list name="ml" type="math"><math>1</math></list><list name="e" extend="$ml" type="math">3</list>"#
+        )
+        .as_deref(),
+        Some("yes")
+    );
+    assert_eq!(
+        source_is_list(
+            r#"<list name="ml" type="math"><math>1</math></list><list name="m2" extend="$ml"/><list extend="$m2" type="math"/>"#
+        )
+        .as_deref(),
+        Some("no")
+    );
+}
