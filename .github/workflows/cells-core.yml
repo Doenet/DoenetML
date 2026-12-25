@@ -36,8 +36,9 @@ jobs:
     test:
         name: Cargo test (cells core)
         runs-on: ubuntu-latest
-        # A cold cache builds every test binary; a run takes well under this.
-        timeout-minutes: 30
+        # On a cold cache the native tests alone, builds included, took 26
+        # minutes (#4810, 2026-12-25); the wasm32 and docs steps follow them.
+        timeout-minutes: 45
 
         steps:
             - uses: actions/checkout@v6
