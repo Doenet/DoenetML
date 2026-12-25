@@ -890,7 +890,7 @@ impl<'a> Planning<'a> {
         mark_aggregates(component_type, &mut props);
         let plan = &mut self.tables[t.index()].plans[e.index()];
         plan.props = props;
-        if component_type.given_coords().is_some() {
+        if component_type.has_list_ports() {
             plan.list = ListLen::AsReferent;
         }
     }

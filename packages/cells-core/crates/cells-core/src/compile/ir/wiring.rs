@@ -391,7 +391,7 @@ impl ElemWiring {
     /// `n_points` entries after the table's props: two public ports a point
     /// (`item`), one a value (`entry`).
     pub(crate) fn with_list(component_type: ComponentType, n_points: usize) -> Self {
-        debug_assert!(component_type.given_coords().is_some());
+        debug_assert!(component_type.has_list_ports());
         let mut wiring = Self::of(component_type);
         wiring.n_points = n_points;
         wiring.props.resize(wiring.n_public(), None);
@@ -942,7 +942,7 @@ impl ElemWiring {
         }
         let list = if let Some(entry) = self.own_entry {
             ListLen::Entries(self.n_points as u32, entry)
-        } else if self.component_type.given_coords().is_some() {
+        } else if self.component_type.has_list_ports() {
             ListLen::Points(self.n_points as u32)
         } else {
             ListLen::None

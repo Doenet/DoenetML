@@ -921,10 +921,12 @@ impl<'a> Outlining<'a> {
             return;
         }
         // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
+        // Only elements are gathered, so an element with none allocates nothing.
         let mut within: Vec<NodeId> = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
         while let Some(c) = within.pop() {
             if d.kind(c) != NodeKind::Element {
