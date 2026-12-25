@@ -157,7 +157,10 @@ fn values(attrs: Attrs) -> Result<Values> {
     );
     let (from, step, length) =
         sequence_parameters(given.0, given.1, given.2, given.3).ok_or_else(|| {
-            Error::Unsupported("<sequence> with from, to, step and length all given".into())
+            Error::UnsupportedFor {
+                reason: "allFour",
+                message: "<sequence> with from, to, step and length all given".into(),
+            }
         })?;
     let exclude = exclude
         .into_iter()
