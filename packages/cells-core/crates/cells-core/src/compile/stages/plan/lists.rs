@@ -909,6 +909,15 @@ impl<'a> Planning<'a> {
         }
     }
 
+    /// The shape whose points reference `p` of template `t` names by an
+    /// index into a repeat (`$r[$i].P.vertices`).
+    pub(super) fn shape_by_index(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        self.rd
+            .names_points_by_index(&self.ar, t, p)
+            .then(|| self.indexed_elem(t, &self.ar.refs[p.index()], false))
+            .flatten()
+    }
+
     /// How many entries value list `at` ([`Self::indexed_list`]) has.
     fn indexed_len(
         &self,

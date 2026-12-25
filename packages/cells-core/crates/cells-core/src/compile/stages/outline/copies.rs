@@ -1684,6 +1684,16 @@ impl Outlining<'_> {
         {
             return true;
         }
+        // A list by an index into a repeat or a collect, named after it or
+        // written with more items (`$r[$i].l`), or a shape's points so: its
+        // items, then those written.
+        if tag == "list"
+            && d.attr_name(a).eq_ignore_ascii_case("extend")
+            && d.attr_peek(node, "type").is_none()
+            && self.rd().names_list_by_index(&self.ar, t, p, blank)
+        {
+            return true;
+        }
         if !is_list {
             return false;
         }

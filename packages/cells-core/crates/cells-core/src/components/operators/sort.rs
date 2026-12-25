@@ -590,6 +590,14 @@ pub(crate) fn wire_order(
         }
     }
     let mut ops = operands_of(ctx, entries, pieces)?;
+    // The entries of lists by `value` are what they sort by anyway.
+    let by_prop = by_prop.filter(|name| {
+        !name.eq_ignore_ascii_case("value")
+            || ops.iter().any(|o| match o.entry {
+                ListEntry::Ref(p) => ctx.ref_of_elem(p).is_some(),
+                _ => false,
+            })
+    });
     let converted = how
         .r#type
         .as_deref()
@@ -1169,6 +1177,13 @@ fn prop_key(
     }
     if kind == ValueKind::Number && is("value") {
         return Ok(wiring.hidden(Source::reference(p)));
+    }
+    if kind == ValueKind::Math
+        && is("number")
+        && let Some(id) = ctx.entry_math(e)
+    {
+        let m = wiring.hidden(Source::sym_expr(id, Post::None));
+        return Ok(wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![m])));
     }
     if ty.prop_defs().iter().any(|d| is(d.name)) {
         return Err(Error::Unsupported(format!(

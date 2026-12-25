@@ -1622,6 +1622,30 @@ impl<'a> SourceReader<'a> {
             }
     }
 
+    /// Whether reference `p` of template `t` names whole a list by an index
+    /// into a repeat or a collect, or a shape's points so. Not where the
+    /// index is all that names it and it is read `alone`, which a bare
+    /// extend is made from.
+    pub(in crate::compile) fn names_list_by_index(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+        alone: bool,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() {
+            return self.names_points_by_index(ar, t, p);
+        }
+        plan.entries.is_empty()
+            && plan.then.is_none()
+            && goes_by_index(&plan.steps)
+            && !(alone && !matches!(plan.steps.last(), Some(Step::Elem(_))))
+            && matches!(self.ref_target_type(ar, t, p),
+                Ok(Some(ty)) if crate::components::values::list::is_list(ty)
+                    || crate::components::values::list::is_typed_list(ty))
+    }
+
     /// Whether reference `p` of template `t` names whole, by a path of
     /// names alone, a list of points whose count is a cell: a cobweb's
     /// `vertices`, an `<intersection>`'s points; or a list of points by an
