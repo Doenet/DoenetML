@@ -142,7 +142,7 @@ impl Outlining<'_> {
     }
 
     /// Each iteration of a repeat written in a typed list that is one bare
-    /// reference to something outside it (`<numberList><repeat …>$ns[$j]
+    /// reference to something outside it, or to a property of its item (`<numberList><repeat …>$ns[$j]
     /// </repeat></numberList>`, CORE-REQUESTS row 175): an element of the
     /// list's entry type extending the reference where it stands, as
     /// `<number extend="$ns[$j]"/>` would be, so each iteration is one
@@ -203,7 +203,10 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
             .ok()
-            .filter(|&p| self.ar.refs[p.index()].hops > 0);
+            .filter(|&p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.hops > 0 || plan.prop.is_some() || !plan.entries.is_empty()
+            });
         let Some(p) = p else {
             self.ar.truncate_refs(n);
             return None;

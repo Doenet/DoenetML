@@ -1468,6 +1468,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::BooleanWord
         | SymKind::DirectionWord
         | SymKind::DirectionCode
+        | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
         | SymKind::EntryAsMath { .. }
         | SymKind::LatexAsMath
@@ -2166,6 +2167,18 @@ fn run_text(
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::TextListAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let items: Vec<Handle> = text_ops::split(text, text_ops::SplitBy::ListEntry)
+                    .iter()
+                    .map(|item| engine.math_of_text(item))
+                    .collect();
+                engine.list(&items).to_value()
             };
         }
         SymKind::ShownTextAsMath => {
