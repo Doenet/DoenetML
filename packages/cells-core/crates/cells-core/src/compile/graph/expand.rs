@@ -127,8 +127,26 @@ impl<'c> Stamp<'c> {
         else {
             return false;
         };
-        let (at, _, _) = self.resolve(p, t);
-        matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
+        let echo = self.c.plans.names_echo(p);
+        if self.waiting.is_empty() && !echo {
+            return false;
+        }
+        let (mut at, _, _) = self.resolve(p, t);
+        for _ in 0..64 {
+            let At::Comp(Comp::Elem(rt, re)) = at else {
+                return false;
+            };
+            if self.waiting.contains(&(rt, re)) {
+                return true;
+            }
+            // An echo read through an extend of what a collect gathers.
+            match self.c.plans.templates[rt.index()].row(re).extend {
+                Some(q) if echo && self.c.plans.names_gathered(q) => return true,
+                Some(q) if echo => at = self.resolve(q, rt).0,
+                _ => return false,
+            }
+        }
+        false
     }
 
     /// Place `$ref` child `id` of template `t` ([`Self::place_one`]); where
@@ -262,7 +280,7 @@ impl<'c> Stamp<'c> {
                         rp.is_own_parts() || crate::components::types::reads_whole_list(rp.sel)
                     }) =>
             {
-                match self.chosen_component(at, &label, t, Comp::Made(m)) {
+                match self.chosen_component(at, &label, t, Some(Comp::Made(m))) {
                     at @ At::Chosen { .. } => (at, label),
                     at => (at, Label::new()),
                 }

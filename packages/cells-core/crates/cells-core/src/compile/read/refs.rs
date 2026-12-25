@@ -920,13 +920,31 @@ impl<'a> SourceReader<'a> {
     /// it holds exactly one and that is an element (a `$ref` child's type
     /// is known only when it resolves).
     fn single_child_type(&self, t: TemplateId) -> Option<ComponentType> {
+        let e = self.single_child(t)?;
+        Some(self.outlined(t).elems[e.index()].component_type)
+    }
+
+    /// The one element an iteration of repeat `e` of template `t` holds,
+    /// with its template.
+    pub(in crate::compile) fn iterations_child(
+        &self,
+        (t, e): (TemplateId, ElemId),
+    ) -> Option<(TemplateId, ElemId)> {
+        let Body::Repeat { template } = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        Some((template, self.single_child(template)?))
+    }
+
+    /// The one component template `t` holds at its top, an element.
+    fn single_child(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
             .outlined(t)
             .children
             .iter()
             .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(t, c));
         match (comps.next(), comps.next()) {
-            (Some(Child::Elem(e)), None) => Some(self.outlined(t).elems[e.index()].component_type),
+            (Some(&Child::Elem(e)), None) => Some(e),
             _ => None,
         }
     }

@@ -151,7 +151,7 @@ impl View {
                 is(ty, WRAPPED) && !in_graph && !is_feedback(doc, c) && author_named(doc, c);
             // A text that copies a `<label>` holding markup.
             let label_copied = (tag == "text" && !in_graph)
-                .then(|| doc.components.referent(c))
+                .then(|| doc.referent(c))
                 .flatten()
                 .filter(|&k| {
                     is_tag(doc, k, "label")
@@ -911,7 +911,7 @@ fn dast_node_of(doc: &Document, c: CompIdx) -> Option<u32> {
         if let Some(&node) = doc.components.ref_node.get(&at) {
             return Some(doc.original_node(node).index() as u32);
         }
-        at = doc.components.referent(at)?;
+        at = doc.referent(at)?;
     }
     None
 }

@@ -673,6 +673,8 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         },
         iface: FxMap::default(),
         index_stand_ins: Vec::new(),
+        extend_stand_ins: HashMap::default(),
+        stand_ins_done: false,
         picks: FxMap::default(),
         chosen_exprs: FxMap::default(),
         cases: FxMap::default(),
@@ -750,6 +752,11 @@ pub(super) struct Stamp<'c> {
     /// Each stand-in for whichever item an index from a value names, with
     /// that index, the label of a read of it and that of a read of an item.
     pub(super) index_stand_ins: Vec<(u32, GraphNode, Label, Label)>,
+    /// By an `extend` that names a component by an index from a value, the
+    /// stand-in for whichever it is (`Expander::extend_stand_ins`).
+    pub(super) extend_stand_ins: HashMap<(RefId, TemplateId), Option<Comp>>,
+    /// Whether the stand-ins have their sources.
+    pub(super) stand_ins_done: bool,
     /// Each whole pick's stand-in, by select.
     pub(super) picks: FxMap<ChoiceId, u32>,
     /// By the choose of what a cell indexes, a value of several symbolic
@@ -1447,7 +1454,7 @@ impl<'c> Stamp<'c> {
                 .filter(|&(&b, &m)| !self.c.plans.templates[b.index()].is_dead(m))
                 .flat_map(|(&b, &m)| self.picked_members(b, m))
                 .collect();
-            let w = self.stand_in(*component_type, t, members, Comp::Elem(t, e));
+            let w = self.stand_in(*component_type, t, members, Some(Comp::Elem(t, e)));
             self.iface.insert((cid, u), w);
         }
     }
@@ -1489,7 +1496,7 @@ impl<'c> Stamp<'c> {
         component_type: ComponentType,
         t: TemplateId,
         members: Vec<Comp>,
-        owner: Comp,
+        owner: Option<Comp>,
     ) -> u32 {
         let of: Vec<_> = (members.iter())
             .map(|&m| (self.shape(m), self.n_public(m)))
@@ -1497,7 +1504,7 @@ impl<'c> Stamp<'c> {
         let n = ListShape::new(component_type, None).stand_in_props(&of);
         let first = members.first().copied();
         let w = self.make(component_type, t, n, MadeKind::StandIn { members });
-        self.g.made[w as usize].owner = Some(owner);
+        self.g.made[w as usize].owner = owner;
         if let Some(first) = first.filter(|&m| self.component_type(m) == component_type) {
             self.copy_shape(Comp::Made(w), first);
         }
@@ -1684,7 +1691,7 @@ impl<'c> Stamp<'c> {
         // with it.
         let mut waiting_refs = Vec::new();
         for &(t, id, _) in pending.iter().filter(|p| !p.2) {
-            if !self.waiting.is_empty() && self.waits_for_collects(t, id) {
+            if self.waits_for_collects(t, id) {
                 waiting_refs.push((t, id));
             } else {
                 self.place(t, id);
@@ -1739,6 +1746,13 @@ impl<'c> Stamp<'c> {
                 .map(|pi| self.g.port(t, e, pi));
             self.stand_in_sources(w, choice);
         }
+        self.stand_ins_done = true;
+        self.index_stand_in_sources();
+    }
+
+    /// The sources of the stand-ins made since the last call for whichever
+    /// item an index from a value names.
+    pub(super) fn index_stand_in_sources(&mut self) {
         for (w, index, index_label, label) in std::mem::take(&mut self.index_stand_ins) {
             let MadeKind::StandIn { members } = &self.g.made[w as usize].kind else {
                 unreachable!("a stand-in")
@@ -2173,7 +2187,7 @@ impl<'c> Stamp<'c> {
                     let node = match at {
                         walk::At::Missing => None,
                         at => this
-                            .single_component(at)
+                            .extended_component(at, p, t, &label)
                             .filter(|&c| this.has_port(c, k as usize))
                             .map(|c| this.slot(c, k as usize)),
                     };
@@ -2279,7 +2293,7 @@ impl<'c> Stamp<'c> {
         if matches!(at, walk::At::Missing) {
             return None;
         }
-        let referent = self.single_component(at)?;
+        let referent = self.extended_component(at, p, t, &label)?;
         // An iteration holding one `$ref` (`<repeat>$m</repeat>`): that
         // component, placed now if its turn is still to come, so it has
         // the type it names, not the root's that stands in (#3811).

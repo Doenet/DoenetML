@@ -103,7 +103,13 @@ impl<'a> Planning<'a> {
         {
             return beyond(source);
         }
-        if self.style_is_named(t, e) {
+        // An extend made whole from its referent holds no value of its own: a
+        // constant, as its `hide` is (#4557).
+        let whole = self.tables[t.index()].plans[e.index()].list == ListLen::AsReferent;
+        // What names a collect's reads what it gathers, which takes the
+        // collect's only where that is not 0 (`collect_style_port`).
+        let gathers = self.rd.own_row(t, e).component_type.gathers_components();
+        if self.style_is_named(t, e) && !whole && !gathers {
             return beyond(Source::given(default));
         }
         Found::Const(default)

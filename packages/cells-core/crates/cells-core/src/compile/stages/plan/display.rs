@@ -282,7 +282,10 @@ impl Planning<'_> {
         }
         if let Some(whole) = self.extends_by_index(t, e) {
             let holds = crate::components::HOLD_PROPS;
-            for name in (holds.into_iter()).chain(["hide", "styleNumber", "unordered"]) {
+            // What another type's build makes of the one named has the rest.
+            let lists = holds_values(component_type) || component_type.lists_points();
+            let rest = (holds.into_iter()).chain(["hide", "unordered"]);
+            for name in rest.filter(|_| lists).chain(["styleNumber"]) {
                 let pi = component_type.prop_index(name);
                 if d.attr_peek(node, name).is_none()
                     && let Some(pi) = pi
@@ -814,7 +817,11 @@ impl Planning<'_> {
         };
         // Which a collect gathers, only the run says.
         if !matches!(whole.steps.last(), Some(Step::Item(..))) {
-            let (rt, x) = target.ok()?.1?;
+            let mut at = target.ok()?.1?;
+            if matches!(whole.steps.last(), Some(Step::Iter(_))) {
+                at = self.rd.iterations_child(at)?;
+            }
+            let (rt, x) = at;
             if !writes(rt, x) {
                 return None;
             }
@@ -824,24 +831,40 @@ impl Planning<'_> {
         Some(Source::reference(self.ar.push_ref(whole)))
     }
 
-    /// The list that the one of element `e` extends by an index only the run
-    /// knows (`<list extend="$r[$i].l"/>`), whose attributes it takes where it
+    /// What element `e` extends by an index only the run knows (`<list
+    /// extend="$r[$i].l"/>`), whose attributes it takes where it
     /// writes none (REFERENCES-1.5).
     fn extends_by_index(&mut self, t: TemplateId, e: ElemId) -> Option<RefPlan> {
         let row = self.rd.own_row(t, e);
-        let (node, scope, ty) = (row.node, row.name_scope, row.component_type);
-        if node == NodeId::NONE
-            || !holds_values(ty) && !ty.lists_points()
-            || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend)
-        {
+        let (node, scope) = (row.node, row.name_scope);
+        if node == NodeId::NONE || self.rd.dast.copy_kind(node) != Some(CopyKind::Extend) {
             return None;
         }
-        let whole = self.whole_of(t, scope, node)?;
+        let lists = holds_values(row.component_type) || row.component_type.lists_points();
+        let whole = if lists {
+            self.whole_of(t, scope, node)?
+        } else {
+            row.component_type.style_prop()?;
+            let of = &self.ar.refs[row.extend?.index()];
+            if of.prop.is_some() || !of.entries.is_empty() || of.names_nothing() {
+                return None;
+            }
+            of.clone()
+        };
         // The one list, not the iteration that holds it. What stands for
         // those the cases of a conditional declare holds theirs.
-        let by_index = |s: &Step| matches!(s, Step::Iter(ix) | Step::Item(_, ix) if ix.constant_value().is_none());
+        let last = whole.steps.last();
+        let whole_iteration = matches!(last, Some(Step::Iter(_)));
+        // One of another type by a number, too, where that is no one element
+        // here, whose settings are read as written.
+        let by_index = |s: &Step| {
+            matches!(s, Step::Iter(ix) | Step::Item(_, ix)
+                if ix.constant_value().is_none()
+                    || !lists)
+        };
         (whole.steps.iter().any(by_index)
-            && !matches!(whole.steps.last(), Some(Step::Iter(_) | Step::Iface(..))))
+            && !(lists && whole_iteration)
+            && !matches!(last, Some(Step::Iface(..))))
         .then_some(whole)
     }
 
@@ -1709,11 +1732,27 @@ impl Planning<'_> {
         if plan.names_nothing() || plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
         }
-        let (rt, re) = self.rd.static_target(&self.ar, t, p)?;
-        let theirs = self.rd.referent_row(rt, re);
+        let theirs = match self.rd.static_target(&self.ar, t, p) {
+            Some((rt, re)) if self.tables[rt.index()].is_box(re) => return None,
+            Some((rt, re)) => self.rd.referent_row(rt, re).component_type,
+            None if self.names_a_made_point(t, p) => return None,
+            // One a collect gathers or an index chooses: of its type.
+            None => self.rd.ref_target(&self.ar, t, p).ok()?.0?,
+        };
         let name = row.component_type.prop_defs()[pi].name;
-        (!self.tables[rt.index()].is_box(re) && theirs.component_type.prop_index(name) == Some(pi))
-            .then_some(p)
+        (theirs.prop_index(name) == Some(pi)).then_some(p)
+    }
+
+    /// Whether reference `p` names a point a shape or a list makes, which
+    /// writes nothing of its own.
+    pub(super) fn names_a_made_point(&self, t: TemplateId, p: RefId) -> bool {
+        match self.ar.refs[p.index()].steps.last() {
+            Some(Step::Item(Collection::ListPoints, _)) => true,
+            Some(Step::Iter(_)) => (self.rd.ref_target(&self.ar, t, p).ok())
+                .and_then(|target| self.rd.iterations_child(target.1?))
+                .is_some_and(|(t, e)| self.rd.referent_row(t, e).node == NodeId::NONE),
+            _ => false,
+        }
     }
 
     /// A presentation setting written as a text among `choices` (ADR
