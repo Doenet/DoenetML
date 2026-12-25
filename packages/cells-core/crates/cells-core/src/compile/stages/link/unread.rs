@@ -30,7 +30,8 @@ impl Linking<'_, '_> {
                 .filter(|d| d.code == "doenet-e0100")
                 .filter_map(|d| d.node),
         );
-        let unread = unread_attributes(self.rd.dast, &skipped, &mut found);
+        let mut unread = unread_attributes(self.rd.dast, &skipped, &mut found);
+        unread.extend(self.digits_on_no_numbers(&skipped));
         if unread.is_empty() {
             return found;
         }
@@ -86,6 +87,61 @@ impl Linking<'_, '_> {
                 .box_in_place(&self.rd.settled().templates, self.tables, t, e, error);
         }
         found
+    }
+
+    /// The attributes for how a number shows (`displayDigits`) written on a
+    /// `<list>` outside `skipped` that holds none, a list of texts, of
+    /// booleans, or of objects or content: a list of its type doesn't take
+    /// them (DIAGNOSTICS-2.8, #4532), though a list of numbers does.
+    fn digits_on_no_numbers(&self, skipped: &HashSet<NodeId>) -> Vec<(NodeId, Error)> {
+        const DIGITS: [&str; 6] = [
+            "displayDigits",
+            "displayDecimals",
+            "displaySmallAsZero",
+            "padZeros",
+            "avoidScientificNotation",
+            "displayBlanks",
+        ];
+        let d = self.rd.dast;
+        let mut out = Vec::new();
+        for ti in 0..self.tables.len() {
+            let tpl = self.rd.outlined(TemplateId::from_index(ti));
+            for el in &tpl.elems {
+                let ty = el.component_type;
+                // One with no `type` that holds a wrapper may hold numbers.
+                let wraps = el.children.iter().any(|c| {
+                    matches!(c, Child::Elem(k) if tpl.elems[k.index()]
+                        .component_type
+                        .structure_kind()
+                        .is_some())
+                });
+                let typed = el.node != NodeId::NONE && d.attr_peek(el.node, "type").is_some();
+                let no_numbers = ty.plays(Role::ItemList) && (typed || !wraps)
+                    || matches!(ty.type_decl(), crate::components::TypeDecl::ListOf(x)
+                        if matches!(x.tag(), "text" | "boolean"));
+                if !no_numbers
+                    || el.node == NodeId::NONE
+                    || el.cloned
+                    || skipped.contains(&el.node)
+                    || !matches!(d.str(el.node), "list" | "textList" | "booleanList")
+                {
+                    continue;
+                }
+                for a in d.attrs(el.node) {
+                    let attr = d.attr_name(a);
+                    if DIGITS.iter().any(|x| crate::dast::same_attr(x, attr)) {
+                        out.push((
+                            el.node,
+                            Error::UnsupportedAttribute {
+                                tag: "list".into(),
+                                attr: attr.to_string(),
+                            },
+                        ));
+                    }
+                }
+            }
+        }
+        out
     }
 
     /// The error of attribute `attr`, which nothing read, on the `<module>`

@@ -330,3 +330,83 @@ fn the_text_of_a_repeat_of_a_written_count_is_every_item() {
         }
     }
 }
+
+/// A list of more entries than one kinds mask tells of shows each as what
+/// it holds, whatever it is beside: a text, a math or a number.
+#[test]
+fn a_long_list_of_texts_or_of_maths_shows_each_entry() {
+    let joined = |f: &dyn Fn(u32) -> String| (1..=200).map(f).collect::<Vec<_>>();
+    let texts = joined(&|k| format!("a{k}"));
+    let maths = joined(&|k| {
+        if k % 3 == 0 {
+            format!("{k}")
+        } else {
+            format!("x{k}")
+        }
+    });
+    for (ty, entries) in [("text", texts), ("math", maths)] {
+        let doc = load(&format!(
+            r#"<list type="{ty}" name="l">{}</list><p name="q"><text>$l</text>|$l[150]</p>"#,
+            entries.join(" ")
+        ))
+        .unwrap();
+        let of = |s: String| s.replace(['_', ' '], "");
+        assert_eq!(
+            of(shown(&doc)),
+            of(format!("{}|{}", entries.join(", "), entries[149])),
+            "{ty}"
+        );
+    }
+}
+
+/// A write to an entry past the 64th goes to what is written there.
+#[test]
+fn a_write_past_the_first_entries_of_a_long_list_is_sent_on() {
+    let entries: Vec<_> = (1..=100)
+        .map(|k| {
+            if k == 90 {
+                "$t".into()
+            } else {
+                format!("a{k}")
+            }
+        })
+        .collect();
+    let mut doc = load(&format!(
+        r#"<text name="t">first</text><list type="text" name="l">{}</list>
+        <updateValue name="u" target="$l[90]" newValue="second" type="text"/>
+        <p name="q">$l[90]|$l[91]|$t</p>"#,
+        entries.join(" ")
+    ))
+    .unwrap();
+    assert_eq!(shown(&doc), "first|a91|first");
+    let u = doc.resolve_path("u").unwrap();
+    doc.act(u, "updateValue", &[]);
+    assert_eq!(shown(&doc), "second|a91|second");
+}
+
+/// The running entries over a `<list>`'s entries, read each by its own
+/// place: an entry that is a number beside one that is an expression keeps
+/// its kind, and a long list's entries are each typed by the one they name,
+/// not by every entry (which took a list of 240 half a minute to load).
+#[test]
+fn a_running_sum_over_a_list_reads_each_entry_at_its_place() {
+    let text = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<list name="l">1 x 3</list><p name="p"><cumulativeSum>$l</cumulativeSum> | <differences>$l</differences> | $l[1] | $l[2] | $l[3]</p>"#
+        ),
+        "1, 1 + x, 1 + x + 3 | x - 1, 3 - x | 1 | x | 3"
+    );
+    let numbers: Vec<String> = (1..=100).map(|k| k.to_string()).collect();
+    let sums: Vec<String> = (1..=100).map(|k| (k * (k + 1) / 2).to_string()).collect();
+    assert_eq!(
+        text(&format!(
+            r#"<list name="l">{}</list><p name="p"><cumulativeSum>$l</cumulativeSum></p>"#,
+            numbers.join(" ")
+        )),
+        sums.join(", ")
+    );
+}

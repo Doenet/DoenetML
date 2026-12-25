@@ -656,6 +656,89 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     }
 }
 
+/// A list every branch gives a name is indexed through an iteration or a
+/// group that holds only that name, in each of its forms, and a literal
+/// index past every branch's is an error (LISTS-2.4, DIAGNOSTICS-2.7, #3811).
+#[test]
+fn a_list_named_in_the_branches_is_indexed_through_what_holds_it() {
+    for ty in ["math", "number", "text"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="{ty}">1 2 3</list></case><else><list name="x" type="{ty}">4 5</list></else></conditionalContent><repeat name="r" for="1 2">$cc.x</repeat><group name="e" extend="$r[1]"/><group name="g">$cc.x</group><group name="h">$g</group><group name="gg" extend="$g"/><p name="p">$r[2][2]|$e[2]|$g[2]|$h[2]|$gg[2]|$g[3]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), Vec::<String>::new(), "{ty}");
+        assert_eq!(text(&doc, "p"), "5|5|5|5|5|\u{ff3f}", "{ty}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "2|2|2|2|2|3", "{ty}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    for past in ["$cc.x[4]", "$r[1][4]", "$e[4]", "$g[4]"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x" type="math">1 2 3</list></case><else><list name="x" type="math">4 5</list></else></conditionalContent><repeat name="r" for="1 2">$cc.x</repeat><group name="e" extend="$r[1]"/><group name="g">$cc.x</group><p name="p">{past}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
+    }
+}
+
+/// A literal index past an end the DoenetML fixes is an error on a tag made
+/// from it, which is made without it, and through an iteration or a pick of
+/// several, as it is bare; one that a value decides is not
+/// (DIAGNOSTICS-2.7).
+#[test]
+fn an_index_past_a_fixed_end_is_an_error_wherever_it_is_written() {
+    let source = r#"<list name="l" type="number">4 5</list><list name="m">4 5</list><list type="point" name="q">(1,2)</list><repeat name="r" for="1 2">$m</repeat><repeat name="u" for="1 2"><list>7 8</list></repeat><select name="s" numToSelect="2"><option><list>1 2</list></option><option><list>1 2</list></option></select>"#;
+    for past in [
+        r#"<number extend="$l[7]"/>"#,
+        r#"<math extend="$m[7]"/>"#,
+        r#"<math copy="$m[7]"/>"#,
+        r#"<point extend="$q[7]"/>"#,
+        r#"<math extend="$r[1][3]"/>"#,
+        "$r[1][3]",
+        "$u[2][3]",
+        "$s[1][3]",
+    ] {
+        let doc = load(&format!(r#"{source}<p name="p">{past}</p>"#)).unwrap();
+        assert_eq!(told(&doc), ["cells-bad-index"], "{past}");
+        assert_eq!(text(&doc, "p"), "\u{ff3f}", "{past}");
+    }
+    let doc = load(
+        r#"<repeat name="r" for="1 2" indexName="i"><list><sequence to="$i"/> 5</list></repeat><p name="p">$r[1][2]|$r[2][3]|$r[1][3]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "5|5|\u{ff3f}");
+}
+
+/// An index into a list of points every branch gives a name is the point
+/// of the case shown, and one past every branch's is an error; through an
+/// iteration it is refused, never blank with nothing said (LISTS-2.3).
+#[test]
+fn a_point_of_a_list_named_in_the_branches_is_the_shown_case_s() {
+    let cases = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="point" name="q">(1,2) (3,4) (9,9)</list></case><else><list type="point" name="q">(5,6) (7,8)</list></else></conditionalContent>"#;
+    let mut doc = load(&format!(
+        r#"{cases}<p name="p">$cc.q[2]|$cc.q[1].x|<point extend="$cc.q[1]"/>|$cc.q[3]</p>"#
+    ))
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    assert_eq!(text(&doc, "p"), "(7, 8)|5|(5, 6)|\u{ff3f}");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(3, 4)|1|(1, 2)|(9, 9)");
+    assert_eq!(reference::check(&doc), None);
+    for (at, code) in [
+        ("$cc.q[4]", "cells-bad-index"),
+        ("$r[1][2]", "cells-not-indexable"),
+    ] {
+        let even = cases.replace(" (9,9)", "");
+        let doc = load(&format!(
+            r#"{even}<repeat name="r" for="1">$cc.q</repeat><p>{at}</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), [code], "{at}");
+    }
+}
+
 /// A tag that makes its own content isn't made from what a choice shows,
 /// however the branches' lists compare, by an extend or a copy: an error at
 /// load at it, where a reference to what is shown and a new tag that holds
@@ -2278,4 +2361,95 @@ fn an_extend_s_display_setting_read_by_name_is_its_source_s() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "1.2 2 1.2346 5");
     assert_eq!(reference::check(&doc), None);
+}
+
+/// What a reader types through a select of several options lands on the
+/// pick, whichever option it is (INTERACTION-1.7).
+#[test]
+fn a_write_through_a_select_lands_on_whichever_option_is_picked() {
+    let src = r#"<select name="s"><option><math name="m">a</math></option><option><math name="m">b</math></option></select>
+<p name="p">$s</p><mathInput name="i">$s</mathInput><mathInput name="j">$s.m</mathInput>"#;
+    let mut picked = std::collections::BTreeSet::new();
+    for seed in 0..8 {
+        let mut doc = load_seeded(src, seed);
+        picked.insert(text(&doc, "p"));
+        type_into(&mut doc, "i", "x");
+        assert_eq!(text(&doc, "p"), "x", "seed {seed}");
+        type_into(&mut doc, "j", "y");
+        assert_eq!(text(&doc, "p"), "y", "seed {seed}");
+    }
+    assert_eq!(picked.len(), 2, "both options are picked by some seed");
+}
+
+/// A list input bound to a select of one, or to a list holding one, writes
+/// the list it picks whole, any count (ACTIONS-1.4, #4531).
+#[test]
+fn a_list_input_writes_the_list_a_select_picks_whole() {
+    let options = r#"<option><list type="math">1 2</list></option><option><list type="math">1 2</list></option>"#;
+    for src in [
+        format!(
+            r#"<select name="s">{options}</select><mathInput list name="i">$s</mathInput><p name="p">$s</p>"#
+        ),
+        format!(
+            r#"<select name="s">{options}</select><list name="w">$s</list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+        format!(
+            r#"<list name="w"><select>{options}</select></list><mathInput list name="i">$w</mathInput><p name="p">$w</p>"#
+        ),
+    ] {
+        for seed in 0..4 {
+            let mut doc = load_seeded(&src, seed);
+            assert_eq!(text(&doc, "p"), "1, 2", "{src}");
+            for typed in ["5, 6, 7", "8"] {
+                type_into(&mut doc, "i", typed);
+                assert_eq!(text(&doc, "p"), typed, "seed {seed}: {src}");
+            }
+        }
+    }
+}
+
+/// Where something reads the select's entries in a way a list written whole
+/// has none for, they stay written one by one (#4531).
+#[test]
+fn a_select_whose_entries_are_ordered_keeps_them() {
+    let doc = load(
+        r#"<select name="s"><option><list type="math">1 2</list></option></select>
+<mathInput list name="i">$s</mathInput><indexOf name="x" target="2">$s</indexOf><p name="p">$x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2");
+}
+
+/// A list whose only content is a list an input writes has that list's
+/// items, not one (LISTS-2.4).
+#[test]
+fn a_list_of_one_written_list_counts_its_items() {
+    let mut doc = load(
+        r#"<list name="w"><list name="e" type="math">1 2</list></list><mathInput list name="i">$w</mathInput>
+<p name="p">$w.numItems|$w[2]|<mean>$w 7</mean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p").split('|').next(), Some("2"));
+    assert_eq!(text(&doc, "p").split('|').nth(1), Some("2"));
+    type_into(&mut doc, "i", "4, 5, 6");
+    assert_eq!(text(&doc, "p"), "3|5|5.5");
+}
+
+/// A list of texts an input writes is drawn by a bare reference, and read
+/// by a list of another type as its items (REFERENCES-2.2).
+#[test]
+fn a_list_of_texts_written_whole_is_read_and_drawn() {
+    let mut doc = load(
+        r#"<list name="u" type="text">a b</list><mathInput list name="i">$u</mathInput>
+<p name="p">$u|<list name="w" type="math">$u</list>|$w.numItems</p>
+<list name="m" type="math">1 2</list><mathInput list name="j">$m</mathInput>
+<p name="q"><list name="v" type="text">$m</list>|$v|$v.numItems</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a, b|a, b|2");
+    assert_eq!(text(&doc, "q"), "1, 2|1, 2|2");
+    type_into(&mut doc, "i", "c, d, e");
+    type_into(&mut doc, "j", "3");
+    assert_eq!(text(&doc, "p"), "c, d, e|c, d, e|3");
+    assert_eq!(text(&doc, "q"), "3|3|1");
 }

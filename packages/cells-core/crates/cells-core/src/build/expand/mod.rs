@@ -2234,6 +2234,10 @@ impl<'c> Builder<'c> {
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
+                // So is a list over a value in an iteration or a pick: its
+                // items are made from its count, which a copy has none of
+                // (#4531).
+                let through_iteration = through_iteration && component_type.def().item.is_none();
                 let read_as_value = !through_iteration && reads_as.is_some();
                 // A bare `$c` of a collect shows copies of what it gathers,
                 // made once the collect is expanded (CORE-REQUESTS row 97).
@@ -2940,11 +2944,19 @@ impl<'c> Builder<'c> {
         // its own (ADR 0107).
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
-            .settings
-            .as_deref();
-        if let Some(p) = settings.map(|s| s.from)
-            && let Ok((Resolved::Comp(owner), prop)) = self.resolve(p, inst.scope)
-        {
+            .settings();
+        let from = settings
+            .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
+            .map(|(p, (to, prop))| match to {
+                // The one item of an iteration (`$l[2]` of a list over a
+                // value).
+                Resolved::Iter(c, scope) => match self.iteration_components(c, scope)[..] {
+                    [one] => (p, Resolved::Comp(one), prop),
+                    _ => (p, to, prop),
+                },
+                to => (p, to, prop),
+            });
+        if let Some((p, Resolved::Comp(owner), prop)) = from {
             // An item of a repeat over a list: its entry's row, where the
             // list has made them.
             let row = match &self.compiled.plans.refs[p.index()].entries[..] {

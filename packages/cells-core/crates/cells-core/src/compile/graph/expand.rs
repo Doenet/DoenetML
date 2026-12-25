@@ -493,6 +493,9 @@ impl<'c> Stamp<'c> {
                     self.fail(Error::SeveralResponses(name));
                     return;
                 }
+                // A list over a value in an iteration or a pick is its value
+                // too, as the build has it (#4531).
+                let through_iteration = through_iteration && rt.def().item.is_none();
                 // A type a bare reference reads as a value is no copy of it.
                 if !rt.copyable() && !rt.gathers() && (through_iteration || reads_as.is_none()) {
                     self.fail(Error::UncopyableType(rt.tag().into()));
@@ -755,6 +758,12 @@ impl<'c> Stamp<'c> {
                 "<collect from> cannot be indexed by a cell".into(),
             )),
         }
+        if let Some(tag) = self.unlike_layout(at, component_type) {
+            self.fail(Error::Unsupported(format!(
+                "a <collect> of <{tag}>s where one of them reads a value that gives its entries or how many it has"
+            )));
+            return;
+        }
         // At most `maxNumber`, where no iteration or case decides which: a
         // stand-in for every iteration keeps all, so every build's are among
         // them.
@@ -919,6 +928,32 @@ impl<'c> Stamp<'c> {
         {
             gates.push(live);
         }
+    }
+
+    /// The tag of a list among what a collect of `listed` gathers from,
+    /// `at`, that is laid out another way than they are
+    /// ([`laid_out_otherwise`](crate::components::values::list::laid_out_otherwise)):
+    /// it would be left out, with nothing to say so.
+    fn unlike_layout(&self, at: At, listed: ComponentType) -> Option<&'static str> {
+        use crate::components::values::list::{is_settled_list, laid_out_otherwise};
+        if !is_settled_list(listed) {
+            return None;
+        }
+        let mut left = match at {
+            At::Comp(root) => self.children(root),
+            At::Iter(s) => self.root_children(s),
+            _ => return None,
+        };
+        while let Some(k) = left.pop() {
+            let ty = self.component_type(k);
+            if laid_out_otherwise(ty, listed) {
+                return ty.def().tags.first().copied();
+            }
+            if ty != listed && ty.collected_through() {
+                left.extend(self.children(k));
+            }
+        }
+        None
     }
 
     /// The repeats whose iterations enclose template `t`, innermost first.

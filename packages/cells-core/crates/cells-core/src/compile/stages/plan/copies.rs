@@ -338,7 +338,18 @@ impl<'a> Planning<'a> {
                 props.extend(hidden);
                 props
             }
-            Some(ExtendValue::Point(wire)) => wire(Source::coord(p, 0), Source::coord(p, 1)),
+            Some(ExtendValue::Point(wire)) => {
+                // A vertex of a shape of a value's dimension gives it.
+                if self.rd.live_vertex(&mut self.ar, t, p, 0).is_some() {
+                    let how = super::Follow::Point {
+                        last_given: 0,
+                        z_given: false,
+                    };
+                    self.follow_dims
+                        .push(super::FollowDims { at: (t, e), p, how });
+                }
+                wire(Source::coord(p, 0), Source::coord(p, 1))
+            }
             Some(ExtendValue::Expr(wire)) => {
                 // A text read as LaTeX (a `.latex` property, a `<text
                 // isLatex>`) is the math its LaTeX writes (VALUES-2.7,

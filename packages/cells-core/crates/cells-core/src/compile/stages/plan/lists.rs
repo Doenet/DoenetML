@@ -119,7 +119,7 @@ impl<'a> Planning<'a> {
             self.ar.error_at(node, &error);
             return true;
         }
-        let past = self.past_fixed_points(t, p);
+        let past = self.past_fixed_points(t, p) || self.past_every_branch_s_points(p);
         if past {
             let node = self.ar.refs[p.index()].node;
             let written = self.rd.dast.macro_written(node);
@@ -173,12 +173,37 @@ impl<'a> Planning<'a> {
     /// it names nothing in any state (DIAGNOSTICS-2.7, #3075).
     fn past_fixed_points(&self, t: TemplateId, p: RefId) -> bool {
         let plan = &self.ar.refs[p.index()];
+        plan.node != NodeId::NONE
+            && self.rd.dast.kind(plan.node) == NodeKind::Macro
+            && self.past_points_of(t, p)
+    }
+
+    /// Whether reference `p` is an index after a name every branch of a
+    /// conditional gives a list of points (`$cc.q[4]`), past the end of each
+    /// one's: the elements made for it in them (ADR 0143) all read past.
+    fn past_every_branch_s_points(&self, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return false;
+        };
+        self.rd.is_branch_item(*cid, path)
+            && plan.node != NodeId::NONE
+            && self.rd.dast.kind(plan.node) == NodeKind::Macro
+            && self.rd.choice(*cid).branches.iter().all(|&b| {
+                self.rd
+                    .iface_member(b, path)
+                    .and_then(|x| self.rd.own_row(b, x).extend)
+                    .is_some_and(|q| self.past_points_of(b, q))
+            })
+    }
+
+    /// Whether `p`, planned from template `t`, reads a point past those the
+    /// list of points it names is written with.
+    fn past_points_of(&self, t: TemplateId, p: RefId) -> bool {
+        let plan = &self.ar.refs[p.index()];
         let [Step::Elem(x), Step::Item(_, index)] = &plan.steps[..] else {
             return false;
         };
-        if plan.node == NodeId::NONE || self.rd.dast.kind(plan.node) != NodeKind::Macro {
-            return false;
-        }
         let (x, rt) = (*x, self.rd.template_up(t, plan.hops));
         if self.tables[rt.index()].is_box(x)
             || !is_value_list(self.rd.referent_row(rt, x).component_type, true)
@@ -390,6 +415,12 @@ impl<'a> Planning<'a> {
                     }
                     last = Some(x);
                 }
+                // The one of that name in the branch asked for (`$cc.x`).
+                Step::Iface(cid, path) if self.rd.choice(*cid).branches.len() > 1 => {
+                    named = false;
+                    template = *self.rd.choice(*cid).branches.get(branch?)?;
+                    last = Some(self.rd.iface_member(template, path)?);
+                }
                 // A name a module copy's interface carries (`$a.binary`):
                 // what it names in the copy's one branch, whose entries are
                 // fixed as a list written there is. The empty path is the
@@ -407,7 +438,7 @@ impl<'a> Planning<'a> {
                         return None;
                     };
                     let def = self.rd.choice(cid);
-                    if def.reactive || def.num_to_select != Some(1) {
+                    if def.reactive || def.num_to_select != Some(1) && branch.is_none() {
                         return None;
                     }
                     // A pick of several options goes on by its interface.
@@ -425,6 +456,17 @@ impl<'a> Planning<'a> {
                 Step::InOption(b) => {
                     named = false;
                     template = *b;
+                    last = None;
+                }
+                // An index into what each iteration holds (`$r[1][3]`): the
+                // same DoenetML in every one.
+                Step::Iter(ip) if !plan.entries.is_empty() && ip.constant_value().is_some() => {
+                    let Body::Repeat { template: held } = self.rd.own_row(template, last?).body
+                    else {
+                        return None;
+                    };
+                    named = false;
+                    template = held;
                     last = None;
                 }
                 Step::Iter(_)
@@ -499,6 +541,11 @@ impl<'a> Planning<'a> {
         };
         let def = self.rd.choice(cid);
         let one = match def.reactive {
+            // Named through its interface, its reader says what it is while
+            // no case is shown (`PlanCtx::list_shown`).
+            true if matches!(plan.steps.last(), Some(Step::Iface(..))) => {
+                self.rd.one_component_each_case(cid)
+            }
             true => self.rd.one_component_cases(cid),
             false => def.num_to_select == Some(1),
         };
@@ -590,14 +637,64 @@ impl<'a> Planning<'a> {
         p
     }
 
+    /// Reference `p` of template `t`, naming whole a select of one each of
+    /// whose options holds one list over a value, as the list it shows: one
+    /// value a write reaches whole, of any count (ACTIONS-1.4, #4531). None
+    /// for any other.
+    pub(super) fn one_pick_whole(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        let whole = !def.reactive
+            && def.num_to_select == Some(1)
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.rd.one_elem(b).is_some_and(|k| {
+                    crate::components::values::over_value::is_over_value(
+                        self.rd.referent_row(b, k).component_type,
+                    )
+                })
+            });
+        whole.then(|| self.shown_list(t, p))
+    }
+
+    /// The list the conditional reference `p` of template `t` names bare
+    /// shows, read through its interface, whether or not a case always is:
+    /// each case holds one list, all of a length.
+    pub(super) fn list_shown(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let mut plan = self.ar.refs[p.index()].clone();
+        if !self.rd.choice(cid).reactive
+            || plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !matches!(plan.steps.last(), Some(&Step::Elem(_)))
+        {
+            return None;
+        }
+        plan.steps.push(Step::Iface(cid, Box::new([])));
+        let q = self.ar.push_ref(plan);
+        matches!(
+            self.choice_entries(t, q, &mut Vec::new(), false),
+            ChoiceItem::Entries(_)
+        )
+        .then_some(q)
+    }
+
     /// Whether reference `p` of template `t` is past the end of what every
     /// branch of the choice it reads through holds ([`Splice::Nothing`] in
     /// each).
     fn past_every_branch(&self, t: TemplateId, p: RefId) -> bool {
         let several = self.ar.refs[p.index()].steps.iter().find_map(|s| match s {
-            Step::Iface(cid, path) if path.is_empty() => {
-                Some(self.rd.choice(*cid).branches.len()).filter(|&n| n > 1)
-            }
+            Step::Iface(cid, _) => Some(self.rd.choice(*cid).branches.len()).filter(|&n| n > 1),
             _ => None,
         });
         several.is_some_and(|n| {
@@ -1268,7 +1365,12 @@ impl<'a> Planning<'a> {
                 // component.
                 ListPiece::Element(p) if let Some(input) = self.written_input(t, p) => {
                     let (node, tag) = input;
-                    let own = self.rd.own_row(t, e).component_type.tag();
+                    // The tag as written, not the typed list it settles as.
+                    let row = self.rd.own_row(t, e);
+                    let own = match row.node {
+                        NodeId::NONE => row.component_type.tag(),
+                        n => self.rd.dast.str(n),
+                    };
                     self.ar.error_at(
                         node,
                         &Error::InputNotShown {

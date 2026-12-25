@@ -58,8 +58,10 @@ impl Planning<'_> {
         {
             Source::computed(OpSpec::Truthy, vec![port])
         } else {
-            let (toks, src) = self.condition_tokens(t, scope, nodes)?;
+            let (mut toks, src) = self.condition_tokens(t, scope, nodes)?;
             let kinds = self.ref_kinds(t, &toks);
+            let mut given = Vec::new();
+            self.text_pieces((t, scope, nodes), &mut toks, &mut given, &mut wiring)?;
             let p = CondParser {
                 t,
                 toks: &toks,
@@ -72,12 +74,96 @@ impl Planning<'_> {
                 kinds,
                 counting: true,
             };
-            p.counted(self, &mut wiring, 0..toks.len())?
+            p.counted(self, &mut wiring, 0..toks.len(), given)?
         };
         *hidden = wiring
             .into_ports()
             .split_off(component_type.prop_defs().len());
         Ok(Some(source))
+    }
+
+    /// Each comparison of a text in brackets of `toks`, the tokens of
+    /// `nodes` (`($ti = 7) + 1`), planned from the text as written, as a
+    /// condition of its own is, its port pushed to `given` and its tokens
+    /// the leaf that stands for it ([`piece_leaf`]).
+    fn text_pieces(
+        &mut self,
+        (t, scope, nodes): (TemplateId, ElemId, &[NodeId]),
+        toks: &mut Vec<Token>,
+        given: &mut Vec<Port>,
+        wiring: &mut ElemWiring,
+    ) -> Result<()> {
+        let (spelled, refs) = self.spelled(nodes);
+        // The brackets and commas of the text and of its tokens, one for
+        // one: what lies between two is the same in both.
+        let marks: Vec<usize> = spelled
+            .char_indices()
+            .filter(|&(_, c)| matches!(c, '(' | ')' | ','))
+            .map(|(i, _)| i)
+            .collect();
+        let at: Vec<usize> = (0..toks.len())
+            .filter(|&i| matches!(toks[i], Token::LParen | Token::RParen | Token::Comma))
+            .collect();
+        let same = marks.len() == at.len()
+            && marks.iter().zip(&at).all(|(&m, &k)| match toks[k] {
+                Token::LParen => spelled[m..].starts_with('('),
+                Token::RParen => spelled[m..].starts_with(')'),
+                _ => spelled[m..].starts_with(','),
+            });
+        // Left to the parser, which refuses a text it reads.
+        if !same {
+            return Ok(());
+        }
+        let clauses = Clauses {
+            t,
+            scope,
+            nodes,
+            refs: &refs,
+            compare: Compare::default(),
+        };
+        let mut found: Vec<(Range<usize>, RefId)> = Vec::new();
+        let mut i = 0;
+        while i < at.len() {
+            // The part that starts after this mark, to the mark that ends it.
+            let mut depth = 0i32;
+            let end = (i + 1..at.len()).find(|&j| match toks[at[j]] {
+                Token::LParen => {
+                    depth += 1;
+                    false
+                }
+                Token::RParen => {
+                    depth -= 1;
+                    depth < 0
+                }
+                _ => depth == 0,
+            });
+            let opens = !matches!(toks[at[i]], Token::RParen);
+            // What a function that tells a boolean is asked of is the
+            // condition parser's.
+            if matches!(toks[at[i]], Token::LParen)
+                && at[i] > 0
+                && matches!(&toks[at[i] - 1], Token::Ident(w) if tells(w))
+            {
+                i = end.unwrap_or(at.len());
+                continue;
+            }
+            if let Some(j) = end.filter(|_| opens)
+                && spans_logic(&toks[at[i] + 1..at[j]])
+                && let Some(port) =
+                    self.plan_spelled_text(&clauses, &spelled[marks[i] + 1..marks[j]], wiring)?
+            {
+                let port = wiring.hidden(Source::computed(OpSpec::Truthy, vec![port]));
+                found.push((at[i] + 1..at[j], piece_leaf(given.len())));
+                given.push(port);
+                i = j;
+            } else {
+                i += 1;
+            }
+        }
+        for (span, leaf) in found.into_iter().rev() {
+            toks.splice(span, [Token::Cell(leaf)]);
+        }
+        Ok(())
     }
 }
 
@@ -104,12 +190,14 @@ impl CondParser<'_> {
             && self.matching(span.start + 1).ok() == Some(span.end - 1)
     }
 
-    /// The tokens in `span` as a number, each boolean in them 1 or 0.
+    /// The tokens in `span` as a number, each boolean in them 1 or 0;
+    /// `pieces` are the ports of the leaves they hold already.
     pub(super) fn counted(
         &self,
         cp: &mut Planning,
         wiring: &mut ElemWiring,
         span: Range<usize>,
+        mut pieces: Vec<Port>,
     ) -> Result<Source> {
         let toks = &self.toks[span.clone()];
         if spans_logic(toks) || self.is_telling_call(&span) {
@@ -134,7 +222,6 @@ impl CondParser<'_> {
         }
         // The arithmetic, parsed with a leaf in place of each piece of
         // logic, in an arena of its own.
-        let mut pieces = Vec::new();
         let mut text = Vec::new();
         self.with_leaves(cp, wiring, span, &mut text, &mut pieces)?;
         let mut arena: Arena<RefId> = Arena::default();
@@ -197,7 +284,7 @@ impl CondParser<'_> {
         out: &mut Vec<Token>,
         pieces: &mut Vec<Port>,
     ) -> Result<()> {
-        let source = self.counted(cp, wiring, span)?;
+        let source = self.counted(cp, wiring, span, Vec::new())?;
         out.push(Token::Cell(piece_leaf(pieces.len())));
         pieces.push(wiring.hidden(source));
         Ok(())
