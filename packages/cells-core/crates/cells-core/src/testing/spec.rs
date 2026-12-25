@@ -46,7 +46,8 @@
 //!   case is written in, not the component.
 //!
 //! Every case is also checked, after the load and every tick, against the
-//! reference evaluator and against a pruned load on every live cell; the
+//! reference evaluator and against a pruned load, on every live cell and on
+//! what the view shows; the
 //! pruned load's cost against the component's snapshot under
 //! `src/components/snapshots/`; and, after the load, by the round trip of
 //! every interactive cell, where no request may come out unstable.
@@ -373,7 +374,8 @@ fn diagnostics(doc: &Document) -> impl Iterator<Item = &crate::Diagnostic> {
 
 fn agree(full: &Document, pruned: &Document, at: &str) -> Result<(), String> {
     crate::testing::live_cells_agree(full, pruned)
-        .map_err(|e| format!("{at}: pruning changed a live cell: {e}"))
+        .map_err(|e| format!("{at}: pruning changed a live cell: {e}"))?;
+    crate::testing::views_agree(full, pruned).map_err(|e| format!("{at}: {e}"))
 }
 
 fn check_reference(doc: &Document, at: &str) -> Result<(), String> {

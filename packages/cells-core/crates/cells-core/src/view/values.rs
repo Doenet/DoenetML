@@ -204,7 +204,7 @@ impl Reader<'_> {
     pub(crate) fn display(&mut self, c: CompIdx) -> Display {
         let (d, reads) = self.doc.display_settings(c);
         for cell in reads {
-            self.cell(cell);
+            self.follow(cell);
         }
         d
     }
