@@ -1868,7 +1868,11 @@ impl Outlining<'_> {
                 ExtendAs::Prop("entries")
                     if held != Some(2)
                         && !self.outlined(t).elems[e.index()].copy.unlinked()
-                        && self.rd().names_live_math(&self.ar, t, p) =>
+                        && self.rd().names_live_math(&self.ar, t, p)
+                        && at.is_none_or(|(rt, re)| {
+                            // One written as no tuple (`x+1`) is no point.
+                            self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                        }) =>
                 {
                     let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
                     self.ar.ref_mut(p).prop = named;
