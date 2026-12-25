@@ -143,7 +143,9 @@ fn census() {
     // A circle's `labelPosition` (CORE-REQUESTS row 223) is a given text
     // at its default, as a point's: the twelve of the golden set's
     // thirteen circles that extend no other count one each here.
-    assert_eq!(golden.0, 626, "the golden set as Context counted it");
+    // A sticky group's `angleThreshold` (#2866) is an author's value at its
+    // default, as its `threshold` is: `sticky.doenet`'s two count one each.
+    assert_eq!(golden.0, 628, "the golden set as Context counted it");
     // A label drawn where it is written has an anchor (a label in a
     // graph), two author's values at their defaults: `sir.doenet`'s three
     // legend labels count two each here. A label's `<m>` is its LaTeX, a

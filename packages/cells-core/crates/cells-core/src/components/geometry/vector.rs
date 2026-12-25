@@ -306,7 +306,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             // The attributes go as a list, which the caller joins and
             // counts (`attributesCount`) in its own language.
             let lists = attributes.map(|a| ("attributes", a)).into_iter().collect();
-            ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
+            if reason == "coordinates" {
+                ctx.report_unused_content("doenet-w0202", &message, &args, lists);
+            } else {
+                ctx.warn_listing(None, "doenet-w0202", &message, &args, lists);
+            }
         }
     }
     let last_given = coordinate_attrs

@@ -38,6 +38,7 @@ pub(in crate::compile) type Sealing = (
 struct Seal<'a> {
     /// The reference and expression arenas, read-only.
     ar: &'a Arenas,
+    settled: &'a Settled,
     dast: &'a Dast,
     names: &'a NameTable,
     /// Outlining's part of every template.
@@ -71,6 +72,7 @@ impl<'a> Seal<'a> {
     ) -> Self {
         Seal {
             ar,
+            settled,
             dast,
             names: &settled.names,
             templates: &settled.templates,

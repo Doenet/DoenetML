@@ -60,6 +60,8 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_tables_and_descriptions(dast, &shown));
     list.extend(stray_styles(dast, &shown));
     list.extend(collects_of_nothing(dast, &shown, &names));
+    list.extend(types_in_another_case(dast, &shown));
+    list.extend(quotes_compared(dast, &shown, &names));
     list.extend(comma_text_entries(dast, &shown));
     list.extend(graph_settings(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
@@ -599,6 +601,143 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
         ));
     }
     out
+}
+
+/// A `<boolean>` that compares a text with plain text in quotes (`$t =
+/// "ab"`), which are compared too: an info at it (`cells-quotes-compared`,
+/// boolean.compare-text, #4370). None where the text is written with the
+/// same quotes.
+fn quotes_compared(d: &Dast, shown: &crate::fx::HashSet<NodeId>, names: &Names) -> Vec<Diagnostic> {
+    /// The quote `text` is wholly in, if it is.
+    fn quote(text: &str) -> Option<char> {
+        let text = text.trim();
+        (['"', '\'']).into_iter().find(|&q| {
+            text.strip_prefix(q)
+                .and_then(|t| t.strip_suffix(q))
+                .is_some_and(|inner| !inner.contains(q))
+        })
+    }
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || d.str(n) != "boolean" || shown.contains(&n) {
+            continue;
+        }
+        let mut kids = d
+            .children(n)
+            .iter()
+            .copied()
+            .filter(|&c| d.kind(c) != NodeKind::Text || !d.str(c).trim().is_empty());
+        let (Some(a), Some(b), None) = (kids.next(), kids.next(), kids.next()) else {
+            continue;
+        };
+        // The plain text beside the comparison, before or after it.
+        let (other, plain) = if d.kind(b) == NodeKind::Text {
+            let text = d.str(b).trim();
+            (
+                a,
+                text.strip_prefix("!=").or_else(|| text.strip_prefix('=')),
+            )
+        } else if d.kind(a) == NodeKind::Text {
+            let text = d.str(a).trim();
+            (
+                b,
+                text.strip_suffix("!=").or_else(|| text.strip_suffix('=')),
+            )
+        } else {
+            continue;
+        };
+        let Some((plain, q)) = plain.and_then(|p| Some((p.trim(), quote(p)?))) else {
+            continue;
+        };
+        let compared = match d.kind(other) {
+            NodeKind::Element => Some(other),
+            NodeKind::Macro if !d.macro_has_index(other) => match d.macro_path(other) {
+                &[name] => names.only(d, d.strings.get(name)),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(text) = compared.filter(|&t| matches!(d.str(t), "text" | "textInput")) else {
+            continue;
+        };
+        let written = match d.children(text) {
+            &[c] if d.kind(c) == NodeKind::Text => quote(d.str(c)),
+            _ => None,
+        };
+        if written == Some(q) {
+            continue;
+        }
+        found.push(Diagnostic::info(
+            "cells-quotes-compared",
+            Some(n),
+            format!(
+                "the quotes in `{plain}` are part of the text compared: write it without them to compare with the characters between them"
+            ),
+        ));
+    }
+    found
+}
+
+/// A `type` written in another case than the type it names, applied for
+/// now, with a warning at it (`doenet-w0197`, TYPES-2.5, #4567). A
+/// `<list>`'s and an `<answer>`'s are told where they are read.
+fn types_in_another_case(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+    const SEQUENCE_TYPES: &[&str] = &["number", "letters", "math"];
+    let mut found = Vec::new();
+    for n in NodeId::below(d.len()) {
+        if d.kind(n) != NodeKind::Element || shown.contains(&n) {
+            continue;
+        }
+        let tag = d.str(n);
+        let sequence = match tag {
+            "sequence" | "repeatForSequence" | "selectFromSequence" | "animateFromSequence" => true,
+            "sort" | "shuffle" | "repeat" | "updateValue" => false,
+            _ => continue,
+        };
+        let Some(a) = d.attr_peek(n, "type") else {
+            continue;
+        };
+        let &[text] = d.attr_children(a) else {
+            continue;
+        };
+        if d.kind(text) != NodeKind::Text {
+            continue;
+        }
+        let written = d.str(text).trim();
+        let same = |t: &&str| t.eq_ignore_ascii_case(written);
+        let named = if sequence {
+            SEQUENCE_TYPES.iter().copied().find(same)
+        } else if ComponentType::from_tag(written).is_some() {
+            None
+        } else {
+            ComponentType::ALL
+                .iter()
+                .filter(|k| !k.def().flags.internal)
+                .flat_map(|k| k.def().tags.iter().copied())
+                .find(same)
+        };
+        let Some(name) = named.filter(|&name| name != written) else {
+            continue;
+        };
+        found.push(Diagnostic {
+            attribute: Some("type".to_string()),
+            args: crate::diagnostics::texts([
+                ("kind", "value".to_string()),
+                ("attribute", "type".to_string()),
+                ("suggestion", name.to_string()),
+                ("value", written.to_string()),
+                ("componentType", tag.to_string()),
+            ]),
+            ..Diagnostic::warning(
+                "doenet-w0197",
+                Some(n),
+                format!(
+                    "Names are case-sensitive: write `type=\"{name}\"`, not `type=\"{written}\"`, on a `<{tag}>`. It is applied for now, but will be an error in a later release."
+                ),
+            )
+        });
+    }
+    found
 }
 
 /// A `<styleDefinition>` or a `<stylePalette>` where nothing reads it, a
