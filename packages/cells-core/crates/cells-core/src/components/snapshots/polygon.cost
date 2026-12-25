@@ -16,3 +16,4 @@ a rigid polygon has at most 31 vertices: cells 20 · essential 4 · constant 16 
 a rigid polygon turns about its centroid when one vertex is dragged: cells 77 · essential 16 · constant 51 · instrs 2 · components 21
 its perimeter and the area it encloses follow its vertices: cells 43 · essential 20 · constant 19 · instrs 2 · components 4
 whether its reflect action may reflect it: cells 38 · essential 16 · constant 18 · instrs 2 · components 5
+its vertices count themselves: cells 42 · essential 16 · constant 22 · instrs 2 · components 5
