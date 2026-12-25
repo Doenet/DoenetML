@@ -9,7 +9,7 @@ mod choice;
 mod condition;
 mod copies;
 mod ctx;
-mod display;
+pub(in crate::compile) mod display;
 mod entries;
 pub(in crate::compile) mod fix;
 mod items;

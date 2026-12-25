@@ -198,6 +198,8 @@ pub(crate) fn entries_joined_op(
 pub(crate) enum Joined {
     /// One entry.
     Entry(ListEntry),
+    /// One entry, a given value a write sets.
+    Given(Wire),
     /// A value whose items, where it is a list, join: a list over a value.
     Value(Source),
 }
@@ -219,6 +221,7 @@ pub(crate) fn joined_op(
     for (k, part) in parts.into_iter().enumerate() {
         match part {
             Joined::Entry(entry) => ports.extend(entry_ports(ctx, wiring, &[entry])?),
+            Joined::Given(wire) => ports.push(wiring.hidden_wire(wire)),
             Joined::Value(source) => {
                 if k >= 64 {
                     return Err(Error::Unsupported(
@@ -259,6 +262,14 @@ pub(super) fn entry_ports(
             ListEntry::Ref(q) if ctx.entry_kind(entry) == Some(ValueKind::Math) => {
                 if let Some(source) = ctx.lowered_math(*q) {
                     ports.push(wiring.hidden(source));
+                    continue;
+                }
+                // An iteration's value (`$v`) may be a number, which has no
+                // expression of its own.
+                if ctx.ref_elem_type(*q) == Some(ComponentType::MathValue)
+                    && let Some(id) = ctx.entry_math(entry)
+                {
+                    ports.push(wiring.hidden(Source::sym_expr(id, crate::program::Post::None)));
                     continue;
                 }
                 // As a bound math input reads it: the referent's expression,

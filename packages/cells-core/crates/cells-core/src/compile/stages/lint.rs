@@ -1363,7 +1363,7 @@ fn stray_styles(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic>
 /// `maxNumber` written as 0, at the attribute; from one named component
 /// whose content holds none of the type and nothing that could make one,
 /// at the collect. Told only of tags that make nothing but what is written
-/// in them ([`PLAIN`]), so that none is warned of wrongly.
+/// in them (`PLAIN`), so that none is warned of wrongly.
 fn collects_of_nothing(
     d: &Dast,
     shown: &crate::fx::HashSet<NodeId>,

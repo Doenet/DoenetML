@@ -1116,6 +1116,9 @@ pub(crate) mod evaluate {
             // whatever `forceNumeric` says, as the current core's
             // `formula`. Made only where read (ADR 0127).
             formula: by_planner { derived, expr_of: formula },
+            // Its value as a function's formula made of it reads it
+            // (`$$h(x)+1`, `SymKind::Applied`).
+            applied: by_planner,
             // How its value shows (ADR 0058): its own, else its
             // function's (ADR 0095).
             displayDigits: display,
@@ -1485,6 +1488,7 @@ pub(crate) mod evaluate {
                 value: Wire::absent(),
                 // The blank, as the current core's.
                 formula: Wire::missing(),
+                applied: Wire::absent(),
             });
             return Ok(wiring);
         };
@@ -1705,7 +1709,7 @@ pub(crate) mod evaluate {
                 .unwrap_or_else(|| wiring.hidden_wire(Wire::absent()));
             let mut inputs = vec![mode, post];
             inputs.extend(domain);
-            inputs.extend([domains, f.expr, f.variables]);
+            inputs.extend([domains, f.expr, f.variables, f.eval_expr]);
             inputs.extend(&rest);
             wiring.hidden(Source::computed(
                 OpSpec::Sym(SymKind::SubstituteFunction { k: k as u8 }),
@@ -1734,11 +1738,28 @@ pub(crate) mod evaluate {
             Wire::own(at_inputs(&mut wiring, Some(1.0)))
         };
         let numeric = numeric(&mut wiring);
+        // Of one input: a function of several with no formula is its
+        // expression, the blank.
+        let applied = if k == 1 {
+            let symbolic = f.symbolic.unwrap_or_else(|| constant(&mut wiring, 1.0));
+            let domain = f.domain.unwrap_or_else(|| whole(&mut wiring));
+            let mut inputs = vec![at.expr, symbolic, at.input];
+            inputs.extend(curve::one_piece(
+                &mut wiring,
+                f.eval_expr,
+                f.variable,
+                domain,
+            ));
+            Wire::computed(OpSpec::Sym(SymKind::Applied), inputs)
+        } else {
+            Wire::own(at.expr)
+        };
         wiring.set_planned(Planned {
             function,
             input,
             expr,
             formula,
+            applied,
             value: Source::value_of(at.expr, numeric).into(),
         });
         Ok(wiring)

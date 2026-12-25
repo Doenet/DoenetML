@@ -938,13 +938,6 @@ steps:
           shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
           diagnostics:
               - { level: warning, marks: $cm, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -6317,11 +6310,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "$e"'
-    cells:
-        ref: "#4315"
-        reason: "the blank in an operator's content shows alone, not the expression around it: ＿, not |8 ＿ 0|"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
@@ -6692,7 +6680,6 @@ expectedFailures:
             - "after the load: p shows"
             - 'no info at "$mi"'
             - 'no warning at "<sum>$mi</sum>"'
-            - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): p shows"
 ```
 
@@ -8810,13 +8797,6 @@ doenetML: |
     <setup><list name="l"/></setup>
     <p><number>($l, 7)</number>|<function name="f">{$l, x}</function>|<math>$$f(2)</math>|<math>(<math>($l, 7)</math>, 1)</math></p>
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 
 ```yaml case

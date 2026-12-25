@@ -873,6 +873,53 @@ pub(crate) fn formula_binds(attrs: &Attrs) -> Option<Vec<String>> {
     Some(names)
 }
 
+/// What shows of a function's formula that applies another function, its
+/// `evalExpr`.
+fn unapplied() -> Wire {
+    Wire::computed(OpSpec::Sym(SymKind::Unapplied), vec![Props::PORTS.evalExpr])
+}
+
+/// Have each evaluation in the formula `toks` read as it applies its
+/// function ([`formula_math`]); whether there is one.
+pub(crate) fn read_as_applied(ctx: &mut PlanCtx<'_, '_>, toks: &mut [Token]) -> Result<bool> {
+    let mut any = false;
+    for tok in toks {
+        if let Token::Cell(p) = tok
+            && ctx.ref_prop_name(*p).is_none()
+            && ctx
+                .reference_type(*p)?
+                .is_some_and(|ty| ty.tag() == "evaluate")
+        {
+            *p = ctx.with_prop(*p, "applied")?;
+            any = true;
+        }
+    }
+    Ok(any)
+}
+
+/// A function's formula `nodes`: an evaluation in it that is not inlined
+/// (ADR 0088) read as it applies its function (`applied`), so one of a
+/// function with no formula, at the formula's variable, has its value
+/// wherever the formula is evaluated. With it, whether it has such an
+/// evaluation.
+fn formula_math(
+    ctx: &mut PlanCtx<'_, '_>,
+    nodes: &[crate::dast::NodeId],
+    mt: &MathText,
+) -> Result<(crate::compile::api::ExprId, bool)> {
+    if !mt.tokens().iter().any(|t| matches!(t, Token::Cell(_))) {
+        return Ok((ctx.sym_math(nodes, mt)?, false));
+    }
+    let (mut toks, _) = ctx.math_tokens(nodes)?;
+    let any = read_as_applied(ctx, &mut toks)?;
+    let id = if any {
+        ctx.sym_tokens_id(&toks)?
+    } else {
+        ctx.sym_math(nodes, mt)?
+    };
+    Ok((id, any))
+}
+
 /// [`plan`], once its formula's bindings are said.
 fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Result<ElemWiring> {
     let component_type = ctx.component_type();
@@ -912,7 +959,15 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     };
     let numerically = of_evaluated.as_ref().is_some_and(|e| e.numerically);
     // Sampled and searched through what it is evaluated by.
-    let eval_port = if of_evaluated.is_some() {
+    // Its formula, one that applies another function (`$$h(x)+1`) read as it
+    // does: `evalExpr` holds it, and `expr` what of it shows.
+    let applying = if is_function && of_evaluated.is_none() {
+        let (id, applies) = formula_math(ctx, &nodes, &mt)?;
+        applies.then(|| Source::sym_expr(id, Post::None))
+    } else {
+        None
+    };
+    let eval_port = if of_evaluated.is_some() || applying.is_some() {
         at.evalExpr
     } else {
         at.expr
@@ -971,8 +1026,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         } else {
             deriv.clone()
         };
-        let id = ctx.sym_math(&nodes, &mt)?;
+        let (id, applies) = formula_math(ctx, &nodes, &mt)?;
         let of = wiring.hidden(Source::sym_expr(id, Post::None));
+        // Of what shows: a function with no formula has no derivative.
+        let of = match applies {
+            true => wiring.hidden(Source::computed(OpSpec::Sym(SymKind::Unapplied), vec![of])),
+            false => of,
+        };
         if deriv.is_empty() {
             deriv_expr = Wire::own(at.variable);
         }
@@ -1004,9 +1064,13 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         all.extend(ports);
         let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, n, m);
         ev.symbolic_expr = Wire::own(at.expr);
-        let (expr, mut vars) = match formula_derivative {
-            Some((expr, vars)) => (expr, vars),
-            None => {
+        let (expr, mut vars) = match (formula_derivative, applying) {
+            (Some((expr, vars)), _) => (expr, vars),
+            (None, Some(applying)) => {
+                ev.eval_expr = applying.into();
+                (unapplied(), n_variables(ctx, written, n))
+            }
+            (None, None) => {
                 let id = ctx.sym_math(&nodes, &mt)?;
                 let vars = n_variables(ctx, written, n);
                 (Source::sym_expr(id, Post::None).into(), vars)
@@ -1050,7 +1114,6 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         return Ok(wiring);
     }
     let (expr, parts) = if is_function {
-        let id = ctx.sym_math(&nodes, &mt)?;
         let wrote_variable = written.iter().any(Option::is_some);
         // Its children one function (`<function>$f</function>`): in that
         // function's variable and on its domain, unless it writes its own.
@@ -1080,8 +1143,10 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         } else if numerically {
             // Of a function evaluated numerically: no formula either.
             Wire::missing()
+        } else if applying.is_some() {
+            unapplied()
         } else {
-            Wire::from(Source::sym_expr(id, Post::None))
+            Wire::from(Source::sym_expr(ctx.sym_math(&nodes, &mt)?, Post::None))
         };
         (expr, parts)
     } else {
@@ -1131,6 +1196,9 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
     );
     let [d0, d1, d2, d3] = parts.domain;
     let mut ev = Evaluates::of(&attrs, attrs.symbolic, at.expr, 1, 1);
+    if let Some(applying) = applying {
+        ev.eval_expr = applying.into();
+    }
     if let Some(of) = of_evaluated {
         // Its `symbolic` is that function's unless it writes its own, as
         // the current core's.

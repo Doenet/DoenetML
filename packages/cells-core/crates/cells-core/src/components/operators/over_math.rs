@@ -566,7 +566,12 @@ fn one_input(
                 ctx.read_as_operand(id, operand);
                 id
             });
-            (Kind::ByOperands.expr(id, post), id.map(|id| (id, post)))
+            // A blank in an expression is math, whatever is around it.
+            let kind = match id {
+                Some(id) if ctx.around_nothing(id) => Kind::Symbolic,
+                _ => Kind::ByOperands,
+            };
+            (kind.expr(id, post), id.map(|id| (id, post)))
         }
         None => (Wire::absent(), None),
     };

@@ -15,6 +15,7 @@
 //! alone. The values are the current core's: a pole is infinite.
 
 use crate::fmath;
+use std::cell::RefCell;
 use std::collections::HashMap;
 
 use math_expressions as me;
@@ -154,7 +155,10 @@ fn complex(e: &Expr, env: &HashMap<String, Complex64>) -> f64 {
 /// (`derivativeInfoFor`): its value and its derivative's anywhere, its
 /// derivative sampled on a grid, and its derivative's every root when the
 /// engine has them. `sign` -1 reads its negative.
-struct Formula {
+struct Formula<'a> {
+    /// The engine, for one that applies another function
+    /// (`super::applied`), which only it evaluates.
+    applied: Option<&'a RefCell<&'a mut Engine>>,
     var: String,
     f: Expr,
     /// The derivative, as written (for sampling) and canonical; none for
@@ -177,8 +181,19 @@ struct Formula {
     env: HashMap<String, Complex64>,
 }
 
-impl Formula {
-    fn new(e: &Expr, var: &str, sign: f64, numeric: bool) -> Formula {
+impl<'a> Formula<'a> {
+    fn new(
+        e: &Expr,
+        var: &str,
+        sign: f64,
+        numeric: bool,
+        applied: Option<&'a RefCell<&'a mut Engine>>,
+    ) -> Self {
+        // One that applies another function is searched with the derivative
+        // of its formula, else by its values alone, as the current core
+        // searches one with no derivative.
+        let formula = applied.and_then(|_| super::applied::formula(e));
+        let numeric = numeric || (applied.is_some() && formula.is_none());
         let clamped = numeric.then(|| clamp_of(e)).flatten();
         let clamp = clamped.as_ref().map(|&(_, lo, hi)| (lo, hi));
         let e = clamped.as_ref().map_or(e, |(inner, _, _)| inner);
@@ -186,13 +201,18 @@ impl Formula {
         let (d, exact) = if numeric || has_blank(e) {
             (None, None)
         } else {
-            let d = me::derivative(e, var);
+            let of = &formula.as_ref().map_or_else(|| e.clone(), exact_decimals);
+            let d = me::derivative(of, var);
             let canon = me::canonicalize(&d);
-            (Some((d, canon)), exact_critical_points(e, var))
+            (Some((d, canon)), exact_critical_points(of, var))
         };
         Formula {
+            applied,
             var: var.to_string(),
-            f: me::canonicalize(e),
+            f: match applied {
+                Some(_) => e.clone(),
+                None => me::canonicalize(e),
+            },
             d,
             exact,
             numeric,
@@ -203,7 +223,10 @@ impl Formula {
     }
 
     fn f(&mut self, x: f64) -> f64 {
-        let mut y = real_at(&self.f, &mut self.env, &self.var, x);
+        let mut y = match self.applied {
+            Some(engine) => engine.borrow_mut().value_at(&self.f, &self.var, x),
+            None => real_at(&self.f, &mut self.env, &self.var, x),
+        };
         if let Some((lo, hi)) = self.clamp
             && !y.is_nan()
         {
@@ -216,7 +239,7 @@ impl Formula {
     /// current core's search reads as no number but does not skip as NaN
     /// (`sqrt(x)` below 0).
     fn complex_at(&mut self, x: f64) -> bool {
-        if x.is_nan() {
+        if x.is_nan() || self.applied.is_some() {
             return false;
         }
         self.env.insert(self.var.clone(), Complex64::new(x, 0.0));
@@ -389,7 +412,7 @@ fn lower(best: &mut Pt, p: Option<Pt>) {
 /// The minima of one formula on `dom` (`find_local_global_minima`, a
 /// function with no function child): a grid of `n` cells, searched again
 /// where a cell has more structure, `depth` deep already.
-fn formula_minima(f: &mut Formula, dom: Domain, n: usize, depth: u32) -> Minima {
+fn formula_minima(f: &mut Formula<'_>, dom: Domain, n: usize, depth: u32) -> Minima {
     let Domain {
         minx,
         maxx,
@@ -414,7 +437,7 @@ fn formula_minima(f: &mut Formula, dom: Domain, n: usize, depth: u32) -> Minima 
     } else {
         None
     };
-    let derivative_at = |f: &mut Formula, i: i64| match &grid {
+    let derivative_at = |f: &mut Formula<'_>, i: i64| match &grid {
         Some(g) => g[(i + 1) as usize],
         None => f.df(at(i)),
     };
@@ -688,7 +711,7 @@ fn finalize(
 
 /// A piece of a function: its formula and its own domain's cells.
 struct Piece<'a> {
-    formula: Formula,
+    formula: Formula<'a>,
     domain: &'a [f64],
 }
 
@@ -814,7 +837,7 @@ fn piecewise_minima(pieces: &mut [Piece<'_>], d: &[f64], xscale: f64, spline: bo
 /// reads one), or its maxima when `max`: a `<function>`'s one piece
 /// searched on its domain, or, when `piecewise`, a piecewise function's
 /// pieces. None for a piece with no expression or variable.
-pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pieces) -> Minima {
+pub(crate) fn search(engine: &mut Engine, f: &[f64], xscale: f64, max: bool, of: Pieces) -> Minima {
     let piecewise = !matches!(of, Pieces::One | Pieces::Numeric);
     let sign = if max { -1.0 } else { 1.0 };
     let xscale = if xscale.is_finite() && xscale > 0.0 {
@@ -823,17 +846,22 @@ pub(crate) fn search(engine: &Engine, f: &[f64], xscale: f64, max: bool, of: Pie
         1.0
     };
     let (d, cells) = f.split_at(DOMAIN_CELLS);
+    let engine = RefCell::new(engine);
     let mut pieces = Vec::new();
     for p in cells.as_chunks::<PIECE_CELLS>().0 {
-        let (Some(e), Some(var)) = (handle(p[0]), handle(p[1]).and_then(|v| engine.symbol(v)))
-        else {
+        let (Some(e), Some(var)) = (
+            handle(p[0]),
+            handle(p[1]).and_then(|v| engine.borrow().symbol(v)),
+        ) else {
             if piecewise {
                 continue;
             }
             return Minima::default();
         };
+        let e = engine.borrow().expr(e).clone();
+        let applied = super::applied::has(&e).then_some(&engine);
         pieces.push(Piece {
-            formula: Formula::new(engine.expr(e), &var, sign, of == Pieces::Numeric),
+            formula: Formula::new(&e, &var, sign, of == Pieces::Numeric, applied),
             domain: &p[2..],
         });
     }
