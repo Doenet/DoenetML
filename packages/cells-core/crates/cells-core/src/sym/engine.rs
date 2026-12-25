@@ -730,6 +730,18 @@ impl Engine {
         Ok(self.push(e))
     }
 
+    /// The number LaTeX `latex` writes, for a number made from a `<latex>`;
+    /// the missing value where it is none.
+    pub fn number_of_latex(&mut self, latex: &str) -> f64 {
+        let h = self.math_of_latex(latex);
+        let x = real(evaluate_to_constant(&self.exprs[h.index()]));
+        if x.is_nan() {
+            crate::program::MISSING
+        } else {
+            x
+        }
+    }
+
     /// The number `text` is, read as math reads text (VALUES-2.8:
     /// `1/2` is 0.5, `pi` is π; `1e3` is the product `1·e·3`, no literal),
     /// stored nowhere, so a tick may read a text this way as often as it
