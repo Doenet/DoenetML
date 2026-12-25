@@ -382,3 +382,39 @@ describe("a math input as it is typed into (#3359)", () => {
         expect(props.text).toBe("1/2");
     });
 });
+
+describe("a trap while a document loads", () => {
+    it("loads the next document in the same worker at once", async () => {
+        const { CellsDocument } =
+            await import("../../doenetml-core/src/cells/document");
+        const original = CellsDocument.prototype._loadDocument;
+        // The load builds the document, then traps in it, as a stack
+        // overflow in a build would.
+        const spy = vi
+            .spyOn(CellsDocument.prototype, "_loadDocument")
+            .mockImplementationOnce(function (this: any, ...args: any[]) {
+                original.apply(this, args as any);
+                trap(this._bridge.core, "boom in a load");
+            });
+        const bad = new CellsSession();
+        const source = `<p>traps on load</p>`;
+        bad.setSource(normalizeDocumentDast(lezerToDast(source)), source);
+        await expect(bad.load()).rejects.toThrow(/boom in a load/);
+        spy.mockRestore();
+        // No turn of the event loop between: the author's corrected
+        // source, the activity's next page.
+        const { session, id } = await open(
+            `<booleanInput name="b"/><boolean copy="$b"/>`,
+        );
+        const { response } = session.dispatch(
+            {
+                component: "booleanInput",
+                actionName: "updateBoolean",
+                componentIdx: id("booleanInput"),
+                args: { boolean: true },
+            },
+            () => true,
+        );
+        expect(Object.keys(response.payload).length).toBeGreaterThan(0);
+    });
+});
