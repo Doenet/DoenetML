@@ -12,7 +12,7 @@
 //! 0076, Migration step 3).
 
 use crate::compile::*;
-use crate::components::{PropType, TypeDecl, types::join};
+use crate::components::{PropType, ResponseKind, TypeDecl, types::join};
 
 /// What a reference reads, to an author.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -341,6 +341,14 @@ impl SourceReader<'_> {
         }
     }
 
+    /// The kind of response the component an answer in template `t` records,
+    /// element `x` `hops` templates up, makes; none for no input.
+    fn recorded_kind(&self, t: TemplateId, (hops, x): (u32, ElemId)) -> Option<ResponseKind> {
+        self.outlined(self.template_up(t, hops)).elems[x.index()]
+            .component_type
+            .response()
+    }
+
     /// The type of reference `p`, planned from template `t`, walked along
     /// its path (ADR 0076 §8).
     pub(in crate::compile) fn ref_type(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Typed {
@@ -388,7 +396,7 @@ impl SourceReader<'_> {
                         && let Some(id) = self.bare_reference(t)
                     {
                         // Planned apart: the iteration's own plan reports it.
-                        let mut apart = Arenas::default();
+                        let mut apart = ar.apart();
                         return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
                             // A property's cell is not reached through it.
                             Ok(q)
@@ -520,7 +528,6 @@ impl SourceReader<'_> {
                 // (#3706): a boolean input's a boolean, a text input's a
                 // text; any other's what the declaration reads.
                 if ty.plays(Role::Response) {
-                    use crate::components::ResponseKind;
                     let input = self
                         .settled
                         .answer_responses
@@ -528,11 +535,7 @@ impl SourceReader<'_> {
                         .filter(|((at, _), _)| *at == t)
                         .flat_map(|(_, made)| made.iter())
                         .find(|&&(_, r)| r == c)
-                        .map(|&((hops, x), _)| {
-                            self.outlined(self.template_up(t, hops)).elems[x.index()]
-                                .component_type
-                                .response()
-                        });
+                        .map(|&(of, _)| self.recorded_kind(t, of));
                     let typed = match input {
                         Some(Some(ResponseKind::Boolean(_))) => {
                             Some(PropType::Is(Role::BooleanValue.ty()))
@@ -592,7 +595,14 @@ impl SourceReader<'_> {
                     return Typed::Unknown;
                 }
                 let (t, c) = at;
+                // The one input written in it says what its response is.
+                let mut inputs = (self.elem_children(t, c).into_iter())
+                    .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response());
+                let own = inputs.next().filter(|_| inputs.next().is_none());
                 match self.answer_is_text(t, c, node) {
+                    Ok(_) if matches!(own, Some(ResponseKind::Text(_))) => {
+                        Some(PropType::Is(Role::TextValue.ty()))
+                    }
                     Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
                     Ok(false) if self.answer_is_boolean(t, c, node) => {
                         Some(PropType::Is(Role::BooleanValue.ty()))

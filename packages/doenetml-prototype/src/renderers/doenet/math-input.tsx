@@ -43,6 +43,7 @@ import {
 } from "./_math-input-preview";
 import { useCoreAction } from "./_core-action";
 import { asText } from "./_view-values";
+import { OnBoardContext } from "./on-board";
 
 /** The field's wrapper: the preview's anchor when it has one, else the
  * plain div `DoenetViewer` draws. */
@@ -411,6 +412,8 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
     const externalLabelHtmlId = useElementHtmlId(
         labelProps.externalLabelElementId,
     );
+    // Whether it is drawn in a graph (its grip, below).
+    const onBoard = React.useContext(OnBoardContext);
     if (text === undefined) {
         return null;
     }
@@ -475,6 +478,124 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
               }
             : {}),
     };
+    // At its anchor in a graph, a draggable input with no label shows a
+    // grip to take hold of beside its field, as `DoenetViewer`'s (a label
+    // is the grab region where there is one).
+    const placed = node.data.props as {
+        numericalAnchor?: unknown;
+        draggable?: boolean;
+    };
+    const grip =
+        onBoard &&
+        Array.isArray(placed.numericalAnchor) &&
+        placed.draggable !== false &&
+        !asText(labelProps.label)?.trim();
+    const field = (
+        <PreviewAnchor
+            preview={showPreview ? preview : null}
+            className="mathInputWrapper"
+            style={{
+                cursor: disabled ? "not-allowed" : "allowed",
+                display: "block",
+            }}
+        >
+            <EditableMathField
+                style={fieldStyle}
+                latex={fieldLatex}
+                config={{
+                    autoCommands: AUTO_COMMANDS,
+                    autoOperatorNames: autoOperatorNames(
+                        node.data.props.effectiveFunctionNames,
+                    ),
+                    handlers: {
+                        enter: () => pressEnterRef.current(),
+                    },
+                    substituteTextarea: () => {
+                        const textarea = document.createElement("textarea");
+                        textareaRef.current = textarea;
+                        textarea.disabled = disabledRef.current;
+                        textarea.inputMode = suppressRef.current
+                            ? "none"
+                            : "text";
+                        // Its field, as `DoenetViewer` names it.
+                        const id = suffixedId(htmlId, "_input");
+                        if (id) textarea.id = id;
+                        // MathQuill sets these on the textarea it would make
+                        // itself; phone keyboards would otherwise capitalize
+                        // and autocorrect mathematics.
+                        textarea.setAttribute("autocapitalize", "off");
+                        textarea.setAttribute("autocomplete", "off");
+                        textarea.setAttribute("autocorrect", "off");
+                        textarea.spellcheck = false;
+                        // Escape in the field closes its preview until
+                        // the next edit, as `DoenetViewer`'s; focus
+                        // stays in the field.
+                        textarea.addEventListener("keydown", (e) => {
+                            if (e.key === "Escape") {
+                                dismissPreviewRef.current();
+                            }
+                        });
+                        if (aria["aria-label"] && !shortDescriptionId) {
+                            textarea.setAttribute(
+                                "aria-label",
+                                aria["aria-label"],
+                            );
+                        }
+                        return textarea;
+                    },
+                }}
+                aria-description={
+                    // Labelled, it is described by its short description
+                    // and the credit it shows, as `DoenetViewer`'s.
+                    asText(labelProps.label)?.trim() ||
+                    asText(labelProps.externalLabel)?.trim()
+                        ? shortDescription
+                        : aria["aria-description"]
+                }
+                aria-details={
+                    [
+                        descriptionId,
+                        preview.isPreviewOpen ? preview.previewId : undefined,
+                    ]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                }
+                labelIds={labelIds.length > 0 ? labelIds : undefined}
+                shortDescriptionId={shortDescriptionId}
+                onChange={(field: MathField) => {
+                    // The field has already been redrawn at its new size.
+                    slotEditing.resized();
+                    if (showPreview) setTypedLatex(field.latex());
+                    if (showingCore.current) {
+                        agreed.current = field.latex();
+                        typedKnown.current = field.latex();
+                        return;
+                    }
+                    sendTyped(field.latex());
+                }}
+                mathquillDidMount={(field: MathField) => {
+                    mathField.current = field;
+                }}
+                onFocus={(e: React.FocusEvent<HTMLElement>) => {
+                    setFocused(true);
+                    slotEditing.setEditing(true);
+                    focusHandlers.onFocus(e);
+                }}
+                onBlur={(e: React.FocusEvent<HTMLElement>) => {
+                    setFocused(false);
+                    // Tabbing into the preview keeps it open.
+                    const next = e.relatedTarget;
+                    if (
+                        next instanceof Node &&
+                        preview.previewRef.current?.contains(next)
+                    ) {
+                        preview.setInteractingWithPreview(true);
+                    }
+                    focusHandlers.onBlur(e);
+                }}
+            />
+        </PreviewAnchor>
+    );
     return (
         <LabeledInput
             className="math-input"
@@ -489,112 +610,19 @@ export const MathInput: BasicComponent<MathInputData> = ({ node, htmlId }) => {
                     {shortDescription}
                 </span>
             )}
-            <PreviewAnchor
-                preview={showPreview ? preview : null}
-                className="mathInputWrapper"
-                style={{
-                    cursor: disabled ? "not-allowed" : "allowed",
-                    display: "block",
-                }}
-            >
-                <EditableMathField
-                    style={fieldStyle}
-                    latex={fieldLatex}
-                    config={{
-                        autoCommands: AUTO_COMMANDS,
-                        autoOperatorNames: autoOperatorNames(
-                            node.data.props.effectiveFunctionNames,
-                        ),
-                        handlers: {
-                            enter: () => pressEnterRef.current(),
-                        },
-                        substituteTextarea: () => {
-                            const textarea = document.createElement("textarea");
-                            textareaRef.current = textarea;
-                            textarea.disabled = disabledRef.current;
-                            textarea.inputMode = suppressRef.current
-                                ? "none"
-                                : "text";
-                            // Its field, as `DoenetViewer` names it.
-                            const id = suffixedId(htmlId, "_input");
-                            if (id) textarea.id = id;
-                            // MathQuill sets these on the textarea it would make
-                            // itself; phone keyboards would otherwise capitalize
-                            // and autocorrect mathematics.
-                            textarea.setAttribute("autocapitalize", "off");
-                            textarea.setAttribute("autocomplete", "off");
-                            textarea.setAttribute("autocorrect", "off");
-                            textarea.spellcheck = false;
-                            // Escape in the field closes its preview until
-                            // the next edit, as `DoenetViewer`'s; focus
-                            // stays in the field.
-                            textarea.addEventListener("keydown", (e) => {
-                                if (e.key === "Escape") {
-                                    dismissPreviewRef.current();
-                                }
-                            });
-                            if (aria["aria-label"] && !shortDescriptionId) {
-                                textarea.setAttribute(
-                                    "aria-label",
-                                    aria["aria-label"],
-                                );
-                            }
-                            return textarea;
-                        },
-                    }}
-                    aria-description={
-                        // Labelled, it is described by its short description
-                        // and the credit it shows, as `DoenetViewer`'s.
-                        asText(labelProps.label)?.trim() ||
-                        asText(labelProps.externalLabel)?.trim()
-                            ? shortDescription
-                            : aria["aria-description"]
-                    }
-                    aria-details={
-                        [
-                            descriptionId,
-                            preview.isPreviewOpen
-                                ? preview.previewId
-                                : undefined,
-                        ]
-                            .filter(Boolean)
-                            .join(" ") || undefined
-                    }
-                    labelIds={labelIds.length > 0 ? labelIds : undefined}
-                    shortDescriptionId={shortDescriptionId}
-                    onChange={(field: MathField) => {
-                        // The field has already been redrawn at its new size.
-                        slotEditing.resized();
-                        if (showPreview) setTypedLatex(field.latex());
-                        if (showingCore.current) {
-                            agreed.current = field.latex();
-                            typedKnown.current = field.latex();
-                            return;
-                        }
-                        sendTyped(field.latex());
-                    }}
-                    mathquillDidMount={(field: MathField) => {
-                        mathField.current = field;
-                    }}
-                    onFocus={(e: React.FocusEvent<HTMLElement>) => {
-                        setFocused(true);
-                        slotEditing.setEditing(true);
-                        focusHandlers.onFocus(e);
-                    }}
-                    onBlur={(e: React.FocusEvent<HTMLElement>) => {
-                        setFocused(false);
-                        // Tabbing into the preview keeps it open.
-                        const next = e.relatedTarget;
-                        if (
-                            next instanceof Node &&
-                            preview.previewRef.current?.contains(next)
-                        ) {
-                            preview.setInteractingWithPreview(true);
-                        }
-                        focusHandlers.onBlur(e);
-                    }}
-                />
-            </PreviewAnchor>
+            {grip ? (
+                <span className="mathInputGraphWrapper">
+                    <div
+                        className="mathInputGraphHandle mathInputGraphGrip mathInputGraphDraggable"
+                        aria-hidden="true"
+                    >
+                        ⠿
+                    </div>
+                    {field}
+                </span>
+            ) : (
+                field
+            )}
             <MathInputPreviewPopover
                 preview={preview}
                 showPreview={showPreview}
