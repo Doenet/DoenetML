@@ -4,6 +4,7 @@
 //! reach a member's cells only through inversion are not snapped.
 
 use crate::fx::HashSet;
+use crate::order::InOrder as _;
 use std::borrow::Cow;
 
 use super::*;
@@ -110,7 +111,7 @@ impl Built {
                 t.gates.push(gates);
             }
             let mut key: Vec<CellIdx> = t.points.iter().map(|p| p[0]).collect();
-            key.sort_unstable();
+            key.order();
             if !t.points.is_empty() && seen.insert(key) {
                 out.push(t);
             }

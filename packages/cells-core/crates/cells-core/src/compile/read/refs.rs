@@ -220,6 +220,30 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether reference `p`, planned from `t`, names whole what
+    /// [`holds_several`](Self::holds_several), by its own name or a path of
+    /// names (`$s.i` of a section's `<mathInput list>`).
+    pub(in crate::compile) fn names_what_holds_several(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return false;
+        }
+        match plan.steps[..] {
+            [Step::Elem(x)] => self.holds_several(ar, self.template_up(t, plan.hops), x),
+            // Not a component an index or a pick chooses in a collect.
+            [.., Step::Elem(last)] => match self.ref_target(ar, t, p) {
+                Ok((_, Some((rt, x)))) => x == last && self.holds_several(ar, rt, x),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
     /// The plan a `$ref` child reads where its path chooses a component by
     /// a cell, `$r[$n].t`: that is no one component to copy, so it reads
     /// as its value, its type's default prop, where that is one value (a
@@ -458,6 +482,41 @@ impl<'a> SourceReader<'a> {
             }
             _ => None,
         }
+    }
+
+    /// The entries a value counts that reference `p` of template `t` names
+    /// whole, by a property (`$t.words`, a choice input's
+    /// `$ci.selectedValues`), as a repeat goes over them: the property of
+    /// how many there are, how wide an entry step is, and the kind of an
+    /// entry. None for anything else.
+    pub(in crate::compile) fn counted_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(RefProp, u8, crate::components::EntryKind)> {
+        use crate::components::{EntryKind, PropType};
+        let plan = &ar.refs[p.index()];
+        let rp = plan.prop?;
+        if !plan.entries.is_empty() {
+            return None;
+        }
+        if let Some(name) = self.pieces_count(ar, p) {
+            let count = RefProp::of(rp.of, rp.of.resolve_prop(name)?);
+            return Some((count, EntryIndex::IN_HANDLE, EntryKind::Text));
+        }
+        let seq = self.live_sequence(ar, t, p).filter(|s| s.several)?;
+        let kind = match rp.of.sel_type(rp.sel)? {
+            PropType::ListOf(e) => match PropType::Is(e).value_kind()? {
+                ValueKind::Text => EntryKind::Text,
+                ValueKind::Boolean => EntryKind::Boolean,
+                ValueKind::Number => EntryKind::Number,
+                ValueKind::Math => EntryKind::Math,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some((seq.live, 1, kind))
     }
 
     /// Has reference `p` of template `t`, read as a value, name the list of
@@ -1733,11 +1792,38 @@ impl<'a> SourceReader<'a> {
             [entry] => entry.width == 2,
             _ => false,
         };
-        rp.sel.is_list_parts() && plan.entries.is_empty()
+        // Not another list of parts (a matrix's `matrixSize`).
+        rp.sel.is_list_parts()
+            && plan.entries.is_empty()
+            && rp.of.prop_index("numDimensions").is_some()
             || point
                 && !d.macro_ends_in_index(plan.node)
                 && (d.macro_path(plan.node).last())
                     .is_some_and(|&name| d.strings.get(name).trim() == "xs")
+    }
+
+    /// Whether reference `p` names, as a list, several values of one
+    /// component: a point's coordinates, a matrix's `matrixSize`.
+    pub(in crate::compile) fn names_parts(&self, ar: &Arenas, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.then.is_none()
+            && plan.entries.is_empty()
+            && plan.prop.is_some_and(|rp| rp.sel.is_list_parts())
+            || self.names_coordinates(ar, p)
+    }
+
+    /// Whether reference `p` of template `t` names, as a list, coordinates
+    /// (`names_coordinates`) of a point whose tuple the source doesn't
+    /// write, so what counts them may be a value.
+    pub(in crate::compile) fn names_live_coordinates(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        self.names_coordinates(ar, p)
+            && !(self.static_target(ar, t, p))
+                .is_some_and(|(rt, e)| self.written_dims(rt, e).is_some())
     }
 
     /// Whether element `e` of template `t` writes a point of three
@@ -3876,9 +3962,12 @@ impl<'a> SourceReader<'a> {
                         && unindexed
                         && i + 1 == parts.len();
                     if placed.is_none() && !whole {
-                        return Err(Error::Unsupported(format!(
-                            "'${display}': a spreadsheet's whole row, column or range"
-                        )));
+                        return Err(Error::UnsupportedFor {
+                            reason: "cells",
+                            message: format!(
+                                "'${display}': a spreadsheet's whole row, column or range"
+                            ),
+                        });
                     }
                     // Its grid, or its referent's for a linked extend, which
                     // is the spreadsheet again (REFERENCES-1.9).
@@ -5843,7 +5932,7 @@ impl<'a> SourceReader<'a> {
                         .collect();
                     if let Some(path) = path
                         && let [k, inside @ ..] = &path[..]
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
+                        && let Some(n) = self.written_item_entries(ar, cur_t, e, *k, inside)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -10124,6 +10213,28 @@ impl<'a> SourceReader<'a> {
             )
     }
 
+    /// How many values template `t` holds for a list: its components, and
+    /// what its text would split into.
+    pub(in crate::compile) fn values_held(&self, t: TemplateId) -> usize {
+        (self.outlined(t).children.iter())
+            .map(|c| match c {
+                Child::Text(id) => {
+                    let text = self.dast.strings.get(*id).trim();
+                    match text.is_empty() {
+                        true => 0,
+                        false => crate::components::values::list::split_pieces(text).len(),
+                    }
+                }
+                c => usize::from(!self.never_shown(t, c)),
+            })
+            .sum()
+    }
+
+    /// Whether template `t` holds a reference among its children.
+    pub(in crate::compile) fn holds_a_reference(&self, t: TemplateId) -> bool {
+        (self.outlined(t).children.iter()).any(|c| matches!(c, Child::Macro(_)))
+    }
+
     /// The one element template `t` holds, a setup aside (LISTS-2.4).
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self
@@ -10379,7 +10490,7 @@ impl SourceReader<'_> {
             .collect();
         let inputs = self.answer_responses_of(t, e);
         let named = self.for_answer(t, e);
-        made.sort_by_key(|&r| {
+        made.order_by_key(|&r| {
             let Some(&((hops, x), _)) = inputs.iter().find(|&&(_, x)| x == r) else {
                 return (2, NodeId::NONE);
             };
@@ -11062,6 +11173,55 @@ impl SourceReader<'_> {
         } else {
             EntryIndex::INSIDE
         }
+    }
+
+    /// How many entries item `k` (from 1) of value list `e` of template
+    /// `t`, or the entry `inside` names in it, is written with: a piece of
+    /// its text, or a component written in it. Of a sort or a shuffle, whose
+    /// order the run decides, the most any of its items is written with.
+    /// None where one that may be the item isn't written with its entries.
+    fn written_item_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
+        let ordered = self.elem(t, e).component_type.reads_literals_as_math();
+        if !ordered && let Some(n) = self.written_list_piece_dims(t, e, k, inside) {
+            return Some(n);
+        }
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List))
+            || ty.list_width() != 1
+            || self.outlined(t).elems[e.index()].extend.is_some()
+        {
+            return None;
+        }
+        let mut items = Vec::new();
+        let whole = self.entries_within(t, e, 0, &mut items);
+        let of = |item: &WrittenEntry| match *item {
+            // A number has none.
+            WrittenEntry::Component(x)
+                if inside.is_empty()
+                    && crate::components::PropType::Is(self.elem(t, x).component_type)
+                        .value_kind()
+                        == Some(ValueKind::Number) =>
+            {
+                Some(0)
+            }
+            WrittenEntry::Component(x) => self.written_entries_at(ar, t, x, inside),
+            WrittenEntry::TextOf(_) => None,
+        };
+        if !ordered {
+            return of(items.get(k.checked_sub(1)?)?);
+        }
+        if !whole {
+            return None;
+        }
+        let counts = items.iter().map(of).collect::<Option<Vec<usize>>>()?;
+        counts.into_iter().max()
     }
 
     /// How many entries entry `k` (from 1) of list `e` of template `t`, or

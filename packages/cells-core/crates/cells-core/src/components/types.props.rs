@@ -10,6 +10,7 @@
 //! `expr_of`, [`TextKind`](crate::components::TextKind), ...) until planners read them.
 
 use super::{ComponentType, TypeDecl};
+use crate::order::InOrder as _;
 
 /// What a prop is to an author.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -377,7 +378,7 @@ fn common(name: &str) -> Option<PropType> {
     let sorted = SORTED.get_or_init(|| {
         let mut v = COMMON.to_vec();
         // The first of a name, as `find` read it.
-        v.sort_by_key(|&(n, _)| n);
+        v.order_by_key(|&(n, _)| n);
         v.dedup_by_key(|&mut (n, _)| n);
         v
     });

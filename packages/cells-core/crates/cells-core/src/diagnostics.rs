@@ -8,6 +8,7 @@
 //! A diagnostic is a function of the document text alone and names its
 //! DAST node, not a source position.
 
+use crate::order::InOrder as _;
 use std::collections::BTreeMap;
 
 use serde::Serialize;
@@ -406,7 +407,7 @@ mod interned {
 /// The order a list is reported in: by node, so the list follows the
 /// document, with findings about the whole document last.
 pub(crate) fn sort(list: &mut [Diagnostic]) {
-    list.sort_by(|a, b| {
+    list.order_by(|a, b| {
         let key = |d: &Diagnostic| {
             (
                 d.node.unwrap_or(NodeId::NONE),
@@ -433,6 +434,7 @@ impl Error {
             | Error::BadVariable { attr, .. }
             | Error::BadDomain { attr, .. }
             | Error::AtAttr { attr, .. }
+            | Error::BadReference { attr, .. }
             | Error::BadValue { attr, .. } => Some(attr),
             Error::Several(list) => list[0].attribute(),
             Error::RepeatForTypes { .. } => Some("for"),
@@ -661,6 +663,7 @@ impl Error {
             ]),
             Error::TypeChainSeveral { types, .. } => Vec::from([("types", types.clone())]),
             Error::ListOfLists => Vec::from([("reason", "group".to_string())]),
+            Error::CaseOfSeveral => Vec::from([("reason", "case".to_string())]),
             Error::RepeatOfLists(shown) | Error::SelectOfLists(shown) => Vec::from([
                 (
                     "reason",
@@ -755,6 +758,11 @@ impl Error {
                     "wanted",
                     if text.is_empty() { "some" } else { "other" }.to_string(),
                 ),
+            ]),
+            Error::BadReference { attr, text } => Vec::from([
+                ("attribute", attr.clone()),
+                ("value", text.clone()),
+                ("wanted", "reference".to_string()),
             ]),
             Error::BadParameter { attr, text, wanted } => {
                 let mut args = Vec::from([
@@ -925,7 +933,9 @@ impl Error {
             BoxedReferent(_) => "cells-boxed-referent",
             ArityMismatch { .. } => "cells-arity-mismatch",
             ResponsesByIndex { .. } => "cells-banned",
-            BadValue { .. } | BadParameter { .. } => "cells-bad-attribute-value",
+            BadValue { .. } | BadReference { .. } | BadParameter { .. } => {
+                "cells-bad-attribute-value"
+            }
             BadKeyword { .. } => "cells-bad-keyword",
             BadSize { .. } => "cells-bad-size",
             // As the current core words it, but an error (DIAGNOSTICS-2.8).
@@ -974,9 +984,8 @@ impl Error {
             SeveralResponses(_) => "doenet-e0102",
             TypeChainSeveral { .. } => "cells-type-several",
             MathListInList(_) | MathCommas(_) => "doenet-e0098",
-            ListOfLists | RepeatOfLists(_) | CollectOfLists(..) | SelectOfLists(_) => {
-                "cells-list-of-lists"
-            }
+            ListOfLists | CaseOfSeveral | RepeatOfLists(_) | CollectOfLists(..)
+            | SelectOfLists(_) => "cells-list-of-lists",
             InputNotShown { .. } => "doenet-e0100",
             ListTypeUnknown(_) => "doenet-e0099",
             UpdateValueTypeDisagrees { .. } => "doenet-e0096",

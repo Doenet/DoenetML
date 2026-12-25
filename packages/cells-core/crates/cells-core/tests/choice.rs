@@ -590,8 +590,7 @@ fn lists_of_different_lengths_in_the_branches_follow_the_case_shown() {
 
 /// Its items are items of a list or an operator that holds it by that name,
 /// whether the branches' lists are as long or not (LISTS-2.4, #4584); two
-/// of changing lengths in a list of numbers are packed together, and in one of
-/// another type refused, not counted as one item each.
+/// of changing lengths in one list are packed together, whatever its type.
 #[test]
 fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     let cases = |ty: &str, one: &str| {
@@ -647,12 +646,16 @@ fn a_list_named_in_the_branches_gives_its_items_where_it_is_held() {
     set(&mut doc, "b", "value", 1.0);
     assert_eq!(text(&doc, "p"), "1, 5, 1|3|\u{ff3f}|7");
     for ty in ["math", "text"] {
-        let doc = load(&format!(
-            r#"{}<p name="p"><list type="{ty}">$cc.x $cc.x</list></p>"#,
+        let mut doc = load(&format!(
+            r#"{}<p name="p"><list type="{ty}" name="w">$cc.x $cc.x</list>|$w.numItems|$w[3]</p>"#,
             cases(ty, "1")
         ))
         .unwrap();
-        assert_eq!(told(&doc), ["cells-unsupported"], "{ty}");
+        assert_eq!(told(&doc), Vec::<String>::new(), "{ty}");
+        assert_eq!(text(&doc, "p"), "2, 3, 2, 3|4|2", "{ty}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "1, 1|2|\u{ff3f}", "{ty}");
+        assert_eq!(reference::check(&doc), None);
     }
 }
 
@@ -1972,15 +1975,18 @@ fn a_list_joins_the_list_a_choice_shows() {
     assert_eq!(text(&doc, "p4"), "2|3|0, 1, 2, 3");
 }
 
-/// One whose cases hold lists of different lengths is refused where it is
-/// an item, never read as one entry.
+/// One whose cases hold lists of different lengths is as many items as the
+/// shown one has (LISTS-2.4, #4273).
 #[test]
-fn a_choice_of_lists_of_different_lengths_is_no_item() {
-    let doc = load(
-        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><list name="w">$cc 9</list>"#,
+fn a_choice_of_lists_of_different_lengths_is_the_shown_ones_items() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><p name="p"><list name="w">$cc 9</list>|$w.numItems</p>"#,
     )
     .unwrap();
-    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    assert_eq!(text(&doc, "p"), "4, 5, 9|3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1, 2, 3, 9|4");
 }
 
 /// A select of several written in a list gives its picks, as one named
@@ -3059,4 +3065,30 @@ fn a_paragraph_no_name_reaches_has_no_warning_about_its_text() {
     };
     assert!(!warned(""));
     assert!(warned(r#" name="r""#));
+}
+
+/// A value copied from a conditional with no else holds what the case shown
+/// when it is made holds; one of a case of two components is refused, not a
+/// blank in silence.
+#[test]
+fn a_value_copied_from_a_conditional_with_no_else_holds_its_case() {
+    let mut doc = load(
+        r#"<booleanInput name="b" prefill="true"/><conditionalContent name="cc"><case condition="$b"><math>3</math></case></conditionalContent>
+<conditionalContent name="ct" condition="true"><text>hi</text></conditionalContent>
+<math name="k" copy="$cc"/><text name="w" copy="$ct"/><p name="p">$k|<math>$k+1</math>|$w</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "3|3 + 1|hi");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(text(&doc, "p"), "3|3 + 1|hi");
+    for of in [
+        r#"<conditionalContent name="cc" condition="true"><math>3</math><math>4</math></conditionalContent>"#,
+        r#"<group name="cc"><math>3</math><math>4</math></group>"#,
+    ] {
+        let doc = load(&format!(
+            r#"{of}<math name="k" copy="$cc"/><p name="p">$k</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0065"));
+    }
 }

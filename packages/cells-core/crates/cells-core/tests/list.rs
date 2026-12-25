@@ -1310,3 +1310,71 @@ fn a_list_extending_a_repeat_of_lists_loads() {
         assert_eq!(refused, 1, "{src}");
     }
 }
+
+/// An index into an item of a list, a sort or a shuffle past the entries it
+/// is written with is an error; of a sort, only where no item has that many
+/// (#4584).
+#[test]
+fn an_index_into_an_item_past_the_entries_it_is_written_with_is_an_error() {
+    let refused = |doc: &str| {
+        let doc = load(doc).unwrap();
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.code == "cells-no-entry")
+            .count()
+    };
+    for (written, index, n) in [
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[1][1]",
+            1,
+        ),
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[2][2]",
+            0,
+        ),
+        (
+            "<list name='l'><math>a</math><math>(b,c)</math></list>",
+            "$l[2][3]",
+            1,
+        ),
+        (
+            "<sort name='l'><math>a</math><math>b</math></sort>",
+            "$l[1][2]",
+            1,
+        ),
+        (
+            "<sort name='l'><number>1</number><number>2</number></sort>",
+            "$l[1][1]",
+            1,
+        ),
+        (
+            "<sort name='l'><group><math>a</math></group><group><math>b</math></group></sort>",
+            "$l[1][2]",
+            1,
+        ),
+        (
+            "<shuffle name='l'><math>a</math><math>(b,c)</math></shuffle>",
+            "$l[1][2]",
+            0,
+        ),
+        (
+            "<shuffle name='l'><math>a</math><math>(b,c)</math></shuffle>",
+            "$l[1][3]",
+            1,
+        ),
+        (
+            "<math name='m'>(4,5,6)</math><sort name='l'><math>a</math>$m</sort>",
+            "$l[1][3]",
+            0,
+        ),
+        ("<sort name='l'>c (1,2)</sort>", "$l[1][1]", 0),
+    ] {
+        assert_eq!(
+            refused(&format!("{written}<p>{index}</p>")),
+            n,
+            "{index} of {written}"
+        );
+    }
+}

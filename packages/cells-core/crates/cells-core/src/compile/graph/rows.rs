@@ -14,13 +14,7 @@ impl<'c> Stamp<'c> {
     pub(super) fn expand_rows(&mut self) {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
-            // An extend of an entry of a list hides by it.
-            if let Some(p) = (self.c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
-                && !self.c.plans.refs[p.index()].entries.is_empty()
-                && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
-            {
-                self.view_reads_hides(list);
-            }
+            self.hides_by_entry(t, e, false);
             if self.component_type(Comp::Elem(t, e)).entry_row().is_none()
                 || (self.component_type(Comp::Elem(t, e)).holds_list_points()
                     && self.c.plans.templates[t.index()]
@@ -54,6 +48,24 @@ impl<'c> Stamp<'c> {
         for (t, e) in std::mem::take(&mut self.rows_waiting) {
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.row_givers(t, e, true);
+        }
+        for i in 0..self.instances.len() {
+            let (t, e) = self.instances[i];
+            self.hides_by_entry(t, e, true);
+        }
+    }
+
+    /// Element `e` of template `t` hides by the entry of a list it extends
+    /// or is a repeat's item for, if any: one of a list a collect gathers
+    /// (`gathered`), or of another.
+    fn hides_by_entry(&mut self, t: TemplateId, e: ElemId, gathered: bool) {
+        let c = self.c;
+        if let Some(p) = (c.plans.templates[t.index()].plan(e).settings()).map(|s| s.from)
+            && !c.plans.refs[p.index()].entries.is_empty()
+            && c.plans.refs[p.index()].names_gathered() == gathered
+            && let (At::Comp(list), Some(_), _) = self.resolve(p, t)
+        {
+            self.view_reads_hides(list);
         }
     }
 

@@ -11,6 +11,7 @@ use crate::components::values::curve::{
 use crate::components::{ComponentType, ConstrainTarget, OrRef};
 use crate::dast::NodeId;
 use crate::error::{Error, Result};
+use crate::order::InOrder as _;
 use crate::program::{BEZIER_POINT_CELLS, SymKind, VecOp, bezier_controls};
 
 component! {
@@ -432,7 +433,7 @@ fn coordinates(
         }
         written.push((member.node, out));
     }
-    written.sort_by_key(|&(n, _)| n);
+    written.order_by_key(|&(n, _)| n);
     Ok(written.into_iter().flat_map(|(_, c)| c).collect())
 }
 

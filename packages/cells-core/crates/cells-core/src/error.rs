@@ -402,6 +402,15 @@ pub enum Error {
         /// Its text, or the value it came to.
         text: String,
     },
+    /// An attribute that takes a reference holds a value written in place
+    /// (`bindValueTo="3"`).
+    #[error("attribute '{attr}' cannot be '{text}': it takes a reference, such as `$x`")]
+    BadReference {
+        /// The attribute.
+        attr: String,
+        /// Its text.
+        text: String,
+    },
     /// An attribute that takes a count, a number not below 0, holds one
     /// below it, or one that takes letters holds something else: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
@@ -737,6 +746,13 @@ pub enum Error {
         "Lists of lists aren't supported yet: this `<group>` holds several values, so it can't be one item of the list. Write the list, or the values, without the `<group>`."
     )]
     ListOfLists,
+    /// A conditional among a list's items, a case of which holds several
+    /// values (`cells-list-of-lists`, LISTS-2.4, LISTS-2.11). The item shows
+    /// the blank.
+    #[error(
+        "Lists of lists aren't supported yet: a case of this `<conditionalContent>` holds several values, so it can't be one item of the list. Write them in a `<list>` in the case."
+    )]
+    CaseOfSeveral,
     /// An input written as an item of a list, a sort or an operator, which
     /// reads its children as values (`doenet-e0100`, REFERENCES-1.11): an
     /// input is shown where it is written. The item shows the blank.

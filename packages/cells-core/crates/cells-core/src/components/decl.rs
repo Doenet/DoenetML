@@ -788,8 +788,8 @@ pub enum StructureKind {
 /// looked through the structure (groups, the active cases, a repeat's
 /// iterations), but those of a `skip` type and its `message`s; the k-th
 /// (from 0) is there while k is at most `completed` or `all` is 1. A step
-/// that is not there is not shown, not scored and not in the text, as a
-/// child of an inactive case is not; a `headed` step keeps its heading
+/// that is not there is not shown and not in the text, as a child of an
+/// inactive case is not, but is scored (ANSWERS-1.5); a `headed` step keeps its heading
 /// while held back unless `future` is 1, and its children are what the
 /// gate holds. Section numbers and the document-wide counters count every
 /// step, so a number stays put as the steps are revealed. Each prop it

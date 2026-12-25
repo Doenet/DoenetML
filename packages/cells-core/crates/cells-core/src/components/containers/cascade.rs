@@ -9,8 +9,8 @@
 //! `<title>`, a `<setup>` and its messages; the step at place k (from 0)
 //! is there while k is at most `numCompleted`, how many leading steps are
 //! complete (each one's `creditAchievedForProgress` is 1, or it holds
-//! nothing scored), or `revealAll` is 1. A step not there is not shown,
-//! not scored and not in the text; a held-back section or cascade keeps
+//! nothing scored), or `revealAll` is 1. A step not there is not shown
+//! and not in the text, but is scored; a held-back section or cascade keeps
 //! its heading unless `hideFutureSections`. A step aggregates its own
 //! scores only when its author says so: the cascade tracks its steps'
 //! progress and does not change how the document is scored (ANSWERS-1.5,

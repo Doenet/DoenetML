@@ -22,6 +22,7 @@
 //! cells there are, so it comes back though the reload came between (#3795).
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -94,7 +95,7 @@ impl Document {
             .filter(|(at, _)| !cells.contains_key(at))
             .map(|(_, entry)| (entry.to_string(), entry))
             .collect();
-        withheld.sort_by(|a, b| a.0.cmp(&b.0));
+        withheld.order_by(|a, b| a.0.cmp(&b.0));
         out.extend(withheld.into_iter().map(|(_, entry)| entry.clone()));
         // The copies made in such a scope are made still (ADR 0056).
         let live: crate::fx::HashSet<_> = self.copies_made().iter().map(|c| c.key).collect();
@@ -107,7 +108,7 @@ impl Document {
                 json!([self.scope_path(scope), self.loaded.keys.key_text(key)]).to_string()
             })
             .collect();
-        gone.sort();
+        gone.order();
         made.extend(gone.iter().filter_map(|c| serde_json::from_str(c).ok()));
         let doc = format!("{:016x}", self.loaded.version);
         let mut saved = json!({ "v": FORMAT, "core": crate::RELEASE, "doc": doc, "state": out });
@@ -264,7 +265,7 @@ impl Document {
         let cells = self.cells_by_key();
         let mut scratch = crate::sym::Engine::new();
         let mut at: Vec<usize> = gone.into_values().collect();
-        at.sort_unstable();
+        at.order();
         at.into_iter()
             .filter_map(|i| {
                 let ((scope, _), (key, prop)) = (st.essential_slots[i], st.essential_keys[i]);

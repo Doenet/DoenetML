@@ -5545,15 +5545,6 @@ expect:
         - { name: p3d, shows: "(3, 113)" }
         - { name: p3t, shows: "(3, 511)" }
         - { name: p3h, shows: "(5, 624)" }
-expectedFailures:
-    cells:
-        ref: "#3435"
-        reason: "a vector shows its displacement without its display settings"
-        fails:
-            - "after the load: p1 shows"
-            - "after the load: p1d shows"
-            - "after the load: p3 shows"
-            - "after the load: p3d shows"
 ```
 
 ```yaml case

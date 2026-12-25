@@ -1,23 +1,8 @@
 {
-    "reference/mathInput.mdx#22c4fb2fcd": {
-        "ref": "#3630",
-        "reason": "the box shows the value in text notation (＿/＿, 1/2), where the JS core shows its LaTeX",
-        "fails": ["after the load: shows"]
-    },
-    "reference/mathInput.mdx#3fe5105af5": {
-        "ref": "#3630, #3557",
-        "reason": "the box shows the prefill in text notation; a blank in a prefill is a warning",
-        "fails": ["after the load: shows"]
-    },
     "reference/mathInput.mdx#43353da025": {
         "ref": "#3630",
         "reason": "the box's LaTeX writes a symbol of several letters as \\operatorname{xyz}, where the JS core's writes xyz",
         "fails": ["after the load: shows"]
-    },
-    "reference/mathInput.mdx#638a603142": {
-        "ref": "#3630",
-        "reason": "a blank's latex is ＿ where the JS core shows nothing, and the box shows the value as text, not its LaTeX",
-        "fails": ["after the load: shows", "after step 1 (editMath): shows"]
     },
     "reference/mathInput.mdx#a93b2341d0": {
         "ref": "#3630",

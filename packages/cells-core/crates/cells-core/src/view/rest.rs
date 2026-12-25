@@ -4,6 +4,7 @@
 //! paginators, a code editor, a chart, a ref, a cascade and an animation's
 //! clock. The bridge's contracts for them (`contracts.ts`), ported.
 
+use crate::order::InOrder as _;
 use serde_json::{Value, json};
 
 use crate::document::{Child, CompIdx, Document};
@@ -416,7 +417,7 @@ fn number_line(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         .map(ast_number)
         .filter(|x| x.is_finite())
         .collect();
-    additional.sort_by(f64::total_cmp);
+    additional.order_by(f64::total_cmp);
 
     // The line as the core holds it, for a viewer's edits
     // (`numberLineEdit` in `@doenet/doenetml-core`), as the bridge sends it.
