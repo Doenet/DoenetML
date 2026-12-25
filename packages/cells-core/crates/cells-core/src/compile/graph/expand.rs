@@ -242,7 +242,11 @@ impl<'c> Stamp<'c> {
         let m = self.ref_children[&(t, id)];
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
-        let through_iteration = matches!(at, At::Iter(_));
+        let through_iteration = match &at {
+            At::Iter(_) => true,
+            At::Chosen { items, .. } => items.iter().any(|i| matches!(i, At::Iter(_))),
+            _ => false,
+        };
         // What stands for a choice's pick is hidden with the choice.
         if let At::Comp(Comp::Made(w)) = at
             && matches!(self.g.made[w as usize].kind, MadeKind::StandIn { .. })
@@ -685,6 +689,8 @@ impl<'c> Stamp<'c> {
                         let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
+                        } else if rt.holds_list_points() {
+                            self.point_copies.push((m, referent, t));
                         }
                         // A copy of a collect holds copies of what it
                         // gathers, as the build makes them (CORE-REQUESTS
@@ -795,7 +801,7 @@ impl<'c> Stamp<'c> {
 
     /// A copy of component `c` in template `t`: of its type, each public
     /// port aliasing `c`'s, unlabelled.
-    fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
+    pub(super) fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);
         self.copy_shape(Comp::Made(m), c);

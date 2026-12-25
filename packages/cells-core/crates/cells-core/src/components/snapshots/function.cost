@@ -10,7 +10,7 @@ a variable of its own: cells 15 · essential 0 · constant 15 · instrs 0 · com
 a derivative keeps its function's domain: cells 18 · essential 0 · constant 18 · instrs 0 · components 5
 the curve is cut to the domain: cells 432 · essential 4 · constant 24 · instrs 4 · components 4
 a point constrained to it is held in a closed domain: cells 234 · essential 6 · constant 24 · instrs 3 · components 4
-a domain given as references to intervals: cells 89 · essential 7 · constant 47 · instrs 22 · components 21
+a domain given as references to intervals: cells 94 · essential 7 · constant 52 · instrs 22 · components 21
 a point constrained to it stays a step inside an open domain: cells 233 · essential 6 · constant 23 · instrs 3 · components 4
 its extrema, searched as the current core searches them (ADR 0061): cells 36 · essential 0 · constant 36 · instrs 0 · components 11
 extrema that follow an input, on a domain: cells 8 · essential 1 · constant 6 · instrs 1 · components 3
@@ -26,7 +26,7 @@ a function returning a tuple returns a vector: cells 17 · essential 0 · consta
 a function of two variables on a domain in each: cells 27 · essential 0 · constant 27 · instrs 0 · components 6
 its text, latex, simplify and expand: cells 21 · essential 0 · constant 21 · instrs 0 · components 5
 its extrema's locations and values: cells 42 · essential 0 · constant 42 · instrs 0 · components 7
-a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192): cells 61 · essential 4 · constant 57 · instrs 0 · components 10
+a list of its extrema is a list of points, as the current core's (CORE-REQUESTS row 192): cells 63 · essential 4 · constant 57 · instrs 2 · components 10
 a derivative's numDerivatives and derivVariables: cells 19 · essential 0 · constant 19 · instrs 0 · components 4
 its variables and derivVariables: cells 88 · essential 0 · constant 88 · instrs 0 · components 16
 a function's derivVariables is refused: cells 7 · essential 0 · constant 7 · instrs 0 · components 2

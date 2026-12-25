@@ -1,0 +1,65 @@
+//! What a `<variantControl>` names and can't be honored (CHOICES-2.9): a name
+//! of no variant is ignored, and where none is left, every variant is
+//! included, each with an error at its attribute.
+
+use cells_core::testing::test_utils::load;
+
+fn told(src: &str) -> (Vec<String>, Vec<(String, String)>) {
+    let doc = load(src).unwrap();
+    let errors = (doc.diagnostics().iter())
+        .filter(|d| d.code.starts_with("doenet-e"))
+        .map(|d| (d.code.to_string(), d.message.clone()))
+        .collect();
+    (doc.all_possible_variants().0, errors)
+}
+
+const DRAW: &str = r#"<selectFromSequence length="100000"/>"#;
+
+#[test]
+fn a_name_of_no_variant_is_ignored() {
+    let (names, errors) = told(&format!(
+        r#"<variantControl numVariants="3" variantNames="Apple banana cherry" variantsToInclude="grape Banana kiwi"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["banana"]);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].0, "doenet-e0079");
+    assert_eq!(
+        errors[0].1,
+        "`variantsToInclude` names `grape` and `kiwi`, which are not variants of this document. Its 3 variants are named `Apple`, `banana`, `cherry`. The names are ignored."
+    );
+    // The variants there are: no more than the unique ones.
+    let (names, errors) = told(
+        r#"<variantControl numVariants="10" variantsToInclude="a c e"/><selectFromSequence from="1" to="2"/>"#,
+    );
+    assert_eq!(names, ["a"]);
+    assert!(errors[0].1.contains("names `c` and `e`"), "{errors:?}");
+}
+
+#[test]
+fn where_none_is_left_every_variant_is_included() {
+    let (names, errors) = told(&format!(
+        r#"<variantControl numVariants="3" variantsToInclude="d"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["a", "b", "c"]);
+    assert_eq!(
+        errors[0].1,
+        "`variantsToInclude` names `d`, which is not a variant of this document. Its 3 variants are named `a`, `b`, `c`. As `variantsToInclude` names no variant, every variant is included."
+    );
+    let (names, errors) = told(&format!(
+        r#"<variantControl numVariants="3" variantsToInclude="a b" variantsToExclude="b A"/>{DRAW}"#
+    ));
+    assert_eq!(names, ["a", "b", "c"]);
+    assert_eq!(errors.len(), 1);
+    assert_eq!(errors[0].0, "doenet-e0087");
+    assert_eq!(
+        errors[0].1,
+        "`variantsToExclude` excludes every variant of this document that `variantsToInclude` names, which leaves none. Every variant is included."
+    );
+    let (_, errors) = told(&format!(
+        r#"<p>a</p><section><variantControl variantsToExclude="zz"/>{DRAW}</section>"#
+    ));
+    assert_eq!(
+        errors[0].1,
+        "`variantsToExclude` names `zz`, which is not a variant of this `<section>`. Its 100 variants are named `a`, `b`, `c`, `d`, `e`, `f`, …, `cv`. The name is ignored."
+    );
+}

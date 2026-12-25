@@ -2491,8 +2491,10 @@ impl ComponentType {
                 | ComponentType::AttractToGrid
                 | ComponentType::AttractToConstraint
                 | ComponentType::ConstrainTo
+                | ComponentType::ConstrainToInterior
                 | ComponentType::ConstrainToGrid
                 | ComponentType::ConstrainToGraph
+                | ComponentType::BezierControls
                 | ComponentType::ControlVectors
         )
     }
@@ -3438,7 +3440,13 @@ mod tests {
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 282;
+        // `is_a_list_given`: a list given to a function is its items, none
+        // for an empty one (#4581).
+        // `ref_written_items`: an update of a list of points with a sum of a
+        // reference, whose count is fixed (#4389).
+        // `never_shows`: a conditional whose conditions are written false
+        // gives a function no input (#4581).
+        const PLAN_CTX_METHODS: usize = 286;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

@@ -1153,6 +1153,17 @@ impl<'a> Planning<'a> {
             .is_some_and(|cid| !self.rd.choice(cid).conditions.iter().any(Option::is_none))
     }
 
+    /// Whether reference `p` of template `t` names bare a conditional each
+    /// case of which has a condition written `false`.
+    pub(super) fn never_shows(&self, t: TemplateId, p: RefId) -> bool {
+        self.choice_shown(t, p).is_some_and(|cid| {
+            self.rd.choice(cid).conditions.iter().all(|c| {
+                c.and_then(|a| self.rd.attr_text(a))
+                    .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
+            })
+        })
+    }
+
     /// Whether reference `p` of template `t` names bare a conditional one of
     /// whose cases holds a list of a live length.
     fn shows_live_list(&self, t: TemplateId, p: RefId) -> bool {
@@ -1205,12 +1216,22 @@ impl<'a> Planning<'a> {
         let [ListPiece::Reference(p) | ListPiece::Element(p)] = *pieces else {
             return None;
         };
-        if !self.shows_none_at_times(t, p) {
+        let mut plan = self.ar.refs[p.index()].clone();
+        // The list made in each case of what it holds, where they hold
+        // different numbers of values (#4581).
+        let p = if let Some(cid) = self.rd.whole_cases_list(&plan) {
+            if self.rd.choice(cid).conditions.iter().any(Option::is_none) {
+                return None;
+            }
+            plan.steps.pop();
+            self.ar.push_ref(plan.clone())
+        } else if self.shows_none_at_times(t, p) {
+            p
+        } else {
             return None;
-        }
+        };
         let (rt, x) = self.choice_named(t, p)?;
         let ty = self.rd.referent_row(rt, x).component_type;
-        let mut plan = self.ar.refs[p.index()].clone();
         plan.prop = Some(RefProp::named(ty, "choice")?);
         Some(self.ar.push_ref(plan))
     }
@@ -1670,7 +1691,15 @@ impl<'a> Planning<'a> {
         }
         let n = match self.rd.written_iterations(rt, x) {
             Some(n) => usize::try_from(n).ok(),
-            None => self.entries_of_for(rt, x, visiting, points),
+            // Asked through itself (`<list name="l">$r[2]</list>` in the
+            // `for` of `r`), it tells nothing: a cycle, reported as one.
+            None if self.counting.borrow().contains(&(rt, x)) => None,
+            None => {
+                self.counting.borrow_mut().push((rt, x));
+                let n = self.entries_of_for(rt, x, visiting, points);
+                self.counting.borrow_mut().pop();
+                n
+            }
         };
         n.filter(|&n| n < crate::limits::MAX_WIDE_VEC_IN)
     }

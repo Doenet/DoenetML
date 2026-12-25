@@ -1334,6 +1334,7 @@ pub(crate) mod evaluate {
             tuple: false,
             blank: false,
             at_times: Vec::new(),
+            lists: 0,
         };
         // Its text read as a `<math>`'s, by its `splitSymbols`,
         // `functionSymbols` and `parseScientificNotation`, as the current
@@ -1400,6 +1401,7 @@ pub(crate) mod evaluate {
                     k += 1;
                 }
                 let (more, of) = inputs(ctx, vec![piece])?;
+                count.lists |= of.lists.checked_shl(out.len() as u32).unwrap_or(0);
                 out.extend(more);
                 count.at_times.extend(of.at_times);
                 k += 1;
@@ -1410,6 +1412,9 @@ pub(crate) mod evaluate {
         let pieces = pieces
             .into_iter()
             .flat_map(|piece| match piece {
+                // One every condition of which is written false gives no
+                // input, ever (CHOICES-1.8).
+                ListPiece::Reference(p) if ctx.never_shows(p) => Vec::new(),
                 ListPiece::Reference(p) => {
                     // A list of `<m>`s is their maths (REFERENCES-2.2).
                     if let Some(items) = ctx.maths_shown_by_items(p) {
@@ -1497,6 +1502,11 @@ pub(crate) mod evaluate {
                     _ => ctx.entry_math(&entry),
                 };
                 if let Some(id) = id {
+                    if let ListEntry::Ref(p) = &entry
+                        && ctx.is_a_list_given(*p)
+                    {
+                        count.lists |= 1u64.checked_shl(out.len() as u32).unwrap_or(0);
+                    }
                     out.push(Source::sym_expr(id, Post::None).into());
                 }
             }
@@ -1566,6 +1576,9 @@ pub(crate) mod evaluate {
         /// The conditionals given that show nothing at times, and how many
         /// inputs fewer there are then.
         at_times: Vec<(RefId, usize)>,
+        /// Which inputs are lists given whole (bit `i` for input `i`), as
+        /// many inputs as they hold: none for an empty one.
+        lists: u64,
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
@@ -1868,7 +1881,10 @@ pub(crate) mod evaluate {
             inputs.extend([domains, f.expr, f.variables, f.eval_expr]);
             inputs.extend(&rest);
             wiring.hidden(Source::computed(
-                OpSpec::Sym(SymKind::SubstituteFunction { k: k as u8 }),
+                OpSpec::Sym(SymKind::SubstituteFunction {
+                    k: k as u8,
+                    lists: count.lists,
+                }),
                 inputs,
             ))
         };

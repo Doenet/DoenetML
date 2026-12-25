@@ -81,6 +81,10 @@ pub enum SymKind {
     /// the coordinate is where it holds no math (a numeric math), which
     /// the build reads instead.
     Coordinate,
+    /// An entry of a math's tuple (`$m.x`), the expression in input 0, as a
+    /// number: as [`SymKind::Coordinate`], but as written, not simplified
+    /// (math.content), with that math beside its number (ADR 0141).
+    EntryNumber,
     /// Input 0 with `x` set to input 1.
     EvalAt,
     /// d/dx of input 0.
@@ -837,6 +841,9 @@ pub enum SymKind {
     SubstituteFunction {
         /// How many inputs.
         k: u8,
+        /// Which are lists given whole (bit `i` for input `i`), whose items
+        /// are the inputs: a missing one is empty, and gives none.
+        lists: u64,
     },
     /// [`Self::SubstituteFunction`] at the `n` entries of input 10, a
     /// tuple, of a function with as many outputs: an iterate from the one
@@ -1872,7 +1879,7 @@ impl SymKind {
     /// and those of the operators below that invert.
     pub fn writes(self) -> u64 {
         match self {
-            SymKind::Evaluate | SymKind::Coordinate => 1,
+            SymKind::Evaluate | SymKind::Coordinate | SymKind::EntryNumber => 1,
             // The point asked, whichever coordinate is.
             SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
@@ -2351,6 +2358,7 @@ impl OpSpec {
                 SymKind::IsBlank
                 | SymKind::Evaluate
                 | SymKind::Coordinate
+                | SymKind::EntryNumber
                 | SymKind::Derivative
                 | SymKind::Count
                 | SymKind::CoordCount
@@ -2450,7 +2458,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -2693,6 +2701,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::Evaluate),
             OpSpec::Sym(SymKind::Coordinate),
+            OpSpec::Sym(SymKind::EntryNumber),
             OpSpec::Sym(SymKind::EvalAt),
             OpSpec::Sym(SymKind::Derivative),
             OpSpec::Sym(SymKind::Equals),
@@ -2895,7 +2904,7 @@ mod arity {
                 count: false,
             }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
-            OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::SubstituteFunction { k: 2, lists: 0 }),
             OpSpec::Sym(SymKind::IterateFunction { n: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
@@ -3168,6 +3177,7 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
+                    SymKind::EntryNumber => 164,
                     SymKind::AsWritten => 123,
                     SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
@@ -3209,7 +3219,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 192;
+    const N_TAGS: usize = 193;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

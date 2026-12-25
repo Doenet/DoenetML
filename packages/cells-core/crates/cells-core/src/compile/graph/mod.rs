@@ -683,6 +683,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         pending: Vec::new(),
         collects: Vec::new(),
         point_lists: Vec::new(),
+        point_copies: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
         collects_done: false,
@@ -773,6 +774,9 @@ pub(super) struct Stamp<'c> {
     /// The collects and point lists to expand, in the order stamped.
     pub(super) collects: Vec<(TemplateId, ElemId)>,
     pub(super) point_lists: Vec<(TemplateId, ElemId)>,
+    /// Each made copy of a point list whose points are another's, and
+    /// that list, as the build's `point_copies`.
+    pub(super) point_copies: Vec<(u32, Comp, TemplateId)>,
     /// A collect's or point list's children, once expanded.
     pub(super) elem_children: FxMap<(TemplateId, ElemId), Vec<Comp>>,
     /// What each expanded collect gathered (its copies) and whether its
@@ -1718,6 +1722,11 @@ impl<'c> Stamp<'c> {
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.expand_point_list(t, e);
         }
+        for (m, list, t) in std::mem::take(&mut self.point_copies) {
+            let copies = self.children(list).into_iter();
+            let copies = copies.map(|orig| self.copy_of(orig, t)).collect();
+            self.g.made[m as usize].children = copies;
+        }
         for &(t, id, _) in pending.iter().filter(|p| p.2) {
             self.place(t, id);
         }
@@ -1999,7 +2008,7 @@ impl<'c> Stamp<'c> {
                     {
                         self.blank_source(*id, *post, t, None)
                     } else if !self.is_symbolic(Comp::Elem(t, e))
-                        && let Some(form) = self.referent_form(*id, t)
+                        && let Some(form) = self.referent_form(*id, *post, t)
                     {
                         Def::Alias(match *post {
                             Post::None => form,
