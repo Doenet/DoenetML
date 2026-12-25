@@ -32,3 +32,4 @@ a name inside a copy of a copy of a list, and from an iteration: cells 37 · ess
 a name inside a copy in an iteration an index names is not the original's: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
 a name inside a copy in an iteration the repeat never makes: cells 16 · essential 0 · constant 16 · instrs 0 · components 9
 only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
+an index that is an entry of a list, and a product: cells 38 · essential 0 · constant 34 · instrs 4 · components 27

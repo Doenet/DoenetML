@@ -3,5 +3,5 @@ texts are ordered alphabetically: cells 17 · essential 0 · constant 17 · inst
 booleans order false before true: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 points order by a prop: cells 21 · essential 6 · constant 12 · instrs 1 · components 8
 an operand from an input moves the positions: cells 14 · essential 1 · constant 10 · instrs 1 · components 7
-an index from it picks an entry of another list: cells 29 · essential 0 · constant 29 · instrs 0 · components 17
+an index from it picks an entry of another list: cells 29 · essential 0 · constant 29 · instrs 0 · components 18
 an invalid type is reported and dropped: cells 14 · essential 0 · constant 14 · instrs 0 · components 5

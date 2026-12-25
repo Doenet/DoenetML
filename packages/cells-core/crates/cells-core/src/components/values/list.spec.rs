@@ -262,4 +262,16 @@ spec! {
                   <list name="m" type="math" splitSymbols="false" functionSymbols="g" parseScientificNotation>2E3 ab</list>"#;
         diagnostics["cells-unsupported-attribute", "cells-unsupported-attribute"]
     }
+
+    // An index that is an entry of a list of maths is the number the entry
+    // is, where it read another item, and values side by side in an index
+    // are their product, as in math.
+    case "an index that is an entry of a list, and a product" {
+        doenet r#"<list name="l">2 3 1</list><list name="u" type="math">2 3</list>
+                  <number name="i">3</number><number name="j">1</number>
+                  <repeat name="r" for="4 5 6" valueName="v"><number name="k">$v</number></repeat>
+                  <number name="a">$r[$l[2]].k</number><number name="b">$l[$l[1]]</number>
+                  <number name="c">$r[$u[$j]].k</number><number name="d">$r[$i$j].k</number><number name="e">$r[2$j].k</number>"#;
+        expect { "a.value" = 6, "b.value" = 3, "c.value" = 5, "d.value" = 6, "e.value" = 5 }
+    }
 }

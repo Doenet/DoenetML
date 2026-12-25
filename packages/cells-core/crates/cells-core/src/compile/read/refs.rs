@@ -6018,7 +6018,8 @@ pub(in crate::compile) fn record_read(reads: &mut Vec<Read>, t: TemplateId, e: E
 
 /// Whether index `nodes` are an expression the build reads as a number
 /// (`round($s+3)`, `2*$k`, CORE-REQUESTS row 134): text holding a
-/// function call or an operator other than `+` and `-`; a bare letter
+/// function call or an operator other than `+` and `-`, or a reference to
+/// an entry, or two values side by side; a bare letter
 /// (`$l[x]`) names nothing (DIAGNOSTICS-2.7). Outlining makes a
 /// hidden `<number>` of each, which the index reads as a cell.
 pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
@@ -6032,6 +6033,33 @@ pub(in crate::compile) fn is_index_expr(d: &Dast, nodes: &[NodeId]) -> bool {
         && text
             .chars()
             .any(|c| matches!(c, '(' | ')' | '*' | '/' | '^'))
+        // An entry (`$r[$l[2]]`) may hold a math, whose number the index is.
+        || nodes
+            .iter()
+            .any(|&n| d.kind(n) == NodeKind::Macro && d.macro_has_index(n))
+        || multiplies(d, nodes)
+}
+
+/// Whether index `nodes` write two values side by side, a reference one of
+/// them (`2$k`, `$i$j`): their product, as in math.
+fn multiplies(d: &Dast, nodes: &[NodeId]) -> bool {
+    let mut after_value = false;
+    for &n in nodes {
+        if d.kind(n) == NodeKind::Text {
+            let mut text = d.str(n).chars().filter(|c| !c.is_whitespace());
+            let Some(first) = text.next() else { continue };
+            if after_value && !matches!(first, '+' | '-') {
+                return true;
+            }
+            after_value = !matches!(text.last().unwrap_or(first), '+' | '-');
+        } else {
+            if after_value {
+                return true;
+            }
+            after_value = true;
+        }
+    }
+    false
 }
 
 /// Whether index text that is no integer is still a number (`NaN`), so the
