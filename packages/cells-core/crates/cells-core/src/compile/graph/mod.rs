@@ -991,7 +991,60 @@ impl<'c> Stamp<'c> {
         start.push(list.len() as u32);
         g.read_start = start;
         g.read_list = list;
+        if let Some(failure) = self.gathers_itself() {
+            self.failure.get_or_insert(failure);
+            return;
+        }
         self.place_comps();
+    }
+
+    /// The failure at a collect that gathers what holds it (a `<collect
+    /// componentType="row">` in a table in one of those rows): a copy
+    /// holds copies of what its original does, the collect's again among
+    /// them, without end (NAMES-1.7).
+    fn gathers_itself(&self) -> Option<Failure> {
+        let whole = |c: Comp| self.component_type(c).def().flags.gathered_whole;
+        // From copy to copy, through what each holds.
+        let mut done: crate::fx::HashSet<Comp> = Default::default();
+        for &start in self.copy_origin.keys().filter(|&&c| whole(c)) {
+            // Each component on the way down, with what of it is left.
+            let mut path: Vec<(Comp, Vec<Comp>)> = Vec::new();
+            let mut next = Some(start);
+            loop {
+                if let Some(c) = next.take() {
+                    if let Some(from) = path.iter().position(|&(x, _)| x == c) {
+                        let on_loop = path[from..].iter().rev();
+                        return on_loop
+                            .filter_map(|&(x, _)| match x {
+                                Comp::Elem(t, e) => Some(self.c.plans.templates[t.index()].row(e)),
+                                Comp::Made(_) => None,
+                            })
+                            .find(|r| matches!(r.body, Body::Collect { .. }))
+                            .map(|row| Failure {
+                                error: Error::Cycle(elem_label(self.c.dast, row)),
+                                node: (row.node != NodeId::NONE).then_some(row.node),
+                            });
+                    }
+                    if done.insert(c) {
+                        let mut kids = self.children(c);
+                        if whole(c)
+                            && let Some(&of) = self.copy_origin.get(&c)
+                        {
+                            kids.extend(self.children(of));
+                        }
+                        path.push((c, kids));
+                    }
+                }
+                let Some((_, left)) = path.last_mut() else {
+                    break;
+                };
+                next = left.pop();
+                if next.is_none() {
+                    path.pop();
+                }
+            }
+        }
+        None
     }
 
     /// Every component, with where it is placed: rendered when the walk

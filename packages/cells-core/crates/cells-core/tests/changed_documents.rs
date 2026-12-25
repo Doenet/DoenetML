@@ -313,3 +313,60 @@ fn a_vector_whose_attributes_name_each_other() {
         "(1, 2)",
     );
 }
+
+/// A group that copies itself in a case holds itself, however many groups
+/// the way round goes through: each copy outlined the case anew, with a
+/// copy of its own to expand, without end. One written into a copy, beside
+/// what it was given, holds only that.
+#[test]
+fn a_group_that_copies_itself_in_a_case() {
+    const B: &str = r#"<booleanInput name="b" prefill="true"/>"#;
+    let case = |of: &str| {
+        format!(
+            r#"<conditionalContent><case condition="$b"><group extend="${of}"/></case></conditionalContent>"#
+        )
+    };
+    let p = |held: &str| format!(r#"<p name="q">{held}ok</p>"#);
+    let use_g = p(r#"<group extend="$g"/>"#);
+    shows(
+        &format!(r#"{B}<group name="g">G{}</group>{use_g}"#, case("g")),
+        "Gok",
+    );
+    shows(
+        &format!(r#"{B}{use_g}<group name="g">G{}</group>"#, case("g")),
+        "Gok",
+    );
+    shows(
+        &format!(
+            r#"{B}<group name="g">G{}</group><group name="h">H{}</group>{use_g}"#,
+            case("h"),
+            case("g")
+        ),
+        "Gok",
+    );
+    shows(
+        &format!(
+            r#"<group name="g">G<select><option><group extend="$g"/></option></select></group>{use_g}"#
+        ),
+        "Gok",
+    );
+    // No cycle: the case is the copy's own.
+    shows(
+        &format!(
+            r#"{B}<group name="g">G</group><group name="h" extend="$g">{}</group><group name="i" extend="$h"/>{}"#,
+            case("g"),
+            p(r#"<group copy="$i"/>"#)
+        ),
+        "GGok",
+    );
+}
+
+/// A table in a row, collecting the rows that one is among, holds itself.
+#[test]
+fn a_collect_of_what_holds_it() {
+    shows(
+        r#"<setup><group name="rows"><row><cell>a</cell><tabular><collect componentType="row" from="$rows"/></tabular></row></group></setup>
+           <tabular><collect componentType="row" from="$rows"/></tabular><p name="q">ok</p>"#,
+        "ok",
+    );
+}
