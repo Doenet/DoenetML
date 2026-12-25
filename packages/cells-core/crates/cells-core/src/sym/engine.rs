@@ -871,12 +871,13 @@ impl Engine {
             return crate::program::MISSING;
         }
         let Some([a, b, c]) = self.line_math_coeffs(p) else {
-            // One symbolic point twice, whose coefficients are 0.
+            // One point twice is no line: the blank, and coefficients of 0
+            // where it is symbolic.
             let zero = matches!(of, LineMath::A | LineMath::B | LineMath::C);
             return if zero && p.iter().any(|&v| symbolic(v)) {
                 0.0
             } else {
-                f64::NAN
+                crate::program::MISSING
             };
         };
         // `-(p/q)`: as the current core has each, but where `q` is 0 it is

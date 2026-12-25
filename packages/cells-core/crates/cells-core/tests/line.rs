@@ -140,10 +140,7 @@ fn a_line_through_symbolic_points_has_its_equation() {
             r#"through="(a,2) (a,5)""#,
             "0 = 3 a - 3 x | ∞ | a | NaN | -3 | 0 | 3 a",
         ),
-        (
-            r#"through="(a,b) (a,b)""#,
-            "＿ | NaN | NaN | NaN | 0 | 0 | 0",
-        ),
+        (r#"through="(a,b) (a,b)""#, "＿ | ＿ | ＿ | ＿ | 0 | 0 | 0"),
         (
             r#"through="(a,b)" slope="m""#,
             "＿ | ＿ | ＿ | ＿ | ＿ | ＿ | ＿",
