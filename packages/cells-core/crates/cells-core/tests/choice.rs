@@ -2115,3 +2115,22 @@ fn an_extend_of_a_name_in_the_cases_shows_by_the_case_s_settings() {
         assert_eq!(p(&doc), "1.2");
     }
 }
+
+/// A number's extend has its source's display settings where it writes
+/// none, read by name too, of a name in the cases as of one written once;
+/// one it writes is its own (INHERITANCE-1.8). In a list, the list's come
+/// first (LISTS-1.5).
+#[test]
+fn an_extend_s_display_setting_read_by_name_is_its_source_s() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x" displayDigits="2">1.23456</number></case><else><number name="x" displayDigits="4">1.23456</number></else></conditionalContent>
+        <p name="p"><number extend="$x" name="y"/> $y.displayDigits <number extend="$y" name="z" displayDigits="5"/> $z.displayDigits</p>
+        <number name="n" displayDigits="5">3.14159265</number><number extend="$n" name="m"/><p name="q">$m.displayDigits <list displayDigits="3"><number extend="$n"/><repeat for="1"><number extend="$n"/></repeat><number><number extend="$n"/></number></list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1.235 4 1.2346 5");
+    assert_eq!(text(&doc, "q"), "5 3.14, 3.14, 3.14");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1.2 2 1.2346 5");
+    assert_eq!(reference::check(&doc), None);
+}
