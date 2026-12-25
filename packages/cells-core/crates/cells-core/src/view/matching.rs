@@ -313,7 +313,7 @@ fn check_work(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     ] {
         out.insert(
             name.into(),
-            doc.attr_text(c, name)
+            doc.attr_through(c, name)
                 .unwrap_or_else(|| r.word(id, english))
                 .into(),
         );

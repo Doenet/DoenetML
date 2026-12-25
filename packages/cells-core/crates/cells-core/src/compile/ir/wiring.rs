@@ -469,7 +469,8 @@ impl ElemWiring {
     /// `fixed` written takes, which its hold decides (#3892). Three given
     /// leaves per entry hold the value written, missing while none is,
     /// and the planned value it was written over; a reload keeps them.
-    pub(crate) fn written_over_entries(&mut self) {
+    /// `none` is the leaf of the entries' type that holds nothing.
+    pub(crate) fn written_over_entries(&mut self, none: Leaf) {
         for k in 0..self.n_points {
             let port = self.entry(k);
             let planned = self.props[port.index()]
@@ -494,33 +495,17 @@ impl ElemWiring {
                 }
             }
             let k = k as u32;
-            let mut given =
-                |j: u32| self.hidden_wire(Wire::given(GivenId::Children(3 * k + j), NO_VALUE));
-            let (written, at, none) = (given(0), given(1), given(2));
+            let mut given = |j: u32, leaf: &Leaf| {
+                let id = GivenId::Children(3 * k + j);
+                self.hidden_wire(Wire::given_as(id, Source::Leaf(leaf.clone())))
+            };
+            let number = Leaf::Given(NO_VALUE, StrId::NONE);
+            let (written, at, none) = (given(0, &none), given(1, &none), given(2, &number));
             let zero = self.hidden(Source::constant(0.0));
             self.props[port.index()] = Some(Source::computed(
                 OpSpec::Vec(VecOp::SequenceWritten),
                 vec![held, written, at, none, held, zero],
             ));
-        }
-    }
-
-    /// Each entry of a value list a value of its own, seeded with the one
-    /// planned (`ScopeConst::SeedOf`): what a draw of letters or math with
-    /// `fixed` written takes, which its hold decides (#3861). The draw is
-    /// from literals, so what a value is written over never changes.
-    pub(crate) fn seeded_entries(&mut self) {
-        for k in 0..self.n_points {
-            let port = self.entry(k);
-            let planned = self.props[port.index()]
-                .take()
-                .expect("an entry planned before it seeds a value");
-            let held = self.hidden(planned);
-            self.props[port.index()] = Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(
-                Arg::Own(held),
-            ))));
-            // A copy with state starts at what was written (ADR 0056).
-            self.given.insert(GivenId::Children(k as u32), port);
         }
     }
 
@@ -917,11 +902,6 @@ impl ElemWiring {
                 GivenId::Param(_) | GivenId::ParamAt(..) => true,
                 GivenId::Draw => false,
             },
-            // A draw of letters or math that takes a write
-            // ([`Self::seeded_entries`]).
-            Some(Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(Arg::Own(_))))) => {
-                matches!(id, GivenId::Children(_))
-            }
             _ => false,
         }
     }

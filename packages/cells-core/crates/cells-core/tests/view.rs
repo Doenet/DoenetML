@@ -2625,6 +2625,83 @@ fn values_with_a_style_number_send_their_text_colors() {
     }
 }
 
+/// A coordinate a reference names is a math, as the current core's:
+/// typeset where it is symbolic. A `<number>` written stays a number.
+#[test]
+fn a_coordinate_referred_to_is_drawn_as_math() {
+    let doc = load(
+        r#"<graph><point name="P">(y^2,a/b)</point><point name="Q">(2,3)</point>
+<vector name="v" head="(y^2,a/b)" tail="(c^2,1)"/><circle name="c" center="(y^2,1)" radius="3"/>
+<polygon name="g" vertices="(y^2,1) (2,a/b) (3,3)"/></graph>
+<p name="p">$P.x$P.y$Q.x$v.head.x$v.tail.x$v.x$c.center.x$g.vertices[1].x</p>
+<p name="q"><number>$Q.x</number><number extend="$Q.x"/></p>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let drawn = |name: &str| -> Vec<(String, Option<String>)> {
+        let FlatDastElement::Element { children, .. } = element(&root, &view, &doc, name) else {
+            panic!("an element");
+        };
+        children
+            .iter()
+            .filter_map(|c| match c {
+                FlatDastContent::Element(e) => Some(&root.elements[&e.id]),
+                _ => None,
+            })
+            .map(|e| match e {
+                FlatDastElement::Element { name, data, .. } => (
+                    name.clone(),
+                    data.props
+                        .get("latex")
+                        .and_then(|l| l.as_str().map(String::from)),
+                ),
+                _ => panic!("an element"),
+            })
+            .collect()
+    };
+    let math = |latex: &str| ("math".to_string(), Some(latex.to_string()));
+    let y2 = r"y^{2}";
+    assert_eq!(
+        drawn("p"),
+        [
+            math(y2),
+            math(r"\frac{a}{b}"),
+            math("2"),
+            math(y2),
+            math(r"c^{2}"),
+            math(r"-c^{2} + y^{2}"),
+            math(y2),
+            math(y2),
+        ]
+    );
+    let number = ("number".to_string(), None);
+    assert_eq!(drawn("q"), [number.clone(), number]);
+}
+
+/// A legend's corner, its box and its closed swatches follow what they
+/// name, though nothing in the document reads them (#3989).
+#[test]
+fn a_legends_settings_follow_a_reference() {
+    let doc = load(
+        r#"<text name="t">LowerLeft</text><textInput name="ti"/><booleanInput name="b" prefill="true"/><graph><circle/>
+<legend name="lg" position="$t" boxed="$b" displayClosedSwatches="$b"><label>A</label></legend>
+<legend name="no" position="$ti" boxed="false"><label>A</label></legend>
+<legend name="bad" position="middle"/>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+    let lg = sent("lg");
+    assert_eq!(lg["position"], "lowerleft");
+    assert_eq!(lg["boxed"], true);
+    assert_eq!(lg["legendElements"][0]["swatchType"], "rectangle");
+    let no = sent("no");
+    assert_eq!(no["position"], "upperright");
+    assert_eq!(no["boxed"], false);
+    assert_eq!(sent("bad")["position"], "upperright");
+}
+
 #[test]
 fn a_graph_object_sends_the_layer_it_is_drawn_on() {
     let doc = load(
@@ -3898,9 +3975,9 @@ fn drawn_as(doc: &Document, name: &str) -> Vec<(String, String)> {
 /// A value the current core makes a math of where a reference names it is
 /// drawn as a math, though the cells core holds a number: a circle's
 /// radius and diameter, a segment's length, a list operator's entry (its
-/// `listEntryComponentType`), the entry keeping the list's digits. A
-/// point's coordinate, a number there too, stays one, and so does a
-/// number list's entry (CORE-REQUESTS row 117).
+/// `listEntryComponentType`), the entry keeping the list's digits, a
+/// point's coordinate. A number list's entry stays a number
+/// (CORE-REQUESTS row 117).
 #[test]
 fn a_value_the_current_core_makes_a_math_of_is_drawn_as_a_math() {
     let doc = load(
@@ -3908,21 +3985,21 @@ fn a_value_the_current_core_makes_a_math_of_is_drawn_as_a_math() {
              <point name="P">(1,2)</point></graph>
            <numberList name="growth">1.05 1.03 1.08 0.97</numberList>
            <cumulativeProduct name="total" displayDigits="4">$growth</cumulativeProduct>
-           <p name="maths">$c.radius $c.diameter $s.length $total[4]</p>
-           <p name="numbers">$P.x $growth[2]</p>"#,
+           <p name="maths">$c.radius $c.diameter $s.length $total[4] $P.x</p>
+           <p name="numbers">$growth[2]</p>"#,
     )
     .unwrap();
     let maths = drawn_as(&doc, "maths");
     assert_eq!(
         maths.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
-        ["math", "math", "math", "math"]
+        ["math", "math", "math", "math", "math"]
     );
     assert_eq!(maths[0].1, "1.5");
     assert_eq!(maths[3].1, "1.133");
     let numbers = drawn_as(&doc, "numbers");
     assert_eq!(
         numbers.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>(),
-        ["number", "number"]
+        ["number"]
     );
 }
 

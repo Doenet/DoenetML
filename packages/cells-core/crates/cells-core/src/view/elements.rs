@@ -691,7 +691,7 @@ fn section_depth(doc: &Document, c: CompIdx) -> usize {
 /// cascade's `boxAll` when it is one of the cascade's steps (ADR 0062),
 /// else its tag's default, as in the current core.
 fn section_boxed(doc: &Document, c: CompIdx, tag: &str) -> bool {
-    if doc.attr_text(c, "boxed").is_some() {
+    if doc.attr_through(c, "boxed").is_some() {
         return flag(doc, c, "boxed");
     }
     if let Some(p) = shown_parent(doc, c)
@@ -772,7 +772,7 @@ fn untitled_heading(
 ) -> (String, String) {
     let doc = r.doc;
     let written_off = |name: &str| {
-        doc.attr_text(c, name)
+        doc.attr_through(c, name)
             .is_some_and(|t| t.trim().eq_ignore_ascii_case("false"))
     };
     let no_auto = flag(doc, c, "noAutoTitle");
@@ -796,7 +796,7 @@ fn untitled_heading(
 /// it weren't written (CORE-REQUESTS row 207).
 fn renamed(doc: &Document, c: CompIdx, division_type: &str) -> Option<String> {
     crate::components::containers::section::takes_rename_to(division_type)
-        .then(|| doc.attr_text(c, "renameTo"))
+        .then(|| doc.attr_through(c, "renameTo"))
         .flatten()
         .map(|n| n.trim().to_string())
 }
@@ -893,7 +893,7 @@ fn title_colors(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
     let requires_credit = std::iter::successors(Some(c), |&at| r.doc.parent(at))
         .find(|&at| {
             r.doc
-                .attr_text(at, "completedColorRequiresCredit")
+                .attr_through(at, "completedColorRequiresCredit")
                 .is_some()
         })
         .is_some_and(|at| flag(r.doc, at, "completedColorRequiresCredit"));
@@ -1271,14 +1271,14 @@ pub(crate) fn check_work_props(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) 
         (
             "submitLabel",
             r.doc
-                .attr_text(c, "submitLabel")
+                .attr_through(c, "submitLabel")
                 .unwrap_or_else(|| r.word("answer-submit-label", "Check Work"))
                 .into(),
         ),
         (
             "submitLabelNoCorrectness",
             r.doc
-                .attr_text(c, "submitLabelNoCorrectness")
+                .attr_through(c, "submitLabelNoCorrectness")
                 .unwrap_or_else(|| r.word("answer-submit-label-no-correctness", "Submit Response"))
                 .into(),
         ),
