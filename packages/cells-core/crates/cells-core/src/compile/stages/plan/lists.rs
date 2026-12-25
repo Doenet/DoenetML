@@ -975,6 +975,16 @@ impl<'a> Planning<'a> {
                 Splice::Value
             };
         }
+        // A named sequence beside points the table holds (a line's
+        // `variables`), as many entries as those points.
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            && let Some(points) = ty.table_points()
+        {
+            return Splice::Entries(points.len());
+        }
         // A point's or a vector's `xs`, read whole (`$P.xs`, #2989): one
         // entry per coordinate, as many as it has, fixed at the load.
         if let Some(rp) = plan.prop

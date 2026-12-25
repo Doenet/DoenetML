@@ -338,8 +338,14 @@ impl Planning<'_> {
             let source = match self.rd.attr_text(a) {
                 // A literal `hide` the source names in a reference: where
                 // it starts, which a request may change (ATTRIBUTES-2.3).
+                // An extend made whole from its referent has no value of its
+                // own for it to start: a constant, as its flags are (#4557).
                 Some(text) if def.name == "hide" && self.hide_named => {
-                    Source::given(literal_setting(def.name, &text))
+                    let on = literal_setting(def.name, &text);
+                    match self.tables[t.index()].plans[e.index()].list {
+                        ListLen::AsReferent => Source::constant(on),
+                        _ => Source::given(on),
+                    }
                 }
                 // A number setting written as math text (`displayDigits=
                 // "2+2"`) is read as math: plain text is read as the
@@ -646,7 +652,12 @@ impl Planning<'_> {
         let d = self.rd.dast;
         let row = self.rd.own_row(t, e);
         let (node, component_type, copy) = (row.node, row.component_type, row.copy);
-        if row.cloned || node == NodeId::NONE || d.attr_peek(node, "hide").is_some() {
+        // One inside an extend has its original's, as the extend has its
+        // source's; one inside a copy is planned as its original is.
+        let made = row.cloned || node == NodeId::NONE;
+        if (made && (copy.unlinked() || !row.cloned))
+            || (node != NodeId::NONE && d.attr_peek(node, "hide").is_some())
+        {
             return;
         }
         let (Some(p), Some(pi)) = (row.extend, component_type.prop_index("hide")) else {
@@ -661,9 +672,9 @@ impl Planning<'_> {
                 [.., Step::Iter(_) | Step::InOption(_), Step::Elem(_)] => false,
                 _ => plan.node != NodeId::NONE && d.macro_ends_in_index(plan.node),
             };
-        // An extend is hidden as its referent is; of an entry of a list's
-        // values no component is the referent, so `$x.hide` reads it here.
-        if !copy.unlinked() && (plan.entries.is_empty() || !self.hide_named) {
+        // An extend is hidden as its referent is: the view reads it there,
+        // and `$x.hide` and `$x.hidden` here.
+        if !copy.unlinked() && !self.hide_named && !self.hidden_named {
             return;
         }
         // A type that plans its own `hide` (a point's) takes what its source

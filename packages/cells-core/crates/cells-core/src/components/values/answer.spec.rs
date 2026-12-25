@@ -993,19 +993,19 @@ spec! {
         expect { "a.credit" = 1 }
     }
 
-    // `forAnswer` is read on a text input; content beside it is compared
-    // with a text input the answer adds, a warning (#3667). (A text
-    // answer whose only response is a `forAnswer` input, read by a when,
-    // still takes its own blank input as its response: no credit yet.)
-    case "content beside a forAnswer text input is compared with a text input the answer adds" {
+    // Content beside a `forAnswer` text input is compared with an input
+    // the answer adds, a warning (#3667), of the content's type: the
+    // `forAnswer` input types nothing (ANSWERS-1.3).
+    case "content beside a forAnswer text input is compared with an input of its own type" {
         doenet r#"<textInput name="ti" forAnswer="$a"/>
                   <answer name="a">hello</answer>
                   <textInput name="ti3" forAnswer="$c"/>
                   <answer name="c"><award><text>hello</text></award></answer>"#;
         diagnostics["doenet-w0207", "doenet-w0207"]
-        request { "a[1].value" = "hello" }
+        request { "a[1].expr" = "hello", "c[1].value" = "hello" }
         act("a", "submitAnswer")
-        expect { "a.credit" = 1 }
+        act("c", "submitAnswer")
+        expect { "a.credit" = 1, "c.credit" = 1 }
     }
 
     // An index after a group of one reads into its component (LISTS-2.4,
