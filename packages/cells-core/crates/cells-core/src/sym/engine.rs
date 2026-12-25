@@ -128,8 +128,18 @@ pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
 /// #4213); `e^(-560)` and `exp(-100)` are fine.
 const EXP_ARG_FLOOR: f64 = -100.0;
 
+/// Whether `a^b` is evaluated as the `exp` of less than [`EXP_ARG_FLOOR`]:
+/// one of an exponent that is no integer (`0.815^1000.5`).
+fn power_below_floor(a: &Expr, b: &Expr) -> bool {
+    let value = |e: &Expr| me::evaluate_fast_f64(e, &HashMap::new());
+    value(b)
+        .filter(|b| b.im == 0.0 && b.re.fract() != 0.0)
+        .and_then(|b| Some(b.re * crate::fmath::ln(value(a)?.norm())))
+        .is_some_and(|arg| arg < EXP_ARG_FLOOR)
+}
+
 /// Whether `e` holds an `exp(x)` whose argument, read as an `f64`, is below
-/// [`EXP_ARG_FLOOR`].
+/// [`EXP_ARG_FLOOR`], or a power evaluated as one.
 fn exp_below_floor(e: &Expr) -> bool {
     if let Expr::Apply(f, xs) = e
         && **f == Expr::sym("exp")
@@ -151,7 +161,8 @@ fn exp_below_floor(e: &Expr) -> bool {
         Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::Apply(_, xs) => {
             xs.iter().any(exp_below_floor)
         }
-        Expr::Div(a, b) | Expr::Pow(a, b) => exp_below_floor(a) || exp_below_floor(b),
+        Expr::Div(a, b) => exp_below_floor(a) || exp_below_floor(b),
+        Expr::Pow(a, b) => exp_below_floor(a) || exp_below_floor(b) || power_below_floor(a, b),
         Expr::Neg(x) => exp_below_floor(x),
         _ => e.children().into_iter().any(exp_below_floor),
     }
@@ -1805,6 +1816,16 @@ impl Engine {
     pub fn has_entries(&self, h: Handle) -> bool {
         let e = &self.exprs[h.index()];
         rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` may be a point's coordinates: not an array, a set or an
+    /// interval, which only `( )` and `⟨ ⟩` make (LISTS-2.9).
+    pub fn is_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind;
+        !matches!(
+            self.exprs[h.index()],
+            Expr::Seq(SeqKind::Array | SeqKind::Set, _) | Expr::Interval { .. }
+        )
     }
 
     /// Whether `h` holds a scalar that is not the blank: a value an

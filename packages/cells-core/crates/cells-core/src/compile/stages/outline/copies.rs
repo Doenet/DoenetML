@@ -2592,17 +2592,8 @@ impl Outlining<'_> {
     /// The tag of the `<sort>` or `<shuffle>` of components reference `m`,
     /// read from `scope` of template `t`, names whole.
     fn order_named(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<&'static str> {
-        let n = self.ar.refs.len();
-        let of = Reader::new(self.dast, &self.settled)
-            .plan_ref_naming(&mut self.ar, t, scope, m)
-            .ok()
-            .filter(|p| {
-                let plan = &self.ar.refs[p.index()];
-                plan.prop.is_none() && plan.entries.is_empty()
-            })
-            .and_then(|p| self.rd().static_target(&self.ar, t, p));
-        self.ar.truncate_refs(n);
-        of.filter(|&(rt, r)| self.shows_components_in_order(rt, r))
+        self.whole_target(t, scope, m)
+            .filter(|&(rt, r)| self.shows_components_in_order(rt, r))
             .map(|(rt, r)| self.outlined(rt).elems[r.index()].component_type.tag())
     }
 
@@ -3073,6 +3064,68 @@ impl Outlining<'_> {
                     .is_some()
     }
 
+    /// Each `<substitute>` with no `type`, written to extend or copy one of
+    /// text, is one of text too: the type is its referent's (COPIES-1.1).
+    /// One extending another such copy is found once that is.
+    pub(super) fn type_copies_of_substitutes(&mut self) {
+        let d = self.dast;
+        let (math, text) = ComponentType::substitutes();
+        let mut waiting = Vec::new();
+        for (ti, tpl) in self.settled.templates.iter().enumerate() {
+            for (ei, el) in tpl.elems.iter().enumerate() {
+                if el.component_type == math
+                    && el.node != NodeId::NONE
+                    && d.kind(el.node) == NodeKind::Element
+                    && (d.attr_peek(el.node, "type").is_none()
+                        || d.copy_kind(el.node) == Some(CopyKind::Extend))
+                    && let Some(a) = d.attr_peek(el.node, "extend")
+                    && let Some(m) = self.rd().single_macro(a)
+                {
+                    let (t, e) = (TemplateId::from_index(ti), ElemId::from_index(ei));
+                    waiting.push((t, e, el.name_scope, m));
+                }
+            }
+        }
+        loop {
+            let before = waiting.len();
+            waiting.retain(|&(t, e, scope, m)| {
+                let of_text = self.whole_target(t, scope, m).is_some_and(|(rt, r)| {
+                    self.outlined(rt).elems[r.index()].component_type == text
+                });
+                if of_text {
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = text;
+                    el.planned_as = text;
+                }
+                !of_text
+            });
+            if waiting.is_empty() || waiting.len() == before {
+                break;
+            }
+        }
+    }
+
+    /// The element reference `m`, read from `scope` of template `t`, names
+    /// whole, by a path the document fixes.
+    fn whole_target(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let n = self.ar.refs.len();
+        let of = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .filter(|p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.prop.is_none() && plan.entries.is_empty()
+            })
+            .and_then(|p| self.rd().static_target(&self.ar, t, p));
+        self.ar.truncate_refs(n);
+        of
+    }
+
     /// Each `<sort>` or `<shuffle>` written to extend or copy one of
     /// components (LISTS-2.5): a container's copy, its children clones of
     /// those the other shows. Run once `$ref` children are among those
@@ -3110,16 +3163,7 @@ impl Outlining<'_> {
         loop {
             let before = waiting.len();
             waiting.retain(|&(t, e, scope, m)| {
-                let n = self.ar.refs.len();
-                let target = Reader::new(self.dast, &self.settled)
-                    .plan_ref_naming(&mut self.ar, t, scope, m)
-                    .ok()
-                    .filter(|p| {
-                        let plan = &self.ar.refs[p.index()];
-                        plan.prop.is_none() && plan.entries.is_empty()
-                    })
-                    .and_then(|p| self.rd().static_target(&self.ar, t, p));
-                self.ar.truncate_refs(n);
+                let target = self.whole_target(t, scope, m);
                 let copies = target.is_some_and(|(rt, r)| {
                     (rt, r) != (t, e) && self.shows_components_in_order(rt, r)
                 });

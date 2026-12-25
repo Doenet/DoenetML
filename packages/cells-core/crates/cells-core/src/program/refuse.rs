@@ -242,7 +242,7 @@ impl Graph for ProgramGraph<'_> {
     fn shape_only(&self, node: InstrIdx) -> bool {
         matches!(
             self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if self.syms[s.index()].kind == super::SymKind::Count
+            Op::Sym(_, _, s, _) if matches!(self.syms[s.index()].kind, super::SymKind::Count | super::SymKind::CoordCount)
         )
     }
 

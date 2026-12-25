@@ -1027,7 +1027,9 @@ impl RequestEngine<'_> {
             let mut inputs = ins.op.inputs(&self.program.operands);
             let entry = matches!(
                 self.sym_kind(ins.op),
-                Some(SymKind::Entry | SymKind::EntryInside | SymKind::ListItem)
+                Some(
+                    SymKind::Entry | SymKind::EntryInside | SymKind::CoordEntry | SymKind::ListItem
+                )
             );
             if entry && let (Some(of), Some(k)) = (inputs.next(), inputs.next()) {
                 let k = self.cells.get(k.index()).copied().unwrap_or(f64::NAN);
@@ -1067,6 +1069,7 @@ impl RequestEngine<'_> {
                 Some(
                     SymKind::Entry
                         | SymKind::EntryInside
+                        | SymKind::CoordEntry
                         | SymKind::ListItem
                         | SymKind::PointInSpace
                         | SymKind::EntriesList
@@ -1129,14 +1132,28 @@ impl RequestEngine<'_> {
                     let cur: Vec<f64> = (0..n_out)
                         .map(|k| self.cells[ins.out.index() + k])
                         .collect();
-                    let ok = v.invert(inputs, &inp, &cur, &desired, &mut produced);
+                    let as_math = matches!(v, VecOp::Centroid { .. })
+                        && cur
+                            .iter()
+                            .any(|&x| crate::program::symbolic_handle(x).is_some());
+                    let ok = if as_math {
+                        crate::program::translate_as_math(
+                            self.sym.engine,
+                            [&inp, &cur],
+                            &desired,
+                            inputs,
+                            &mut produced,
+                        )
+                    } else {
+                        v.invert(inputs, &inp, &cur, &desired, &mut produced)
+                    };
                     // What it computes is no symbolic number, even where its
                     // arithmetic left one's bits, a vertex `a` moved by `dx`
                     // (ADR 0139).
                     let writes = produced.writes.iter_mut().map(|(_, x)| x);
                     let points = produced.groups.iter_mut().flatten();
                     for x in writes.chain(points.flat_map(|p| &mut p.values)) {
-                        if !v.picks() && !v.constrains() {
+                        if !as_math && !v.picks() && !v.constrains() {
                             *x = crate::program::unsymbolic(*x);
                         }
                     }
@@ -2445,11 +2462,15 @@ impl RequestEngine<'_> {
                 Op::Sym(_, _, s, start)
                     if matches!(
                         self.program.syms[s.index()].kind,
-                        SymKind::Entry | SymKind::EntryInside | SymKind::ListItem
+                        SymKind::Entry
+                            | SymKind::EntryInside
+                            | SymKind::CoordEntry
+                            | SymKind::ListItem
                     ) =>
                 {
                     let as_list = self.program.syms[s.index()].kind == SymKind::ListItem;
                     let inside = self.program.syms[s.index()].kind == SymKind::EntryInside;
+                    let coords = self.program.syms[s.index()].kind == SymKind::CoordEntry;
                     let inputs = self.program.operands_at(start, 2);
                     // The value as the writes before this one left it: a
                     // point's two coordinates, each an entry of one math,
@@ -2461,7 +2482,9 @@ impl RequestEngine<'_> {
                             let (h, d) = (Handle::from_value(h), Handle::from_value(d));
                             if as_list {
                                 self.sym.engine.with_list_item(h, k, d)
-                            } else if inside && self.sym.engine.is_scalar_value(h) {
+                            } else if (inside && self.sym.engine.is_scalar_value(h))
+                                || (coords && !self.sym.engine.is_coordinates(h))
+                            {
                                 None
                             } else {
                                 self.sym.engine.with_entry(h, k, d)
