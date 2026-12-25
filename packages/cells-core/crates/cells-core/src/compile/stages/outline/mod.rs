@@ -87,6 +87,10 @@ struct Outlining<'a> {
     /// container copies they read through were made (`$g.s`, `g` a group
     /// made from a pick): tried again once they are (#3894).
     awaiting_choice_refs: Vec<(TemplateId, RefChildId)>,
+    /// Each extend or copy of a choice or a repeat (`<conditionalContent
+    /// extend="$s2.c"/>`) that waits for the container copies it reads
+    /// through.
+    awaiting_extends: Vec<(TemplateId, ElemId)>,
     /// The bare `$ref` children that may name a container, and read
     /// through a container copy whose clones were not made yet.
     awaiting_container_refs: Vec<(TemplateId, RefChildId)>,
@@ -96,6 +100,9 @@ struct Outlining<'a> {
     /// The `<repeat for>`s the walk found, whose items take the type of
     /// what `for` names once every name is in the table.
     repeat_items: Vec<(TemplateId, ElemId)>,
+    /// Each clone outlined again from what was itself outlined again, with
+    /// its original ([`Self::outlined_again`]).
+    clones_outlined: Vec<(TemplateId, ElemId, (TemplateId, ElemId))>,
     /// The bodies of the repeats whose `for` names nothing: no iteration
     /// is made, so an extend of the item extends nothing, unchecked
     /// (DIAGNOSTICS-2.4).
@@ -238,7 +245,7 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
-        settled.description_refs = description_refs(dast);
+        settled.description_refs = description_refs(dast, "description");
         for n in NodeId::below(dast.len()) {
             for &c in dast.children(n) {
                 if crate::components::values::math::left_out_of_number(dast, n, c)
@@ -274,9 +281,11 @@ impl<'a> Outlining<'a> {
             choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
+            awaiting_extends: Vec::new(),
             awaiting_container_refs: Vec::new(),
             shown_names: HashSet::default(),
             repeat_items: Vec::new(),
+            clones_outlined: Vec::new(),
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
@@ -367,6 +376,8 @@ impl<'a> Outlining<'a> {
             self.make_branch_items(0);
         });
         let with_props = self.settled.choices.len();
+        self.find_copies_of_orders();
+        let templates = self.settled.templates.len();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -377,7 +388,7 @@ impl<'a> Outlining<'a> {
         // source's did.
         self.settle_lists();
         // A bare `$g.s` read through a container copy, now made.
-        self.rebuild_awaiting_choice_refs();
+        self.rebuild_awaiting_choice_refs(templates);
         self.make_awaiting_container_refs();
         // The options a container copy was just made of (`<group
         // extend="$s"/>`), as those written.
@@ -447,6 +458,7 @@ impl<'a> Outlining<'a> {
                 }
             }
         }
+        self.settle_clones_outlined();
         crate::trace::span("inner inputs").run(|| self.add_inner_inputs());
         crate::trace::span("read once").run(|| self.mark_superseded());
         self.count_gathered();
@@ -2301,11 +2313,11 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
     }
 }
 
-/// The references to a `<description>` (`$d`) in `dast`, told from the
-/// source: one name, no index or prop, every element of that name a
-/// `<description>` (#4134). Nothing is allocated for a source with no
-/// named `<description>`.
-pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+/// The references to a `<description>` or a `<shortDescription>`, as `tag`
+/// says (`$d`), in `dast`, told from the source: one name, no index or
+/// prop, every element of that name a `tag` (#4134, #4222). Nothing is
+/// allocated for a source with no named one.
+pub(in crate::compile) fn description_refs(dast: &Dast, tag: &str) -> crate::fx::HashSet<NodeId> {
     let literal_name = |n: NodeId| -> Option<&str> {
         let a = dast.attr_peek(n, "name")?;
         match dast.attr_children(a) {
@@ -2315,14 +2327,14 @@ pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<No
     };
     let elements = || NodeId::below(dast.len()).filter(|&n| dast.kind(n) == NodeKind::Element);
     let mut names: crate::fx::HashSet<&str> = elements()
-        .filter(|&n| dast.str(n) == "description")
+        .filter(|&n| dast.str(n) == tag)
         .filter_map(literal_name)
         .collect();
     if names.is_empty() {
         return Default::default();
     }
     for n in elements() {
-        if dast.str(n) != "description"
+        if dast.str(n) != tag
             && let Some(name) = literal_name(n)
         {
             names.remove(name);
