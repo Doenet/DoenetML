@@ -5,6 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{SymKind, VecOp};
@@ -140,12 +141,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let made = wiring.outputs(head, 3);
         [0, 1, 2].map(|k| Wire::computed(OpSpec::Copy, vec![made[k]]))
     } else if 2 * n > MAX_VEC_IN {
-        let w = ctx.warn(
-            "cells-best-fit-line-too-many-points",
+        let w = ctx.warn_with(
+            LIMIT,
             &format!(
                 "a best-fit line through more than {} points is not supported",
                 MAX_VEC_IN / 2
             ),
+            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
         );
         [Wire::undefined(w), Wire::undefined(w), Wire::undefined(w)]
     } else {
