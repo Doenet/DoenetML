@@ -1068,6 +1068,7 @@ pub(crate) mod evaluate {
             by_value: false,
             tuple: false,
             blank: false,
+            at_times: Vec::new(),
         };
         // Its text read as a `<math>`'s, by its `splitSymbols`,
         // `functionSymbols` and `parseScientificNotation`, as the current
@@ -1080,7 +1081,7 @@ pub(crate) mod evaluate {
             .filter(|opts| !opts.is_default());
         // A list whose items are no values a function takes, given whole:
         // a blank, with a warning at it (#4581).
-        let mut pieces = pieces;
+        let mut pieces: Vec<ListPiece> = pieces.into_iter().flat_map(split_arguments).collect();
         // One standing alone among a math's arguments (`$$f($cl, 3)`,
         // `$$g(($cl))`): it names nothing, the blank where it stands.
         for piece in &pieces {
@@ -1133,13 +1134,40 @@ pub(crate) mod evaluate {
                     out.push(blank.into());
                     k += 1;
                 }
-                let (more, _) = inputs(ctx, vec![piece])?;
+                let (more, of) = inputs(ctx, vec![piece])?;
                 out.extend(more);
+                count.at_times.extend(of.at_times);
                 k += 1;
             }
             out.extend(blanks.map(|(_, blank)| blank.into()));
             return Ok((out, count));
         }
+        let pieces = pieces
+            .into_iter()
+            .flat_map(|piece| match piece {
+                ListPiece::Reference(p) => {
+                    // A list of `<m>`s is their maths (REFERENCES-2.2).
+                    if let Some(items) = ctx.maths_shown_by_items(p) {
+                        return items.into_iter().map(ListPiece::Reference).collect();
+                    }
+                    // A conditional is the one value it shows, and gives
+                    // no input while it shows nothing (CHOICES-1.8).
+                    match ctx.value_shown(p).or_else(|| ctx.list_shown(p)) {
+                        Some(q) => {
+                            let at_times = ctx.shows_nothing_at_times(q);
+                            let q = vec![ListPiece::Reference(q)];
+                            if at_times {
+                                let n = ctx.list_entries(q.clone(), f64::INFINITY);
+                                count.at_times.push((p, n.map_or(1, |n| n.len())));
+                            }
+                            q
+                        }
+                        None => vec![piece],
+                    }
+                }
+                _ => vec![piece],
+            })
+            .collect();
         let entries = ctx.list_entries(pieces, f64::INFINITY)?;
         count.tuple = entries.len() == 1 && ctx.attr_written_tuple("input");
         for entry in entries {
@@ -1189,9 +1217,11 @@ pub(crate) mod evaluate {
                     // A math written with references is one input as a
                     // tuple.
                     ListEntry::Math(_) if count.tuple => count.by_value = true,
-                    // Any other reference (a point, a list, a collect) or a
-                    // math written with references (`$$f($a, $b)`) may give
-                    // any count.
+                    // An entry, a value and a point are each one input
+                    // (LISTS-1.7).
+                    ListEntry::Ref(p) if ctx.is_one_argument(*p) => {}
+                    // Any other reference (a list, a collect) or a math
+                    // written with references may give any count.
                     ListEntry::Ref(_) | ListEntry::Math(_) => count.fixed = false,
                     ListEntry::Text(..) => {}
                 }
@@ -1209,6 +1239,54 @@ pub(crate) mod evaluate {
         Ok((out, count))
     }
 
+    /// The inputs a piece of `input` writes with references, split at its
+    /// commas outside any bracket pair (`$$f($a, $b)`), so each is read as
+    /// one written apart.
+    fn split_arguments(piece: ListPiece) -> Vec<ListPiece> {
+        let ListPiece::Math(frags) = piece else {
+            return vec![piece];
+        };
+        let mut out: Vec<Vec<PieceFrag>> = vec![Vec::new()];
+        let mut depth = 0i32;
+        for frag in &frags {
+            let PieceFrag::Text(text) = frag else {
+                out.last_mut().expect("one").push(frag.clone());
+                continue;
+            };
+            let mut run = String::new();
+            for c in text.chars() {
+                match c {
+                    '(' | '[' | '{' => depth += 1,
+                    ')' | ']' | '}' => depth -= 1,
+                    ',' if depth == 0 => {
+                        let done = std::mem::take(&mut run);
+                        if !done.trim().is_empty() {
+                            out.last_mut().expect("one").push(PieceFrag::Text(done));
+                        }
+                        out.push(Vec::new());
+                        continue;
+                    }
+                    _ => {}
+                }
+                run.push(c);
+            }
+            if !run.trim().is_empty() {
+                out.last_mut().expect("one").push(PieceFrag::Text(run));
+            }
+        }
+        // Brackets that don't pair, or an input left out: read whole.
+        if depth != 0 || out.iter().any(Vec::is_empty) {
+            return vec![ListPiece::Math(frags)];
+        }
+        out.into_iter()
+            .map(|frags| match &frags[..] {
+                [PieceFrag::Ref(p)] => ListPiece::Reference(*p),
+                [PieceFrag::Text(text)] => ListPiece::Text(text.trim().to_string()),
+                _ => ListPiece::Math(frags),
+            })
+            .collect()
+    }
+
     /// How the count of an `<evaluate>`'s inputs is decided: `fixed` where
     /// no list among them may give any count, `by_value` where a value
     /// (a reference) decides one, and `tuple` where it is one written
@@ -1220,6 +1298,9 @@ pub(crate) mod evaluate {
         /// One is no value a function takes, a blank already warned of
         /// (#4581): the evaluation is the blank, and no count is said.
         blank: bool,
+        /// The conditionals given that show nothing at times, and how many
+        /// inputs fewer there are then.
+        at_times: Vec<(RefId, usize)>,
     }
 
     /// `doenet-w0249` (LISTS-1.7, #4759): an `<evaluate>` given `given`
@@ -1298,13 +1379,27 @@ pub(crate) mod evaluate {
         }
         // Given more or fewer inputs than its function takes, both fixed:
         // a blank, said at compile.
+        let mut miscounted = false;
         if count.fixed
             && !count.blank
             && k > 0
             && let Some(takes) = ctx.referent_num_inputs(p)
             && takes != k
         {
+            // One input too many only while a conditional shows one.
+            let fewer = count.at_times.iter().fold(vec![k], |fewer, (_, n)| {
+                let without = fewer.iter().filter_map(|k| k.checked_sub(*n));
+                fewer.iter().copied().chain(without).collect()
+            });
+            if fewer.contains(&takes) {
+                return Err(crate::error::Error::Unsupported(
+                    "a function given a conditional that shows nothing in place of an input".into(),
+                ));
+            }
             argument_count(ctx, k, takes, &count);
+            // One math is one input even where its value is a list, which
+            // the evaluation would take apart (LISTS-1.7).
+            miscounted = k == 1 && !count.by_value;
         }
         if k > u8::MAX as usize - 8 {
             return Err(crate::error::Error::Unsupported(
@@ -1433,6 +1528,28 @@ pub(crate) mod evaluate {
                 )
             }
         };
+        // While a conditional given shows nothing there is an input fewer
+        // than the function takes: a blank, as of a function that is one.
+        let mut f = f;
+        if miscounted || !count.at_times.is_empty() {
+            let blank = wiring.hidden(match ctx.entry_math(&ListEntry::Text(0, String::new())) {
+                Some(id) => Source::sym_expr(id, Post::None),
+                None => Source::constant(crate::program::MISSING),
+            });
+            if miscounted {
+                (f.expr, f.eval_expr) = (blank, blank);
+            }
+            for (c, _) in &count.at_times {
+                let shown = wiring.hidden(Source::reference(ctx.with_prop(*c, "choice")?));
+                let one = constant(&mut wiring, 1.0);
+                let any = wiring.hidden(Source::computed(OpSpec::Min, vec![shown, one]));
+                let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                for expr in [&mut f.expr, &mut f.eval_expr] {
+                    let op = OpSpec::Vec(crate::program::VecOp::Choose { n: 2 });
+                    *expr = wiring.hidden(Source::computed(op, vec![pick, blank, *expr]));
+                }
+            }
+        }
         let function = match expr {
             "" => Wire::from(Source::reference(p)),
             expr => Wire::from(Source::reference(ctx.with_prop(p, expr)?)),
