@@ -101,6 +101,8 @@ component! {
         aggregateScores: LiteralFlag,
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`passed_disable_after_correct`).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
     }

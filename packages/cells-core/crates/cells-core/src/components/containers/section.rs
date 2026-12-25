@@ -154,6 +154,8 @@ component! {
         startOpen: Flag(true),
         sectionWideCheckWork: OptFlag,
         maxNumAttempts: Value,
+        // Read by the answers in it (`passed_disable_after_correct`).
+        disableAfterCorrect: LiteralFlag,
         showCorrectness: OptFlag,
         colorCorrectness: OptFlag,
         // Whether it is a distractor of the `<pretzel>` it is in, which
