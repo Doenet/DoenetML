@@ -2862,6 +2862,18 @@ impl<'a> PlanCtx<'_, 'a> {
             .collect()
     }
 
+    /// The literal text of attribute `name` of the answer the element is a
+    /// child of, which an input that writes none of its own takes
+    /// (`splitSymbols`, #3740).
+    pub(crate) fn answer_setting(&self, name: &str) -> Option<String> {
+        let (_, _, row) = self.p.rd.enclosing_row(self.t, self.e)?;
+        if !row.component_type.takes_submissions() || row.node == NodeId::NONE {
+            return None;
+        }
+        let a = self.p.rd.dast.attr(row.node, name)?;
+        self.p.rd.attr_text(a)
+    }
+
     /// Whether the element's parent writes flag `name` on (`<row header>`):
     /// presentation as written (ADR 0089), which a child's prop may read.
     pub(crate) fn parent_flag(&self, name: &str) -> bool {
@@ -4697,6 +4709,22 @@ impl<'a> PlanCtx<'_, 'a> {
         ]))
     }
 
+    /// The first two entries of the math `p` names whole, where it is
+    /// written with three (#2989).
+    pub(crate) fn pair_of_a_triple(&mut self, p: RefId) -> Option<[RefId; 2]> {
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (t, rd) = (self.t, &self.p.rd);
+        let (rt, e) = rd.static_target(&self.p.ar, t, p)?;
+        if rd.held_entries(&self.p.ar, rt, e) != Some(3) {
+            return None;
+        }
+        let mut entry = |k| rd.plan_entry(&mut self.p.ar, t, p, k).ok();
+        Some([entry(1)?, entry(2)?])
+    }
+
     /// Whether `p` names one math whose value may be a point of any number
     /// of coordinates (#2989).
     pub(crate) fn names_live_math(&self, p: RefId) -> bool {
@@ -4877,6 +4905,12 @@ impl<'a> PlanCtx<'_, 'a> {
         let node = self.p.rd.copied_list(self.t, self.e)?;
         let nodes = self.p.rd.dast.children(node).to_vec();
         Some(self.list_pieces(&nodes))
+    }
+
+    /// What the element copies, when it is a list holding what that loads
+    /// with (`<list copy="$w"/>` of a list an input writes, COPIES-1.1).
+    pub(crate) fn held_copy(&self) -> Option<RefId> {
+        self.p.rd.held_copy(self.t, self.e)
     }
 
     /// A prop of the element whose prop the element extends

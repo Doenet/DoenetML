@@ -5855,14 +5855,6 @@ name: "a selectFromSequence with no numToSelect, and a copy of it, pick one"
 doenetML: <selectFromSequence name="s" from="1" to="1"/><math extend="$s"/><selectFromSequence name="t" copy="$s"/><math extend="$t"/>
 expect:
   shows: "1 1 1 1"
-expectedFailures:
-  cells:
-    ref: "#3861"
-    reason: "a math made from a <selectFromSequence> is an error (e0065)"
-    fails:
-      - "after the load: shows"
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$s\"/>"'
-      - 'after the load: unexpected error doenet-e0065 at "<math extend=\"$t\"/>"'
 ```
 
 ```yaml case

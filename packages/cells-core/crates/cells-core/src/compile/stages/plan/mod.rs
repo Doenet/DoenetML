@@ -71,6 +71,12 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether any element writes `hide`: where none does and no reference
+    /// names it, nothing is hidden by its own.
+    hide_written: bool,
+    /// Whether a reference names an `anchor`, which is then planned outside
+    /// a graph too.
+    anchor_named: bool,
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
@@ -200,11 +206,15 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let hide_written = rd.dast.writes_attr("hide");
+        let anchor_named = rd.dast.mentions_part("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
             flags_named,
             hide_named,
+            hide_written,
+            anchor_named,
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -1046,6 +1056,7 @@ impl<'a> Planning<'a> {
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
+        self.hide_as_copied(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);
@@ -1575,7 +1586,10 @@ impl<'a> Planning<'a> {
             .attr(node, attr)
             .and_then(|a| self.rd.single_macro(a))
             .ok_or(Error::BadCollect)?;
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        let p = match self.container_in_one_case(t, scope, m) {
+            Some(p) => p,
+            None => self.rd.plan_ref(&mut self.ar, t, scope, m)?,
+        };
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
         }
@@ -1595,6 +1609,47 @@ impl<'a> Planning<'a> {
         plan.from = Some(p);
         plan.props = props;
         Ok(())
+    }
+
+    /// The container reference `m` names in the only case of a conditional
+    /// (`from="$cc.g"` of a graph), read through that case: nothing while
+    /// it isn't shown. None for any other reference.
+    fn container_in_one_case(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<RefId> {
+        let n = self.ar.refs.len();
+        let warned = self.ar.warnings.len();
+        self.ar.case_copy = true;
+        let planned = self.rd.plan_ref(&mut self.ar, t, scope, m);
+        self.ar.case_copy = false;
+        let through = planned.ok().and_then(|p| {
+            let plan = &self.ar.refs[p.index()];
+            let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+                return None;
+            };
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                return None;
+            }
+            let def = self.rd.choice(*cid);
+            let [b] = def.branches[..] else { return None };
+            let NameHit::One(x) = self.rd.iface_hit(b, path) else {
+                return None;
+            };
+            let ty = self.rd.own_row(b, x).component_type;
+            if !def.reactive || !ty.container() || ty.structure_kind().is_some() {
+                return None;
+            }
+            Some((p, b, x))
+        });
+        let Some((p, b, x)) = through else {
+            self.ar.warnings.truncate(warned);
+            self.ar.truncate_refs(n);
+            return None;
+        };
+        let steps = &mut self.ar.ref_mut(p).steps;
+        steps.pop();
+        steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        steps.push(Step::InOption(b));
+        steps.push(Step::Elem(x));
+        Some(p)
     }
 
     /// A collect's `hide`, which each copy it makes takes as its own when

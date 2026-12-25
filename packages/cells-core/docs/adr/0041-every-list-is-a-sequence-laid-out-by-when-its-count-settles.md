@@ -626,7 +626,7 @@ otherwise.
      (`VecOp::SequenceParams`, the current core's
      `calculateSequenceParameters`, shared with the static planner as
      `program::sequence_parameters`), its count another
-     (`SequenceCount`, at most `MAX_SEQUENCE`), and entry `k` a third
+     (`SequenceCount`), and entry `k` a third
      (`SequenceEntry`). `$s[k]` is iteration `k`'s number, `$s.numComponents`
      the count, `<collect from="$s" componentType="number">` its numbers.
    - **Its `exclude` is a capped list** (decision 2): ten table ports
