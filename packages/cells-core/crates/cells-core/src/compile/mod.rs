@@ -204,6 +204,8 @@ pub(crate) fn compile(
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
+    let mut dast = dast;
+    dast.append_case_lists();
     let (mut plans, warnings) = plan_and_check(&dast, &mut list, share, host, |dast, plans| {
         plans.prune = prune;
         plans.fold = fold;
@@ -365,6 +367,13 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     let (styles, style_diagnostics) = crate::style::settle(dast);
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
+    // As a load compiles it.
+    let made = dast.case_list_reads().map(|_| {
+        let mut made = dast.clone();
+        made.append_case_lists();
+        made
+    });
+    let dast = made.as_ref().unwrap_or(dast);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
     if let Ok((_, (warnings, written_maths))) = plan_and_check(
@@ -634,6 +643,14 @@ fn plan_and_check<T>(
                 warnings.retain(|d| d.kind != Kind::Error || !errors.contains(d));
                 errors.extend(warnings);
                 name_what_copies_are_of(dast, errors);
+                // What is wrong with a list made in a case is told at the
+                // reference that reads it.
+                for d in errors.iter_mut() {
+                    if let Some(m) = d.node.and_then(|n| dast.case_list_read(n)) {
+                        d.node = Some(m);
+                        d.attribute = None;
+                    }
+                }
                 return Ok((plans, checked));
             }
             Err(f) => {

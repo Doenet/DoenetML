@@ -162,6 +162,10 @@ pub(in crate::compile) struct Settled {
     /// branch for a path that goes through a choice in some branch
     /// (`$cc.dd.w`, CHOICES-1.5).
     pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
+    /// By (choice, interface path), the name of the list made in each
+    /// branch of the collection the path names there, which a list reading
+    /// it whole reads (`<list extend="$cc.x"/>`, LISTS-1.8, #3840).
+    pub(in crate::compile) case_lists: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.
@@ -186,6 +190,11 @@ pub(in crate::compile) struct Settled {
     /// where its source alone says ([`SourceReader::gathered_count`],
     /// #3847): counted once every element is outlined.
     pub(in crate::compile) gathered: HashMap<(TemplateId, ElemId), usize>,
+    /// The lists each collect of lists gathers, by (template, collect),
+    /// where its source alone says
+    /// ([`SourceReader::gathered_members`]): how many entries one has
+    /// (`$c[2]`) is its own list's.
+    pub(in crate::compile) gathered_lists: HashMap<(TemplateId, ElemId), Vec<(TemplateId, ElemId)>>,
     /// What the entries of each sort, shuffle or tally's `categories` are,
     /// by (template, element), where its record alone doesn't tell: a
     /// reference among its operands, or an extend of another. Found once

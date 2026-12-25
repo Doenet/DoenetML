@@ -12,6 +12,7 @@
 
 mod attrs;
 mod binary;
+mod case_lists;
 mod json;
 mod parse_errors;
 
@@ -255,6 +256,9 @@ struct Rare {
     /// with its element, in node order: taken out of what the element
     /// writes, as the emptied ones are, and read by nothing.
     bookkeeping: Vec<(NodeId, AttrId)>,
+    /// The lists that read a collection every case names
+    /// ([`Dast::append_case_lists`]).
+    case_lists: Option<Box<case_lists::CaseLists>>,
 }
 
 /// The document's part of a tree with sites: how many nodes and macro path
@@ -307,7 +311,7 @@ impl Dast {
     /// The site node `n` is of, by its place in [`Dast::sites`]: each
     /// site's nodes follow the one before's.
     pub fn site_of_node(&self, n: NodeId) -> Option<usize> {
-        if !self.is_site_node(n) {
+        if !self.is_site_node(n) || self.is_case_list_node(n) {
             return None;
         }
         self.sites

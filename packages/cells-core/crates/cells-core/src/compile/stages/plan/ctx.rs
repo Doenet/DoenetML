@@ -4355,13 +4355,7 @@ impl<'a> PlanCtx<'_, 'a> {
         if r.prop.is_some() || !r.entries.is_empty() {
             return None;
         }
-        let Some(&Step::Elem(x)) = r.steps.last() else {
-            return None;
-        };
-        if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
-            return None;
-        }
-        let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, x) = self.p.whole_elem(self.t, p)?;
         let index = IndexPlan::constant(k as i64);
         let step = match self.p.rd.referent_row(rt, x).body {
             Body::Repeat { .. } => Step::Iter(index),
@@ -4553,6 +4547,15 @@ impl<'a> PlanCtx<'_, 'a> {
     /// shape's (`$pg.vertices`) among them, as many as the source counts.
     pub(crate) fn static_points(&self, p: RefId) -> Option<usize> {
         self.p.static_points(self.t, p)
+    }
+
+    /// A reference to how many entries the one list `p` names by an index
+    /// into a repeat has (`$r[$i]`), missing where the index names none.
+    pub(crate) fn indexed_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let ty = self.p.names_indexed_list(self.t, p)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, ty.resolve_prop("numItems")?));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// A reference to how many points the list of points `p` names whole
@@ -5460,10 +5463,35 @@ impl<'a> PlanCtx<'_, 'a> {
         })
     }
 
-    /// How many items a list of components holds: its element and `$ref`
-    /// children (LISTS-2.5).
-    pub(crate) fn item_count(&self) -> usize {
-        self.p.rd.list_items(self.t, self.e).len()
+    /// The count of the items of a list of components (LISTS-2.5): what
+    /// is written in it, one each, and as many as each repeat, collect or
+    /// select there makes.
+    pub(crate) fn items_counted(&mut self, wiring: &mut ElemWiring) -> Source {
+        let mut n = 0;
+        let mut made = None;
+        for item in self.p.rd.list_items(self.t, self.e) {
+            let counts = match &item {
+                Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
+                    Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
+                    Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    _ => None,
+                },
+                _ => None,
+            };
+            let Some(p) = counts.and_then(|k| self.child_prop(k, "numItems")) else {
+                n += 1;
+                continue;
+            };
+            let count = wiring.hidden(Source::reference(p));
+            made = Some(match made {
+                None => count,
+                Some(sum) => wiring.hidden(Source::computed(OpSpec::Add, vec![sum, count])),
+            });
+        }
+        match made {
+            None => Source::constant(f64::from(n)),
+            Some(sum) => Source::computed_k(OpSpec::Add, sum, f64::from(n)),
+        }
     }
 
     /// How many components the element's children are, its element and

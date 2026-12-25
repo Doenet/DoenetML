@@ -7,7 +7,9 @@ use crate::api::{ElementData, ErrorData, ErrorType, FlatDastContent, FlatDastEle
 use crate::document::{BoxPlace, Child, CompIdx, Document, Revealed};
 
 use super::elements::{Props, check_work_props, contract, is_feedback};
-use super::kinds::{BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is};
+use super::kinds::{
+    BLOCK, LIST_LIKE, OMITTED, PER_SCOPE, TEXT_STYLED, TRANSPARENT, WRAPPED, is, shows_items,
+};
 use super::read::{Reader, hidden_by_hide, is_tag, list_cells, prop_cell};
 use super::{View, element_ref};
 
@@ -652,7 +654,7 @@ impl View {
         if let Some(as_list) = doc.attr_through(k, "asList") {
             return !as_list.trim().eq_ignore_ascii_case("false");
         }
-        is(doc.component_type(k), LIST_LIKE)
+        shows_items(doc.component_type(k))
     }
 
     /// The items of a list-like `k` into `out`, comma-separated: each
@@ -747,10 +749,17 @@ impl View {
         if !pieces {
             items.retain(|item| !item.is_empty());
         }
+        let shapes = doc
+            .component_type(k)
+            .plays(crate::components::Role::ItemList);
         let block = items.iter().flatten().any(|e| match e {
-            FlatDastContent::Element(e) => self
-                .component_of(e.id)
-                .is_some_and(|c| is(doc.component_type(c), BLOCK)),
+            FlatDastContent::Element(e) => self.component_of(e.id).is_some_and(|c| {
+                let ty = doc.component_type(c);
+                // Shapes, drawn only in a graph, show nothing in text to
+                // put a comma between.
+                is(ty, BLOCK)
+                    || (shapes && ty.is_graphical() && doc.rendered_text(c).trim().is_empty())
+            }),
             FlatDastContent::Text(_) => false,
         });
         out.extend(lead);
