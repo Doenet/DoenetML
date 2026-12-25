@@ -29,6 +29,24 @@ import { knownFailure } from "./prototype";
  * `dragInGraph` sends them.
  */
 function dragFree(kind, to, to2) {
+    // The board is drawn after the page's buttons: wait for it, and for
+    // its one free object, before reading them.
+    cy.window().should((win) => {
+        const boards = Object.values(win.JXG.boards).filter(
+            (b) => b.containerObj.isConnected,
+        );
+        expect(boards, "one board").to.have.length(1);
+        expect(
+            boards[0].objectsList.filter(
+                (o) =>
+                    o.elType === kind &&
+                    o.visPropCalc?.visible &&
+                    !o.evalVisProp("fixed") &&
+                    o.isDraggable !== false,
+            ),
+            `one free ${kind}`,
+        ).to.have.length(1);
+    });
     cy.window().then((win) => {
         const boards = Object.values(win.JXG.boards).filter(
             (b) => b.containerObj.isConnected,
@@ -101,7 +119,7 @@ describe(
 
         knownFailure(
             "#2934",
-            'the cells core refuses the correctCobwebbing answer: its <considerAsResponses> holds `$cobwebApplet.cobwebPolyline.vertices`, a list of points ("unsupported: a <considerAsResponses> naming other than an input or a point, number, boolean or math"), so it draws no button; rows 212-214 are fixed',
+            'after the initial point is dragged, the correctCobwebbing answer reads Check Work where the JS core keeps Incorrect (its responses hold the vertices as one list, rows 218 and #3412), and `<and name="allCorrect">` of the correctVertices is an error (1 cell expected, 18 supplied), so the feedbacks reading it don\'t work; rows 212-214 and the load panic are fixed',
             "cobweb graded applet",
             () => {
                 const externalDoenetMLs = {
