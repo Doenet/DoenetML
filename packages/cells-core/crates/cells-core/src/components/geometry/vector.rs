@@ -131,6 +131,8 @@ fn angle_brackets(ctx: &mut PlanCtx<'_, '_>) -> Wire {
         Some(source) => Wire::scalar(source, id),
         None => match ctx.extend_prop("displayWithAngleBrackets") {
             Some(r) => Wire::from(Source::reference(r)),
+            // Off, and nothing sets it: round for good.
+            None if !ctx.names_part("displayWithAngleBrackets") => Wire::constant(0.0),
             None => Wire::given(id, 0.0),
         },
     }

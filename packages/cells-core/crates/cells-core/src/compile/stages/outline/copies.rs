@@ -51,7 +51,21 @@ impl Outlining<'_> {
                         .box_in_place(&self.settled.templates, &mut self.tables, t, e, error);
                 }
             }
+            self.settle_lists_of_copies();
         }
+    }
+
+    /// Settle the lists in the repeats container copies just made again
+    /// from their DoenetML (`<p><list>1 $v</list></p>` in a repeat of an
+    /// extended group), as those written were before the copies.
+    pub(super) fn settle_lists_of_copies(&mut self) {
+        if self.lists.is_empty() {
+            return;
+        }
+        let waiting = self.work.macros.len();
+        self.settle_lists();
+        self.copy_collections_in_lists(waiting);
+        self.cap_lists_of_positions();
     }
 
     /// Give container copy `e` its children: clones of its referent's,

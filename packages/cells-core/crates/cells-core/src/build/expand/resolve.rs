@@ -115,6 +115,37 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// `slot`, which port `pi` of `comp` aliases; or, where the port is the
+    /// expression of a copy that may be of one, and `slot` that of a math
+    /// that is a number (a collect of both, an item at a time): that number
+    /// as an expression, as a stand-in reads one.
+    pub(in crate::build) fn as_expr(
+        &mut self,
+        slot: SlotId,
+        comp: CompIdx,
+        pi: usize,
+        scope: ScopeId,
+    ) -> SlotId {
+        let of = self.slot_comp[slot.index()];
+        let ty = self.components.component_type[comp.index()];
+        if of == CompIdx::NONE || ty.prop_index("expr") != Some(pi) || !self.is_symbolic(comp) {
+            return slot;
+        }
+        let ty = self.components.component_type[of.index()];
+        if ty.prop_index("expr") != Some(self.slots().port_of(of, slot)) || self.is_symbolic(of) {
+            return slot;
+        }
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return slot;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: true,
+        });
+        self.op_slot(spec, &[value], scope)
+    }
+
     /// Walk a plan from `scope`. Returns where it arrived and the port it
     /// named, if any. An index reads the stamped entries, and one that
     /// reads a cell keeps every entry (`Chosen`).
@@ -722,20 +753,12 @@ impl<'c> Builder<'c> {
         // The coordinates of a point whose count follows a value: the tuple
         // of those it has (#2989), as the template graph makes it.
         let coords = match prop {
-            Some(prop) => self.live_coords(&target, prop, plan, scope)?,
+            Some(prop) => self.made_coords(&target, prop, plan, scope)?,
             None => None,
         };
         let slots = match coords {
-            Some((parts, live)) => {
-                let spec = OpSpec::Sym(SymKind::LiveList {
-                    n: crate::limits::byte(parts.len()),
-                    width: 1,
-                    bracket: crate::sym::Bracketed::Alone(crate::sym::Shape::Tuple),
-                    kinds: 0,
-                });
-                let mut inputs = vec![live];
-                inputs.extend(parts);
-                let s = self.op_slot(spec, &inputs, scope);
+            Some((kind, inputs)) => {
+                let s = self.op_slot(OpSpec::Sym(kind), &inputs, scope);
                 self.derived.insert(s, crate::program::ValueType::Math);
                 self.typed_slots.push((s, crate::program::ValueType::Math));
                 vec![s]
