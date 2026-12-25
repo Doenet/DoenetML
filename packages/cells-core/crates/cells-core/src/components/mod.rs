@@ -69,6 +69,13 @@ pub enum SentIfGiven {
     Computed,
 }
 
+/// What [`ComponentType::sent_if_given`] answers of any prop it is some of.
+const SENT_IF_GIVEN: [SentIfGiven; 3] = [
+    SentIfGiven::Unless(0.0),
+    SentIfGiven::Unless(1.0),
+    SentIfGiven::Computed,
+];
+
 impl SentIfGiven {
     /// Whether the prop is an output where it is the constant `value`
     /// (none: where it is computed).
@@ -1616,7 +1623,38 @@ impl ComponentType {
     /// (`positionFromAnchor`, with none: any constant is read as written).
     /// Every value drawn in text has these too, so one left at its default
     /// is no output, and the view reads the default (`Reader::kept`).
+    ///
+    /// Every load asks it of every prop of every drawn element, and the
+    /// answer is the type's alone, so each type's is found once.
     pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
+        /// The props of a type sent unless 0, unless 1, and where computed,
+        /// by bit.
+        static TABLE: std::sync::OnceLock<[[u128; 3]; ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        if pi >= 128 {
+            return self.finds_sent_if_given(pi);
+        }
+        let table = TABLE.get_or_init(|| {
+            std::array::from_fn(|t| {
+                let ty = ComponentType::ALL[t];
+                let mut sent = [0; 3];
+                for pi in 0..ty.prop_defs().len().min(128) {
+                    if let Some(when) = ty.finds_sent_if_given(pi) {
+                        let k = SENT_IF_GIVEN.iter().position(|&w| w == when);
+                        sent[k.expect("one of the three")] |= 1 << pi;
+                    }
+                }
+                sent
+            })
+        });
+        let sent = &table[self as usize];
+        (0..3)
+            .find(|&k| sent[k] >> pi & 1 == 1)
+            .map(|k| SENT_IF_GIVEN[k])
+    }
+
+    /// [`Self::sent_if_given`], worked out from the type's definition.
+    fn finds_sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
         // A graphical object drawn in text as its value (a function) is not
         // rendered there, so its `hide` is no display setting's output.
         if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
@@ -3152,6 +3190,10 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
+        // `indexed_list_count`: a `<count>` of one iteration's list, as many
+        // as the run finds in it.
+        // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
+        // (ADR 0141).
         // `brackets_ignored`: a piece of a list's text that its unbalanced
         // brackets leave unreadable is a blank (LISTS-1.6, #4691).
         // `child_written_text`: an item of a `<tally>` written as a tag of
@@ -3163,7 +3205,7 @@ mod tests {
         // `with_private_prop`: a curve reads a function's spline, which no
         // reference names.
         // `answer_setting`: what an input takes from its answer (#3740).
-        const PLAN_CTX_METHODS: usize = 240;
+        const PLAN_CTX_METHODS: usize = 241;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

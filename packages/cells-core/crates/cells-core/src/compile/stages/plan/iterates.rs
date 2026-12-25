@@ -968,10 +968,20 @@ impl<'a> Planning<'a> {
                     let ty = self.rd.referent_row(rt, re).component_type;
                     super::repeat_literal::one_value_kind(ty).is_some()
                 });
-        if one_value || self.rd.record_responses(&self.ar, t, fp).is_some() {
+        // So is each entry of one list by an index (`$r[2]`).
+        let indexed_list = self
+            .names_indexed_list(t, fp)
+            .is_some_and(|ty| !ty.lists_points())
+            && self.static_entries(t, fp).is_some();
+        if one_value || indexed_list || self.rd.record_responses(&self.ar, t, fp).is_some() {
             self.rd.dast.attr(el, "type");
             let kind = self.item_kind(t, e)?;
             return self.plan_repeat_for_literal(t, e, kind);
+        }
+        // Over a collection each of whose items is a list (REPEATS-2.1: a
+        // `for`'s items are found as a `<sort>`'s).
+        if let Some(error) = self.list_of_lists(t, fp) {
+            return Err(error);
         }
         let unsupported = || {
             Error::Unsupported(
