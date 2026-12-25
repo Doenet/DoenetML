@@ -125,6 +125,11 @@ pub struct ComponentTable {
     /// writes as a reference, by its node and setting
     /// (`style::setting_key`), which the scopes' tables are made of (#4203).
     pub(crate) scope_style_cells: std::collections::BTreeMap<(NodeId, u8), CellIdx>,
+    /// Each `<styleDefinition>` or `<stylePalette>` a repeat, a case or an
+    /// option puts in its scope (`StyleTables::placed`), by its node, with
+    /// the `active` cells of the cases it is in: it is there while they
+    /// are all 1 (#4195).
+    pub(crate) placed_styles: Vec<(NodeId, Vec<CellIdx>)>,
 }
 
 impl ComponentTable {
