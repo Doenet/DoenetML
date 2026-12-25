@@ -845,6 +845,7 @@ impl<'c> Builder<'c> {
                 ref_node: Default::default(),
                 echo_cells: Default::default(),
                 style_cells: Default::default(),
+                scope_style_cells: Default::default(),
                 response_digits: Default::default(),
             },
             slot_base: Vec::with_capacity(guess),
@@ -1157,6 +1158,7 @@ impl<'c> Builder<'c> {
             StrId::NONE => String::new(),
             s => format!(" name=\"{}\"", self.compiled.dast.strings.get(s).trim()),
         };
+        self.fail_at_written(repeat);
         Err(Error::TooLarge(format!(
             "<{tag}{name}> with {n} iterations makes the document larger than the core builds: \
              more than {MAX_COMPONENTS} components or {MAX_CELLS} cells"
@@ -1168,6 +1170,18 @@ impl<'c> Builder<'c> {
     pub(in crate::build) fn fail_at(&mut self, node: NodeId) {
         if node != NodeId::NONE {
             self.failed_node.get_or_insert(node);
+        }
+    }
+
+    /// `fail_at` the nearest element written in the source that component
+    /// `comp` came from or is in: a clone's, the copy it is made by.
+    pub(in crate::build) fn fail_at_written(&mut self, comp: CompIdx) {
+        let mut c = comp;
+        while c != CompIdx::NONE && self.components.dast_node[c.index()] == NodeId::NONE {
+            c = self.components.parent[c.index()];
+        }
+        if c != CompIdx::NONE && c != self.root {
+            self.fail_at_comp(c);
         }
     }
 
@@ -1663,7 +1677,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
-        self.aggregate_sources();
+        self.aggregate_sources()?;
         self.hold_all()
     }
 
@@ -2243,12 +2257,6 @@ impl<'c> Builder<'c> {
                 };
                 let referent = self.single_component(target, plan)?;
                 let component_type = self.components.component_type[referent.index()];
-                if component_type.def().flags.not_extendable {
-                    return Err(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        component_type.tag()
-                    )));
-                }
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
                 // response, #4016).
@@ -2264,6 +2272,15 @@ impl<'c> Builder<'c> {
                     return Err(Error::SeveralResponses(
                         self.compiled.dast.strings.get(name).trim().to_string(),
                     ));
+                }
+                // Its value is no copy of it (REFERENCES-1.3).
+                if component_type.def().flags.not_extendable
+                    && (through_iteration || reads_as.is_none())
+                {
+                    return Err(Error::Banned(format!(
+                        "copying a whole <{}>: reference its interface names instead",
+                        component_type.tag()
+                    )));
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
@@ -2985,7 +3002,19 @@ impl<'c> Builder<'c> {
         let settings = self.compiled.plans.templates[inst.template.index()]
             .plan(inst.elem)
             .settings();
+        // One named through a choice that has no such name, its reference
+        // being an error, has none to show by.
+        let named = |p: RefId| {
+            let steps = &self.compiled.plans.refs[p.index()].steps;
+            steps.iter().all(|s| match s {
+                Step::Iface(cid, id) => self.compiled.plans.choices[cid.index()]
+                    .used_at
+                    .contains_key(id),
+                _ => true,
+            })
+        };
         let from = settings
+            .filter(|s| named(s.from))
             .and_then(|s| Some((s.from, self.resolve(s.from, inst.scope).ok()?)))
             .map(|(p, (to, prop))| match to {
                 // The one item of an iteration (`$l[2]` of a list over a

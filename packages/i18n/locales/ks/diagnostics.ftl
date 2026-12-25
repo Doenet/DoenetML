@@ -476,6 +476,10 @@ reference-no-referent = حوالس ہُنٛد کہٕنٛہہ ہدف نہٕ لَ�
 
 reference-multiple-referents = حوالس ہٕنٛد زیادٕ ہدف لَبؠ: `{ $reference }`
 
+reference-names-nothing = حوالس ہُنٛد کہٕنٛہہ ہدف نہٕ لَبۆو: `{ $reference }`
+
+reference-names-several = حوالس ہٕنٛد زیادٕ ہدف لَبؠ: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` سٕنٛزِ { $attribute } خٲصیتُک غلط فارمیٹ۔

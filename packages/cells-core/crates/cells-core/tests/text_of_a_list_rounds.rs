@@ -1,7 +1,10 @@
 //! A text holds what the reader sees (text.values): a number or a math in a
 //! list is read into it with the digits it shows on the page (LISTS-1.5).
 
-use cells_core::testing::test_utils::load;
+mod common;
+
+use cells_core::testing::test_utils::{load, load_unpruned};
+use common::text;
 
 /// `$f`, `$f[1]` and `a $f` in a text show as `$f` and `$f[1]` do outside
 /// one, and so: `whole` and `first`.
@@ -157,4 +160,56 @@ fn a_blank_item_reads_as_the_blank_until_it_is_typed() {
         "0/0, 2",
         "0/0",
     );
+}
+
+/// A component's value reads into a text as the component shows, by its
+/// type's own digits: a math input's ten, however it is read.
+#[test]
+fn a_components_value_reads_as_the_component_shows() {
+    for (of, shown) in [
+        (
+            r#"<mathInput name="f" prefill="3.14159265"/>"#,
+            "3.14159265",
+        ),
+        (
+            r#"<mathInput name="f" prefill="3.14159265" displayDigits="5"/>"#,
+            "3.1416",
+        ),
+        (r#"<number name="f">3.14159265</number>"#, "3.14"),
+        (
+            r#"<math name="f" displayDigits="4">3.14159265</math>"#,
+            "3.142",
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"{of}<p name="p"><text>$f.value</text>|<text>a $f.value</text>|<text>$f</text></p><p name="q"><split>$f</split></p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            format!("{shown}|a {shown}|{shown}"),
+            "{of}"
+        );
+        let pieces: Vec<_> = shown.chars().map(String::from).collect();
+        assert_eq!(text(&doc, "q"), pieces.join(", "), "{of}");
+        // Where nothing else reads it as text, too.
+        for read in ["$f", "$f.value"] {
+            for load in [load, load_unpruned] {
+                let doc = load(&format!(r#"{of}<p name="q"><split>{read}</split></p>"#)).unwrap();
+                assert_eq!(text(&doc, "q"), pieces.join(", "), "{of} by {read}");
+            }
+        }
+    }
+}
+
+/// A coordinate that is a symbol reads as the symbol, in a list too; a
+/// number of one is no number.
+#[test]
+fn a_symbolic_coordinate_reads_as_its_math() {
+    let doc = load(
+        r#"<point name="P">(a/2,1.23456)</point><list name="l">$P.x $P.y</list>
+        <p name="p"><text>$P.x</text>|<text>$l</text>|<text>$l[1]</text>|<text>$P.xs</text>|<text><number>$P.x</number></text></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "a/2|a/2, 1.23|a/2|a/2, 1.23|NaN");
 }

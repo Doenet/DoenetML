@@ -474,6 +474,10 @@ reference-no-referent = I mana hay kulu du sanno se: `{ $reference }`
 
 reference-multiple-referents = I du hari boobo sanno se: `{ $reference }`
 
+reference-names-nothing = I mana hay kulu du sanno se: `{ $reference }`
+
+reference-names-several = I du hari boobo sanno se: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Attribute { $attribute } dumo `<{ $componentType }>` se si boori.

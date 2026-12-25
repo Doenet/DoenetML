@@ -7,11 +7,11 @@ sections are numbered through a cascade: cells 35 · essential 4 · constant 31 
 a held-back step is not scored, and an answer after the cascade is: cells 200 · essential 51 · constant 37 · instrs 98 · components 17
 a cascade in a cascade is held back as a step: cells 184 · essential 39 · constant 32 · instrs 99 · components 15
 sections keep their numbers as steps reveal: cells 188 · essential 42 · constant 63 · instrs 71 · components 23
-steps in a repeat follow its count: cells 145 · essential 37 · constant 48 · instrs 54 · components 16
+steps in a repeat follow its count: cells 146 · essential 37 · constant 48 · instrs 55 · components 16
 a step in an inactive case is no step: cells 129 · essential 30 · constant 34 · instrs 57 · components 15
 a title in a cascade is warned of and is no step: cells 26 · essential 2 · constant 24 · instrs 0 · components 7
 a copy of a cascade shares its count: cells 119 · essential 18 · constant 34 · instrs 54 · components 20
 a hand-graded step is complete once answered: cells 154 · essential 38 · constant 35 · instrs 69 · components 14
 a hand-graded choice is answered once one is chosen, and a box at once: cells 154 · essential 33 · constant 42 · instrs 66 · components 18
 a cascade does not change scoring (ANSWERS-1.5): cells 303 · essential 78 · constant 45 · instrs 158 · components 21
-a cascade's asList is its parent's; a cascadeMessage is a p: cells 57 · essential 3 · constant 54 · instrs 0 · components 9
+a cascade's asList is its parent's; a cascadeMessage is a p: cells 61 · essential 3 · constant 58 · instrs 0 · components 9

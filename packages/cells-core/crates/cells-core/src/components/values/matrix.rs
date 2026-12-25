@@ -123,9 +123,10 @@ pub(crate) mod line {
     fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         let attrs = Attrs::of(ctx.record());
         let (mut wiring, n) = super::super::plan_list(ctx, attrs.children, f64::INFINITY)?;
+        let text = super::super::joined_entries(&mut wiring, n, false);
         wiring.set_planned(Planned {
             numComponents: Wire::constant(n as f64),
-            text: super::super::joined_entries(&wiring, n, false).into(),
+            text: text.into(),
         });
         Ok(wiring)
     }

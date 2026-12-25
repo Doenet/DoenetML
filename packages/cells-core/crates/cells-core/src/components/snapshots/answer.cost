@@ -65,7 +65,7 @@ an award extending one with a when is an error at it: cells 42 · essential 12 �
 an award extending another with content of its own is an error at it: cells 43 · essential 12 · constant 17 · instrs 13 · components 5
 referencesAreResponses may name a point: cells 46 · essential 15 · constant 18 · instrs 12 · components 7
 referencesAreResponses names an indexed reference a when reads: cells 91 · essential 31 · constant 26 · instrs 32 · components 23
-referencesAreResponses names a reference through an index from an input: cells 63 · essential 16 · constant 35 · instrs 11 · components 13
+referencesAreResponses names a reference through an index from an input: cells 64 · essential 16 · constant 36 · instrs 11 · components 13
 referencesAreResponses names an input a math extend in a when reads: cells 49 · essential 13 · constant 19 · instrs 16 · components 9
 a when beside other content is content, compared with neither of two inputs: cells 56 · essential 21 · constant 16 · instrs 18 · components 8
 content beside considerAsResponses of a forAnswer input is compared with none: cells 41 · essential 13 · constant 15 · instrs 12 · components 5
@@ -125,6 +125,6 @@ a container's maxNumAttempts passes to an answer that writes none, whose own wri
 the factors of creditByAttempt are numbers to an operator: cells 70 · essential 12 · constant 39 · instrs 18 · components 6
 a value in a text answer's <text> is the text it shows: cells 66 · essential 11 · constant 33 · instrs 21 · components 14
 an evaluation of a function is an answer's or an award's content: cells 77 · essential 24 · constant 25 · instrs 26 · components 9
-a when evaluates a function: cells 86 · essential 22 · constant 27 · instrs 35 · components 17
+a when evaluates a function: cells 89 · essential 22 · constant 29 · instrs 36 · components 19
 a text never equals a math: cells 42 · essential 12 · constant 18 · instrs 11 · components 7
 an answer that can't be built earns nothing, so its document has not full credit: cells 63 · essential 13 · constant 34 · instrs 14 · components 5

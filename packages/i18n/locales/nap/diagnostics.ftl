@@ -499,6 +499,10 @@ reference-no-referent = Nisciuno referente truvato p''o riferimento: `{ $referen
 
 reference-multiple-referents = Cchiù referente truvate p''o riferimento: `{ $reference }`
 
+reference-names-nothing = Nisciuno referente truvato p''o riferimento: `{ $reference }`
+
+reference-names-several = Cchiù referente truvate p''o riferimento: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Furmato ca nun va bbuono p''o attributo { $attribute } 'e `<{ $componentType }>`.

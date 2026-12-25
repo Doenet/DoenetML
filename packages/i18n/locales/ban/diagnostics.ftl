@@ -453,6 +453,10 @@ reference-no-referent = Tusing ada ane katujuang baan referensine: `{ $reference
 
 reference-multiple-referents = Liu ane katujuang baan referensine: `{ $reference }`
 
+reference-names-nothing = Tusing ada ane katujuang baan referensine: `{ $reference }`
+
+reference-names-several = Liu ane katujuang baan referensine: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Format atribut { $attribute } di `<{ $componentType }>` tusing sah.

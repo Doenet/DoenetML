@@ -81,10 +81,11 @@ impl<'a> Planning<'a> {
         match d.attr(el, "numIterates") {
             None => self.ar.error_at(
                 el,
-                &Error::IteratesCannot(
-                    "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
+                &Error::IteratesCannot {
+                    message: "<functionIterates> needs `numIterates`, how many iterates it makes: it has none"
                         .into(),
-                ),
+                    args: vec![("reason", "noCount".into())],
+                },
             ),
             Some(a) => {
                 if let Some(text) = self.rd.attr_text(a)
@@ -104,10 +105,11 @@ impl<'a> Planning<'a> {
         if d.attr(el, "function").is_none() {
             self.ar.error_at(
                 el,
-                &Error::IteratesCannot(
-                    "<functionIterates> needs `function`, the function it iterates: it has no iterates"
+                &Error::IteratesCannot {
+                    message: "<functionIterates> needs `function`, the function it iterates: it has no iterates"
                         .into(),
-                ),
+                    args: vec![("reason", "noFunction".into())],
+                },
             );
             // Its initial value is read all the same, so it is no
             // attribute nothing reads.
@@ -313,13 +315,18 @@ impl<'a> Planning<'a> {
         let (el, scope) = (row.node, row.name_scope);
         let written = self.written_initial_entries(t, scope, el)?;
         let why = if inputs != outputs {
-            format!(
-                "the function has {inputs} inputs and {outputs} outputs, so it can't be iterated: each iterate is a blank"
-            )
+            Error::IteratesSizes { inputs, outputs }
         } else if let Some(m) = written.filter(|&m| m != outputs) {
-            format!(
-                "the function has {inputs} inputs, and the initial value {m} entries: each iterate is a blank"
-            )
+            Error::IteratesCannot {
+                message: format!(
+                    "the function has {inputs} inputs, and the initial value {m} entries: each iterate is a blank"
+                ),
+                args: vec![
+                    ("reason", "initialValue".into()),
+                    ("expected", inputs.to_string()),
+                    ("found", m.to_string()),
+                ],
+            }
         } else {
             return Ok(false);
         };
@@ -327,7 +334,7 @@ impl<'a> Planning<'a> {
             el,
             &Error::AtAttr {
                 attr: "function".into(),
-                error: Box::new(Error::IteratesCannot(why)),
+                error: Box::new(why),
             },
         );
         self.plan_blank_iterates(t, e, sub, false);
@@ -1181,8 +1188,8 @@ impl<'a> Planning<'a> {
 
     /// A `<repeat>`'s `hide`, 1 when it hides it and what it holds: a
     /// literal one (bare, `true` or `false`), one reference a tick may
-    /// change (`hide="$h"`), else 0. Any other is not read, so it is
-    /// refused (ADR 0021).
+    /// change (`hide="$h"`), else 0: an expression is planned after
+    /// ([`Self::hide_condition`]).
     pub(super) fn repeat_hide(&mut self, t: TemplateId, e: ElemId) -> Source {
         let row = self.rd.own_row(t, e);
         let scope = row.name_scope;
@@ -1232,12 +1239,7 @@ impl<'a> Planning<'a> {
     /// A reference to the cell of the index outlining made beside a
     /// repeat's item (`body`, its body's rows), read from the iteration.
     pub(super) fn iteration_index(&mut self, body: &[Elem]) -> Option<RefId> {
-        let index = (1..body.len()).find(|&i| {
-            let x = &body[i];
-            x.node == NodeId::NONE
-                && x.source == NodeId::NONE
-                && x.component_type.plays(Role::Index)
-        })?;
+        let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
         let index_ty = body[index].component_type;
         Some(self.ar.push_ref(RefPlan {
             then: None,
@@ -1546,9 +1548,23 @@ impl<'a> Planning<'a> {
                 terms: vec![IndexTerm::Iter(0)],
             }));
             steps.push(Step::Elem(ElemId::new(0)));
+            // Iterations that hold no component, such as text alone, give
+            // an item that is blank.
+            let none = self
+                .rd
+                .body_rows(rt, re)
+                .is_some_and(|(_, rows)| rows.is_empty());
             let props = item.filter(|&it| it == declared.ty).map(|it| {
                 (0..it.prop_defs().len())
                     .map(|i| {
+                        if none {
+                            return match it.default_sel() {
+                                Some(PropSel::At(PropAt::Position(v))) if v == i => {
+                                    Source::constant(crate::program::MISSING)
+                                }
+                                _ => Source::absent(),
+                            };
+                        }
                         // A presentation setting written as a text (an
                         // echo, ADR 0124): the item writes none, so its
                         // own default, planned with the display settings.
@@ -1617,12 +1633,7 @@ impl<'a> Planning<'a> {
                 }
                 // By the iteration's index, a cell (as `$l[$i]` is): the
                 // index outlining made beside the item.
-                let index = (1..body.len()).find(|&i| {
-                    let x = &body[i];
-                    x.node == NodeId::NONE
-                        && x.source == NodeId::NONE
-                        && x.component_type.plays(Role::Index)
-                })?;
+                let index = (1..body.len()).find(|&i| body[i].is_iteration_index())?;
                 let index_ty = body[index].component_type;
                 let index = self.ar.push_ref(RefPlan {
                     then: None,
@@ -1997,8 +2008,11 @@ impl<'a> Planning<'a> {
             hide,
         }
         .into_vec();
-        self.tables[sub.index()].plans[0].extend = Some(path);
-        self.plan_bare_copy(sub, ElemId::new(0));
+        // No item where nothing names one.
+        if self.has_item(t, e) {
+            self.tables[sub.index()].plans[0].extend = Some(path);
+            self.plan_bare_copy(sub, ElemId::new(0));
+        }
     }
 
     /// The live length of the named sequence `base` names as a whole,

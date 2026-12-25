@@ -18,7 +18,6 @@
 use crate::compile::*;
 use crate::components::VariantDecl;
 use crate::program::texts::{letters, letters_number};
-use std::collections::BTreeMap;
 
 /// The most unique variants a document enumerates: past it, as in the
 /// current core, its variants draw independently.
@@ -694,7 +693,10 @@ pub(in crate::compile) fn analyze(dast: &Dast, settled: &Settled) -> Variants {
     // Every control's attributes are read, wherever it sits.
     for tpl in &settled.templates {
         for el in &tpl.elems {
-            if el.component_type.creates_variants() == Some(VariantDecl::Control) {
+            // A clone's are the attributes of what it copies.
+            if el.component_type.creates_variants() == Some(VariantDecl::Control)
+                && el.node != NodeId::NONE
+            {
                 let _ = a.control(el.node);
                 let found = a.control_diagnostics(el.node);
                 a.out.diagnostics.extend(found);
@@ -857,9 +859,9 @@ impl<'a> Analysis<'a> {
             "doenet-i0025" => "`selectWeight` or `selectForVariants` on its options".to_string(),
             _ => format!("its `{}`", stop.attribute),
         };
-        let mut args: BTreeMap<&'static str, String> = [("component", tag.clone())].into();
+        let mut args: crate::diagnostics::Values = [("component", tag.clone())].into();
         if stop.code == "doenet-i0027" {
-            args.insert("attribute", stop.attribute.to_string());
+            args.push(("attribute", stop.attribute.to_string()));
         }
         self.out.diagnostics.push(crate::Diagnostic {
             kind: crate::DiagnosticKind::Info,
@@ -900,7 +902,7 @@ impl<'a> Analysis<'a> {
                 code,
                 message,
                 node: Some(n),
-                args: crate::diagnostics::texts(args.iter().cloned()),
+                args: crate::diagnostics::texts(args.to_vec()),
                 attribute: Some(attribute.to_string()),
             }
         };

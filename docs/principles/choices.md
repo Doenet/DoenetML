@@ -3543,16 +3543,6 @@ expectedFailures:
             - 'after step 3 (load): no error at "$s2.s1.s.s0.cc[2]"'
             - 'after step 3 (load): unexpected info doenet-w0100 at "$s2.s1.cc[2]"'
             - 'after step 3 (load): unexpected info doenet-w0100 at "$s2.s1.s.s0.cc[2]"'
-    cells:
-        ref: "#3840"
-        reason: "a whole <select> named inside a choice in another choice is refused where read (cells-unsupported)"
-        fails:
-            - 'after the load: shows'
-            - 'after step 1 (load): shows'
-            - 'after the load: unexpected error cells-unsupported at "$s2.s1.cc"'
-            - 'after the load: unexpected error cells-unsupported at "$s2.s1.s.s0.cc"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "$s2.s1.cc"'
-            - 'after step 1 (load): unexpected error cells-unsupported at "$s2.s1.s.s0.cc"'
 ```
 
 ```yaml case

@@ -140,10 +140,25 @@ pub(crate) struct HostSettings {
     pub(crate) live_needs: LiveNeeds,
 }
 
-/// By element, how many items of a collection whose count only the run
-/// knows it reads, where that is more than
-/// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
-pub(crate) type LiveNeeds = crate::fx::HashMap<NodeId, u32>;
+/// What a load found at the counts only the run knows, for which the
+/// document is compiled again.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct LiveNeeds {
+    /// By element, how many items of a collection it reads, where that is
+    /// more than
+    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS).
+    pub(crate) items: crate::fx::HashMap<NodeId, u32>,
+    /// The elements the build could not make at their counts, each with why
+    /// ([`Error::TooLarge`]): errors, and the rest of the document built.
+    pub(crate) too_large: Vec<(NodeId, String)>,
+}
+
+impl LiveNeeds {
+    /// Whether `node` is an error for its count.
+    pub(crate) fn is_too_large(&self, node: NodeId) -> bool {
+        self.too_large.iter().any(|(n, _)| *n == node)
+    }
+}
 
 /// Puts `found` into `needs`, each the most asked for: whether any is more
 /// than before.
@@ -153,7 +168,7 @@ pub(crate) fn add_needs(
 ) -> bool {
     let mut more = false;
     for (node, n) in found {
-        let known = needs.entry(node).or_insert(0);
+        let known = needs.items.entry(node).or_insert(0);
         if n > *known {
             *known = n;
             more = true;
@@ -200,7 +215,7 @@ pub(crate) fn compile(
     };
     // Styles are settled from the source alone, before anything is
     // planned (ADR 0084).
-    let (styles, style_diagnostics) = crate::style::settle(&dast);
+    let (styles, style_diagnostics) = crate::style::settle(&dast, &Default::default());
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(&dast, &styles));
     let styles = Arc::new(styles);
@@ -322,7 +337,7 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
-        d.args = crate::diagnostics::texts([
+        d.args = crate::diagnostics::texts(vec![
             ("value", "0".to_string()),
             ("attribute", "styleNumber".to_string()),
             ("default", "1".to_string()),
@@ -385,7 +400,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         return vec![Diagnostic::error(None, &error)];
     }
     let mut list = stages::lint::lint(dast);
-    let (styles, style_diagnostics) = crate::style::settle(dast);
+    let (styles, style_diagnostics) = crate::style::settle(dast, &Default::default());
     list.extend(style_diagnostics);
     list.extend(crate::style::prefigure_style_warnings(dast, &styles));
     // As a load compiles it.
@@ -526,6 +541,14 @@ fn plan_and_check<T>(
     // The lists that get a live length: those of different lengths a name
     // in every branch of a choice stands for (ADR 0143).
     let mut live_lists: HashSet<NodeId> = HashSet::default();
+    for (node, why) in &host.live_needs.too_large {
+        if boxed.insert(*node) {
+            errors.push(Diagnostic::error(
+                Some(*node),
+                &Error::TooLarge(why.clone()),
+            ));
+        }
+    }
     // Box what each of `failures` names, or fail with the first that
     // names nothing.
     let restart = |boxed: &mut HashSet<NodeId>,
@@ -823,6 +846,16 @@ impl Compiler {
         .map_err(one)?;
         ar.warnings.extend(root_warnings);
         boxes.restart_if_needed().map_err(one)?;
+        // An element boxed since it was planned has no ports of its plan.
+        if !planned.style_overrides.is_empty() {
+            for (outlined, tables) in settled.templates.iter().zip(&tables) {
+                for (e, el) in outlined.elems.iter().enumerate() {
+                    if tables.is_box(ElemId::from_index(e)) {
+                        planned.style_overrides.retain(|n, _| *n != el.node);
+                    }
+                }
+            }
+        }
         boxes.enter(Stage::Seal);
         let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;
@@ -856,6 +889,7 @@ impl Compiler {
             echoes: std::mem::take(&mut planned.echoes),
             echo_defaults: std::mem::take(&mut planned.echo_defaults),
             style_overrides: std::mem::take(&mut planned.style_overrides),
+            given_settings: crate::components::derived::given_settings(dast).into(),
             templates: (templates.into_iter().zip(tables).zip(sealed))
                 .map(|((outlined, tables), sealed)| Template {
                     outlined,
@@ -1201,7 +1235,8 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     if as_written && let Some(&name) = all.iter().find(|&&a| a == "asWritten") {
         read.push(name);
     }
-    // A `<text>` or a `<textList>` of a math or a number, by reference or
+    // A `<text>` of a math or a number, or another tag that reads its
+    // children as one text (a `<split>`, a label, a choice), by reference or
     // written in it, shows its `text`, rounded as its display settings
     // ask (INHERITANCE-1.8, #3582): read where one holds a reference or
     // an element. Only a value's computed `text` ([`SHOWN_TEXT`]): a
@@ -1212,7 +1247,12 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
-                && matches!(dast.str(n), "text" | "textList")
+                && match dast.str(n) {
+                    "text" | "textList" | "split" | "intComma" | "substitute" | "label"
+                    | "title" | "shortDescription" | "choice" => true,
+                    "list" => dast.attr_peek(n, "type").is_some(),
+                    _ => false,
+                }
                 && dast.children(n).iter().any(|&c| {
                     matches!(
                         dast.kind(c),
@@ -1332,33 +1372,10 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
             }
         }
     }
-    // A position against an anchor, or whether a drag moves what is
-    // drawn there, written as a reference (`positionFromAnchor="$pos"`,
-    // `draggable="$d"`) is drawn as its echo holds it, which the view
-    // reads: written so, it is read. So are a legend's `boxed` and
-    // `displayClosedSwatches`.
-    let referenced = |name: &str| {
-        (0..dast.len())
-            .map(crate::dast::NodeId::from_index)
-            .any(|n| {
-                dast.kind(n) == crate::dast::NodeKind::Element
-                    && dast.attr_peek(n, name).is_some_and(|a| {
-                        dast.attr_children(a)
-                            .iter()
-                            .any(|&k| dast.kind(k) == crate::dast::NodeKind::Macro)
-                    })
-            })
-    };
-    for setting in [
-        "positionFromAnchor",
-        "draggable",
-        "boxed",
-        "displayClosedSwatches",
-    ] {
-        if let Some(&name) = all.iter().find(|&&a| a == setting)
-            && !read.contains(&name)
-            && referenced(name)
-        {
+    // A setting written with a reference (`boxed="$b"`, `draggable="$d"`)
+    // is drawn as its echo holds it, which the view reads.
+    for (_, name) in crate::components::derived::given_settings(dast) {
+        if !read.contains(&name) {
             read.push(name);
         }
     }

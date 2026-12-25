@@ -88,6 +88,41 @@ impl<'a> CellDef<'a> {
     }
 }
 
+/// A port no stage gave a value, a bug in the core: an error at its
+/// element, or at the nearest around it that is written, so that the rest
+/// of the document loads.
+fn never_defined(g: &TemplateGraph, c: CompiledRef<'_>, s: usize) -> Failure {
+    let node = &g.nodes[s];
+    let mut what = "a made component".to_string();
+    let mut at = c.plans.templates[node.template.index()].parent;
+    if let NodeKind::Port { elem, port } = node.kind {
+        let ty = c.plans.templates[node.template.index()]
+            .row(elem)
+            .component_type;
+        let prop = ty.prop_defs().get(port as usize).map_or("", |p| p.name);
+        what = format!("<{}>'s `{prop}`", ty.tag());
+        at = Some((node.template, elem));
+    }
+    let mut written = None;
+    while let (Some((t, e)), None) = (at, written) {
+        let tpl = &c.plans.templates[t.index()];
+        written = Some(tpl.row(e).node).filter(|&n| n != NodeId::NONE);
+        // What holds it, in its template or around it.
+        let holds = |x: &ElemId| {
+            let kids = &tpl.row(*x).children;
+            kids.iter().any(|k| matches!(k, Child::Elem(k) if *k == e))
+        };
+        at = ElemId::below(tpl.elems.len())
+            .find(holds)
+            .map(|x| (t, x))
+            .or(tpl.parent);
+    }
+    Failure {
+        error: Error::Internal(format!("{what} was given no value")),
+        node: written,
+    }
+}
+
 /// Define `g`, the template graph of `c`: merge, orient (which turns
 /// operators of `g` round), check the prefill rule, and walk. A prefill
 /// the rule refuses names its element to box.
@@ -121,7 +156,7 @@ pub(crate) fn define(
     for (s, d) in g.defs.iter().enumerate() {
         match d {
             Def::Alias(_) => {}
-            Def::Unset => unreachable!("node {s} was never defined: {:?}", g.nodes[s]),
+            Def::Unset => return Err(never_defined(g, c, s)),
             _ => def[cell_of[s].index()] = GraphNode::from_index(s),
         }
     }

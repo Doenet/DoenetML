@@ -132,13 +132,6 @@ doenetML: <graph><point name="P" displayDigits="2">(1.23456,2)</point></graph><p
 expect: { shows: "[graph] 1.2|1.2" }
 steps:
     - { do: drag, name: P, to: [4.5678, 5], expect: { shows: "[graph] 4.6|4.6" } }
-expectedFailures:
-    cells:
-        ref: "#4450"
-        reason: "a math or a number holding a coordinate shows it with the default digits"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (drag): shows"
 ```
 
 ```yaml case
@@ -573,27 +566,17 @@ steps:
     - { do: typeMath, name: w, value: "9", expect: { showsOf: [{ name: r, shows: "(1, 2), (3, 4), (9, 6)" }] } }
 expectedFailures:
     cells:
-        ref: "#3949 (decided 2026-12-21; ADR 0013), #4587"
-        reason: "an index from an input gives an info at each chain (#3949 (decided 2026-12-21; ADR 0013)), and a list of points read whole is several cells"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index from an input gives an info at each chain"
         fails:
-            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 3 (typeMath): r shows'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after the load: unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after the load: unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 2 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
-            - 'after step 3 (typeMath): r shows'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$pl[$n].coords.latex"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<text extend=\"$pl[$n].x.latex\"/>"'
-            - 'after step 3 (typeMath): unexpected error cells-arity-mismatch at "<p name=\"r\">$pl</p>"'
 ```
 
 ```yaml case

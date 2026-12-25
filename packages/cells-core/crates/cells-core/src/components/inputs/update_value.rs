@@ -58,6 +58,37 @@ component! {
     planner: Plan(plan),
 }
 
+/// The error of an `<updateValue>` that can never act, for `why`: `reason`
+/// and `args` fill the message of its code (#4120).
+fn cannot_act(
+    reason: &'static str,
+    why: &str,
+    args: Vec<(&'static str, String)>,
+) -> crate::error::Error {
+    crate::error::Error::ActionCannotAct {
+        tag: ComponentType::UpdateValue.tag(),
+        why: why.to_string(),
+        reason,
+        args,
+    }
+}
+
+/// The error of a new value written with `found` coordinates, for a target
+/// written with `expected`.
+fn wrong_dimension(found: usize, expected: usize) -> crate::error::Error {
+    let s = if found == 1 { "" } else { "s" };
+    cannot_act(
+        "dimension",
+        &format!(
+            "its newValue has {found} coordinate{s}, and its target, written with {expected}, can't change its dimension."
+        ),
+        vec![
+            ("found", found.to_string()),
+            ("expected", expected.to_string()),
+        ],
+    )
+}
+
 /// Its target and new value, read as a table's attributes are, and what
 /// presses it.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -68,8 +99,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
         && ctx.ref_never_shown(*p)
     {
-        return Err(crate::error::Error::ActionCannotAct(
-            "this <updateValue> can never act: its target is never shown, as its conditions are false as written.".into(),
+        return Err(cannot_act(
+            "neverShown",
+            "its target is never shown, as its conditions are false as written.",
+            vec![],
         ));
     }
     // A wrapper of one (a group, a pick, a case) as a target is its
@@ -82,11 +115,25 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // A wrapper of several names no one component to change (#4120,
     // ACTIONS-1.6).
     if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
-        && let Some(why) = ctx.names_several(*p)
+        && let Some((target, one)) = ctx.names_several(*p)
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: {why}"
-        )));
+        let shown = match &one {
+            Some(one) => format!("`{one}`"),
+            None => "the name of one of them".to_string(),
+        };
+        let mut args = vec![("target", target.clone())];
+        args.push((
+            "hasSuggestion",
+            if one.is_some() { "true" } else { "other" }.into(),
+        ));
+        args.extend(one.map(|one| ("suggestion", one)));
+        return Err(cannot_act(
+            "several",
+            &format!(
+                "its target `{target}` holds several components, and an action changes one. Write the one to change, as {shown}."
+            ),
+            args,
+        ));
     }
     let mut wiring = ElemWiring::of(ComponentType::UpdateValue);
     let pressed_otherwise = super::in_trigger_set(ctx)
@@ -97,8 +144,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let when = super::trigger_when(ctx, attrs.triggerWhen, &mut wiring)?;
     // No target: it can never act (#4120, ACTIONS-1.6).
     if attrs.target.is_none() {
-        return Err(crate::error::Error::ActionCannotAct(
-            "this <updateValue> can never act: it has no target. Write the value it changes as its target.".into(),
+        return Err(cannot_act(
+            "noTarget",
+            "it has no target. Write the value it changes as its target.",
+            vec![],
         ));
     }
     // A list target is set as a whole (ACTIONS-1.4): through its entries, or,
@@ -110,10 +159,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Ok(Some(ty)) = ctx.reference_type(*p)
         && ty.def().flags.takes_no_whole_write
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: a <{}>'s values take no change as a whole; change what it orders instead.",
-            ty.tag()
-        )));
+        return Err(cannot_act(
+            "ordered",
+            &format!(
+                "a <{}>'s values take no change as a whole; change what it orders instead.",
+                ty.tag()
+            ),
+            vec![("targetType", ty.tag().to_string())],
+        ));
     }
     let list_target = match &attrs.target {
         Some(source @ Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p) => ctx
@@ -141,6 +194,61 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             &attrs.target,
             Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) if over_value(ctx, *p)
         );
+        // Entries from elsewhere take as many values as they are, and a
+        // list of its own at most a `maxNumber` written: a count the
+        // DoenetML fixes at another can never act (ACTIONS-1.4, #4112).
+        if let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+            && let Some(given) = fixed_count(ctx, attrs.newValue.as_ref())?
+        {
+            let list = ctx.ref_written(*p);
+            let why = if whole {
+                (ctx.ref_written_text(*p, "maxNumber"))
+                    .and_then(|max| max.trim().parse::<f64>().ok())
+                    .filter(|&max| given as f64 > max.max(0.0).floor())
+                    .map(|max| {
+                        (
+                            "maxNumber",
+                            max.max(0.0).floor() as usize,
+                            format!("the `maxNumber` of `{list}` is {max}"),
+                        )
+                    })
+            } else {
+                (ctx.reference_entries(*p).map(|entries| entries.len()))
+                    .filter(|&takes| takes != given)
+                    .map(|takes| {
+                        let mut why =
+                            format!("`{list}` takes {takes}, one for each it reads from elsewhere");
+                        let refs = ctx.ref_written_refs(*p);
+                        if !refs.is_empty() {
+                            let refs: Vec<String> = refs.iter().map(|r| format!("`{r}`")).collect();
+                            why.push_str(&format!(" ({})", refs.join(", ")));
+                        }
+                        if given > takes {
+                            why.push_str(". To add entries, write a list of its own in it, `<list name=\"more\"/>`, and set that one");
+                        }
+                        let reason = if given > takes {
+                            "tooManyEntries"
+                        } else {
+                            "tooFewEntries"
+                        };
+                        (reason, takes, why)
+                    })
+            };
+            if let Some((reason, takes, why)) = why {
+                return Err(cannot_act(
+                    reason,
+                    &format!(
+                        "its newValue has {given} {}, and {why}.",
+                        if given == 1 { "entry" } else { "entries" }
+                    ),
+                    vec![
+                        ("target", list),
+                        ("found", given.to_string()),
+                        ("expected", takes.to_string()),
+                    ],
+                ));
+            }
+        }
         let new_value = list_new_value(ctx, &mut wiring, attrs.newValue, whole)?;
         wiring.set_planned(Planned {
             target: Wire::absent(),
@@ -208,7 +316,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         && kind == Some(ValueKind::Number)
                         && reads_as_condition(ctx, &v.nodes)) =>
             {
-                Some("its newValue is true or false, which its number or math target can't hold")
+                Some((
+                    "newValueBoolean",
+                    "its newValue is true or false, which its number or math target can't hold",
+                ))
             }
             Some(ValueKind::Boolean)
                 if literal.is_some_and(|t| t.parse::<f64>().is_ok())
@@ -217,16 +328,16 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         Some(ValueKind::Number | ValueKind::Math | ValueKind::Text)
                     ) =>
             {
-                Some(
+                Some((
+                    "targetBoolean",
                     "its newValue is a number, a math or a text, which its boolean target can't hold",
-                )
+                ))
             }
             _ => None,
         };
-        if let Some(reason) = reason {
-            return Err(crate::error::Error::ActionCannotAct(format!(
-                "this <updateValue> can never act: {reason}. Write a newValue of the target's type."
-            )));
+        if let Some((reason, why)) = reason {
+            let why = format!("{why}. Write a newValue of the target's type.");
+            return Err(cannot_act(reason, &why, vec![]));
         }
     }
     // A newValue that would change a point's or a vector's dimension, both
@@ -241,9 +352,33 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         && let Some(dims) = ctx.ref_written_dims(*p)
         && new_dims != dims
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
-        )));
+        return Err(wrong_dimension(new_dims, dims));
+    }
+    // So for one computed from points and tuples (`$P + (1, 1, 1)`), and
+    // for a number (`7`), which is one coordinate; and a point is no value a
+    // number can take.
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+    {
+        match kind {
+            Some(ValueKind::Number) if reads_coordinates(ctx, &v.nodes)? => {
+                return Err(cannot_act(
+                    "newValuePoint",
+                    "its newValue is a point, which its number target can't hold. Write a newValue of the target's type.",
+                    vec![],
+                ));
+            }
+            Some(ValueKind::Point) => {
+                if let Some(dims) = ctx.ref_written_dims(*p)
+                    && let Some(of) = sum_dims(ctx, &v.nodes)
+                    && let Some(bad) = of.into_iter().find(|&n| n != dims)
+                {
+                    return Err(wrong_dimension(bad, dims));
+                }
+            }
+            _ => {}
+        }
     }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
@@ -308,10 +443,14 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .iter()
             .any(|c| c.trim().eq_ignore_ascii_case(literal.trim()))
     {
-        return Err(crate::error::Error::ActionCannotAct(format!(
-            "this <updateValue> can never act: its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
-            literal.trim()
-        )));
+        return Err(cannot_act(
+            "noSuchChoice",
+            &format!(
+                "its newValue \"{}\" is the text of none of its target's choices. Write the text of one of them.",
+                literal.trim()
+            ),
+            vec![("value", literal.trim().to_string())],
+        ));
     }
     let target = match attrs.target {
         // A point's coordinates are its expression's, `targetExpr`, which
@@ -351,6 +490,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .filter(|_| !overridden)
             .or((kind == Some(ValueKind::Text)).then_some("text")),
         target_expr.is_some().then_some(post),
+        kind == Some(ValueKind::Point),
         &mut wiring,
     )?;
     // A text a math or a number takes is the math it writes, as its content
@@ -384,6 +524,50 @@ fn over_value(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
         .ok()
         .flatten()
         .is_some_and(crate::components::values::over_value::is_over_value)
+}
+
+/// How many entries a list target's `newValue` has, where the DoenetML
+/// fixes it (ACTIONS-1.4): written ones, and those of lists whose entries
+/// come from elsewhere. None where a value decides it, as a list of its own
+/// entries or an input does.
+fn fixed_count(ctx: &mut PlanCtx<'_, '_>, v: Option<&ValueChildren>) -> Result<Option<usize>> {
+    let Some(v) = v else { return Ok(None) };
+    let of = |ctx: &mut PlanCtx<'_, '_>, p: RefId, alone: bool| {
+        if over_value(ctx, p) || ctx.names_capped(p).is_some() {
+            return None;
+        }
+        match ctx.reference_entries(p) {
+            // Entries from elsewhere, one from each piece: a list of its own
+            // entries has as many as were last written to it.
+            Some(entries) => ctx.ref_written_pieces(p).filter(|&n| n == entries.len()),
+            // One value, but a math alone may hold a list.
+            None => (!alone
+                && ctx.reference_type(p).ok().flatten().is_some()
+                && ctx.entry_kind(&ListEntry::Ref(p)) == Some(ValueKind::Number))
+            .then_some(1),
+        }
+    };
+    Ok(match &v.value {
+        ChildValue::Reference(p) => of(ctx, *p, true),
+        ChildValue::Text { text, .. } => {
+            Some(crate::components::values::list::split_pieces(text).len())
+        }
+        ChildValue::Blank => None,
+        ChildValue::Math => {
+            let mut n = 0;
+            for piece in ctx.list_pieces(&v.nodes)? {
+                n += match piece {
+                    ListPiece::Reference(p) => match of(ctx, p, false) {
+                        Some(k) => k,
+                        None => return Ok(None),
+                    },
+                    ListPiece::Text(_) | ListPiece::Math(_) => 1,
+                    _ => return Ok(None),
+                };
+            }
+            Some(n)
+        }
+    })
 }
 
 /// A list target's `newValue`, read as a list (ACTIONS-1.4): another
@@ -450,7 +634,8 @@ fn list_new_value(
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
 /// an expression, the expression where the text reads as one (ADR 0043),
-/// `post` applied; otherwise its number. With `type="boolean"` it is
+/// `post` applied; otherwise its number. For a point (`to_point`), points
+/// computed with are the point they make. With `type="boolean"` it is
 /// read as a `<boolean>`'s content; with `type="text"` it is text: one
 /// reference, or its text and references joined (ADR 0053); with
 /// `type="number"`, a number. Absent when not given.
@@ -459,6 +644,7 @@ fn new_value(
     v: Option<ValueChildren>,
     ty: Option<&str>,
     mut post: Option<Post>,
+    to_point: bool,
     wiring: &mut ElemWiring,
 ) -> Result<Wire> {
     let Some(v) = v else {
@@ -520,6 +706,16 @@ fn new_value(
         // math.
         _ if reads_as_condition(ctx, &v.nodes) => Wire::own(ctx.condition(&v.nodes, wiring)?),
         _ => match ctx.value_of(&v)? {
+            // One that reads a point or a vector (`$v.tail + (1, 1)`) has
+            // no number: the expression alone (#4098).
+            Source::Flow(Flow::Math(id)) if reads_coordinates(ctx, &v.nodes)? => {
+                // For coordinates, evaluated as them (updateValue.coordinates).
+                let post = match to_point {
+                    true => Post::Simplify,
+                    false => post.unwrap_or(Post::None),
+                };
+                Source::Flow(Flow::MathHandle(id, post)).into()
+            }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
             Source::Flow(Flow::Math(id)) if let Some(post) = post => {
@@ -530,6 +726,57 @@ fn new_value(
             source => Wire::scalar(source, GivenId::Attr(attr::newValue, 0)),
         },
     })
+}
+
+/// Whether math text reads a point, a vector or a prop of one that is
+/// coordinates (`$P`, `$v.tail`).
+fn reads_coordinates(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<bool> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    Ok(toks.iter().any(|tok| {
+        matches!(tok, Token::Cell(p)
+            if ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Point))
+    }))
+}
+
+/// How many coordinates each term of math text written as a sum has, as far
+/// as it is written: a tuple its entries, a point its own, a number alone
+/// one. None where a term is anything else but a multiple of those.
+fn sum_dims(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<Vec<usize>> {
+    let (toks, _) = ctx.math_tokens(nodes).ok()?;
+    if let [Token::Num(_)] | [Token::Op('-'), Token::Num(_)] = &toks[..] {
+        return Some(vec![1]);
+    }
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut term: Vec<Token> = Vec::new();
+    let mut dims_of = |term: &[Token]| {
+        // A number before it, `2$P` or `2(1, 2)`, multiplies it.
+        let rest = match term {
+            [Token::Num(_), Token::Op('*'), rest @ ..] | [Token::Num(_), rest @ ..] => rest,
+            all => all,
+        };
+        match rest {
+            [Token::Cell(p)] => ctx.ref_written_dims(*p),
+            rest => crate::compile::api::tuple_entries(rest).map(|e| e.len()),
+        }
+    };
+    for tok in toks {
+        if depth == 0 && matches!(tok, Token::Op('+' | '-')) {
+            if !term.is_empty() {
+                out.push(dims_of(&term)?);
+                term.clear();
+            }
+            continue;
+        }
+        if tok.opens() {
+            depth += 1;
+        } else if tok.closes() {
+            depth -= 1;
+        }
+        term.push(tok);
+    }
+    out.push(dims_of(&term)?);
+    Some(out)
 }
 
 /// Whether text reads as a condition: a comparison, a connective or a

@@ -373,18 +373,31 @@ impl Document {
 
     /// Where the document as loaded has more items in a collection than
     /// what reads it was compiled for, it is compiled again to read them
-    /// all, until none has more (#3847).
+    /// all, until none has more (#3847); and where an element's count is
+    /// one the core can't build, again with that element an error.
     pub(crate) fn settle_load(
         mut compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
     ) -> crate::Result<(Document, u32)> {
         loop {
-            let mut doc = Self::settle_once(&compiled, &options)?;
-            let Some(needs) = doc.needs_more(&compiled) else {
-                doc.loaded.options = doc.reads_first_items().then(|| Arc::new(options));
-                return Ok((doc, compiled.plans.structural_depth));
+            let needs = match Self::settle_once(&compiled, &options) {
+                Ok(mut doc) => match doc.needs_more(&compiled) {
+                    Some(needs) => needs,
+                    None => {
+                        doc.loaded.options = doc.reads_first_items().then(|| Arc::new(options));
+                        return Ok((doc, compiled.plans.structural_depth));
+                    }
+                },
+                Err(Unsettled {
+                    error: crate::Error::TooLarge(why),
+                    node: Some(node),
+                }) if !compiled.plans.live_needs.is_too_large(node) => {
+                    let mut needs = compiled.plans.live_needs.clone();
+                    needs.too_large.push((node, why));
+                    needs
+                }
+                Err(e) => return Err(e.error),
             };
-            drop(doc);
             let dast = match Arc::try_unwrap(compiled) {
                 Ok(c) => c.dast,
                 Err(c) => c.dast.clone(),
@@ -393,9 +406,10 @@ impl Document {
         }
     }
 
-    /// Whether an element reads the first items of a collection.
+    /// Whether an element reads the first items of a collection, or would
+    /// were it shorter.
     fn reads_first_items(&self) -> bool {
-        !self.built.structure.capped.is_empty()
+        !self.built.structure.capped.is_empty() || !self.loaded.overfull.is_empty()
     }
 
     /// How many items elements must be compiled to read, where one was
@@ -422,7 +436,8 @@ impl Document {
         };
         let compiled = Self::compile(compiled.dast.clone(), options, needs)?;
         let (mut doc, _) = Self::settle_load(compiled, LoadOptions::clone(options))?;
-        doc.reader_styles = self.reader_styles.clone();
+        doc.restyled = self.restyled.clone();
+        doc.restyle();
         doc.recompute = self.recompute;
         doc.read_only = self.read_only;
         doc.set_auto_submit(self.auto_submit);
@@ -433,7 +448,7 @@ impl Document {
     fn settle_once(
         compiled: &Arc<crate::compile::Compiled>,
         options: &LoadOptions,
-    ) -> crate::Result<Document> {
+    ) -> std::result::Result<Document, Unsettled> {
         let mut session = Session {
             #[cfg(feature = "testing")]
             sample_with_engine: options.sample_with_engine,
@@ -458,6 +473,7 @@ impl Document {
         doc.set_auto_submit(options.auto_submit);
         // Every copy with state shown when built is made (ADR 0056).
         doc.make_shown_copies(&mut crate::tick::TickOutcome::default());
+        doc.follow_styles(&mut crate::tick::TickOutcome::default());
         let _s = crate::trace::span("attributes");
         doc.loaded.literal_attrs = Arc::new(crate::dast::LiteralAttrs::new(&compiled.dast));
         Ok(doc)
@@ -576,7 +592,7 @@ impl Document {
         // The build borrows the document's math, which a failed rebuild
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
-            settle(&compiled, &self.session, &mut self.math, counts, false)?;
+            settle(&compiled, &self.session, &mut self.math, counts, false).map_err(|e| e.error)?;
         if let Some(past) = past {
             let found: Vec<_> = built
                 .past_cap()
@@ -601,6 +617,7 @@ impl Document {
         self.built = built;
         self.session = session;
         self.math.engine.mark_permanent();
+        self.restyle_rebuilt();
         Ok(passes)
     }
 }
@@ -697,7 +714,7 @@ pub(super) fn settle(
     math: &mut MathStore,
     mut counts: Counts,
     reseed: bool,
-) -> crate::Result<(Built, Session, u32)> {
+) -> std::result::Result<(Built, Session, u32), Unsettled> {
     let passes = compiled.plans.passes(MAX_PASSES);
     // The session a later pass reads: the last pass's.
     let mut next: Option<Session> = None;
@@ -756,7 +773,31 @@ pub(super) fn settle(
         );
         next = Some(returned);
     }
-    Err(unsettled(passes))
+    Err(unsettled(passes).into())
+}
+
+/// Why a document did not settle, and the element at fault where a count
+/// makes the document larger than the core builds.
+pub(super) struct Unsettled {
+    pub(super) error: crate::Error,
+    pub(super) node: Option<crate::dast::NodeId>,
+}
+
+impl From<crate::build::BuildError> for Unsettled {
+    fn from(e: crate::build::BuildError) -> Self {
+        let node = match &e {
+            crate::build::BuildError::TooLarge(_, node) => *node,
+            crate::build::BuildError::Unchecked(_) => None,
+        };
+        let error = e.into();
+        Unsettled { error, node }
+    }
+}
+
+impl From<crate::Error> for Unsettled {
+    fn from(error: crate::Error) -> Self {
+        Unsettled { error, node: None }
+    }
 }
 
 /// The structure did not settle in the passes allowed: a core bug, unless a

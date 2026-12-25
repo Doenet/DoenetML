@@ -78,9 +78,9 @@ pub struct Document {
     pub math: MathStore,
     /// What the load settled.
     pub loaded: Loaded,
-    /// The style tables with a reader's overrides over them
-    /// (`set_style_overrides`, INHERITANCE-1.13); none without any.
-    reader_styles: Option<std::sync::Arc<crate::style::StyleTables>>,
+    /// What the style tables are made of besides the source, and the
+    /// tables made so.
+    restyled: styles::Restyled,
     /// How a tick recomputes.
     recompute: Recompute,
     /// The host's `readOnly` flag: every tick is refused.
@@ -171,6 +171,9 @@ impl std::ops::Deref for Document {
 pub struct Loaded {
     /// The source's literal attributes, for a renderer.
     pub literal_attrs: Arc<crate::dast::LiteralAttrs>,
+    /// The settings the source writes with a reference, for a renderer
+    /// ([`Document::attr_through`]).
+    pub(crate) given_settings: Arc<[(crate::dast::NodeId, &'static str)]>,
     /// The answers whose implicit input takes a list (ANSWERS-1.8), by
     /// node.
     pub(crate) list_answers: Arc<[crate::dast::NodeId]>,
@@ -180,6 +183,9 @@ pub struct Loaded {
     /// How it was loaded, kept where an element reads the first items of a
     /// collection: a state restored may have it compiled again to read more.
     pub(crate) options: Option<Arc<LoadOptions>>,
+    /// The elements that are errors for a collection too long for them
+    /// (`Plans::overfull`), which a shorter one may bring back.
+    pub(crate) overfull: Arc<[NodeId]>,
     /// The elements' stable keys, by which saved state names cells.
     pub(crate) keys: Arc<crate::compile::keys::Keys>,
     /// The document's structural depth: zero without repeats.
@@ -193,6 +199,10 @@ pub struct Loaded {
     pub(crate) site_diagnostics: Arc<Vec<Vec<crate::diagnostics::Diagnostic>>>,
     /// The document's variant components and variants (ADR 0085).
     pub(crate) variants: Arc<crate::compile::variants::Variants>,
+    /// The compile, where a style definition or a palette has a value
+    /// written as a reference: its source, which the scopes' tables are
+    /// made of again as the value changes (#4203).
+    pub(crate) style_source: Option<Arc<crate::compile::Compiled>>,
     /// The style table of each scope (ADR 0084).
     pub(crate) styles: Arc<crate::style::StyleTables>,
     /// For each error diagnostic, by index, the nodes from its cause up to
@@ -339,8 +349,10 @@ impl Loaded {
     /// What a load settles from `compiled`, which a document with a
     /// repeat keeps to rebuild from.
     pub(crate) fn of(compiled: Arc<crate::compile::Compiled>) -> Self {
+        let overfull = compiled.plans.overfull();
         Loaded {
             literal_attrs: Arc::default(),
+            given_settings: compiled.plans.given_settings.clone(),
             list_answers: compiled.plans.list_answers.clone(),
             keys: compiled.plans.keys.clone(),
             structural_depth: compiled.plans.structural_depth,
@@ -348,6 +360,9 @@ impl Loaded {
             diagnostics: compiled.diagnostics.clone(),
             site_diagnostics: compiled.site_diagnostics.clone(),
             variants: compiled.plans.variants.clone(),
+            style_source: (compiled.plans.style_overrides.values().flatten())
+                .any(|&(k, _)| crate::style::is_scope_setting(k))
+                .then(|| compiled.clone()),
             styles: compiled.styles.clone(),
             error_chains: Arc::new(error_boxes::error_chains(
                 &compiled.dast,
@@ -367,8 +382,10 @@ impl Loaded {
             // what reads it was compiled for (#3847).
             compiled: (compiled.plans.has_repeats()
                 || !compiled.plans.variants.free_draws.is_empty()
-                || compiled.plans.reads_first_items())
+                || compiled.plans.reads_first_items()
+                || !overfull.is_empty())
             .then_some(compiled),
+            overfull: overfull.into(),
         }
     }
 }
@@ -405,7 +422,7 @@ impl Document {
             session,
             math,
             loaded,
-            reader_styles: None,
+            restyled: Default::default(),
             recompute: Recompute::default(),
             read_only: false,
             auto_submit: false,
@@ -602,7 +619,7 @@ impl Document {
         held: f64,
     ) -> Option<String> {
         let at = |h: f64| {
-            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64)
+            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64)
                 .then(|| Handle::from_value(h))
         };
         let (prefill, held) = (at(prefill)?, at(held)?);
@@ -670,15 +687,28 @@ impl Document {
                 .then(|| self.parent(c))
                 .flatten()
         })
+        .find_map(|c| self.input_attr(c, name))
+    }
+
+    /// Attribute `name` of input `input` as written, else as the nearest
+    /// input it extends writes it: an extend is the same input, and reads
+    /// what is typed into it as its source does (REFERENCES-1.9, #4680).
+    pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
+        let ty = self.component_type(input);
+        std::iter::successors(Some(input), |&c| {
+            self.components
+                .referent(c)
+                .filter(|&r| self.component_type(r) == ty)
+        })
         .find_map(|c| self.attr_text(c, name))
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
-    /// list>`, or the input an answer whose content is a list made
+    /// list>` or an extend of one, or the input an answer whose content is a list made
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
         if self
-            .attr_text(input, "list")
+            .input_attr(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         {
             return true;
@@ -767,7 +797,7 @@ impl Document {
         };
         if crate::program::is_missing(h) {
             MathAt::Missing
-        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             MathAt::Expr(Handle::from_value(h))
         } else {
             MathAt::Nothing
@@ -778,7 +808,7 @@ impl Document {
     /// returns), as text and as LaTeX: what a math input shows while it is
     /// typed into (#3359). Empty for no expression.
     pub fn handle_text_latex(&self, h: f64) -> (String, String) {
-        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             let h = Handle::from_value(h);
             (self.math.engine.text(h), self.math.engine.latex(h))
         } else {
@@ -948,7 +978,7 @@ impl Document {
             // cells (a fuzz crash, #3281: saved, the leaf did not restore).
             Some(ValueType::Math) => {
                 value.is_nan()
-                    || (index_below(self.math.engine.len())
+                    || (index_below(self.math.engine.end())
                         && self.math.engine.is_value(Handle::from_value(value)))
             }
         }

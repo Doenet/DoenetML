@@ -1142,7 +1142,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
+        reason: "a point copied with its group shows by the source's displayDigits, where a value gives it: 1.2346"
         fails:
             - "after step 1 (typeMath): shows"
             - "after step 2 (typeMath): shows"
@@ -1230,18 +1230,6 @@ steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): q shows"
-            - "after step 3 (setBoolean): s shows"
 ```
 
 ```yaml case
@@ -1520,10 +1508,9 @@ steps:
     - { do: typeMath, name: mi, value: "9.87654321", expect: { showsOf: [{ name: q, shows: "9.87654321|1.23456789" }] } }
 expectedFailures:
     cells:
-        ref: "#4419, #3603, #4418"
-        reason: "the point's displayDigits from a reference is ignored, the input's value has the default rounding, and the copy follows the input"
+        ref: "#4418"
+        reason: "a copy of a math made from a property follows what the source reads"
         fails:
-            - "after the load: p shows"
             - "after step 1 (typeMath): p shows"
             - "after step 2 (typeMath): q shows"
 ```

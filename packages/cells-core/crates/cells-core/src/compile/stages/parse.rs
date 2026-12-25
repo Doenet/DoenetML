@@ -143,7 +143,8 @@ impl Parsing<'_> {
             let math = match math {
                 Err(error @ Error::BadMath { .. }) if node != NodeId::NONE => {
                     if !piece_of_unbalanced(self.rd.dast, node) {
-                        self.ar.warn(node, error.code(), &error.to_string());
+                        self.ar
+                            .warn_with(node, error.code(), &error.to_string(), error.args());
                     }
                     let blank = self
                         .ar
@@ -158,8 +159,12 @@ impl Parsing<'_> {
                 // and the math holds its blank (#3509, DIAGNOSTICS-2.2).
                 // Empty brackets are a blank on purpose.
                 Ok(parsed) if let Some(text) = &dangles => {
-                    self.ar
-                        .warn(node, expr::MISSING_OPERAND, &expr::missing_operand(text));
+                    self.ar.warn_with(
+                        node,
+                        expr::MISSING_OPERAND,
+                        &expr::missing_operand(text),
+                        [("text", text.trim().to_string())].into(),
+                    );
                     Ok(parsed)
                 }
                 other => other,
@@ -191,13 +196,14 @@ impl Parsing<'_> {
                 if let (Some(Child::Elem(k)), None) = (written.next(), written.next())
                     && let Some(text) = blank.get(&(t, *k))
                 {
-                    self.ar.warn(
+                    self.ar.warn_with(
                         el.node,
                         expr::NUMBER_OF_BLANK,
                         &format!(
                             "a number can't hold a blank, and '{}' written in it holds one; write what is missing",
                             text.trim()
                         ),
+                        [("text", text.trim().to_string())].into(),
                     );
                 }
             }

@@ -473,6 +473,10 @@ reference-no-referent = B pa yã baa fʋɩ wilgr yĩng ye: `{ $reference }`
 
 reference-multiple-referents = B yãa bũmb wʋsg wilgr yĩnga: `{ $reference }`
 
+reference-names-nothing = B pa yã baa fʋɩ wilgr yĩng ye: `{ $reference }`
+
+reference-names-several = B yãa bũmb wʋsg wilgr yĩnga: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` bãnd { $attribute } manesem ka zems ye.

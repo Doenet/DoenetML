@@ -139,10 +139,11 @@ impl<'a> SourceReader<'a> {
     }
 
     /// How many templates the steps of `path` enter: an index into a
-    /// repeat or a select, an interface name into a branch.
+    /// repeat or a select, an interface name into a branch. A name after a
+    /// pick (`$s[2].x`) is in the option the pick entered.
     fn levels_entered(&self, ar: &Arenas, path: RefId) -> u32 {
-        let plan = &ar.refs[path.index()];
-        plan.steps.iter().filter(|s| enters_template(s)).count() as u32
+        let steps = &ar.refs[path.index()].steps;
+        (0..steps.len()).filter(|&k| enters_at(steps, k)).count() as u32
     }
 
     /// Plan `inner`, planned from the referent's template `down` levels
@@ -167,15 +168,15 @@ impl<'a> SourceReader<'a> {
             let want = down - inner_plan.hops;
             let mut entered = 0;
             let mut prefix = Vec::new();
-            let mut steps = path_plan.steps.iter().peekable();
-            while let Some(step) = steps.next() {
+            let mut steps = path_plan.steps.iter().enumerate().peekable();
+            while let Some((k, step)) = steps.next() {
                 prefix.push(step.clone());
-                if enters_template(step) {
+                if enters_at(&path_plan.steps, k) {
                     entered += 1;
                     if entered == want {
                         // The pick as one option's goes with the pick
                         // (#3894).
-                        if let Some(&next @ Step::InOption(_)) = steps.peek() {
+                        if let Some(&(_, next @ Step::InOption(_))) = steps.peek() {
                             prefix.push(next.clone());
                         }
                         break;
@@ -189,14 +190,12 @@ impl<'a> SourceReader<'a> {
         // path's step gives, or above the path's start.
         let index_at_level = |level: u32| -> Option<IndexPlan> {
             let mut entered = 0;
-            for step in &path_plan.steps {
-                if let Step::Iter(ip) | Step::Item(Collection::Picks, ip) = step {
-                    entered += 1;
-                    if entered == level {
-                        return Some(ip.clone());
-                    }
-                } else if let Step::Iface(..) = step {
-                    entered += 1;
+            for (k, step) in path_plan.steps.iter().enumerate() {
+                entered += u32::from(enters_at(&path_plan.steps, k));
+                if let Step::Iter(ip) | Step::Item(Collection::Picks, ip) = step
+                    && entered == level
+                {
+                    return Some(ip.clone());
                 }
             }
             None
@@ -340,6 +339,15 @@ impl<'a> SourceReader<'a> {
         }
         new
     }
+}
+
+/// Whether step `k` of `steps` enters a template the one before it has not
+/// ([`enters_template`]).
+fn enters_at(steps: &[Step], k: usize) -> bool {
+    enters_template(&steps[k])
+        && !(matches!(steps[k], Step::Iface(..))
+            && k > 0
+            && matches!(steps[k - 1], Step::Item(Collection::Picks, _)))
 }
 
 /// Whether a step enters another template: an index into a repeat or a

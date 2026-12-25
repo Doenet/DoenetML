@@ -14,7 +14,7 @@ use crate::tick::snap::Shape;
 component! {
     /// `<point>`. `coords` combines `x` and `y`.
     tags: ["point"],
-    flags: [copyable, located, hide_condition],
+    flags: [copyable, located],
     roles: [ListPoint],
     // Its coordinates, as many as it has (#2989).
     text: Coords(numDimensions, x, y, z),
@@ -457,8 +457,7 @@ pub(super) fn plan_as(
     };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
-    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3), which the record
-    // passes on (`hide_condition`).
+    // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3).
     let hide = match ctx.condition_attr_nodes("hide") {
         Some(nodes) => Wire::own(ctx.condition(&nodes, &mut wiring)?),
         None => Wire::scalar(attrs.hide, GivenId::Attr(attr::hide, 0)),
@@ -1255,6 +1254,20 @@ impl Program {
             };
             match ctx.constrain_target(p) {
                 Ok(target) => resolved.push(Resolved::Target(p, target)),
+                // A list of points of a live length (an `<intersection>`):
+                // each point it holds a target, the nearest one winning, and
+                // a place past its end none.
+                Err(Error::Unsupported(_))
+                    if ctx.names_live_points(p)
+                        && let read = ctx.live_cap()
+                        && let Some((count, items)) = ctx.capped_items(p, read) =>
+                {
+                    let count = wiring.hidden(Source::reference(count));
+                    let most = crate::components::operators::sort::MAX_READ_ITEMS;
+                    wiring.caps(count, read, most);
+                    let points = items.into_iter().map(GivenPoint::Ref).collect();
+                    resolved.push(Resolved::Points(points));
+                }
                 Err(error @ Error::Unsupported(_)) => {
                     let points = ctx
                         .point_entries(vec![ListPiece::Reference(p)], f64::INFINITY)
@@ -1265,7 +1278,11 @@ impl Program {
                         && points
                             .iter()
                             .all(|pt| matches!(*pt, GivenPoint::Ref(q) if q != p));
-                    if spliced {
+                    // Or one point of a shape or of a list (`$i[2]`,
+                    // `$s.vertices[1]`).
+                    let one = matches!(points[..], [GivenPoint::Ref(_)])
+                        && ctx.ref_kind(p) == Some(ValueKind::Point);
+                    if spliced || one {
                         resolved.push(Resolved::Points(points));
                         continue;
                     }

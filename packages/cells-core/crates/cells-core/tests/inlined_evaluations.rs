@@ -1,9 +1,10 @@
 //! An evaluation inside math (`<math>$$f(x) + 1</math>`, an `<evaluate>`
-//! in math text) is its function's formula with the inputs substituted,
-//! inlined when compiled, when the function is a plain formula by its
-//! syntax; any other is built as an `<evaluate>` whose value the math
-//! reads (ADR 0088 and its amendment). A plain one inlining cannot read
-//! is refused where the evaluation is written.
+//! in math text) is its value: in a `<math>` or a condition an `<evaluate>`
+//! built there, elsewhere (a point's coordinates, a function's formula) its
+//! function's formula with the inputs substituted, inlined when compiled,
+//! when the function is a plain formula by its syntax (ADR 0088 and its
+//! amendments). A plain one inlining cannot read is refused where the
+//! evaluation is written.
 
 use cells_core::testing::reference;
 use cells_core::testing::test_utils::load;
@@ -35,15 +36,19 @@ fn an_evaluation_in_a_repeat_reads_a_function_outside_it() {
 
 #[test]
 fn an_evaluation_inlining_cannot_read_stays_refused() {
-    // Plain by its syntax (ADR 0088, amended), so inlined, and refused
-    // for what only planning sees.
+    // Plain by its syntax (ADR 0088, amended), so inlined where nothing
+    // shows it, and refused for what only planning sees.
     for (src, why) in [
         (
-            r#"<function name="f" variables="s t">s t</function><math>$$f(1)</math>"#,
+            r#"<function name="f" variables="s t">s t</function><point>($$f(1),1)</point>"#,
             "at 1 inputs, where it takes 2",
         ),
         (
-            r#"<function name="f">ax</function><math>$$f(1)</math>"#,
+            r#"<function name="f" variables="s t">s t</function><point>($$f((1,2)),1)</point>"#,
+            "at 1 inputs, where it takes 2",
+        ),
+        (
+            r#"<function name="f">ax</function><point>($$f(1),1)</point>"#,
             "'ax'",
         ),
         // A free symbol the function it lands in takes as its variable.
@@ -58,6 +63,33 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
     // One of itself is the circular dependency any other is.
     let doc = load(r#"<function name="f">$$f(x)</function><math>$$f(1)</math>"#).unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"));
+}
+
+/// What a `<math>` shows of an evaluation is its value simplified, the math
+/// around it as written (function.evaluate, #4294), a list its inputs (#4681).
+/// The shown forms are the current core's.
+#[test]
+fn a_math_shows_an_evaluation_as_its_value() {
+    let defs = r#"<setup><function name="f">x^2+1</function><function name="g" variables="a b">a - b</function><list type="math" name="l">3 4</list></setup><mathInput list name="mi" prefill="3, 4"><label>mi</label></mathInput>"#;
+    for (math, shown) in [
+        ("<math>$$f(2)</math>", "5"),
+        ("<math>$$f(2)+1</math>", "5 + 1"),
+        ("<math>3$$f(2)</math>", "3 * 5"),
+        ("<math>3$$f(x)</math>", "3 (x² + 1)"),
+        ("<math>$$f($$f(1))</math>", "5"),
+        ("<math simplify>$$f(2)+1</math>", "6"),
+        ("<math splitSymbols=\"false\">$$f(2)+ab</math>", "5 + ab"),
+        (r"<math format='latex'>\frac{$$f(2)}{2}</math>", "5/2"),
+        ("<interval>[0,$$f(2)]</interval>", "[0, 5]"),
+        ("<math>$$g($l)</math>", "-1"),
+        ("<math>$$g($mi)+1</math>", "-1 + 1"),
+        ("<math>$$g((3,4))</math>", "＿"),
+        ("<math>$$g(3)</math>", "＿"),
+    ] {
+        let doc = load(&format!(r#"{defs}<p name="p">{math}</p>"#)).unwrap();
+        assert_eq!(text(&doc, "p"), shown, "{math}");
+        assert_eq!(reference::check(&doc), None);
+    }
 }
 
 /// A condition reads one as math does (ADR 0088, amended 2026-12-25).
@@ -76,6 +108,46 @@ fn an_evaluation_in_a_condition_is_its_value() {
             ["true", "false", "false"]
         );
     }
+}
+
+/// A condition reads an evaluation as it does any element with a value
+/// (PLACEMENT-1.1).
+#[test]
+fn a_condition_reads_an_evaluation() {
+    let defs = r#"<setup><function name="f">x^2+1</function><function name="g" domain="[0,1]">x^2</function></setup><mathInput name="mi" prefill="2"><label>mi</label></mathInput>"#;
+    for (content, shown) in [
+        ("<boolean>$$f($mi)=5</boolean>", "true"),
+        ("<boolean>$$f($mi)>=6 and $$f(x)=x^2+1</boolean>", "false"),
+        ("<boolean>$$f(x)=x^2+1</boolean>", "true"),
+        ("<boolean>$$g(5)=1</boolean>", "false"),
+        (
+            r#"<conditionalContent condition="$$f($mi)>4">yes</conditionalContent>"#,
+            "yes",
+        ),
+        (
+            r#"<conditionalContent><case condition="$$f($mi)>9">big</case><else>small</else></conditionalContent>"#,
+            "small",
+        ),
+    ] {
+        let doc = load(&format!(r#"{defs}<p name="p">{content}</p>"#)).unwrap();
+        assert!(
+            doc.diagnostics().is_empty(),
+            "{content}: {:?}",
+            doc.diagnostics()
+        );
+        assert_eq!(text(&doc, "p"), shown, "{content}");
+        assert_eq!(reference::check(&doc), None);
+    }
+    let mut doc = load(&format!(
+        r#"{defs}<answer name="a"><award><when>$mi = $$f(1)</when></award></answer>"#
+    ))
+    .unwrap();
+    let answer = doc.resolve_path("a").unwrap();
+    doc.submit(answer);
+    assert_eq!(
+        cells_core::testing::prop_value(&doc, "a.creditAchieved"),
+        1.0
+    );
 }
 
 #[test]
@@ -123,4 +195,20 @@ fn an_evaluation_of_a_function_no_formula_inlines_is_a_leaf() {
             "{src}"
         );
     }
+}
+
+/// A condition written in an attribute reads an evaluation of a function
+/// with a domain, or given by points, as `<boolean>` does: `hide`, a
+/// conditional's own `condition`, a case's, and a copy's.
+#[test]
+fn a_condition_attribute_reads_an_evaluation_of_any_function() {
+    let doc = load(
+        r#"<setup><function name="g" domain="[0,1]">x^2</function><function name="h" through="(0,0) (1,1) (2,4)"/></setup>
+           <p name="p"><text hide="$$g(1)=1">a</text>|<text hide="$$g(5)=25">b</text>|<conditionalContent name="c" condition="$$g(0.5)<4">c</conditionalContent>|<conditionalContent condition="$$g(5)=25">d</conditionalContent>|<conditionalContent><case condition="$$g(5)=25">e</case><case condition="$$h(2)=4">f</case><else>g</else></conditionalContent>|<conditionalContent copy="$c"/>|<conditionalContent copy="$c" condition="$$h(1)=2"/></p>
+           <repeat for="0 1" valueName="n"><p name="q"><conditionalContent condition="$$g($n)=1">$n</conditionalContent></p></repeat>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "|b|c||f|c|");
+    assert_eq!(reference::check(&doc), None);
 }

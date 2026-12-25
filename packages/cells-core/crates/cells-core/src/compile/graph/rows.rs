@@ -123,11 +123,9 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let node = plans.templates[t.index()].row(e).node;
-            for k in 0..crate::style::OVERRIDES.len() as u8 {
-                if let Some(&port) = plans.style_overrides.get(&(node, k)) {
-                    let read = self.g.port(t, e, port.index());
-                    self.g.view_reads.push(read);
-                }
+            for &(_, port) in plans.style_overrides.get(&node).into_iter().flatten() {
+                let read = self.g.port(t, e, port.index());
+                self.g.view_reads.push(read);
             }
         }
     }

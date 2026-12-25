@@ -2,8 +2,6 @@
 //! source and what outlining settled, read-only; and [`Arenas`], what they
 //! append to (ADR 0031, "Code more than one stage runs").
 
-use std::collections::BTreeMap;
-
 use crate::compile::*;
 
 /// The readers every stage runs: the DAST and what outlining settled (the
@@ -29,6 +27,15 @@ pub(in crate::compile) struct SourceReader<'a> {
 /// own state between its writes.
 #[derive(Clone, Copy)]
 pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
+
+impl SourceReader<'_> {
+    /// The type of every element outlined, those no one wrote included.
+    pub(in crate::compile) fn settled_types(
+        &self,
+    ) -> impl Iterator<Item = crate::components::ComponentType> {
+        (self.settled.templates.iter()).flat_map(|t| t.elems.iter().map(|e| e.component_type))
+    }
+}
 
 impl<'a> std::ops::Deref for Reader<'a> {
     type Target = SourceReader<'a>;
@@ -383,6 +390,15 @@ impl<'a> SourceReader<'a> {
         &self.settled.choices[cid.index()]
     }
 
+    /// The choice element `e` of template `t` is, when it is one, as
+    /// outlining made it.
+    pub(in crate::compile) fn choice_at(&self, t: TemplateId, e: ElemId) -> Option<ChoiceId> {
+        match self.elem(t, e).body {
+            Body::Choice(cid) => Some(cid),
+            _ => None,
+        }
+    }
+
     /// How element `e` is named in a diagnostic.
     pub(in crate::compile) fn elem_label(&self, t: TemplateId, e: ElemId) -> String {
         elem_label(self.dast, self.elem(t, e))
@@ -579,7 +595,7 @@ impl Arenas {
         code: &'static str,
         message: &str,
     ) -> Warned {
-        self.warn_with(node, code, message, BTreeMap::new())
+        self.warn_with(node, code, message, Vec::new())
     }
 
     /// A warning about the element at `node`, reported as a warning
@@ -591,7 +607,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         let mut d = Diagnostic::warning(code, Some(node), message.into());
         d.args = crate::diagnostics::texts(args);
@@ -633,7 +649,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) {
         self.warn_with(node, code, message, args);
         if let Some(d) = self
@@ -653,7 +669,7 @@ impl Arenas {
         node: NodeId,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_with_args(node, code, message, crate::diagnostics::texts(args))
     }
@@ -704,7 +720,7 @@ impl Arenas {
         attr: &str,
         code: &'static str,
         message: &str,
-        args: BTreeMap<&'static str, String>,
+        args: crate::diagnostics::Values,
     ) -> Warned {
         self.warn_at_attribute_args(node, attr, code, message, crate::diagnostics::texts(args))
     }

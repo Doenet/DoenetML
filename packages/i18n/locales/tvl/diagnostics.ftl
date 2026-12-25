@@ -495,6 +495,10 @@ reference-no-referent = Seai se mea ne maua mo te fakasinoga: `{ $reference }`
 
 reference-multiple-referents = E uke a mea ne maua mo te fakasinoga: `{ $reference }`
 
+reference-names-nothing = Seai se mea ne maua mo te fakasinoga: `{ $reference }`
+
+reference-names-several = E uke a mea ne maua mo te fakasinoga: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = E se tonu te fakatulagaga o te uiga { $attribute } o te `<{ $componentType }>`.

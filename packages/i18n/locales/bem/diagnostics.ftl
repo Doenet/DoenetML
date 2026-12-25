@@ -473,6 +473,10 @@ reference-no-referent = Takwasangilwe cintu pa cilangilila: `{ $reference }`
 
 reference-multiple-referents = Kwasangwa ifintu ifingi pa cilangilila: `{ $reference }`
 
+reference-names-nothing = Takwasangilwe cintu pa cilangilila: `{ $reference }`
+
+reference-names-several = Kwasangwa ifintu ifingi pa cilangilila: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Imipangile yabipa iya cishinka { $attribute } ica `<{ $componentType }>`.

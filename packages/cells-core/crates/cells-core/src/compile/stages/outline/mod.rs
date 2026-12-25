@@ -75,6 +75,9 @@ struct Outlining<'a> {
     /// What the copies the choice outlined next is made through write on
     /// it; None for one outlined as written.
     choice_made: Option<choice::ChoiceMade>,
+    /// The `<setup>`s written among the items of an element outlined now,
+    /// which stand before it (`add_children`).
+    lifted: Vec<(TemplateId, ElemId)>,
     /// That of each choice made so, for one made from it.
     choices_made: HashMap<(TemplateId, ElemId), choice::ChoiceMade>,
     /// The choice an extend being rebuilt names, where its path names
@@ -267,6 +270,7 @@ impl<'a> Outlining<'a> {
             choice_extends: Vec::new(),
             no_branch_names: false,
             choice_made: None,
+            lifted: Vec::new(),
             choices_made: HashMap::default(),
             choice_extend_target: None,
             awaiting_choice_refs: Vec::new(),
@@ -369,6 +373,9 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // The lists a copied choice's options hold settle now, as the
+        // source's did.
+        self.settle_lists();
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
         self.make_awaiting_container_refs();
@@ -925,21 +932,28 @@ impl<'a> Outlining<'a> {
         if d.str(el) == "evaluate" {
             return;
         }
-        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         // Only elements are gathered, so an element with none allocates nothing.
-        let mut within: Vec<NodeId> = d
+        let within = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
             .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
+        self.add_evaluations_in(t, within, e);
+    }
+
+    /// Builds the evaluations among nodes `within`, an attribute's, as
+    /// values element `e` reads; one built there already is that one.
+    fn add_evaluations_in(&mut self, t: TemplateId, mut within: Vec<NodeId>, e: ElemId) {
+        let d = self.dast;
+        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
         while let Some(c) = within.pop() {
             if d.kind(c) != NodeKind::Element {
                 continue;
             }
             if d.str(c) != "evaluate" {
                 within.extend(d.children(c));
-            } else {
+            } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);
                 self.outlined_mut(t).elems[x.index()].value = true;
             }
@@ -1088,7 +1102,7 @@ impl<'a> Outlining<'a> {
             };
             diagnostic.attribute = Some("indexName".into());
             diagnostic.args =
-                crate::diagnostics::texts([("componentType", tag.to_string()), ("name", name)]);
+                crate::diagnostics::texts(vec![("componentType", tag.to_string()), ("name", name)]);
             self.ar.report(diagnostic);
         }
         let name = self.rd().attr_name_str(el, "name").unwrap_or(StrId::NONE);
@@ -1624,7 +1638,7 @@ impl<'a> Outlining<'a> {
                         ),
                     );
                     warning.attribute = Some(written.clone());
-                    warning.args = crate::diagnostics::texts([
+                    warning.args = crate::diagnostics::texts(vec![
                         ("kind", "value".to_string()),
                         ("attribute", written.clone()),
                         ("value", tag.to_string()),
@@ -1844,7 +1858,26 @@ impl<'a> Outlining<'a> {
                         ));
                         continue;
                     }
-                    kids.push(Child::Elem(self.add_elem(t, n, name_scope)));
+                    let from = self.lifted.len();
+                    let e = self.add_elem(t, n, name_scope);
+                    // A `<setup>` among the items of `owner` is none of
+                    // them: it stands before `owner` (PLACEMENT-1.4).
+                    if tag == "setup" && self.reads_items(t, owner) {
+                        self.lifted.push((t, e));
+                        continue;
+                    }
+                    // One among a choice's branches is made here, before
+                    // it, its names the choice's (#3899).
+                    let beside = self.children_beside_branches(n);
+                    if !beside.is_empty() {
+                        kids.extend(self.add_children(t, owner, e, &beside, false));
+                    }
+                    if !self.reads_items(t, owner) {
+                        let lifted = self.lifted.split_off(from);
+                        let here = lifted.into_iter().filter(|&(at, _)| at == t);
+                        kids.extend(here.map(|(_, x)| Child::Elem(x)));
+                    }
+                    kids.push(Child::Elem(e));
                 }
                 // Among the children of a type that does not keep it,
                 // whitespace-only text between lines is layout and would
@@ -1882,6 +1915,15 @@ impl<'a> Outlining<'a> {
             self.warn_misplaced(t, owner, nodes, &misplaced);
         }
         kids
+    }
+
+    /// Whether each element written in `owner` is an item or a piece of
+    /// it: in a `<list>`, a `<shuffle>` or a `<text>`.
+    fn reads_items(&self, t: TemplateId, owner: Option<ElemId>) -> bool {
+        owner.is_some_and(|o| {
+            let def = self.outlined(t).elems[o.index()].component_type.def();
+            def.children.kind == crate::components::ChildrenKind::List || def.flags.joins_elements
+        })
     }
 
     /// Whether element `e` is a `<group>` whose items a tag showing none of
@@ -2114,7 +2156,7 @@ impl<'a> Outlining<'a> {
             node,
             "doenet-w0107",
             &format!("Invalid children for `<{parent}>`: Found invalid children: {children}"),
-            std::collections::BTreeMap::from([
+            Vec::from([
                 ("componentType", parent.to_string()),
                 ("children", children.clone()),
                 ("rowOfTabular", "false".to_string()),
