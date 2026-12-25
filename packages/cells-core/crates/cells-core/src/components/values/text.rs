@@ -367,6 +367,10 @@ pub(crate) fn text_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: Ref
     .unwrap_or_else(|| Source::reference(p))
 }
 
+/// The most items of a collection whose count only the run knows a text
+/// joins.
+const MAX_JOINED: usize = crate::limits::MAX_VEC_IN - 1;
+
 /// The text of reference `p` to a capped list whole (ADR 0129; a module's
 /// list attribute, ADR 0117 amended): its live entries joined, each past
 /// the live length hidden as its row is. None for anything else.
@@ -376,7 +380,7 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
         .names_capped(p)?
         .entries
         .filter(|&n| n <= 64)
-        .unwrap_or(crate::components::operators::sort::MAX_LIVE_ITEMS);
+        .unwrap_or_else(|| ctx.live_cap().min(MAX_JOINED));
     let (count, items) = ctx.capped_items(p, cap)?;
     let kind = items
         .first()
@@ -391,8 +395,7 @@ fn capped_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> 
 /// repeat of values or a sequence whole: its items joined, as a capped
 /// list's (#3847). None for anything else.
 fn collect_text(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, p: RefId) -> Option<Source> {
-    let (count, items, hides) =
-        ctx.collect_value_items(p, crate::components::operators::sort::MAX_LIVE_ITEMS)?;
+    let (count, items, hides) = ctx.collect_value_items(p, ctx.live_cap().min(MAX_JOINED))?;
     // A hidden item is left out, as the collect shows it (LISTS-1.5).
     Some(live_joined(ctx, wiring, p, count, items, &hides))
 }
@@ -418,8 +421,8 @@ fn live_joined(
     }
     let count = wiring.hidden(Source::reference(count));
     // As many items as the DoenetML writes are all of them.
-    if items.len() <= crate::components::operators::sort::MAX_LIVE_ITEMS {
-        wiring.caps(count);
+    if items.len() == ctx.live_cap().min(MAX_JOINED) {
+        wiring.caps(count, items.len(), MAX_JOINED);
     }
     let cap = wiring.hidden(Source::constant(items.len() as f64));
     let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, count]));
