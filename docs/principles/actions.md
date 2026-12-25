@@ -2021,17 +2021,6 @@ steps:
     - { do: click, name: addComma, expect: { shows: "3", references: [{ ref: $l.numItems, value: 1 }] } }
     - { do: click, name: addSpace, expect: { shows: "3, 4", references: [{ ref: $l.numItems, value: 2 }] } }
     - { do: reload, expect: { shows: "3, 4", references: [{ ref: $l.numItems, value: 2 }] } }
-expectedFailures:
-    cells:
-        ref: "#4105"
-        reason: "$l, 3 is read as one math for the list's first entries: NaN, 3"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 1 (click): $l.numItems is"
-            - "after step 2 (click): shows"
-            - "after step 2 (click): $l.numItems is"
-            - "after step 3 (reload): shows"
-            - "after step 3 (reload): $l.numItems is"
 ```
 
 ```yaml case
@@ -2491,18 +2480,6 @@ steps:
     - { do: click, name: addSpace, expect: { shows: "1, 3, 3, 4, 4" } }
     - { do: click, name: one, expect: { shows: "1" } }
     - { do: reload, expect: { shows: "1", references: [{ ref: $l.numItems, value: 1 }] } }
-expectedFailures:
-    cells:
-        ref: "#4105"
-        reason: "$l, 3 is read as one math for the list's first entries: NaN, 3"
-        fails:
-            - "after step 1 (click): shows"
-            - "after step 5 (click): shows"
-            - "after step 6 (click): shows"
-            - "after step 6 (click): $l.numItems is"
-            - "after step 7 (reload): shows"
-            - "after step 7 (reload): $l.numItems is"
-            - "after step 8 (click): shows"
 ```
 
 ```yaml case
