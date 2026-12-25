@@ -82,6 +82,20 @@ spec! {
         expect { "tl.text" = "apple, banana", "nl.text" = "1, 2.5, 3" }
     }
 
+    case "the text of a list of a count only the run knows is its live entries" {
+        doenet r#"<mathInput name="n" prefill="2"/>
+                  <list type="boolean" name="b"><repeatForSequence length="$n" valueName="v"><boolean>$v > 1</boolean></repeatForSequence></list>
+                  <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>"#;
+        expect { "b.text" = "false, true", "k.text" = "2, 4" }
+    }
+
+    case "its text and older count name name nothing there either" {
+        doenet r#"<mathInput name="n" prefill="2"/>
+                  <list type="number" name="k"><repeatForSequence length="$n" valueName="v"><number>2$v</number></repeatForSequence></list>
+                  <text name="t">$k.text</text><number name="c">$k.numComponents</number>"#;
+        diagnostics["doenet-e0106", "doenet-e0106"]
+    }
+
     // LISTS-2.3: a name after a list names its own property, and its
     // text is its entries', not its own; `numComponents` is the older
     // name of its count. Each names nothing, an error.

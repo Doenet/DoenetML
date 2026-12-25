@@ -407,6 +407,12 @@ pub enum Sep {
     /// (`$ans.feedbacks[2]`, PROPERTIES-1.5), each kept whole
     /// ([`SplitBy::Entry`](super::text_ops::SplitBy::Entry)).
     Entries,
+    /// `, ` between the first texts, as many as the last input counts: a
+    /// list whose count only the run knows, of booleans where `booleans`.
+    Live {
+        /// Whether its entries are booleans.
+        booleans: bool,
+    },
     /// `\\\\` between the texts that are not empty, as [`Sep::Words`]: the
     /// LaTeX of a display's rows, those hidden or past a count left out.
     Rows,
@@ -432,7 +438,7 @@ impl Sep {
             Sep::Space => " ",
             Sep::Empty | Sep::Run => "",
             Sep::Words => " ",
-            Sep::Commas | Sep::Items | Sep::Listed => ", ",
+            Sep::Commas | Sep::Items | Sep::Listed | Sep::Live { .. } => ", ",
             Sep::Rows => "\\\\",
             Sep::Unit => "\u{1f}",
             Sep::Entries | Sep::Record => "\u{1e}",

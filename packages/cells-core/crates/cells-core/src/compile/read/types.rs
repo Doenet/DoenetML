@@ -396,7 +396,7 @@ impl SourceReader<'_> {
                         && let Some(id) = self.bare_reference(t)
                     {
                         // Planned apart: the iteration's own plan reports it.
-                        let mut apart = Arenas::default();
+                        let mut apart = ar.apart();
                         return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
                             // A property's cell is not reached through it.
                             Ok(q)
