@@ -2496,12 +2496,6 @@ expect:
         - { level: error, marks: $i }
         - { level: error, marks: "$g[$j]" }
         - { level: error, marks: $j }
-expectedFailures:
-    cells:
-        ref: "#3075"
-        reason: "the index after a group of several is an error of its own, so the index in it is not read"
-        fails:
-            - 'after the load: no error at "$j"'
 ```
 
 ---

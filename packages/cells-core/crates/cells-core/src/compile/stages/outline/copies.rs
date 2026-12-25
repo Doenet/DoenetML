@@ -1335,7 +1335,9 @@ impl Outlining<'_> {
                     // cloned with a body of its own item (ADR 0091).
                     let derived = component_type.def().flags.derived_items
                         && matches!(el.body, Body::Repeat { .. });
-                    let repeat = matches!(el.body, Body::Repeat { .. }) && !derived;
+                    // What an adder adds is outlined again from the adder.
+                    let added = self.adder_nodes.contains_key(&(ft, c));
+                    let repeat = matches!(el.body, Body::Repeat { .. }) && !derived && !added;
                     // A repeat rebuilt on a copy is rebuilt here too, from
                     // its DoenetML, where its clone stands (COPIES-1.10).
                     // One rebuilt itself (in a copy that is copied again,
@@ -1524,6 +1526,9 @@ impl Outlining<'_> {
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     if derived {
                         self.clone_item_body(t, ne)?;
+                    }
+                    if added {
+                        self.clone_added_body(t, ne, (ft, c), ep);
                     }
                     self.work.to_plan.push((t, ne));
                     out.push(Child::Elem(ne));
@@ -2581,39 +2586,6 @@ impl Outlining<'_> {
         }
     }
 
-    /// Refuse each `<list>` that one of components is an item of: it would
-    /// hold them in that one's order, which only its own children stand in.
-    fn refuse_orders_in_lists(&mut self) {
-        let d = self.dast;
-        let mut lists = Vec::new();
-        for (ti, tpl) in self.settled.templates.iter().enumerate() {
-            for (ei, el) in tpl.elems.iter().enumerate() {
-                if el.node == NodeId::NONE
-                    || d.kind(el.node) != NodeKind::Element
-                    || d.str(el.node) != "list"
-                {
-                    continue;
-                }
-                let e = ElemId::from_index(ei);
-                for &m in d.children(el.node) {
-                    if d.kind(m) == NodeKind::Macro {
-                        lists.push((TemplateId::from_index(ti), e, el.node, m));
-                    }
-                }
-            }
-        }
-        for (t, e, node, m) in lists {
-            if self.boxes.prior.contains(&node) {
-                continue;
-            }
-            if let Some(tag) = self.order_named(t, e, m) {
-                let error =
-                    Error::Unsupported(format!("a <{tag}> of components as an item of a <list>"));
-                self.boxes.fail(error, Some(node));
-            }
-        }
-    }
-
     /// The tag of the `<sort>` or `<shuffle>` of components reference `m`,
     /// read from `scope` of template `t`, names whole.
     fn order_named(&mut self, t: TemplateId, scope: ElemId, m: NodeId) -> Option<&'static str> {
@@ -2961,13 +2933,8 @@ impl Outlining<'_> {
                     ty.container() || ty.plays(Role::Root)
                 });
             // So is a `<sort>` or `<shuffle>` of components (LISTS-2.5),
-            // whose children are those it shows; a list takes its items.
-            let ordered = group_shown
-                && !owner.is_some_and(|o| {
-                    let ty = self.outlined(t).elems[o.index()].component_type;
-                    ty.plays(Role::ItemList)
-                })
-                && self.shows_components_in_order(rt, r);
+            // whose children are those it shows.
+            let ordered = group_shown && self.shows_components_in_order(rt, r);
             ((el.node != NodeId::NONE || el.cloned)
                 && (ty.container() && !ty.copyable() || ordered)
                 && (ty.structure_kind().is_none() || group_shown)
@@ -3175,7 +3142,6 @@ impl Outlining<'_> {
         if !orders.any(|(t, e)| self.rd().orders_components(t, e).is_some()) {
             return;
         }
-        self.refuse_orders_in_lists();
         let mut waiting = Vec::new();
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
             for (ei, el) in tpl.elems.iter().enumerate() {

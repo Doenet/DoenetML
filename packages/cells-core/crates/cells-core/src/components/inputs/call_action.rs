@@ -179,7 +179,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let number = view.value(Props::AT.number);
     let args: &[f64] = if number.is_nan() { &[] } else { &[number] };
-    let name = view.attr_text("actionName");
+    let name = view.attr_through_of(view.comp(), "actionName");
     let name = name.as_deref().map(str::trim).unwrap_or_default();
     // One more of its children after its target's (ADR 0138).
     if name.eq_ignore_ascii_case("addChildren") {
@@ -222,7 +222,10 @@ fn call(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         }
         return out;
     }
-    match (view.target(), view.attr_text("actionName")) {
+    match (
+        view.target(),
+        view.attr_through_of(view.comp(), "actionName"),
+    ) {
         (Some(target), Some(name)) => view.act_with(target, name.trim(), args),
         _ => Vec::new(),
     }
