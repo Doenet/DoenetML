@@ -445,6 +445,10 @@ reference-no-referent = ንመወከሲ ዝኾነ ኣይተረኽበን፡ `{ $r
 
 reference-multiple-referents = ንመወከሲ ብዙሓት ተረኺበን፡ `{ $reference }`
 
+reference-names-nothing = ንመወከሲ ዝኾነ ኣይተረኽበን፡ `{ $reference }`
+
+reference-names-several = ንመወከሲ ብዙሓት ተረኺበን፡ `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = ናይ `<{ $componentType }>` ባህሪ { $attribute } ቅርጺ ቅቡል ኣይኮነን።

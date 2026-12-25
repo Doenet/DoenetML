@@ -528,6 +528,10 @@ reference-no-referent = A i miẹn emwin nọ hia ne emwin nọ ru: `{ $referenc
 
 reference-multiple-referents = A miẹn emwin nọ hin ọkpa nọ hia ne emwin nọ ru: `{ $reference }`
 
+reference-names-nothing = A i miẹn emwin nọ hia ne emwin nọ ru: `{ $reference }`
+
+reference-names-several = A miẹn emwin nọ hin ọkpa nọ hia ne emwin nọ ru: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Odẹ i maan ne ànímọ́ { $attribute } ti `<{ $componentType }>`.

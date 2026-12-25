@@ -220,6 +220,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
             Some(r.math_latex(k))
+        } else if matches!(
+            r.doc.component_type(k).text_kind(),
+            Some(crate::components::TextKind::Text(_))
+        ) {
+            // A text's, as it is (`prefillLatex="$ti"`).
+            Some(r.text(k, "value"))
         } else {
             None
         }
@@ -848,7 +854,7 @@ fn label_of(r: &mut Reader<'_>, c: CompIdx) -> String {
             label_value(r, k)
         };
     }
-    if let Some(is_name) = doc.attr_text(c, "labelIsName")
+    if let Some(is_name) = doc.setting_written(c, "labelIsName")
         && !is_name.trim().eq_ignore_ascii_case("false")
     {
         // The property, which a write changes; a clone's or a copy's
@@ -904,7 +910,7 @@ fn label_source(doc: &Document, c: CompIdx) -> Option<CompIdx> {
     }
     if doc.attr_text(c, "label").is_some()
         || doc
-            .attr_text(c, "labelIsName")
+            .setting_written(c, "labelIsName")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         || doc.components.referent(c).is_some()
     {

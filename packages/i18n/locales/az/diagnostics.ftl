@@ -480,6 +480,10 @@ reference-no-referent = İstinad üçün obyekt tapılmadı: `{ $reference }`
 
 reference-multiple-referents = İstinad üçün bir neçə obyekt tapıldı: `{ $reference }`
 
+reference-names-nothing = İstinad üçün obyekt tapılmadı: `{ $reference }`
+
+reference-names-several = İstinad üçün bir neçə obyekt tapıldı: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = `<{ $componentType }>` elementinin { $attribute } atributunun formatı yanlışdır.

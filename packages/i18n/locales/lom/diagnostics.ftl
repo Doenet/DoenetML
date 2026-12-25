@@ -478,6 +478,10 @@ reference-no-referent = Lasigi-fan si sɔrɔ gaa: `{ $reference }`
 
 reference-multiple-referents = Lasigi-fan caa sɔrɔla: `{ $reference }`
 
+reference-names-nothing = Lasigi-fan si sɔrɔ gaa: `{ $reference }`
+
+reference-names-several = Lasigi-fan caa sɔrɔla: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Sugandi-woo { $attribute } nɔɔ sɔsɔlen `<{ $componentType }>` ma.

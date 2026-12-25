@@ -478,6 +478,10 @@ reference-no-referent = Ùn hè statu trovu nisunu riferente per a riferenza: `{
 
 reference-multiple-referents = Sò stati trovi parechji riferenti per a riferenza: `{ $reference }`
 
+reference-names-nothing = Ùn hè statu trovu nisunu riferente per a riferenza: `{ $reference }`
+
+reference-names-several = Sò stati trovi parechji riferenti per a riferenza: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Furmatu invalidu per l'attributu { $attribute } di `<{ $componentType }>`.

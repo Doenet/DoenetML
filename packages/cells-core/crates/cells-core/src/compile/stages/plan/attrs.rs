@@ -738,7 +738,8 @@ impl<'a> Planning<'a> {
                     // The author's math that doesn't parse is a warning,
                     // and the value the blank (VALUES-1.2, DIAGNOSTICS-2.2).
                     Err(error @ Error::BadMath { .. }) if el.node != NodeId::NONE => {
-                        self.ar.warn(el.node, error.code(), &error.to_string());
+                        self.ar
+                            .warn_with(el.node, error.code(), &error.to_string(), error.args());
                         Source::constant(crate::program::MISSING)
                     }
                     r => Source::math(r?),
@@ -777,7 +778,8 @@ impl<'a> Planning<'a> {
         match self.plan_counted(site.t, site.scope, &v.nodes, component_type, hidden) {
             // As math that doesn't parse (VALUES-1.2, DIAGNOSTICS-2.2).
             Err(error @ Error::BadMath { .. }) => {
-                self.ar.warn(node, error.code(), &error.to_string());
+                self.ar
+                    .warn_with(node, error.code(), &error.to_string(), error.args());
                 Ok(Some(Source::constant(crate::program::MISSING)))
             }
             r => r,

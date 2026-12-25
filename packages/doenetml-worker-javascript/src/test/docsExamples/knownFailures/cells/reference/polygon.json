@@ -1,0 +1,6 @@
+{
+    "reference/polygon.mdx#72767038ae": {
+        "ref": "#4120",
+        "reason": "cells-action-never-acts: reflecting a shape with allowReflection=\"false\" written can never act: an error at load; the page shows it as a click that does nothing"
+    }
+}

@@ -473,6 +473,10 @@ reference-no-referent = Gũtirĩ kĩrĩa kĩoneka harĩ rũgamĩrĩri: `{ $refer
 
 reference-multiple-referents = Nĩ kwoneka indo nyingĩ harĩ rũgamĩrĩri: `{ $reference }`
 
+reference-names-nothing = Gũtirĩ kĩrĩa kĩoneka harĩ rũgamĩrĩri: `{ $reference }`
+
+reference-names-several = Nĩ kwoneka indo nyingĩ harĩ rũgamĩrĩri: `{ $reference }`
+
 ## Children that do not match
 
 children-invalid-attribute-format = Mũthiĩre ũtarĩ mwega wa kĩgeranio { $attribute } kĩa `<{ $componentType }>`.

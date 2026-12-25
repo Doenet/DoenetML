@@ -564,6 +564,10 @@ reference-no-referent = Yem reference-ir referent peydo nast: `{ $reference }`
 
 reference-multiple-referents = Yem reference-ir bisyor referent peydo: `{ $reference }`
 
+reference-names-nothing = Yem reference-ir referent peydo nast: `{ $reference }`
+
+reference-names-several = Yem reference-ir bisyor referent peydo: `{ $reference }`
+
 children-invalid-attribute-format = `<{ $componentType }>`-i { $attribute } attribute-ir ghalat format.
 
 children-invalid = `<{ $componentType }>`-ir ghalat child: ghalat child peydo: { $children }

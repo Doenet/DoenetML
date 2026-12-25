@@ -1003,8 +1003,8 @@ impl<'c> Stamp<'c> {
         let mut placed: FxMap<Comp, (bool, bool)> = FxMap::default();
         let mut as_value: FxMap<Comp, bool> = FxMap::default();
         let root = self.root_children(TemplateId::new(0))[0];
-        let mut stack = vec![(root, false, false)];
-        while let Some((c, in_graph, sticky)) = stack.pop() {
+        let mut stack = vec![(root, false, false, false)];
+        while let Some((c, in_graph, notation, sticky)) = stack.pop() {
             let ty = self.component_type(c);
             match ty.renders() {
                 // One the view reads for its parent: placed, its parts not.
@@ -1022,17 +1022,19 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
-            if !in_graph && ty.def().flags.value_in_text {
+            if (!in_graph || notation) && ty.def().flags.value_in_text {
                 as_value.insert(c, true);
             }
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;
             }
-            let in_graph = in_graph || ty.graph_bounds().is_some() || ty.is_notation();
+            // Math notation holds what a graph draws, by its value.
+            let notation = notation || ty.is_notation();
+            let in_graph = in_graph || ty.graph_bounds().is_some() || notation;
             let sticky = sticky || ty.is_sticky_group();
             for k in self.children(c) {
-                stack.push((k, in_graph, sticky));
+                stack.push((k, in_graph, notation, sticky));
             }
             // A collect's copy of a container holds copies of what its
             // original does, which the build makes: they are drawn, reading
@@ -1041,7 +1043,7 @@ impl<'c> Stamp<'c> {
                 && let Some(&of) = self.copy_origin.get(&c)
             {
                 for k in self.children(of) {
-                    stack.push((k, in_graph, sticky));
+                    stack.push((k, in_graph, notation, sticky));
                 }
             }
         }
@@ -1124,15 +1126,15 @@ impl<'c> Stamp<'c> {
         self.g.comps = comps;
     }
 
-    /// The view reads the echoes of what is drawn that are given
-    /// (`ComponentType::echoes_sent_if_given`).
+    /// The view reads the echoes of what is drawn whose attribute the
+    /// document writes with a reference (`Plans::gives_setting`).
     fn view_reads_echoes(
         &mut self,
         placed: &FxMap<Comp, (bool, bool)>,
         as_value: &FxMap<Comp, bool>,
     ) {
         let plans = self.c.plans;
-        if plans.echoes.is_empty() {
+        if plans.given_settings.is_empty() {
             return;
         }
         for i in 0..self.instances.len() {
@@ -1141,16 +1143,20 @@ impl<'c> Stamp<'c> {
             if !placed.contains_key(&c) && !as_value.contains_key(&c) {
                 continue;
             }
+            let ty = self.component_type(c);
+            for pi in
+                (0..self.n_public(c)).filter(|&pi| ty.echoes_setting(pi, &plans.given_settings))
+            {
+                let echo = self.slot(c, pi);
+                self.g.view_reads.push(echo);
+            }
             let node = plans.templates[t.index()].row(e).node;
-            for (op, when) in self.component_type(c).echoes_sent_if_given() {
-                if let Some(&port) = plans.echoes.get(&(node, op)) {
+            for (op, row) in crate::components::derived::echoes_of(ty) {
+                if plans.gives_setting(row.name)
+                    && let Some(&port) = plans.echoes.get(&(node, op))
+                {
                     let echo = self.g.port(t, e, port.index());
-                    if when.is_output(match &self.g.defs[echo.index()] {
-                        Def::Const(v) => Some(v.get().unwrap_or(f64::NAN)),
-                        _ => None,
-                    }) {
-                        self.g.view_reads.push(echo);
-                    }
+                    self.g.view_reads.push(echo);
                 }
             }
         }
