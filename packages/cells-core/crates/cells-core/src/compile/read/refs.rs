@@ -392,8 +392,9 @@ impl<'a> SourceReader<'a> {
                 return false;
             }
             let node = row.node;
-            if node != NodeId::NONE && self.attr_on(node, "selectMultiple") {
-                return true;
+            // The nearest written says.
+            if self.dast.attr_peek(node, "selectMultiple").is_some() {
+                return self.attr_on(node, "selectMultiple");
             }
             match row.extend.and_then(|q| self.static_target(ar, t, q)) {
                 Some(at) => (t, e) = at,
@@ -1028,6 +1029,26 @@ impl<'a> SourceReader<'a> {
             t = pt;
             hops += 1;
         }
+    }
+
+    /// What reference `m`, read in `scope`, names by `name` inside the
+    /// element it is written in an attribute of. One in an attribute of an
+    /// element where `scope` is the element's own scope resolves from the
+    /// element: as if written in a child of its tag, so its children come
+    /// first (NAMES-2.1). What a copy holds as clones of its referent's
+    /// children is no child written in it: an attribute of the copy sees
+    /// only those written inside it (NAMES-2.1).
+    pub(super) fn owners_child(
+        &self,
+        t: TemplateId,
+        scope: ElemId,
+        m: NodeId,
+        name: StrId,
+    ) -> Option<ElemId> {
+        let owner = self.settled.attr_owner.get(&m)?;
+        let &e = self.settled.elem_at.get(&(t, *owner))?;
+        (self.outlined(t).elems[e.index()].name_scope == scope)
+            .then(|| self.written_child(t, e, name))?
     }
 
     /// Whether reference `m`, read from `start`, in or on element `at`,
@@ -3428,21 +3449,9 @@ impl<'a> SourceReader<'a> {
         } else {
             0
         };
-        // A reference in an attribute of an element where `scope` is the
-        // element's own scope resolves from the element: as if written in
-        // a child of its tag, so its children come first (NAMES-2.1).
-        // What a copy holds as clones of its referent's children is no
-        // child written in it: an attribute of the copy sees only those
-        // written inside it (NAMES-2.1).
-        let own_child = match self.settled.attr_owner.get(&m) {
-            _ if from.is_some() => from.map(|(x, _)| x),
-            Some(owner) => match self.settled.elem_at.get(&(t, *owner)) {
-                Some(&e) if self.outlined(t).elems[e.index()].name_scope == scope => {
-                    self.written_child(t, e, names[0])
-                }
-                _ => None,
-            },
-            None => None,
+        let own_child = match from {
+            Some((x, _)) => Some(x),
+            None => self.owners_child(t, scope, m, names[0]),
         };
         let mut through = None;
         let (hops, e0) = match own_child {
@@ -10507,7 +10516,7 @@ impl SourceReader<'_> {
                 && if row.node == NodeId::NONE {
                     self.answer_selects_several(ar, t, x)
                 } else {
-                    self.attr_on(row.node, "selectMultiple")
+                    self.chooses_several(ar, t, k)
                 }
         })
     }
@@ -10830,10 +10839,8 @@ impl SourceReader<'_> {
             return None;
         }
         let row = &self.outlined(t).elems[c.index()];
-        (crate::components::is_choice_input(row.component_type)
-            && row.node != NodeId::NONE
-            && self.attr_on(row.node, "selectMultiple"))
-        .then_some(())?;
+        (crate::components::is_choice_input(row.component_type) && self.chooses_several(ar, t, c))
+            .then_some(())?;
         let vsel = row.component_type.resolve_prop("selectedValues")?;
         Some((row.component_type, plan.steps.clone(), vsel))
     }

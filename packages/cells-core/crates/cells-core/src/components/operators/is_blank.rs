@@ -54,7 +54,7 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             Wire::computed(
                 OpSpec::Sym(SymKind::TextEquals {
                     case_insensitive: false,
-                    exact: false,
+                    matching: crate::program::TextMatch::Answer,
                     blanks: true,
                 }),
                 vec![text, empty],

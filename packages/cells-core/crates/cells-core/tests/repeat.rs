@@ -952,7 +952,7 @@ fn an_index_past_a_fixed_end_is_one_error_and_a_blank() {
 #[test]
 fn a_vertex_after_a_symbol_is_not_past_the_end() {
     let doc = load(
-        r#"<graph shortDescription="g"><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
+        r#"<graph decorative><polygon name="pg" vertices="(1,2) A (5,6)"/></graph><p name="p"><math>$pg.vertices[3][1]</math></p>"#,
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();

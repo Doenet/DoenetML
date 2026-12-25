@@ -600,26 +600,6 @@ expectedFailures:
             - 'after step 1 (click): unexpected warning doenet-w0126 at "<sampleRandomNumbers name=\"d\"'
             - 'after step 1 (click): unexpected warning doenet-w0129 at "<sampleRandomNumbers name=\"e\"'
             - 'after step 1 (click): unexpected warning doenet-w0165 at "<sampleRandomNumbers name=\"f\"'
-    cells:
-        ref: "#3937"
-        reason: "a numSamples that isn't whole is an error, and the sampler an error box, so the callAction naming it is an error too"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "variance=\"-1\""'
-            - 'after the load: no error at "numTrials=\"-1\""'
-            - 'after the load: no error at "logVariance=\"-1\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.4\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"2.5\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"0.4\""'
-            - 'after the load: unexpected error cells-bad-attribute-value at "numSamples=\"1.5\""'
-            - "after step 1 (click): shows"
-            - "after step 1 (click): no error at \"variance=\\\"-1\\\"\""
-            - "after step 1 (click): no error at \"numTrials=\\\"-1\\\"\""
-            - "after step 1 (click): no error at \"logVariance=\\\"-1\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.4\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"2.5\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"0.4\\\"\""
-            - "after step 1 (click): unexpected error cells-bad-attribute-value at \"numSamples=\\\"1.5\\\"\""
 ```
 
 ## Reported moments
@@ -753,40 +733,6 @@ expect:
         - { ref: $l.mean, value: 1 }
         - { ref: $l.variance, value: 0 }
         - { ref: $l.standardDeviation, value: 0 }
-expectedFailures:
-    cells:
-        ref: "#3916"
-        reason: "a spread whose square underflows or overflows, or a center whose double overflows, gives NaN draws and moments"
-        fails:
-            - "after the load: shows"
-            - "after the load: $c[1] is"
-            - "after the load: $c.mean is"
-            - "after the load: $c.variance is"
-            - "after the load: $c.standardDeviation is"
-            - "after the load: $d.mean is"
-            - "after the load: $d.variance is"
-            - "after the load: $d.standardDeviation is"
-            - "after the load: $e.mean is"
-            - "after the load: $e.variance is"
-            - "after the load: $e.standardDeviation is"
-            - "after the load: $h.mean is"
-            - "after the load: $h.variance is"
-            - "after the load: $h.standardDeviation is"
-            - "after the load: $i.mean is"
-            - "after the load: $i.variance is"
-            - "after the load: $i.standardDeviation is"
-            - "after the load: $j[1] is"
-            - "after the load: $j.mean is"
-            - "after the load: $j.variance is"
-            - "after the load: $j.standardDeviation is"
-            - "after the load: $k[1] is"
-            - "after the load: $k.mean is"
-            - "after the load: $k.variance is"
-            - "after the load: $k.standardDeviation is"
-            - "after the load: $l[1] is"
-            - "after the load: $l.mean is"
-            - "after the load: $l.variance is"
-            - "after the load: $l.standardDeviation is"
 ```
 
 ## Display
@@ -1021,14 +967,6 @@ expectedFailures:
             - 'after the load: no error at "step=\"0\""'
             - 'after the load: no error at "from=\"1/0\""'
             - 'after the load: no error at "step=\"x\""'
-    cells:
-        ref: "#3938, #4354"
-        reason: "an error at the tag, an error box with no blanks, NaN draws for an infinite from, and an exclude holding x refused at the tag"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "step=\"x\""'
-            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"1 x\\\"\""
-            - "after the load: unexpected error cells-bad-attribute-value at \"exclude=\\\"x\\\"\""
 ```
 
 ```yaml case
@@ -1167,14 +1105,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0129 at "<sampleRandomNumbers type=\"binomial\" numTrials=\"1e16\" probability=\"0.5\" numSamples=\"2\"/>"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"e\"'
             - 'after the load: unexpected warning doenet-w0127 at "<sampleRandomNumbers name=\"d\"'
-    cells:
-        ref: "#3917"
-        reason: "a count written as 1e16 or 1e308 is read as math that is no number, so it gets no error and no box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "numTotal=\"1e16\""'
-            - 'after the load: no error at "numTrials=\"1e16\""'
-            - 'after the load: no error at "numTotal=\"1e308\""'
 ```
 
 ## Resampling and variants
