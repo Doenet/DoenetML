@@ -71,6 +71,8 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether the source names a `hidden`, which reads every `hide` above.
+    hidden_named: bool,
     /// Whether any element writes `hide`: where none does and no reference
     /// names it, nothing is hidden by its own.
     hide_written: bool,
@@ -206,6 +208,7 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let hidden_named = rd.dast.mentions_part("hidden");
         let hide_written = rd.dast.writes_attr("hide");
         let anchor_named = rd.dast.mentions_part("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
@@ -213,6 +216,7 @@ impl<'a> Planning<'a> {
             style_written,
             flags_named,
             hide_named,
+            hidden_named,
             hide_written,
             anchor_named,
             rd: Rows::new(rd),

@@ -138,7 +138,17 @@ impl<'a> Planning<'a> {
                 let node = row.attr_node(self.rd.dast, name);
                 node != NodeId::NONE && self.rd.dast.attr(node, name).is_some()
             };
-            if writes(row) || writes(self.rd.own_row(of.0, of.1)) {
+            let original = self.rd.own_row(of.0, of.1);
+            if writes(row) || writes(original) {
+                continue;
+            }
+            // Its original is a copy whose source writes it: that comes
+            // before what is around either (INHERITANCE-1.7).
+            if original.copy.unlinked()
+                && !original.cloned
+                && let Some(p) = original.extend
+                && self.referent_writes(of.0, p, name)
+            {
                 continue;
             }
             if k == DISABLED
@@ -405,6 +415,14 @@ impl<'a> Planning<'a> {
             // only where nothing does. One inside an extend is fixed while
             // its original is, as an extend of it is (INHERITANCE-1.6,
             // #3204).
+            // A `disabled` its original writes is its own, ahead of them.
+            (Some(_), Some(r))
+                if cloned
+                    && k == DISABLED
+                    && referent.is_some_and(|p| self.original_writes(t, p, name)) =>
+            {
+                r
+            }
             (Some(c), Some(_)) if cloned && (unlinked || k == DISABLED) => c,
             (Some(_), Some(r)) if source_writes => r,
             (None, Some(r)) => r,
@@ -423,7 +441,9 @@ impl<'a> Planning<'a> {
     /// The nearest copy (`copy="$g"`) around element `e` whose source
     /// writes flag `name` where nothing from `e` up to the copy does, and
     /// how many templates up it is: its own flag, which its source's makes,
-    /// is what it gives `e` (INHERITANCE-1.7, #3843).
+    /// is what it gives `e` (INHERITANCE-1.7, #3843). An extend gives its
+    /// `disabled` so too, a source's own (INHERITANCE-1.5, 2.4); what is in
+    /// one is fixed as its original is.
     fn copy_giving_flag(
         &self,
         t: TemplateId,
@@ -440,7 +460,10 @@ impl<'a> Planning<'a> {
             if node != NodeId::NONE && self.rd.dast.attr(node, name).is_some() {
                 return None;
             }
-            let Some(from) = row.extend.filter(|_| row.copy.unlinked()) else {
+            let Some(from) = row.extend.filter(|_| {
+                row.copy.unlinked()
+                    || (name == HOLD_PROPS[DISABLED] && !row.component_type.reader_works())
+            }) else {
                 continue;
             };
             if row.component_type.prop_index(name).is_some() && self.referent_writes(at, from, name)
@@ -698,6 +721,26 @@ impl<'a> Planning<'a> {
         generated(row.component_type, k)
             && (row.node == NodeId::NONE || self.rd.dast.attr(row.node, HOLD_PROPS[k]).is_none())
             && self.rd.nearest_attr(t, e, HOLD_PROPS[k], true).is_none()
+    }
+
+    /// Whether the original of a clone, which `p` names, writes attribute
+    /// `name`: through the clones it is itself a clone of.
+    fn original_writes(&self, t: TemplateId, p: RefId, name: &str) -> bool {
+        let (mut t, mut p) = (t, p);
+        for _ in 0..32 {
+            let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                return false;
+            };
+            let row = self.rd.referent_row(rt, re);
+            match row.extend {
+                Some(q) if row.cloned => (t, p) = (rt, q),
+                _ => {
+                    return row.node != NodeId::NONE
+                        && self.rd.dast.attr_peek(row.node, name).is_some();
+                }
+            }
+        }
+        false
     }
 
     /// Whether the element reference `p` names writes attribute `name`
