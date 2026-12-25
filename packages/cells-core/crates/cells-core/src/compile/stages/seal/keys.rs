@@ -161,6 +161,10 @@ impl Seal<'_> {
                     // carries the name.
                     let name = (el.name != StrId::NONE)
                         .then(|| self.dast.strings.get(el.name).trim())
+                        // Nor one that isn't a name (`name=" "`, `name="p#1"`,
+                        // each an error), which may be spelled as the key
+                        // of an element with none.
+                        .filter(|s| !s.is_empty() && !s.contains(['.', '#', '+', '[']))
                         .filter(|s| {
                             self.names
                                 .id(s)

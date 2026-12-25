@@ -824,6 +824,16 @@ impl Compiler {
         .map_err(one)?;
         ar.warnings.extend(root_warnings);
         boxes.restart_if_needed().map_err(one)?;
+        // An element boxed since it was planned has no ports of its plan.
+        if !planned.style_overrides.is_empty() {
+            for (outlined, tables) in settled.templates.iter().zip(&tables) {
+                for (e, el) in outlined.elems.iter().enumerate() {
+                    if tables.is_box(ElemId::from_index(e)) {
+                        planned.style_overrides.retain(|(n, _), _| *n != el.node);
+                    }
+                }
+            }
+        }
         boxes.enter(Stage::Seal);
         let (sealed, choice_seals, keys, leaf_shapes) =
             stages::seal::seal(dast, &settled, &ar, &tables, &planned.given)?;

@@ -698,6 +698,10 @@ impl<'a> SourceReader<'a> {
                     let first = types.next().flatten();
                     cur = None;
                     ty = first.filter(|_| types.all(|x| x == first));
+                    // What follows is in the option, the only one.
+                    if let [only] = branches[..] {
+                        t = only;
+                    }
                 }
                 Step::Item(_, _) => return Ok((None, last)),
                 // The pick as one option's: that option's template.

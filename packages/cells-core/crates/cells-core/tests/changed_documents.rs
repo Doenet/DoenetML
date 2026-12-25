@@ -1,0 +1,208 @@
+//! Documents the tree changes of `testing::mutate` found: each stopped the
+//! load, and here loads and shows what it should, or is refused where it
+//! is wrong.
+
+mod common;
+use common::text;
+
+use cells_core::Document;
+use cells_core::testing::test_utils::load;
+
+fn shows(src: &str, want: &str) -> Document {
+    let doc = load(src).unwrap_or_else(|e| panic!("{e}: {src}"));
+    assert_eq!(text(&doc, "q"), want, "{src}");
+    doc
+}
+
+fn has(doc: &Document, code: &str) -> bool {
+    doc.diagnostics().iter().any(|d| d.code == code)
+}
+
+#[test]
+fn two_values_are_compared_in_a_repeat_and_in_a_conditional() {
+    shows(
+        r#"<repeat for="1 2" name="r"><boolean name="b">$l = $l</boolean><boolean name="c">$l != $k</boolean></repeat>
+           <list name="l">1 2</list><list name="k">2 1</list><p name="q">$r[1].b $r[2].c</p>"#,
+        "true true",
+    );
+    shows(
+        r#"<conditionalContent condition="true"><boolean name="b"><math>x</math> = <math>y</math></boolean></conditionalContent>
+           <p name="q">$b</p>"#,
+        "false",
+    );
+}
+
+/// Only the comparison is boxed with a list it reads, not the section it
+/// is in.
+#[test]
+fn a_comparison_of_a_boxed_list_leaves_its_section() {
+    shows(
+        r#"<section><p name="q">hello</p><boolean>$l = $l</boolean></section>
+           <list name="l"><graph/><math/></list>"#,
+        "hello",
+    );
+}
+
+#[test]
+fn a_name_in_a_conditional_is_read_in_a_copy_of_what_holds_both() {
+    let copied = |tag: &str| {
+        format!(
+            r#"<{tag} name="m"><conditionalContent condition="$b"><math name="W">3</math></conditionalContent><math name="x">$W + 1</math></{tag}>
+               <{tag} copy="$m" name="n"/><boolean name="b">true</boolean><p name="q">$n.x</p>"#
+        )
+    };
+    shows(&copied("group"), "3 + 1");
+    shows(&copied("section"), "3 + 1");
+}
+
+#[test]
+fn a_list_of_more_than_255_entries_has_its_text() {
+    let entries: Vec<String> = (1..=300).map(|k| k.to_string()).collect();
+    let want = entries.join(", ");
+    shows(
+        &format!(
+            r#"<list name="l">{}</list><p name="q">$l</p>"#,
+            entries.join(" ")
+        ),
+        &want,
+    );
+    let sums: Vec<String> = (2..=301).map(|k| k.to_string()).collect();
+    shows(
+        r#"<function name="f">x+1</function>
+           <functionIterates name="fi" function="$f" initialValue="1" numIterates="300"/>
+           <text name="q">$fi.iterates</text>"#,
+        &sums.join(", "),
+    );
+}
+
+#[test]
+fn a_head_beside_a_tail_and_a_displacement_is_not_used() {
+    shows(
+        r#"<vector displacement="(5,6)" head="c" tail="(1,2)" name="v"/><p name="q">$v.head $v.tail</p>"#,
+        "(6, 8) (1, 2)",
+    );
+}
+
+/// A setting that is true or false reads a reference as a `<boolean>` of it
+/// does: a text or a number is neither, so false, with a warning.
+#[test]
+fn a_text_is_not_true_or_false() {
+    let hidden = |given: &str| {
+        format!(
+            r#"{given}<odeSystem name="o" initialConditions="1" hideInitialCondition="$t"><rightHandSide>x</rightHandSide></odeSystem>
+               <text name="q">$o.hideInitialCondition</text>"#
+        )
+    };
+    let doc = shows(&hidden(r#"<text name="t">hi</text>"#), "false");
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("not true or false"))
+    );
+    shows(&hidden(r#"<number name="t">1</number>"#), "false");
+    shows(&hidden(r#"<boolean name="t">true</boolean>"#), "true");
+}
+
+#[test]
+fn a_list_is_not_the_value_of_a_text_input() {
+    let doc = shows(
+        r#"<textInput><sort>3 1</sort></textInput><p name="q">a</p>"#,
+        "a",
+    );
+    assert!(has(&doc, "cells-value-does-not-fit"));
+}
+
+/// A name that is not one is refused; it takes no other element's place.
+#[test]
+fn a_blank_name_is_an_error_at_its_element() {
+    let doc = shows(
+        r##"<list><p/></list><list name=" "><list/><triangle/></list><p name="p#1">a</p><p name="q">b</p>"##,
+        "b",
+    );
+    assert!(has(&doc, "doenet-e0025"));
+}
+
+#[test]
+fn a_boxed_input_a_style_is_read_from() {
+    shows(
+        r#"<graph><point name="P" markerStyle="$k">(1,2)</point></graph>
+           <textInput name="k"><p>a</p></textInput><p name="q">a</p>"#,
+        "a",
+    );
+}
+
+#[test]
+fn a_boxed_list_in_an_option_is_read_by_name() {
+    shows(
+        r#"<select><option><list name="e" type="math"><graph/></list></option></select><p>$e</p><p name="q">a</p>"#,
+        "a",
+    );
+}
+
+#[test]
+fn a_label_alone_in_a_math() {
+    shows(
+        r#"<math name="m"><label>a</label></math><p name="q">b</p>"#,
+        "b",
+    );
+}
+
+#[test]
+fn a_module_extended_beside_its_variant_control() {
+    let doc = shows(
+        r#"<module name="m"><variantControl variantNames="apple cherry"/><math name="x">3</math></module>
+           <module extend="$m" k="4" name="n"/><p name="q">$n.x</p>"#,
+        "3",
+    );
+    assert!(has(&doc, "doenet-e0004"));
+}
+
+/// What an option of a pick within a pick holds reads its references from
+/// where the option is, however many picks and names lead to it.
+#[test]
+fn an_option_of_a_nested_pick_is_copied_with_what_it_reads() {
+    let nested = |before: &str, first: &str, held: &str| {
+        format!(
+            r#"{before}<select name="o" numToSelect="2" withReplacement><option>{first}
+               <select name="p" numToSelect="2" withReplacement><option><text name="s">a</text>{held}</option></select></option></select>
+               <p name="q">|<group extend="$o[2].p[1]"/>|</p>"#
+        )
+    };
+    shows(
+        &nested(r#"<number name="cc">2</number>"#, "", "$cc"),
+        "|a2|",
+    );
+    shows(&nested("", r#"<number name="z">7</number>"#, "$z"), "|a7|");
+    shows(&nested("", "", "<text>b</text>"), "|ab|");
+}
+
+/// Iterations of text alone hold no component, so each item is blank.
+#[test]
+fn a_repeat_over_a_repeat_of_text() {
+    shows(
+        r#"<repeatForSequence name="r" length="3">f</repeatForSequence>
+           <p name="q"><repeat for="$r" valueName="v">[$v]</repeat></p>"#,
+        "[＿], [＿], [＿]",
+    );
+}
+
+#[test]
+fn a_repeat_over_a_select_that_names_no_item() {
+    shows(
+        r#"<select name="s"><option><math>1</math></option></select>
+           <p name="q"><repeat for="$s">[a]<math>x</math></repeat></p>"#,
+        "[a]x",
+    );
+}
+
+/// The wrong type is told of once, and the rest of both graphs is there.
+#[test]
+fn a_collect_of_no_type_in_a_copied_graph() {
+    let doc = shows(
+        r#"<graph name="g1"><point name="A">(1,2)</point></graph>
+           <graph name="g2"><collect componentType="poimt" from="$g1" name="c"/><point name="B">(3,4)</point></graph>
+           <graph extend="$g2" name="g3"/><p name="q">$g3.B</p>"#,
+        "(3, 4)",
+    );
+    assert!(has(&doc, "doenet-w0073"));
+}

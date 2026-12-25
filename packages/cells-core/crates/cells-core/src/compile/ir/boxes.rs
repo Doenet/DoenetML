@@ -189,6 +189,27 @@ impl<'a> Boxes<'a> {
     }
 }
 
+/// The node of the nearest element written around element `e` of template
+/// `t`, which has none of its own; None when only the document is.
+fn written_around(templates: &[Outlined], t: TemplateId, e: ElemId) -> Option<NodeId> {
+    let (mut t, mut e) = (t, e);
+    loop {
+        let scope = templates[t.index()].elems[e.index()].name_scope;
+        (t, e) = if scope == ROOT_SCOPE {
+            templates[t.index()].parent?
+        } else {
+            (t, scope)
+        };
+        if (t, e) == (TemplateId::new(0), ElemId::new(0)) {
+            return None;
+        }
+        let node = templates[t.index()].elems[e.index()].node;
+        if node != NodeId::NONE {
+            return Some(node);
+        }
+    }
+}
+
 /// Boxing: an element that fails made an `_error` element where it fails, and
 /// what is under it with it. Writes only the boxes table (ADR 0031), and reads
 /// outlining's rows, which it is handed; run by outlining, planning and
@@ -216,7 +237,8 @@ impl Boxes<'_> {
     ///
     /// A clone is boxed silently. Any other element with no node is boxed
     /// all the same, and the failure recorded (the first, when there are
-    /// several) to fail the compile once the stage is done.
+    /// several) for the compile to be made again once the stage is done,
+    /// with the element written around it boxed.
     pub(in crate::compile) fn box_in_place(
         &mut self,
         templates: &[Outlined],
@@ -225,12 +247,20 @@ impl Boxes<'_> {
         e: ElemId,
         error: Error,
     ) {
-        let Elem { node, cloned, .. } = templates[t.index()].elems[e.index()];
+        let Elem {
+            node,
+            cloned,
+            source,
+            ..
+        } = templates[t.index()].elems[e.index()];
         let doomed = subtree(templates, t, e);
+        // One made again in a copied container from what is in error: that
+        // has the error.
+        let told = source != NodeId::NONE && matches!(error, Error::BoxedReferent(_));
         if node != NodeId::NONE {
             self.record(node, &error);
-        } else if !cloned {
-            self.fail(error, None);
+        } else if !cloned && !told {
+            self.fail(error, written_around(templates, t, e));
         }
         for (dt, de) in doomed {
             self.make_box(templates, tables, dt, de, (dt, de) != (t, e));
@@ -270,7 +300,7 @@ impl Boxes<'_> {
             self.here.insert(node);
         } else if !cloned {
             let error = Error::Unsupported(diagnostic.message);
-            self.fail(error, None);
+            self.fail(error, written_around(templates, t, e));
         }
         for (dt, de) in subtree(templates, t, e) {
             self.make_box(templates, tables, dt, de, (dt, de) != (t, e));

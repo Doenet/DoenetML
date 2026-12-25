@@ -193,11 +193,22 @@ impl Seal<'_> {
                         }
                         let now = match &self.view(t).plan(e).props[pi] {
                             Source::Leaf(Leaf::Const(_)) => true,
-                            Source::Flow(Flow::Alias(Arg::Ref(..))) => {
+                            Source::Flow(Flow::Alias(Arg::Ref(..) | Arg::Elem(..)))
+                            | Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(_))) => {
                                 let r = &reads[t.index()][slot];
                                 // One that lands on no typed port (an item of
                                 // an empty list, a whole pick) reads none.
                                 r.iter().all(|&(rt, rs)| missing[rt.index()][rs.index()])
+                            }
+                            // A choice among such ports, after its place
+                            // (a text slider of missing texts).
+                            Source::Flow(Flow::Op(op, args))
+                                if matches!(**op, OpSpec::Vec(VecOp::Choose { .. })) =>
+                            {
+                                args.iter().skip(1).all(|a| {
+                                    matches!(a, Arg::Own(p) if missing[t.index()]
+                                    [offs[t.index()].0[e.index()].offset(p.index()).index()])
+                                })
                             }
                             _ => false,
                         };

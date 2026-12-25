@@ -607,7 +607,8 @@ impl<'c> Builder<'c> {
     /// Where the interface name with name-table id `id` of choice `cid`
     /// lands from `cur`. From the missing value (a choice that is a box,
     /// read as undefined, ADR 0027) it is the missing value: a boxed
-    /// choice has no interface to look the name up in.
+    /// choice has no interface to look the name up in, and one has none for
+    /// a name only what is boxed reads.
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
@@ -615,7 +616,9 @@ impl<'c> Builder<'c> {
         cur: Resolved,
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
-        let u = def.used_at[id];
+        let Some(&u) = def.used_at.get(id) else {
+            return (Resolved::Missing, ScopeId::DOCUMENT);
+        };
         match cur {
             Resolved::Iter(c, s) => {
                 let elems = &def.iface[&def.used[u.index()]].1;
