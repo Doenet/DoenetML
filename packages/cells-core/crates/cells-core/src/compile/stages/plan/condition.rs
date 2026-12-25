@@ -1538,18 +1538,43 @@ impl<'t> CondParser<'t> {
         }
     }
 
-    /// The reference `a` is, where it is one to a number and `b` is the
-    /// word `true` or `false`.
-    fn number_and_word(&self, a: &Operand, b: &Operand) -> Option<NodeId> {
-        let word = matches!(&self.toks[b.span.clone()], [Token::Ident(w)]
-            if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"));
-        match &self.toks[a.span.clone()] {
-            [Token::Cell(p)] if word => self
-                .kind_of(*p)
-                .filter(|k| k.kind == ValueKind::Number)
-                .map(|k| k.node),
-            _ => None,
+    /// Where and why operand `a` is not true or false, where `b` is the
+    /// word `true` or `false` (#3539): a number, a math or a list by a
+    /// reference, or an expression of them. A call that tells
+    /// (`isblank(v)`) is true or false.
+    fn mixed_with_word(&self, a: &Operand, b: &Operand) -> Option<(NodeId, String)> {
+        let word = |o: &Operand| {
+            matches!(&self.toks[o.span.clone()], [Token::Ident(w)]
+                if w.eq_ignore_ascii_case("true") || w.eq_ignore_ascii_case("false"))
+        };
+        if !word(b) || word(a) || self.is_telling_call(&a.span) {
+            return None;
         }
+        let toks = &self.toks[a.span.clone()];
+        if let [Token::Cell(p)] = toks {
+            let k = self.kind_of(*p)?;
+            return match k.kind {
+                ValueKind::List => {
+                    let display = self.dast.macro_display(k.node);
+                    let at = if display.starts_with('<') { "" } else { "$" };
+                    let message = format!("`{at}{display}` is a list, not true or false");
+                    Some((k.node, message))
+                }
+                ValueKind::Text => None,
+                _ => self.not_boolean(a),
+            };
+        }
+        // A text among them is compared, or refused, as a text.
+        let unknown_or_text = |t: &Token| {
+            matches!(t, Token::Cell(p)
+                if self.kind_of(*p).is_none_or(|k| k.kind == ValueKind::Text))
+        };
+        if toks.is_empty() || toks.iter().any(unknown_or_text) {
+            return None;
+        }
+        let message = "a number or a math is compared with `true` or `false`, which it never is: compare it with a number, as `$n != 0`";
+        let node = self.owner().or_else(|| self.src.0.first().copied())?;
+        Some((node, message.to_string()))
     }
 
     /// Where and why operand `a` is not true or false, when it is surely
@@ -2074,14 +2099,18 @@ impl<'t> CondParser<'t> {
         if !self.counting
             && let Some(mix) = self.booleans_mixed(cp, &[&a, &b])
         {
-            return Ok(two_valued(wiring, mix));
+            return Ok(mix_compared(wiring, mix, rel));
+        }
+        // A number compared with `true` or `false` (#3539).
+        if !self.counting
+            && let Some((node, message)) = self
+                .mixed_with_word(&a, &b)
+                .or_else(|| self.mixed_with_word(&b, &a))
+        {
+            return Ok(mix_compared(wiring, cp.ar.type_mix(node, &message), rel));
         }
         let mix = match (self.boolean_ref(&a), self.boolean_ref(&b)) {
             _ if self.counting => None,
-            // A number compared with `true` or `false` (#3539).
-            (None, None) => self
-                .number_and_word(&a, &b)
-                .or_else(|| self.number_and_word(&b, &a)),
             (Some(m), None) if self.not_boolean(&b).is_some() => Some(m),
             (None, Some(m)) if self.not_boolean(&a).is_some() => Some(m),
             _ => None,
@@ -2092,7 +2121,7 @@ impl<'t> CondParser<'t> {
                 Some(k) if k.kind == ValueKind::Number => not_a_boolean(&display, k.kind),
                 _ => boolean_as_number(&display),
             };
-            return Ok(two_valued(wiring, cp.ar.type_mix(m, &message)));
+            return Ok(mix_compared(wiring, cp.ar.type_mix(m, &message), rel));
         }
         // A text compared alone is compared as a text, never as the number
         // it writes (VALUES-1.4): ordered, it can never hold, a type mix; `=` and
@@ -2280,6 +2309,18 @@ impl<'t> CondParser<'t> {
             }
             self.pos += 1;
         }
+        // Parentheses around one boolean say nothing: `($b) = true`.
+        let mut span = start..self.pos;
+        while span.len() > 2
+            && self.toks[span.start] == Token::LParen
+            && self.matching(span.start).ok() == Some(span.end - 1)
+        {
+            span = span.start + 1..span.end - 1;
+        }
+        if span.len() == 1 && self.is_boolean(&span) {
+            let numeric = self.numeric_of(cp, span.clone())?;
+            return Ok(Operand { span, numeric });
+        }
         // A call that tells a boolean, alone, is `cmp`'s to read.
         let alone = self.is_telling_call(&(start..self.pos))
             && self.relation().is_none()
@@ -2406,6 +2447,11 @@ impl<'t> CondParser<'t> {
         {
             return None;
         }
+        self.owner()
+    }
+
+    /// The tag whose content the condition is.
+    fn owner(&self) -> Option<NodeId> {
         let first = *self.src.0.first()?;
         let d = self.dast;
         NodeId::below(d.len())
@@ -2471,6 +2517,16 @@ fn same_truth(wiring: &mut ElemWiring, a: Port, rel: &str, b: Port) -> Port {
 fn two_valued(wiring: &mut ElemWiring, blank: Source) -> Port {
     let blank = wiring.hidden(blank);
     wiring.hidden(Source::computed(OpSpec::Truthy, vec![blank]))
+}
+
+/// A comparison by `rel` with a type mix (a blank) on a side: a blank
+/// equals nothing, so only `!=` holds (VALUES-1.3).
+fn mix_compared(wiring: &mut ElemWiring, blank: Source, rel: &str) -> Port {
+    let held = two_valued(wiring, blank);
+    match rel {
+        "!=" => wiring.hidden(Source::computed(OpSpec::Not, vec![held])),
+        _ => held,
+    }
 }
 
 /// Where a condition holding a text value is planned from, for its
