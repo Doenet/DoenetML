@@ -5,6 +5,7 @@
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::{Error, Result};
 use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{Pivot, Post, RigidOpts, SymKind, VecOp};
@@ -254,12 +255,13 @@ pub(super) fn plan_vertices(
             Wire::constant(0.0),
         ]
     } else if 2 * n > MAX_VEC_IN {
-        let w = ctx.warn(
-            "cells-polygon-center-unsupported",
+        let w = ctx.warn_with(
+            LIMIT,
             &format!(
                 "the center, perimeter and area of a polygon of more than {} vertices are not supported",
                 MAX_VEC_IN / 2
             ),
+            &limit_args(ctx.component_type().tag(), Some(MAX_VEC_IN / 2)),
         );
         [(); 4].map(|_| Wire::undefined(w))
     } else {

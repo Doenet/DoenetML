@@ -607,7 +607,7 @@ pub enum Error {
     #[error("<collect> componentType '{0}' is not a known tag")]
     BadCollectType(String),
     /// A `<collect>` lacks its `from` reference or its `componentType`.
-    #[error("<collect> needs a 'from' reference and a 'componentType'")]
+    #[error("A `<collect>` needs a `from` reference and a `componentType`.")]
     BadCollect,
     /// A `<callAction>` names an action its target's tag does not have,
     /// where the DoenetML decides the tag: an action that can never act

@@ -35,6 +35,7 @@ import {
     GENERATED_KEYS_FILE,
     SUPPORTED_LOCALES_FILE,
     catalogParseErrors,
+    cellsCodesRaised,
     multilinePatterns,
     numberingSystemOverrides,
     allowedPluralCategories,
@@ -245,7 +246,7 @@ const diagnosticUsage = collectDiagnosticUsage();
 for (const [code, key] of Object.entries(DIAGNOSTIC_CODES)) {
     if (!DIAGNOSTIC_CODE_PATTERN.test(code)) {
         problems.push(
-            `src/diagnostics.ts: "${code}" is not a well-formed diagnostic code (doenet-[weia]NNNN)`,
+            `src/diagnostics.ts: "${code}" is not a well-formed diagnostic code (doenet-[weia]NNNN, or cells-words)`,
         );
     }
     if (!englishKeySet.has(key)) {
@@ -291,7 +292,11 @@ for (const use of diagnosticUsage.codes) {
     }
 }
 
-const codedCallSites = new Set(diagnosticUsage.codes.map((use) => use.key));
+// The cells core raises its own codes in Rust, which the source scan skips.
+const codedCallSites = new Set([
+    ...diagnosticUsage.codes.map((use) => use.key),
+    ...[...cellsCodesRaised()].filter(isDiagnosticCode),
+]);
 
 // 8: every registered code is actually raised, unless it says it is retired.
 //

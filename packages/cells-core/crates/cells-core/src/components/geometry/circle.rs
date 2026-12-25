@@ -249,7 +249,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ctx.warn_at_attribute(
                 "through",
                 "cells-circle-points-in-a-line",
-                "three points in a line make no circle",
+                "No circle goes through three points that lie on one line.",
                 &[],
             );
         }

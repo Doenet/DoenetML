@@ -3833,3 +3833,43 @@ parsons-duplicate-blocks =
 
 tabular-column-cells-ignored =
     The `<cell>`s of a `<column>` in a `<tabular>` are ignored, because a `<tabular>` is built row by row. Put the cells in `<row>`s, and use the `<column>` only for its width, alignment and borders.
+
+# --- The cells core's own diagnostics (codes `cells-…`) ---------------------
+#
+# Component and attribute names in backticks are DoenetML and stay in English.
+
+collect-missing-from-or-component-type =
+    A `<collect>` needs a `from` reference and a `componentType`.
+
+select-from-sequence-coprime-ignored-for-one =
+    `coprime` is ignored, because only one number is selected.
+
+circle-through-points-in-a-line =
+    No circle goes through three points that lie on one line.
+
+line-through-one-point-twice =
+    The two points this `<line>` goes through are the same point, so they do not make a line.
+
+cobweb-polyline-point-invalid =
+    The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.
+
+label-labels-nothing =
+    This `<label>` labels nothing, so it is shown as text. Write it inside what it labels, or name that with `for`.
+
+ref-no-text =
+    This `<ref>` has no content, and what it links to has no title or number to show, so it shows ???. Write the link's text inside the `<ref>`.
+
+spreadsheet-cell-displaced =
+    This `<cell>` is not shown, because a later cell is placed at the same row and column.
+
+style-definitions-not-needed =
+    `<styleDefinitions>` is not needed. Write its `<styleDefinition>`s without it.
+
+# Something past what can be computed, or not supported yet. Several
+# situations share this message. $limit is a whole number, given only when
+# $hasLimit is `true`; $componentType is a DoenetML tag and stays in English.
+cells-limit-reached =
+    { $hasLimit ->
+        [true] This `<{ $componentType }>` needs more than can be computed, so part of it is missing. The limit is { $limit }.
+       *[other] This `<{ $componentType }>` needs something that is not supported yet, so part of it is missing.
+    }
