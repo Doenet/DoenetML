@@ -65,6 +65,13 @@ is `Math`, it has a math's props, and a reference, a renderer and a
 diagnostic see a math. `ComponentType::Tuple`, and a `<math>` settled as
 a `<point>`, go away.
 
+Amended 2026-12-25 (#3480): entry cells are for a tuple whose text names
+something, `($a, 2)`, which writes to what it names and so keeps its size.
+One that names nothing, `(1,2)`, is a value and takes any value given to
+it. It is held as one expression, and its entry ports are read from that
+(`SymKind::Entry`, then `SymKind::EntryNumber` where the entry is written
+as a number), so they follow a value of another shape.
+
 ### 2. Values with entries are one shape, read alike
 
 A **value with entries** is a point, a vector, coords, a math holding a
