@@ -146,12 +146,24 @@ impl<'a> SourceReader<'a> {
     pub(in crate::compile) fn plan_matrix_entry(
         &self,
         ar: &mut Arenas,
-        (p, ty): (RefId, ComponentType),
+        of: (RefId, ComponentType),
         (i, j): (i64, i64),
+    ) -> Option<RefId> {
+        self.plan_entry_inside(ar, of, &[i, j])
+    }
+
+    /// The entry at `path`, each index 1-based, inside the value of the
+    /// math plan `p` names, of type `ty`, as `$m[1]` reads one of a math
+    /// held whole (a vector in angle brackets, #4400).
+    pub(in crate::compile) fn plan_entry_inside(
+        &self,
+        ar: &mut Arenas,
+        (p, ty): (RefId, ComponentType),
+        path: &[i64],
     ) -> Option<RefId> {
         let mut plan = ar.refs[p.index()].clone();
         plan.prop = Some(RefProp::of(ty, ty.handle_sel()?));
-        for k in [i, j] {
+        for &k in path {
             plan.entries.push(EntryIndex {
                 index: IndexPlan::constant(k),
                 width: EntryIndex::IN_HANDLE,
@@ -7600,6 +7612,22 @@ impl<'a> SourceReader<'a> {
             return None;
         }
         Some(entries.len()).filter(|&n| crate::components::values::math::holds_entries(n))
+    }
+
+    /// Whether element `e` of template `t` is a `<math>` written as a
+    /// vector of two entries in angle brackets, `⟨1,2⟩`: one expression,
+    /// its entries read inside it (#4400).
+    pub(in crate::compile) fn writes_a_vector(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        el.node != NodeId::NONE
+            && el.component_type == el.planned_as
+            && el.component_type.resolve_prop("entries").is_some()
+            && self.math_text(self.dast.children(el.node)).is_ok_and(|mt| {
+                matches!(
+                    expr::bracket_parts(mt.tokens()),
+                    Some((crate::sym::Brackets::Angle, parts)) if parts.len() == 2
+                ) && !self.lists_an_entry(t, e, &mt)
+            })
     }
 
     /// Whether element `e` of template `t` is a `<math>` written as a tuple

@@ -162,14 +162,6 @@ steps:
           shows: "[(1,2)] [graph]"
           renders:
               P: { coords: [1, 2] }
-expectedFailures:
-    cells:
-        ref: "#3371"
-        reason: "an array from an input is an error at the point, not a blank coordinate with an info, and the drag throws"
-        fails:
-            - 'after the load: no info at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
 ```
 
 ```yaml case
@@ -226,12 +218,6 @@ steps:
           references:
               - { ref: $C.x, value: -1 }
               - { ref: $C.y, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3373"
-        reason: "a complex coordinate is NaN as written; one typed is taken"
-        fails:
-            - "after the load: $C.x is"
 ```
 
 ```yaml case
@@ -240,13 +226,6 @@ doenetML: |
     <setup><math name="m">⟨1,2⟩</math><math name="n" format="latex">\langle 3,4 \rangle</math></setup>
     <p name="p">$m $n|<point>$m</point> <point>$n</point> <point coords="$m"/> <point>$m + (1,1)</point> <vector>$m</vector></p>
 expect: { showsOf: [{ name: p, shows: "\\langle 1, 2 \\rangle \\langle 3, 4 \\rangle|(1, 2) (3, 4) (1, 2) (2, 3) (1, 2)" }] }
-expectedFailures:
-    cells:
-        ref: "#4400"
-        reason: "a vector held in a math gives no coordinates"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
 ```
 
 ```yaml case

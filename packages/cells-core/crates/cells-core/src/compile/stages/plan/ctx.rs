@@ -3499,6 +3499,21 @@ impl<'a> PlanCtx<'_, 'a> {
         rd.dast.attr_peek(node, name).and_then(|a| rd.attr_text(a))
     }
 
+    /// The text an input that `p` names starts with, when it is written
+    /// there as text alone.
+    pub(crate) fn prefill_text(&self, p: RefId) -> Option<String> {
+        let rd = &self.p.rd;
+        let (t, e) = rd.static_target(&self.p.ar, self.t, p)?;
+        let el = rd.referent_row(t, e);
+        if el.node == NodeId::NONE {
+            return None;
+        }
+        ["prefill", "prefillLatex"]
+            .iter()
+            .find_map(|name| rd.dast.attr_peek(el.node, name))
+            .and_then(|a| rd.attr_text(a))
+    }
+
     /// Whether the brackets in the element's own text, or in that of its
     /// attribute `name`, don't balance, so they are ignored: a piece they
     /// leave unreadable is a blank, with nothing more said than the lint

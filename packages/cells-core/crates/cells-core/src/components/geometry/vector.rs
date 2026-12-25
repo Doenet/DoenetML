@@ -255,6 +255,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         )
     } else if let Some(nodes) = &attrs.children {
         content = lone_cell(ctx, nodes);
+        if let Some(p) = content {
+            super::point::warn_input_not_coordinates(ctx, ComponentType::Vector, None, p)?;
+        }
         let coords = match content {
             Some(p) if let Some(three) = spatial(ctx, p)? => three,
             Some(p) if ctx.names_live_math(p) => vec![Source::coord(p, 0), Source::coord(p, 1)],

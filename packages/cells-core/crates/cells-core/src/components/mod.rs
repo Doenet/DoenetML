@@ -2623,6 +2623,13 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether a component of type `ty` is one a graph has no place for, a
+/// paragraph or a division: it isn't drawn there, with a warning at the
+/// graph (graph.children, #4061).
+pub(crate) fn has_no_place_in_a_graph(ty: ComponentType) -> bool {
+    matches!(ty.tag(), "p" | "div") || ty.def().list_item == Some(ListItemRole::Section)
+}
+
 /// Whether attribute `attr` of a `<tag>` is a boolean one read by its
 /// declaration (`AttrKind::Flag`), which may be a condition. `hide` is read
 /// apart (`Planning::hide_condition`), as is a container's hold.
@@ -3377,7 +3384,7 @@ mod tests {
         // `among_live_choices`: a choice whose place others move (#4447).
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
-        const PLAN_CTX_METHODS: usize = 271;
+        const PLAN_CTX_METHODS: usize = 272;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

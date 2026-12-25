@@ -285,10 +285,17 @@ impl View {
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
                 continue;
             }
-            // A graph draws no slider, which keeps its value (a warning
-            // at the graph, graph.children, #4263).
+            // A graph draws no slider, which keeps its value, nor text, a
+            // paragraph or a division (a warning at the graph,
+            // graph.children, #4263, #4061).
             if is_tag(doc, owner, "graph")
-                && matches!(child, Child::Component(k) if is_tag(doc, k, "slider"))
+                && match child {
+                    Child::Component(k) => {
+                        is_tag(doc, k, "slider")
+                            || crate::components::has_no_place_in_a_graph(doc.component_type(k))
+                    }
+                    Child::Text(text) => !text.trim().is_empty(),
+                }
             {
                 continue;
             }

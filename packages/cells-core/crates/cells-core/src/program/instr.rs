@@ -339,6 +339,15 @@ pub enum SymKind {
     /// scalar has no entries, so every index into one is the missing value
     /// and a write through it is dropped (ADR 0041, amended).
     EntryInside,
+    /// Coordinate `k` (input 1) of the value input 0 holds, read as a
+    /// point: [`SymKind::Entry`], but an array, a set or an interval isn't
+    /// coordinates (LISTS-2.9), so it gives the missing value and takes no
+    /// write (#3371).
+    CoordEntry,
+    /// How many coordinates the value input 0 holds gives a point:
+    /// [`SymKind::Count`], but 1, the blank, of a value that isn't
+    /// coordinates.
+    CoordCount,
     /// Term `k` (input 0) of a math sequence from input 1 by input 2 (a
     /// `<sequence type="math">` whose length follows a value): `from +
     /// (k - 1) step`, expanded and simplified as a sequence counted when
@@ -1812,7 +1821,9 @@ impl SymKind {
                 from: 1,
             },
             SymKind::ListItem => Entries::Takes { item: true },
-            SymKind::Entry | SymKind::EntryInside => Entries::Takes { item: false },
+            SymKind::Entry | SymKind::EntryInside | SymKind::CoordEntry => {
+                Entries::Takes { item: false }
+            }
             SymKind::ListAtMost { .. } | SymKind::PointInSpace => Entries::Keeps,
             _ => Entries::None,
         }
@@ -1831,6 +1842,7 @@ impl SymKind {
             } => 1,
             SymKind::Entry
             | SymKind::EntryInside
+            | SymKind::CoordEntry
             | SymKind::ListItem
             | SymKind::PointInSpace
             | SymKind::ListAtMost { .. } => 1,
@@ -2105,6 +2117,7 @@ impl SymKind {
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
+            | SymKind::CoordEntry
                 | SymKind::ListItem
                 | SymKind::PointInSpace
                 | SymKind::ListAtMost { .. }
@@ -2292,6 +2305,7 @@ impl OpSpec {
                 | SymKind::Coordinate
                 | SymKind::Derivative
                 | SymKind::Count
+                | SymKind::CoordCount
                 | SymKind::ListCount
                 | SymKind::ListAtMost { .. }
                 | SymKind::NumberAsMath { .. }
@@ -2337,6 +2351,7 @@ impl OpSpec {
                 | SymKind::SetRelation { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
+                | SymKind::CoordEntry
                 | SymKind::ListItem
                 | SymKind::PointInSpace,
             ) => 2,
@@ -2703,6 +2718,8 @@ mod arity {
             OpSpec::Sym(SymKind::Entry),
             OpSpec::Sym(SymKind::EntryInside),
             OpSpec::Sym(SymKind::Count),
+            OpSpec::Sym(SymKind::CoordEntry),
+            OpSpec::Sym(SymKind::CoordCount),
             OpSpec::Sym(SymKind::JoinWith {
                 n: 3,
                 kinds: 0,
@@ -3119,6 +3136,8 @@ mod arity {
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
+                    SymKind::CoordEntry => 160,
+                    SymKind::CoordCount => 161,
                     SymKind::NearestAlong { .. } => 150,
                     SymKind::PackLists { .. } => 151,
                     SymKind::TextListJoin { .. } => 153,
@@ -3128,7 +3147,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 188;
+    const N_TAGS: usize = 190;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

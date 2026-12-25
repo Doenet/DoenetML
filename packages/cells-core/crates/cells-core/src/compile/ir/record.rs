@@ -2039,6 +2039,18 @@ impl Reader<'_> {
                         Source::Flow(Flow::Math(id)) => {
                             v = self.plan_coord(ar, t, id, &[]);
                         }
+                        // One that is no real number, `sqrt(-1)`, is its
+                        // math (#3373).
+                        ref given
+                            if given
+                                .literal()
+                                .is_some_and(|v| v.is_nan() && !crate::program::is_missing(v)) =>
+                        {
+                            let toks = toks()?;
+                            if let Ok(id) = crate::compile::ir::lower::parse(&toks, &mut ar.arena) {
+                                v = self.plan_coord(ar, t, id, &toks);
+                            }
+                        }
                         ref given if given.literal().is_some() => {
                             v = self.exact_literal(ar, v, &toks()?);
                         }

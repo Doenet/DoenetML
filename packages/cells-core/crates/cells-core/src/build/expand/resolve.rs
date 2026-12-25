@@ -50,7 +50,7 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = one {
                     self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
-                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::CoordEntry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
                     // Its number, or the symbol that shows it (`(a, 2)`).
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
@@ -89,7 +89,7 @@ impl<'c> Builder<'c> {
                 if let &[slot] = targets.as_slice()
                     && let Some(expr) = self.math_target(slot)
                 {
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::CoordCount), &[expr], scope));
                 }
                 self.const_slot(targets.len() as f64)
             }

@@ -654,6 +654,23 @@ spec! {
         expect { "E.coords" = (9, 5), "F.coords" = (9, 5, 7) }
     }
 
+    case "an input that starts with an array gives a blank coordinate, with an info (#3371)" {
+        doenet r#"<mathInput name="mi" prefill="[5,6]"><label>mi</label></mathInput><point name="P">$mi</point><text name="t">$P</text>"#;
+        diagnostics["doenet-i0053"]
+        expect { "t.value" = "＿" }
+    }
+
+    // A coordinate that is no real number is its math (#3373), and a point
+    // worked out from maths keeps their symbols (#4400, #4070).
+    case "a complex coordinate, and symbols in arithmetic over points, keep their math" {
+        doenet r#"<point name="C">(sqrt(-1), 1)</point><point name="D" x="sqrt(-4)" y="2"/>
+                  <math name="m">⟨1,2⟩</math><math name="n">(a,2)</math>
+                  <point name="E">$m + (1,1)</point><vector name="F">2$n</vector>
+                  <graph><polygon name="g" vertices="$m $n+(1,b)"/></graph>
+                  <text name="t">$C $D $E $F $g.vertices $E.x</text>"#;
+        expect { "E.x" = 2, "E.y" = 3, "t.value" = "(i, 1) (2 i, 2) (2, 3) (2 a, 4) (1, 2), (a + 1, b + 2) 2" }
+    }
+
     case "refused: a list in xs whose count follows a value" {
         doenet r#"<mathInput name="n" prefill="2"><label>n</label></mathInput><sequence name="s" to="$n"/><point name="P" xs="$s"/>"#;
         diagnostics["cells-unsupported"]

@@ -1093,6 +1093,17 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
+        SymKind::CoordEntry => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.is_coordinates(h))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
+        SymKind::CoordCount => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.is_coordinates(h))
+                .map_or(1.0, |h| engine.count(h) as f64)
+        }
         SymKind::EntryInside => {
             out[0] = handle(v(0))
                 .filter(|&h| engine.has_entries(h))

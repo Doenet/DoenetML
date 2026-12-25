@@ -230,6 +230,10 @@ pub(super) fn plan_as(
         }
         _ => None,
     };
+    if let Some(p) = follows {
+        let attribute = attrs.coords.as_ref().map(|_| "coords");
+        warn_input_not_coordinates(ctx, component_type, attribute, p)?;
+    }
     // Coordinates with a list among them whose count follows a value
     // (`($s, 7)`, #4315): as many as the math they make has in the tick.
     let live = match (&attrs.coords, &attrs.children) {
@@ -639,6 +643,25 @@ pub(super) fn warn_not_coordinates(
             ctx.warn_decided("doenet-i0053", &message, &args);
         }
     }
+}
+
+/// `doenet-i0053` ([`warn_not_coordinates`]) where `p`, all that gives the
+/// coordinates, names a math input that starts with what isn't coordinates
+/// (`prefill="[5,6]"`): said at the load, since what it holds can change
+/// (#3371).
+pub(super) fn warn_input_not_coordinates(
+    ctx: &mut PlanCtx<'_, '_>,
+    component_type: ComponentType,
+    attribute: Option<&str>,
+    p: RefId,
+) -> Result<()> {
+    if ctx.reference_type(p)? == Some(ComponentType::MathInput)
+        && let Some(text) = ctx.prefill_text(p)
+        && let Some((kind, suggestion)) = not_coordinates(&text)
+    {
+        warn_not_coordinates(ctx, component_type, attribute, &text, kind, suggestion);
+    }
+    Ok(())
 }
 
 pub(super) fn given_coords(coords: Vec<Source>, id: impl Fn(usize) -> GivenId) -> Vec<Wire> {
