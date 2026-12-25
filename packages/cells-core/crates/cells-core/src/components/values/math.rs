@@ -743,14 +743,17 @@ fn planned_math(
                 Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
                 _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
             };
-            // Symbolic text alone, simplified or expanded: its state holds
+            // Text alone that is no number as written (`2+3`, ADR 0043),
+            // simplified or expanded: its state holds
             // what is written to it, and its expression is that simplified,
             // so a value written (`x + x` by an `<updateValue>`) shows
             // simplified, `2 x`, as the current core's (#4325).
             if post != Post::None
                 && attrs.assumptions.is_none()
-                && !ctx.expr_is_numeric(id)
                 && ctx.expr_reads_nothing(id)
+                && !ctx.source_text(&Source::math(id)).is_some_and(|t| {
+                    crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
+                })
             {
                 // Saved and shared as what the children give (#4325).
                 let held = wiring.hidden_wire(Wire::given_as(

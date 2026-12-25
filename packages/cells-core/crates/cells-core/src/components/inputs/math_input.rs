@@ -769,12 +769,36 @@ pub(super) fn bound_expr(
             // runs back through the chain's scalar inverses to its one
             // changeable number (`2$n` set to 50 gives `n` 25), as the
             // current core does.
-            Some(id) => match arg {
-                Arg::Ref(p, _) => ctx.lowered_math(*p),
-                _ => None,
+            Some(id) => {
+                let handle = Source::Flow(Flow::MathHandle(id, Post::None));
+                match arg {
+                    Arg::Ref(p, _) => match ctx.lowered_math(*p) {
+                        Some(lowered) => lowered,
+                        // A math no path of names leads to (one picked, one
+                        // of a repeat), or a coordinate of one: its
+                        // expression, or its number, which takes a math that is no number
+                        // as one named does (ADR 0139). The document keeps
+                        // that only where a math holds it.
+                        None if ctx.expr_is_numeric(id)
+                            && ctx.ref_kind(*p) == Some(ValueKind::Math)
+                            && held_by_a_math(ctx, *p) =>
+                        {
+                            let number = wiring.hidden(Source::op(
+                                OpSpec::Sym(SymKind::NumberAsMath {
+                                    writes: true,
+                                    symbolic: true,
+                                }),
+                                vec![*arg],
+                            ));
+                            let expr = wiring.hidden(handle);
+                            Source::held_of(expr, number)
+                        }
+                        None => handle,
+                    },
+                    _ => handle,
+                }
+                .into()
             }
-            .unwrap_or(Source::Flow(Flow::MathHandle(id, Post::None)))
-            .into(),
             None => Wire::absent(),
         },
         _ => Wire::absent(),
@@ -1105,6 +1129,17 @@ fn point_coordinate(ctx: &mut PlanCtx<'_, '_>, arg: &Arg) -> bool {
             .ref_of_elem(p)
             .and_then(|q| ctx.reference_type(q).ok().flatten())
             .is_some_and(|ty| ty == ComponentType::Point)
+}
+
+/// Whether what reference `p` names, if a number, may be one a math holds:
+/// no property, which no path of names leads to (`$s.q` of a choice's
+/// option, `$r[1].q`, a list's entry), or a coordinate of a `<math>`'s tuple.
+fn held_by_a_math(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> bool {
+    match ctx.ref_prop_name(p) {
+        None => ctx.ref_of_elem(p).is_none(),
+        // `$m.x`, `$m.y`: a tuple's entries, a private sequence.
+        Some(name) => name == "entries",
+    }
 }
 
 /// Which of a math input's display settings take its own defaults, not

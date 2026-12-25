@@ -1210,6 +1210,19 @@ impl<'a> Planning<'a> {
                     })
                 })
                 .collect();
+            // A picked math's extend that writes how the content is read
+            // reads the math picked its own way, as a math of it does
+            // (`<math simplify>$s.q</math>`), and writes through to it.
+            if !names_one
+                && display.len() == own_attrs.len()
+                && own_attrs.iter().any(|o| rereads_content(o))
+                && matches!(ty.def().extend_value, Some(ExtendValue::Expr(_)))
+                && self.rd.ref_value_kind(&self.ar, t, p) == Some(ValueKind::Math)
+            {
+                let props = self.extended_expr(t, e, p)?;
+                self.tables[t.index()].plans[e.index()].props = props;
+                return Ok(());
+            }
             if display.len() == own_attrs.len() {
                 self.plan_bare_copy(t, e);
                 let props = &mut self.tables[t.index()].plans[e.index()].props;
@@ -1337,6 +1350,35 @@ impl<'a> Planning<'a> {
                 }
             }
         }
+        // An extend of a math that writes `simplify` or `expand`: what its
+        // source holds, read its own way (REFERENCES-2.3), so a value
+        // written to either is both's. Text that names something writes to
+        // what it names, which both read already.
+        if let Some(r) = referent.filter(|_| {
+            copy != CopyKind::Copy
+                && copy != CopyKind::CopyWithState
+                && !has_children
+                && (own_attrs.iter()).any(|o| rereads_content(o))
+                && own_attrs.iter().all(|o| {
+                    rereads_content(o)
+                        || ty.prop_defs().iter().any(|d| {
+                            matches!(d.from, PropFrom::Display | PropFrom::Style)
+                                && d.name.eq_ignore_ascii_case(o)
+                        })
+                })
+        }) && self.echo_referent_type(t, e, referent) == Some(ty)
+        {
+            for (id, port) in self.content_held(ty, &wiring) {
+                self.planned.shares.push(Share {
+                    t,
+                    e,
+                    port,
+                    referent: r,
+                    id,
+                    seed: false,
+                });
+            }
+        }
         self.store_wiring(t, e, wiring);
         // An echo the extend does not write is its referent's (ADR 0124),
         // as the merged record the planner read makes the attribute, so
@@ -1360,6 +1402,43 @@ impl<'a> Planning<'a> {
             }
         }
         Ok(())
+    }
+
+    /// The ports of `wiring`, a `<math>`'s, that hold its text where the
+    /// text names nothing, before `simplify` and `expand`: its value for a
+    /// number, else its expression, and one an entry for a tuple.
+    fn content_held(&self, ty: ComponentType, wiring: &ElemWiring) -> Vec<(GivenId, Port)> {
+        let port = |name| ty.prop_index(name).map(Port::table);
+        let (Some(value), Some(expr)) = (port("value"), port("expr")) else {
+            return Vec::new();
+        };
+        let own = |k: usize, or: Port| {
+            let id = GivenId::Children(k as u32);
+            (id, wiring.given_port(id).unwrap_or(or))
+        };
+        match wiring.source_of(value) {
+            Some(&Source::Flow(Flow::MathValue(id))) if self.ar.arena.no_cells(id) => {
+                let math = !self.ar.arena.is_numeric(id)
+                    || crate::compile::stages::seal::types::written_math(
+                        &self.ar,
+                        self.rd.dast,
+                        id,
+                    );
+                vec![own(0, if math { expr } else { value })]
+            }
+            Some(Source::Flow(Flow::MathValue(_))) | None => Vec::new(),
+            Some(_) if ty.shape().sequence_position("entries").is_none() => Vec::new(),
+            Some(_) => (wiring.sequence_ports("entries").into_iter().enumerate())
+                .map(|(k, port)| own(k, port))
+                .filter(|&(_, port)| match wiring.source_of(port) {
+                    Some(Source::Leaf(Leaf::Given(..))) => true,
+                    Some(&Source::Flow(
+                        Flow::MathHandle(id, _) | Flow::MathEntry(id) | Flow::WrittenEntry(id),
+                    )) => self.ar.arena.no_cells(id),
+                    _ => false,
+                })
+                .collect(),
+        }
     }
 
     /// What extend `p` of element `e` (its referent `first`) takes from
@@ -1693,6 +1772,14 @@ pub(super) struct Inherited {
 /// components: a bare copy aliases its referent; a copy with
 /// its own attributes keeps the shared state those attributes supply, and
 /// shares the rest with its referent, in both directions.
+/// Whether attribute `name` says how a math's content is read and leaves
+/// what it holds alone.
+fn rereads_content(name: &str) -> bool {
+    ["simplify", "expand"]
+        .iter()
+        .any(|a| a.eq_ignore_ascii_case(name))
+}
+
 #[cfg(test)]
 mod tests {
     use crate::testing::dast::{document, el, load, mac};
