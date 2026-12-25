@@ -19,6 +19,8 @@ const MAX_REFERENTS: u32 = 32;
 /// over to what lies beyond it.
 enum Found {
     Const(f64),
+    /// The type's default: nothing writes one.
+    Default(f64),
     /// A value only the running document knows, and, on what draws in a
     /// style's colors, what a 0 in it gives way to.
     Live(Source, Option<Box<Found>>),
@@ -57,21 +59,80 @@ impl<'a> Planning<'a> {
         if !is_absent(planned) {
             return Ok(());
         }
+        let before = plan.props.len();
         let source = if !component_type.style_is_trailing() {
             // A type that declares its own is read through it.
             let own = component_type
                 .prop_index("styleNumber")
                 .expect("a type with a style number of its own");
             Source::own(Port::table(own))
-        } else if !self.style_written {
+        } else if !self.style_written && self.style_named.is_empty() {
             // Nothing writes one: the default, from the types alone.
             Source::constant(self.style_default(t, e))
         } else {
-            let found = self.style_walk(t, e, false)?;
+            let found = match self.style_walk(t, e, false)? {
+                Found::Default(v) => self.style_unwritten(t, e, v),
+                found => found,
+            };
             self.found_source(t, e, component_type, found)
         };
-        self.tables[t.index()].plans[e.index()].props[pi] = source;
+        let plan = &mut self.tables[t.index()].plans[e.index()];
+        plan.props[pi] = source;
+        // What spares the style number (a `fixLocation`, INHERITANCE-1.2)
+        // spares the ports it is made of.
+        let made = before as u16..plan.props.len() as u16;
+        for by in &mut plan.hold.0 {
+            if by.spares.contains(&(pi as u16)) {
+                by.spares.extend(made.clone());
+            }
+        }
         Ok(())
+    }
+
+    /// The style number of element `e`, which nothing writes, `default`: a
+    /// value a change sets where a reference names it (ATTRIBUTES-2.4), its
+    /// source's for an extend of one a reference names.
+    fn style_unwritten(&mut self, t: TemplateId, e: ElemId, default: f64) -> Found {
+        let beyond = |source| Found::Live(source, Some(Box::new(Found::Const(default))));
+        if !self.rd.own_row(t, e).copy.unlinked()
+            && let Some((rt, re, _)) = self.style_referent(t, e)
+            && self.style_is_named(rt, re)
+            // Not one its source takes from where it sits (INHERITANCE-1.5).
+            && matches!(self.style_walk(rt, re, false), Ok(Found::Default(_)))
+            && let Some(source) = self.style_of(t, (rt, re), 0)
+        {
+            return beyond(source);
+        }
+        if self.style_is_named(t, e) {
+            return beyond(Source::given(default));
+        }
+        Found::Const(default)
+    }
+
+    /// Whether a reference may name element `e`'s `styleNumber`
+    /// ([`named_styles`]).
+    fn style_is_named(&self, t: TemplateId, e: ElemId) -> bool {
+        let node = self.rd.own_row(t, e).node;
+        !self.style_named.is_empty()
+            && node != NodeId::NONE
+            && name_of(self.rd.dast, node).is_some_and(|name| self.style_named.contains(&name))
+    }
+
+    /// The `styleNumber` of element `of`, read from template `t`, itself
+    /// `hops` templates up from the element that asked. None where `of` is
+    /// in no template around `t`, or has none.
+    fn style_of(&mut self, t: TemplateId, of: (TemplateId, ElemId), hops: u32) -> Option<Source> {
+        let (mut at, mut up) = (t, 0);
+        while at != of.0 {
+            // Any element of a template is enclosed as its first is.
+            (at, _, _) = self
+                .rd
+                .enclosing_row(at, ElemId::new(0))
+                .filter(|r| r.0 != at)?;
+            up += 1;
+        }
+        self.container_flag(of.0, of.1, hops + up, "styleNumber")
+            .map(Source::reference)
     }
 
     /// A `styleNumber` given by a reference on what draws in a style's
@@ -164,7 +225,7 @@ impl<'a> Planning<'a> {
     fn style_walk(&mut self, t: TemplateId, e: ElemId, graphical: bool) -> Result<Found> {
         let row = self.rd.own_row(t, e);
         let graphical = graphical || row.component_type.draws_in_style_colors();
-        self.style_walk_at(t, e, 0, graphical, Some((t, e, row)), 0)
+        self.style_walk_at(t, e, 0, graphical, Some((t, e, row)), 0, true)
     }
 
     /// The walk from element `k` of the chain of element `e` and its
@@ -173,6 +234,10 @@ impl<'a> Planning<'a> {
     /// `e`, `hops` templates down from the element that asked: the first
     /// that writes a style number. A reference found on what draws in a
     /// style's colors gives way to the rest of the walk where it holds 0.
+    /// `own`: `e` is the element that asked. Where a reference names a
+    /// style number, a literal is the value of what writes it, which a
+    /// change sets and what takes it follows (ATTRIBUTES-2.4).
+    #[allow(clippy::too_many_arguments)]
     fn style_walk_at(
         &mut self,
         t: TemplateId,
@@ -181,6 +246,7 @@ impl<'a> Planning<'a> {
         graphical: bool,
         mut k: Option<(TemplateId, ElemId, &'a Elem)>,
         mut depth: u32,
+        own: bool,
     ) -> Result<Found> {
         while let Some((kt, ke, krow)) = k {
             let next = self
@@ -218,7 +284,24 @@ impl<'a> Planning<'a> {
                     // in a style's colors, or around it, is read as if it
                     // weren't written (INHERITANCE-1.5).
                     Some(Found::Const(v)) if v == 0.0 && graphical => {}
-                    Some(Found::Const(v)) => return Ok(Found::Const(v)),
+                    Some(Found::Const(v)) => {
+                        let unlinked = self.rd.own_row(t, e).copy.unlinked();
+                        let source = if self.style_named.is_empty() {
+                            None
+                        } else if !own {
+                            self.style_of(t, (t, e), hops)
+                        } else if depth == 0 || unlinked {
+                            Some(Source::given(v))
+                        } else {
+                            self.style_of(t, (kt, ke), hops)
+                        };
+                        let Some(source) = source else {
+                            return Ok(Found::Const(v));
+                        };
+                        let beyond =
+                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
+                        return Ok(Found::Live(source, beyond));
+                    }
                     Some(Found::Live(source, _)) => {
                         // A graphical object's own, which a 0 the DoenetML
                         // gives makes a warning (`warn_style_zero`).
@@ -230,35 +313,51 @@ impl<'a> Planning<'a> {
                         {
                             self.ar.style_refs.push((krow.node, kt, p));
                         }
-                        let beyond = if graphical {
-                            Some(Box::new(self.style_walk_at(
-                                t,
-                                e,
-                                hops,
-                                graphical,
-                                next,
-                                depth + 1,
-                            )?))
-                        } else {
-                            None
-                        };
+                        let beyond =
+                            self.style_beyond(t, e, hops, graphical, (next, depth + 1), own)?;
                         return Ok(Found::Live(source, beyond));
                     }
                     // Not a number: as if not written.
-                    None => {}
+                    Some(Found::Default(_)) | None => {}
                 }
             }
             depth += 1;
             k = next;
         }
+        // A container that writes none, which a change may give one.
+        if !own
+            && self.style_is_named(t, e)
+            && let Some(source) = self.style_of(t, (t, e), hops)
+        {
+            let beyond = self.style_beyond(t, e, hops, graphical, (None, 0), true)?;
+            return Ok(Found::Live(source, beyond));
+        }
         match self.rd.enclosing_row(t, e) {
             Some((pt, pe, prow)) => {
                 let graphical = graphical || prow.component_type.draws_in_style_colors();
                 let hops = hops + u32::from(pt != t);
-                self.style_walk_at(pt, pe, hops, graphical, Some((pt, pe, prow)), 0)
+                self.style_walk_at(pt, pe, hops, graphical, Some((pt, pe, prow)), 0, false)
             }
-            None => Ok(Found::Const(if graphical { 1.0 } else { 0.0 })),
+            None => Ok(Found::Default(if graphical { 1.0 } else { 0.0 })),
         }
+    }
+
+    /// What a 0 found on the walk gives way to, on what draws in a style's
+    /// colors: the walk from there on.
+    fn style_beyond(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        hops: u32,
+        graphical: bool,
+        (k, depth): (Option<(TemplateId, ElemId, &'a Elem)>, u32),
+        own: bool,
+    ) -> Result<Option<Box<Found>>> {
+        if !graphical {
+            return Ok(None);
+        }
+        self.style_walk_at(t, e, hops, graphical, k, depth, own)
+            .map(|found| Some(Box::new(found)))
     }
 
     /// The element element `e` of template `t` refers to, when the
@@ -334,7 +433,7 @@ impl<'a> Planning<'a> {
         found: Found,
     ) -> Source {
         match found {
-            Found::Const(v) => Source::constant(v),
+            Found::Const(v) | Found::Default(v) => Source::constant(v),
             Found::Live(source, beyond) => {
                 let v = self.style_arg(t, e, component_type, source);
                 let rounded = Source::Flow(Flow::op(OpSpec::Round, vec![v]));
@@ -540,11 +639,59 @@ impl<'a> Planning<'a> {
         if let Source::Leaf(Leaf::Const(v)) = source {
             return Arg::Const(v);
         }
+        if let Source::Leaf(Leaf::Given(..)) = source {
+            return self.hidden_given_flag(t, e, "styleNumber", source);
+        }
         let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
         let mut wiring = ElemWiring::resume(component_type, ports);
         let port = wiring.hidden(source);
         self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
         Arg::Own(port)
+    }
+}
+
+/// The name element `n` writes, in lower case.
+fn name_of(dast: &Dast, n: NodeId) -> Option<String> {
+    let text = dast.attr_children(dast.attr_peek(n, "name")?).first()?;
+    Some(dast.str(*text).trim().to_ascii_lowercase())
+}
+
+/// The names, in lower case, of the components whose `styleNumber` a
+/// reference may name (`$c.styleNumber`), and of those they extend, whose
+/// style number theirs is.
+pub(super) fn named_styles(dast: &Dast) -> std::collections::HashSet<String> {
+    let mut named = std::collections::HashSet::new();
+    if !dast.mentions_part("styleNumber") {
+        return named;
+    }
+    let nodes = || (0..dast.len() as u32).map(NodeId::new);
+    for n in nodes() {
+        if let [.., of, prop] = dast.macro_path(n)
+            && dast.strings.get(*prop).eq_ignore_ascii_case("styleNumber")
+        {
+            named.insert(dast.strings.get(*of).to_ascii_lowercase());
+        }
+    }
+    let extends: Vec<(String, String)> = nodes()
+        .filter_map(|n| {
+            let name = name_of(dast, n)?;
+            let of = dast
+                .attr_children(dast.attr_peek(n, "extend")?)
+                .iter()
+                .find_map(|&m| dast.macro_path(m).last())?;
+            Some((name, dast.strings.get(*of).to_ascii_lowercase()))
+        })
+        .collect();
+    loop {
+        let n = named.len();
+        for (name, of) in &extends {
+            if named.contains(name) {
+                named.insert(of.clone());
+            }
+        }
+        if named.len() == n {
+            return named;
+        }
     }
 }
 

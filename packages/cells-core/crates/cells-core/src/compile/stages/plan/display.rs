@@ -216,6 +216,8 @@ impl Planning<'_> {
             };
             let kind = component_type
                 .prop_type(row.name)
+                // One of its own is no echo's.
+                .filter(|_| !echo.drawn)
                 .and_then(|ty| ty.value_kind())
                 .or(echo_kind(echo));
             let source = match self.rd.attr_text(a) {
@@ -231,6 +233,21 @@ impl Planning<'_> {
                     self.choice_text(&crate::components::derived::words_shown(&text))
                 }
                 Some(text) => self.echo_literal(kind, &text),
+                // What the renderer alone draws by, a text: what is written
+                // together, a number as it shows.
+                None if echo.drawn && echo.text() => {
+                    let (scope, nodes) = (
+                        self.rd.own_row(t, e).name_scope,
+                        (d.attr_children(a).iter().copied())
+                            .filter(|&n| matches!(d.kind(n), NodeKind::Text | NodeKind::Macro))
+                            .collect::<Vec<NodeId>>(),
+                    );
+                    let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
+                    let mut wiring = ElemWiring::resume(component_type, ports);
+                    let held = self.plan_text_of(t, e, scope, &mut wiring, &nodes, true);
+                    self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
+                    Source::own(held?)
+                }
                 None => self.echo_reference(t, e, a, row.name, kind)?,
             };
             let source = if echo.integer {
