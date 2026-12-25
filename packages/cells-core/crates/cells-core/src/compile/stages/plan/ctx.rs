@@ -2170,6 +2170,21 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.target_through_one(self.t, p)
     }
 
+    /// Whether `p` names whole what holds several maths, one value here: a
+    /// list input, or a repeat or a collect ([`Reader::holds_several`]).
+    pub(crate) fn reads_as_list(&self, p: RefId) -> bool {
+        let r = &self.p.ar.refs[p.index()];
+        let [Step::Elem(x)] = r.steps[..] else {
+            return false;
+        };
+        r.prop.is_none()
+            && r.entries.is_empty()
+            && self
+                .p
+                .rd
+                .holds_several(self.p.rd.template_up(self.t, r.hops), x)
+    }
+
     /// Reference `p` to a select of one whose pick is one list written
     /// whole, as that list; None for any other.
     pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
@@ -3134,6 +3149,18 @@ impl<'a> PlanCtx<'_, 'a> {
         let rows = (0..).zip(operands);
         self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
             .filter_map(|(k, p)| p.map(|p| (k, EntryOf::Operand(p))))
+            .collect();
+    }
+
+    /// Record what each of a list's `pieces` names, whose display settings
+    /// the entries it gives take (#4658).
+    pub(crate) fn piece_rows(&mut self, pieces: &[ListPiece]) {
+        let rows = (0..).zip(pieces);
+        self.p.tables[self.t.index()].plans[self.e.index()].entry_elems = rows
+            .filter_map(|(k, piece)| match piece {
+                ListPiece::Reference(p) | ListPiece::Element(p) => Some((k, EntryOf::Piece(*p))),
+                ListPiece::Text(_) | ListPiece::Math(_) => None,
+            })
             .collect();
     }
 

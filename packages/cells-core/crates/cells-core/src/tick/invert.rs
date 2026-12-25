@@ -1047,6 +1047,49 @@ impl RequestEngine<'_> {
                         _ => false,
                     }
                 }
+                // A list of texts joined from others: each the items where
+                // it stands, for as many as it holds (ACTIONS-1.4).
+                Op::Sym(_, _, s, start)
+                    if matches!(
+                        self.program.syms[s.index()].kind,
+                        SymKind::TextListJoin { .. }
+                    ) =>
+                {
+                    use crate::program::text_ops::{SplitBy, joined_items, split};
+                    let SymKind::TextListJoin { n, lists } = self.program.syms[s.index()].kind
+                    else {
+                        unreachable!("matched above")
+                    };
+                    let inputs = self.program.operands_at(start, n as usize);
+                    // All of it or none (#4106).
+                    let refused = !inputs.iter().all(|&c| self.entry_lands(c));
+                    let d = desired[0].expect("the first output is asked: checked above");
+                    match self.sym.texts.as_mut() {
+                        Some(texts) if !refused => {
+                            let want = split(texts.get(d).unwrap_or(""), SplitBy::ListEntry);
+                            let have: Vec<Vec<String>> = inputs
+                                .iter()
+                                .enumerate()
+                                .map(|(k, c)| {
+                                    let text = texts.get(self.cells[c.index()]).unwrap_or("");
+                                    joined_items(text, k < 64 && lists >> k & 1 == 1)
+                                })
+                                .collect();
+                            let fits = want.len() == have.iter().map(Vec::len).sum::<usize>();
+                            let mut at = 0;
+                            for (&input, have) in inputs.iter().zip(&have).filter(|_| fits) {
+                                let items: Vec<&str> =
+                                    want[at..at + have.len()].iter().map(|x| x.trim()).collect();
+                                at += have.len();
+                                if items != *have {
+                                    produced.write(input, texts.intern(&items.join(", ")));
+                                }
+                            }
+                            fits
+                        }
+                        _ => false,
+                    }
+                }
                 // A subset of the reals: the desired subset, as the
                 // subset writes it, to what it reads (`<subsetOfReals>`).
                 Op::Sym(_, _, s, start)
