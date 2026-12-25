@@ -277,6 +277,46 @@ impl SourceReader<'_> {
         Some(n)
     }
 
+    /// The first number of the sequence that element `e` of template `t`,
+    /// the value of an iteration, goes through, when the DoenetML fixes it
+    /// and it counts by ones: value `v` is then the iteration's position
+    /// moved by it. `None` for any other element.
+    pub(in crate::compile) fn counts_from(&self, t: TemplateId, e: ElemId) -> Option<i64> {
+        let d = self.dast;
+        if !self.outlined(t).elems[e.index()].iteration_value {
+            return None;
+        }
+        let (pt, pe) = self.outlined(t).parent?;
+        let mut row = &self.outlined(pt).elems[pe.index()];
+        // `<repeat for="$s">`: the sequence it names.
+        if row.component_type.def().machinery == Some(crate::components::Machinery::RepeatFor) {
+            let a = d.attr_peek(row.attr_node(d, "for"), "for")?;
+            let &[n] = d.attr_children(a) else {
+                return None;
+            };
+            if d.kind(n) != NodeKind::Macro || d.macro_path(n).len() != 1 || d.macro_has_index(n) {
+                return None;
+            }
+            let (hops, s) = self.lookup(pt, row.name_scope, d.macro_path(n)[0]).ok()??;
+            row = &self.outlined(self.template_up(pt, hops)).elems[s.index()];
+            if row.extend.is_some() || row.node == NodeId::NONE || d.str(row.node) != "sequence" {
+                return None;
+            }
+        }
+        let written = |name: &str| d.attr_peek(row.attr_node(d, name), name);
+        if written("exclude").is_some()
+            || written("type").is_some()
+            || (written("to").is_some() && written("length").is_some())
+        {
+            return None;
+        }
+        let whole = |name: &str| match written(name) {
+            None => Some(1),
+            Some(a) => self.attr_text(a)?.trim().parse::<i64>().ok(),
+        };
+        (whole("step")? == 1).then(|| whole("from")).flatten()
+    }
+
     /// How many iterations repeat `e` of template `t` makes, when its
     /// DoenetML fixes it: a `<repeatForSequence>` with literal parameters,
     /// a `<repeat>` over literal pieces (`for="1 2"`). `None` otherwise.

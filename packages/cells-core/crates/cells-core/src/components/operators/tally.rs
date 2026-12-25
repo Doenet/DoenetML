@@ -131,6 +131,17 @@ enum Written {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    // Categories written as nothing are an error at them, and it counts as
+    // if they weren't written (DIAGNOSTICS-2.8, #4216).
+    if ctx
+        .written_attr_text("categories")
+        .is_some_and(|t| t.trim().is_empty())
+    {
+        ctx.error_not_boxing(&Error::BadValue {
+            attr: "categories".into(),
+            text: String::new(),
+        });
+    }
     let empty = ctx.empty_list_kinds(&attrs.children);
     let entries = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // A collection whose count only the run knows: its items past the

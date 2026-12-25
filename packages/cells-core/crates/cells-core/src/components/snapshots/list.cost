@@ -1,7 +1,7 @@
 text alone is a list of maths, split at its commas: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 an empty entry between commas, and a reference beside text (LISTS-1.6): cells 23 · essential 0 · constant 23 · instrs 0 · components 11
 a constraint written in a list of numbers is left out, with a warning: cells 23 · essential 4 · constant 19 · instrs 0 · components 5
-a module's list attribute replaced by a copy: cells 109 · essential 0 · constant 109 · instrs 0 · components 140
+a module's list attribute replaced by a copy: cells 79 · essential 0 · constant 79 · instrs 0 · components 140
 a literal type names the entry type: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 points written in it make a list of points: cells 17 · essential 4 · constant 13 · instrs 0 · components 5
 a property of an entry written as a component is that component's (LISTS-1.5): cells 18 · essential 3 · constant 15 · instrs 0 · components 7
@@ -9,8 +9,8 @@ every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · consta
 a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 entries inside its extend come after the source's (REFERENCES-1.6): cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
-the text of a list of a count only the run knows is its live entries: cells 218 · essential 7 · constant 65 · instrs 146 · components 78
-its text and older count name name nothing there either: cells 137 · essential 7 · constant 54 · instrs 76 · components 42
+the text of a list of a count only the run knows is its live entries: cells 158 · essential 7 · constant 67 · instrs 84 · components 78
+its text and older count name name nothing there either: cells 107 · essential 7 · constant 55 · instrs 45 · components 42
 a list's text names nothing: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a list's older count name names nothing: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
