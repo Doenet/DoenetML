@@ -2,7 +2,9 @@ a designated value is the singular response, a function by its formula: cells 68
 response names the input; a submit checks it: cells 40 · essential 12 · constant 15 · instrs 12 · components 3
 nothing entered earns no credit (ANSWERS-1.9): cells 111 · essential 36 · constant 27 · instrs 46 · components 16
 matchBlanks (ANSWERS-1.9): cells 94 · essential 31 · constant 23 · instrs 38 · components 18
-an outside text input is read as submitted: cells 60 · essential 20 · constant 19 · instrs 20 · components 8
+an outside input is no response of an answer with an input: cells 187 · essential 63 · constant 43 · instrs 79 · components 30
+a response no award reads leaves justSubmitted true: cells 102 · essential 39 · constant 23 · instrs 38 · components 13
+an outside text input is credited at the submission: cells 54 · essential 18 · constant 19 · instrs 16 · components 6
 a bare answer makes the math input it reads: cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 an input child is the response, and credit waits for the next submit: cells 41 · essential 12 · constant 16 · instrs 12 · components 3
 awards with content: the most credited one that matches: cells 55 · essential 12 · constant 23 · instrs 19 · components 6
@@ -91,7 +93,7 @@ the values a when reads are responses where nothing else is: cells 47 · essenti
 points named as responses are recorded as tuples: cells 53 · essential 19 · constant 23 · instrs 10 · components 11
 considerAsResponses records a point, and the when reads live values: cells 51 · essential 14 · constant 24 · instrs 12 · components 10
 considerAsResponses names inputs: cells 64 · essential 20 · constant 15 · instrs 28 · components 9
-a value considered a response beside an input: cells 41 · essential 13 · constant 16 · instrs 11 · components 9
+a value considered a response beside an input: cells 41 · essential 13 · constant 16 · instrs 11 · components 8
 considerAsResponses naming an entry records it (#3680): cells 33 · essential 7 · constant 19 · instrs 6 · components 11
 considerAsResponses naming a text records it (ANSWERS-2.1): cells 27 · essential 6 · constant 16 · instrs 4 · components 8
 an award of credit 0 that holds is awarded: cells 48 · essential 12 · constant 19 · instrs 16 · components 5

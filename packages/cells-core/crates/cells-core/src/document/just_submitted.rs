@@ -2,13 +2,15 @@
 //! amended): set by a submit, and cleared by any tick that changes what
 //! its credit depends on, until the next submit.
 
-use super::{CellIdx, CompIdx, Document};
-use crate::components::Scored;
+use super::{CellIdx, Child, CompIdx, Document};
+use crate::components::{ResponseKind, Scored};
 
 /// One answer's `justSubmitted` cell and the essential cells its credit
 /// depends on: those its credit reads, through any computation, and those
-/// its live responses read, but not the copies its submit takes; and the
-/// edit being typed in each input whose value is one of those.
+/// the live responses it credits read, but not the copies its submit
+/// takes; and the edit being typed in each input whose value is one of
+/// those. A response its credit reads only to say whether anything was
+/// entered clears it where that changes (answer.just-submitted, #3737).
 #[derive(Debug, Clone)]
 pub(crate) struct Watch {
     /// Its `justSubmitted`, an essential cell its submit sets to 1.
@@ -18,6 +20,10 @@ pub(crate) struct Watch {
     /// Its `numSubmissions`, `credit` and `creditLive`: a tick that counts
     /// a submission records the credit it then earns (#3009).
     store: Option<(CellIdx, CellIdx, CellIdx)>,
+    /// Its responses, each its live cell, the copy a submit took and
+    /// whether it is a choice's place, where its credit reads one of them
+    /// only through whether anything was entered; else none.
+    entered: Vec<(CellIdx, CellIdx, bool)>,
 }
 
 impl Document {
@@ -85,27 +91,75 @@ impl Document {
         if let Some((live, submitted)) = self.list_response(c) {
             pairs.extend(live.into_iter().zip(submitted));
         }
-        let submitted: Vec<CellIdx> = pairs.iter().map(|&(_, s)| s).collect();
         let essentials = self.essentials();
         let mut seen = vec![false; self.cells.len()];
-        // What its credit as submitted reads (`creditLive`, #3009), its
-        // recorded `credit` reading nothing.
-        let live = ty.prop_index("creditLive").unwrap_or(credit);
-        let mut todo: Vec<CellIdx> = vec![cells[live]];
-        todo.extend(pairs.iter().map(|&(live, _)| live));
-        let mut out = Vec::new();
-        while let Some(cell) = todo.pop() {
-            if std::mem::replace(&mut seen[cell.index()], true) {
-                continue;
-            }
-            if essentials.contains(&cell.index()) {
-                if cell != just && !submitted.contains(&cell) {
-                    out.push(cell);
-                }
-                continue;
-            }
-            todo.extend(self.program.needs(cell).inputs());
+        // Whether anything was entered, which its credit is multiplied by:
+        // followed only where it isn't told apart.
+        let entered = ty
+            .prop_index("entered")
+            .map(|pi| cells[pi])
+            .filter(|&e| self.program.producer_of(e).is_some());
+        if let Some(e) = entered {
+            seen[e.index()] = true;
         }
+        let mut out = Vec::new();
+        let mut walk = |from: Vec<CellIdx>| {
+            let mut todo = from;
+            while let Some(cell) = todo.pop() {
+                if std::mem::replace(&mut seen[cell.index()], true) {
+                    continue;
+                }
+                let submitted = pairs.iter().any(|&(_, s)| s == cell);
+                if essentials.contains(&cell.index()) {
+                    if cell != just && !submitted {
+                        out.push(cell);
+                    }
+                    continue;
+                }
+                todo.extend(self.program.needs(cell).inputs());
+            }
+            pairs
+                .iter()
+                .map(|&(_, s)| seen[s.index()])
+                .collect::<Vec<bool>>()
+        };
+        // What its credit as submitted reads (`creditLive`, #3009), its
+        // recorded `credit` reading nothing; then the live value of each
+        // response read there. A hand-graded answer's credit reads none:
+        // any response of its is what a person grades.
+        let live = ty.prop_index("creditLive").unwrap_or(credit);
+        let mut read = walk(vec![cells[live]]);
+        let hand = ty
+            .prop_index("handGraded")
+            .is_some_and(|pi| self.cells[cells[pi].index()] == 1.0);
+        if entered.is_none() || hand {
+            read.fill(true);
+        }
+        walk(
+            pairs
+                .iter()
+                .zip(&read)
+                .filter(|&(_, &read)| read)
+                .map(|(&(live, _), _)| live)
+                .collect(),
+        );
+        // A choice's response is its place, 0 or missing where none is
+        // chosen; any other's number (a boolean's, a count) is entered.
+        let choice = self.children(c).any(|k| {
+            matches!(k, Child::Component(k) if matches!(
+                self.component_type(k).response(),
+                Some(ResponseKind::Index(_))
+            ))
+        });
+        let entered = if read.iter().all(|&read| read) {
+            Vec::new()
+        } else {
+            let own = |s: CellIdx| cells.contains(&s);
+            pairs
+                .iter()
+                .map(|&(live, s)| (live, s, choice && own(s)))
+                .collect()
+        };
         // The edit being typed in each input whose value it depends on,
         // not yet entered: the first keystroke after a submit makes it not
         // just submitted, as the current core's comparison of
@@ -128,7 +182,48 @@ impl Document {
             just,
             cells: out,
             store,
+            entered,
         })
+    }
+
+    /// Whether a response whose value `cell` holds is entered (ANSWERS-1.9):
+    /// a math not wholly blank and, a list, with an entry; a text not all white
+    /// space; a choice's place; any other value there is.
+    fn is_entered(&self, cell: CellIdx, choice: bool) -> bool {
+        use crate::program::ValueType;
+        let v = self.cells[cell.index()];
+        if v.is_nan() {
+            return false;
+        }
+        match self.value_types[cell.index()] {
+            ValueType::Math => {
+                let h = crate::sym::Handle::from_value(v);
+                let engine = &self.math.engine;
+                !engine.is_wholly_blank(h) && engine.list_count(h) > 0
+            }
+            ValueType::Text => self.text_of(v).is_some_and(|s| !s.trim().is_empty()),
+            ValueType::Number => !choice || v > 0.0,
+        }
+    }
+
+    /// The writes that clear each answer's `justSubmitted` where whether
+    /// anything is entered now is not what it was at its submission, once
+    /// a tick has settled what is (answer.just-submitted).
+    pub(super) fn entered_clears(&self) -> Vec<crate::Request> {
+        self.watches()
+            .iter()
+            .filter(|w| !w.entered.is_empty() && self.cells[w.just.index()] == 1.0)
+            .filter(|w| {
+                let any = |cell: fn(&(CellIdx, CellIdx, bool)) -> CellIdx| {
+                    w.entered.iter().any(|p| self.is_entered(cell(p), p.2))
+                };
+                any(|p| p.0) != any(|p| p.1)
+            })
+            .map(|w| crate::Request {
+                cell: w.just,
+                value: 0.0,
+            })
+            .collect()
     }
 
     /// The writes a tick adds to `writes`: 0 to each answer's

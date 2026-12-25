@@ -1126,8 +1126,8 @@ impl<'a> Planning<'a> {
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
-        let credit = if hand || match_blanks || (!own && entered_by.is_empty()) {
-            credit
+        let (credit, entered) = if hand || match_blanks || (!own && entered_by.is_empty()) {
+            (credit, Source::constant(1.0))
         } else {
             let mut entered = own.then_some(responded_port);
             for r in entered_by {
@@ -1170,8 +1170,10 @@ impl<'a> Planning<'a> {
                 });
             }
             let credit = wiring.hidden(credit);
-            let entered = entered.expect("a guard");
-            Source::computed(OpSpec::Mul, vec![credit, entered])
+            (
+                Source::computed(OpSpec::Mul, vec![credit, ports.entered]),
+                Source::own(entered.expect("a guard")),
+            )
         };
         let responded = Source::own(responded_port);
         // No credit before the first submission (ANSWERS-1.9, #3009): a
@@ -1229,6 +1231,7 @@ impl<'a> Planning<'a> {
             // Recorded at a submission, from `creditLive` (#3009).
             credit: Source::given(0.0),
             creditLive: credit,
+            entered,
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,
@@ -4889,19 +4892,21 @@ fn empty_list_if_missing(live: Arg) -> Source {
 }
 
 /// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
-/// not missing, and a `list` input's with an entry.
+/// not wholly blank, as one emptied in its editor is (#3781), and a `list`
+/// input's with an entry.
 fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
-    let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
-    let entered = if list {
-        let count = wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::ListCount),
-            vec![port],
-        ));
-        wiring.hidden(Source::computed(OpSpec::Min, vec![finite, count]))
-    } else {
-        finite
-    };
-    Source::computed_k(OpSpec::NanTo, entered, 0.0)
+    let blank = wiring.hidden(Source::computed(OpSpec::Sym(SymKind::IsBlank), vec![port]));
+    let entered = Source::computed(OpSpec::Not, vec![blank]);
+    if !list {
+        return entered;
+    }
+    let entered = wiring.hidden(entered);
+    let count = wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::ListCount),
+        vec![port],
+    ));
+    let some = wiring.hidden(Source::computed_k(OpSpec::NanTo, count, 0.0));
+    Source::computed(OpSpec::Min, vec![entered, some])
 }
 
 /// What an answer's form planned of it, beside what every form plans alike
