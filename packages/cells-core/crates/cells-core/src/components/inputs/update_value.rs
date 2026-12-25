@@ -240,6 +240,33 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             "this <updateValue> can never act: its newValue has {new_dims} coordinates, and its target, written with {dims}, can't change its dimension."
         )));
     }
+    // So for one computed from points and tuples (`$P + (1, 1, 1)`), and
+    // for a number (`7`), which is one coordinate; and a point is no value a
+    // number can take.
+    if attrs.r#type.is_none()
+        && let Some(v) = attrs.newValue.as_ref()
+        && let Some(Source::Flow(Flow::Alias(Arg::Ref(p, _)))) = &attrs.target
+    {
+        let reason = match kind {
+            Some(ValueKind::Number) if reads_coordinates(ctx, &v.nodes)? => {
+                Some("its newValue is a point, which its number target can't hold".to_string())
+            }
+            Some(ValueKind::Point) => ctx.ref_written_dims(*p).and_then(|dims| {
+                let of = sum_dims(ctx, &v.nodes)?;
+                let bad = of.into_iter().find(|&n| n != dims)?;
+                Some(format!(
+                    "its newValue is written with {bad} coordinate{}, and its target, written with {dims}, can't change its dimension",
+                    if bad == 1 { "" } else { "s" }
+                ))
+            }),
+            _ => None,
+        };
+        if let Some(reason) = reason {
+            return Err(crate::error::Error::ActionCannotAct(format!(
+                "this <updateValue> can never act: {reason}."
+            )));
+        }
+    }
     // A written `type` that disagrees with the target's is an error at
     // it, and ignored: the target's is used. A number and a math agree
     // (`doenet-e0096`, ACTIONS-1.3).
@@ -335,6 +362,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .filter(|_| !overridden)
             .or((kind == Some(ValueKind::Text)).then_some("text")),
         target_expr.is_some().then_some(post),
+        kind == Some(ValueKind::Point),
         &mut wiring,
     )?;
     let target_expr = target_expr.map_or_else(Wire::absent, Wire::from);
@@ -425,7 +453,8 @@ fn list_new_value(
 /// reference, a condition as a `<boolean>`'s content is (`not $b`), or
 /// else math text: with `post` (`simplify`), for a target that may hold
 /// an expression, the expression where the text reads as one (ADR 0043),
-/// `post` applied; otherwise its number. With `type="boolean"` it is
+/// `post` applied; otherwise its number. For a point (`to_point`), points
+/// computed with are the point they make. With `type="boolean"` it is
 /// read as a `<boolean>`'s content; with `type="text"` it is text: one
 /// reference, or its text and references joined (ADR 0053); with
 /// `type="number"`, a number. Absent when not given.
@@ -434,6 +463,7 @@ fn new_value(
     v: Option<ValueChildren>,
     ty: Option<&str>,
     mut post: Option<Post>,
+    to_point: bool,
     wiring: &mut ElemWiring,
 ) -> Result<Wire> {
     let Some(v) = v else {
@@ -473,6 +503,16 @@ fn new_value(
         // math.
         _ if reads_as_condition(ctx, &v.nodes) => Wire::own(ctx.condition(&v.nodes, wiring)?),
         _ => match ctx.value_of(&v)? {
+            // One that reads a point or a vector (`$v.tail + (1, 1)`) has
+            // no number: the expression alone (#4098).
+            Source::Flow(Flow::Math(id)) if reads_coordinates(ctx, &v.nodes)? => {
+                // For coordinates, evaluated as them (updateValue.coordinates).
+                let post = match to_point {
+                    true => Post::Simplify,
+                    false => post.unwrap_or(Post::None),
+                };
+                Source::Flow(Flow::MathHandle(id, post)).into()
+            }
             // Math text: the expression when the type pass reads it as one
             // (ADR 0043), `post` applied, else its number.
             Source::Flow(Flow::Math(id)) if let Some(post) = post => {
@@ -483,6 +523,57 @@ fn new_value(
             source => Wire::scalar(source, GivenId::Attr(attr::newValue, 0)),
         },
     })
+}
+
+/// Whether math text reads a point, a vector or a prop of one that is
+/// coordinates (`$P`, `$v.tail`).
+fn reads_coordinates(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Result<bool> {
+    let (toks, _) = ctx.math_tokens(nodes)?;
+    Ok(toks.iter().any(|tok| {
+        matches!(tok, Token::Cell(p)
+            if ctx.entry_kind(&ListEntry::Ref(*p)) == Some(ValueKind::Point))
+    }))
+}
+
+/// How many coordinates each term of math text written as a sum has, as far
+/// as it is written: a tuple its entries, a point its own, a number alone
+/// one. None where a term is anything else but a multiple of those.
+fn sum_dims(ctx: &mut PlanCtx<'_, '_>, nodes: &[crate::dast::NodeId]) -> Option<Vec<usize>> {
+    let (toks, _) = ctx.math_tokens(nodes).ok()?;
+    if let [Token::Num(_)] | [Token::Op('-'), Token::Num(_)] = &toks[..] {
+        return Some(vec![1]);
+    }
+    let mut out = Vec::new();
+    let mut depth = 0i32;
+    let mut term: Vec<Token> = Vec::new();
+    let mut dims_of = |term: &[Token]| {
+        // A number before it, `2$P` or `2(1, 2)`, multiplies it.
+        let rest = match term {
+            [Token::Num(_), Token::Op('*'), rest @ ..] | [Token::Num(_), rest @ ..] => rest,
+            all => all,
+        };
+        match rest {
+            [Token::Cell(p)] => ctx.ref_written_dims(*p),
+            rest => crate::compile::api::tuple_entries(rest).map(|e| e.len()),
+        }
+    };
+    for tok in toks {
+        if depth == 0 && matches!(tok, Token::Op('+' | '-')) {
+            if !term.is_empty() {
+                out.push(dims_of(&term)?);
+                term.clear();
+            }
+            continue;
+        }
+        if tok.opens() {
+            depth += 1;
+        } else if tok.closes() {
+            depth -= 1;
+        }
+        term.push(tok);
+    }
+    out.push(dims_of(&term)?);
+    Some(out)
 }
 
 /// Whether text reads as a condition: a comparison, a connective or a

@@ -362,4 +362,32 @@ spec! {
         doenet r#"<repeatForSequence from="5" to="6" valueName="v" name="r"><mathInput name="mv" bindValueTo="$v"><label>v</label></mathInput></repeatForSequence><updateValue name="uv" target="$r[2].v" newValue="100"/>"#;
         diagnostics["cells-request-lands-nowhere", "cells-action-never-acts"]
     }
+
+    // A new value computed from points (#4098): the point they make, for a
+    // point; as written, for a math.
+    case "a new value reads points and a vector's props" {
+        doenet r#"<vector name="v" tail="(1,1)" head="(4,3)"/><point name="P">(1,2)</point><math name="m">x</math>
+                  <updateValue name="shift" target="$v.tail" newValue="$v.tail+(1,1)"/><updateValue name="twice" target="$v" newValue="2$v"/>
+                  <updateValue name="move" target="$P" newValue="2$P+(1,1)"/><updateValue name="back" target="$P" newValue="-$P"/>
+                  <updateValue name="sum" target="$m" newValue="$P+(1,1)"/>"#;
+        act("shift", "updateValue")
+        expect { "v.tail" = (2, 2), "v.head" = (4, 3) }
+        act("twice", "updateValue")
+        expect { "v.tail" = (2, 2), "v.head" = (6, 4) }
+        act("move", "updateValue")
+        expect { "P.coords" = (3, 5) }
+        act("sum", "updateValue")
+        expect { "m.expr" = "(3, 5) + (1, 1)" }
+        act("back", "updateValue")
+        expect { "P.coords" = (-3, -5) }
+    }
+
+    // One whose dimension the target can't have, or a point for a number, is
+    // an error at load (#4120, INTERACTION-1.6).
+    case "a new value of points that its target can't hold is an error at load" {
+        doenet r#"<point name="P">(1,2)</point><number name="n">3</number>
+                  <updateValue target="$P" newValue="$P+(1,1,1)"/><updateValue target="$P" newValue="(1,1,1)-2$P"/><updateValue target="$P" newValue="7"/>
+                  <updateValue target="$n" newValue="$P+(1,1)"/><updateValue target="$P" newValue="$P-(1,1)"/><updateValue target="$n" newValue="$P.x+1"/>"#;
+        diagnostics["cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts", "cells-action-never-acts"]
+    }
 }
