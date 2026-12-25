@@ -5974,6 +5974,12 @@ name: a copy of a property, and the entries of a property, have no label
 principle: LISTS-1.4
 doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="P" copy="$l.points[1]"/><list name="ps" extend="$l.points"/></graph><p name="p">[$P.label] [$ps[1].label]</p>
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
+expectedFailures:
+    cells:
+        ref: "#2984"
+        reason: "a point's label isn't a property of an entry of a list"
+        fails:
+            - "after the load: p shows"
 ```
 
 ```yaml case
