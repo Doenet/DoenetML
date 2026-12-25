@@ -3224,7 +3224,9 @@ mod tests {
         // `shown_by` and `operands_kind`: the display settings a number in a
         // list shows by in a text, and whether a sort's are numbers
         // (LISTS-1.5).
-        const PLAN_CTX_METHODS: usize = 248;
+        // `held_copy`: a copy of a list written whole is a list of its own,
+        // holding what that loads with (COPIES-1.1).
+        const PLAN_CTX_METHODS: usize = 250;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

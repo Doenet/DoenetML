@@ -92,7 +92,22 @@ impl Outlining<'_> {
         // Its clones are made, or it is boxed and has none to read.
         self.outlined_mut(t).elems[e.index()].clones_pending = false;
         if let Err(error) = r {
-            for x in n..self.outlined(t).elems.len() {
+            // What it made dies with it, but for the clones of a copy it
+            // expanded first, which are that one's (`$h` beside what can't
+            // be copied, in a group that is).
+            let mut kept = vec![false; self.outlined(t).elems.len()];
+            let mut todo: Vec<ElemId> = ElemId::below(n).filter(|&x| x != e).collect();
+            while let Some(x) = todo.pop() {
+                for c in &self.outlined(t).elems[x.index()].children {
+                    if let Child::Elem(k) = *c
+                        && k.index() >= n
+                        && !std::mem::replace(&mut kept[k.index()], true)
+                    {
+                        todo.push(k);
+                    }
+                }
+            }
+            for x in (n..kept.len()).filter(|&x| !kept[x]) {
                 self.boxes.make_box(
                     &self.settled.templates,
                     &mut self.tables,
@@ -1907,6 +1922,21 @@ impl Outlining<'_> {
             }
             match made {
                 ExtendAs::Copy => {}
+                // A math of three entries, or of as many as a value gives, is
+                // a point or a vector of as many, as one with the math as
+                // its content is (#2989).
+                ExtendAs::Prop("entries")
+                    if held != Some(2)
+                        && !self.outlined(t).elems[e.index()].copy.unlinked()
+                        && self.rd().names_live_math(&self.ar, t, p)
+                        && at.is_none_or(|(rt, re)| {
+                            // One written as no tuple (`x+1`) is no point.
+                            self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                        }) =>
+                {
+                    let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
+                    self.ar.ref_mut(p).prop = named;
+                }
                 // A math as a point or a vector reads its entries, where it
                 // holds a pair (ADR 0064 §1); any other gives none
                 // (`doenet-i0053`), and the element extends nothing.

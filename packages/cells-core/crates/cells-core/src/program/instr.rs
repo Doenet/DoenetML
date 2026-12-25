@@ -435,6 +435,8 @@ pub enum SymKind {
     ListAtMost {
         /// How many items it keeps; `u32::MAX` for no limit.
         max: u32,
+        /// Whether each item is evaluated: a list of numbers' (`1+1` is 2).
+        numbers: bool,
     },
     /// The point the math input 0 holds with as many coordinates, 2 or 3,
     /// as input 1 says, each evaluated: a vertex of a shape in space, 0

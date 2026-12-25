@@ -71,6 +71,12 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether any element writes `hide`: where none does and no reference
+    /// names it, nothing is hidden by its own.
+    hide_written: bool,
+    /// Whether a reference names an `anchor`, which is then planned outside
+    /// a graph too.
+    anchor_named: bool,
     /// Whether any element writes `styleNumber`: where none does, every
     /// style number is its type's default (ADR 0126).
     style_written: bool,
@@ -200,11 +206,15 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let hide_written = rd.dast.writes_attr("hide");
+        let anchor_named = rd.dast.mentions_part("anchor");
         let style_written = rd.dast.writes_attr("styleNumber");
         Planning {
             style_written,
             flags_named,
             hide_named,
+            hide_written,
+            anchor_named,
             rd: Rows::new(rd),
             parsed,
             tables,
@@ -264,6 +274,7 @@ impl<'a> Planning<'a> {
             self.warn_style_zero();
             self.own_navigation(&to_plan);
             self.settle_dimensions(&to_plan);
+            self.settle_scored_flags(&to_plan);
         }
         let _s = crate::trace::span("refs");
         crate::trace::count("refs", ref_children.len());
@@ -401,6 +412,50 @@ impl<'a> Planning<'a> {
                 return any;
             }
             any = true;
+        }
+    }
+
+    /// A bare copy of what is scored aliases its referent's literal flag:
+    /// whether a container aggregates its scores, whether an answer is hand
+    /// graded. That constant, which the walks of what is scored read:
+    /// `<problem extend="$p"/>` is one part of the score around it, with
+    /// its weight, as `p` is (ANSWERS-1.5). A copy of a copy takes it once
+    /// its referent has, so the pass runs until nothing changes.
+    fn settle_scored_flags(&mut self, planned: &[(TemplateId, ElemId)]) {
+        use crate::components::Scored;
+        loop {
+            let mut changed = false;
+            for &(t, e) in planned {
+                let ty = self.rd.own_row(t, e).component_type;
+                let flag = match ty.scored() {
+                    Some(Scored::Aggregates { when, .. }) => when,
+                    Some(Scored::Item { hand_graded, .. }) => hand_graded,
+                    _ => continue,
+                };
+                let Some(&Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(k))))) =
+                    self.tables[t.index()].plans[e.index()].props.get(flag)
+                else {
+                    continue;
+                };
+                if k as usize != flag || self.ar.refs[p.index()].prop.is_some() {
+                    continue;
+                }
+                let Some((rt, re)) = self.rd.static_target(&self.ar, t, p) else {
+                    continue;
+                };
+                if self.rd.own_row(rt, re).component_type != ty {
+                    continue;
+                }
+                if let Some(&Source::Leaf(Leaf::Const(v))) =
+                    self.tables[rt.index()].plans[re.index()].props.get(flag)
+                {
+                    self.tables[t.index()].plans[e.index()].props[flag] = Source::constant(v);
+                    changed = true;
+                }
+            }
+            if !changed {
+                return;
+            }
         }
     }
 
@@ -1046,6 +1101,7 @@ impl<'a> Planning<'a> {
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
+        self.hide_as_copied(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
         self.plan_entry_numbers(t, e);

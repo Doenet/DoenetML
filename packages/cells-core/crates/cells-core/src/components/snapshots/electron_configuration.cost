@@ -2,5 +2,5 @@ its unordered: cells 10 · essential 0 · constant 10 · instrs 0 · components 
 its text and its LaTeX: cells 9 · essential 0 · constant 9 · instrs 0 · components 2
 an atom's follows the atom: cells 26 · essential 7 · constant 11 · instrs 8 · components 5
 a configuration's isNumber and shape read back as a math's: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
-its anchor, draggable and positionFromAnchor read back: cells 36 · essential 6 · constant 26 · instrs 4 · components 5
+its anchor, draggable and positionFromAnchor read back: cells 40 · essential 10 · constant 26 · instrs 4 · components 5
 a math's settings that change no configuration are read back: cells 17 · essential 0 · constant 17 · instrs 0 · components 3
