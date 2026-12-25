@@ -230,8 +230,10 @@ const RESOLVE_FAILURES: &[Findings] = &[
         "collected-point-as-a-number",
         r#"<group name="g"><point>(1,2)</point></group>
         <collect name="c" from="$g" componentType="point"/>
-        <number name="y">$c[1]</number>"#,
-        &["prop 'value' of <number> expects 1 cell(s) but the reference supplies 2"],
+        <number name="y">$c[1]+1</number>"#,
+        &[
+            "unsupported: `$c` names several values (a point's coordinates, or the items of a list, or of a choice or a select showing one) where one is read: a value in math, or an item of a list",
+        ],
     ),
     (
         "collected-number-as-a-center",

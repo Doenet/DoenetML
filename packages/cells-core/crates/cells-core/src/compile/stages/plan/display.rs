@@ -303,7 +303,8 @@ impl Planning<'_> {
         if has_settings
             && !for_entries
             && self.tables[t.index()].plans[e.index()].settings().is_none()
-            && let Some((owner, entry)) = self.sole_entry_owner(t, scope, node)?
+            && let Some((owner, entry)) =
+                self.sole_entry_owner(t, scope, node, shows_one_value(component_type))?
         {
             let plan = &mut self.tables[t.index()].plans[e.index()];
             plan.set_settings(Some(SettingsOf { from: owner, entry }));
@@ -523,11 +524,12 @@ impl Planning<'_> {
         t: TemplateId,
         scope: ElemId,
         node: NodeId,
+        shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         // One planned through a choice's names to find no owner would have
         // them built, though nothing reads it.
         let n = self.ar.refs.len();
-        let owner = self.entry_owner(t, scope, node)?;
+        let owner = self.entry_owner(t, scope, node, shows_one)?;
         let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
         if owner.is_none() && self.ar.refs[n..].iter().any(named) {
             self.ar.truncate_refs(n);
@@ -541,6 +543,7 @@ impl Planning<'_> {
         t: TemplateId,
         scope: ElemId,
         node: NodeId,
+        shows_one: bool,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
@@ -640,7 +643,9 @@ impl Planning<'_> {
                             .prop_index("displayDigits")
                             .is_none_or(|pi| ty.prop_defs()[pi].unnamed)
                 });
-            if !owns {
+            // A number or a math made of a list's entries (a `<sum>`) is no
+            // one of them, and shows by its own (INHERITANCE-1.8).
+            if !owns || (shows_one && ty.is_some_and(is_several)) {
                 return Ok(None);
             }
         } else if self.ar.refs[p.index()].entries.is_empty() {
@@ -760,7 +765,7 @@ impl Planning<'_> {
             return Ok(Some(Source::constant(literal_setting(name, &text))));
         }
         let q = self.ar.push_ref(whole);
-        let found = self.setting_of(t, q, name, false)?;
+        let found = self.setting_of(t, q, name, false, false)?;
         if found.is_none() {
             self.ar.truncate_refs(q.index());
         }
@@ -843,7 +848,7 @@ impl Planning<'_> {
         }
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
-        self.setting_of(t, q, name, false)
+        self.setting_of(t, q, name, false, false)
     }
 
     /// Setting `name` of the component whose settings fill in element
@@ -888,7 +893,7 @@ impl Planning<'_> {
                 Some(ShownBy::Itself(item)) => {
                     let item = self.ar.refs[item.index()].clone();
                     let item = self.ar.push_ref(item);
-                    self.setting_of(t, item, name, true)
+                    self.setting_of(t, item, name, true, false)
                 }
                 _ => Ok(None),
             };
@@ -931,7 +936,7 @@ impl Planning<'_> {
             if ty.prop_defs()[pi].unnamed {
                 return Ok(None);
             }
-            return self.setting_of(t, owner, name, true);
+            return self.setting_of(t, owner, name, true, false);
         }
         let Some((rt, x)) = self.rd.static_target(&self.ar, t, owner) else {
             return Ok(None);
@@ -1195,6 +1200,10 @@ impl Planning<'_> {
         let Some(m) = sole else {
             return Ok(None);
         };
+        // A list is no one value: what a number or a math makes of its
+        // entries (a `<sum>`) shows by its own settings (INHERITANCE-1.8).
+        let one_value = shows_one_value(self.rd.own_row(t, e).component_type);
+        let several = |ty: ComponentType| one_value && is_several(ty);
         match d.kind(m) {
             // A value of a function, `<number>$$f(t)</number>`: as the
             // function says, as the `<evaluate>` it is shows (row 159).
@@ -1206,7 +1215,7 @@ impl Planning<'_> {
             // reference's (#3478).
             NodeKind::Element => Ok(self.rd.elem_children(t, e).into_iter().find_map(|k| {
                 let row = self.rd.own_row(t, k);
-                (row.node == m)
+                (row.node == m && !several(row.component_type))
                     .then(|| row.component_type.prop_index(name))
                     .flatten()
                     .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
@@ -1221,7 +1230,7 @@ impl Planning<'_> {
                     .own_row(t, e)
                     .component_type
                     .plays(crate::components::Role::Function);
-                self.ref_setting(t, scope, m, name, defaults)
+                self.ref_setting(t, scope, m, name, defaults, one_value)
             }
         }
     }
@@ -1244,13 +1253,14 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
-        self.ref_setting(t, scope, m, name, false)
+        self.ref_setting(t, scope, m, name, false, false)
     }
 
     /// Setting `name` of what macro `m` names, when it is one bare name
     /// (no index, no prop) of a component whose type has the setting: a
     /// reference to it. A referent that writes none holds it not given,
-    /// so the reader goes on to the default.
+    /// so the reader goes on to the default. With `one_value`, a list, which
+    /// is several, has none to give.
     fn ref_setting(
         &mut self,
         t: TemplateId,
@@ -1258,6 +1268,7 @@ impl Planning<'_> {
         m: NodeId,
         name: &'static str,
         defaults: bool,
+        one_value: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let path = d.macro_path(m);
@@ -1282,9 +1293,9 @@ impl Planning<'_> {
             let mut owner = self.ar.refs[p.index()].clone();
             owner.prop = None;
             let q = self.ar.push_ref(owner);
-            return self.setting_of(t, q, name, defaults);
+            return self.setting_of(t, q, name, defaults, one_value);
         }
-        self.setting_of(t, p, name, defaults)
+        self.setting_of(t, p, name, defaults, one_value)
     }
 
     /// Setting `name` of what reference `p`, naming a component whole,
@@ -1295,12 +1306,13 @@ impl Planning<'_> {
         p: RefId,
         name: &'static str,
         defaults: bool,
+        one_value: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let has_setting = self
             .rd
             .ref_target_type(&self.ar, t, p)?
-            .is_some_and(|ty| ty.prop_index(name).is_some());
+            .is_some_and(|ty| ty.prop_index(name).is_some() && !(one_value && is_several(ty)));
         if !has_setting {
             return Ok(None);
         }
@@ -1358,6 +1370,24 @@ enum WrittenHide {
 /// Whether type `ty` is a list over a value: maths', texts' or booleans'.
 fn is_list_whole(ty: ComponentType) -> bool {
     is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether a component of type `ty` shows one number or math.
+fn shows_one_value(ty: ComponentType) -> bool {
+    use crate::components::TextKind;
+    matches!(
+        ty.text_kind(),
+        Some(TextKind::Number(_) | TextKind::Math(..))
+    )
+}
+
+/// Whether type `ty` is a list, written or made: several values, not one. A
+/// tag that draws one value unless asked for more (`<selectRandomNumbers>`)
+/// stands for it, and is none.
+fn is_several(ty: ComponentType) -> bool {
+    crate::components::structure::one_draw_count_attr(ty).is_none()
+        && (crate::compile::read::values::is_a_list(ty)
+            || crate::components::values::list::is_settled_list(ty))
 }
 
 /// Whether a `hide` written as `text` hides, 1 or 0: bare or `true`, or

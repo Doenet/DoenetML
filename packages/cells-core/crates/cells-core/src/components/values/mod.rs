@@ -156,7 +156,11 @@ macro_rules! value_list {
                 let (mut wiring, n, max_number) =
                     plan_limited(ctx, attrs.children, max, false)?;
                 let booleans = EntryKind::$kind == EntryKind::Boolean;
-                let text = joined_entries(&mut wiring, n, booleans);
+                let text = if ctx.component_type().live_len().is_some() {
+                    live_entries(&mut wiring, n, booleans, Props::PORTS.numComponents)
+                } else {
+                    joined_entries(&mut wiring, n, booleans)
+                };
                 wiring.set_planned(Planned {
                     text: text.into(),
                     maxNumber: max_number,
@@ -312,6 +316,15 @@ fn plan_limited(
         ctx.list_read_opts();
     }
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    // Each is a value of its own.
+    if entries.len() > crate::limits::MAX_PORTS {
+        return Err(crate::error::Error::TooLarge(format!(
+            "this <{}> lists {} items, more than the {} one list holds; list fewer",
+            component_type.tag(),
+            entries.len(),
+            crate::limits::MAX_PORTS
+        )));
+    }
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -1102,6 +1115,28 @@ pub(crate) fn joined_entries(wiring: &mut ElemWiring, n: usize, booleans: bool) 
     }
     let ports = (0..n).map(|k| wiring.entry(k)).collect();
     join_any(wiring, ports, booleans)
+}
+
+/// The `text` of a value list of which only the first `count` of its `n`
+/// entries are live: those joined, as [`joined_entries`] joins them.
+pub(crate) fn live_entries(
+    wiring: &mut ElemWiring,
+    n: usize,
+    booleans: bool,
+    count: Port,
+) -> Source {
+    // More than one operator reads: as a list of a fixed count.
+    let Ok(inputs) = u8::try_from(n + 1) else {
+        return joined_entries(wiring, n, booleans);
+    };
+    let mut ports: Vec<Port> = (0..n).map(|k| wiring.entry(k)).collect();
+    ports.push(count);
+    let join = SymKind::JoinWith {
+        n: inputs,
+        kinds: 0,
+        sep: crate::program::texts::Sep::Live { booleans },
+    };
+    Source::computed(OpSpec::Sym(join), ports)
 }
 
 /// The count attribute `name` gives as `v`, rounded as an integer

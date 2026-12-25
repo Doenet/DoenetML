@@ -2414,6 +2414,17 @@ impl<'a> SourceReader<'a> {
         if ar.naming_nothing.contains(&m) {
             return Ok(ar.push_ref(RefPlan::nothing(m)));
         }
+        // What a copy's referent in another template writes: planned there,
+        // and read through the paths.
+        if let Some(at) = ar.written_at.remove(&m) {
+            let planned = self.plan_ref_naming(ar, at.t, at.scope, m);
+            ar.written_at.insert(m, at.clone());
+            let mut p = planned?;
+            for &path in at.paths.iter().rev() {
+                p = self.rebase_ref_through(ar, path, p);
+            }
+            return Ok(p);
+        }
         let key = (t, scope, m);
         let hit = ar
             .walks
@@ -3690,7 +3701,7 @@ impl<'a> SourceReader<'a> {
             read = n;
         } else if bare
             && let Some((tpl, x)) =
-                self.bare_iface(cur_t, e0, m, names, &parts, &display, &mut steps)?
+                self.bare_iface(ar, cur_t, e0, m, names, &parts, &display, &mut steps)?
         {
             cur_t = tpl;
             at = At::Elem(x);
@@ -4308,6 +4319,15 @@ impl<'a> SourceReader<'a> {
                         read = i + n;
                         continue;
                     }
+                    // A response of an answer in a branch: the element made
+                    // for it once the answers have theirs.
+                    if self.response_in_branches(cid, &names[i..]) {
+                        return Err(if self.settled.answers_outlined {
+                            self.response_in_branches_refused(ar, cid, first + i, &names[i..], m)
+                        } else {
+                            Error::NoResponse(display.to_string())
+                        });
+                    }
                     if let Some(error) = self.inner_name_refused(cid, &names[i..], &parts[i..], m) {
                         return Err(error);
                     }
@@ -4628,6 +4648,7 @@ impl<'a> SourceReader<'a> {
                                     after_iface = true;
                                     read = i + n;
                                 } else if let Some((tpl, x)) = self.bare_iface(
+                                    ar,
                                     cur_t,
                                     e,
                                     m,
@@ -4724,6 +4745,7 @@ impl<'a> SourceReader<'a> {
                                 after_iface = true;
                                 read = i + n;
                             } else if let Some((tpl, x)) = self.bare_iface(
+                                ar,
                                 cur_t,
                                 child,
                                 m,
@@ -4915,6 +4937,26 @@ impl<'a> SourceReader<'a> {
                                     Vec::from([
                                         ("reference", format!("${display}")),
                                         ("name", name.to_string()),
+                                    ]),
+                                );
+                            }
+                            // A math's other name for its `numDimensions`,
+                            // retired: still read, with a warning (#3585).
+                            if name == "numListItems"
+                                && sel.is_some()
+                                && component_type.named_prop("numDimensions").is_some()
+                            {
+                                ar.warn_with(
+                                    m,
+                                    "cells-renamed-prop",
+                                    &format!(
+                                        "`${display}`: the property `{name}` of a `<{}>` is deprecated: use `numDimensions` instead",
+                                        component_type.tag()
+                                    ),
+                                    Vec::from([
+                                        ("reference", format!("${display}")),
+                                        ("name", name.to_string()),
+                                        ("to", "numDimensions".to_string()),
                                     ]),
                                 );
                             }
@@ -5440,6 +5482,18 @@ impl<'a> SourceReader<'a> {
                                 prop = part_sel(j).map(prop_of);
                                 break;
                             }
+                            // A matrix written as one, or an array, has no
+                            // coordinates either.
+                            if sel.is_none()
+                                && named_entry(name).is_some()
+                                && self.holds_no_coordinates(cur_t, e)
+                            {
+                                return Err(Error::UnknownProp {
+                                    name: self.elem_label(cur_t, e),
+                                    tag: self.written_tag(cur_t, e),
+                                    prop: name.into(),
+                                });
+                            }
                             // `$m.x2`, `$m.y`: an entry of the value a math
                             // or a math input holds, by the current core's
                             // names (ADR 0041).
@@ -5479,7 +5533,7 @@ impl<'a> SourceReader<'a> {
                             {
                                 entries.push(EntryIndex {
                                     index: IndexPlan::constant(k),
-                                    width: EntryIndex::INSIDE,
+                                    width: EntryIndex::COORDINATE,
                                 });
                                 prop = Some(prop_of(hsel));
                                 break;
@@ -5500,7 +5554,7 @@ impl<'a> SourceReader<'a> {
                             // A list's text and its older count name are no
                             // props of it (LISTS-2.3).
                             let sel = sel.filter(|_| {
-                                !(crate::components::values::list::is_settled_list(component_type)
+                                !(crate::components::values::list::is_typed_list(component_type)
                                     && crate::components::values::list::names_nothing(name))
                             });
                             // The style number written on a collect is for
@@ -7892,6 +7946,39 @@ impl<'a> SourceReader<'a> {
             })
     }
 
+    /// Whether element `e` of template `t` is a math written as text that is
+    /// a matrix in LaTeX, or an array (`[1, 2]`), and nothing else: a value
+    /// with entries that are no coordinates (LISTS-1.3, #3241).
+    fn holds_no_coordinates(&self, t: TemplateId, e: ElemId) -> bool {
+        let el = self.elem(t, e);
+        let d = self.dast;
+        if el.node == NodeId::NONE
+            || el.cloned
+            || el.extend.is_some()
+            || el.component_type != el.planned_as
+            || el.component_type.handle_sel().is_none()
+        {
+            return false;
+        }
+        let children = d.children(el.node);
+        if children.iter().any(|&c| d.kind(c) != NodeKind::Text) {
+            return false;
+        }
+        let text: String = children.iter().map(|&c| d.str(c)).collect();
+        let text = text.trim();
+        // One environment, from its beginning to the text's end.
+        if d.attr_peek(el.node, "format").is_some() {
+            return text
+                .strip_prefix("\\begin{")
+                .and_then(|rest| rest.split_once("matrix}"))
+                .and_then(|(kind, rest)| rest.strip_suffix(&format!("\\end{{{kind}matrix}}")))
+                .is_some_and(|inside| !inside.contains("\\begin{"));
+        }
+        text.strip_prefix('[')
+            .and_then(|rest| rest.strip_suffix(']'))
+            .is_some_and(|inside| !inside.contains(['[', ']', '(', ')']))
+    }
+
     /// Whether element `e` of template `t` orders its operands (a `<sort>`,
     /// a `<shuffle>`) and every one it is given is a point: a reference
     /// naming one, or a point written in it. Its entries are then points,
@@ -8313,6 +8400,7 @@ impl<'a> SourceReader<'a> {
     #[allow(clippy::too_many_arguments)]
     fn bare_iface(
         &self,
+        ar: &mut Arenas,
         t: TemplateId,
         e0: ElemId,
         m: NodeId,
@@ -8332,6 +8420,19 @@ impl<'a> SourceReader<'a> {
         }
         if !self.choice(cid).reactive {
             steps.push(Step::Item(Collection::Picks, IndexPlan::constant(1)));
+        }
+        if self.response_in_branches(cid, names) {
+            return Err(if self.settled.answers_outlined {
+                self.response_in_branches_refused(
+                    ar,
+                    cid,
+                    d.macro_path(m).len() - names.len(),
+                    names,
+                    m,
+                )
+            } else {
+                Error::NoResponse(display.to_string())
+            });
         }
         if let Some(error) = self.inner_name_refused(cid, names, parts, m) {
             return Err(error);
@@ -8628,6 +8729,61 @@ impl<'a> SourceReader<'a> {
                 }
                 true
             })
+    }
+
+    /// The error of reference `m`, whose names `names`, from place `i` on,
+    /// reach a response of an answer in a branch of choice `cid`, and for
+    /// which no element was made: a branch's own, or what isn't read yet.
+    fn response_in_branches_refused(
+        &self,
+        ar: &mut Arenas,
+        cid: ChoiceId,
+        i: usize,
+        names: &[StrId],
+        m: NodeId,
+    ) -> Error {
+        let (refs, warnings) = (ar.refs.len(), ar.warnings.len());
+        let own = self.names().id_of(self.dast, names[0]).and_then(|id| {
+            self.choice(cid).branches.iter().find_map(|&b| {
+                let NameHit::One(x) = self.names().at_path(b, &[id]) else {
+                    return None;
+                };
+                ar.from_inside = self.shows_from_inside(b, x, id);
+                let planned = self.plan_part_from(ar, b, x, m, i, i + names.len());
+                ar.from_inside = false;
+                planned.err()
+            })
+        });
+        ar.warnings.truncate(warnings);
+        ar.truncate_refs(refs);
+        own.unwrap_or_else(|| {
+            Error::Unsupported(format!(
+                "'${}', responses of an <answer> in a choice that are several, or of types that differ from branch to branch",
+                self.dast.macro_written(m)
+            ))
+        })
+    }
+
+    /// Whether `names`, read from choice `cid`, reach in some branch an
+    /// answer and then its responses (`$cc.a.submittedResponse`,
+    /// `$cc.a.submittedResponses.mi`, ANSWERS-1.2).
+    pub(in crate::compile) fn response_in_branches(&self, cid: ChoiceId, names: &[StrId]) -> bool {
+        let d = self.dast;
+        let Some(k) = (1..names.len()).find(|&k| response_names(d.strings.get(names[k])).is_some())
+        else {
+            return false;
+        };
+        let path: Option<Vec<NameId>> = names[..k]
+            .iter()
+            .map(|&n| self.names().id_of(d, n))
+            .collect();
+        path.is_some_and(|path| {
+            self.choice(cid).branches.iter().any(|&b| {
+                matches!(self.names().at_path(b, &path), NameHit::One(x)
+                    if self.outlined(b).elems[x.index()].component_type.def().machinery
+                        == Some(Machinery::Answer))
+            })
+        })
     }
 
     /// The element made for the shortest interface path of choice `cid`
@@ -10739,7 +10895,7 @@ pub(in crate::compile) fn names_an_entry(name: &str) -> bool {
 /// Whether `name` after an answer reaches its responses (ANSWERS-1.2): `(record,
 /// submitted)`, `record` for `submittedResponses` and `currentResponses`
 /// (a field names the response), `submitted` for the submitted ones.
-fn response_names(name: &str) -> Option<(bool, bool)> {
+pub(in crate::compile) fn response_names(name: &str) -> Option<(bool, bool)> {
     match name {
         "submittedResponses" => Some((true, true)),
         "currentResponses" => Some((true, false)),

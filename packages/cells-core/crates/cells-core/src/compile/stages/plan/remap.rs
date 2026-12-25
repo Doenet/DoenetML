@@ -351,15 +351,20 @@ impl<'a> Remap<'a> {
         }
     }
 
-    /// A record of the original's, as read by the clone.
-    pub(super) fn record(&mut self, ar: &mut Arenas, mut r: record::Record) -> record::Record {
+    /// A record of the original's, as read by the clone, and whether it
+    /// lost content ([`record::Record::rebase`]).
+    pub(super) fn record(
+        &mut self,
+        ar: &mut Arenas,
+        mut r: record::Record,
+    ) -> (record::Record, record::Lost) {
         let same_template = self.steps.iter().all(|m| m.path.is_none());
-        r.rebase(&mut Rewrite {
+        let lost = r.rebase(&mut Rewrite {
             remap: self,
             ar,
             same_template,
         });
-        r
+        (r, lost)
     }
 
     /// An element's plan, rewritten.
@@ -376,6 +381,9 @@ impl<'a> Remap<'a> {
             if let Some(p) = &mut s.entry {
                 *p = self.reference(ar, *p);
             }
+        }
+        for p in plan.piece_of_mut().iter_mut().flatten() {
+            *p = self.reference(ar, *p);
         }
         for (_, p) in &mut plan.links {
             *p = self.reference(ar, *p);
@@ -415,9 +423,9 @@ impl Rewriter for Rewrite<'_, '_> {
         *id = self.remap.expr(self.ar, *id);
     }
 
-    fn text_only(&self, nodes: &[NodeId]) -> bool {
+    fn no_elements(&self, nodes: &[NodeId]) -> bool {
         let d = self.remap.rd.dast;
-        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+        nodes.iter().all(|&n| d.kind(n) != NodeKind::Element)
     }
 
     fn same_template(&self) -> bool {
@@ -435,8 +443,17 @@ impl Planning<'_> {
     /// one for one. One in another template is read through the path that
     /// names it.
     fn seed_from_source(&self, t: TemplateId, to: ElemId, plan: &mut ElemPlan) {
-        let Some(&((mut ft, mut from), _)) = self.clones.of.get(&(t, to)) else {
-            return;
+        // A copy written in the source (`plan_with_extend`), of what is in
+        // another template, is of what its path names.
+        let (mut ft, mut from) = match self.clones.of.get(&(t, to)) {
+            Some(&(of, _)) => of,
+            None => match (self.rd.own_row(t, to).extend)
+                .and_then(|p| self.rd.static_target(&self.ar, t, p))
+                .filter(|&(ft, _)| ft != t)
+            {
+                Some(of) => of,
+                None => return,
+            },
         };
         while ft == t {
             let row = self.rd.own_row(t, from);

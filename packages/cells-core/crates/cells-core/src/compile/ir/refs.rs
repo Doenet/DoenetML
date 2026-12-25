@@ -189,15 +189,26 @@ impl EntryIndex {
     /// scalar is no sequence of one, so it has none (NAMES-1.3, #3816).
     pub(crate) const INSIDE: u8 = u8::MAX;
 
+    /// The width of one a coordinate's name names (`$m.x`): as
+    /// [`Self::INSIDE`], of a tuple or a vector alone (LISTS-1.3, #3241).
+    pub(crate) const COORDINATE: u8 = u8::MAX - 1;
+
+    /// Whether an author names it, by an index or as a coordinate, so a
+    /// scalar has none.
+    pub(crate) fn authored(&self) -> bool {
+        matches!(self.width, Self::INSIDE | Self::COORDINATE)
+    }
+
     /// Whether it is an entry inside the value one cell holds.
     pub(crate) fn in_handle(&self) -> bool {
-        matches!(self.width, Self::IN_HANDLE | Self::INSIDE)
+        self.width == Self::IN_HANDLE || self.authored()
     }
 
     /// The operator that projects it from a math.
     pub(crate) fn projection(&self) -> crate::program::SymKind {
         match self.width {
-            Self::INSIDE => crate::program::SymKind::EntryInside,
+            Self::INSIDE => crate::program::SymKind::EntryInside { coordinate: false },
+            Self::COORDINATE => crate::program::SymKind::EntryInside { coordinate: true },
             _ => crate::program::SymKind::Entry,
         }
     }
