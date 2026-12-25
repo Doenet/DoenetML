@@ -760,3 +760,27 @@ fn a_submitted_choice_stays_while_a_cases_choices_come_and_go() {
         assert_eq!(common::text(&doc, "p"), "0|two|one|2|false", "{award}");
     }
 }
+
+/// Bound to a text, a choice input whose choices come and go chooses the
+/// one of those there that is that text, and none while it isn't there;
+/// choosing writes the text of the choice shown at the place (#4447).
+#[test]
+fn a_bound_choice_input_finds_its_choice_among_those_there() {
+    let mut doc = load(
+        r#"<textInput name="t" prefill="x"/><booleanInput name="b" prefill="true"/><choiceInput name="c" bindValueTo="$t"><conditionalContent condition="$b"><choice>x</choice></conditionalContent><choice>one</choice><choice>two</choice></choiceInput>
+        <p name="p">$t|$c.selectedIndex</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "x|＿");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(common::text(&doc, "p"), "x|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "one|2");
+    set(&mut doc, "b", "value", 0.0);
+    assert_eq!(common::text(&doc, "p"), "one|1");
+    doc.act(c, "updateSelectedIndices", &[2.0]);
+    assert_eq!(common::text(&doc, "p"), "two|2");
+}

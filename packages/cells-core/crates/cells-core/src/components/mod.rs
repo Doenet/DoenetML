@@ -3323,6 +3323,8 @@ mod tests {
         // `may_show_none`: and a blank while a conditional shows no case.
         // `need_live_lists`: the lists an index only the run knows names one
         // of, for the next compile to give live lengths (ADR 0143).
+        // `shown_at_times` and `count_shown`: a list or a count of what a
+        // conditional shows, nothing while it shows no case (#4273).
         // `choice_conditionals`: the choices of a `<conditionalContent>`
         // among a choice input's, there while their case is shown (#4447).
         // `names_a_part`: a coordinate that is no number shows its math in a
@@ -3330,7 +3332,7 @@ mod tests {
         // `known_text`: a run of letters or maths takes its parameters from
         // values written elsewhere (#4637).
         // `item_list_count`: a count of a list of components (#4441).
-        const PLAN_CTX_METHODS: usize = 264;
+        const PLAN_CTX_METHODS: usize = 266;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
