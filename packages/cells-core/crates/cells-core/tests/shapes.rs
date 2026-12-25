@@ -581,3 +581,46 @@ fn a_line_goes_through_the_first_points_of_a_live_list() {
         common::text(&doc, "p")
     );
 }
+
+/// A line in space given by a point and a direction: its second point is
+/// one unit along it, level with the first unless the direction rises, and
+/// no coordinate of a direction is dropped (#2989).
+#[test]
+fn a_line_in_space_follows_its_direction() {
+    let doc = load(
+        r#"<graph decorative><line name="l" through="(0,0,0) (1,2,2)"/><lineSegment name="s" endpoints="(0,0,0) (1,2,2)"/>
+        <vector name="v" displacement="(1,2,2)"/><point name="P">(1,2,2)</point>
+        <line name="a" parallelTo="$l" through="(1,0,0)"/><line name="b" parallelTo="$s" through="(1,0,0)"/>
+        <line name="c" parallelTo="$v" through="(1,0,0)"/><line name="d" parallelTo="$P" through="(1,0,0)"/>
+        <line name="e" parallelTo="(0,0,1)" through="(1,2,3)"/><line name="f" parallelTo="(3,4)" through="(1,2,3)"/>
+        <line name="g" slope="0" through="(1,2,3)"/></graph>
+        <p name="p">$a.points[2]|$b.points[2]|$c.points[2]|$d.points[2]|$e.points[2]|$f.points[2]|$g.points[2]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        [
+            &["(1.33, 0.667, 0.667)"; 4][..],
+            &["(1, 2, 4)", "(1.6, 2.8, 3)", "(2, 2, 3)"]
+        ]
+        .concat()
+        .join("|")
+    );
+    // Refused where the line is not in space by its point, or has no one
+    // perpendicular.
+    for line in [
+        r#"parallelTo="$v" through="(1,0)""#,
+        r#"parallelTo="$v""#,
+        r#"perpendicularTo="$v" through="(1,1,1)""#,
+    ] {
+        let doc = load(&format!(
+            r#"<graph><vector name="v" displacement="(1,2,2)"/><line name="n" {line}/></graph>"#
+        ))
+        .unwrap();
+        assert!(
+            (doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"),
+            "{line}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
