@@ -1551,6 +1551,8 @@ impl<'a> Planning<'a> {
             || self.rd.pieces_count(&self.ar, q).is_some()
             // A point's coordinates, as many as it has (`$P.xs`, #2989).
             || self.rd.names_live_coordinates(&self.ar, t, q)
+            // A list input's entries, as many as were entered.
+            || self.rd.names_list_input(&self.ar, t, q)
         {
             return true;
         }

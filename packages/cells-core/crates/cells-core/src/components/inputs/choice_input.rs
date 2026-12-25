@@ -578,6 +578,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         order.extend(ports.into_iter().map(Wire::own));
     }
     order.extend((order.len() + 1..=n).map(|k| Wire::constant(k as f64)));
+    if let Some(error) = ctx.grouped_choices() {
+        return Err(error);
+    }
     // The order as ports: what is shown at each place, among the choices.
     // Only a shuffled order is read by its ports: written order is its
     // places themselves.

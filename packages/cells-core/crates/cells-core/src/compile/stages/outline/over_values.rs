@@ -223,6 +223,15 @@ impl Outlining<'_> {
                 let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, name_scope, m) else {
                     continue;
                 };
+                // The values a choice input of several has chosen, by their
+                // name or its own (#3984).
+                if self.rd().live_sequence(&self.ar, t, p).is_some() {
+                    crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+                    let el = &mut self.outlined_mut(t).elems[e.index()];
+                    el.component_type = positions;
+                    el.planned_as = positions;
+                    continue;
+                }
                 let plan = &self.ar.refs[p.index()];
                 if plan.prop.is_some()
                     || !plan.entries.is_empty()
