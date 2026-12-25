@@ -34,7 +34,8 @@ impl Document {
     }
 
     /// Requests a reader made of component `comp`, an input: refused, all
-    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122),
+    /// in `dropped`, while `comp` is disabled (INHERITANCE-1.4, ADR 0122)
+    /// and they ask for more than a move of it in a graph,
     /// else applied as [`Self::request`] applies them. Two inputs may show
     /// one cell (`$n` bound to both), so the cell alone does not say whose
     /// entry it is. A read-only document, drawn disabled throughout, still
@@ -43,6 +44,7 @@ impl Document {
         if comp.index() < self.n_components()
             && self.comp_disabled(comp)
             && !(self.read_only && self.is_navigation(requests))
+            && (self.read_only || !self.only_moves(comp, requests))
         {
             return TickOutcome {
                 dropped: requests.to_vec(),

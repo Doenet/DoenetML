@@ -6653,3 +6653,200 @@ fn math_notation_shows_a_vector_and_a_line_named_in_it() {
     assert_eq!(latex("m6"), r"\text{C}");
     assert_eq!(latex("md"), r"\notag w = \left( 1, 0 \right)");
 }
+
+/// A piecewise function in a graph sends the PreFigure conversion its
+/// pieces, each its formula or, interpolated, its cubics, on its domain cut
+/// to the function's own; a piece whose domain is no numbers is left out.
+#[test]
+fn a_piecewise_function_sends_its_pieces() {
+    let doc = load(
+        r#"<graph decorative><piecewiseFunction name="h" domain="(-5,9]"><function domain="(-inf, 0]">x^2</function><function domain="(0, 3)" through="(0,0) (1,1) (2,0)"/><function domain="[a,4]">x</function><function>3</function></piecewiseFunction>
+           <piecewiseFunction name="e" extend="$h"/></graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    for name in ["h", "e"] {
+        let p = props(element(&root, &view, &doc, name));
+        let f = &p["fDefinitions"][0];
+        assert_eq!(f["functionType"], "piecewise");
+        assert_eq!(
+            f["numericalDomainsOfChildren"],
+            serde_json::json!([
+                [[-5.0, 0.0], [false, true]],
+                [[0.0, 3.0], [false, false]],
+                [[-5.0, 9.0], [false, true]]
+            ])
+        );
+        let children = f["fDefinitionsOfChildren"].as_array().unwrap();
+        assert_eq!(children[0]["formula"], serde_json::json!(["^", "x", 2]));
+        assert_eq!(children[0]["variables"], serde_json::json!(["x"]));
+        assert_eq!(children[1]["functionType"], "piecewise");
+        assert_eq!(
+            children[1]["fDefinitionsOfChildren"]
+                .as_array()
+                .unwrap()
+                .len(),
+            4
+        );
+        assert_eq!(children[2]["formula"], 3);
+    }
+}
+
+/// The choices of a `<conditionalContent>` in a choice input are drawn
+/// while its case is shown, and an update sends those there then (#4447).
+#[test]
+fn a_choice_input_draws_the_choices_of_the_cases_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="ci" inline><choice>x</choice><conditionalContent condition="$b"><choice>y</choice></conditionalContent><choice>z</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let id = v.id_of(doc.resolve_path("ci").unwrap()).unwrap();
+    let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+        panic!("an element");
+    };
+    assert_eq!(children.len(), 2);
+    assert_eq!(
+        props(&root.elements[&id])["choiceTexts"],
+        serde_json::json!(["x", "z"])
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    for (on, shown) in [(1.0, vec!["x", "y", "z"]), (0.0, vec!["x", "z"])] {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(&doc, &tick);
+        let changed = &diff.elements[&id];
+        let kids = match (&changed.new_children, &changed.new_flat_dast_element) {
+            (Some(kids), _) => Some(kids.len()),
+            (None, Some(FlatDastElement::Element { children, .. })) => Some(children.len()),
+            _ => None,
+        };
+        assert_eq!(kids, Some(shown.len()), "{on}");
+        let now = match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["choiceTexts"].clone(),
+            (None, Some(whole)) => props(whole)["choiceTexts"].clone(),
+            _ => panic!("the choice input changes"),
+        };
+        assert_eq!(now, serde_json::json!(shown), "{on}");
+    }
+}
+
+/// An input written in an equation is named by it, read as text with a
+/// blank where the input sits, unless it has a name of its own; the blank
+/// is there whatever is typed (DIAGNOSTICS-1.3, #4410).
+#[test]
+fn an_input_in_an_equation_is_named_by_it() {
+    let doc = load(
+        r#"<number name="n">4</number><textInput name="t" prefill="hi"/>
+        <m>x = <mathInput name="mi" prefill="7"/> + $n</m>
+        <me>y = <textInput name="te"/></me>
+        <men>z = <textInput name="tn"/></men>
+        <m>y = <choiceInput inline name="ci"><choice>2</choice></choiceInput> x + 1</m>
+        <md><mrow>q \amp = \sin(x)</mrow><mrow>w \amp = <textInput name="r"/></mrow><mrow number>u &amp;= <textInput name="r2"/> + <textInput name="r3"/></mrow></md>
+        <m>\frac{<textInput name="f"/>}{2} = \sin(x)</m>
+        <m><textInput name="a"/> + <textInput name="b"/> = 5</m>
+        <m>x = <textInput name="own"><shortDescription>mine</shortDescription></textInput></m>
+        <m>x = <textInput name="lab"><label>L</label></textInput></m>
+        <label for="$ext">E</label><m>x = <textInput name="ext"/></m>
+        <m><textInput name="alone"/></m>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, described) in [
+        ("mi", "x = blank + 4"),
+        ("te", "y = blank"),
+        ("tn", "z = blank"),
+        ("ci", "y = blank x + 1"),
+        ("r", "w = blank"),
+        ("r2", "u = blank 1 of 2 + blank"),
+        ("r3", "u = blank + blank 2 of 2"),
+        ("f", "blank/2 = sin(x)"),
+        ("a", "blank 1 of 2 + blank = 5"),
+        ("b", "blank + blank 2 of 2 = 5"),
+        ("own", "mine"),
+        ("lab", ""),
+        ("ext", ""),
+        ("alone", "blank"),
+        ("t", ""),
+    ] {
+        let shown = &props(element(&root, &v, &doc, name))["shortDescription"];
+        assert_eq!(shown, described, "{name}");
+    }
+    // Only the input in no equation has no name.
+    let reported: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-a0003")
+        .collect();
+    assert_eq!(reported.len(), 1, "{reported:?}");
+}
+
+/// Math on a graph draws no input, nor any math one with a shape that
+/// can't sit in it, so it names none: each is reported.
+#[test]
+fn an_equation_names_no_input_it_cannot_draw() {
+    for source in [
+        r#"<graph decorative><m>x = <textInput/></m></graph>"#,
+        r#"<m>x = <textInput expanded/></m>"#,
+        r#"<m>x = <choiceInput><choice>2</choice></choiceInput></m>"#,
+        r#"<p>x = <textInput/></p>"#,
+    ] {
+        let doc = load(source).unwrap();
+        let reported = (doc.diagnostics().iter()).filter(|d| d.code == "doenet-a0003");
+        assert_eq!(reported.count(), 1, "{source}");
+    }
+}
+
+/// The boxes of a matrix or a fraction input are as wide as its
+/// `minComponentWidth` says, a value it reads followed (#2996).
+#[test]
+fn an_inputs_boxes_have_its_least_width() {
+    let boxes = |root: &FlatDastRoot| -> Vec<Value> {
+        (root.elements.values())
+            .filter_map(|e| props(e).get("minWidth").cloned())
+            .collect()
+    };
+    for (source, wide) in [
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="40"/>"#,
+            40.0,
+        ),
+        (
+            r#"<matrixInput numColumns="2" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+        (r#"<fractionInput minComponentWidth="$m"/>"#, 30.0),
+        (r#"<fractionInput minComponentWidth="-$m"/>"#, 0.0),
+        (
+            r#"<matrixInput bindValueTo="$A" minComponentWidth="$m"/>"#,
+            30.0,
+        ),
+    ] {
+        let doc = load(&format!(
+            r#"<setup><number name="m">30.2</number><matrix name="A">(1 2)</matrix></setup>{source}"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics().iter().all(|d| d.code.contains("-a00")),
+            "{source}: {:?}",
+            doc.diagnostics()
+        );
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let widths = boxes(&root);
+        assert!(!widths.is_empty(), "{source}");
+        assert!(
+            widths.iter().all(|w| w.as_f64() == Some(wide)),
+            "{source}: {widths:?}"
+        );
+    }
+    let mut doc = load(
+        r#"<slider name="s" from="10" to="100" step="10"/><matrixInput minComponentWidth="$s"/>"#,
+    )
+    .unwrap();
+    let s = doc.resolve_path("s").unwrap();
+    let cell = doc.prop_cells(s, "value").unwrap()[0];
+    doc.request(&[Request { cell, value: 50.0 }]);
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(boxes(&root)[0].as_f64(), Some(50.0));
+}

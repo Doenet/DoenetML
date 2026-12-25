@@ -4,6 +4,7 @@ use super::{ListEntry, Planning, Splice};
 use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
+use crate::dast::choice_cases::ChoiceCase;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -1445,6 +1446,49 @@ impl<'a> PlanCtx<'_, 'a> {
             }
         }
         runs
+    }
+
+    /// Each `<conditionalContent>` among a choice input's `<choice>`s
+    /// (#4447): where its choices start among them, from 0, and its cases.
+    /// The outline makes their choices the input's own. An error for one
+    /// that holds more than choices with no name.
+    pub(crate) fn choice_conditionals(&self) -> Result<Vec<(usize, Vec<ChoiceCase>)>> {
+        let (d, node) = (self.p.rd.dast, self.elem().written());
+        let mut out = Vec::new();
+        if node == NodeId::NONE {
+            return Ok(out);
+        }
+        if self.elem().copy != crate::dast::CopyKind::Extend
+            && let Some(from) = self.extend_node()
+            && (d.children(from).iter())
+                .any(|&k| d.kind(k) == NodeKind::Element && d.str(k) == "conditionalContent")
+        {
+            return Err(Error::Unsupported(
+                "a copy of a <choiceInput> with a <conditionalContent> among its choices".into(),
+            ));
+        }
+        let mut at = 0;
+        for &k in d.children(node) {
+            if d.kind(k) != NodeKind::Element {
+                continue;
+            }
+            match d.str(k) {
+                "choice" => at += 1,
+                "conditionalContent" => {
+                    let cases = d.choice_cases(k).ok_or_else(|| {
+                        Error::Unsupported(
+                            "a <conditionalContent> among the choices of a <choiceInput> that holds more than <choice>s without a name"
+                                .into(),
+                        )
+                    })?;
+                    let start = at;
+                    at += cases.iter().map(|c| c.choices.len()).sum::<usize>();
+                    out.push((start, cases));
+                }
+                _ => {}
+            }
+        }
+        Ok(out)
     }
 
     /// The error of an element whose written content is an input and
@@ -4562,6 +4606,11 @@ impl<'a> PlanCtx<'_, 'a> {
             let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
             return Some((count, items));
         }
+        // The coordinates of a point (`$pl[2].xs`), as many as it has.
+        if let Some(found) = self.live_coordinates(p, cap) {
+            return Some(found);
+        }
+        let r = &self.p.ar.refs[p.index()];
         if !r.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
@@ -4586,6 +4635,29 @@ impl<'a> PlanCtx<'_, 'a> {
         let live = ty.live_len()?;
         let count = self.ref_prop(p, ty.prop_defs()[live].name)?;
         let items = (1..=cap).map(|k| self.p.entry_ref(self.t, p, k)).collect();
+        Some((count, items))
+    }
+
+    /// The coordinates `p` names whole of a point or a vector (`$P.xs` of
+    /// one a math gives, `$pl[2].xs`), whose count a value gives: a reference
+    /// to how many it has, and one to each of the first `cap`, a missing
+    /// one past those a point can have. None for anything else.
+    fn live_coordinates(&mut self, p: RefId, cap: usize) -> Option<(RefId, Vec<RefId>)> {
+        let r = &self.p.ar.refs[p.index()];
+        if !self.ref_list_parts(p) || r.then.is_some() {
+            return None;
+        }
+        let rp = r.prop?;
+        let mut count = r.clone();
+        count.prop = Some(RefProp::named(rp.of, "numDimensions")?);
+        let count = self.p.ar.push_ref(count);
+        let most = rp.sel.parts().len();
+        let items = (1..=cap)
+            .map(|k| match k <= most {
+                true => self.p.entry_ref(self.t, p, k),
+                false => self.p.nothing_ref(p),
+            })
+            .collect();
         Some((count, items))
     }
 
@@ -6876,7 +6948,7 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
         None => RefProp::named(ty, "text")?,
     };
     match shown.sel {
-        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(ty.prop_defs()[i]) => {
             None
         }
         _ => Some(shown),

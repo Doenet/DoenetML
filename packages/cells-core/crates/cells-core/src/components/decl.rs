@@ -21,7 +21,7 @@ pub struct ComponentDef {
     /// The tag the type shows as, then other tags that make it.
     pub tags: &'static [&'static str],
     /// The single-cell props, in table order.
-    pub props: &'static [PropDef],
+    pub props: &'static [&'static PropDef],
     /// The prop a bare `$name` reference resolves to.
     pub default_prop: Option<&'static str>,
     /// Props made of several single-cell props, read together: a point's
@@ -274,6 +274,10 @@ pub enum AttrKind {
         /// reference, which the planner reads live (a best-fit line's
         /// data, #3847); else such a collect is refused.
         live: bool,
+        /// How many points the type reads, the rest unused (a line's two):
+        /// a list whose length a value gives (`through="$P $f.maxima"`),
+        /// written last, gives its first entries, a blank past its end.
+        first: Option<usize>,
     },
     /// A list of scalars, each a number or one reference, separated by
     /// spaces as DoenetML writes a list (`exclude="$a 7 $b"`): a source

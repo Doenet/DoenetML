@@ -1319,6 +1319,14 @@ pub(crate) fn bracket_parts(toks: &[Token]) -> Option<(Brackets, Vec<Vec<Token>>
     Some((brackets, split_top(inner, &Token::Comma)))
 }
 
+/// The entries of a tuple or of a vector in angle brackets, `(a, b)` or
+/// `⟨a, b⟩`, when the whole token run is one.
+pub(crate) fn vector_entries(toks: &[Token]) -> Option<Vec<Vec<Token>>> {
+    bracket_parts(toks)
+        .filter(|(brackets, _)| matches!(brackets, Brackets::Round | Brackets::Angle))
+        .map(|(_, parts)| parts)
+}
+
 /// Whether math text `toks` is a polynomial in `vars` with decimal
 /// coefficients as it is written, whose value at a decimal is that
 /// decimal's: no fraction, root, function or constant (`1/3`, `pi`), which

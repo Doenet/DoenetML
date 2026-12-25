@@ -3958,12 +3958,10 @@ expectedFailures:
             - "after the load: shows"
     cells:
         ref: "#4516"
-        reason: "a latex tag is not read as a value"
+        reason: "a number of a latex tag that writes no number is NaN, with no info"
         fails:
             - "after the load: shows"
             - 'after the load: no info at "<number extend=\"$b\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$a\"/>"'
-            - 'after the load: unexpected error doenet-e0063 at "<number extend=\"$b\"/>"'
 ```
 
 ```yaml case

@@ -10,9 +10,9 @@ use crate::document::{Child, CompIdx, Document};
 
 use super::elements::Props;
 use super::read::{
-    Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
+    BLANK, Reader, children_of_type, hidden_by_hide, is_tag, kept_child, list_cells, prop_cell,
 };
-use super::values::{is_display_math, js_number};
+use super::values::{embedded_input, is_display_math, js_number};
 
 /// What a button is sent: its click, its label, its style.
 pub(crate) fn button_props(r: &mut Reader<'_>, c: CompIdx, click: &str) -> Props {
@@ -480,7 +480,10 @@ pub(crate) fn choice_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     );
     // Its choices are sent as shown (`shown_items`, #3307), so the order
     // drawn is theirs; `selectedIndices` are places as shown.
-    out.insert("choiceOrder".into(), (1..=n).collect::<Vec<usize>>().into());
+    out.insert(
+        "choiceOrder".into(),
+        (1..=shown.len()).collect::<Vec<usize>>().into(),
+    );
     // A disabled choice is drawn disabled (choiceInput.choice-disabled).
     let disabled: Vec<bool> = shown.iter().map(|&k| r.bool(k, "disabled")).collect();
     out.insert("choicesDisabled".into(), disabled.into());
@@ -630,6 +633,7 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
             Some(r.text(c, "labelPosition"))
         };
     let text = label(r, c);
+    let labeled = !text.trim().is_empty();
     // Whether it takes a reader's input (INHERITANCE-1.4, ADR 0122).
     out.insert("disabled".into(), r.bool(c, "disabled").into());
     out.insert("labelHasLatex".into(), label_has_latex(&text).into());
@@ -652,15 +656,18 @@ pub(crate) fn presentation(r: &mut Reader<'_>, c: CompIdx, out: &mut Props) {
         "labelPosition".into(),
         (if position == "start" { "start" } else { "end" }).into(),
     );
-    out.insert(
-        "shortDescription".into(),
-        input_short_description(r, c).into(),
-    );
     // A `<label for>` written apart from it names it (#2927): drawn where
     // it is written, its text is the input's accessible name.
     // Read through the reader, so the input is described again when it
     // changes, as its own label is.
     let (external, element) = external_label(r, c);
+    let mut description = input_short_description(r, c);
+    // With no name of its own, one written in an equation is named by it:
+    // a label written apart would lose to a description (#4410).
+    if description.trim().is_empty() && !labeled && element.is_none() && external.is_empty() {
+        description = equation_around(r, c);
+    }
+    out.insert("shortDescription".into(), description.into());
     if !external.is_empty() {
         out.insert("externalLabel".into(), external.into());
     }
@@ -1054,6 +1061,44 @@ fn input_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
 }
 
+/// The equation input `c` is written in, read as text with `blank` where
+/// each of its inputs sits, the one of `c` numbered when there are several
+/// (DIAGNOSTICS-1.3, #4410): `x = blank + 3`. Empty for one that is drawn
+/// in no equation. A row of an `<md>` is its own equation.
+fn equation_around(r: &mut Reader<'_>, c: CompIdx) -> String {
+    let doc = r.doc;
+    let Some(math) = doc
+        .parent(c)
+        .filter(|&p| embedded_input(doc, c) && (is_display_math(doc, p) || is_tag(doc, p, "mrow")))
+    else {
+        return String::new();
+    };
+    let (Some(id), Some((template, ids))) = (r.id_of(c), r.children_template(math)) else {
+        return String::new();
+    };
+    let Some(place) = ids.iter().position(|&k| k == id) else {
+        return String::new();
+    };
+    let mut latex = template;
+    for k in &ids {
+        latex = latex.replace(&format!("\\doenetInputSlot{{{k}}}"), BLANK);
+    }
+    let spoken = doc.math.engine.spoken_equation(&latex);
+    let this = if ids.len() > 1 {
+        format!("blank {} of {}", place + 1, ids.len())
+    } else {
+        "blank".into()
+    };
+    let mut out = String::new();
+    for (k, piece) in spoken.trim().split(BLANK).enumerate() {
+        if k > 0 {
+            out.push_str(if k - 1 == place { &this } else { "blank" });
+        }
+        out.push_str(piece);
+    }
+    if out.is_empty() { this } else { out }
+}
+
 /// An input's short description: its own, or the answer's for the input
 /// an answer makes.
 fn own_short_description(r: &mut Reader<'_>, c: CompIdx) -> String {
@@ -1137,7 +1182,12 @@ pub(crate) fn shown_items(
                 .flatten()
         })
         .collect();
-    if shown.iter().all(Option::is_some) {
+    // Choices that come and go (#4447): those there are, then none; the
+    // first place 0 where there are none.
+    let there = shown.iter().take_while(|k| k.is_some()).count();
+    let rest_none = shown.iter().skip(there).all(Option::is_none);
+    let none_there = cells.first().is_some_and(|&cell| read(cell) == 0.0);
+    if rest_none && (there > 0 || none_there) {
         Some(shown.into_iter().flatten().collect())
     } else {
         Some(items)

@@ -561,7 +561,7 @@ impl View {
             let mut out: Vec<Child<'d>> = children
                 .iter()
                 .copied()
-                .filter(|ch| !matches!(ch, Child::Component(c) if shown.contains(c)))
+                .filter(|&ch| !matches!(ch, Child::Component(c) if is_tag(doc, c, "choice")))
                 .collect();
             out.extend(shown.into_iter().map(Child::Component));
             return out;
