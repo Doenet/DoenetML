@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use super::Outlining;
 use crate::compile::*;
 use crate::components::values::list::Settled;
-use crate::components::{AuthorType, PropType};
+use crate::components::{AuthorType, Collection, PropType};
 
 impl Outlining<'_> {
     /// The lists a name every branch of a choice declares, each with the
@@ -261,17 +261,57 @@ impl Outlining<'_> {
     /// list: an `<indexOf>` or `<searchSorted>` of a list target, settled
     /// as a list of positions after the lists (#3984), whose count is a
     /// cell (ADR 0129). The capped list of its type, as one written so.
+    ///
+    /// So is one that reads a list by an index into a collect (`$c[2]`)
+    /// whose lists all have live lengths: the collect gathers lists of the
+    /// capped type then.
     pub(super) fn cap_lists_of_positions(&mut self) {
-        for (t, e, refs) in std::mem::take(&mut self.uncapped_lists) {
-            let ty = self.outlined(t).elems[e.index()].component_type;
-            if let Some(capped) = crate::components::values::list::capped_of(ty)
-                && self.holds_live_collection(t, e, &refs)
-            {
-                let el = &mut self.outlined_mut(t).elems[e.index()];
-                el.component_type = capped;
-                el.planned_as = capped;
+        let mut left = std::mem::take(&mut self.uncapped_lists);
+        loop {
+            let mut changed = self.collect_live_lists();
+            left.retain(|(t, e, refs)| {
+                let ty = self.outlined(*t).elems[e.index()].component_type;
+                if let Some(capped) = crate::components::values::list::capped_of(ty)
+                    && self.holds_live_collection(*t, *e, refs)
+                {
+                    let el = &mut self.outlined_mut(*t).elems[e.index()];
+                    el.component_type = capped;
+                    el.planned_as = capped;
+                    changed = true;
+                    return false;
+                }
+                true
+            });
+            if !changed {
+                break;
             }
         }
+    }
+
+    /// Have each collect of lists that all have live lengths gather their
+    /// capped type; whether one changed.
+    fn collect_live_lists(&mut self) -> bool {
+        let mut changed = false;
+        for t in 0..self.settled.templates.len() {
+            let t = TemplateId::from_index(t);
+            for e in ElemId::below(self.outlined(t).elems.len()) {
+                let Body::Collect { component_type } = self.outlined(t).elems[e.index()].body
+                else {
+                    continue;
+                };
+                if crate::components::values::list::capped_of(component_type).is_none() {
+                    continue;
+                }
+                let rd = Reader::new(self.dast, &self.settled);
+                if let Some(capped) = rd.gathers_live_lists(&mut self.ar, t, e) {
+                    self.outlined_mut(t).elems[e.index()].body = Body::Collect {
+                        component_type: capped,
+                    };
+                    changed = true;
+                }
+            }
+        }
+        changed
     }
 
     /// Whether `<list>` `e` of template `t`, its references `refs`, holds
@@ -341,10 +381,20 @@ impl Outlining<'_> {
                 });
                 continue;
             }
-            if plan.prop.is_some()
-                || !plan.entries.is_empty()
-                || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            if plan.prop.is_some() || !plan.entries.is_empty() {
+                continue;
+            }
+            // A capped list by an index into a repeat or a collect.
+            if plan
+                .steps
+                .iter()
+                .any(|s| matches!(s, Step::Iter(_) | Step::Item(Collection::Gathered, _)))
             {
+                capped |= matches!(self.rd().ref_target_type(&self.ar, t, p),
+                    Ok(Some(ty)) if ty.live_len().is_some());
+                continue;
+            }
+            if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
                 continue;
             }
             let Some(&Step::Elem(x)) = plan.steps.last() else {

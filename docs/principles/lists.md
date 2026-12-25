@@ -3959,7 +3959,7 @@ expectedFailures:
         ref: "#4716, #4714"
         reason: "a collect of groups is refused"
         fails:
-            - 'after step 3 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after step 3 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
 ```
 
 ```yaml case
@@ -4115,7 +4115,7 @@ expectedFailures:
         reason: "a collect of groups is refused, a sort of lists or groups shows blanks where its items are read by index, and an index into a sort's math is a silent blank"
         fails:
             - "after step 4 (load): p shows"
-            - 'after step 4 (load): unexpected error cells-bad-collect-type at "componentType=\"group\""'
+            - 'after step 4 (load): unexpected error doenet-w0073 at "componentType=\"group\""'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[1][2]"'
             - 'after step 4 (load): unexpected error cells-not-indexable at "$c[2][1]"'
             - "after step 8 (load): q shows"
@@ -5448,8 +5448,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -5484,8 +5484,8 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -5521,8 +5521,8 @@ expectedFailures:
             - 'after the load: no error at "$l[1].width"'
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -8075,8 +8075,8 @@ expectedFailures:
             - 'after the load: no error at "sortByProp=\"width\""'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
             - 'after the load: no error at "$v.width'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -8094,8 +8094,8 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<sort name=\"s\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[1].label"'
-            - 'after the load: unexpected error cells-unknown-prop at "$s[2].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[1].label"'
+            - 'after the load: unexpected error doenet-e0106 at "$s[2].label"'
 ```
 
 ```yaml case
@@ -9600,11 +9600,10 @@ expectedFailures:
             - 'after the load: no error at "$c.styleNumber"'
             - 'after the load: unexpected warning doenet-w0200 at "$c.styleNumber"'
     cells:
-        ref: "#3850"
-        reason: "a property after a collect's entry is unknown, and a reference to the collect can't be copied"
+        ref: "#4809"
+        reason: "the expected text has a second b, which the collect of maths doesn't gather"
         fails:
             - 'after the load: shows'
-            - 'after the load: no error at "$c.styleNumber"'
 ```
 
 ```yaml case
@@ -9697,13 +9696,9 @@ steps:
     - { do: typeMath, name: i, value: "2", expect: { shows: "[2] (3,4)|(0,0), (3,4)|(3,4)" } }
 expectedFailures:
     cells:
-        ref: "#4568, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a bare reference to an entry of a list of points at an index from an input is refused; and the info at an index from an input, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index from an input, decided at compile and kept (#3949)"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "$pts[$i]"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "$pts[$i]"'
             - 'after the load: unexpected info doenet-i0054 at "$pts[$i]"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$pts[$i]"'
 ```
@@ -10908,7 +10903,7 @@ expectedFailures:
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-list-of-lists at "<group><number hide>1</number><number>2</number></group>"'
-            - 'after the load: unexpected error cells-bad-index at "$l11[2]"'
+            - 'after the load: unexpected error cells-no-entry at "$l11[2]"'
 ```
 
 ```yaml case

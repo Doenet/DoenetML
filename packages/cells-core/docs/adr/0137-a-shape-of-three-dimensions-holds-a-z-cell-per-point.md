@@ -171,7 +171,8 @@ the spec is silent (#4803).
   one point, or lost a coordinate, with nothing said.
 - A point or a vector whose content, `extend` or attribute is a math has as
   many coordinates as the math has entries, up to three; a circle's
-  `center` its first two, with the warning of a dropped coordinate.
+  `center` its first two, with the warning of a dropped coordinate. A copy
+  of the math is a seed of each.
 - A point or a vector made from one vertex of a shape in space (its
   content, `extend`, `copy`, `coords`, a vector's `tail` or `head`), and a
   polygon or a polyline with one among its `vertices`, has all its

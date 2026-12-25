@@ -163,7 +163,7 @@ spec! {
             // the others are (VALUES-2.3; ADR 0046).
             "past.value" = crate::program::MISSING,
         }
-        diagnostics["cells-bad-index"]
+        diagnostics["cells-no-entry"]
     }
 
     case "an element child or a list's entry that is math makes it symbolic (ADR 0043)" {

@@ -1790,6 +1790,33 @@ impl Engine {
         }
     }
 
+    /// `h` read as a list's, each item the number it evaluates to (a list
+    /// of numbers', VALUES-2.3); `h` itself where each is written as one.
+    pub fn list_numbers(&mut self, h: Handle) -> Handle {
+        let items = Self::list_items(&self.exprs[h.index()]).map(<[_]>::to_vec);
+        let one = items.is_none();
+        let items = items.unwrap_or_else(|| vec![self.exprs[h.index()].clone()]);
+        let is_number = |x: &Expr| match x {
+            Expr::Num(_) => true,
+            Expr::Neg(x) => matches!(**x, Expr::Num(_)),
+            _ => false,
+        };
+        if items.iter().all(is_number) {
+            return h;
+        }
+        let numbers: Vec<Expr> = items
+            .iter()
+            .map(|x| {
+                let at = self.push(x.clone());
+                number(self.evaluate(at, None))
+            })
+            .collect();
+        self.push(match one {
+            true => numbers.into_iter().next().expect("one item"),
+            false => Expr::Seq(me::expr::SeqKind::List, numbers),
+        })
+    }
+
     /// Whether `v` is the handle of a list (`1, 2`): not a tuple, a
     /// scalar, the blank or no handle.
     pub fn is_list(&self, v: f64) -> bool {
@@ -1798,6 +1825,14 @@ impl Engine {
             && v.fract() == 0.0
             && (v as usize) < self.exprs.len()
             && Self::list_items(&self.exprs[v as usize]).is_some()
+    }
+
+    /// Whether every item of `h`, read as a list's, is a number or blank.
+    pub fn holds_numbers(&mut self, h: Handle) -> bool {
+        (1..=self.list_count(h)).all(|k| {
+            self.list_item(h, k as f64)
+                .is_none_or(|item| self.is_the_blank(item) || !self.evaluate(item, None).is_nan())
+        })
     }
 
     /// The empty list: no entry, read as a list's (ACTIONS-1.4).
@@ -1895,6 +1930,14 @@ impl Engine {
         if n == 1 && !population && matches!(op, Reduction::Variance | Reduction::StandardDeviation)
         {
             return self.push(Expr::Blank);
+        }
+        // An item of a list of numbers that is no number leaves no value,
+        // where `max` would pass over it.
+        if xs
+            .iter()
+            .any(|x| matches!(x, Expr::Num(v) if v.to_f64().is_nan()))
+        {
+            return self.num(f64::NAN);
         }
         // A sum, a product or a mean of numbers is a number (ADR 0095),
         // as the current core computes one over numbers.
