@@ -4520,11 +4520,21 @@ impl<'a> PlanCtx<'_, 'a> {
     /// that is a number written takes a math that is no number too, as a
     /// symbolic number (ADR 0139, amended). None for any other referent.
     pub(crate) fn lowered_math(&mut self, p: RefId) -> Option<Source> {
-        if self.ref_written_tag(p) != Some("math") {
+        self.ref_written_row(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let Some(&Step::Elem(e)) = r.steps.last() else {
+            return None;
+        };
+        // One a copy holds is lowered as the one it is a clone of (#4438).
+        let at = (self.p.rd.template_up(self.t, r.hops), e);
+        let (wt, we) = (self.p.clones.origin(at.0, at.1)).map_or(at, |(w, _)| w);
+        let node = self.p.rd.referent_row(wt, we).node;
+        if node == NodeId::NONE || self.p.rd.dast.str(node) != "math" {
             return None;
         }
-        let symbolic = self.ref_content_one_number(p, Numbers::Literal);
-        if !symbolic && !self.ref_content_one_number(p, Numbers::Lowered) {
+        let one = |numbers| self.p.rd.content_one_number(wt, we, node, numbers, 8);
+        let symbolic = one(Numbers::Literal);
+        if !symbolic && !one(Numbers::Lowered) {
             return None;
         }
         let whole = |p| Arg::Ref(p, crate::compile::ir::Sel::Whole);

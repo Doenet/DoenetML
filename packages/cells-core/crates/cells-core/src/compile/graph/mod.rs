@@ -1348,7 +1348,7 @@ impl<'c> Stamp<'c> {
                 Body::Choice(cid) => self.choice(t, e, cid),
                 Body::Collect { .. } => self.collects.push((t, e)),
                 _ if row.component_type.holds_list_points()
-                    && tpl.plan(e).points_from_elsewhere() =>
+                    && tpl.plan(e).points_from_elsewhere(row.copy) =>
                 {
                     self.point_lists.push((t, e))
                 }

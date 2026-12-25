@@ -1173,3 +1173,111 @@ fn a_blank_and_a_nan_come_back_apart() {
     assert_ne!(older, state);
     assert_eq!(common::text(&reloaded(src, &older), "p"), "＿");
 }
+
+/// A copy of a list of points holds points of its own: an entry of it named
+/// by an index is the copy's, not its source's (COPIES-1.1, #4438), before
+/// and after a reload; an extend stays linked.
+#[test]
+fn an_entry_of_a_copied_list_of_points_is_the_copys() {
+    for how in ["copy", "copyWithState", "extend"] {
+        for (list, read) in [
+            (format!(r#"<list name="c" {how}="$l"/>"#), "$c[2]"),
+            (format!(r#"<p name="b" {how}="$a"/>"#), "$b.l[2]"),
+        ] {
+            let src = format!(
+                r#"<p name="a"><list name="l" type="point">(1,2) (3,4)</list></p>{list}<mathInput name="i" bindValueTo="{read}"/><p name="p">$l[2]|{read}</p>"#
+            );
+            let mut doc = load(&src).unwrap();
+            assert_eq!(common::text(&doc, "p"), "(3, 4)|(3, 4)", "{src}");
+            common::type_into(&mut doc, "i", "(7,8)");
+            let (source, shown) = match how {
+                "extend" => ("(1, 2), (7, 8)", "(7, 8)|(7, 8)"),
+                _ => ("(1, 2), (3, 4)", "(3, 4)|(7, 8)"),
+            };
+            assert_eq!(common::text(&doc, "a"), source, "{src}");
+            assert_eq!(common::text(&doc, "p"), shown, "{src}");
+            let fresh = reloaded(&src, &doc.save_state());
+            assert_eq!(common::text(&fresh, "a"), source, "{src} after a reload");
+            assert_eq!(common::text(&fresh, "p"), shown, "{src} after a reload");
+        }
+    }
+}
+
+/// A copy of a list holds components of its own: what is typed into an entry
+/// of it, or into a component named in it, leaves its source and the copies
+/// of either as they are (COPIES-1.1, #4438), before and after a reload.
+#[test]
+fn a_component_in_a_copied_list_is_the_copys() {
+    let l = r#"<list name="l" type="math">a <math name="h">3</math></list>"#;
+    for (copies, read) in [
+        (r#"<list name="c" copy="$l"/>"#, "$c[2]"),
+        (r#"<list name="c" copy="$l"/>"#, "$c.h"),
+        (r#"<list name="c" copyWithState="$l"/>"#, "$c[2]"),
+        (r#"<list name="c" copy="$l" displayDigits="4"/>"#, "$c[2]"),
+        (
+            r#"<list name="b" extend="$l"/><list name="c" copy="$b"/>"#,
+            "$c[2]",
+        ),
+        (
+            r#"<list name="b" copy="$l"/><list name="c" copy="$b"/>"#,
+            "$c.h",
+        ),
+        (r#"<p name="q" copy="$a"/>"#, "$q.l[2]"),
+        (
+            r#"<repeatForSequence name="r" length="2"><list name="c" copy="$l"/></repeatForSequence>"#,
+            "$r[2].c.h",
+        ),
+    ] {
+        let src = format!(
+            r#"<p name="a">{l}</p>{copies}<mathInput name="i" bindValueTo="{read}"/><p name="p">$l|$l.h|{read}</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(common::text(&doc, "p"), "a, 3|3|3", "{src}");
+        type_into(&mut doc, "i", "r");
+        assert_eq!(common::text(&doc, "p"), "a, 3|3|r", "{src}");
+        let fresh = reloaded(&src, &doc.save_state());
+        assert_eq!(
+            common::text(&fresh, "p"),
+            "a, 3|3|r",
+            "{src} after a reload"
+        );
+    }
+}
+
+/// So does a copy of a list with a list in it that an input writes whole, any
+/// count: the copy's own list is among the copy's items.
+#[test]
+fn a_list_in_a_copied_list_written_whole_is_the_copys() {
+    let w = r#"<list name="w" type="math">3 <list name="ml" type="math">1 2</list></list>"#;
+    let iw = r#"<mathInput list name="iw">$ml</mathInput>"#;
+    for (copies, of) in [
+        (r#"<list name="c" copy="$w"/>"#, "$c"),
+        (r#"<list name="c" copy="$w" displayDigits="3"/>"#, "$c"),
+        (
+            r#"<list name="b" copy="$w"/><list name="c" copy="$b"/>"#,
+            "$c",
+        ),
+        (r#"<p name="q" copy="$a"/>"#, "$q.w"),
+    ] {
+        let src = format!(
+            r#"<p name="a">{w}</p>{iw}{copies}<mathInput list name="k">{of}.ml</mathInput><p name="p">$w|{of}|{of}.ml</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        assert_eq!(common::text(&doc, "p"), "3, 1, 2|3, 1, 2|1, 2", "{src}");
+        type_into(&mut doc, "k", "8");
+        assert_eq!(common::text(&doc, "p"), "3, 1, 2|3, 8|8", "{src}");
+        type_into(&mut doc, "iw", "5, 6, 7");
+        assert_eq!(common::text(&doc, "p"), "3, 5, 6, 7|3, 8|8", "{src}");
+        let fresh = reloaded(&src, &doc.save_state());
+        assert_eq!(common::text(&fresh, "p"), "3, 5, 6, 7|3, 8|8", "{src}");
+    }
+    // In an iteration, with settings of its own or none.
+    for own in ["", r#" displayDigits="3""#] {
+        let src = format!(
+            r#"{w}{iw}<repeatForSequence name="r" length="2"><list name="c" copy="$w"{own}/></repeatForSequence><p name="p">$w|$r[2].c</p>"#
+        );
+        let mut doc = load(&src).unwrap();
+        type_into(&mut doc, "iw", "5");
+        assert_eq!(common::text(&doc, "p"), "3, 5|3, 1, 2", "{src}");
+    }
+}
