@@ -12,7 +12,7 @@ a text of text and references joins them: cells 77 · essential 16 · constant 5
 a text of a list follows its entries, and of a number its value: cells 28 · essential 7 · constant 16 · instrs 5 · components 10
 an element inside is built and joined as it shows in text: cells 38 · essential 0 · constant 38 · instrs 0 · components 15
 an element inside follows its value: cells 12 · essential 1 · constant 8 · instrs 3 · components 6
-refused: an element inside that shows in no text: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
+a group that lists its items inside: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 valueOnBlank: cells 28 · essential 6 · constant 18 · instrs 4 · components 6
 a label in a text is its content: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 a text with isLatex is read as LaTeX by a math and a number: cells 39 · essential 6 · constant 27 · instrs 6 · components 15

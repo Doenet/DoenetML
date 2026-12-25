@@ -69,21 +69,19 @@ fn a_group_from_outside_a_repeat_is_its_content() {
     }
 }
 
-/// One that puts commas between its items is not known, and is said so.
+/// One that puts commas between its items has them there too.
 #[test]
-fn a_group_with_commas_is_refused() {
+fn a_group_with_commas_is_joined_with_them() {
     for g in [
         r#"<group name="g" displayWithCommas><math>1</math><math>2</math></group>"#,
         r#"<group name="g"><group displayWithCommas><math>1</math><math>2</math></group></group>"#,
+        r#"<group name="h" displayWithCommas><math>1</math><math>2</math></group><group name="g" extend="$h"/>"#,
     ] {
         let doc = load(&format!(
             r#"{g}<p name="p">$g</p><text name="t">$p.text</text>"#
         ))
         .unwrap();
-        assert!(
-            doc.diagnostics()
-                .iter()
-                .any(|d| d.code == "cells-unsupported")
-        );
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(read(&doc), "1, 2", "{g}");
     }
 }
