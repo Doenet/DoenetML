@@ -381,6 +381,7 @@ impl<'a> Outlining<'a> {
         });
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
+        self.find_copies_of_values();
         let templates = self.settled.templates.len();
         self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());

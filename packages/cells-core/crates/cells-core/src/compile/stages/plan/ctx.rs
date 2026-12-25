@@ -45,6 +45,22 @@ struct Base {
     subtree: HashSet<NodeId>,
 }
 
+/// `node`, and every node under it, its attributes' too, added to `out`.
+pub(super) fn nodes_under(d: &crate::dast::Dast, node: NodeId, out: &mut HashSet<NodeId>) {
+    let mut stack = vec![node];
+    while let Some(n) = stack.pop() {
+        if !out.insert(n) {
+            continue;
+        }
+        stack.extend(d.children(n).iter().copied());
+        if d.kind(n) == NodeKind::Element {
+            for a in d.attrs(n) {
+                stack.extend(d.attr_children(a).iter().copied());
+            }
+        }
+    }
+}
+
 impl<'c, 'a> PlanCtx<'c, 'a> {
     pub(super) fn new(
         p: &'c mut Planning<'a>,
@@ -58,20 +74,8 @@ impl<'c, 'a> PlanCtx<'c, 'a> {
             let Elem {
                 node, name_scope, ..
             } = *p.rd.referent_row(t, b);
-            let d = p.rd.dast;
             let mut subtree = HashSet::default();
-            let mut stack = vec![node];
-            while let Some(n) = stack.pop() {
-                if !subtree.insert(n) {
-                    continue;
-                }
-                stack.extend(d.children(n).iter().copied());
-                if d.kind(n) == NodeKind::Element {
-                    for a in d.attrs(n) {
-                        stack.extend(d.attr_children(a).iter().copied());
-                    }
-                }
-            }
+            nodes_under(p.rd.dast, node, &mut subtree);
             Base {
                 node,
                 scope: name_scope,
@@ -617,6 +621,8 @@ impl<'a> PlanCtx<'_, 'a> {
         show: impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         let scope = self.scope_for(&v.nodes);
+        let copied =
+            (self.referents.iter()).any(|b| v.nodes.first().is_some_and(|n| b.subtree.contains(n)));
         let d = self.p.rd.dast;
         let mut parts = Vec::with_capacity(v.nodes.len());
         for &n in v.nodes.iter() {
@@ -625,7 +631,10 @@ impl<'a> PlanCtx<'_, 'a> {
                     Source::Leaf(Leaf::GivenText(Some(self.p.ar.intern_literal(d, d.str(n)))))
                 }
                 NodeKind::Macro => {
-                    let p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    let mut p = self.p.rd.plan_ref(&mut self.p.ar, self.t, scope, n)?;
+                    if copied {
+                        p = self.p.of_the_copy((self.t, self.e), p);
+                    }
                     // A group of several is its content (PLACEMENT-1.1).
                     if self.group_parts(p, wiring, &show, &mut parts) {
                         continue;
@@ -759,9 +768,17 @@ impl<'a> PlanCtx<'_, 'a> {
 
     /// The element child built for node `n` (a `<text>`'s element child,
     /// [`Flags::joins_elements`](crate::components::Flags::joins_elements)).
+    /// In a copy, the clone of the one built for it (#4438).
     fn built_child(&self, n: NodeId) -> Option<ElemId> {
+        let written = |k| {
+            let row = self.p.rd.own_row(self.t, k);
+            match row.cloned {
+                true => self.p.rd.source_node(&self.p.clones, self.t, k),
+                false => row.node,
+            }
+        };
         self.elem().children.iter().find_map(|ch| match *ch {
-            Child::Elem(k) if self.p.rd.own_row(self.t, k).node == n => Some(k),
+            Child::Elem(k) if written(k) == n => Some(k),
             _ => None,
         })
     }
@@ -4355,7 +4372,23 @@ impl<'a> PlanCtx<'_, 'a> {
             return None;
         };
         let t = self.p.rd.template_up(self.t, r.hops);
+        let (t, last) = self.written_at(t, last);
         Some(self.p.rd.referent_row(t, last))
+    }
+
+    /// Where element `e` of template `t` is written: a clone an unlinked
+    /// copy holds, as what it was cloned from is (#4438).
+    fn written_at(&self, mut t: TemplateId, mut e: ElemId) -> (TemplateId, ElemId) {
+        while let row = self.p.rd.referent_row(t, e)
+            && row.node == NodeId::NONE
+            && row.cloned
+            && row.copy.unlinked()
+            && let Some((of, _)) = self.p.clones.origin(t, e)
+            && of != (t, e)
+        {
+            (t, e) = of;
+        }
+        (t, e)
     }
 
     /// The plain text element child `p`, one the element holds itself,
@@ -4398,6 +4431,7 @@ impl<'a> PlanCtx<'_, 'a> {
             return false;
         };
         let rt = self.p.rd.template_up(self.t, r.hops);
+        let (rt, scope) = self.written_at(rt, scope);
         self.p
             .rd
             .content_one_number(rt, scope, row.node, numbers, 8)

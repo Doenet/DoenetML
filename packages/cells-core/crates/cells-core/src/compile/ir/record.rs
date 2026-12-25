@@ -649,6 +649,16 @@ impl Record {
             }
         }
         if rw.same_template() {
+            // Its text's nodes are read where they are written; a sole
+            // reference and a list's items name the copy's own (#4438).
+            match &mut self.children.content {
+                Content::List(pieces) => rebase_pieces(pieces, rw),
+                Content::Value(ValueChildren {
+                    value: ChildValue::Reference(p),
+                    ..
+                }) => rw.reference(p),
+                _ => {}
+            }
             return Lost::default();
         }
         // Children name nodes planned where the referent sits. A list's

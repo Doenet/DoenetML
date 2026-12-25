@@ -319,9 +319,15 @@ impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
     /// points of the list prop it extends (`from`), or copies of the
     /// children of the point list it copies; else its entries are its
-    /// own, each a row (ADR 0041, decision 4).
+    /// own, each a row (ADR 0041, decision 4), as those of an unlinked
+    /// copy that holds clones are (#4438).
     pub(crate) fn points_from_elsewhere(&self) -> bool {
-        self.from.is_some() || self.extend.is_some()
+        self.from.is_some() || self.extend.is_some() && !self.own_rows()
+    }
+
+    /// Whether its entries are components of its own template, each a row.
+    fn own_rows(&self) -> bool {
+        (self.entry_elems.iter()).any(|(_, x)| matches!(x, EntryOf::Elem(_)))
     }
 
     /// The plan of a box, and of an element not planned: nothing.

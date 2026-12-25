@@ -1668,7 +1668,11 @@ impl<'a> Planning<'a> {
             inherited.math,
         ));
         self.ar.written_at = outer;
-        let wiring = wiring?;
+        let mut wiring = wiring?;
+        let node = self.rd.own_row(t, e).node;
+        if node != NodeId::NONE && !inherited.maps.is_empty() {
+            self.read_in_the_copy(node, inherited.maps, &mut wiring);
+        }
         // A given leaf the copy did not give itself is the referent's: the
         // current core's copies share their essential state variables. The
         // copy names what it shares, and linking ties it to the port the
@@ -1770,6 +1774,19 @@ impl<'a> Planning<'a> {
             }
         }
         self.store_wiring(t, e, wiring);
+        // A copy with state of a math in another template, made when it is
+        // shown: its text starts as the reader left it there (COPIES-1.2).
+        if copy == CopyKind::CopyWithState
+            && let (Some(p), Some(Referent::Path(..))) = (extend, referent)
+            && !has_children
+            && self.echo_referent_type(t, e, referent) == Some(ty)
+        {
+            for k in self.text_ports(ty, &self.tables[t.index()].plans[e.index()]) {
+                let from = Arg::Ref(p, Sel::Port(k as u16));
+                self.tables[t.index()].plans[e.index()].props[k] =
+                    Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(from)));
+            }
+        }
         // An echo the extend does not write is its referent's (ADR 0124),
         // as the merged record the planner read makes the attribute, so
         // `$f.splitSymbols` says what `f` does.
@@ -1936,9 +1953,9 @@ impl<'a> Planning<'a> {
             // A referent whose record did not parse is boxed by its
             // own error; the copy is boxed as its reader (ADR 0027).
             let mut theirs = self.parsed.record(rt, re).map_err(|_| boxed(self))?;
-            for &l in links.iter().rev() {
+            for (k, &l) in links.iter().enumerate().rev() {
                 let lost;
-                (theirs, lost) = match (self.copy_map(l.at), l.path) {
+                (theirs, lost) = match (self.link_map(&links, k), l.path) {
                     (Some(map), _) => {
                         Remap::new(*self.rd, vec![map], true).record(&mut self.ar, theirs)
                     }
@@ -2014,14 +2031,27 @@ impl<'a> Planning<'a> {
                     (false, Some(_), _) => None,
                 };
                 out.math = math.map(|mut math| {
-                    for &path in paths.iter().rev() {
-                        math = self.rd.rebase_math(&mut self.ar, path, math);
+                    for (k, l) in links.iter().enumerate().rev() {
+                        math = match (self.link_map(&links, k), l.path) {
+                            (Some(map), _) => {
+                                Remap::new(*self.rd, vec![map], true).math(&mut self.ar, &mut math);
+                                math
+                            }
+                            (None, Some(path)) => self.rd.rebase_math(&mut self.ar, path, math),
+                            (None, None) => math,
+                        };
                     }
                     math
                 });
             }
             let Some(r) = next else { break };
             (link_t, link) = (rt, r);
+        }
+        if paths.is_empty() {
+            out.maps = (0..links.len())
+                .rev()
+                .filter_map(|k| self.link_map(&links, k))
+                .collect();
         }
         // A module's attribute gives the whole value (PLACEMENT-1.3, ADR
         // 0117): what else gives it on the default (a point's `xs`) is not
@@ -2129,6 +2159,28 @@ impl Planning<'_> {
             .cloned()
     }
 
+    /// The map of step `k` of `links`, from a copy up to what it reads: an
+    /// unlinked copy's own ([`Self::copy_map`]), and that of an extend such
+    /// a copy is of, whose clones the copy's were cloned from.
+    fn link_map(&self, links: &[CopyLink], k: usize) -> Option<CopyMap> {
+        let at = links[k].at;
+        self.copy_map(at).or_else(|| {
+            let map = self.clones.maps.get(&at)?;
+            (links[..k].iter())
+                .any(|l| self.copy_map(l.at).is_some())
+                .then(|| map.clone())
+        })
+    }
+
+    /// Reference `p`, written on what `at` copies: where that names
+    /// something copied with it, the copy's own (COPIES-1.4).
+    pub(super) fn of_the_copy(&mut self, at: (TemplateId, ElemId), p: RefId) -> RefId {
+        match self.copy_map(at) {
+            Some(map) => Remap::new(*self.rd, vec![map], true).reference(&mut self.ar, p),
+            None => p,
+        }
+    }
+
     /// The sites copy `e` (extend `p`) reads, nearest first: itself, then
     /// the chain of referents it stands on, through each that extends or
     /// copies an element of its own type, as [`Self::inherit`] walks it.
@@ -2200,8 +2252,8 @@ impl Planning<'_> {
 
     /// `source`, planned at `site`, as read from the copy's template.
     pub(super) fn read_at_site(&mut self, site: &AttrSite, mut source: Source) -> Source {
-        for l in site.links.iter().rev() {
-            match (self.copy_map(l.at), l.path) {
+        for (k, l) in site.links.iter().enumerate().rev() {
+            match (self.link_map(&site.links, k), l.path) {
                 (Some(map), _) => {
                     Remap::new(*self.rd, vec![map], true).source(&mut self.ar, &mut source);
                 }
@@ -2219,6 +2271,9 @@ impl Planning<'_> {
 /// beside their records ([`Planning::inherit`]).
 #[derive(Default)]
 pub(super) struct Inherited {
+    /// Where every link is of the extend's own template, the maps of the
+    /// copies on the way, nearest the source first.
+    maps: Vec<CopyMap>,
     /// The links in the extend's own template, nearest first: where
     /// what the record holds from each is planned.
     pub(super) bases: Vec<ElemId>,

@@ -523,6 +523,31 @@ impl Outlining<'_> {
     /// value of its own, the list of its pieces, an essential math cell,
     /// so a write may change its count. Returns the lists made so.
     fn settle_written_lists(&mut self) -> HashSet<(TemplateId, ElemId)> {
+        let mut made = HashSet::default();
+        for (t, x) in self.lists_written_whole() {
+            if made.contains(&(t, x)) {
+                continue;
+            }
+            let el = &self.outlined(t).elems[x.index()];
+            let Some(over) = whole_type(el.component_type) else {
+                continue;
+            };
+            let Some(copied) = self.whole_pieces(t, x) else {
+                continue;
+            };
+            if let Some(node) = copied {
+                self.outlined_mut(t).elems[x.index()].extend = None;
+                self.settled.copied_lists.insert((t, x), node);
+            }
+            self.make_over_value(t, x, over);
+            made.insert((t, x));
+        }
+        made
+    }
+
+    /// The lists a write to a whole list lands on
+    /// ([`Self::settle_written_lists`]), a list as often as it is written.
+    pub(super) fn lists_written_whole(&mut self) -> Vec<(TemplateId, ElemId)> {
         let d = self.dast;
         let mut writers: Vec<(TemplateId, ElemId, NodeId)> = Vec::new();
         for (ti, tpl) in self.settled.templates.iter().enumerate() {
@@ -552,7 +577,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        let mut made = HashSet::default();
+        let mut lists = Vec::new();
         for (t, e, m) in writers {
             let scope = self.outlined(t).elems[e.index()].name_scope;
             let rd = Reader::new(self.dast, &self.settled);
@@ -581,28 +606,9 @@ impl Outlining<'_> {
             // extends (#4106): that list is the one written, and the
             // extend is settled over the same value.
             // A wrapper of one written is its component (LISTS-2.4).
-            let mut lists = Vec::new();
             self.lists_written(t, x, 0, &mut lists);
-            for (t, x) in lists {
-                if made.contains(&(t, x)) {
-                    continue;
-                }
-                let el = &self.outlined(t).elems[x.index()];
-                let Some(over) = whole_type(el.component_type) else {
-                    continue;
-                };
-                let Some(copied) = self.whole_pieces(t, x) else {
-                    continue;
-                };
-                if let Some(node) = copied {
-                    self.outlined_mut(t).elems[x.index()].extend = None;
-                    self.settled.copied_lists.insert((t, x), node);
-                }
-                self.make_over_value(t, x, over);
-                made.insert((t, x));
-            }
         }
-        made
+        lists
     }
 
     /// Whether list `x` of template `t` can be one over a value of its own:
