@@ -1191,9 +1191,13 @@ impl<'a> SourceReader<'a> {
                     _ => break,
                 }
             }
+            let body = last.and_then(|x| match self.outlined(at).elems[x.index()].body {
+                Body::Repeat { template } => Some(template),
+                Body::Choice(cid) => self.choice(cid).branches.first().copied(),
+                _ => None,
+            });
             if iterations.is_empty()
-                && let Some(x) = last
-                && let Body::Repeat { template } = self.outlined(at).elems[x.index()].body
+                && let Some(template) = body
                 && let Some(&source) = settled.bodies_from_iterations.get(&template)
                 && ar.refs[source.index()].hops >= entered
             {
