@@ -1720,6 +1720,26 @@ impl<'a> SourceReader<'a> {
         reads
     }
 
+    /// Whether reference `p` names, as a list, the coordinates of a point:
+    /// `$P.xs`, or a vertex's, `$pg.vertices[2].xs`, planned as the vertex.
+    pub(in crate::compile) fn names_coordinates(&self, ar: &Arenas, p: RefId) -> bool {
+        let plan = &ar.refs[p.index()];
+        let Some(rp) = plan.prop.filter(|_| plan.then.is_none()) else {
+            return false;
+        };
+        let d = self.dast;
+        let point = match &plan.entries[..] {
+            [] => matches!(rp.sel, PropSel::Parts { .. } | PropSel::At(PropAt::Item(_))),
+            [entry] => entry.width == 2,
+            _ => false,
+        };
+        rp.sel.is_list_parts() && plan.entries.is_empty()
+            || point
+                && !d.macro_ends_in_index(plan.node)
+                && (d.macro_path(plan.node).last())
+                    .is_some_and(|&name| d.strings.get(name).trim() == "xs")
+    }
+
     /// Whether element `e` of template `t` writes a point of three
     /// coordinates in an attribute that keeps them (ADR 0137).
     /// one of its own or a reference to one, or is another's extension that

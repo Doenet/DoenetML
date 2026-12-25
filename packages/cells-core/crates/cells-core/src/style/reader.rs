@@ -96,6 +96,7 @@ impl ReaderOverrides {
         StyleTables {
             scopes,
             headings: tables.headings.clone(),
+            placed: tables.placed.clone(),
         }
     }
 

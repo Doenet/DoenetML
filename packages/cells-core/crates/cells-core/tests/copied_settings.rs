@@ -248,6 +248,31 @@ fn a_text_setting_follows_the_text_it_names() {
     }
 }
 
+/// The least width of a matrix or fraction input's boxes follows a
+/// reference, as a whole number from 0, and is no prop a reference reads,
+/// as in the current core.
+#[test]
+fn the_least_width_of_a_box_follows_a_reference() {
+    for (written, want) in [("40", 40.0), ("40.4", 40.0), ("-3", 0.0), ("x", 0.0)] {
+        for input in [
+            r#"<matrixInput name="i" numColumns="2" minComponentWidth="$m"/>"#,
+            r#"<math name="v">(1,2)</math><matrixInput bindValueTo="$v" minComponentWidth="$m"/>"#,
+            r#"<fractionInput name="i" minComponentWidth="$m"/>"#,
+        ] {
+            let source = format!(r#"<math name="m">{written}</math>{input}"#);
+            let doc = load(&source).unwrap();
+            assert!(errors(&doc).is_empty(), "{source}: {:?}", errors(&doc));
+            assert_eq!(
+                sent(&source, "minComponentWidth"),
+                [json!(want)],
+                "{source}"
+            );
+        }
+    }
+    let read = r#"<fractionInput name="i"/><p>$i.minComponentWidth</p>"#;
+    assert_eq!(errors(&load(read).unwrap()), ["doenet-e0106"]);
+}
+
 /// A setting only the renderer reads has no value a reference can give:
 /// an error at it, the element drawn without it; one that decides how
 /// the element is made is an error in its place.

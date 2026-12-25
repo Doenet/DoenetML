@@ -229,10 +229,9 @@ steps:
 expectedFailures:
     cells:
         ref: "#3373"
-        reason: "a complex coordinate is NaN, written or typed"
+        reason: "a complex coordinate is NaN as written; one typed is taken"
         fails:
             - "after the load: $C.x is"
-            - "after step 1 (typeMath): $C.x is"
 ```
 
 ```yaml case

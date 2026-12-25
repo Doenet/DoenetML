@@ -1238,7 +1238,12 @@ impl Outlining<'_> {
                     // copyWithState it takes its original's draws; in a
                     // copy it chooses for itself (CHOICES-1.1).
                     let follower = choice == Some(false);
-                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) {
+                    // An input's boxes start as its `prefill`, not as they
+                    // are where a `copyWithState` is made.
+                    let boxes_held = derived
+                        && component_type.is_input()
+                        && self.outlined(t).elems[root.index()].copy == CopyKind::CopyWithState;
+                    if (repeat && !rebuilt) || (choice == Some(false) && !follower) || boxes_held {
                         return Err(Error::UncopyableType(format!(
                             "{} inside a copied container",
                             component_type.tag()
