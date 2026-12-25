@@ -348,6 +348,7 @@ impl Document {
             });
             let grown = |doc: &Self| (doc.built.past_cap()).any(|(node, ..)| !past.contains(&node));
             if !self.structure_settled() || grown(self) {
+                self.note_submitted(&tick.changed);
                 match self.rebuild_for_request(past) {
                     Ok(passes) => {
                         tick.rebuilt = true;
@@ -386,9 +387,11 @@ impl Document {
             }
             // A list now shorter, or a text of fewer items: what was an
             // error for its length may read it.
-            if (tick.rebuilt || texts_changed)
-                && let Some(passes) = self.recompile_for_shorter()
-            {
+            let may_recompile = tick.rebuilt || texts_changed;
+            if may_recompile && !tick.rebuilt {
+                self.note_submitted(&tick.changed);
+            }
+            if may_recompile && let Some(passes) = self.recompile_for_shorter() {
                 tick.rebuilt = true;
                 tick.rebuild_passes += passes;
                 tick.changed.clear();

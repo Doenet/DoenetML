@@ -138,9 +138,11 @@ fn bounds(attrs: &Attrs) -> Result<(Source, Source, Source)> {
                 .into(),
         ));
     };
-    let (from, step, length) = sequence_parameters(from, to, step, length).ok_or_else(|| {
-        Error::Unsupported("<selectFromSequence> with from, to, step and length all given".into())
-    })?;
+    let (from, step, length) =
+        sequence_parameters(from, to, step, length).ok_or_else(|| Error::UnsupportedFor {
+            reason: "allFour",
+            message: "<selectFromSequence> with from, to, step and length all given".into(),
+        })?;
     if !(length.is_finite() && length >= 1.0 && length.fract() == 0.0) {
         return Err(Error::BadValue {
             attr: "length".into(),

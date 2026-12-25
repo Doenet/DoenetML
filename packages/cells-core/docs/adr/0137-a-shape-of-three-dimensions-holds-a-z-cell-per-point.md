@@ -183,6 +183,13 @@ the spec is silent (#4803).
   count they share, and no value while they differ. A line's `through`, a
   segment's `endpoints` and a ray's points take one too. A circle and any
   other reader of one still refuse it: a gap to close.
+- A line in space given by one point and a slope or a direction has its
+  second point one unit along it, level with the first unless the direction
+  (`parallelTo`) has a third coordinate too. A direction in space beside a
+  point of two coordinates or none, and a `perpendicularTo` one, is refused
+  at load, a gap to close; one that a value gives three coordinates leaves
+  a line in the plane without a second point. Each had lost its third
+  coordinate with nothing said.
 - `<sum>$l[2].xs</sum>`, a `<count>` and the like read each coordinate of
   the point, as many as it has, wherever an index finds it: an entry of a
   list, a vertex, a point in an iteration. The `xs` of a vertex of a shape

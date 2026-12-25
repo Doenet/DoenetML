@@ -688,6 +688,34 @@ pub enum Error {
     /// such as a tuple too long or a `<selectFromSequence>` of letters.
     #[error("unsupported: {0}")]
     Unsupported(String),
+    /// As [`Unsupported`](Self::Unsupported), one an author meets often
+    /// enough that its catalog entry advises: `reason` picks the advice.
+    #[error("unsupported: {message}")]
+    UnsupportedFor {
+        /// The branch of the entry `not-supported-yet`.
+        reason: &'static str,
+        /// What is refused, in the core's words.
+        message: String,
+    },
+    /// As [`Banned`](Self::Banned), with the branch of the entry
+    /// `not-allowed-here` that advises.
+    #[error("not allowed: {message}")]
+    BannedFor {
+        /// The branch of the entry.
+        reason: &'static str,
+        /// What is refused, in the core's words.
+        message: String,
+    },
+    /// A `<select>` without replacement that is to pick more than it has.
+    #[error(
+        "numToSelect={wanted} is more than the {options} options of a <select> without replacement"
+    )]
+    TooFewOptions {
+        /// How many it is to pick.
+        wanted: usize,
+        /// How many options it has.
+        options: usize,
+    },
     /// A point's constraint or attraction written with no object
     /// (`<constrainTo/>`): an error at it, and the point is made without
     /// it (DIAGNOSTICS-2.5, #4240).

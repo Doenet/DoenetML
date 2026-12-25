@@ -1508,9 +1508,10 @@ fn check_select(
     let n = def.branches.len();
     if n > 0 && num > 0 {
         if !def.with_replacement && num as usize > n {
-            return Err(Error::Unsupported(format!(
-                "numToSelect={num} is more than the {n} options of a <select> without replacement"
-            )));
+            return Err(Error::TooFewOptions {
+                wanted: num as usize,
+                options: n,
+            });
         }
         let drawable = def.weights.iter().filter(|&&w| w > 0.0).count();
         if drawable == 0 || !def.with_replacement && num as usize > drawable {
