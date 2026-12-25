@@ -849,7 +849,7 @@ impl Outlining<'_> {
     /// is linked the same way (`link_body`), a select in one picking as its
     /// counterpart does (`Builder::draw_site`); planning refuses the repeat
     /// if state is left that is not linked (`refuse_stateful_extends`).
-    fn link_rebuilt_iterations(
+    pub(super) fn link_rebuilt_iterations(
         &mut self,
         t: TemplateId,
         e: ElemId,
