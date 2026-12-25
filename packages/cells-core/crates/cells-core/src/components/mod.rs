@@ -1555,10 +1555,15 @@ impl ComponentType {
     }
 
     /// Whether prop `pi` is an output of a component of this type drawn in
-    /// text as its value ([`Flags::value_in_text`]): its default prop.
+    /// text as its value ([`Flags::value_in_text`]): its default prop, or
+    /// a line's equation.
     pub fn is_value_prop(self, pi: usize) -> bool {
         self.def().flags.value_in_text
-            && self.default_prop().and_then(|n| self.prop_index(n)) == Some(pi)
+            && self
+                .default_prop()
+                .and_then(|n| self.prop_index(n))
+                .or_else(|| self.prop_index("equation"))
+                == Some(pi)
     }
 
     /// Whether prop `pi` of an element with `n_props` public props is one

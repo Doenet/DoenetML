@@ -156,12 +156,9 @@ const KNOWN_GAPS: Record<string, string> = {
         "sends no componentType, source, value, valueCheck (principles/references.md)",
     "doenet-i0054": "sends no componentType, source (principles/answers.md)",
     "doenet-i0055": "sends no componentType, source (principles/choices.md)",
-    "doenet-i0058": "sends no componentType (principles/lists.md)",
-    "doenet-i0062": "sends no piece (principles/lists.md)",
     "doenet-i0064": "sends no hasReference (principles/lists.md)",
     "doenet-w0008":
         "sends no first, firstCount, firstNames, remove, second, secondCount (tags/vector.md)",
-    "doenet-w0018": "sends no component (principles/lists.md)",
     "doenet-w0104": "sends no hasSuggestion (principles/actions.md)",
     "doenet-w0107":
         "sends no children, componentType, rowOfTabular (principles/answers.md)",

@@ -958,6 +958,9 @@ impl<'c> Stamp<'c> {
                 _ => {}
             }
             placed.insert(c, (true, sticky));
+            if !in_graph && ty.def().flags.value_in_text {
+                as_value.insert(c, true);
+            }
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
                 continue;

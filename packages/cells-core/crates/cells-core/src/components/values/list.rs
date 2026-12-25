@@ -404,9 +404,13 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     {
         return None;
     }
-    // An object or notation with no value (a `<line>`, an `<m>`) among
-    // booleans is false, with a warning, as in a `<boolean>` (#3163).
-    if *t == "boolean" && crate::components::values::boolean::valueless(item.tag()) {
+    // One that shows as a math or a text (a `<line>`, an `<m>`) among
+    // booleans is false, with a warning, as in a `<boolean>`; one that
+    // shows as neither (a `<circle>`) is refused (#3163).
+    if *t == "boolean"
+        && crate::components::values::boolean::valueless(item.tag())
+        && item.typing().is_some_and(|ty| ty.stands_in.is_some())
+    {
         return None;
     }
     // An object or notation with no value (an `<atom>`, an `<m>`, a

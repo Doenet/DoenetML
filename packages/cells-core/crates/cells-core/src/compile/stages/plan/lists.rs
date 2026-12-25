@@ -2261,7 +2261,15 @@ impl<'a> Planning<'a> {
         let width = if of_points {
             2
         } else {
-            plan.prop.map_or(1, |rp| rp.of.list_width().max(1) as u8)
+            plan.prop.map_or(1, |rp| match rp.sel {
+                // A named sequence's entries are its own, one value each or
+                // points, whatever the type's list holds (a cobweb's
+                // `correctVertices`, beside its vertices).
+                PropSel::At(PropAt::Sequence(i)) => {
+                    crate::components::ListShape::new(rp.of, None).sequence_width(i) as u8
+                }
+                _ => rp.of.list_width().max(1) as u8,
+            })
         };
         plan.entries.push(EntryIndex {
             index: IndexPlan::constant(k as i64),

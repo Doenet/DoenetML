@@ -1068,6 +1068,65 @@ impl<'c> Stamp<'c> {
         self.entry_of_math(node, cell, entry, label, t)
     }
 
+    /// Whether `c`, which gives no value here, gives none whatever its
+    /// conditions: a conditional with a value in one of its cases does.
+    fn never_has_value(&self, c: Comp) -> bool {
+        let choice = matches!(c, Comp::Elem(t, e)
+            if matches!(self.c.plans.templates[t.index()].row(e).body, Body::Choice(..)));
+        !choice || self.children(c).iter().all(|&k| self.holds_no_value(k))
+    }
+
+    /// Whether `c`, in a case, is none of a component with a value, a
+    /// wrapper of one and a conditional that can show one.
+    fn holds_no_value(&self, c: Comp) -> bool {
+        let ty = self.component_type(c);
+        if ty.stands_for_its_one() {
+            return self.children(c).iter().all(|&k| self.holds_no_value(k));
+        }
+        ty.value_sel().is_none() && self.never_has_value(c)
+    }
+
+    /// The type mismatch of the reference being walked, written where one
+    /// value is read, which names `c`, a component with none; None where
+    /// it is no reference an author wrote there, or what the element
+    /// reading it is made from.
+    fn no_value_to_read(&self, c: Comp) -> Option<Error> {
+        use crate::dast::NodeKind as DastKind;
+        let d = self.c.dast;
+        let mark = self.c.plans.refs[self.walking.index()].node;
+        let reader = self.context;
+        let is = |n: NodeId, kind| n != NodeId::NONE && d.kind(n) == kind;
+        if !is(mark, DastKind::Macro) || !is(reader, DastKind::Element) {
+            return None;
+        }
+        let made_from =
+            |a| crate::dast::is_extend_attr(d.attr_name(a)) && d.attr_children(a).contains(&mark);
+        if d.attrs(reader).any(made_from)
+            || !crate::components::values::boolean::reads_one_value(d.str(reader))
+            || !self.never_has_value(c)
+            || (std::iter::once(&c).chain(&self.children(c))).any(|&k| {
+                let ty = self.component_type(k);
+                crate::components::values::boolean::has_a_value_unread(d.str(reader), ty)
+            })
+        {
+            return None;
+        }
+        let tag = match c {
+            Comp::Elem(t, e) => {
+                let node = self.c.plans.templates[t.index()].row(e).node;
+                is(node, DastKind::Element).then(|| d.str(node))
+            }
+            _ => None,
+        }
+        .unwrap_or_else(|| self.component_type(c).tag());
+        Some(Error::NoValueToRead {
+            mark,
+            shown: d.reference_written(mark),
+            what: format!("a <{tag}>"),
+            reader: format!("a <{}>", d.str(reader)),
+        })
+    }
+
     /// The nodes a walk labelled `label` names, by its port or the type's
     /// default, read from template `t`, and the label of a read of them:
     /// the walk's, or none through a cell index, a choose over each item's
@@ -1152,7 +1211,12 @@ impl<'c> Stamp<'c> {
                     Some(sel)
                 }
                 _ => {
-                    self.fail(Error::NoDefaultProp(self.comp_label(c)));
+                    let error = match expected {
+                        Some(_) => self.no_value_to_read(c),
+                        None => None,
+                    };
+                    let error = error.unwrap_or_else(|| Error::NoDefaultProp(self.comp_label(c)));
+                    self.fail(error);
                     return none(label);
                 }
             },

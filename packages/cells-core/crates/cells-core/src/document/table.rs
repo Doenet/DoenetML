@@ -223,8 +223,8 @@ impl ComponentTable {
     /// only with a `<graph>` above it. A component no children list
     /// reaches (an iterate's tuple) is not rendered.
     /// The third: drawn in text as its value
-    /// ([`Flags::value_in_text`](crate::components::Flags)), where its type
-    /// is not rendered (a function outside a graph).
+    /// ([`Flags::value_in_text`](crate::components::Flags)): a function or
+    /// a line outside a graph.
     pub fn placement(&self, root: CompIdx) -> (Vec<bool>, Vec<bool>, Vec<bool>) {
         use crate::components::Renders;
         let n = self.component_type.len();
@@ -242,6 +242,7 @@ impl ComponentTable {
                 _ => {}
             }
             rendered[c.index()] = true;
+            as_value[c.index()] = !in_graph && ty.def().flags.value_in_text;
             in_sticky[c.index()] = sticky;
             // Its children are parts it draws.
             if ty.renders() == Renders::InGraphAlone {
