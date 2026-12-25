@@ -342,11 +342,6 @@ expectedFailures:
         reason: "the number takes the blank as NaN"
         fails:
             - "after step 1 (typeMath): shows"
-    cells:
-        ref: "#3202"
-        reason: "the number takes the blank as NaN"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -3667,13 +3662,6 @@ steps:
           shows: "[3] [6] [-3] [2] [graph]"
           renders:
               Q: { coords: [-6, 6] }
-expectedFailures:
-    cells:
-        ref: "#3608"
-        reason: "the product of two inputs is written: a becomes 2.5"
-        fails:
-            - "after step 2 (drag): shows"
-            - "after step 2 (drag): renders Q: coords"
 ```
 
 ```yaml case

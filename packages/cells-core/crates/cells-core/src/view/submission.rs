@@ -37,21 +37,24 @@ impl Document {
     /// are those submitted.
     pub fn submission(&self, answer: CompIdx) -> Vec<SubmittedResponse> {
         let own_list = self.answer_submitted_list(answer);
+        let own_cell = (self.component_type(answer).def().submit)
+            .map(|submit| self.comp_cells(answer)[submit.submitted]);
         // The inputs that name it with `forAnswer`, then its own, each as
-        // they stand in the document, then the values it records.
-        let mut recorded: Vec<_> = self
-            .answer_recorded(answer)
-            .into_iter()
-            .enumerate()
-            .collect();
-        recorded.order_by_key(|&(_, (_, input))| match input {
-            Some(input) => (u8::from(self.is_within(input, answer)), input.index()),
-            None => (2, 0),
+        // they stand in the document, then what it reads or names from
+        // elsewhere, an input or a value, in the order it does.
+        let mut recorded = self.answer_recorded(answer);
+        recorded.order_by_key(|&(_, input)| match input {
+            Some(input) if self.is_within(input, answer) => (1, input.index()),
+            Some(input) if self.input_answer(input) == Some(answer) => (0, input.index()),
+            _ => (2, 0),
         });
         recorded
             .into_iter()
-            .flat_map(|(k, (submitted, input))| {
-                let own: &[CellIdx] = if k == 0 { &own_list } else { &[] };
+            .flat_map(|(submitted, input)| {
+                let own: &[CellIdx] = match own_cell == Some(submitted) {
+                    true => &own_list,
+                    false => &[],
+                };
                 let (response, text, component_type) = match input {
                     Some(input) => self.input_submission(input, submitted, own),
                     None => return self.recorded_submission(answer, submitted),

@@ -107,11 +107,18 @@ impl std::fmt::Debug for Engine {
 /// #3282). A cell is an `f64`: `170!` is the largest factorial it holds, and
 /// an integer power past `2^1024` is not a number either; 4096 bits leaves
 /// a margin for exact display. `7777!` and `1^41^5^7` stay unfolded
-/// expressions, as the crate leaves any past its bounds.
+/// expressions, as the crate leaves any past its bounds. The digits of a
+/// constant are certified in 2048 bits at most, which reach past the largest
+/// and the smallest `f64` by as much again: `5^57755.5` took seven seconds in
+/// the crate's 17000. An exact value takes 2000 steps at most: the crate
+/// multiplies out the power in `csc(-3^(2^26))` a factor at a time, for half
+/// a minute in its 10000.
 pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
     math_expressions::resource_limits::ResourceLimits {
         max_factorial: 170,
         max_pow_bits: 4096,
+        max_eval_precision_bits: 2048,
+        max_exact_eval_ops: 2000,
         ..Default::default()
     }
 }
@@ -1468,6 +1475,16 @@ impl Engine {
         let Some(d) = self.exprs.get(desired.index()).cloned() else {
             return Vec::new();
         };
+        // One math alone takes what is asked, as it is.
+        if let Expr::Sym(s) = &t
+            && let Some((cell, true)) = leaf_of(&s.name())
+        {
+            return if changeable(cell) {
+                vec![(cell, true, Some(desired))]
+            } else {
+                Vec::new()
+            };
+        }
         if entries_of(&t).is_none() {
             return self
                 .solve_scalar(&t, &d, exact, changeable, value_of)
@@ -1523,6 +1540,12 @@ impl Engine {
                 out.push(b);
             }
         }
+    }
+
+    /// Whether `template` is one math it reads, and nothing else (`$m`).
+    pub fn template_is_one_math(&self, template: Handle) -> bool {
+        matches!(&self.exprs[template.index()], Expr::Sym(s)
+            if leaf_of(&s.name()).is_some_and(|(_, math)| math))
     }
 
     /// Whether `desired` has the entries `template` has, in each tuple in it
@@ -1782,6 +1805,16 @@ impl Engine {
     pub fn has_entries(&self, h: Handle) -> bool {
         let e = &self.exprs[h.index()];
         rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` may be a point's coordinates: not an array, a set or an
+    /// interval, which only `( )` and `⟨ ⟩` make (LISTS-2.9).
+    pub fn is_coordinates(&self, h: Handle) -> bool {
+        use me::expr::SeqKind;
+        !matches!(
+            self.exprs[h.index()],
+            Expr::Seq(SeqKind::Array | SeqKind::Set, _) | Expr::Interval { .. }
+        )
     }
 
     /// Whether `h` holds a scalar that is not the blank: a value an

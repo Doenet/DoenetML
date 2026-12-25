@@ -777,10 +777,17 @@ impl Reader<'_> {
             ..
         } = self.outlined(t).elems[e.index()];
         // The `<choiceInput>` an answer's `<choice>`s are sugar for reads
-        // the answer's attributes and children as its own (ADR 0088).
-        if node == NodeId::NONE && planned_as.plays(Role::ImplicitChoiceInput) {
+        // the answer's attributes and children as its own (ADR 0088). One
+        // made for an option's (`<p extend="$s"/>`) is in no answer.
+        if node == NodeId::NONE
+            && scope != ElemId::NONE
+            && planned_as.plays(Role::ImplicitChoiceInput)
+        {
             let answer = self.outlined(t).elems[scope.index()].node;
-            return self.parse_node_record(ar, t, scope, answer, planned_as);
+            // So made with its answer, it has only what its link gives it.
+            if answer != NodeId::NONE {
+                return self.parse_node_record(ar, t, scope, answer, planned_as);
+            }
         }
         // A module's attribute naming it is its content instead (ADR 0117),
         // read where the module's attributes are: from its parent.
@@ -2086,6 +2093,18 @@ impl Reader<'_> {
                         // Its text, references and all, is kept already.
                         Source::Flow(Flow::Math(id)) => {
                             v = self.plan_coord(ar, t, id, &[]);
+                        }
+                        // One that is no real number, `sqrt(-1)`, is its
+                        // math (#3373).
+                        ref given
+                            if given
+                                .literal()
+                                .is_some_and(|v| v.is_nan() && !crate::program::is_missing(v)) =>
+                        {
+                            let toks = toks()?;
+                            if let Ok(id) = crate::compile::ir::lower::parse(&toks, &mut ar.arena) {
+                                v = self.plan_coord(ar, t, id, &toks);
+                            }
                         }
                         ref given if given.literal().is_some() => {
                             v = self.exact_literal(ar, v, &toks()?);

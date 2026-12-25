@@ -2489,7 +2489,6 @@ expectedFailures:
             - 'after step 5 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 6 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 7 (load): unexpected error doenet-e0094 at "$cc.x"'
-            - 'after step 8 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 9 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 10 (load): unexpected error doenet-e0094 at "$cc.x"'
             - 'after step 11 (load): unexpected error doenet-e0094 at "$cc.x"'

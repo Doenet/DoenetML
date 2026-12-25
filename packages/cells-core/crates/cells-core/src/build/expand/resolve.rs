@@ -50,7 +50,7 @@ impl<'c> Builder<'c> {
                 if let Some(expr) = one {
                     self.coord_maths.insert((p, scope), expr);
                     let k = self.const_slot(f64::from(j) + 1.0);
-                    let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
+                    let s = self.op_slot(OpSpec::Sym(SymKind::CoordEntry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
                     // Its number, or the symbol that shows it (`(a, 2)`).
                     return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
@@ -89,7 +89,7 @@ impl<'c> Builder<'c> {
                 if let &[slot] = targets.as_slice()
                     && let Some(expr) = self.math_target(slot)
                 {
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Count), &[expr], scope));
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::CoordCount), &[expr], scope));
                 }
                 self.const_slot(targets.len() as f64)
             }
@@ -251,6 +251,13 @@ impl<'c> Builder<'c> {
             Step::Iter(ip) | Step::Item(_, ip) => {
                 let c = match cur {
                     Resolved::Missing => return Ok(Resolved::Missing),
+                    // One in error, reached through a pick, holds nothing
+                    // to index.
+                    Resolved::Comp(c)
+                        if self.components.component_type[c.index()].plays(Role::Refused) =>
+                    {
+                        return Ok(Resolved::Missing);
+                    }
                     Resolved::Comp(c) => c,
                     Resolved::Iter(..) => return Err(Error::NotIndexable(display(self))),
                     Resolved::Chosen { .. } => unreachable!("walked above"),
@@ -259,13 +266,6 @@ impl<'c> Builder<'c> {
                 let entries: Vec<Resolved> = match step {
                     Step::Iter(_) => {
                         let ri = self.comp_repeat[c.index()];
-                        // A repeat in error, reached through a pick, has no
-                        // iterations.
-                        if ri.is_none()
-                            && self.components.component_type[c.index()].plays(Role::Refused)
-                        {
-                            return Ok(Resolved::Missing);
-                        }
                         assert!(!ri.is_none(), "planning made an iteration step of a repeat");
                         let r = &self.repeats[ri.index()];
                         r.iter_scopes

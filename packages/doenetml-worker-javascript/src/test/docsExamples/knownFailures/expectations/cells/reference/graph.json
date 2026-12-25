@@ -1,7 +1,0 @@
-{
-    "reference/graph.mdx#8e8a2d17e1": {
-        "ref": "#3616, #3320, #4078",
-        "reason": "filled is an unsupported attribute on <regularPolygon> (#3616), the booleans show as 0 and 1 (#3320), and $g.width is a number (#4078)",
-        "fails": ["after the load: shows"]
-    }
-}

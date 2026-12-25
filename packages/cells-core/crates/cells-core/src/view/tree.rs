@@ -285,10 +285,17 @@ impl View {
             if as_list && !matches!(child, Child::Component(k) if is_list_item(doc, k)) {
                 continue;
             }
-            // A graph draws no slider, which keeps its value (a warning
-            // at the graph, graph.children, #4263).
+            // A graph draws no slider, which keeps its value, nor text, a
+            // paragraph or a division (a warning at the graph,
+            // graph.children, #4263, #4061).
             if is_tag(doc, owner, "graph")
-                && matches!(child, Child::Component(k) if is_tag(doc, k, "slider"))
+                && match child {
+                    Child::Component(k) => {
+                        is_tag(doc, k, "slider")
+                            || crate::components::has_no_place_in_a_graph(doc.component_type(k))
+                    }
+                    Child::Text(text) => !text.trim().is_empty(),
+                }
             {
                 continue;
             }
@@ -477,6 +484,17 @@ impl View {
         if contract(doc.component_type(owner))
             .and_then(|c| c.exclude_child)
             .is_some_and(|exclude| exclude(doc, k))
+        {
+            return;
+        }
+        // A title or a caption in a group drawn as a span of its own: as in
+        // what the group is in (PLACEMENT-1.1).
+        if matches!(tag, "title" | "caption")
+            && is(doc.component_type(owner), WRAPPED)
+            && let Some(p) = super::read::shown_parent(doc, owner)
+            && let Some(c) = contract(doc.component_type(p))
+            && (c.exclude_child.is_some_and(|exclude| exclude(doc, k))
+                || c.exclude_child_read.is_some_and(|exclude| exclude(r, p, k)))
         {
             return;
         }

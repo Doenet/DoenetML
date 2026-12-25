@@ -16,11 +16,18 @@ type Findings = (&'static str, &'static str, &'static [&'static str]);
 /// warnings.
 const REFUSALS: &[Findings] = &[
     (
-        "refused-square",
-        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n * $n" y="0"/></graph>"#,
+        "refused-min",
+        r#"<numberInput name="n" value="2"/><graph><point name="p" x="min($n, $n + 1)" y="0"/></graph>"#,
         &[
             "a request on 'p.x' is refused: the value it would write, 'n.value', reaches it along more than one path, so the request could not land where it asks",
         ],
+    ),
+    (
+        // Neither does a product (ADR 0026, amended): dropped, with no
+        // diagnostic.
+        "dropped-square",
+        r#"<numberInput name="n" value="2"/><graph><point name="p" x="$n * $n" y="0"/></graph>"#,
+        &[],
     ),
     (
         "refused-two-paths",
@@ -66,14 +73,14 @@ const REFUSALS: &[Findings] = &[
           <case condition="$b"><number name="x">1</number></case>
           <else><number name="x">2</number></else>
         </conditionalContent>
-        <graph><point name="p" x="$cc.x * $cc.x" y="0"/></graph>"#,
+        <graph><point name="p" x="min($cc.x, $cc.x + 1)" y="0"/></graph>"#,
         &[
             "a request on 'p.x' is refused: the value it would write, 'x.value', reaches it along more than one path, so the request could not land where it asks",
         ],
     ),
     (
         "refused-unnamed",
-        r#"<numberInput name="n" value="2"/><graph><point x="$n * $n" y="0"/></graph>"#,
+        r#"<numberInput name="n" value="2"/><graph><point x="min($n, $n + 1)" y="0"/></graph>"#,
         &[
             "a request on '<point>.x' is refused: the value it would write, 'n.value', reaches it along more than one path, so the request could not land where it asks",
         ],

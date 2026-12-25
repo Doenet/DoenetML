@@ -37,6 +37,22 @@ impl SourceReader<'_> {
         })
     }
 
+    /// A coordinate `id` that vector arithmetic gives, as one written there
+    /// is ([`Self::plan_coord`]): its number, or its math where what it
+    /// reads gives none (`$m + (1,1)` of an `$m` that is `(a,2)`).
+    pub(in crate::compile) fn plan_vector_coord(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        id: ExprId,
+    ) -> Source {
+        let mut toks = Vec::new();
+        if !tokens_of(&ar.arena, id, &mut toks) {
+            toks.clear();
+        }
+        self.plan_coord(ar, t, id, &toks)
+    }
+
     /// The points of a point list written as vector arithmetic
     /// (`vertices="2(2,-3)+(3,4) 3$P $P+2$m"`), its items the pieces
     /// between spaces outside any bracket pair, as the current core splits
@@ -58,8 +74,8 @@ impl SourceReader<'_> {
                 [Token::Cell(p)] => out.push(GivenPoint::Ref(*p)),
                 _ => match self.vector_point(ar, t, item)? {
                     Some([x, y]) => out.push(GivenPoint::Tuple([
-                        self.plan_from_expr(ar, x),
-                        self.plan_from_expr(ar, y),
+                        self.plan_vector_coord(ar, t, x),
+                        self.plan_vector_coord(ar, t, y),
                     ])),
                     // A symbol among them keeps its math (#4070).
                     None => match self.whole_math_point(ar, t, item) {
@@ -162,11 +178,14 @@ impl SourceReader<'_> {
             Expr::Cell(p) => {
                 // A point, or a math holding a pair (ADR 0064 §1), whose `x`
                 // and `y` are its entries.
-                let pair_math = self
+                let whole = self
                     .static_target(ar, t, p)
-                    .filter(|_| ar.refs[p.index()].prop.is_none())
-                    .and_then(|(rt, re)| self.held_entries(ar, rt, re))
-                    == Some(2);
+                    .filter(|_| ar.refs[p.index()].prop.is_none());
+                let pair_math = whole.and_then(|(rt, re)| self.held_entries(ar, rt, re)) == Some(2);
+                // One in angle brackets, held whole (#4400).
+                let vector = whole.is_some_and(|(rt, re)| {
+                    ar.refs[p.index()].entries.is_empty() && self.writes_a_vector(rt, re)
+                });
                 let matrix = match self.ref_target_type(ar, t, p)? {
                     Some(ty)
                         if ty.def().flags.matrix
@@ -182,6 +201,12 @@ impl SourceReader<'_> {
                 } else if pair_math {
                     let x = self.plan_entry(ar, t, p, 1)?;
                     let y = self.plan_entry(ar, t, p, 2)?;
+                    pair(ar, Expr::Cell(x), Expr::Cell(y))
+                } else if vector
+                    && let Some(ty) = self.ref_target_type(ar, t, p)?
+                    && let Some(x) = self.plan_entry_inside(ar, (p, ty), &[1])
+                    && let Some(y) = self.plan_entry_inside(ar, (p, ty), &[2])
+                {
                     pair(ar, Expr::Cell(x), Expr::Cell(y))
                 } else if self.ref_value_kind(ar, t, p) == Some(ValueKind::Point) {
                     let x = self.plan_with_prop(ar, t, p, "x")?;
@@ -256,4 +281,59 @@ impl SourceReader<'_> {
             Expr::Operator(_) | Expr::Written(_) => return Ok(None),
         }))
     }
+}
+
+/// Pushes math text of `id`, every operation in it in parentheses; false
+/// for one that has no text here.
+fn tokens_of(arena: &Arena<RefId>, id: ExprId, out: &mut Vec<Token>) -> bool {
+    let e = arena.get(id);
+    let (op, a, b) = match e {
+        Expr::Num(v) if *v >= 0.0 => {
+            out.push(Token::Num(*v));
+            return true;
+        }
+        Expr::Num(v) if *v < 0.0 => {
+            out.extend([Token::LParen, Token::Op('-'), Token::Num(-v), Token::RParen]);
+            return true;
+        }
+        Expr::Sym(name) => {
+            out.push(Token::Ident(name.clone()));
+            return true;
+        }
+        Expr::Cell(p) => {
+            out.push(Token::Cell(*p));
+            return true;
+        }
+        Expr::Call(f, args) => {
+            out.extend([Token::Ident(f.name().into()), Token::LParen]);
+            for (k, &a) in args.iter().enumerate() {
+                if k > 0 {
+                    out.push(Token::Comma);
+                }
+                if !tokens_of(arena, a, out) {
+                    return false;
+                }
+            }
+            out.push(Token::RParen);
+            return f.engine_reads();
+        }
+        Expr::Neg(a) => {
+            out.extend([Token::LParen, Token::Op('-')]);
+            let read = tokens_of(arena, *a, out);
+            out.push(Token::RParen);
+            return read;
+        }
+        Expr::Add(a, b) => ('+', *a, *b),
+        Expr::Sub(a, b) => ('-', *a, *b),
+        Expr::Mul(a, b) => ('*', *a, *b),
+        Expr::Div(a, b) => ('/', *a, *b),
+        Expr::Pow(a, b) => ('^', *a, *b),
+        _ => return false,
+    };
+    out.push(Token::LParen);
+    let mut read = tokens_of(arena, a, out);
+    out.push(Token::Op(op));
+    read &= tokens_of(arena, b, out);
+    out.push(Token::RParen);
+    read
 }

@@ -130,8 +130,9 @@ export interface DoenetDocument {
      */
     request(changes: PropChange[]): CallResult;
     /**
-     * Submit one answer, every answer, or the answers of a container with
-     * section-wide check work, as its check-work button does.
+     * Submit one answer, or every answer not just submitted, of the
+     * document or of a container with section-wide check work, as its
+     * check-work button does.
      */
     submit(answer?: ComponentIdx): CallResult;
     /**

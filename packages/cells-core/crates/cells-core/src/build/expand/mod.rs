@@ -313,7 +313,7 @@ pub(in crate::build) struct Builder<'c> {
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
     /// Whether the element whose ports are being made shares its math.
@@ -426,7 +426,7 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) slot_scope: ChunkVec<ScopeId>,
     /// The slots of the counted values (ADR 0028).
     pub(in crate::build) counted_slots: Vec<SlotId>,
-    /// The binary operators lowered from the author's math, in the order
+    /// The operators lowered from the author's math, in the order
     /// lowered.
     pub(in crate::build) author_ops: Vec<SlotId>,
 }
@@ -1686,7 +1686,7 @@ impl<'c> Builder<'c> {
             }
         }
         self.place_sites()?;
-        self.resolve_links();
+        let without = self.resolve_links();
         self.choice_sources();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
@@ -1695,6 +1695,7 @@ impl<'c> Builder<'c> {
                 return Err(e);
             }
         }
+        self.take_targets(&without);
         self.aggregate_sources()?;
         self.hold_all()
     }
@@ -1705,11 +1706,25 @@ impl<'c> Builder<'c> {
     /// (ADR 0041, decision 4); a reference to anything else but one
     /// component (an iteration, an entry by a cell, an entry past the
     /// end) names none.
-    fn resolve_links(&mut self) {
+    /// The components that write none of what they act on, for
+    /// [`Self::take_targets`].
+    fn resolve_links(&mut self) -> Vec<(CompIdx, u16)> {
+        let targets = |ty: ComponentType| {
+            (ty.def().attributes.iter())
+                .position(|a| a.kind == crate::components::AttrKind::Component)
+                .map(|i| i as u16)
+        };
+        let mut without = Vec::new();
         for i in 0..self.instances.len() {
             let inst = self.instances[i];
             let tpl = &self.compiled.plans.templates[inst.template.index()];
-            for &(attr, p) in &tpl.plan(inst.elem).links {
+            let links = &tpl.plan(inst.elem).links;
+            if let Some(attr) = targets(self.components.component_type[inst.comp.index()])
+                && !links.iter().any(|&(a, _)| a == attr)
+            {
+                without.push((inst.comp, attr));
+            }
+            for &(attr, p) in links {
                 let Ok((Resolved::Comp(c), prop)) = self.resolve(p, inst.scope) else {
                     continue;
                 };
@@ -1727,6 +1742,32 @@ impl<'c> Builder<'c> {
         self.components
             .links
             .order_by_key(|&(c, attr, _)| (c, attr));
+        without
+    }
+
+    /// A copy or an extend that writes no target acts on its source's:
+    /// `without` names them, and what has no source.
+    fn take_targets(&mut self, without: &[(CompIdx, u16)]) {
+        let mut given = Vec::new();
+        for &(c, attr) in without {
+            let mut source = self.components.referent(c);
+            while let Some(r) = source
+                && without.contains(&(r, attr))
+            {
+                source = self.components.referent(r);
+            }
+            given.extend(
+                source
+                    .and_then(|r| self.components.linked(r, attr).next())
+                    .map(|target| (c, attr, target)),
+            );
+        }
+        if !given.is_empty() {
+            self.components.links.extend(given);
+            self.components
+                .links
+                .order_by_key(|&(c, attr, _)| (c, attr));
+        }
     }
 
     /// Hold every slot of every element the compile says is held, each by

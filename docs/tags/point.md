@@ -164,12 +164,11 @@ steps:
               P: { coords: [1, 2] }
 expectedFailures:
     cells:
-        ref: "#3371"
-        reason: "an array from an input is an error at the point, not a blank coordinate with an info, and the drag throws"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: a diagnostic is the compile's alone, so the info for the prefill stays once a tuple is typed"
         fails:
-            - 'after the load: no info at "<point name=\"P\">$mi</point>"'
-            - "after step 1 (drag): shows"
-            - "after step 1 (drag): no info at \"<point name=\\\"P\\\">$mi</point>\" quoting [\"(5, 6)\"]"
+            - 'after step 2 (typeMath): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
+            - 'after step 3 (drag): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
@@ -226,12 +225,6 @@ steps:
           references:
               - { ref: $C.x, value: -1 }
               - { ref: $C.y, value: 2 }
-expectedFailures:
-    cells:
-        ref: "#3373"
-        reason: "a complex coordinate is NaN as written; one typed is taken"
-        fails:
-            - "after the load: $C.x is"
 ```
 
 ```yaml case
@@ -240,13 +233,6 @@ doenetML: |
     <setup><math name="m">⟨1,2⟩</math><math name="n" format="latex">\langle 3,4 \rangle</math></setup>
     <p name="p">$m $n|<point>$m</point> <point>$n</point> <point coords="$m"/> <point>$m + (1,1)</point> <vector>$m</vector></p>
 expect: { showsOf: [{ name: p, shows: "\\langle 1, 2 \\rangle \\langle 3, 4 \\rangle|(1, 2) (3, 4) (1, 2) (2, 3) (1, 2)" }] }
-expectedFailures:
-    cells:
-        ref: "#4400"
-        reason: "a vector held in a math gives no coordinates"
-        fails:
-            - "after the load: p shows"
-            - 'after the load: unexpected error cells-bad-math at "<point>$m + (1,1)</point>"'
 ```
 
 ```yaml case
@@ -1637,15 +1623,11 @@ expectedFailures:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
     cells:
-        ref: "#3380"
-        reason: "a constraint reads a count of objects fixed when the document loads, so a repeat whose count follows a value is refused at the constraint, and the point is not constrained"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: a diagnostic is the compile's alone, so there is no info while the constraint has no object; the point is held as the case says"
         fails:
             - 'after the load: no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after the load: unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
-            - "after step 1 (typeMath): renders P: coords is [1.2,2.9], expected [1.2,2]"
-            - 'after step 1 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
             - 'after step 2 (typeMath): no info at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>"'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<constrainTo><repeatForSequence from=\"1\" to=\"$n\" valueName=\"v\"><line equation=\"y=$v\"/></repeatForSequence></constrainTo>": unsupported: a repeat in a constraint whose count follows a value, or is more than 40: a constraint reads a count of objects fixed when the document loads'
 ```
 
 ```yaml case
