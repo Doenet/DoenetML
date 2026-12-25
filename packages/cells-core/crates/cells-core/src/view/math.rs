@@ -29,7 +29,7 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
     }
     let value = r.num(c, "value");
     let display = r.display(c);
-    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.shown_value(cell));
+    let shown = prop_cell(r.doc, c, "value").map_or(value, |cell| r.doc.shown_value_of(c, cell));
     match r.doc.number_shown_math(c, shown) {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
@@ -64,9 +64,16 @@ fn is_coordinate(doc: &Document, c: CompIdx) -> bool {
         return false;
     }
     let ty = doc.component_type(owner);
-    let Some(cell) = prop_cell(doc, c, "value").filter(|_| ty.is_graphical()) else {
+    let Some(cell) = prop_cell(doc, c, "value") else {
         return false;
     };
+    // An entry of a math (`$m.x`) is a math too.
+    if doc.is_entry_of_math(c, cell) {
+        return true;
+    }
+    if !ty.is_graphical() {
+        return false;
+    }
     let of_points = |name: &str| {
         matches!(
             ty.prop_type(name),

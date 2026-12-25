@@ -158,9 +158,12 @@ pub enum Shape {
     Dollar,
     /// Its one entry with a prime, `$f'` (#4790).
     Prime,
+    /// Its first entry with its second as a subscript: `x_1 + $k`, `x_$k`.
+    Subscript,
 }
 
-/// A connective the engine holds by name.
+/// A connective, or another operator of its operands, the engine holds by
+/// name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Connective {
     /// `p iff q`.
@@ -169,12 +172,14 @@ pub enum Connective {
     Implies,
     /// `p impliedby q`.
     ImpliedBy,
+    /// `binom(n, k)`, which shows as written and is `nCr(n, k)`.
+    Binom,
 }
 
 impl Connective {
     /// The connective the engine calls `name`, if it is one.
     pub(crate) fn named(name: &str) -> Option<Self> {
-        [Self::Iff, Self::Implies, Self::ImpliedBy]
+        [Self::Iff, Self::Implies, Self::ImpliedBy, Self::Binom]
             .into_iter()
             .find(|c| c.name() == name)
     }
@@ -185,6 +190,7 @@ impl Connective {
             Self::Iff => "iff",
             Self::Implies => "implies",
             Self::ImpliedBy => "impliedby",
+            Self::Binom => "binom",
         }
     }
 }
@@ -238,6 +244,10 @@ pub enum Bracketed {
 }
 
 impl Bracketed {
+    /// Not inside brackets, and a list whatever its count: of one entry, a
+    /// list of one, of none, an empty list (a list input's binding).
+    pub(crate) const LIST: Bracketed = Bracketed::Alone(Shape::List);
+
     /// The value brackets of kind `kind` make of `entries` written in them,
     /// as the text written out reads: a set is a set of any count; a tuple,
     /// an array or a vector of one entry is that entry, of none the

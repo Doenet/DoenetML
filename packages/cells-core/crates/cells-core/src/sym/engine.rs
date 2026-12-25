@@ -3047,6 +3047,13 @@ impl Engine {
         self.fraction_of(n, d)
     }
 
+    /// Whether `h` may be nothing at all: the blank, or one cell's number,
+    /// which may be.
+    pub(crate) fn may_be_nothing(&self, h: Handle) -> bool {
+        let one_cell = || matches!(self.exprs[h.index()], Expr::Sym(_));
+        self.is_the_blank(h) || (self.leaves.contains_key(&h) && one_cell())
+    }
+
     /// Whether `h` is the blank expression, and nothing else.
     pub fn is_the_blank(&self, h: Handle) -> bool {
         matches!(self.exprs[h.index()], Expr::Blank)
@@ -3743,7 +3750,14 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             Expr::sym(&leaf_name(cell, *math))
         }
         Tree::Add(ts) => Expr::Add(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
-        Tree::Mul(ts) => Expr::Mul(ts.iter().map(|t| convert(t, leaves, parser)).collect()),
+        Tree::Mul(ts) => {
+            let scientific = ts.iter().any(is_power_of_ten);
+            let factor = |t: &Tree<L>| match t {
+                Tree::Num(v) if scientific => exact_decimal(*v),
+                t => convert(t, leaves, parser),
+            };
+            Expr::Mul(ts.iter().map(factor).collect())
+        }
         Tree::Sub(a, b) => Expr::Add(vec![
             convert(a, leaves, parser),
             Expr::Neg(Box::new(convert(b, leaves, parser))),
@@ -3834,6 +3848,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
         },
         Shape::Prime => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::Prime(Box::new(x)),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Subscript => match <[Expr; 2]>::try_from(xs) {
+            Ok([x, sub]) => Expr::Index(Box::new(x), Box::new(sub)),
             Err(_) => Expr::Blank,
         },
     }
@@ -4109,6 +4127,23 @@ fn is_transpose(base: &Expr, t: &Expr) -> bool {
         && matches!(t, Expr::Sym(s) if s.name() == "T")
 }
 
+/// Whether `t` is `10^n`, the power of a number in scientific notation.
+fn is_power_of_ten<L>(t: &Tree<L>) -> bool {
+    matches!(t, Tree::Pow(base, _) if matches!(**base, Tree::Num(10.0)))
+}
+
+/// The number `v` before a power of ten, a decimal exactly, so the product
+/// keeps the digits written (`6.02*10^23`). Any other decimal is its `f64`:
+/// an exact one shows as a fraction (`3*0.5` as `3/2`).
+fn exact_decimal(v: f64) -> Expr {
+    if v.is_finite() && v.fract() != 0.0 {
+        let exact = Number::from_decimal_str(&v.abs().to_string());
+        Expr::Num(if v < 0.0 { exact.neg() } else { exact })
+    } else {
+        number(v)
+    }
+}
+
 pub(crate) fn number(v: f64) -> Expr {
     if v == f64::INFINITY {
         Expr::Const(me::MathConst::Inf)
@@ -4260,6 +4295,7 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         // A prime of what it follows, which a math shows as written
         // (`$f'`, #4790).
         Expr::Prime(x) => Tree::Shape(Shape::Prime, vec![to_tree(x)?]),
+        Expr::Index(x, sub) => Tree::Shape(Shape::Subscript, vec![to_tree(x)?, to_tree(sub)?]),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

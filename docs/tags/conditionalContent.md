@@ -90,20 +90,6 @@ steps:
       name: mi
       value: "2"
       expect: { shows: "[2] positive true true" }
-expectedFailures:
-    cells:
-        ref: "#3835"
-        reason: "a case's name is an unknown reference, so its conditionSatisfied is an error"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
-            - 'after the load: unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
-            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
-            - "after step 2 (typeMath): shows"
-            - 'after step 2 (typeMath): unexpected error doenet-e0104 at "$c1.conditionSatisfied"'
-            - 'after step 2 (typeMath): unexpected error doenet-e0104 at "$c2.conditionSatisfied"'
 ```
 
 ### conditionalContent.case-copy: a case copied into another conditional is a case of it
@@ -201,19 +187,6 @@ expect:
     shows: "[] other ⟦e0004⟧"
     diagnostics:
         - { level: error, marks: condition="false", code: doenet-e0004 }
-expectedFailures:
-    js:
-        ref: "#3869"
-        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "condition=\"false\""'
-    cells:
-        ref: "#3870"
-        reason: "the else reads its condition, so it isn't shown, with no diagnostic"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "condition=\"false\""'
 ```
 
 ```yaml case

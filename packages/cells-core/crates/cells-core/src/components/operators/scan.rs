@@ -121,7 +121,21 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &scan: &Scan) -> Result<ElemWiring> {
                 None => Wire::own(numbers[k]),
                 Some(exprs) => {
                     let id = ctx.operator_expr(exprs, |texts| spelled(scan, texts, k));
-                    let post = over_math::numbers_post(ctx, kind, exprs, Post::None);
+                    let read = match scan {
+                        Scan::Differences => &exprs[k..k + 2],
+                        _ => &exprs[..=k],
+                    };
+                    // Beside operands that are numbers as it runs, one over
+                    // written numbers alone reads no cell to find it so: it
+                    // is their number.
+                    let post = match over_math::numbers_post(ctx, kind, exprs, Post::None) {
+                        Post::NumberOverNumbers { .. }
+                            if !read.iter().any(|&id| ctx.reads_a_cell(id)) =>
+                        {
+                            Post::Simplify
+                        }
+                        post => post,
+                    };
                     let expr = wiring.hidden_wire(kind.expr(Some(id), post));
                     Source::held_of(expr, numbers[k]).into()
                 }

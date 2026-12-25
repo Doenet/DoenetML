@@ -239,11 +239,7 @@ impl Reader<'_> {
             && let Some(cell) = prop_cell(self.doc, c, "value")
             && let Some(&h) = self.doc.sym.exact.get(&cell)
         {
-            return self
-                .doc
-                .math
-                .engine
-                .display_latex(crate::sym::Handle::new(h), &display);
+            return self.doc.math.engine.display_latex(h.typed(), &display);
         }
         let expr = prop_cell(self.doc, c, "expr");
         if let Some(cell) = expr
@@ -378,7 +374,8 @@ impl Reader<'_> {
                     number_latex(f64::NAN)
                 };
             }
-            let shown = prop_cell(doc, c, "value").map_or(value, |cell| self.shown_value(cell));
+            let shown =
+                prop_cell(doc, c, "value").map_or(value, |cell| doc.shown_value_of(c, cell));
             if doc.number_shown_math(c, shown).is_some() {
                 return self.number_shown_latex(shown, &display);
             }

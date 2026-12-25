@@ -584,7 +584,7 @@ impl Emit<'_> {
                 Some(k) => &self.x.compiled.plans.extra_strings[k],
             };
             if let Some(h) = self.x.engine.exact_of_text(text) {
-                exact.insert(cell, h.get());
+                exact.insert(cell, crate::program::Exact::new(h));
             }
         }
         let decimal: crate::fx::HashSet<CellIdx> = (self.x.decimal_slots.iter())
@@ -967,7 +967,8 @@ impl Emit<'_> {
     /// The expression a slot will hold as a template over numeric cell
     /// leaves, when its shape is constant at build time: a constant handle, an
     /// instantiated template, or the derivative of one (taken here, once).
-    /// `None` when it depends on a math cell whose shape can change.
+    /// `None` when it depends on a math cell whose shape can change, and for
+    /// the derivative of what may be nothing, which is nothing.
     fn constant_shape(
         &mut self,
         slot: SlotId,
@@ -1006,6 +1007,7 @@ impl Emit<'_> {
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::Derivative)), start) => {
                 let input = self.x.op_inputs[start.index()];
                 self.constant_shape(input, slot_to_cell, memo)
+                    .filter(|&h| !self.x.engine.may_be_nothing(h))
                     .map(|h| self.x.engine.derivative(h, "x"))
             }
             Shaped::Op(PlannedOp::Spec(OpSpec::Sym(SymKind::DerivativeBy)), start) => {
@@ -1013,6 +1015,7 @@ impl Emit<'_> {
                 match self.const_symbol(self.x.op_inputs[start.index() + 1]) {
                     Some(var) => self
                         .constant_shape(input, slot_to_cell, memo)
+                        .filter(|&h| !self.x.engine.may_be_nothing(h))
                         .map(|h| self.x.engine.derivative(h, &var)),
                     None => None,
                 }

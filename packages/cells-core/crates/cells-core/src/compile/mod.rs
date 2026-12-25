@@ -510,7 +510,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
         || dast.has_math_cases()
         || dast.has_answer_values()
         || !dast.answer_runs().is_empty()
-        || dast.case_list_reads().is_some())
+        || dast.has_case_lists_to_write())
     .then(|| {
         let mut made = dast.clone();
         made.write_choice_repeats();

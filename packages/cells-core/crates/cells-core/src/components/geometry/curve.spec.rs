@@ -241,10 +241,32 @@ spec! {
         expect { "l.numComponents" = 1, "n.value" = 1 }
     }
 
-    case "both control vectors at a point, or all of them, wait for a decision (ADR 0091)" {
+    case "both control vectors at a point have no list of their own" {
         doenet r#"<graph><curve name="c" through="(1, 2) (3, 4)"/></graph>
                   <p>$c.controlVectors[1]</p>"#;
         diagnostics["cells-unsupported"]
+    }
+
+    case "the settings of its controls read back, and how many vectors are given" {
+        doenet r#"<graph><curve through="(0,0) (1,2) (3,1)"><bezierControls name="b" alwaysVisible>
+                    <controlVectors name="one">(1,1)</controlVectors>
+                    <controlVectors name="two" direction="both">(1,1)<vector>(2,0)</vector></controlVectors></bezierControls></curve>
+                  <curve through="(0,0) (1,2)"><bezierControls name="e">(1,1) (2,0)</bezierControls></curve></graph>"#;
+        expect {
+            "b.alwaysVisible" = 1, "e.alwaysVisible" = 0,
+            "one.numItems" = 1, "one.numVectors" = 1, "two.numVectors" = 2,
+        }
+    }
+
+    // ADR 0091, amended: every one, each point's two sides in turn.
+    case "all its control vectors, and points, are a list of points" {
+        doenet r#"<graph><curve name="c" through="(0,0) (1,2)"><bezierControls>(1,1) (2,0)</bezierControls></curve><curve name="f">x^2</curve></graph>
+                  <list name="l" extend="$c.controlPoints"/><text name="t">$c.controlVectors</text><text name="none">[$f.controlPoints]</text>
+                  <number name="n">$l.numItems</number><number name="x">$l[3].x</number>"#;
+        expect {
+            "t.value" = "(1, 1), (-1, -1), (2, 0), (-2, 0)", "none.value" = "[]",
+            "n.value" = 4, "x.value" = 3,
+        }
     }
 
     // It has no formula: its pieces are drawn and ridden.

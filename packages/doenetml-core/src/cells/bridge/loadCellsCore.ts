@@ -74,6 +74,12 @@ export function resetCellsCore() {
     memoryPromise = init().then((output) => (currentMemory = output.memory));
 }
 
+/** Settled once the current instance is ready: after a reset, when its new
+ * instance is; nothing before the first instantiation. */
+export async function cellsCoreReady(): Promise<void> {
+    await memoryPromise;
+}
+
 /** The current instance's memory, or null before the first instantiation.
  * Until a reset's new instance is ready, the old one's: a load then fails,
  * and the caller loads again. */

@@ -282,6 +282,7 @@ pub mod boolean_input {
         // An element child (a `<description>`) binds nothing, as before.
         let element = attrs.children.element.is_some();
         let mut follows = None;
+        let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
         // A prefill written as a condition (`not $b`), read as the boolean
         // it is and followed the same way (#3649).
         let condition = match (&attrs.children.value, &attrs.bindValueTo, &attrs.prefill) {
@@ -306,11 +307,13 @@ pub mod boolean_input {
                 .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
             _ if element => Wire::attr(attr::prefill, attrs.prefill)
                 .unwrap_or_else(|| Wire::given_by(attr::prefill, 0.0)),
-            _ => {
-                return Err(crate::error::Error::Unsupported(
-                    "<booleanInput> with content other than one reference".into(),
-                ));
-            }
+            // A value written in place, as a `<boolean>` holding it reads it
+            // (INTERACTION-1.1, #3634).
+            _ => crate::components::values::boolean::content(
+                ctx,
+                attrs.children.clone(),
+                &mut wiring,
+            )?,
         };
         // A toggle button draws its label in the button: where it sits is
         // ignored, a warning (booleanInput.label-position, #4212).
@@ -334,7 +337,6 @@ pub mod boolean_input {
                 ],
             );
         }
-        let mut wiring = ElemWiring::of(crate::components::ComponentType::BooleanInput);
         wiring.set_planned(Planned {
             value,
             valueChanged: Wire::param(param::VALUE_CHANGED, 0.0),

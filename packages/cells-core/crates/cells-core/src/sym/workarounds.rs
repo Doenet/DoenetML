@@ -334,6 +334,10 @@ pub(crate) fn evaluate_f64(e: &Expr, var: Option<(&str, f64)>) -> f64 {
             },
             _ => f64::NAN,
         },
+        // The engine evaluates `nCr`, but not the `binom` it stands for.
+        Expr::OtherOp(name, args) if name.name() == "binom" && args.len() == 2 => {
+            Func::NCr.eval(&[go(&args[0]), go(&args[1])])
+        }
         _ => f64::NAN,
     }
 }
