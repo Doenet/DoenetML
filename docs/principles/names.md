@@ -2056,12 +2056,6 @@ expect:
     shows: ⟦e0104⟧ x
     diagnostics:
         - { level: error, marks: $$f(<math name="m">x</math>), code: doenet-e0104 }
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "a function reference that names nothing shows a blank beside its error box, not the box alone"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

@@ -379,6 +379,14 @@ impl ElemWiring {
         }
     }
 
+    /// Wiring for an element of `component_type`, whose table's ports are
+    /// planned elsewhere, going on from the `hidden` ports it has so far.
+    pub(crate) fn continuing(component_type: ComponentType, hidden: Vec<Source>) -> Self {
+        let mut wiring = Self::of(component_type);
+        wiring.props.extend(hidden.into_iter().map(Some));
+        wiring
+    }
+
     /// Wiring for an element of `component_type` whose list holds
     /// `n_points` entries after the table's props: two public ports a point
     /// (`item`), one a value (`entry`).

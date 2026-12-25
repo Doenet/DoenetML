@@ -1879,14 +1879,6 @@ expect:
         - level: warning
           marks: <number copy="$n"><point>(1,2)</point></number>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an arity error, no warning, and the copy shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<number copy=\"$n\"><point>(1,2)</point'
-            - 'after the load: unexpected error cells-arity-mismatch at "<number copy=\"$n\"><point>(1,2)</point'
 ```
 
 ```yaml case

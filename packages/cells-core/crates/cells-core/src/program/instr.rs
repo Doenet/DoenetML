@@ -1396,14 +1396,17 @@ pub enum Post {
 impl Post {
     /// Whether a template with this post writes its leaves when its value
     /// is asked for: a `<matrix>`'s writes its entries (ADR 0060), a
-    /// `<math>` of maths and references unsimplified each, by where it
-    /// stands (CORE-REQUESTS row 77), unless it is `lone`: one reference
-    /// alone, or a lowered math's made while its value is missing. After
-    /// any other post the leaves' parts are not where they stand.
-    pub fn writes_through(self, lone: bool) -> bool {
+    /// `<math>` of maths and references each, by where it stands
+    /// (CORE-REQUESTS row 77), or, simplified or expanded, the one leaf
+    /// it is solved for (ADR 0141, #3821). Not a lowered math's `blank`,
+    /// made while its value is missing, nor, unsimplified, one reference
+    /// `lone`, which stands for what it names. After any other post the
+    /// leaves' parts are not where they stand.
+    pub fn writes_through(self, blank: bool, lone: bool) -> bool {
         match self {
             Post::Matrix { .. } => true,
-            Post::None => !lone,
+            Post::None => !blank && !lone,
+            Post::Simplify | Post::Expand | Post::SimplifyExpand => !blank,
             _ => false,
         }
     }
@@ -1716,7 +1719,7 @@ impl SymKind {
             } => u64::MAX,
             // A `<math>` of maths and references writes each, by where it
             // stands in the expression (CORE-REQUESTS row 77).
-            SymKind::Instantiate { post, .. } if post.writes_through(false) => u64::MAX,
+            SymKind::Instantiate { post, .. } if post.writes_through(false, false) => u64::MAX,
             _ => 0,
         }
     }

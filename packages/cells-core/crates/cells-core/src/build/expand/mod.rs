@@ -76,7 +76,7 @@ impl PlannedOp {
             // `<math>`'s its leaves (CORE-REQUESTS row 77).
             PlannedOp::Template {
                 post, blank, lone, ..
-            } if post.writes_through(*blank || *lone) => u64::MAX,
+            } if post.writes_through(*blank, *lone) => u64::MAX,
             PlannedOp::Template { .. } => 0,
         }
     }
@@ -376,6 +376,8 @@ pub(in crate::build) struct Expanded<'c> {
     pub(in crate::build) repeats: Vec<Repeat>,
     /// The cases a collect gathers through (#3848).
     pub(in crate::build) gates: Vec<Gate>,
+    /// The stand-ins, each with the components it chooses among.
+    pub(in crate::build) stand_ins: HashMap<CompIdx, Vec<CompIdx>>,
     /// The lists of a live length a collect gathers from.
     pub(in crate::build) lengths: Vec<Length>,
     pub(in crate::build) sites: Vec<SiteComp>,
@@ -501,6 +503,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            stand_ins,
             lengths,
             sites,
             missing,
@@ -540,6 +543,7 @@ impl<'c> Builder<'c> {
             instances,
             repeats,
             gates,
+            stand_ins,
             lengths,
             sites,
             missing,

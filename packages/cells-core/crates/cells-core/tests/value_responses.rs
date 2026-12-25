@@ -172,3 +172,36 @@ fn a_field_beside_a_list_recorded_whole_names_its_response() {
         doc.diagnostics()
     );
 }
+
+/// Every boolean a `<number convertBoolean>` writes counts as 1 or 0, in
+/// any arithmetic, function or comparison around it (VALUES-1.4, #3511).
+#[test]
+fn a_number_counts_the_logic_written_in_it() {
+    let cases = [
+        ("(1 &lt; 2) + 1 = 2", "1"),
+        ("($n > 1) = $b", "1"),
+        ("not (($n > 1) + 1 = 2)", "0"),
+        ("(($n > 1) + 1) * (($n &lt; 1) + 3)", "6"),
+        ("max($n > 1, 5, $b)", "5"),
+        ("isnumber($n) + 1", "2"),
+        ("isnumber(($n > 1) + 1) = $b", "1"),
+        ("2($n > 1)", "2"),
+        ("($n > 1)^2 + ($b or false)", "2"),
+        ("sec($n > 9)", "1"),
+        ("($m = $k) + 1", "2"),
+        ("(1 &lt; $n &lt; 3) + 1", "2"),
+        ("$n.hide + ($n > 1)", "1"),
+        // A number is no operand of a connective, nor is a sum of counts.
+        ("$n and $b", "0"),
+        ("(($n > 1) + 1) and $b", "\u{ff3f}"),
+    ];
+    for (content, shows) in cases {
+        let doc = load(&format!(
+            r#"<setup><boolean name="b">true</boolean><number name="n">2</number><math name="m">y</math><math name="k">y</math></setup>
+               <p name="p"><number convertBoolean>{content}</number></p>"#
+        ))
+        .unwrap();
+        let p = doc.resolve_path("p").unwrap();
+        assert_eq!(doc.rendered_text(p), shows, "{content}");
+    }
+}
