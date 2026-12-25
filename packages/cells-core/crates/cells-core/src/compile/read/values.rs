@@ -739,6 +739,12 @@ impl<'a> SourceReader<'a> {
                         flush(&mut cur, &mut atoms);
                     }
                 }
+                // An evaluation (`$$f(1)`), read as math reads one.
+                NodeKind::Element if d.str(n) == "evaluate" => {
+                    cur.toks.push(Token::Cell(RefId::NONE));
+                    cur.macros.push(n);
+                    cur.word = None;
+                }
                 _ => {}
             }
         }
@@ -775,7 +781,7 @@ impl<'a> SourceReader<'a> {
                 (Some(word), _) if word.parse::<f64>().is_ok() => {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
-                (_, [Token::Cell(_)]) => {
+                (_, [Token::Cell(_)]) if d.kind(item.macros[0]) == NodeKind::Macro => {
                     let p = self.plan_ref(ar, t, scope, item.macros[0])?;
                     // A coordinate naming a math is the math where it gives
                     // no number, as in the content (`($m, 2)`).

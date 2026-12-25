@@ -883,6 +883,7 @@ impl<'a> Outlining<'a> {
                         }
                     }
                 }
+                self.add_attribute_evaluations(t, el, e);
                 e
             }
             // The element is boxed where it fails (ADR 0027): the one
@@ -899,6 +900,35 @@ impl<'a> Outlining<'a> {
             Err(error) => {
                 self.boxes.record(el, &error);
                 self.push_error_elem(t, el, name_scope)
+            }
+        }
+    }
+
+    /// Builds the evaluations written in the attributes of element `e`,
+    /// made for `el` (`radius="$$f(1)"`), never drawn: each is a value the
+    /// attribute reads, as one in the element's content is (ADR 0113). One
+    /// of a plain function too, which content would inline (ADR 0088): an
+    /// attribute shows it computed, `y = 2 x`, not `y = (1 + 1) x`.
+    fn add_attribute_evaluations(&mut self, t: TemplateId, el: NodeId, e: ElemId) {
+        let d = self.dast;
+        if d.str(el) == "evaluate" {
+            return;
+        }
+        // In an element a piece of a list was made (`for="2$$f(1) 3"`) too.
+        let mut within: Vec<NodeId> = d
+            .attrs(el)
+            .flat_map(|a| d.attr_children(a))
+            .copied()
+            .collect();
+        while let Some(c) = within.pop() {
+            if d.kind(c) != NodeKind::Element {
+                continue;
+            }
+            if d.str(c) != "evaluate" {
+                within.extend(d.children(c));
+            } else {
+                let x = self.add_elem(t, c, e);
+                self.outlined_mut(t).elems[x.index()].value = true;
             }
         }
     }
