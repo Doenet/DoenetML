@@ -1648,12 +1648,6 @@ steps:
       expect:
           references:
               - { ref: $ce, value: see you }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "a newValue written to a text input's immediateValue is entered as its value too"
-        fails:
-            - "after step 1 (click): $ti is"
 ```
 
 ```yaml case
