@@ -1,5 +1,6 @@
 import type { DiagnosticRecord, Position } from "../diagnostics/types";
 import type { ReaderStyleOverrides } from "../style/readerOverrides";
+import type { LocaleData } from "@doenet/i18n";
 
 /**
  * The interface between `@doenet/doenetml-headless` and a DoenetML core.
@@ -230,6 +231,12 @@ export type HeadlessCoreOptions = {
      * ignore them.
      */
     styleOverrides?: ReaderStyleOverrides | null;
+    /**
+     * The host's locale and the catalogs it loaded, as the viewer sends
+     * them. A `<document lang>` names its own language, whose words are
+     * shown only with that language's catalog here. None: English.
+     */
+    localeData?: LocaleData;
 };
 
 /** A reference and its place, as `showReference` takes them. */
