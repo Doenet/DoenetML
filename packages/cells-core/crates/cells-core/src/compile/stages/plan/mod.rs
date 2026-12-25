@@ -1082,6 +1082,18 @@ impl<'a> Planning<'a> {
         ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
     }
 
+    /// Whether reference `p` of template `t` names a `<list>` written as
+    /// one, no extend itself: one whose `type` could be written there
+    /// (`sourceIsList` of `doenet-e0056`).
+    fn names_a_written_list(&self, t: TemplateId, p: RefId) -> bool {
+        let Some(&Step::Elem(x)) = self.ar.refs[p.index()].steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, self.ar.refs[p.index()].hops);
+        let row = self.rd.referent_row(rt, x);
+        !row.node.is_none() && row.extend.is_none() && self.rd.dast.str(row.node) == "list"
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -1118,6 +1130,7 @@ impl<'a> Planning<'a> {
                     attribute,
                     referent: format!("${}", self.ar.ref_display(d, p)),
                     tag: d.str(row.node).to_string(),
+                    source_is_list: Some(self.names_a_written_list(t, p)),
                 }),
             });
         }

@@ -104,7 +104,6 @@ describe("the cells core's coded diagnostics", () => {
  * its line, which the screening record names, stays put). */
 const KNOWN_GAPS: Record<string, string> = {
     "doenet-e0055": "sends no name (principles/names.md)",
-    "doenet-e0056": "sends no sourceIsList (principles/references.md)",
     "doenet-e0057":
         "sends no componentType, kind, source (principles/references.md)",
     "doenet-e0058": "sends no source (principles/references.md)",

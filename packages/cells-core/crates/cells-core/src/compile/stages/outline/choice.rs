@@ -1383,6 +1383,7 @@ impl Outlining<'_> {
                 attribute: attribute.to_string(),
                 referent,
                 tag,
+                source_is_list: None,
             });
         }
         if d.children(own).iter().any(|&k| match d.kind(k) {
