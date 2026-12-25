@@ -139,9 +139,14 @@ fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
         }
     };
     let mut done: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+    let mut chain = Vec::new();
     for t in TemplateId::below(tpls.len()) {
         for e in ElemId::below(tpls[t.index()].view().rows().count()) {
-            let mut chain = Vec::new();
+            // Most are no copy, and end no chain of one.
+            if source((t, e)).is_none() {
+                continue;
+            }
+            chain.clear();
             let mut at = Some((t, e));
             while let Some(k) = at {
                 if let Some(from) = chain.iter().position(|&x| x == k) {

@@ -241,7 +241,7 @@ impl LeafShape {
             // Kept a list whatever its count, for the shape around to
             // splice.
             Bracketed::Entry => return Some(Tree::Shape(Shape::List, entries)),
-            Bracketed::None => {}
+            Bracketed::None | Bracketed::Angled => {}
         }
         match <[Tree<L>; 1]>::try_from(entries) {
             Ok([one]) => Some(one),

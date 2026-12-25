@@ -1699,12 +1699,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273"
-        reason: "a conditional among a list's items is an error: one written in the list, showing a list, names several values where an item is one (cells-unsupported), an error box no input can type into"
+        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch), and a list of a named conditional whose cases show lists of a live length has an error (cells-no-default-prop), an error box no input can type into"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"w\">$cc</list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"ww\"><conditionalContent><case condition=\"$n=1\"><list name=\"m2\" type=\"math\">6 7</list>'
-            - 'after the load: unexpected error doenet-e0104 at "$m2"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"iww\">$ww</mathInput>"'
             - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
@@ -1749,14 +1748,16 @@ steps:
 expectedFailures:
     cells:
         ref: "#4273, #4531, #3903, #4802"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
+        reason: "a list input bound to a list as long as what a conditional shows is refused (cells-arity-mismatch); one bound to a list of empty groups, which no entry can change, has a warning; a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g2\" type=\"math\"><group/><group/></list>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"cc\" type=\"math\"><conditionalContent><case condition=\"$b\"><list type=\"math\">1 2</list>'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig1\">$g1</mathInput>"'
+            - 'after the load: unexpected warning cells-request-lands-nowhere at "<mathInput list name=\"ig2\">$g2</mathInput>"'
+            - 'after the load: unexpected error cells-arity-mismatch at "<mathInput list name=\"icc\">$cc</mathInput>"'
             - 'after the load: unexpected error cells-unsupported at "<select/>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'after step 1 (typeMath)'
+            - 'after step 2 (typeMath)'
+            - 'after step 3 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
 ```
 
 ```yaml case

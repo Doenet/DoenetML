@@ -454,6 +454,14 @@ impl Program {
                 let inputs = &self.operands[ins.op.operand_range()];
                 symbolic_measures(sym.engine, op, cells, inputs, &mut buf[..n]);
             }
+            if let Op::Vec(_, _, v, _) = ins.op
+                && let op @ (VecOp::PolarSlope | VecOp::PolarDirection { .. }) =
+                    self.vecs[v.index()]
+                && buf[..n].iter().any(|x| x.is_nan())
+            {
+                let inputs = &self.operands[ins.op.operand_range()];
+                symbolic_polar(sym.engine, op, cells, inputs, &mut buf[..n]);
+            }
             match changed {
                 Some(changed) => {
                     for k in 0..n {
@@ -551,10 +559,11 @@ impl Program {
             } else {
                 run_sym(sym.engine, kind, cells, inputs, outs);
             }
-            // Only a coordinate makes a symbolic number; a NaN any other
+            // Only a coordinate, or what a line has of its points, makes a
+            // symbolic number; a NaN any other
             // instruction computes is the plain one, whatever bits the
             // arithmetic left in it (ADR 0139).
-            if !matches!(kind, SymKind::Coordinate) {
+            if !matches!(kind, SymKind::Coordinate | SymKind::LineMath { .. }) {
                 for o in outs.iter_mut() {
                     *o = scalar::unsymbolic(*o);
                 }
@@ -941,6 +950,40 @@ fn symbolic_measures(
     }
 }
 
+/// The second point of a line by its slope or its direction, where the
+/// first has a symbolic number: that number and the displacement, as math
+/// (`b + 0.894`), in the place of NaN (ADR 0139). One the slope or the
+/// direction gives no displacement for stays.
+#[cold]
+#[inline(never)]
+fn symbolic_polar(
+    engine: &mut Engine,
+    op: VecOp,
+    cells: &[f64],
+    inputs: &[CellIdx],
+    out: &mut [f64],
+) {
+    let mut from: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+    let first = [from[0], from[1]];
+    if first.iter().all(|&x| symbolic_handle(x).is_none()) {
+        return;
+    }
+    // How far it goes: where it is from the origin.
+    from[..2].fill(0.0);
+    let mut moved = [0.0; 2];
+    op.eval(&from, &mut moved);
+    for k in 0..2 {
+        if out[k].is_nan()
+            && let (Some(x), Some(d)) = (
+                engine.coordinate_expr(first[k]),
+                engine.coordinate_expr(moved[k]),
+            )
+        {
+            out[k] = engine.coordinate_value(&math_expressions::Expr::Add(vec![x, d]));
+        }
+    }
+}
+
 /// `a - b` of two coordinates where either is a symbolic number, as math
 /// (ADR 0139); `nan`, the number computed, where neither is or one is no
 /// coordinate.
@@ -1122,6 +1165,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     .to_value()
             };
         }
+        SymKind::LineMath { of } => out[0] = engine.line_math([v(0), v(1), v(2), v(3)], of),
         SymKind::SlopeIntercept => {
             let name = |k: usize| handle(v(k)).and_then(|h| engine.symbol(h));
             let (vx, vy) = (
@@ -1838,6 +1882,15 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 [] if bracket != Bracketed::Entry => MISSING,
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
+                    let bracket = match bracket {
+                        Bracketed::Angled => {
+                            Bracketed::Alone(match inputs.last().map(|c| cells[c.index()]) {
+                                Some(1.0) => crate::sym::Shape::AltVector,
+                                _ => crate::sym::Shape::Tuple,
+                            })
+                        }
+                        other => other,
+                    };
                     let list = engine.list(&entries);
                     engine.list_among(Some(list), bracket)
                 }

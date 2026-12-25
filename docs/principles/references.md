@@ -4592,8 +4592,8 @@ expectedFailures:
             - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$cc\"/>"'
             - 'after step 4 (reload): unexpected warning doenet-e0064 at "<math extend=\"$g\"/>"'
     cells:
-        ref: "#4594"
-        reason: "a math in error in a case not shown is drawn as an error box"
+        ref: "#4795"
+        reason: "a math in error in a case not shown has its box from the load, as DIAGNOSTICS-1.2 says"
         fails:
             - 'after the load: q shows'
             - 'after step 1 (typeMath): q shows'

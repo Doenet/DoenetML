@@ -648,7 +648,12 @@ impl SourceReader<'_> {
                 );
             }
             if let Some(bracket) = placeholder_bracket(around, k) {
-                if self.names_list_input(ar, t, p) {
+                // A list input, or, by a path through an iteration
+                // (`$o[2].r`), a repeat in it.
+                if self.names_list_input(ar, t, p)
+                    || (self.static_target(ar, t, p).is_none()
+                        && self.names_what_holds_several(ar, t, p))
+                {
                     ar.list_maths.insert(p);
                 }
                 ar.list_brackets.insert(p, bracket);
@@ -1501,20 +1506,22 @@ impl SourceReader<'_> {
         if !plan.entries.is_empty() {
             return false;
         }
-        self.static_target(ar, t, p).is_some_and(|(rt, re)| {
-            let el = self.elem(rt, re);
-            match plan.prop {
-                None => {
-                    el.component_type.live_len().is_some() || matches!(el.body, Body::Repeat { .. })
-                }
-                // A repeat whose iterations each hold several, read as
-                // their products (ADR 0136).
-                Some(prop) => {
-                    matches!(el.body, Body::Repeat { .. })
-                        && RefProp::named(el.component_type, "products") == Some(prop)
-                }
+        // Through an iteration (`$o[2].r`), a repeat or a list input in it.
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return self.names_what_holds_several(ar, t, p);
+        };
+        let el = self.elem(rt, re);
+        match plan.prop {
+            None => {
+                el.component_type.live_len().is_some() || matches!(el.body, Body::Repeat { .. })
             }
-        })
+            // A repeat whose iterations each hold several, read as their
+            // products (ADR 0136).
+            Some(prop) => {
+                matches!(el.body, Body::Repeat { .. })
+                    && RefProp::named(el.component_type, "products") == Some(prop)
+            }
+        }
     }
 
     /// Whether the `<math>` at `node` makes its tuples vectors or

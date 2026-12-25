@@ -139,6 +139,7 @@ impl Elem {
         self.component_type.plays(crate::components::Role::Index)
             && self.written() == NodeId::NONE
             && !self.cloned
+            && self.extend.is_none()
     }
 
     /// The DoenetML the element is written as: its own node, else, for a

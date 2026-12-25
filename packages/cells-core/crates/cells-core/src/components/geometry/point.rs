@@ -1266,7 +1266,7 @@ impl Program {
                         && let read = ctx.live_cap()
                         && let Some((count, items)) = ctx.capped_items(p, read) =>
                 {
-                    let count = wiring.hidden(Source::reference(count));
+                    let count = count.port(wiring);
                     let most = crate::components::operators::sort::MAX_READ_ITEMS;
                     wiring.caps(count, read, most);
                     let points = items.into_iter().map(GivenPoint::Ref).collect();
@@ -1297,7 +1297,7 @@ impl Program {
                     // inputs are fixed when it is planned, and no target
                     // may be left out unseen.
                     let Some((ty, objects)) = ctx.repeat_objects(p, REPEAT_OBJECTS) else {
-                        return Err(error);
+                        return Err(no_target(error));
                     };
                     let Some(objects) = objects else {
                         return Err(Error::Unsupported(format!(
@@ -1309,7 +1309,7 @@ impl Program {
                         .constrain_target
                         .filter(|t| !matches!(t, ConstrainTarget::ByElement(_)))
                     else {
-                        return Err(error);
+                        return Err(no_target(error));
                     };
                     resolved.extend(objects.into_iter().map(|q| Resolved::Target(q, target)));
                 }
@@ -1716,3 +1716,14 @@ fn on_graph(
 #[cfg(all(test, feature = "testing"))]
 #[path = "point.spec.rs"]
 mod spec;
+
+/// The error of a constraint whose target holds no point: one that advises.
+fn no_target(error: Error) -> Error {
+    match error {
+        Error::Unsupported(message) => Error::UnsupportedFor {
+            reason: "constrainTarget",
+            message,
+        },
+        other => other,
+    }
+}
