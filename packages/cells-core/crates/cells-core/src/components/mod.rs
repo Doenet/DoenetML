@@ -3008,9 +3008,15 @@ mod tests {
         // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
+        // `is_nothing`: the blank of an item in error is of no type among a
+        // sort's items (LISTS-2.8, #4575).
+        // `repeats_with_text`: iterations a sort would read the first
+        // component of alone are refused.
+        // `names_ordered_value`: a value of a sort of what the load can't
+        // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 222;
+        const PLAN_CTX_METHODS: usize = 225;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

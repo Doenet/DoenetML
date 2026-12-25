@@ -2674,12 +2674,6 @@ expectedFailures:
             - 'after the load: unexpected warning doenet-w0200 at "$P.xs.numComponents"'
             - 'after the load: unexpected warning doenet-w0104 at "$P.xs[2].numItems"'
             - 'after the load: unexpected warning doenet-w0104 at "$poly.vertices[2].numItems"'
-    cells:
-        ref: "#3852"
-        reason: "numItems after a property of several values is refused (cells-path-too-deep)"
-        fails:
-            - 'after the load: q3 shows'
-            - 'after the load: unexpected error cells-path-too-deep at "$poly.vertices.numItems"'
 ```
 
 ```yaml case
@@ -2736,22 +2730,6 @@ expectedFailures:
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$r.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$g.x"'
             - 'after step 2 (load): unexpected warning doenet-w0200 at "$s.x"'
-    cells:
-        ref: "#3852, #4714, #3853"
-        reason: "a property after a select of several is refused (cells-banned), at the text holding it too; after a group holding one the error doesn't suggest an index; an index after a group holding a repeat is refused"
-        fails:
-            - 'after the load: t shows'
-            - 'after the load: no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after the load: unexpected error cells-banned at "$s.x"'
-            - 'after the load: unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
-            - 'after step 1 (reload): t shows'
-            - 'after step 1 (reload): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after step 1 (reload): unexpected error cells-banned at "$s.x"'
-            - 'after step 1 (reload): unexpected error cells-banned at "<text name=\"t\">$s.x</text>"'
-            - 'after step 2 (load): no error at "$g.x" quoting ["$g.x","$g[1].x"]'
-            - 'after step 2 (load): no error at "$s.x" quoting ["$s.x","$s[1].x"]'
-            - 'after step 2 (load): unexpected error cells-unknown-prop at "$g.x"'
-            - 'after step 2 (load): unexpected error cells-banned at "$s.x"'
 ```
 
 ### LISTS-2.4: a tag holding one component stands for it; holding several, it only holds them

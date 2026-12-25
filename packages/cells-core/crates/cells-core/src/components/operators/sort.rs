@@ -124,6 +124,28 @@ impl crate::components::ComponentType {
         use crate::components::ComponentType as T;
         matches!(self, T::Sort | T::Shuffle)
     }
+
+    /// Whether this type lists values of its operands, of their kind: a
+    /// sort or a shuffle its entries, a tally its `categories`.
+    pub(crate) fn lists_its_operands(self) -> bool {
+        self.reads_literals_as_math() || self.declares_what_it_lists()
+    }
+
+    /// Whether what it lists may be declared in place of its operands
+    /// (`<tally categories>`), a text as written.
+    pub(crate) fn declares_what_it_lists(self) -> bool {
+        self == crate::components::ComponentType::Tally
+    }
+
+    /// Whether `prop` of this type, or none, names those values: a sort's
+    /// entries by no prop or the one a bare reference reads.
+    pub(crate) fn names_its_operands(self, prop: Option<RefProp>) -> bool {
+        if self.declares_what_it_lists() {
+            prop.is_some() && prop == RefProp::named(self, "categories")
+        } else {
+            self.lists_its_operands() && prop.is_none_or(|rp| rp.sel_on(self) == self.default_sel())
+        }
+    }
 }
 
 /// How bare text among the children is read.
@@ -140,6 +162,8 @@ pub(crate) enum Pieces {
 pub(crate) struct Operand {
     pub(crate) entry: ListEntry,
     pub(crate) kind: ValueKind,
+    /// Whether it is an item in error, a blank of no type (LISTS-2.8).
+    pub(crate) blank: bool,
 }
 
 /// The order port and an entry per position over the operands: see the
@@ -437,6 +461,27 @@ pub(crate) fn wire_order(
                     first,
                 });
             }
+        }
+    } else if let Some(count) = how.children.iter().find_map(|piece| match piece {
+        ListPiece::Element(p) | ListPiece::Reference(p) => ctx.held_by_group(*p).map(|h| h.0),
+        _ => None,
+    }) {
+        // Kept whole only among components, each written in it
+        // (`component_operands`); read as values, all but the first of what
+        // it holds would be left out.
+        return Err(Error::Unsupported(format!(
+            "a <{}> of values, or of a repeat, with a <group> of {count} components among its items",
+            ty.tag()
+        )));
+    }
+    for piece in &how.children {
+        if let ListPiece::Element(p) | ListPiece::Reference(p) = piece
+            && ctx.repeats_with_text(*p)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> of a repeat whose iterations are each a component and text beside it: write one of them, or each in a tag",
+                ty.tag()
+            )));
         }
     }
     // The list a select of one picks, written whole, has a count only the
@@ -766,7 +811,7 @@ impl ItemType {
 pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
-        let counts = written || !matches!(o.entry, ListEntry::Text(..));
+        let counts = !o.blank && (written || !matches!(o.entry, ListEntry::Text(..)));
         if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
             && !types.contains(&t)
         {
@@ -841,7 +886,8 @@ pub(crate) fn mode_of(ty: ComponentType, ops: &[Operand]) -> Result<Mode> {
             )));
         }
         Mode::Point
-    } else if !ops.is_empty() && ops.iter().all(|o| o.kind == ValueKind::Boolean) {
+    } else if has(ValueKind::Boolean) && ops.iter().all(|o| o.blank || o.kind == ValueKind::Boolean)
+    {
         Mode::Boolean
     } else if has(ValueKind::Text) || has(ValueKind::Boolean) {
         Mode::Text
@@ -928,8 +974,17 @@ pub(crate) fn operands_of(
                         ops.push(Operand {
                             entry: ListEntry::Ref(q),
                             kind: ValueKind::Point,
+                            blank: false,
                         });
                         continue;
+                    }
+                    // An entry of a sort of what the load can't tell: read as
+                    // a number, it would be a handle of its value.
+                    None if ctx.names_ordered_value(*p) => {
+                        return Err(Error::Unsupported(format!(
+                            "`{}` in a <{tag}>: what it lists has no type the document gives when it loads",
+                            ctx.ref_shown(*p)
+                        )));
                     }
                     None => ValueKind::Number,
                 },
@@ -942,7 +997,12 @@ pub(crate) fn operands_of(
             },
             ListEntry::Math(_) => ValueKind::Math,
         };
-        ops.push(Operand { entry: e, kind });
+        let blank = matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
+        ops.push(Operand {
+            entry: e,
+            kind,
+            blank,
+        });
     }
     Ok(ops)
 }
