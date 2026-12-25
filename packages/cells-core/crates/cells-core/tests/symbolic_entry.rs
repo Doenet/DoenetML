@@ -374,3 +374,12 @@ fn a_numeric_function_at_a_blank_is_the_blank() {
     type_into(&mut doc, "i", "2");
     assert_eq!(text(&doc, "p"), "3|3");
 }
+
+#[test]
+fn a_math_of_a_number_with_no_value_shows_nan() {
+    let doc = load(
+        r#"<number name="n">abc</number><mathInput name="i"/><p name="p"><math>$n</math>|<math>($n,2)</math>|<math>($i,2)</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "NaN|(NaN, 2)|(＿, 2)");
+}
