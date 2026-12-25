@@ -14,7 +14,7 @@ an input child is the response, and credit waits for the next submit: cells 41 �
 awards with content: the most credited one that matches: cells 55 · essential 12 · constant 23 · instrs 19 · components 6
 a when award reads the submitted response: cells 49 · essential 12 · constant 20 · instrs 16 · components 8
 symbolicEquality compares a when as written, unless simplified: cells 64 · essential 17 · constant 21 · instrs 24 · components 10
-a numeric when compares the submitted value with a live one: cells 47 · essential 13 · constant 16 · instrs 17 · components 7
+a numeric when compares the submitted value with a live one: cells 46 · essential 14 · constant 17 · instrs 14 · components 8
 a when over two inputs submits both: cells 58 · essential 20 · constant 16 · instrs 21 · components 8
 a when may name the input child: cells 44 · essential 12 · constant 17 · instrs 14 · components 6
 an award may hold its expression in a math: cells 44 · essential 12 · constant 18 · instrs 13 · components 6
@@ -28,7 +28,7 @@ an award copied in the same answer compares under attributes of its own: cells 5
 several awards credited add up: cells 64 · essential 12 · constant 23 · instrs 28 · components 10
 six awards of a sixth come to full credit: cells 78 · essential 12 · constant 22 · instrs 43 · components 16
 referencesAreResponses names the inputs a when reads: cells 59 · essential 20 · constant 17 · instrs 21 · components 8
-entries match partly, in order or in any order: cells 140 · essential 37 · constant 41 · instrs 60 · components 29
+entries match partly, in order or in any order: cells 132 · essential 42 · constant 43 · instrs 45 · components 34
 a set matches partly: cells 43 · essential 12 · constant 17 · instrs 13 · components 6
 a set answer compares as a set (ANSWERS-1.6): cells 130 · essential 48 · constant 29 · instrs 51 · components 21
 a label is the answer's, shown on the input it makes: cells 74 · essential 24 · constant 22 · instrs 26 · components 8
@@ -89,7 +89,7 @@ refused: an index after the responses: cells 66 · essential 20 · constant 18 �
 every input written in the answer is a response: cells 60 · essential 20 · constant 17 · instrs 22 · components 9
 a field may pass through a named element outside the answer: cells 51 · essential 13 · constant 22 · instrs 15 · components 8
 inputs inside composites in an answer are its responses: cells 130 · essential 46 · constant 31 · instrs 51 · components 24
-simplifyOnCompare simplifies each side to its level: cells 70 · essential 17 · constant 26 · instrs 25 · components 11
+simplifyOnCompare simplifies each side to its level: cells 67 · essential 19 · constant 27 · instrs 19 · components 13
 refused: a simplifyOnCompare the current core does not name: cells 23 · essential 7 · constant 12 · instrs 4 · components 3
 splitSymbols false reads its content and its input with symbols whole: cells 70 · essential 24 · constant 19 · instrs 25 · components 5
 refused: splitSymbols written with a reference: cells 13 · essential 3 · constant 10 · instrs 0 · components 3
