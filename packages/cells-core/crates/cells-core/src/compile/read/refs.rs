@@ -450,7 +450,14 @@ impl<'a> SourceReader<'a> {
             SplitBy::TextWord => Some("numWords"),
             // A `<text>`'s count is of the text as shown, each run of
             // spaces one, and its pieces are of the text as held.
-            SplitBy::Character if rp.of == ComponentType::TextInput => Some("numCharacters"),
+            SplitBy::Character
+                if matches!(
+                    rp.of.response(),
+                    Some(crate::components::ResponseKind::Text(_))
+                ) =>
+            {
+                Some("numCharacters")
+            }
             _ => None,
         }
     }

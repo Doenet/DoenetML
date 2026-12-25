@@ -2681,17 +2681,23 @@ impl<'a> PlanCtx<'_, 'a> {
         if notation && plan_prop_none {
             return self.with_prop(p, "text").ok();
         }
-        // Its `text` is made only where read (ADR 0127): else its value.
         let shown = shown_text(ty)?;
-        if let crate::components::PropSel::At(crate::components::PropAt::Position(i)) = shown.sel
-            && crate::compile::unread_derived(&ty.prop_defs()[i])
-        {
-            return None;
-        }
         let mut plan = self.p.ar.refs[p.index()].clone();
         plan.prop = Some(shown);
         plan.display = RefDisplay::Prop(Box::new(plan.display), "text");
         Some(self.p.ar.push_ref(plan))
+    }
+
+    /// The kind of the entry `p` names in a list that orders its operands
+    /// ([`Planning::operands_kind`]).
+    pub(crate) fn operands_kind(&mut self, p: RefId) -> Option<ValueKind> {
+        self.p.operands_kind(self.t, p)
+    }
+
+    /// Whose display settings the value `p` names shows by in a text
+    /// ([`Planning::shown_by`]); None for the usual ones.
+    pub(crate) fn shown_by(&mut self, p: RefId) -> Option<super::ShownBy> {
+        self.p.shown_by(self.t, p)
     }
 
     /// Whether reference `p` names a list written `displayWithCommas="false"`
@@ -6450,12 +6456,19 @@ pub(crate) fn reads_as_condition(text: &str) -> bool {
 
 /// The prop holding what a text of a value of type `ty` shows: its `text`,
 /// or a math input's private `shownText`, its scripts in Unicode where its
-/// `text` writes them with `_` and `^` (#3603).
-fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
+/// `text` writes them with `_` and `^` (#3603). None where it is not made:
+/// one no reference names (ADR 0127), whose value is read instead.
+pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefProp> {
     use crate::compile::ir::RefProp;
     use crate::components::{PropAt, PropSel};
-    match ty.prop_index("shownText") {
-        Some(i) => Some(RefProp::of(ty, PropSel::At(PropAt::Position(i)))),
-        None => RefProp::named(ty, "text"),
+    let shown = match ty.prop_index("shownText") {
+        Some(i) => RefProp::of(ty, PropSel::At(PropAt::Position(i))),
+        None => RefProp::named(ty, "text")?,
+    };
+    match shown.sel {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+            None
+        }
+        _ => Some(shown),
     }
 }

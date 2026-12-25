@@ -24,6 +24,27 @@ pub(crate) enum Splice {
     Entries(usize),
 }
 
+/// Whose display settings a value shows by ([`Planning::shown_by`]).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum ShownBy {
+    /// The component this names, as its own text shows.
+    Itself(RefId),
+    /// This text, the one component an iteration holds shows.
+    Text(RefId),
+    /// These settings, in their order (`DISPLAY_SETTINGS`), none for one
+    /// not known to be written.
+    Settings([Option<Setting>; 6]),
+}
+
+/// A display setting something writes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Setting {
+    /// As the DoenetML writes it.
+    Written(f64),
+    /// The prop that holds it.
+    Of(RefId),
+}
+
 /// The element a reference reads where the DoenetML fixes it
 /// ([`Planning::fixed_target`]).
 struct FixedTarget {
@@ -2148,6 +2169,259 @@ impl<'a> Planning<'a> {
         self.tables[t.index()].plans[e.index()].keeps_children = true;
     }
 
+    /// Whose display settings the value reference `p` of template `t` names
+    /// shows by, in a text as on the page (LISTS-1.5): of an entry of a
+    /// list (`$l[2]`), the first of the item written there, the list, and
+    /// what the value comes from that writes one; of a component or its
+    /// prop, the component or what it extends. None where none writes one:
+    /// the usual digits.
+    pub(super) fn shown_by(&mut self, t: TemplateId, p: RefId) -> Option<ShownBy> {
+        self.shown_by_within(t, p, 0)
+    }
+
+    fn shown_by_within(&mut self, t: TemplateId, p: RefId, depth: u8) -> Option<ShownBy> {
+        // No more than a chain of references a cycle would not end.
+        if depth > 16 {
+            return None;
+        }
+        let plan = self.ar.refs[p.index()].clone();
+        if plan.then.is_some() {
+            return None;
+        }
+        let mut owner = plan.clone();
+        owner.prop = None;
+        owner.entries.clear();
+        if plan.entries.is_empty() && matches!(plan.steps.last(), Some(Step::Iter(_))) {
+            // An iteration, of a repeat or a sequence that writes some, or
+            // as the one component it holds shows.
+            owner.steps.pop();
+            let owner = self.ar.push_ref(owner);
+            if let Some(by) = self.settings_written(t, owner) {
+                return Some(ShownBy::Settings(by));
+            }
+            let ty = self.rd.ref_target_type(&self.ar, t, p).ok()??;
+            ty.prop_index("displayDigits")?;
+            if plan.prop.is_some() {
+                return None;
+            }
+            let mut text = plan;
+            text.prop = Some(super::ctx::shown_text(ty)?);
+            text.display = RefDisplay::Prop(Box::new(text.display), "text");
+            return Some(ShownBy::Text(self.ar.push_ref(text)));
+        }
+        let hops = plan.hops;
+        let owner = self.ar.push_ref(owner);
+        let of_list = (plan.prop).is_none_or(|rp| rp.sel == PropSel::At(PropAt::List));
+        let place = match &plan.entries[..] {
+            [one] if of_list => one.index.constant_value(),
+            _ => None,
+        }
+        .and_then(|k| usize::try_from(k).ok())
+        .filter(|&k| k > 0);
+        let Some(k) = place else {
+            return self.settings_written(t, owner).map(ShownBy::Settings);
+        };
+        let (rt, x) = self.rd.static_target(&self.ar, t, owner)?;
+        let piece = self.piece_of_entry(rt, x, k);
+        // Its plan is the list's: read from here.
+        let piece = piece.map(|(piece, j, written)| {
+            let mut plan = self.ar.refs[piece.index()].clone();
+            plan.hops += hops;
+            (self.ar.push_ref(plan), j, written)
+        });
+        // What is written on the item, then on the list.
+        if let Some((item, None, true)) = piece
+            && self
+                .rd
+                .static_target(&self.ar, t, item)
+                .is_some_and(|at| self.writes_settings(at))
+        {
+            return Some(ShownBy::Itself(item));
+        }
+        if let Some(by) = self.settings_written(t, owner) {
+            return Some(ShownBy::Settings(by));
+        }
+        // Then what the value brings with it.
+        match piece? {
+            (item, None, _) => {
+                let plan = &self.ar.refs[item.index()];
+                if plan.prop.is_none()
+                    && plan.entries.is_empty()
+                    && let Some((rt, x)) = self.rd.static_target(&self.ar, t, item)
+                    && self
+                        .rd
+                        .referent_row(rt, x)
+                        .component_type
+                        .prop_index("displayDigits")
+                        .is_some()
+                {
+                    return Some(ShownBy::Itself(item));
+                }
+                self.shown_by_within(t, item, depth + 1)
+            }
+            (list, Some(j), _) => {
+                let entry = self.entry_ref(t, list, j);
+                self.shown_by_within(t, entry, depth + 1)
+            }
+        }
+    }
+
+    /// The kind of the entry reference `p` of template `t` names in a list
+    /// that orders its operands (a `<sort>`), all of one kind: that kind,
+    /// where only what it lists tells it. None for any other.
+    pub(super) fn operands_kind(&mut self, t: TemplateId, p: RefId) -> Option<ValueKind> {
+        let plan = &self.ar.refs[p.index()];
+        let hops = plan.hops;
+        let of_list = (plan.prop).is_none_or(|rp| rp.sel == PropSel::At(PropAt::List));
+        if !of_list || plan.entries.len() != 1 || plan.then.is_some() {
+            return None;
+        }
+        let mut whole = plan.clone();
+        whole.prop = None;
+        whole.entries.clear();
+        let whole = self.ar.push_ref(whole);
+        let (rt, x) = self.rd.static_target(&self.ar, t, whole)?;
+        let mut all = None;
+        for piece in self.parsed.record_ref(rt, x)?.list_pieces().to_vec() {
+            let (ListPiece::Reference(q) | ListPiece::Element(q)) = piece else {
+                return None;
+            };
+            let mut one = self.ar.refs[q.index()].clone();
+            one.hops += hops;
+            let whole = one.prop.is_none() && one.entries.is_empty();
+            if whole && self.counted_collection(rt, q) {
+                let gathered = self
+                    .rd
+                    .static_target(&self.ar, rt, q)
+                    .is_some_and(|(rt, x)| {
+                        matches!(self.rd.referent_row(rt, x).body, Body::Collect { .. })
+                    });
+                let first = IndexPlan::constant(1);
+                one.steps.push(match gathered {
+                    true => Step::Item(Collection::Gathered, first),
+                    false => Step::Iter(first),
+                });
+            }
+            let one = self.ar.push_ref(one);
+            let kind = self.rd.ref_value_kind(&self.ar, t, one)?;
+            if *all.get_or_insert(kind) != kind {
+                return None;
+            }
+        }
+        all
+    }
+
+    /// The piece of list `x` of template `t` that gives its entry `k`
+    /// (1-based): the reference naming it, planned in `t`; the entry's place
+    /// among those it gives, where it is a list; and whether it is written
+    /// there as an element. None for text, or where what comes before gives
+    /// as many entries as only the run knows, or of a list whose entries are
+    /// not its pieces in their order (a `<sort>`).
+    fn piece_of_entry(
+        &self,
+        t: TemplateId,
+        x: ElemId,
+        k: usize,
+    ) -> Option<(RefId, Option<usize>, bool)> {
+        if !in_written_order(self.rd.referent_row(t, x).component_type) {
+            return None;
+        }
+        // What the lists it extends hold comes before its own.
+        let mut lists = vec![x];
+        while let own = self.rd.own_row(t, lists[lists.len() - 1])
+            && !own.cloned
+            && let Some(q) = own.extend
+        {
+            let plan = &self.ar.refs[q.index()];
+            let (rt, of) = self.rd.static_target(&self.ar, t, q)?;
+            if rt != t || plan.prop.is_some() || lists.contains(&of) {
+                return None;
+            }
+            lists.push(of);
+        }
+        let mut pieces = Vec::new();
+        for &list in lists.iter().rev() {
+            pieces.extend(self.parsed.record_ref(t, list)?.list_pieces());
+        }
+        let mut left = k;
+        for piece in pieces {
+            let (q, written) = match piece {
+                ListPiece::Text(_) | ListPiece::Math(_) => {
+                    left -= 1;
+                    if left == 0 {
+                        return None;
+                    }
+                    continue;
+                }
+                ListPiece::Element(q) => (*q, true),
+                ListPiece::Reference(q) => (*q, false),
+            };
+            if let Splice::Entries(n) = self.splice_within(t, q, &mut Vec::new(), false) {
+                if left <= n {
+                    return Some((q, Some(left), written));
+                }
+                left -= n;
+                continue;
+            }
+            if self.live_piece(t, q, &mut Vec::new(), false, true) {
+                return Some((q, Some(left), written));
+            }
+            left -= 1;
+            if left == 0 {
+                return Some((q, None, written));
+            }
+        }
+        None
+    }
+
+    /// Whether element `x` of template `t` writes a display setting.
+    fn writes_settings(&self, (t, x): (TemplateId, ElemId)) -> bool {
+        let node = self.rd.own_row(t, x).node;
+        node != NodeId::NONE
+            && crate::document::DISPLAY_SETTINGS
+                .iter()
+                .any(|name| self.rd.dast.attr_peek(node, name).is_some())
+    }
+
+    /// The display settings of the nearest of what reference `p` names and
+    /// what that extends that writes any, in their order: none for one
+    /// its type has not.
+    fn settings_written(&mut self, t: TemplateId, p: RefId) -> Option<[Option<Setting>; 6]> {
+        let mut p = p;
+        for _ in 0..16 {
+            let (rt, x) = self.rd.static_target(&self.ar, t, p)?;
+            if self.writes_settings((rt, x)) {
+                let ty = self.rd.own_row(rt, x).component_type;
+                let node = self.rd.own_row(rt, x).node;
+                return Some(crate::document::DISPLAY_SETTINGS.map(|name| {
+                    let attr = self.rd.dast.attr_peek(node, name)?;
+                    if let Some(text) = self.rd.attr_text(attr) {
+                        return match text.trim().to_ascii_lowercase().as_str() {
+                            "" | "true" => Some(Setting::Written(1.0)),
+                            "false" => Some(Setting::Written(0.0)),
+                            number => number.parse().ok().map(Setting::Written),
+                        };
+                    }
+                    let mut plan = self.ar.refs[p.index()].clone();
+                    plan.prop = Some(match ty.prop_index(name) {
+                        // One no reference names (a sequence's) too.
+                        Some(at) => RefProp::of(ty, PropSel::At(PropAt::Position(at))),
+                        None => RefProp::named(ty, name)?,
+                    });
+                    Some(Setting::Of(self.ar.push_ref(plan)))
+                }));
+            }
+            let q = self.rd.own_row(rt, x).extend?;
+            let hops = self.ar.refs[p.index()].hops;
+            let mut plan = self.ar.refs[q.index()].clone();
+            plan.hops += hops;
+            plan.prop = None;
+            plan.entries.clear();
+            p = self.ar.push_ref(plan);
+        }
+        None
+    }
+
     /// The math the point or vector reference `p` of template `t` names is,
     /// where that is all it is: `<point>$m</point>` with nothing but a name,
     /// however many such lead to it, or an entry of a list over a value. A
@@ -2892,6 +3166,27 @@ pub(in crate::compile) fn is_value_list(ty: ComponentType, points: bool) -> bool
         && ty
             .list_entry()
             .is_some_and(|k| (k == crate::components::EntryKind::Point) == points)
+}
+
+/// Whether the entries of a list of type `ty` are what it is written with,
+/// in that order: a list of values, not one that orders or computes them.
+fn in_written_order(ty: ComponentType) -> bool {
+    use crate::components::Role;
+    [
+        Role::NumberValues,
+        Role::MathValues,
+        Role::TextValues,
+        Role::BooleanValues,
+        Role::PointValues,
+        Role::CappedNumberValues,
+        Role::CappedMathValues,
+        Role::CappedTextValues,
+        Role::CappedBooleanValues,
+        Role::CappedPointValues,
+        Role::ItemList,
+    ]
+    .into_iter()
+    .any(|role| ty.plays(role))
 }
 
 /// `n` entries cut at `maxNumber` `max`: none below 1, the whole entries

@@ -3219,7 +3219,11 @@ mod tests {
         // interval (#4298).
         // `sole_text_child`: the one text written in a text, which a change is
         // passed on to (#3581).
-        const PLAN_CTX_METHODS: usize = 244;
+        // `piece_items`: a text's items in a list or an operator (#2988).
+        // `shown_by` and `operands_kind`: the display settings a number in a
+        // list shows by in a text, and whether a sort's are numbers
+        // (LISTS-1.5).
+        const PLAN_CTX_METHODS: usize = 247;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
