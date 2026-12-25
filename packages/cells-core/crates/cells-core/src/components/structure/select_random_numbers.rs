@@ -156,6 +156,7 @@ pub(super) fn picks(
     attr: &str,
     n: Result<f64>,
     sampler: bool,
+    most: usize,
 ) -> Result<(usize, Option<Source>)> {
     match n {
         Err(error @ (Error::Banned(_) | Error::BannedFor { .. })) => {
@@ -165,23 +166,34 @@ pub(super) fn picks(
                 None => Err(error),
             }
         }
-        n => Ok((draw_count(attr, n)?, None)),
+        n => Ok((draw_count(attr, n, most)?, None)),
     }
 }
 
 /// How many values a sampler draws, from its literal count attribute
-/// `attr`, up to what the list can hold: one a reference gives is rounded
+/// `attr`, up to `most`, what the list can hold: one a reference gives is rounded
 /// as one written is (`Dast::round_counts`).
-pub(super) fn draw_count(attr: &str, n: Result<f64>) -> Result<usize> {
+pub(super) fn draw_count(attr: &str, n: Result<f64>, most: usize) -> Result<usize> {
     let n = crate::program::js_round(n?).max(0.0);
-    if n.is_nan() || n > u8::MAX as f64 {
+    if n.is_nan() {
         return Err(Error::BadValue {
             attr: attr.into(),
             text: n.to_string(),
         });
     }
+    if n > most as f64 {
+        return Err(Error::Unsupported(format!("`{attr}` of more than {most}")));
+    }
     Ok(n as usize)
 }
+
+/// The most values one operator draws.
+pub(super) const DRAWS_AT_ONCE: usize = u8::MAX as usize;
+
+/// The most values a `<sampleRandomNumbers>` draws, its count a literal:
+/// as many as its ports hold beside what else it plans
+/// ([`crate::limits::MAX_PORTS`]).
+pub(super) const MAX_SAMPLES: usize = 1000;
 
 /// The parameters of a sampler that some of its distributions read, each
 /// with those that do, as `type` spells them.
@@ -624,7 +636,7 @@ pub(super) fn plan_draws_avoiding(
         let mut inputs = inputs.clone();
         inputs.extend(avoided);
         inputs.extend(live);
-        let op = VecOp::Draws {
+        let op = |n: usize| VecOp::Draws {
             dist,
             n: byte(n),
             n_exclude,
@@ -647,10 +659,20 @@ pub(super) fn plan_draws_avoiding(
                 draw = wiring.hidden(Source::computed(OpSpec::Remix, vec![draw, live]));
             }
         }
-        let mut args = vec![draw];
-        args.extend(&inputs);
-        let head = wiring.entry(0);
-        wiring.set_entries(ElemWiring::vector_from(head, op, args, &[]));
+        // As many at a time as one operator draws, each further lot from a
+        // seed of its own. (One of a live count reads at most a lot.)
+        let mut entries = Vec::with_capacity(n);
+        for (lot, from) in (0..n).step_by(DRAWS_AT_ONCE).enumerate() {
+            let seed = match lot {
+                0 => draw,
+                _ => wiring.hidden(Source::computed_k(OpSpec::Remix, draw, lot as f64)),
+            };
+            let mut args = vec![seed];
+            args.extend(&inputs);
+            let (head, op) = (wiring.entry(from), op((n - from).min(DRAWS_AT_ONCE)));
+            entries.extend(ElemWiring::vector_from(head, op, args, &[]));
+        }
+        wiring.set_entries(entries);
     }
     Ok((wiring, inputs))
 }
@@ -856,7 +878,7 @@ pub(super) use plan_random_sampler;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut attrs = Attrs::of(ctx.record());
     let n = std::mem::replace(&mut attrs.numToSelect, Ok(1.0));
-    let (n, live) = picks(ctx, "numToSelect", n, false)?;
+    let (n, live) = picks(ctx, "numToSelect", n, false, DRAWS_AT_ONCE)?;
     plan_random_sampler!(ctx, attrs, n, live, numToSelect, None)
 }
 
@@ -867,5 +889,5 @@ mod spec;
 /// How many numbers its record draws (`numToSelect`): a reference to it among
 /// a list's children contributes as many (ADR 0041).
 fn count(record: &Record) -> Option<usize> {
-    draw_count("numToSelect", Attrs::of(record).numToSelect).ok()
+    draw_count("numToSelect", Attrs::of(record).numToSelect, DRAWS_AT_ONCE).ok()
 }

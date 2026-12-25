@@ -28,7 +28,7 @@ use crate::compile::api::LiveCount;
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
-use crate::limits::byte;
+use crate::limits::{MAX_VEC_IN, byte};
 use crate::program::{OpSpec, SymKind, VecOp};
 
 component! {
@@ -180,10 +180,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let cats = ctx.list_entries(attrs.categories, f64::INFINITY)?;
     let k = cats.len();
     let any_text = cats.iter().any(|c| matches!(c, ListEntry::Text(..)));
-    if n + k > 64 {
+    if k >= MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
-            "<{}> of more than 64 operands and categories together",
-            ty.tag()
+            "<{}> of more than {} categories",
+            ty.tag(),
+            MAX_VEC_IN - 1
         )));
     }
     let mut wiring = ElemWiring::with_list(ty, k);
@@ -303,17 +304,20 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let counts: Vec<Wire> = if n == 0 || k == 0 {
         (0..k).map(|_| Wire::constant(0.0)).collect()
     } else {
-        let mut args = values;
-        args.extend(keys);
-        let head = wiring.hidden(Source::computed(
-            OpSpec::Sym(SymKind::Tally {
-                n: byte(n),
-                k: byte(k),
-                kinds: 0,
-            }),
-            args,
-        ));
-        wiring.outputs(head, k).into_iter().map(Wire::own).collect()
+        counted_in_parts(&mut wiring, &values, &keys, &|wiring, part| {
+            let head = wiring.hidden(Source::computed(
+                OpSpec::Sym(SymKind::Tally {
+                    n: byte(part.len()),
+                    k: byte(k),
+                    kinds: 0,
+                }),
+                part.iter().chain(&keys).copied().collect(),
+            ));
+            wiring.outputs(head, k)
+        })
+        .into_iter()
+        .map(Wire::own)
+        .collect()
     };
     // More items than it reads: no count, not that of some.
     let counts = if live.is_empty() {
@@ -330,6 +334,27 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         numComponents: Wire::constant(k as f64),
     });
     Ok(wiring)
+}
+
+/// What `count` counts among `values`, by `keys` (categories, or cut
+/// points): in parts of as many as one operator reads beside the keys,
+/// each output the sum of the parts'.
+pub(super) fn counted_in_parts(
+    wiring: &mut ElemWiring,
+    values: &[Port],
+    keys: &[Port],
+    count: &dyn Fn(&mut ElemWiring, &[Port]) -> Vec<Port>,
+) -> Vec<Port> {
+    let most = MAX_VEC_IN - keys.len();
+    let mut parts = values.chunks(most);
+    let mut sums = count(wiring, parts.next().unwrap_or_default());
+    for part in parts {
+        let more = count(wiring, part);
+        for (sum, more) in sums.iter_mut().zip(more) {
+            *sum = wiring.hidden(Source::computed(OpSpec::Add, vec![*sum, more]));
+        }
+    }
+    sums
 }
 
 /// A tally with no declared categories (ADR 0086): a capped list, one

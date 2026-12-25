@@ -3417,7 +3417,7 @@ impl VecOp {
                     .map(|i| match regrown {
                         Some(nr) => {
                             let turn = std::f64::consts::TAU * i as f64 / n as f64;
-                            let (sin, cos) = turn.sin_cos();
+                            let (sin, cos) = crate::fmath::sin_cos(turn);
                             // Exactly below, for the second of two.
                             let sin = if 2 * i == n { 0.0 } else { sin };
                             point(i, ncx + nr * sin, ncy + nr * cos)
