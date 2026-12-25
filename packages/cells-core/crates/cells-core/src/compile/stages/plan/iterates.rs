@@ -1596,7 +1596,7 @@ impl<'a> Planning<'a> {
                         // A presentation setting written as a text (an
                         // echo, ADR 0124): the item writes none, so its
                         // own default, planned with the display settings.
-                        let d = &it.prop_defs()[i];
+                        let d = it.prop_defs()[i];
                         if d.from == PropFrom::Display && (d.choices.is_some() || d.echo.is_some())
                         {
                             return Source::absent();

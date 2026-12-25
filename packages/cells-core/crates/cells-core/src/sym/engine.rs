@@ -713,6 +713,12 @@ impl Engine {
         super::display::super_subscripts_to_unicode(&text)
     }
 
+    /// An equation read aloud, `latex` with the blank where each input in
+    /// it sits: its text, without the alignment marks of a row (#4410).
+    pub(crate) fn spoken_equation(&self, latex: &str) -> String {
+        self.notation_text(&strip_alignment_markers(latex), false)
+    }
+
     /// The expression `latex` is, read as LaTeX, stored once: a `<text
     /// isLatex>`'s `math` (#2988), a word holding a digit (`x2y`) one
     /// symbol, as the current core's `latexToMathFactory` reads it. LaTeX
