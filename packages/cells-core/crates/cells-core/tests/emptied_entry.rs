@@ -1,6 +1,6 @@
 //! An emptied entry (the plain NaN) into a value that starts as the blank
 //! is the blank again, live as after a reload (#4555, #4604); one into a
-//! `<number>` is NaN, as on the current core.
+//! `<number>` is refused (INTERACTION-1.1, #3202).
 
 mod common;
 
@@ -30,12 +30,12 @@ fn an_images_aspect_ratio_cleared_is_the_blank_through_a_reload() {
 }
 
 #[test]
-fn a_number_cleared_is_nan_through_a_reload() {
-    let nan = "NaN|NaN".to_string();
+fn a_number_keeps_its_value_when_a_reader_clears_its_input() {
+    let kept = "0.5|1.5".to_string();
     assert_eq!(
         cleared(
             r#"<number name="n">3</number><mathInput name="mi" bindValueTo="$n"/><p name="p">$n|<number>$n + 1</number></p>"#
         ),
-        (nan.clone(), nan)
+        (kept.clone(), kept)
     );
 }
