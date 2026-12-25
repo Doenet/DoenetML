@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Write the fuzz targets' seed corpus (fuzz/seeds/<target>/): every golden
-# document, sir.doenet and a small document of each cells-docgen shape, as
+# document, sir.doenet, a small document of each cells-docgen shape and those
+# of fuzz/shapes/ (shapes a panic was found in by hand), as
 # DAST JSON, as the binary format, and with a student's acts appended; and
 # math text from fuzz/seeds/math_text/, which is written by hand. Needs the
 # parser built (`npm run build -w @doenet/parser`). Run it after a change to
@@ -14,7 +15,7 @@ rm -rf "$out/load_json" "$out/load_binary" "$out/load_and_tick"
 mkdir -p "$out/load_json" "$out/load_binary" "$out/load_and_tick"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-for f in crates/cells-bench/golden/*.doenet fixtures/sir.doenet; do
+for f in crates/cells-bench/golden/*.doenet fixtures/sir.doenet fuzz/shapes/*.doenet; do
   cp "$f" "$tmp/$(basename "$f")"
 done
 for shape in $($DOCGEN --sweep | sed 's/-[0-9x]*$//' | sort -u); do

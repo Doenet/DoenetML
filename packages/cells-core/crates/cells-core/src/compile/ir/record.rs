@@ -307,6 +307,14 @@ impl Record {
         }
     }
 
+    /// A `Bool` as written, none when absent.
+    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
+        match self.get(attr) {
+            AttrValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,
@@ -1865,22 +1873,29 @@ impl Reader<'_> {
                 // One written as a symbol (`x="2a"`) is its math.
                 if matches!(decl.name, "x" | "y" | "z") {
                     let toks = || Result::Ok(self.math_text(d.attr_children(a))?.toks);
+                    // A value named, `$m`, as in the content (`($m, 2)`): an
+                    // entry's math comes evaluated (`plan_scalar`).
+                    let named = match &v {
+                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole))) => Some(*p),
+                        Source::Flow(Flow::Op(spec, args)) => match (&**spec, &**args) {
+                            (OpSpec::Sym(SymKind::Evaluate), [Arg::Ref(p, Sel::Whole)]) => Some(*p),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
                     match v {
+                        _ if let Some(p) = named
+                            && self.coord_may_be_math(ar, t, p)
+                            && !self.names_a_list_value(ar, t, p) =>
+                        {
+                            let id = ar.arena.push(Expr::Cell(p));
+                            v = self.plan_coord(ar, t, id, &[]);
+                        }
                         Source::Flow(Flow::Math(id)) if ar.arena.no_cells(id) => {
                             v = self.plan_coord(ar, t, id, &toks()?);
                         }
                         // Its text, references and all, is kept already.
                         Source::Flow(Flow::Math(id)) => {
-                            v = self.plan_coord(ar, t, id, &[]);
-                        }
-                        // A math named: the math where it gives no number,
-                        // as in the content (`($m, 2)`).
-                        Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Whole)))
-                            if ar.refs[p.index()].entries.is_empty()
-                                && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
-                                && !self.names_a_list_value(ar, t, p) =>
-                        {
-                            let id = ar.arena.push(Expr::Cell(p));
                             v = self.plan_coord(ar, t, id, &[]);
                         }
                         ref given if given.literal().is_some() => {
@@ -2065,7 +2080,14 @@ impl Reader<'_> {
                 }
             }
             AttrKind::Literal { .. } => {
-                AttrValue::Literal(self.literal_count(ar, t, scope, a, decl.name))
+                match self.literal_count(ar, t, scope, a, decl.name) {
+                    // `NaN` written is no count (DIAGNOSTICS-2.8).
+                    Ok(v) if v.is_nan() => {
+                        self.invalid_value(ar, node, a, InvalidKind::Number);
+                        AttrValue::Absent
+                    }
+                    v => AttrValue::Literal(v),
+                }
             }
             AttrKind::LiteralFlag => AttrValue::LiteralFlag(
                 self.attr_text(a)
