@@ -317,9 +317,12 @@ impl Error {
             }
             Error::AtAttr { error, .. } | Error::AtNode { error, .. } => error.args(),
             Error::Several(list) => list[0].args(),
-            Error::UnusableParameters { args, .. } | Error::PropertyAfterSeveral { args, .. } => {
-                args.iter().cloned().collect()
-            }
+            Error::UnusableParameters { args, .. }
+            | Error::PropertyAfterSeveral { args, .. }
+            | Error::NameMissingInBranch { args, .. }
+            | Error::NameTypeChangesWithBranch { args, .. }
+            | Error::IndexIntoBranches { args, .. }
+            | Error::NotInInterface { args, .. } => args.iter().cloned().collect(),
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
@@ -596,4 +599,32 @@ impl Error {
             Internal(_) | AwaitsClones { .. } => "cells-internal",
         }
     }
+}
+
+/// The values of `doenet-e0094`'s entry for reference `written` to name
+/// `name`, whose type changes with the `branch` (`case`, `option` or
+/// `item`) shown of `choice` (its name, or `<tag>` when it has none):
+/// `kind` and its two types, as `(kind, first key, first, second key,
+/// second)`.
+pub(crate) fn type_change_args(
+    written: &str,
+    name: &str,
+    branch: &str,
+    choice: &str,
+    (kind, k1, t1, k2, t2): (&str, &'static str, &str, &'static str, &str),
+) -> Vec<(&'static str, String)> {
+    let (has_name, container) = match choice.strip_prefix('<').and_then(|c| c.strip_suffix('>')) {
+        Some(tag) => ("other", tag.to_string()),
+        None => ("true", choice.to_string()),
+    };
+    vec![
+        ("reference", written.to_string()),
+        ("name", name.to_string()),
+        ("kind", kind.to_string()),
+        ("branch", branch.to_string()),
+        ("hasName", has_name.to_string()),
+        ("container", container),
+        (k1, t1.to_string()),
+        (k2, t2.to_string()),
+    ]
 }
