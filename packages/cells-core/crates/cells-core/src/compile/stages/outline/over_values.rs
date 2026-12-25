@@ -293,7 +293,8 @@ impl Outlining<'_> {
                     Body::Repeat { .. } | Body::Collect { .. }
                 );
                 // A sampler or a selection that draws one is one value.
-                if !collection && (ty.list_entry().is_none() || ty.lists_items())
+                let one = ty.list_entry().is_none() || ty.lists_items();
+                if !collection && one && !self.names_list_input(rt, x)
                     || self.rd().draws_one(&self.ar, t, p)
                 {
                     continue;

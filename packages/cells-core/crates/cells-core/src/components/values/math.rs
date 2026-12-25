@@ -284,7 +284,20 @@ pub(crate) fn written_form(
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
 /// math's: an `<interval>`'s.
 pub(crate) fn wiring_of_type(ty: ComponentType, id: ExprId, post: Post) -> ElemWiring {
-    let mut wiring = ElemWiring::of(ty);
+    wiring_of_entries(ty, id, post, 0)
+}
+
+/// Wiring with ports for `n` entries.
+fn wiring_with(ty: ComponentType, n: usize) -> ElemWiring {
+    match n {
+        0 => ElemWiring::of(ty),
+        n => ElemWiring::with_list(ty, n),
+    }
+}
+
+/// [`wiring_of_type`] with ports for `n` entries.
+fn wiring_of_entries(ty: ComponentType, id: ExprId, post: Post, n: usize) -> ElemWiring {
+    let mut wiring = wiring_with(ty, n);
     let at = Props::PORTS;
     let mut planned = vec![
         (
@@ -353,8 +366,9 @@ fn assuming(
     nodes: &[crate::dast::NodeId],
     expand: bool,
     shapes: (bool, bool),
+    n: usize,
 ) -> Result<ElemWiring> {
-    let mut wiring = ElemWiring::of(ty);
+    let mut wiring = wiring_with(ty, n);
     let assumed = crate::components::operators::over_math::attr_math(ctx, nodes)?;
     let assumed = wiring.hidden(Source::sym_expr(assumed, Post::None));
     let held = wiring.hidden(Source::sym_expr(
@@ -439,6 +453,12 @@ fn entry_as(wiring: &mut ElemWiring, id: ExprId, post: Post) -> Wire {
     let number = wiring.hidden(entry);
     Source::held_of(expr, number).into()
 }
+
+/// A number read as the math it is, one-way.
+pub(crate) const NUMBER_AS_MATH: OpSpec = OpSpec::Sym(SymKind::NumberAsMath {
+    writes: false,
+    symbolic: true,
+});
 
 /// The number in `port` as math with `post` applied, for one that may be
 /// written a math that is no number (ADR 0139): what is written to it goes to
@@ -753,79 +773,117 @@ fn planned_math(
 ) -> Result<ElemWiring> {
     Ok(match ctx.parsed_math()? {
         ParsedMath::Entries(entries) => with_entry_cells(ctx, ty, entries, post)?,
+        ParsedMath::Held(id, entries) => {
+            let mut wiring = one_expression(ctx, ty, coords, attrs, post, id, entries.len())?;
+            read_entries(ctx, &mut wiring, &entries);
+            wiring
+        }
         ParsedMath::Bracketed(brackets, parts) => {
             with_bracket_parts(ctx, ty, brackets, parts, post)?
         }
-        ParsedMath::Expr(id) => {
-            ctx.blank_valueless_leaf(id);
-            // Tuples made vectors and pairs made intervals before the rest
-            // (ADR 0041, decision 8).
-            let shapes = (attrs.createVectors || coords, attrs.createIntervals);
-            let full = matches!(
-                attrs
-                    .simplify
-                    .as_deref()
-                    .and_then(crate::program::simplify_level),
-                Some(crate::program::Simplify::Full)
-            );
-            let mut wiring = match &attrs.assumptions {
-                Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes)?,
-                _ => wiring_of_type(ty, id, post.with_shapes(shapes.0, shapes.1)),
-            };
-            // Text alone that is no number as written (`2+3`, ADR 0043),
-            // simplified or expanded: its state holds
-            // what is written to it, and its expression is that simplified,
-            // so a value written (`x + x` by an `<updateValue>`) shows
-            // simplified, `2 x`, as the current core's (#4325).
-            let whole = post.with_shapes(shapes.0, shapes.1);
-            let reread = whole != Post::None
-                && !(coords && post == Post::None && !attrs.createIntervals)
-                && attrs.assumptions.is_none()
-                && ctx.expr_reads_nothing(id);
-            let literal = ctx.source_text(&Source::math(id)).is_some_and(|t| {
-                crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
-            });
-            // One number, simplified or expanded: its state is the number,
-            // which may be written a math that is none (ADR 0139), and what
-            // it shows is that simplified.
-            if reread && literal {
-                let written = Props::PORTS.written;
-                let form = wiring.take(written);
-                let form = wiring.hidden(form);
-                let shown = wiring.hidden(Source::computed(
-                    OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true }),
-                    vec![Props::PORTS.value, form, form],
-                ));
-                wiring.replace(
-                    written,
-                    Source::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![shown]),
-                );
-            }
-            if reread && !literal {
-                // Saved and shared as what the children give (#4325).
-                let held = wiring.hidden_wire(Wire::given_as(
-                    GivenId::Children(0),
-                    Source::Flow(Flow::MathHandle(id, Post::None)),
-                ));
-                wiring.set_planned([(
-                    Props::PORTS.expr,
-                    Wire::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![held]),
-                )]);
-            }
-            // A literal number is one as it stands, though the build lowers
-            // it to a number with no expression (#3646).
-            if ctx
-                .source_text(&Source::math(id))
-                .is_some_and(|t| t.trim().parse::<f64>().is_ok())
-            {
-                wiring.set_planned([(Props::PORTS.isNumber, Wire::constant(1.0))]);
-            }
-            match &attrs.valueOnBlank {
-                Some(nodes) => on_blank(ctx, wiring, id, nodes)?,
-                None => wiring,
-            }
-        }
+        ParsedMath::Expr(id) => one_expression(ctx, ty, coords, attrs, post, id, 0)?,
     })
+}
+
+/// Read in `wiring`, a math's of one expression written as a tuple of
+/// `entries`, each of them: a number where it is one, else a math. What is
+/// written to an entry is written in the expression, which may be given any
+/// value (#3480).
+fn read_entries(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, entries: &[ExprId]) {
+    let cells = (entries.iter().enumerate())
+        .map(|(i, &id)| {
+            let k = wiring.hidden(Source::constant(i as f64 + 1.0));
+            let entry = Source::computed(OpSpec::Sym(SymKind::Entry), vec![Props::PORTS.expr, k]);
+            match ctx.plan_expr(id) {
+                Source::Flow(Flow::Math(id)) if !ctx.expr_is_numeric(id) => entry.into(),
+                _ => {
+                    let entry = wiring.hidden(entry);
+                    Wire::computed(OpSpec::Sym(SymKind::EntryNumber), vec![entry])
+                }
+            }
+        })
+        .collect();
+    wiring.set_sequence("entries", cells);
+}
+
+/// [`planned_math`] of a math that is one expression, `id`, with ports for
+/// `n` entries.
+fn one_expression(
+    ctx: &mut PlanCtx<'_, '_>,
+    ty: ComponentType,
+    coords: bool,
+    attrs: &Attrs,
+    post: Post,
+    id: ExprId,
+    n: usize,
+) -> Result<ElemWiring> {
+    ctx.blank_valueless_leaf(id);
+    // Tuples made vectors and pairs made intervals before the rest
+    // (ADR 0041, decision 8).
+    let shapes = (attrs.createVectors || coords, attrs.createIntervals);
+    let full = matches!(
+        attrs
+            .simplify
+            .as_deref()
+            .and_then(crate::program::simplify_level),
+        Some(crate::program::Simplify::Full)
+    );
+    let mut wiring = match &attrs.assumptions {
+        Some(nodes) if full => assuming(ctx, ty, id, nodes, attrs.expand, shapes, n)?,
+        _ => wiring_of_entries(ty, id, post.with_shapes(shapes.0, shapes.1), n),
+    };
+    // Text alone that is no number as written (`2+3`, ADR 0043),
+    // simplified or expanded: its state holds
+    // what is written to it, and its expression is that simplified,
+    // so a value written (`x + x` by an `<updateValue>`) shows
+    // simplified, `2 x`, as the current core's (#4325).
+    let whole = post.with_shapes(shapes.0, shapes.1);
+    let reread = whole != Post::None
+        && !(coords && post == Post::None && !attrs.createIntervals)
+        && attrs.assumptions.is_none()
+        && ctx.expr_reads_nothing(id);
+    let literal = ctx.source_text(&Source::math(id)).is_some_and(|t| {
+        crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
+    });
+    // One number, simplified or expanded: its state is the number,
+    // which may be written a math that is none (ADR 0139), and what
+    // it shows is that simplified.
+    if reread && literal {
+        let written = Props::PORTS.written;
+        let form = wiring.take(written);
+        let form = wiring.hidden(form);
+        let shown = wiring.hidden(Source::computed(
+            OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true }),
+            vec![Props::PORTS.value, form, form],
+        ));
+        wiring.replace(
+            written,
+            Source::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![shown]),
+        );
+    }
+    if reread && !literal {
+        // Saved and shared as what the children give (#4325).
+        let held = wiring.hidden_wire(Wire::given_as(
+            GivenId::Children(0),
+            Source::Flow(Flow::MathHandle(id, Post::None)),
+        ));
+        wiring.set_planned([(
+            Props::PORTS.expr,
+            Wire::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![held]),
+        )]);
+    }
+    // A literal number is one as it stands, though the build lowers
+    // it to a number with no expression (#3646).
+    if ctx
+        .source_text(&Source::math(id))
+        .is_some_and(|t| t.trim().parse::<f64>().is_ok())
+    {
+        wiring.set_planned([(Props::PORTS.isNumber, Wire::constant(1.0))]);
+    }
+    match &attrs.valueOnBlank {
+        Some(nodes) => on_blank(ctx, wiring, id, nodes),
+        None => Ok(wiring),
+    }
 }
 
 /// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a

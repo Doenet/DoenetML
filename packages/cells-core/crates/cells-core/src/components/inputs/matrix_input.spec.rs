@@ -117,17 +117,16 @@ spec! {
         expect { "m0.expr" = "[[a, b], [c, d], [q, ＿]]", "m1.expr" = "[[a, b], [c, d], [q, ＿]]" }
     }
 
-    // ADR 0064 §1: math text written as a tuple holds its entries, whose
-    // count is fixed, as a `<matrix>`'s.
-    case "bound to a tuple, typing writes its entry and a resize is dropped" {
+    // A math that names nothing takes a tuple of another size (#3480); one
+    // whose entry names a value has as many as are written.
+    case "bound to a tuple, typing writes its entry, and a resize only what holds one" {
         doenet r#"<math name="t">(a,b)</math>
                   <matrixInput name="mi" bindValueTo="$t"/>"#;
         expect { "mi.expr" = "[[a], [b]]" }
         request { "mi[2][1][1].expr" = "q" }
         expect { "t.expr" = "(a, q)" }
         request { "mi.numRows" = 3 }
-        dropped(1)
-        expect { "t.expr" = "(a, q)", "mi.numRows" = 2 }
+        expect { "t.expr" = "(a, q, ＿)", "mi.numRows" = 3 }
     }
 
     // ADR 0094: what a shrink cut off comes back when it grows again.

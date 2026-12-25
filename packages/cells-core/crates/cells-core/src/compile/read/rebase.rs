@@ -104,6 +104,12 @@ impl<'a> SourceReader<'a> {
         let down = self.levels_entered(ar, path);
         match math {
             ParsedMath::Expr(id) => ParsedMath::Expr(self.rebase_expr(ar, path, down, id)),
+            ParsedMath::Held(id, ids) => ParsedMath::Held(
+                self.rebase_expr(ar, path, down, id),
+                ids.into_iter()
+                    .map(|id| self.rebase_expr(ar, path, down, id))
+                    .collect(),
+            ),
             ParsedMath::Entries(ids) => ParsedMath::Entries(
                 ids.into_iter()
                     .map(|id| self.rebase_expr(ar, path, down, id))

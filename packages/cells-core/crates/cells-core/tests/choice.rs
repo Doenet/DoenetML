@@ -930,6 +930,18 @@ fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_ca
     );
 }
 
+/// One whose every condition is written false gives a function no input: too
+/// few are a warning (DIAGNOSTICS-2.1, #4581), and the others are enough.
+#[test]
+fn a_conditional_that_never_shows_gives_a_function_no_input() {
+    let doc = load(
+        r#"<setup><function name="f" variables="x y">x+y</function><function name="g">x+1</function></setup><conditionalContent name="n"><case condition="false"><list>1 2</list></case></conditionalContent><p name="p">$$f($n, 4);$$g($n, 4);$$f(1, $n, 4)</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "＿;5;5");
+    assert_eq!(told(&doc), ["doenet-w0249"]);
+}
+
 /// So it is of texts, in an iteration, and in a copy of a module, where a
 /// repeat a name stands for in a case is read too.
 #[test]
@@ -3678,6 +3690,24 @@ fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
     )
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
+}
+
+/// A select whose `numToSelect` is written other than `1` is a collection,
+/// though it picks one (CHOICES-1.8, #3860).
+#[test]
+fn a_count_written_other_than_1_makes_a_collection() {
+    let codes = |count: &str| {
+        let doc = load(&format!(
+            r#"<select name="s" numToSelect="{count}"><option><math>1</math></option><option><math>1</math></option></select><math extend="$s"/>"#
+        ))
+        .unwrap();
+        (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(codes("1"), Vec::<&str>::new());
+    assert_eq!(codes("01"), ["doenet-e0064"]);
 }
 
 /// A math made from a conditional whose `<else>` holds nothing is missing,
