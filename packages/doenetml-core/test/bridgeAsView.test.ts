@@ -552,10 +552,10 @@ describe("missing values", () => {
             "2",
         ]);
         expect(props("text").map((p) => p.value)).toContain("＿");
-        // A missing boolean is the blank; a comparison with a missing side
-        // is false, since a blank never equals anything (VALUES-1.2, VALUES-2.3).
+        // A boolean of what names nothing is false (#4455), as is a
+        // comparison with a missing side (VALUES-2.3).
         expect(props("boolean").map((p) => p.value)).toMatchObject([
-            "＿",
+            false,
             false,
         ]);
         // A lowered math (ADR 0005) shows the blank in its expression.
@@ -1565,7 +1565,8 @@ describe("step 3 components", () => {
 <mathInput name="m3"/>
 <answer><award><when>$m3 = z</when></award></answer>`);
         expect(props("mathInput", 0).creditAchieved).toBe(0);
-        expect(props("mathInput", 2).creditAchieved).toBe(0);
+        // An input an answer only reads shows no credit (ANSWERS-1.2).
+        expect(props("mathInput", 2).creditAchieved).toBeUndefined();
         send("mathInput", "updateValue", { text: "x" }, 0);
         send("mathInput", "updateValue", { text: "w" }, 1);
         const payload = send("answer", "submitAnswer", {}, 0);
@@ -1578,8 +1579,9 @@ describe("step 3 components", () => {
         expect(props("mathInput", 1).creditAchieved).toBe(0);
         send("mathInput", "updateValue", { text: "z" }, 2);
         expect(
-            changed(send("answer", "submitAnswer", {}, 1), "mathInput", 2),
+            changed(send("answer", "submitAnswer", {}, 1), "answer", 1),
         ).toMatchObject({ creditAchieved: 1 });
+        expect(props("mathInput", 2).creditAchieved).toBeUndefined();
     });
 
     // A text answer with no input types into one it makes (ADR 0067),
