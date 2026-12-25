@@ -69,6 +69,13 @@ pub enum SentIfGiven {
     Computed,
 }
 
+/// What [`ComponentType::sent_if_given`] answers of any prop it is some of.
+const SENT_IF_GIVEN: [SentIfGiven; 3] = [
+    SentIfGiven::Unless(0.0),
+    SentIfGiven::Unless(1.0),
+    SentIfGiven::Computed,
+];
+
 impl SentIfGiven {
     /// Whether the prop is an output where it is the constant `value`
     /// (none: where it is computed).
@@ -1616,7 +1623,38 @@ impl ComponentType {
     /// (`positionFromAnchor`, with none: any constant is read as written).
     /// Every value drawn in text has these too, so one left at its default
     /// is no output, and the view reads the default (`Reader::kept`).
+    ///
+    /// Every load asks it of every prop of every drawn element, and the
+    /// answer is the type's alone, so each type's is found once.
     pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
+        /// The props of a type sent unless 0, unless 1, and where computed,
+        /// by bit.
+        static TABLE: std::sync::OnceLock<[[u128; 3]; ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        if pi >= 128 {
+            return self.finds_sent_if_given(pi);
+        }
+        let table = TABLE.get_or_init(|| {
+            std::array::from_fn(|t| {
+                let ty = ComponentType::ALL[t];
+                let mut sent = [0; 3];
+                for pi in 0..ty.prop_defs().len().min(128) {
+                    if let Some(when) = ty.finds_sent_if_given(pi) {
+                        let k = SENT_IF_GIVEN.iter().position(|&w| w == when);
+                        sent[k.expect("one of the three")] |= 1 << pi;
+                    }
+                }
+                sent
+            })
+        });
+        let sent = &table[self as usize];
+        (0..3)
+            .find(|&k| sent[k] >> pi & 1 == 1)
+            .map(|k| SENT_IF_GIVEN[k])
+    }
+
+    /// [`Self::sent_if_given`], worked out from the type's definition.
+    fn finds_sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
         // A graphical object drawn in text as its value (a function) is not
         // rendered there, so its `hide` is no display setting's output.
         if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
