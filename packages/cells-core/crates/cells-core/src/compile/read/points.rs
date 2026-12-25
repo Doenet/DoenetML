@@ -1720,7 +1720,8 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p` of template `t` names whole, by a path of
     /// names alone, a list of points whose count is a cell: a cobweb's
     /// `vertices`, an `<intersection>`'s points; or a list of points by an
-    /// index (`$r[$i]`), once it has a live length.
+    /// index (`$r[$i]`) or by a name in cases (`$cc.x`), once it has a live
+    /// length.
     pub(in crate::compile) fn names_live_points(
         &self,
         ar: &Arenas,
@@ -1734,7 +1735,8 @@ impl<'a> SourceReader<'a> {
         if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return plan.prop.is_none()
                 && plan.then.is_none()
-                && goes_by_index(&plan.steps)
+                && (goes_by_index(&plan.steps)
+                    || matches!(plan.steps.last(), Some(Step::Iface(..))))
                 && matches!(self.ref_target_type(ar, t, p),
                     Ok(Some(ty)) if ty.lists_points() && ty.live_len().is_some());
         }
