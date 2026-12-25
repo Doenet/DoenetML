@@ -32,29 +32,6 @@ pub(crate) struct MoreParams {
     pub(crate) probability: Option<Source>,
 }
 
-impl MoreParams {
-    /// Each attribute, by name, and whether it was given.
-    pub(crate) fn given(&self) -> [(&'static str, bool); 12] {
-        [
-            ("logMean", self.log_mean.is_some()),
-            (
-                "logStandardDeviation",
-                self.log_standard_deviation.is_some(),
-            ),
-            ("logVariance", self.log_variance.is_some()),
-            ("means", !self.means.is_empty()),
-            ("standardDeviations", !self.standard_deviations.is_empty()),
-            ("variances", !self.variances.is_empty()),
-            ("weights", !self.weights.is_empty()),
-            ("numTotal", self.num_total.is_some()),
-            ("numSuccesses", self.num_successes.is_some()),
-            ("numDraws", self.num_draws.is_some()),
-            ("numTrials", self.num_trials.is_some()),
-            ("probability", self.probability.is_some()),
-        ]
-    }
-}
-
 /// How a parameter of a distribution this module plans is reported as a
 /// prop: the parameter's port among those [`super::select_random_numbers::plan_draws`] gives
 /// (by its position), or a value of its own.
