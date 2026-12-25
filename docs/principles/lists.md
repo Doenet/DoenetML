@@ -938,13 +938,6 @@ steps:
           shows: "[y] y + 1 3 apple 3.1416 true 4.5 fig false y + 1, 3.1416 3, 4.5 apple, fig true, false (y + 1, 3.14) ＿ + 1 7.5|2|apple, fig 3, 4.5, 7|y + 1, 3.1416, z|apple, fig, kiwi|true, false, true 3.1416|4.5|apple|y + 1, 3.1416 (y + 1)^{2}"
           diagnostics:
               - { level: warning, marks: $cm, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3847"
-        reason: "a collect of texts or booleans is read as entries only written last in a list, and before other items is an error at it, a blank entry"
-        fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
