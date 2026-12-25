@@ -715,6 +715,15 @@ pub(crate) fn owner_node(node: NodeId, key: ElemKey) -> NodeId {
     if node != NodeId::NONE {
         node
     } else {
-        NodeId::new(0x8000_0000 | key.index() as u32)
+        NodeId::new(OWNER_BIT | key.index() as u32)
     }
+}
+
+/// Set on a node made of an element key ([`owner_node`]).
+const OWNER_BIT: u32 = 0x8000_0000;
+
+/// The key [`owner_node`] made `node` of; None for a node of the document.
+pub(crate) fn owner_key(node: NodeId) -> Option<ElemKey> {
+    (node != NodeId::NONE && node.get() & OWNER_BIT != 0)
+        .then(|| ElemKey::new(node.get() & !OWNER_BIT))
 }
