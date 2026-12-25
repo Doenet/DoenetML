@@ -3754,3 +3754,18 @@ fn a_count_written_other_than_1_makes_a_collection() {
     assert_eq!(codes("1"), Vec::<&str>::new());
     assert_eq!(codes("01"), ["doenet-e0064"]);
 }
+
+/// A collect that gathers what shows it, through a reference, is a cycle at
+/// it: the compile walked the copies of its copies without end.
+#[test]
+fn a_collect_of_what_shows_it_is_a_cycle() {
+    for src in [
+        r#"<section name="g"><p>a</p><p>$y</p></section><collect name="y" from="$g" componentType="p"/>"#,
+        r#"<section name="g"><p>a</p><p>$h</p></section><group name="h">$y</group><collect name="y" from="$g" componentType="p"/>"#,
+        r#"<p name="x">b $y</p><group name="g">$x</group><collect name="y" from="$g" componentType="p"/>"#,
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
+        assert_eq!(codes_of(&doc), ["doenet-e0005"], "{src}");
+        assert_eq!(text(&doc, "q"), "a", "{src}");
+    }
+}

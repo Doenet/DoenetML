@@ -541,6 +541,11 @@ impl Document {
         let requests = self.with_math(requests, math);
         let fired = fired.into_inner();
         let requests = self.counted_together(requests, &fired);
+        if let Some(edit) = self.edit_cell(comp)
+            && requests.iter().any(|r| r.cell == edit)
+        {
+            self.editing = Some(self.key(comp));
+        }
         // Read before the tick, which may rebuild and number the
         // components anew.
         let warns = self.component_type(comp).def().flags.warns_when_dropped;
@@ -1259,8 +1264,19 @@ impl Document {
             return;
         }
         self.drop_replaced_edits(&inputs, false);
+        // The input typed in, while it can still be: its edit goes on,
+        // also where an extend of it, which shares the edit, isn't shown
+        // (#4445), and where what was typed made something (#4436).
+        let typed_in = (self.editing)
+            .and_then(|key| self.find_key(key))
+            .filter(|&c| !self.out_of_sight(c));
+        if typed_in.is_none() {
+            self.editing = None;
+        }
+        let going_on = typed_in.and_then(|c| self.edit_cell(c));
         let pending: Vec<CompIdx> = inputs
             .into_iter()
+            .filter(|&c| going_on.is_none() || self.edit_cell(c) != going_on)
             .filter(|&c| self.edit_pending(c) && (all || self.out_of_sight(c)))
             .collect();
         for c in pending {
@@ -1269,6 +1285,13 @@ impl Document {
             let entered = self.act_at(c, "updateValue", &[], 1, true);
             fold(out, entered);
         }
+    }
+
+    /// The cell that holds what is typed in `c` and not entered; None for a
+    /// type that keeps none.
+    fn edit_cell(&self, c: CompIdx) -> Option<CellIdx> {
+        let at = self.component_type(c).prop_index("immediateEdit")?;
+        self.comp_cells(c).get(at).copied()
     }
 
     /// The inputs that keep an edit not entered.
@@ -1292,6 +1315,8 @@ impl Document {
     /// value now.
     pub(super) fn enter_restored_edits(&mut self) {
         let inputs = self.edit_inputs();
+        // Nothing is being typed in a document just loaded.
+        self.editing = None;
         self.drop_replaced_edits(&inputs, true);
         self.enter_edits(&mut TickOutcome::default(), true);
     }

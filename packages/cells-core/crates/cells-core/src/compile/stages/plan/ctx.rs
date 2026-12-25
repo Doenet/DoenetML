@@ -5718,13 +5718,23 @@ impl<'a> PlanCtx<'_, 'a> {
         let rd = &self.p.rd;
         let d = rd.dast;
         let rt = rd.template_up(self.t, plan.hops);
-        let is_list = |ty: ComponentType| ty.over_value().is_some() || is_over_value(ty);
+        // A list of a live length too (`<list>$c</list>` of a collect), and
+        // one of components (of a repeat of inputs).
+        let is_list = |x: ElemId| {
+            let row = rd.referent_row(rt, x);
+            let ty = row.component_type;
+            ty.over_value().is_some()
+                || is_over_value(ty)
+                || (ty.live_len().is_some() || ty.plays(crate::components::Role::ItemList))
+                    && row.node != NodeId::NONE
+                    && d.str(row.node) == "list"
+        };
         let before = plan.steps.len();
         for _ in 0..16 {
             let row = rd.referent_row(rt, x);
             if row.node == NodeId::NONE
                 || row.extend.is_some()
-                || !is_list(row.component_type)
+                || !is_list(x)
                 || !d
                     .attrs(row.node)
                     .all(|a| matches!(d.attr_name(a), "name" | "type"))
@@ -5744,7 +5754,7 @@ impl<'a> PlanCtx<'_, 'a> {
             let (true, 1, [k]) = (only, elems, kids.as_slice()) else {
                 break;
             };
-            if !is_list(rd.referent_row(rt, *k).component_type) {
+            if !is_list(*k) {
                 break;
             }
             x = *k;
@@ -5755,7 +5765,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let row = rd.referent_row(rt, x);
         if row.node != NodeId::NONE
             && row.extend.is_none()
-            && is_list(row.component_type)
+            && is_list(x)
             && d.attrs(row.node)
                 .all(|a| matches!(d.attr_name(a), "name" | "type"))
         {
