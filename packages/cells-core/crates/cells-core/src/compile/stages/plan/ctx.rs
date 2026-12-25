@@ -882,7 +882,13 @@ impl<'a> PlanCtx<'_, 'a> {
         // A reactive choice: the text of the case it shows (CHOICES-1.3,
         // #3837).
         if let Body::Choice(cid) = row.body {
-            return self.choice_shown(k, cid, wiring, show, drawn);
+            let whole = RefPlan::made(
+                0,
+                vec![Step::Elem(k)],
+                None,
+                RefDisplay::Spelled("<conditionalContent>".into()),
+            );
+            return self.choice_shown(&whole, cid, wiring, show, drawn);
         }
         // A list, or a text's pieces, a reference among this element's
         // children makes (`$l`, `$t.words`): as that reference shows
@@ -1259,8 +1265,49 @@ impl<'a> PlanCtx<'_, 'a> {
         ))
     }
 
-    /// Reactive choice `k` (a `<conditionalContent>`) as it shows in text:
-    /// the text of the case it shows, the empty text while none holds
+    /// The choice of the `<conditionalContent>` reference `p` names whole,
+    /// by a path of names alone.
+    fn conditional_named(&self, p: RefId) -> Option<ChoiceId> {
+        let whole = &self.p.ar.refs[p.index()];
+        let &Step::Elem(x) = whole.steps.last()? else {
+            return None;
+        };
+        let at = self.p.rd.template_up(self.t, whole.hops);
+        if whole.prop.is_some()
+            || !whole.entries.is_empty()
+            || !whole.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+            || self.p.rd.static_target(&self.p.ar, self.t, p) != Some((at, x))
+        {
+            return None;
+        }
+        match self.p.rd.own_row(at, x).body {
+            Body::Choice(cid) if self.p.rd.choice(cid).reactive => Some(cid),
+            _ => None,
+        }
+    }
+
+    /// The text of the `<conditionalContent>` reference `p` names whole, by
+    /// a path of names alone, as [`Self::choice_shown`] writes it; None for
+    /// anything else.
+    pub(crate) fn conditional_shown(
+        &mut self,
+        p: RefId,
+        wiring: &mut ElemWiring,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+    ) -> Option<Source> {
+        let cid = self.conditional_named(p)?;
+        // Cases of one component each: the value of the one shown.
+        if let Some(q) = self.stand_in(p) {
+            return Some(show(self, wiring, q));
+        }
+        let whole = self.p.ar.refs[p.index()].clone();
+        self.choice_shown(&whole, cid, wiring, show, false)
+            .ok()
+            .flatten()
+    }
+
+    /// The reactive choice `whole` names (a `<conditionalContent>`) as it
+    /// shows in text: the text of the case it shows, the empty text while none holds
     /// (CHOICES-1.3, #3837). Each case's text is its text pieces as
     /// written, its references' values as they show, and each `<text>`
     /// written in it with text alone, that text; a choose by the choice's
@@ -1269,13 +1316,17 @@ impl<'a> PlanCtx<'_, 'a> {
     /// reference to what the case itself holds).
     fn choice_shown(
         &mut self,
-        k: ElemId,
+        whole: &RefPlan,
         cid: ChoiceId,
         wiring: &mut ElemWiring,
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
+        let Some(&Step::Elem(k)) = whole.steps.last() else {
+            return Ok(None);
+        };
+        let at = self.p.rd.template_up(self.t, whole.hops);
         let def = self.p.rd.choice(cid);
         if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
             return Ok(None);
@@ -1298,7 +1349,7 @@ impl<'a> PlanCtx<'_, 'a> {
                         let Ok(p) = self.p.plan_ref_child(b, id) else {
                             return Ok(None);
                         };
-                        let Some(p) = self.lifted(p) else {
+                        let Some(p) = self.lifted(p, whole.hops) else {
                             return Ok(None);
                         };
                         if drawn {
@@ -1336,13 +1387,10 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         // The case shown, 1-based, 0 for none: one more, to pick past the
         // empty text.
-        let ty = self.p.rd.own_row(self.t, k).component_type;
-        let choice = self.p.ar.push_ref(RefPlan::made(
-            0,
-            vec![Step::Elem(k)],
-            RefProp::named(ty, "choice"),
-            RefDisplay::Spelled(format!("<{}>", ty.tag()).into()),
-        ));
+        let ty = self.p.rd.own_row(at, k).component_type;
+        let mut choice = whole.clone();
+        choice.prop = RefProp::named(ty, "choice");
+        let choice = self.p.ar.push_ref(choice);
         let pick = wiring.hidden(Source::op(
             OpSpec::Add,
             vec![Arg::Ref(choice, Sel::Whole), Arg::Const(1.0)],
@@ -1358,31 +1406,32 @@ impl<'a> PlanCtx<'_, 'a> {
         )))
     }
 
-    /// Reference `p`, planned in a template one level down from this one
-    /// (a choice's case), as read from here: one template level fewer,
-    /// its indices' references and iteration positions likewise. None when
+    /// Reference `p`, planned in a template one level down (a choice's
+    /// case) from the one `up` levels above this, as read from here: one
+    /// template level fewer and `up` more, its indices' references and
+    /// iteration positions likewise. None when
     /// it or one of its indices names what that template itself holds.
-    fn lifted(&mut self, p: RefId) -> Option<RefId> {
+    fn lifted(&mut self, p: RefId, up: u32) -> Option<RefId> {
         let mut plan = self.p.ar.refs[p.index()].clone();
-        plan.hops = plan.hops.checked_sub(1)?;
+        plan.hops = plan.hops.checked_sub(1)? + up;
         for step in &mut plan.steps {
             if let Step::Iter(index) | Step::Item(_, index) = step {
-                self.lift_index(index)?;
+                self.lift_index(index, up)?;
             }
         }
         for entry in &mut plan.entries {
-            self.lift_index(&mut entry.index)?;
+            self.lift_index(&mut entry.index, up)?;
         }
         Some(self.p.ar.push_ref(plan))
     }
 
     /// [`Self::lifted`], of an index's terms.
-    fn lift_index(&mut self, index: &mut IndexPlan) -> Option<()> {
+    fn lift_index(&mut self, index: &mut IndexPlan, up: u32) -> Option<()> {
         for term in &mut index.terms {
             match term {
                 IndexTerm::Const(_) => {}
-                IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)?,
-                IndexTerm::Cell(q, _) => *q = self.lifted(*q)?,
+                IndexTerm::Iter(hops) => *hops = hops.checked_sub(1)? + up,
+                IndexTerm::Cell(q, _) => *q = self.lifted(*q, up)?,
             }
         }
         Some(())
@@ -2852,7 +2901,7 @@ impl<'a> PlanCtx<'_, 'a> {
                     Child::Macro(id) => {
                         let node = self.p.rd.ref_children(b)[id.index()].node;
                         let p = self.p.rd.plan_ref(&mut self.p.ar, b, ROOT_SCOPE, node)?;
-                        self.lifted(p).ok_or_else(|| {
+                        self.lifted(p, 0).ok_or_else(|| {
                             Error::Unsupported(
                                 "a constraint's object named in a case, of what the case holds"
                                     .into(),
@@ -5748,7 +5797,11 @@ impl<'a> PlanCtx<'_, 'a> {
     /// A reference to how many points the list of points `p` names whole
     /// has, by the prop that says (`$pg.numVertices`).
     pub(crate) fn points_count(&mut self, p: RefId) -> Option<RefId> {
-        let ty = self.ref_elem_type(p)?;
+        let r = &self.p.ar.refs[p.index()];
+        let ty = match r.prop {
+            Some(rp) => rp.of,
+            None => self.ref_elem_type(p)?,
+        };
         let r = &self.p.ar.refs[p.index()];
         let whole = match r.prop {
             None => ty.default_sel() == Some(PropSel::At(PropAt::List)),
@@ -5757,7 +5810,10 @@ impl<'a> PlanCtx<'_, 'a> {
         if !whole || !r.entries.is_empty() || !ty.lists_points() {
             return None;
         }
-        self.ref_prop(p, ty.list_len_prop()?)
+        let sel = ty.resolve_prop(ty.list_len_prop()?)?;
+        let mut plan = self.p.ar.refs[p.index()].clone();
+        plan.prop = Some(RefProp::of(ty, sel));
+        Some(self.p.ar.push_ref(plan))
     }
 
     /// Whether reference `p` names a combined prop read as a list of its

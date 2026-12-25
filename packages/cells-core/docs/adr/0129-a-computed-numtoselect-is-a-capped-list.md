@@ -6,8 +6,8 @@ Amended 2026-12-23: the list-making operators over a collection whose
 count is a cell (#4176); see "Amendment" below.
 Builds on ADR 0037 (a load-time choice reads constants, and the check
 evaluates them) and ADR 0041 decision 2 (a dynamic sequence is a capped
-list). `<select>` keeps its document-constant `numToSelect`, and the
-samplers' counts stay literal.
+list). `<select>` kept its document-constant `numToSelect` until the
+second amendment below; the samplers' counts stay literal.
 
 ## Context
 
@@ -85,10 +85,10 @@ a capped list must have a hide sequence (`ElemWiring::finish`).
   around it to be capped too, its live entries compacted. In brackets
   among other entries (`($c, 7)`) it is spliced at its cap. Coprime
   with a computed count that is always one gives no warning.
-- Not done: an index past every count the selection can take is still
-  the missing value rather than an error at load, and an index past
-  this variant's count gives no info. Both need the check to compare a
-  literal index with the count's range.
+- An index past every count the selection can take is an error at load
+  (`cells-no-entry`, 2026-12-25): the check compares a literal index with
+  the count's range. Not done: an index past this variant's count gives
+  no info.
 
 [`MAX_PICKS`]: ../../crates/cells-core/src/components/structure/select_random_numbers.rs
 
@@ -256,3 +256,21 @@ reader changes past what is read is refused as before, now at the element's
 own number, which only a load raises. `<tally>`, and `<indexOf>` and
 `<searchSorted>` with a list `target`, now give nothing past what they read
 of their operands, where they answered from the first 32.
+
+## Amendment: a `<select>` whose count a value gives (2026-12-25)
+
+A `<select>` holds components, not entries, so it is no capped list: it is
+built with the picks it has. Its `numToSelect` may be any constant of its
+scope (a selection's value, an iteration's index), as a selection's is.
+
+- The check takes the count's range. Without replacement the most it can
+  be must be drawable from the options (`doenet-e0073`); with replacement
+  it may have no bound (`$i` of a repeat an input lengthens).
+- A build picks as many as the select's `numItems` held in the build
+  before, none in the first, and lists it among `Structure::lengths`, so
+  the load builds again until it picked as many as it says. Each such
+  select adds a pass to the structural depth.
+- A count that is not whole picks as many as the next whole number, as
+  the current core's does.
+- What reads the picks as values where their number must be known (a
+  `<list>`, a `<sum>`, a `<collect>`) refuses it, as before.

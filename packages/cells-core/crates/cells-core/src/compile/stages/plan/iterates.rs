@@ -1056,11 +1056,17 @@ impl<'a> Planning<'a> {
         // component pick `i` holds (REPEATS-2.1).
         if let Some((p, cid)) = self.rd.plan_whole_select(&mut self.ar, t, scope, m) {
             crate::compile::read::record_read(&mut self.planned.reads, t, e, p);
-            let n = self.rd.choice(cid).num_to_select.ok_or_else(|| {
-                Error::Unsupported(
-                    "<repeat for> over a <select> whose numToSelect is not a literal".into(),
-                )
-            })?;
+            // As many as it picks: a literal, or its `numItems`.
+            let count = match self.rd.choice(cid).num_to_select {
+                Some(n) => Source::constant(f64::from(n)),
+                None => {
+                    let ty = crate::components::ComponentType::from_tag("select");
+                    let mut counted = self.ar.refs[p.index()].clone();
+                    counted.prop =
+                        ty.and_then(|ty| Some(RefProp::of(ty, ty.resolve_prop("numItems")?)));
+                    Source::reference(self.ar.push_ref(counted))
+                }
+            };
             let item = self.has_item(t, e).then(|| body[0].component_type);
             let types = self.rd.option_types(cid);
             if item.is_some_and(|it| types.iter().any(|&ty| ty != Some(it))) {
@@ -1077,15 +1083,7 @@ impl<'a> Planning<'a> {
                     terms: vec![IndexTerm::Iter(0)],
                 },
             ));
-            self.plan_item_copy(
-                t,
-                e,
-                sub,
-                Source::constant(f64::from(n)),
-                base.hops + 1,
-                steps,
-                &spelled,
-            );
+            self.plan_item_copy(t, e, sub, count, base.hops + 1, steps, &spelled);
             return Ok(());
         }
         let fp = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
@@ -1405,7 +1403,10 @@ impl<'a> Planning<'a> {
         // One list by an index (`$c[$i]`), each the same type as another.
         let target = self.rd.static_target(&self.ar, t, fp);
         let by_index = target.is_none();
-        let (rt, re) = target.or_else(|| self.lists_by_index(t, fp).first().copied())?;
+        let (rt, re) = target
+            .or_else(|| self.lists_by_index(t, fp).first().copied())
+            .or_else(|| self.points_by_index(t, fp))
+            .or_else(|| self.lists_declared(fp)?.first().copied())?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let base = self.ar.refs[fp.index()].clone();
         let (_, body) = self.rd.body_rows(t, e)?;
@@ -1634,7 +1635,7 @@ impl<'a> Planning<'a> {
                 })
                 .collect();
             let hide = self.repeat_hide(t, e);
-            self.tables[t.index()].plans[e.index()].props = prop::repeat_for::Props {
+            let mut own = prop::repeat_for::Props {
                 count,
                 numItems: Source::own(prop::repeat_for::Props::PORTS.count),
                 values: repeat_values(),
@@ -1642,6 +1643,15 @@ impl<'a> Planning<'a> {
                 hide,
             }
             .into_vec();
+            if by_index && table.is_none() {
+                // One iteration, a blank, while the index names none
+                // (LISTS-2.5).
+                let at = prop::repeat_for::Props::PORTS.count.index();
+                let one = Source::computed_k(OpSpec::BlankTo, Port::table(own.len()), 1.0);
+                let held = std::mem::replace(&mut own[at], one);
+                own.push(held);
+            }
+            self.tables[t.index()].plans[e.index()].props = own;
             self.tables[sub.index()].plans[0].props = props;
             return Some(());
         }

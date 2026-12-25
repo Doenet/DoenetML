@@ -236,10 +236,12 @@ pub(crate) fn compile(
         let _s = crate::trace::span("check");
         let found = stages::check::check(CompiledRef { dast, plans }, check_cycles)?;
         plans.structural_depth = found.structural_depth;
-        let mut picks: Vec<Vec<(ElemId, u32)>> = vec![Vec::new(); plans.templates.len()];
+        let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
         for &(cid, n) in &found.picks {
             let (t, e) = plans.choices[cid.index()].at;
             picks[t.index()].push((e, n));
+            // Its count is known a pass after what it reads is.
+            plans.structural_depth += u32::from(n.varies);
         }
         let prune = plans.prune;
         for ((tpl, mut attrs), picks) in plans.templates.iter_mut().zip(found.attrs).zip(picks) {

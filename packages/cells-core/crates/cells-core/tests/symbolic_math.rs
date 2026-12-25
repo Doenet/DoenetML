@@ -74,3 +74,21 @@ fn a_whole_drag_of_a_segment_with_an_end_that_is_no_number_moves_nothing() {
     assert!(doc.request_points(&end).dropped.is_empty());
     assert_eq!(doc.cells[x2.index()], 4.0);
 }
+
+#[test]
+fn a_drag_of_a_circle_whose_center_is_no_number_moves_nothing() {
+    // One point, its center, that can't take a number (#4062).
+    let mut doc = load(
+        r#"<graph><circle name="c" center="(a,2)" radius="1"/></graph><p name="p">$c.center</p>"#,
+    )
+    .unwrap();
+    let c = doc.resolve_path("c").unwrap();
+    let cell = |p: &str| doc.prop_cells(c, p).unwrap()[0];
+    let to = [cells_core::PointRequest {
+        cells: [cell("cx"), cell("cy")],
+        values: [2.0, 3.0],
+    }];
+    assert_eq!(doc.request_points(&to).dropped.len(), 1);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "(a, 2)");
+}
