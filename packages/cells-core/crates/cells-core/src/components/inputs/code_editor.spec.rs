@@ -102,11 +102,17 @@ spec! {
 
     // Markup the parser cannot read in its content is another document's
     // to report: the editor is drawn holding it, as the current core
-    // draws it, with no error and no box (CORE-REQUESTS row 84). The tree
-    // keeps no source, so its text is a spelling of what was read.
+    // draws it, with no error and no box, and its text is the source as
+    // written, which its viewer's document reports (CORE-REQUESTS row 84).
     case "invalid markup in its content is its text, with no error" {
         doenet "<codeEditor name=\"ce\" showResults>\n<p>mismatched</div>\n</codeEditor>";
-        expect { "ce.value" = "<p>mismatched\n</p>\n" }
+        expect { "ce.value" = "<p>mismatched</div>\n" }
+        diagnostics[]
+    }
+
+    case "its text keeps what is written: a comment, quotes, an entity, a stray end tag" {
+        doenet "<codeEditor name=\"ce\">\n  <p a='1'>a &lt; b</b> c<!-- why --></p>\n  </q>\n</codeEditor><codeEditor name=\"cf\">  </codeEditor><codeEditor name=\"cg\"><!-- a --><p/><!-- b --></codeEditor>";
+        expect { "ce.value" = "<p a='1'>a &lt; b</b> c<!-- why --></p>\n</q>\n", "cf.value" = "  \n", "cg.value" = "<p/>\n" }
         diagnostics[]
     }
 }

@@ -1342,6 +1342,13 @@ impl Outlining<'_> {
             };
             match ch {
                 Child::Elem(c) => {
+                    // A copied spreadsheet gets a grid of its own
+                    // (`add_sheet_grids`), and an extended one shares it.
+                    if crate::components::containers::spreadsheet::placement::is_grid(
+                        self.outlined(ft).elems[c.index()].component_type,
+                    ) {
+                        continue;
+                    }
                     // A copy among the children has its clones first; a
                     // clone takes the type outlining settled for its original.
                     if self.is_container_copy(ft, c) {
@@ -1725,7 +1732,12 @@ impl Outlining<'_> {
         if tag == "list"
             && d.attr_name(a).eq_ignore_ascii_case("extend")
             && d.attr_peek(node, "type").is_none()
-            && self.rd().names_list_by_index(&self.ar, t, p, blank)
+            // Written alone, one the cases of a conditional declare is made
+            // from what stands for them, and one by a literal index from
+            // that one.
+            && !(blank && !plan.steps.iter().any(|s| matches!(s,
+                Step::Iter(ix) | Step::Item(_, ix) if ix.constant_value().is_none())))
+            && self.rd().names_list_by_index(&self.ar, t, p)
         {
             return true;
         }

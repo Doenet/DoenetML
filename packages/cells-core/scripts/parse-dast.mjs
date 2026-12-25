@@ -50,7 +50,11 @@ function strip(o, attributes = false) {
 function parse(source, binary, keepPositions) {
     const dast = normalizeDocumentDast(lezerToDast(source));
     if (binary) return encodeDast(dast);
-    return JSON.stringify(keepPositions ? dast : strip(dast));
+    // An element whose content is shown or edited as source reads it by its
+    // positions (`contentSource` in `cdast-encode.mjs`), as it does from
+    // the whole DAST the worker sends.
+    const reads = /<(codeEditor|displayDoenetML)\b/i.test(source);
+    return JSON.stringify(keepPositions || reads ? dast : strip(dast));
 }
 
 if (serve) {
