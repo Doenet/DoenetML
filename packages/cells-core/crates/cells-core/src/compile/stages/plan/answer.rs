@@ -1010,7 +1010,7 @@ impl<'a> Planning<'a> {
     }
 
     /// Where element `e` of template `t` sits, for what its containers set:
-    /// itself, or the clone planned from it ([`Placing`]), and whether it is
+    /// itself, or the clone planned from it ([`super::Placing`]), and whether it is
     /// that.
     pub(super) fn sits(&self, t: TemplateId, e: ElemId) -> ((TemplateId, ElemId), bool) {
         match &self.placing {

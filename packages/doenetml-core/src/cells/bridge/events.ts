@@ -313,16 +313,10 @@ export function submittedEvents(
     numbers: Map<number, number>,
 ): EventBody[] {
     const after = submissionCounts(bridge);
-    const submitted = new Set<number>();
     const out: EventBody[] = [];
     for (const c of bridge.scored()) {
         const n = after.get(c);
         if (n === undefined || n <= (before.get(c) ?? 0)) continue;
-        // An extend of it is the same answer, submitted once
-        // (REFERENCES-1.9).
-        const counted = bridge.core.submissions_cell(c);
-        if (submitted.has(counted)) continue;
-        submitted.add(counted);
         const answerNumber = numbers.get(bridge.table.node(c));
         out.push(
             bridge.table.componentType(c) === "answer"

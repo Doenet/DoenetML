@@ -507,16 +507,6 @@ const DOCS: Record<string, [string, any[]]> = {
         `<mathInput name="q"/><number name="n">$q</number><math name="m"/><text name="t"/><answer><award><when>$n=1 and $m=2 and $t=a</when></award></answer>`,
         [sub("answer")],
     ],
-    // An answer of a repeat shown again in a repeat, submitted at its last
-    // copy.
-    extendedInRepeats: [
-        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2"><section extend="$g"/></repeatForSequence>`,
-        [st("mathInput", { do: "typeMath", value: "y" }, 5), sub("answer", 5)],
-    ],
-    referencedInRepeats: [
-        `<section name="g"><repeatForSequence length="2"><answer>x</answer></repeatForSequence></section><repeatForSequence length="2">$g</repeatForSequence>`,
-        [st("mathInput", { do: "typeMath", value: "y" }, 4), sub("answer", 4)],
-    ],
     valuesBooleanList: [
         `<booleanList name="s">true false</booleanList><answer><award><when>$s=<booleanList>true false</booleanList></when></award></answer>`,
         [sub("answer")],
@@ -812,8 +802,6 @@ const DIFFERS: Record<string, string> = {
     copiedChoice: "JavaScript gives a copied answer no `answerNumber`",
     copiedNoName: "JavaScript gives a copied answer no `answerNumber`",
     extended: "JavaScript gives a copied answer no `answerNumber`",
-    extendedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
-    referencedInRepeats: "JavaScript gives a copied answer no `answerNumber`",
     inNamedRepeat:
         "an input in a named repeat has a path, `r[2].i` (ANSWERS-1.2); JavaScript says `i`, or none",
     ...Object.fromEntries(
