@@ -374,11 +374,11 @@ fn iterates_too_long_to_compute_are_said() {
         doc.diagnostics().iter().map(|d| d.code).collect()
     };
     for from in ["b", "$m"] {
-        assert_eq!(codes("x(1-x)", from, 30), ["cells-iterates-too-long"]);
+        assert_eq!(codes("x(1-x)", from, 30), ["cells-limit-reached"]);
         assert!(codes("x(1-x)", from, 8).is_empty());
         assert!(codes("2x+x/3", from, 30).is_empty());
         assert!(codes("x^2+1", from, 30).is_empty());
     }
-    assert_eq!(codes("x^2+c x", "1", 30), ["cells-iterates-too-long"]);
+    assert_eq!(codes("x^2+c x", "1", 30), ["cells-limit-reached"]);
     assert!(codes("x(1-x)", "1/3", 30).is_empty());
 }

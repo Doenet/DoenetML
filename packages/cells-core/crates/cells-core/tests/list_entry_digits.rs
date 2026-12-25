@@ -236,6 +236,22 @@ fn a_repeat_s_value_and_an_index_show_by_the_entry_s_settings() {
     }
 }
 
+/// The items a list input gives show by the settings the input writes, not
+/// its type's own, and those after it by what gives them (#3630, #4658).
+#[test]
+fn entries_after_a_list_input_show_by_their_own_settings() {
+    let m = r#"<math name="h" displayDigits="2">5.4321</math>"#;
+    for (attrs, entries) in [
+        ("", "9.88, 1.23, 5.4"),
+        (r#"displayDigits="2""#, "9.9, 1.2, 5.4"),
+    ] {
+        let source = format!(
+            r#"<mathInput list name="m" {attrs} prefill="9.87654,1.23456"/>{m}<p name="p"><list type="number">$m $h</list></p>"#
+        );
+        assert_eq!(shows(&source), entries, "{attrs}");
+    }
+}
+
 /// What is written on an item comes before the list's own settings
 /// (LISTS-1.5), of a `<math>` in a list of numbers too (#4277); what a
 /// named value brings comes after.
