@@ -586,12 +586,7 @@ pub mod choice {
             Some(nodes) => Source::own(ctx.condition(&nodes, &mut wiring)?),
             None => attrs.credit.unwrap_or(Source::given(0.0)),
         };
-        let lo = wiring.hidden(Source::constant(0.0));
-        let hi = wiring.hidden(Source::constant(1.0));
-        let credit = Source::computed(
-            OpSpec::Vec(crate::program::VecOp::Clamp),
-            vec![Props::PORTS.writtenCredit, lo, hi],
-        );
+        let credit = wiring.held_credit(&written, Props::PORTS.writtenCredit);
         // Its feedback, read when compiled: literal text (a reference
         // gives none, with a warning).
         for (name, given) in [
