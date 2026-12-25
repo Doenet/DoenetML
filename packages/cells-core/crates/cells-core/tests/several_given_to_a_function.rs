@@ -42,8 +42,8 @@ fn a_group_of_several_is_a_blank_with_a_warning() {
     );
     // Its content elsewhere, and a group of one its component.
     shows(
-        "<math>$g+1</math>|<math>sum($g+1)</math>|<math>sum($o, 1)</math>",
-        "2 * 3 + 1|sum(2 * 3 + 1)|sum(2, 1)",
+        "<math>$g+1</math>|<math>sum($g+1)</math>|<math>sum($o, 1)</math>|<math>sqrt($g)</math>|<math>f($g)</math>",
+        "2 * 3 + 1|sum(2 * 3 + 1)|sum(2, 1)|sqrt(2 * 3)|f(2 * 3)",
         0,
     );
 }

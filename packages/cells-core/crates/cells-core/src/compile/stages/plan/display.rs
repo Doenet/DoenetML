@@ -1269,10 +1269,13 @@ fn shows_one_value(ty: ComponentType) -> bool {
     )
 }
 
-/// Whether type `ty` is a list, written or made: several values, not one.
+/// Whether type `ty` is a list, written or made: several values, not one. A
+/// tag that draws one value unless asked for more (`<selectRandomNumbers>`)
+/// stands for it, and is none.
 fn is_several(ty: ComponentType) -> bool {
-    crate::compile::read::values::is_a_list(ty)
-        || crate::components::values::list::is_settled_list(ty)
+    crate::components::structure::one_draw_count_attr(ty).is_none()
+        && (crate::compile::read::values::is_a_list(ty)
+            || crate::components::values::list::is_settled_list(ty))
 }
 
 /// A display setting `name` written as the literal `text`: a number as

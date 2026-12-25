@@ -2300,8 +2300,9 @@ fn placeholder_bracket(around: Around<'_>, k: usize) -> Option<Bracketed> {
 }
 
 /// Whether placeholder `k` (0-based, in order) of the math tokens of
-/// `around` is an argument by itself of a function named there: `sum($g)`,
-/// `mean(5, $g)`.
+/// `around` is an argument by itself of a function of several values:
+/// `sum($g)`, `mean(5, $g)`. One of one value (`sin($g)`) reads a group's
+/// content, as any brackets do (math.content).
 fn placeholder_argument(around: Around<'_>, k: usize) -> bool {
     let toks = around.toks;
     let hole = |t: &Token| matches!(t, Token::Cell(p) if *p == RefId::NONE);
@@ -2313,7 +2314,11 @@ fn placeholder_argument(around: Around<'_>, k: usize) -> bool {
     };
     open > 0
         && toks[open] == Token::LParen
-        && matches!(&toks[open - 1], Token::Ident(f) if around.is_function(f))
+        && matches!(&toks[open - 1], Token::Ident(f)
+            if expr::Func::named(f).is_none_or(|f| {
+                matches!(f, expr::Func::Min | expr::Func::Max | expr::Func::Mod)
+            }) && Around::of(toks).is_function(f)
+                && !matches!(f.as_str(), "f" | "g"))
         && (open + 1 == i || toks[i - 1] == Token::Comma)
         && (i + 1 == close || toks[i + 1] == Token::Comma)
 }

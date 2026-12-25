@@ -670,13 +670,6 @@ expectedFailures:
             - 'after the load: no warning at "asList"'
             - 'after the load: no warning at "$g"'
             - 'after the load: no warning at "$h"'
-    cells:
-        ref: "#4534"
-        reason: "a group of several is read as its product or refused, cells-bad-math, with no warning at the reference"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "$g"'
-            - 'after the load: no warning at "$h"'
 ```
 
 ```yaml case
@@ -1955,14 +1948,4 @@ expectedFailures:
             - "after the load: renders m: anchor"
             - 'after the load: no error at "anchor=\"x\""'
             - 'after the load: no error at "anchor=\"(1,2,3)\""'
-    cells:
-        ref: "#3488"
-        reason: "an error at each tag, cells-bad-math, and neither is drawn"
-        fails:
-            - "after the load: renders t: it is"
-            - "after the load: renders m: it is"
-            - 'after the load: no error at "anchor=\"x\""'
-            - 'after the load: no error at "anchor=\"(1,2,3)\""'
-            - 'after the load: unexpected error cells-bad-math at "<text name=\"t\" anchor=\"x\">a</text>"'
-            - 'after the load: unexpected error cells-bad-math at "<math name=\"m\"'
 ```

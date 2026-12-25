@@ -940,11 +940,12 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <repeat> inside a <when> is unsupported"
+        reason: "a <repeat> of responses inside a <when> is read as content beside a text, with a warning, and not as responses"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "$a.currentResponses"'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
+            - 'after the load: unexpected warning doenet-w0203 at "<when><repeat'
+            - 'after the load: unexpected warning cells-is-response-outside-award at "isResponse"'
 ```
 
 ```yaml case

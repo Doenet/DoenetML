@@ -18,3 +18,15 @@ fn an_operator_on_a_list_rounds_by_default() {
         assert_eq!(text(&doc, "lists"), "3.1, 2.7|3.1, 2.7|3.1, 2.7");
     }
 }
+
+#[test]
+fn a_draw_of_one_number_keeps_its_settings() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<setup><selectRandomNumbers name="a" type="discreteUniform" from="12.3456" to="12.3456" displayDigits="3"/><sampleRandomNumbers name="c" type="discreteUniform" from="12.3456" to="12.3456" displayDecimals="3"/></setup><p name="z"><number>$a</number>|<number>$c</number></p>"#,
+    )
+    .unwrap();
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("z").unwrap()),
+        "12.3|12.346"
+    );
+}
