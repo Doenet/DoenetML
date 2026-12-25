@@ -541,7 +541,10 @@ impl Planning<'_> {
     /// by its `extend` or its one child, when it names one.
     fn list_again(&mut self, t: TemplateId, scope: ElemId, node: NodeId) -> Result<Option<RefId>> {
         let d = self.rd.dast;
-        let m = match d.attr_peek(node, "extend") {
+        let from = d
+            .attrs(node)
+            .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)));
+        let m = match from {
             Some(a) => self.rd.single_macro(a),
             None => {
                 // Beside other items it is some of the entries, not the list.

@@ -137,14 +137,20 @@ fn plan_over(
     } else {
         u32::MAX
     };
+    // A list of numbers holds what its items evaluate to: a `<sum>` of one
+    // written `1+1 2+1` is 5.
+    let numbers = ctx.component_type() == crate::components::ComponentType::OverValueNumberList;
     let capped = |wiring: &mut ElemWiring, wire: Wire| -> Wire {
-        if max == u32::MAX {
+        if max == u32::MAX && !numbers {
             return wire.source.into();
         }
         // A given list in a hidden port keeps its given id, so a write to
         // it is saved and comes back (#4112).
         let base = wiring.hidden_wire(wire);
-        Wire::computed(OpSpec::Sym(SymKind::ListAtMost { max }), vec![base])
+        Wire::computed(
+            OpSpec::Sym(SymKind::ListAtMost { max, numbers }),
+            vec![base],
+        )
     };
     // Each point of a shape whose dimension is a value's a piece (ADR 0137).
     let mut pieces = Vec::new();
@@ -162,6 +168,20 @@ fn plan_over(
         true => (None, &pieces[..]),
         false => (extend, children),
     };
+    if let Some(p) = ctx.held_copy() {
+        let list = match whole_list(ctx, wiring, p) {
+            Some(list) => list,
+            None => Source::sym_expr(
+                ctx.entry_math(&ListEntry::Ref(p)).expect("a list is math"),
+                Post::None,
+            ),
+        };
+        let held = held(wiring, list);
+        return Ok((
+            capped(wiring, held),
+            Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
+        ));
+    }
     let p = match (extend, children) {
         (Some(p), []) => p,
         // A point alone is one entry, below.
@@ -308,6 +328,13 @@ fn plan_over(
         capped(wiring, list.into()),
         Wire::computed(OpSpec::Sym(SymKind::ListCount), vec![value]),
     ))
+}
+
+/// What `list` is when the document loads, held: a copy's own value
+/// (COPIES-1.1).
+pub(super) fn held(wiring: &mut ElemWiring, list: Source) -> Wire {
+    let from = wiring.hidden(list);
+    Wire::seeded(GivenId::Children(0), crate::compile::ir::Arg::Own(from))
 }
 
 /// The value of the list written whole that `p` names, as a list of maths;

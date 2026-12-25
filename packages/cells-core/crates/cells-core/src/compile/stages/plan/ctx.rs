@@ -4879,6 +4879,12 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.list_pieces(&nodes))
     }
 
+    /// What the element copies, when it is a list holding what that loads
+    /// with (`<list copy="$w"/>` of a list an input writes, COPIES-1.1).
+    pub(crate) fn held_copy(&self) -> Option<RefId> {
+        self.p.rd.held_copy(self.t, self.e)
+    }
+
     /// A prop of the element whose prop the element extends
     /// (`<vector extend="$v.displacement"/>` reads `$v`'s `name`): a
     /// setting the value it extends drops (#3428). None when it extends

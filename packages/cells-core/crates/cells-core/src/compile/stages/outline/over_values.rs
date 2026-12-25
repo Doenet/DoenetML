@@ -104,7 +104,7 @@ impl Outlining<'_> {
                 !made
             });
             left.retain(|&(t, e)| {
-                let made = self.settle_over_value(t, e);
+                let made = self.settle_held_copy(t, e) || self.settle_over_value(t, e);
                 if made {
                     settled.insert((t, e));
                 }
@@ -790,6 +790,123 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].body = Body::Repeat { template: sub };
     }
 
+    /// Settle element `e` of template `t`, a bare `copy` of a list over a
+    /// value whose content is its own text, of a select's that picks one,
+    /// or of a list input, as a list of its own, holding what that loads
+    /// with: a later change to one doesn't reach the other (COPIES-1.1). A
+    /// copy of one whose content is a reference reads that reference, as
+    /// the list does.
+    fn settle_held_copy(&mut self, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let Some(over) = whole_type(el.component_type).filter(|_| {
+            el.copy.unlinked()
+                && !el.component_type.lists_points()
+                && !self.tables[t.index()].is_box(e)
+        }) else {
+            return false;
+        };
+        let (node, scope, extend) = (el.node, el.name_scope, el.extend);
+        // One of a value (an input's) isn't planned as an extend.
+        let planned = extend.or_else(|| {
+            let d = self.dast;
+            let a = (node != NodeId::NONE)
+                .then(|| {
+                    d.attrs(node)
+                        .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)))
+                })
+                .flatten()?;
+            let m = self.rd().single_macro(a)?;
+            Reader::new(self.dast, &self.settled)
+                .plan_ref_naming(&mut self.ar, t, scope, m)
+                .ok()
+        });
+        let Some(p) = planned else {
+            return false;
+        };
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
+            return false;
+        }
+        let rt = self.rd().template_up(t, plan.hops);
+        let holds = match (self.names_whole(p), self.rd().static_target(&self.ar, t, p)) {
+            (Some(x), _) if self.rd().is_list_input(rt, x) => {
+                return self.hold_copy(t, e, p, over);
+            }
+            (Some(x), _) => self.holds_own_text(rt, x, 0),
+            (None, Some((rt, x))) => self.holds_own_text(rt, x, 0),
+            // A name each option of a select declares (`$s.q`).
+            (None, None) => match &plan.steps[..] {
+                [.., Step::Iface(cid, _)] => {
+                    let last = self.dast.macro_path(plan.node).last().copied();
+                    let options = &self.settled.choices[cid.index()].branches;
+                    let mut tys = options.iter().map(|&b| {
+                        let k = self.named_in(b, last?)?;
+                        self.holds_own_text(b, k, 0)
+                    });
+                    let first = tys.next().flatten();
+                    first.filter(|_| tys.all(|ty| ty == first))
+                }
+                _ => None,
+            },
+        };
+        holds
+            .filter(|&ty| same_whole(ty, over))
+            .is_some_and(|_| self.hold_copy(t, e, p, over))
+    }
+
+    /// The element of template `t` with the name `name`.
+    fn named_in(&self, t: TemplateId, name: StrId) -> Option<ElemId> {
+        let text = |id: StrId| self.dast.strings.get(id).trim();
+        let elems = &self.outlined(t).elems;
+        ElemId::below(elems.len()).find(|k| {
+            let own = elems[k.index()].name;
+            own != StrId::NONE && text(own).eq_ignore_ascii_case(text(name))
+        })
+    }
+
+    /// The type of list `x` of template `t`, when it is over a value and
+    /// its content is its own text, or it is one list or a select of one
+    /// that is.
+    fn holds_own_text(&self, t: TemplateId, x: ElemId, depth: u8) -> Option<ComponentType> {
+        if depth > 16 {
+            return None;
+        }
+        if let Some(options) = self.options_of_one_pick(t, x) {
+            let mut tys = options
+                .iter()
+                .map(|&b| self.holds_own_text(b, self.only_shown(b)?, depth + 1));
+            let first = tys.next().flatten();
+            return first.filter(|_| tys.all(|ty| ty == first));
+        }
+        let ty = self.whole_named(t, x)?;
+        let made = self.settled.copied_lists.contains_key(&(t, x))
+            || self.settled.held_copies.contains_key(&(t, x));
+        let el = &self.outlined(t).elems[x.index()];
+        let d = self.dast;
+        if made
+            || el.extend.is_none()
+                && el.node != NodeId::NONE
+                && !d
+                    .attrs(el.node)
+                    .any(|a| crate::dast::is_extend_attr(d.attr_name(a)))
+                && d.children(el.node)
+                    .iter()
+                    .all(|&n| d.kind(n) == NodeKind::Text)
+        {
+            return Some(ty);
+        }
+        self.holds_own_text(t, self.only_element(t, x)?, depth + 1)
+    }
+
+    /// Make `e` a list of type `over` holding what `p` names loads with.
+    fn hold_copy(&mut self, t: TemplateId, e: ElemId, p: RefId, over: ComponentType) -> bool {
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.outlined_mut(t).elems[e.index()].extend = None;
+        self.settled.held_copies.insert((t, e), p);
+        self.make_over_value(t, e, over);
+        true
+    }
+
     /// Settle element `e` of template `t` ([`settle_over_values`](
     /// Self::settle_over_values)): whether it is a list over a math value.
     fn settle_over_value(&mut self, t: TemplateId, e: ElemId) -> bool {
@@ -1191,8 +1308,19 @@ impl Outlining<'_> {
         let rd = self.rd();
         self.settled.templates.iter().enumerate().any(|(ti, tpl)| {
             let t = TemplateId::from_index(ti);
-            tpl.elems.iter().filter_map(|el| el.extend).any(|p| {
+            tpl.elems.iter().any(|el| {
+                let Some(p) = el.extend else { return false };
                 let plan = &self.ar.refs[p.index()];
+                // A list that copies one is a list of its own, holding
+                // what it loads with (`settle_held_copy`).
+                if el.copy.unlinked()
+                    && whole_type(el.component_type).is_some()
+                    && !el.component_type.lists_points()
+                    && plan.prop.is_none()
+                    && plan.entries.is_empty()
+                {
+                    return false;
+                }
                 options.contains(&rd.template_up(t, plan.hops))
                     || plan.steps.iter().any(|s| match s {
                         Step::InOption(b) => options.contains(b),

@@ -210,23 +210,27 @@ impl<'a> SourceReader<'a> {
     /// list>`, a repeat or a collect, no list over a value.
     pub(in crate::compile) fn holds_several(&self, t: TemplateId, x: ElemId) -> bool {
         let el = &self.outlined(t).elems[x.index()];
-        let d = self.dast;
         match el.body {
             Body::Repeat { .. } | Body::Collect { .. } => {
                 !el.component_type.is_over_value()
                     && !el.component_type.plays(Role::WrittenTexts)
                     && !el.component_type.plays(Role::WrittenBooleans)
             }
-            _ => {
-                el.node != NodeId::NONE
-                    && d.kind(el.node) == NodeKind::Element
-                    && d.str(el.node) == "mathInput"
-                    && d.attr_peek(el.node, "list").is_some_and(|a| {
-                        self.attr_text(a)
-                            .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
-                    })
-            }
+            _ => self.is_list_input(t, x),
         }
+    }
+
+    /// Whether element `x` of template `t` is a `<mathInput list>`.
+    pub(in crate::compile) fn is_list_input(&self, t: TemplateId, x: ElemId) -> bool {
+        let d = self.dast;
+        let node = self.outlined(t).elems[x.index()].node;
+        node != NodeId::NONE
+            && d.kind(node) == NodeKind::Element
+            && d.str(node) == "mathInput"
+            && d.attr_peek(node, "list").is_some_and(|a| {
+                self.attr_text(a)
+                    .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
+            })
     }
 
     /// The plan a `$ref` child reads where its path chooses a component by
@@ -7109,6 +7113,12 @@ impl<'a> SourceReader<'a> {
     /// (#4106).
     pub(in crate::compile) fn copied_list(&self, t: TemplateId, e: ElemId) -> Option<NodeId> {
         self.settled.copied_lists.get(&(t, e)).copied()
+    }
+
+    /// What element `e` of template `t` copies, when outlining settled it
+    /// as a list holding what that loads with (COPIES-1.1).
+    pub(in crate::compile) fn held_copy(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.held_copies.get(&(t, e)).copied()
     }
 
     /// The reference adder `e` of template `t` has to the count of the
