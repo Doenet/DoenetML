@@ -1,0 +1,23 @@
+seqrep	<repeatForSequence name="r" length="$n" valueName="v"><number>$v</number></repeatForSequence>
+seq	<sequence name="r" length="$n"/>
+seqto	<sequence name="r" from="1" to="$n"/>
+seqstep	<sequence name="r" from="$m" length="$n" step="2"/>
+maths	<repeatForSequence name="r" length="$n" valueName="v"><math>x+$v</math></repeatForSequence>
+texts	<repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence>
+bools	<repeatForSequence name="r" length="$n" valueName="v"><boolean>$v > $m</boolean></repeatForSequence>
+points	<repeatForSequence name="r" length="$n" valueName="v"><point>($v,$v^2)</point></repeatForSequence>
+collect	<repeatForSequence name="s" length="$n" valueName="v"><group><number>$v</number></group></repeatForSequence><collect name="r" from="$s" componentType="number"/>
+nested	<repeatForSequence name="s" length="$n" valueName="v"><repeatForSequence length="$m" valueName="w"><number>$v+$w</number></repeatForSequence></repeatForSequence><collect name="r" from="$s" componentType="number"/>
+sort	<sort name="r"><sequence length="$n" from="10" step="-1"/></sort>
+twice	<repeatForSequence name="r0" length="$n" valueName="v"><number>$v</number></repeatForSequence><list name="r" type="number">$r0 $r0</list>
+two	<sequence name="a" length="$n"/><sequence name="b" length="$m"/><list name="r" type="number">$a $b</list>
+copy	<group name="g"><sequence name="a" length="$n"/></group><group name="h" extend="$g"/><list name="r">$h.a</list>
+listin	<list name="r" type="number">5 <sequence length="$n"/> $m</list>
+inputs	<repeatForSequence name="r" length="$n" valueName="v"><mathInput prefill="$v"/></repeatForSequence>
+iter	<functionIterates name="r" function="x+1" initialValue="$m" numIterates="$n"/>
+case	<list name="r" type="number"><conditionalContent condition="$b"><sequence length="$n"/></conditionalContent> 4</list>
+cases	<list name="r" type="number"><conditionalContent><case condition="$n > $m">$n</case><else>$m 2</else></conditionalContent></list>
+option	<select name="s"><option><sequence name="a" length="$n"/></option></select><list name="r">$s.a</list>
+copied	<group name="g"><mathInput name="i" prefill="$n"/><sequence name="a" length="$m"/></group><group copy="$g" name="h"/><list name="r">$g.i $h.a $h.i</list>
+linked	<section name="g"><repeatForSequence name="a" length="$n" valueName="v"><number>$v+$m</number></repeatForSequence></section><section extend="$g" name="h"/><list name="r">$h.a</list>
+module	<module name="g"><moduleAttributes><number name="k">2</number></moduleAttributes><sequence name="a" length="$k"/></module><module copy="$g" name="h" k="$n"/><list name="r">$h.a</list>

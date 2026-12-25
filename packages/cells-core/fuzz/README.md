@@ -85,3 +85,16 @@ golden set or the generator.
 document of every spec case, about 7,000, to each target's corpus (it needs
 the parser built). They aren't committed: the nightly job makes them, from
 the docs and the specs as they are that night.
+
+## Changes over time
+
+`tests/live_walk.rs` walks documents whose counts and cases follow inputs
+through typed values, saves and reloads, and checks after each act that they
+show what a document written with those values shows. It is a test, not a fuzz
+target, run by hand with a seed and a time limit, and by the nightly job for
+five minutes:
+
+```sh
+WALK_SEED=7 WALK_SECONDS=60 cargo test -p cells-core \
+    --features testing --test live_walk -- --ignored --nocapture
+```
