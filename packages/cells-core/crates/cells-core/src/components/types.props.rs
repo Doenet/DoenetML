@@ -41,6 +41,8 @@ pub const POINTS_AS_MATH: &[&str] = &[
     "xCriticalPoints",
     "yCriticalPoints",
     "curvatureChangePoints",
+    // A best-fit line's.
+    "data",
 ];
 
 /// The names that mean the same on every type that has them. A type's own
@@ -299,7 +301,7 @@ pub const COMMON: &[(&str, PropType)] = &[
     // A point's or a vector's coordinates, as a list (#2989).
     ("xs", ListOf(C::Math)),
     // A shape's third coordinates in space, a tuple (ADR 0137).
-    ("zs", Is(C::Math)),
+    ("inSpace", Is(C::Math)),
     ("center", Is(C::Point)),
     ("slope", Is(C::Number)),
     ("xIntercept", Is(C::Number)),
@@ -538,14 +540,11 @@ impl ComponentType {
             | Point
             | Endpoint
             | EquilibriumPoint
-            | ConstrainTo
-            | ConstrainToGrid
-            | ConstrainToGraph
             | ConstrainToInterior
             | ConstrainToAngles
             | AttractToAngles
-            | BezierControls
-            | ControlVectors => &[],
+            | BezierControls => &[],
+            ControlVectors => &[("direction", Is(Text)), ("pointNumber", Is(Number))],
             // parsons group
             Parsons => &[
                 ("numBlocks", Is(Integer)),
@@ -754,6 +753,8 @@ impl ComponentType {
             AxisLabel => &[("value", Is(Text)), ("hasLatex", Is(Boolean))],
             // Its content read as math, and whether its row is a header.
             Cell => &[
+                // Its text in a blank cell: text, not an input's math.
+                ("prefill", Is(Text)),
                 ("math", Is(Math)),
                 ("number", Is(Number)),
                 ("inHeader", Is(Boolean)),
@@ -903,6 +904,7 @@ impl ComponentType {
                 ("excludeMatches", Is(Math)),
             ],
             ConvertSetToList => &[("value", Is(Math))],
+            Iterates => &[("original", Is(Math))],
             Split | TextPieces => &[("original", Is(Text)), ("by", Is(Number))],
             Series => &[
                 ("values", ListOf(Number)),
@@ -1196,6 +1198,7 @@ impl ComponentType {
                 ("parMax", Is(Number)),
             ],
             BestFitLine => &[
+                ("data", Is(Math)),
                 ("points", ListOf(Point)),
                 // `y = m x + k`, and its variables as a line's.
                 ("equation", Is(Math)),
@@ -1312,10 +1315,9 @@ impl ComponentType {
                 ("domainMaxClosed2", Is(Boolean)),
                 ("throughPoints", ListOf(Point)),
                 ("through", ListOf(Point)),
-                // Its points' control directions (a code, which a reader
-                // writes; the current core shows a word, CORE-REQUESTS),
-                // control vectors and control points (ADR 0091).
-                ("vectorControlDirections", Code),
+                // Its points' control directions, control vectors and
+                // control points (ADR 0091).
+                ("controlDirectionWords", ListOf(Text)),
                 ("previousControls", ListOf(Point)),
                 ("nextControls", ListOf(Point)),
                 ("previousControlPoints", ListOf(Point)),
@@ -1333,6 +1335,8 @@ impl ComponentType {
             // How its function evaluates, as a `<function>`'s (#2866).
             ClampFunction | WrapFunctionPeriodic => &[
                 ("symbolic", Is(Boolean)),
+                ("symbolicExpr", Code),
+                ("evalExpr", Code),
                 ("numInputs", Is(Integer)),
                 ("numOutputs", Is(Integer)),
             ],
@@ -1444,7 +1448,7 @@ impl ComponentType {
                 ("componentOrder", ListOf(Integer)),
                 ("inOrderOfComponents", Is(Boolean)),
             ],
-            Intersection => &[],
+            Intersection | CappedPointList => &[],
             // Whether it compares in any order (LISTS-2.3).
             NumberList | TextList | BooleanList => &[],
             MathList => &[],
@@ -1649,7 +1653,20 @@ impl ComponentType {
                 ("xThreshold", Is(Number)),
                 ("yThreshold", Is(Number)),
                 ("includeGridlines", Is(Boolean)),
+                ("dz", Is(Number)),
+                ("zOffset", Is(Number)),
+                ("zThreshold", Is(Number)),
             ],
+            ConstrainTo => &[("relativeToGraphScales", Is(Boolean))],
+            ConstrainToGrid => &[
+                ("dx", Is(Number)),
+                ("dy", Is(Number)),
+                ("dz", Is(Number)),
+                ("xOffset", Is(Number)),
+                ("yOffset", Is(Number)),
+                ("zOffset", Is(Number)),
+            ],
+            ConstrainToGraph => &[("buffer", Is(Number))],
             AttractToConstraint => &[("threshold", Is(Number))],
             ConstraintUnion => &[],
             RegionBetweenCurves => &[

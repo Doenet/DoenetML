@@ -1,0 +1,138 @@
+//! A coordinate written as a symbol, `(2x, 2)` or `x="2x"`, is state as one
+//! written as a number is: it takes what is written to it, a copy has its
+//! own, and it is saved.
+mod common;
+use cells_core::testing::test_utils::load;
+use common::*;
+
+/// What `t` shows before and after `3y` is typed into `mi`, bound to `$to`,
+/// and after a reload.
+fn typed(src: &str, to: &str) -> [String; 3] {
+    let src = format!(r#"{src}<mathInput name="mi" bindValueTo="{to}"/>"#);
+    let mut doc = load(&src).unwrap();
+    let before = text(&doc, "t");
+    assert!(type_into(&mut doc, "mi", "3y").dropped.is_empty());
+    let mut again = load(&src).unwrap();
+    again.restore_state(&doc.save_state()).unwrap();
+    [before, text(&doc, "t"), text(&again, "t")]
+}
+
+#[test]
+fn it_takes_what_is_typed() {
+    for point in [
+        r#"<point name="Q">(2x,2)</point>"#,
+        r#"<point name="Q" x="2x" y="2"/>"#,
+        r#"<point name="Q" xs="2x 2"/>"#,
+        r#"<point name="Q" coords="(2x,2)"/>"#,
+        r#"<math name="m">2x</math><point name="Q" x="$m" y="2"/>"#,
+        r#"<math name="m">2x</math><point name="Q" xs="$m 2"/>"#,
+    ] {
+        let src = format!(r#"{point}<p name="t">$Q $Q.x.latex</p>"#);
+        assert_eq!(
+            typed(&src, "$Q.x"),
+            ["(2 x, 2) 2 x", "(3 y, 2) 3 y", "(3 y, 2) 3 y"],
+            "{point}"
+        );
+    }
+}
+
+#[test]
+fn two_written_alike_and_a_copy_are_apart_and_an_extend_is_not() {
+    let after = |r: &str| {
+        let src = format!(r#"<point name="Q">(2x,2)</point>{r}<p name="t">$Q|$R</p>"#);
+        let [before, after, again] = typed(&src, "$R.x");
+        assert_eq!(before, "(2 x, 2)|(2 x, 2)", "{r}");
+        assert_eq!(after, again, "{r}");
+        after
+    };
+    for apart in [
+        r#"<point name="R">(2x,2)</point>"#,
+        r#"<point name="R" copy="$Q"/>"#,
+        r#"<point name="R" copyWithState="$Q"/>"#,
+    ] {
+        assert_eq!(after(apart), "(2 x, 2)|(3 y, 2)", "{apart}");
+    }
+    assert_eq!(
+        after(r#"<point name="R" extend="$Q" styleNumber="2"/>"#),
+        "(3 y, 2)|(3 y, 2)"
+    );
+}
+
+#[test]
+fn a_drag_gives_it_a_number() {
+    let mut doc =
+        load(r#"<graph><point name="Q">(a,2)</point></graph><p name="t">$Q</p>"#).unwrap();
+    move_point(&mut doc, "Q", 4.0, 5.0);
+    assert_eq!(text(&doc, "t"), "(4, 5)");
+}
+
+/// A coordinate of math with references shows its math where what it reads
+/// is math that gives no number, however the point is written, and takes a
+/// number through what it reads.
+#[test]
+fn math_reading_a_symbol_is_its_math() {
+    for written in [
+        r#"<point name="P" x="2$m" y="2"/>"#,
+        r#"<point name="P" xs="2$m 2"/>"#,
+        r#"<point name="P">(2$m,2)</point>"#,
+        r#"<point name="P" coords="(2$m,2)"/>"#,
+        r#"<polygon name="g" vertices="(2$m,2) (1,2) (3,4)"/><point name="P" extend="$g.vertices[1]"/>"#,
+    ] {
+        let mut doc = load(&format!(
+            r#"<math name="m">b</math><graph>{written}</graph>
+            <mathInput name="mi" bindValueTo="$P.x"/><p name="t">$P|$P.x</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "t"), "(2 b, 2)|2 b", "{written}");
+        let to = req(&doc, "mi", "value", 5.0);
+        assert!(doc.request(&[to]).dropped.is_empty(), "{written}");
+        assert_eq!(text(&doc, "t"), "(5, 2)|5", "{written}");
+        assert_eq!(v(&doc, "m", "value"), 2.5, "{written}");
+    }
+}
+
+/// With a symbol of its own too, and a text read as the math it writes.
+#[test]
+fn math_with_its_own_symbol_is_its_math() {
+    let doc = load(
+        r#"<mathInput name="m" prefill="3"/><text name="s">b</text><mathInput name="none"/>
+        <graph><point name="P">(2$m+c,2)</point><point name="Q">(2$s,2)</point><point name="R">($none+1,2)</point></graph>
+        <p name="t">$P|$Q|$R</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "t"), "(c + 6, 2)|(2 b, 2)|(＿, 2)");
+}
+
+/// A number typed in an input takes back every inverse arithmetic has.
+#[test]
+fn a_typed_number_keeps_its_inverses() {
+    for (written, m) in [
+        ("5-$m", 0.0),
+        ("sqrt($m)", 25.0),
+        ("$m*$k", 1.25),
+        ("1/$m", 0.2),
+        ("abs($m)", 5.0),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="m" prefill="3"/><number name="k">4</number>
+            <graph><point name="P">({written},2)</point></graph><mathInput name="mi" bindValueTo="$P.x"/>"#
+        ))
+        .unwrap();
+        let to = req(&doc, "mi", "value", 5.0);
+        assert!(doc.request(&[to]).dropped.is_empty(), "{written}");
+        assert_eq!(v(&doc, "m", "value"), m, "{written}");
+    }
+}
+
+/// A number typed as `1/3` reaches what the coordinate reads as a fraction
+/// (ADR 0141).
+#[test]
+fn an_exact_number_typed_stays_exact() {
+    let mut doc = load(
+        r#"<mathInput name="f" prefill="1"/><graph><point name="P" x="2$f" y="1"/></graph>
+        <mathInput name="i" bindValueTo="$P.x"/><p name="t">$f</p>"#,
+    )
+    .unwrap();
+    type_into(&mut doc, "i", "1/3");
+    assert_eq!(text(&doc, "t"), "1/6");
+}

@@ -10,16 +10,22 @@
  * requires: `@doenet/doenetml`'s build bundles its copy, so resolving
  * `@doenet/i18n` itself would add a second.
  */
-import { withMessageFallback } from "./diagnostic-fallback";
+import {
+    type DiagnosticPolicy,
+    withDiagnosticPolicy,
+} from "./diagnostic-fallback";
 import React from "react";
 import type { DastRoot } from "@doenet/parser";
 import { useAppSelector, useAppStore } from "./state/hooks";
 import { sendDiagnostics } from "./state/instance";
 import {
     CATALOG_NAMESPACES,
+    CORE_MESSAGE_ONLY_CODES,
     DEFAULT_LOCALE,
     createDiagnosticFormatter,
     EN_CHROME_TRANSLATOR,
+    formatEnglishDiagnostic,
+    stripBidiIsolates,
     createChromeTranslator,
     directionOf,
     loadLocaleResourcesFor,
@@ -28,7 +34,12 @@ import {
     resolveDocumentLocale,
     resolveUiLocale,
 } from "@doenet/doenetml/i18n.js";
-import type { DiagnosticFormatter, Direction, Translator } from "@doenet/i18n";
+import type {
+    DiagnosticCode,
+    DiagnosticFormatter,
+    Direction,
+    Translator,
+} from "@doenet/i18n";
 
 export type { Translator };
 
@@ -95,13 +106,29 @@ export function useT(): Translator {
     return React.useContext(I18nContext).translate;
 }
 
+/**
+ * What decides a coded diagnostic's words (`./diagnostic-fallback`): the
+ * core's `message` unless the reader's locale has its own entry, true of
+ * the cells core's situation, with every value it names sent.
+ */
+export const DIAGNOSTIC_POLICY: DiagnosticPolicy = {
+    english: (d) =>
+        formatEnglishDiagnostic(d.code as DiagnosticCode, d.args ?? undefined),
+    strip: stripBidiIsolates,
+    messageOnly: CORE_MESSAGE_ONLY_CODES,
+};
+
 /** A diagnostic's message in the chrome's language, by its code, as the
- * host's diagnostics are (#3997, #1568); its English for one with no code
- * or none the catalogs answer. */
+ * host's diagnostics are (#3997, #1568), where `DIAGNOSTIC_POLICY` allows;
+ * else the core's own message. */
 export function useFormatDiagnostic(): DiagnosticFormatter {
     const { translate, locale } = React.useContext(I18nContext);
     return React.useMemo(
-        () => withMessageFallback(createDiagnosticFormatter(translate, locale)),
+        () =>
+            withDiagnosticPolicy(
+                createDiagnosticFormatter(translate, locale),
+                DIAGNOSTIC_POLICY,
+            ),
         [translate, locale],
     );
 }

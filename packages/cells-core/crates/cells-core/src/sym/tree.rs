@@ -143,6 +143,8 @@ pub enum Shape {
     Degree,
     /// Its one entry as an amount of dollars, `$5` (math.notation's).
     Dollar,
+    /// Its one entry with a prime, `$f'` (#4790).
+    Prime,
 }
 
 /// Where a reference to a list sits among brackets in math text (LISTS-2.9):

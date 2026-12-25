@@ -57,7 +57,8 @@ pub(crate) mod split;
 pub(crate) mod substitute;
 
 use crate::compile::api::{
-    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren, Wire,
+    Arg, ChildValue, ElemWiring, GivenId, ListEntry, PlanCtx, Port, Source, ValueChildren,
+    ValueKind, Wire,
 };
 use crate::error::{Error, Result};
 use crate::limits::MAX_VEC_IN;
@@ -119,7 +120,14 @@ pub(crate) fn operands(
     kind: PieceKind,
     given: bool,
 ) -> Result<Vec<Port>> {
-    operands_up_to(ctx, wiring, pieces, kind, given, MAX_VEC_IN - 1)
+    operands_up_to(
+        ctx,
+        wiring,
+        pieces,
+        kind,
+        given,
+        crate::limits::MAX_WIDE_VEC_IN - 1,
+    )
 }
 
 /// [`operands`], at most `max` of them: more than one instruction reads
@@ -157,6 +165,19 @@ pub(crate) fn operands_up_to(
                     // A text is the number it writes (LISTS-2.5), not
                     // its handle.
                     ctx.as_number(wiring, Source::reference(p)).into()
+                }
+                // A number, a math or a text is not true or false
+                // (VALUES-1.4, #4542): a type mix, and not true.
+                ListEntry::Ref(p)
+                    if let Some(
+                        kind @ (ValueKind::Number
+                        | ValueKind::Math
+                        | ValueKind::Text
+                        | ValueKind::Point),
+                    ) = ctx.ref_kind(p) =>
+                {
+                    let message = ctx.not_a_boolean(p, kind);
+                    ctx.type_mix(Some(p), &message).into()
                 }
                 ListEntry::Ref(p) => Source::reference(p).into(),
                 ListEntry::Math(id) if matches!(kind, PieceKind::Math) => Source::math(id).into(),
@@ -209,7 +230,7 @@ pub(crate) fn no_items_written(ctx: &mut PlanCtx<'_, '_>) {
     let tag = ctx.component_type().tag().to_string();
     ctx.warn_with(
         "doenet-w0268",
-        &format!("<{tag}> has no items to compute from."),
+        &format!("`<{tag}>` has no items to compute from."),
         &[("component", tag.clone())],
     );
 }

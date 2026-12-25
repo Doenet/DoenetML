@@ -61,6 +61,22 @@ pub fn is_extend_attr(name: &str) -> bool {
     EXTEND_ATTRS.iter().any(|x| x.eq_ignore_ascii_case(name))
 }
 
+/// Why an attribute's written value isn't one of its own
+/// ([`Dast::take_out`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Rejected {
+    /// A blank, written or read.
+    Blank,
+    /// No number, where it takes one.
+    Number,
+    /// A number below 0, where it takes a count.
+    Negative,
+    /// No letters, where it takes some.
+    Letters,
+    /// No type of a sequence.
+    Type,
+}
+
 /// What an element is made from its referent as (ADR 0056).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum CopyKind {
@@ -230,6 +246,10 @@ struct Rare {
     /// ([`Dast::hide_empty_values`]), each with its element, in node
     /// order: each stands just past its element's attributes.
     emptied: Vec<(NodeId, AttrId)>,
+    /// The attributes whose written value isn't one of theirs, read as not
+    /// written and standing as the emptied ones do ([`Dast::take_out`]),
+    /// each with its element and why.
+    rejected: Vec<(NodeId, AttrId, Rejected)>,
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping (`source-1:name`, `source:sequence`, NAMES-1.6), each
     /// with its element, in node order: taken out of what the element
@@ -551,12 +571,20 @@ impl Dast {
         }
     }
 
+    /// Whether `n` is a reference written in the source: a node, and a
+    /// macro. One the compiler made has no node.
+    #[inline]
+    pub fn is_macro(&self, n: NodeId) -> bool {
+        n != NodeId::NONE && self.kind(n) == NodeKind::Macro
+    }
+
     /// Path parts of a macro node, as string ids.
     #[inline]
     pub fn macro_path(&self, n: NodeId) -> &[StrId] {
         // An element written where a value is read stands where a macro
-        // would (ADR 0113): it has no path.
-        if self.kind(n) != NodeKind::Macro {
+        // would (ADR 0113): it has no path. Nor has a reference the
+        // compiler made, of no node.
+        if !self.is_macro(n) {
             return &[];
         }
         let (s, c) = (
@@ -572,7 +600,7 @@ impl Dast {
         &self,
         n: NodeId,
     ) -> impl DoubleEndedIterator<Item = PathPart> + ExactSizeIterator + Clone + use<> {
-        if self.kind(n) != NodeKind::Macro {
+        if !self.is_macro(n) {
             return PathPart::span(0, 0);
         }
         PathPart::span(self.a_start[n.index()], self.a_count[n.index()])
@@ -621,7 +649,7 @@ impl Dast {
     /// messages. An element written where a value is read (ADR 0113) is
     /// shown as its tag, `<boolean>`.
     pub fn macro_display(&self, n: NodeId) -> String {
-        if self.kind(n) == NodeKind::Element {
+        if n != NodeId::NONE && self.kind(n) == NodeKind::Element {
             return format!("<{}>", self.str(n));
         }
         self.macro_path(n)
@@ -688,7 +716,13 @@ impl Dast {
                     let tag = self.str(n);
                     out.push('<');
                     out.push_str(tag);
-                    for a in self.attrs(n) {
+                    // Those read as not written are written too, after the
+                    // others.
+                    let hidden = (self.emptied().iter().copied())
+                        .chain(self.rejected().iter().map(|&(m, a, _)| (m, a)))
+                        .filter(|&(m, _)| m == n)
+                        .map(|(_, a)| a);
+                    for a in self.attrs(n).chain(hidden) {
                         out.push(' ');
                         out.push_str(self.attr_name(a));
                         let value = self.attr_children(a);
@@ -714,6 +748,48 @@ impl Dast {
                 NodeKind::Other => {}
             }
         }
+    }
+
+    /// Reference `n` as written, with its `$`: a function macro's with
+    /// both and its arguments (`$$f(2)`).
+    pub(crate) fn reference_written(&self, n: NodeId) -> String {
+        let path = self.macro_written(n);
+        let Some(input) = self.function_macro_input(n) else {
+            return format!("${path}");
+        };
+        let mut args = String::new();
+        for &c in input {
+            let one = self.source(&[c]);
+            if args.ends_with(',') && !one.starts_with(' ') {
+                args.push(' ');
+            }
+            args.push_str(&one);
+        }
+        format!("$${path}({args})")
+    }
+
+    /// The arguments of the function macro (`$$f(2)`) reference `n` is of,
+    /// a comma between two; None for any other reference. The loaders
+    /// write a function macro as the `<evaluate>` it stands for, with its
+    /// arguments before its reference, then the commas and the element;
+    /// a written `<evaluate function="$f" input="2"/>` has its `input`
+    /// after it.
+    fn function_macro_input(&self, n: NodeId) -> Option<&[NodeId]> {
+        let e = (n.index() + 1..self.len())
+            .map(NodeId::from_index)
+            .find(|&k| self.kind(k) != NodeKind::Text)?;
+        if self.kind(e) != NodeKind::Element || self.str(e) != "evaluate" {
+            return None;
+        }
+        let mut attrs = self.attrs(e);
+        let (function, input) = (attrs.next()?, attrs.next()?);
+        let read = self.attr_children(input);
+        (self.attr_children(function) == [n] && read.first()?.index() < n.index()).then_some(read)
+    }
+
+    /// Whether node `n` is the function of a function macro (`$$f(2)`).
+    pub(crate) fn is_function_macro(&self, n: NodeId) -> bool {
+        self.kind(n) == NodeKind::Macro && self.function_macro_input(n).is_some()
     }
 
     /// The heap memory the tree holds, in bytes.
@@ -769,6 +845,46 @@ impl Dast {
         self.rare.as_ref().map_or(&[], |r| &r.emptied)
     }
 
+    /// The attributes whose written value isn't one of theirs, which the
+    /// core reads as not written, each with its element and why
+    /// (DIAGNOSTICS-2.8): no reader sees them, and the lint gives an error
+    /// at each.
+    pub(crate) fn rejected(&self) -> &[(NodeId, AttrId, Rejected)] {
+        self.rare.as_ref().map_or(&[], |r| &r.rejected)
+    }
+
+    /// Takes attribute `a` out of what element `n` writes: it moves past
+    /// the element's others, which keep their order, and is listed in
+    /// [`Dast::rejected`], or in [`Dast::emptied`] for a blank. As the
+    /// document loads, before anything reads it.
+    pub(crate) fn take_out(&mut self, n: NodeId, a: AttrId, why: Rejected) {
+        let at = (n, self.move_past(n, a));
+        let rare = self.rare_mut();
+        match why {
+            Rejected::Blank => rare.emptied.push(at),
+            _ => rare.rejected.push((at.0, at.1, why)),
+        }
+    }
+
+    /// Moves attribute `a` of element `n` past the others it writes, no
+    /// longer one of them: where it stands now.
+    fn move_past(&mut self, n: NodeId, a: AttrId) -> AttrId {
+        let end = self.a_start[n.index()] as usize + self.a_count[n.index()] as usize;
+        let span = a.index()..end;
+        self.attr_name[span.clone()].rotate_left(1);
+        self.attr_c_start[span.clone()].rotate_left(1);
+        self.attr_c_count[span].rotate_left(1);
+        self.a_count[n.index()] -= 1;
+        AttrId::from_index(end - 1)
+    }
+
+    /// What every loader does once the tree is built: takes out the
+    /// attributes the core reads as not written.
+    pub(crate) fn settle_attributes(&mut self) {
+        self.hide_empty_values(crate::components::attr_takes_one_value);
+        crate::components::values::sequence_parameters::take_out_invalid(self);
+    }
+
     /// The attributes the parser's external expansion writes for its own
     /// bookkeeping, each with its element ([`Dast::hide_empty_values`]).
     pub fn bookkeeping(&self) -> &[(NodeId, AttrId)] {
@@ -816,12 +932,8 @@ impl Dast {
                     i += 1;
                     continue;
                 }
-                let span = start + i..start + count;
-                self.attr_name[span.clone()].rotate_left(1);
-                self.attr_c_start[span.clone()].rotate_left(1);
-                self.attr_c_count[span].rotate_left(1);
+                let at = (n, self.move_past(n, a));
                 count -= 1;
-                let at = (n, AttrId::from_index(start + count));
                 let rare = self.rare_mut();
                 if bookkeeping {
                     rare.bookkeeping.push(at);
@@ -829,7 +941,6 @@ impl Dast {
                     rare.emptied.push(at);
                 }
             }
-            self.a_count[n.index()] = count as u32;
         }
     }
 

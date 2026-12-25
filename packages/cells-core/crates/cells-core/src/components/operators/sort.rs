@@ -327,30 +327,43 @@ pub(crate) fn live_operands(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
 ) -> (Vec<ListEntry>, Vec<RefId>, bool) {
-    live_operands_of(ctx, entries, true)
+    let (out, counts, trailing, _) = live_operands_of(ctx, entries, true);
+    (out, counts, trailing)
 }
 
 /// [`live_operands`], a capped list read whole among `entries` left as
-/// it is (one value of its live entries) unless `capped`.
+/// it is (one value of its live entries) unless `capped`; and where the
+/// last collection's items start.
 pub(crate) fn live_operands_of(
     ctx: &mut PlanCtx<'_, '_>,
     entries: Vec<ListEntry>,
     capped: bool,
-) -> (Vec<ListEntry>, Vec<RefId>, bool) {
+) -> (Vec<ListEntry>, Vec<RefId>, bool, usize) {
     let mut out = Vec::with_capacity(entries.len());
+    let mut at = 0;
     let mut counts = Vec::new();
     let mut last = false;
     for entry in entries {
         if let ListEntry::Ref(p) = entry
             && let Some(q) = ctx.items_count(p)
-            && let Some(items) = (1..=MAX_LIVE_ITEMS)
+            && let written = ctx.written_items(p)
+            && let Some(items) = (1..=written.unwrap_or(MAX_LIVE_ITEMS))
                 .map(|k| ctx.item_ref(p, k))
                 .collect::<Option<Vec<_>>>()
             // Each item one value: an iteration of several components is
             // none (LISTS-2.5).
-            && ctx.entry_kind(&ListEntry::Ref(items[0])).is_some()
+            && items
+                .first()
+                .is_none_or(|&p| ctx.entry_kind(&ListEntry::Ref(p)).is_some())
         {
+            // A count the DoenetML fixes: so many entries, none past them.
+            if written.is_some() {
+                out.extend(items.into_iter().map(ListEntry::Ref));
+                last = false;
+                continue;
+            }
             counts.push(q);
+            at = out.len();
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else if let ListEntry::Ref(p) = entry
@@ -359,6 +372,7 @@ pub(crate) fn live_operands_of(
         {
             // A capped list: its live entries, the rest missing.
             counts.push(q);
+            at = out.len();
             out.extend(items.into_iter().map(ListEntry::Ref));
             last = true;
         } else {
@@ -367,7 +381,7 @@ pub(crate) fn live_operands_of(
         }
     }
     let trailing = counts.is_empty() || counts.len() == 1 && last;
-    (out, counts, trailing)
+    (out, counts, trailing, at)
 }
 
 /// How many entries are live: the `n` operands other than collections',
@@ -380,6 +394,7 @@ pub(crate) fn live_count(wiring: &mut ElemWiring, n: usize, counts: &[RefId]) ->
     let mut total = wiring.hidden(Source::constant(n as f64));
     for &q in counts {
         let q = wiring.hidden(Source::reference(q));
+        wiring.caps(q);
         let over = wiring.hidden(Source::computed(OpSpec::Lt, vec![cap, q]));
         let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, over]));
         let q = wiring.hidden(Source::computed(
@@ -410,6 +425,20 @@ pub(crate) fn wire_order(
         .as_deref()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
+    // A group of several has nothing to be compared by (LISTS-2.5).
+    if out != Out::Shuffled {
+        for piece in &how.children {
+            if let ListPiece::Element(p) | ListPiece::Reference(p) = piece
+                && let Some((count, first)) = ctx.held_by_group(*p)
+            {
+                return Err(Error::SortOfGroup {
+                    component: ty.tag().to_string(),
+                    count,
+                    first,
+                });
+            }
+        }
+    }
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
     let (entries, counts, trailing) = live_operands(ctx, entries);
     let n = entries.len();
@@ -472,11 +501,19 @@ pub(crate) fn wire_order(
     };
     let mut live_len = Wire::constant(n as f64);
     if n > 0 {
-        if n > crate::limits::MAX_VEC_IN - 1 {
+        // An order of texts and maths is told what each of its inputs is, of
+        // so many alone (`kinds_of`); numbers it reads as far as an
+        // operator reads.
+        let numbers = by_prop.is_none() && matches!(mode, Mode::Number | Mode::Boolean);
+        let most = if numbers {
+            crate::limits::MAX_WIDE_VEC_IN - 1
+        } else {
+            crate::limits::MAX_VEC_IN - 1
+        };
+        if n > most {
             return Err(Error::Unsupported(format!(
-                "<{}> of more than {} operands",
+                "<{}> of more than {most} operands",
                 ty.tag(),
-                crate::limits::MAX_VEC_IN - 1
             )));
         }
         // What the order compares: each operand's prop by `sortByProp`, a
@@ -654,6 +691,14 @@ pub(crate) fn wire_order(
                 })
                 .collect();
             wiring.set_own_hides(own_hides);
+        }
+        // Each entry shows by the display settings of the operand it is
+        // (LISTS-1.5, #3857), and hides with it.
+        if mode != Mode::Point {
+            ctx.operand_rows(ops.iter().map(|o| match o.entry {
+                ListEntry::Ref(p) => Some(p),
+                _ => None,
+            }));
         }
         // The order, public as the list's named sequence (ADR 0053): a
         // shuffle's `componentOrder`, and a sort's.

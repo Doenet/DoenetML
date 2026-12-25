@@ -75,7 +75,9 @@ packages/doenetml-worker-rust && npx wasm-pack build lib-js-wasm-binding
   workspace's own build (`--dev` with logging) is several times slower,
   and any workspace build (`npm run build`, a package's `npm test`) puts
   it back, so build the Rust core last.
-- **cells**: `npm run build -w packages/cells-core` (`wasm-pack --release`).
+- **cells**: `npm run build -w packages/cells-core` (`wasm-pack --profile
+  wasm-release`: the release profile at opt-level `s`, as shipped;
+  packages/cells-core/Cargo.toml says why).
 
 Both release builds run wasm-pack's default wasm-opt (`-O`): the first
 `wasm-opt` on the PATH, else the binaryen wasm-pack downloads. The cells

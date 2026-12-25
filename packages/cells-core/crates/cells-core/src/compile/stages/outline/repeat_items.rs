@@ -376,7 +376,8 @@ impl Outlining<'_> {
             }
             // Over a named sequence with a live length of its own (a
             // cobweb's `iterateValues`), a math per entry, as the current
-            // core makes one.
+            // core makes one; a boolean or a text where the type says so
+            // (its `correctVertices`).
             let live_sequence = match self.ar.refs[p.index()].prop {
                 Some(rp) if rp.of == ty && self.ar.refs[p.index()].entries.is_empty() => {
                     match (rp.sel, ty.def().list.as_ref()) {
@@ -423,8 +424,35 @@ impl Outlining<'_> {
                 "boolean" => EntryKind::Boolean,
                 _ => EntryKind::Math,
             });
-            let item = if live_sequence {
-                Some(crate::compile::stages::plan::item_type(EntryKind::Math))
+            // Over a sort of points, of booleans or of texts named by
+            // references: an item of its entries' type.
+            let ordered = (written.is_none()
+                && self.rd().names_an_order(&self.ar, t, p) == Some((rt, re)))
+            .then(|| {
+                let operands = self.list_refs(rt, re);
+                self.order_items(rt, re, &operands)
+            })
+            .flatten();
+            if ordered == Some(Role::ListPoint.ty()) {
+                self.settled.point_orders.insert((rt, re));
+            }
+            let item = if ordered.is_some() {
+                ordered
+            } else if live_sequence {
+                let entry = self.ar.refs[p.index()]
+                    .prop
+                    .and_then(|rp| ty.sel_type(rp.sel));
+                let kind = match entry {
+                    Some(crate::components::PropType::ListOf(e)) => {
+                        match crate::components::PropType::Is(e).value_kind() {
+                            Some(ValueKind::Boolean) => EntryKind::Boolean,
+                            Some(ValueKind::Text) => EntryKind::Text,
+                            _ => EntryKind::Math,
+                        }
+                    }
+                    _ => EntryKind::Math,
+                };
+                Some(crate::compile::stages::plan::item_type(kind))
             } else if let Some(kind) = written {
                 Some(crate::compile::stages::plan::item_type(kind))
             } else {
@@ -812,9 +840,8 @@ impl Outlining<'_> {
             let bt = self.push_template(Some((sub, it)));
             // The item, from two levels down: the repeat's iteration, then
             // this branch.
-            let mut through = self.ar.refs[q.index()].clone();
-            through.hops += 2;
-            through.steps = through.steps.iter().map(|s| s.shifted(2)).collect();
+            let item = self.ar.refs[q.index()].clone();
+            let through = self.ar.plan_down(&item, 2);
             let rp = self.ar.push_ref(through);
             let ty = self
                 .rd()
@@ -854,6 +881,7 @@ impl Outlining<'_> {
             branch_keys: (1..=n).map(|k| format!("item#{k}").into()).collect(),
             conditions: vec![None; n],
             num_to_select: Some(1),
+            count_at: None,
             with_replacement: false,
             weights: vec![1.0; n],
             for_variants: Vec::new(),

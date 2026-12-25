@@ -9,6 +9,19 @@
 use super::Outlining;
 use crate::compile::*;
 
+/// The type a list of type `ty` written as a whole has: a list of texts or
+/// booleans holds what is written, a text (#4107), any other a math value.
+/// None for a type no list written whole has.
+fn whole_type(ty: ComponentType) -> Option<ComponentType> {
+    if ty == Role::TextValues.ty() || ty == Role::WrittenTexts.ty() {
+        Some(Role::WrittenTexts.ty())
+    } else if ty == Role::BooleanValues.ty() || ty == Role::WrittenBooleans.ty() {
+        Some(Role::WrittenBooleans.ty())
+    } else {
+        ty.over_value()
+    }
+}
+
 /// Outlining, a list over a math value: reads the name table and the type
 /// of what the one reference names, and writes the element's type and its
 /// body.
@@ -19,7 +32,7 @@ impl Outlining<'_> {
     /// reference among its children, and no attribute but `name` beside.
     /// Such an element is settled once names resolve.
     pub(super) fn may_be_over_value(&self, el: NodeId, component_type: ComponentType) -> bool {
-        if component_type.over_value().is_none() {
+        if whole_type(component_type).is_none() {
             return false;
         }
         let d = self.dast;
@@ -54,9 +67,19 @@ impl Outlining<'_> {
     pub(super) fn settle_over_values(&mut self) {
         let mut settled = self.settle_written_lists();
         settled.extend(self.settle_spatial_point_lists(&settled));
-        for (t, e) in std::mem::take(&mut self.over_values) {
-            if self.settle_over_value(t, e) {
-                settled.insert((t, e));
+        // One may extend another written after it, so until none settles.
+        let mut left = std::mem::take(&mut self.over_values);
+        loop {
+            let before = left.len();
+            left.retain(|&(t, e)| {
+                let made = self.settle_over_value(t, e);
+                if made {
+                    settled.insert((t, e));
+                }
+                !made
+            });
+            if left.is_empty() || left.len() == before {
+                break;
             }
         }
         if !settled.is_empty() {
@@ -542,16 +565,7 @@ impl Outlining<'_> {
                 continue;
             }
             let el = &self.outlined(t).elems[x.index()];
-            // A list of texts or booleans written whole holds what is
-            // written, a text (#4107).
-            let written_over = if el.component_type == Role::TextValues.ty() {
-                Some(Role::WrittenTexts.ty())
-            } else if el.component_type == Role::BooleanValues.ty() {
-                Some(Role::WrittenBooleans.ty())
-            } else {
-                None
-            };
-            let Some(over) = el.component_type.over_value().or(written_over) else {
+            let Some(over) = whole_type(el.component_type) else {
                 continue;
             };
             // Its own pieces alone: text, no reference, element or extend,
@@ -663,7 +677,7 @@ impl Outlining<'_> {
         for _ in 0..16 {
             let el = &self.outlined(t).elems[at.index()];
             if el.node == NodeId::NONE
-                || el.component_type.over_value().is_none()
+                || whole_type(el.component_type).is_none()
                 || !d.attrs(el.node).all(|a| {
                     let n = d.attr_name(a);
                     matches!(n, "name" | "type") || crate::dast::is_extend_attr(n)
@@ -702,11 +716,7 @@ impl Outlining<'_> {
             if plan.hops != 0 || plan.prop.is_some() || !plan.entries.is_empty() {
                 break;
             }
-            if self.outlined(t).elems[src.index()]
-                .component_type
-                .over_value()
-                .is_none()
-            {
+            if whole_type(self.outlined(t).elems[src.index()].component_type).is_none() {
                 break;
             }
             at = src;
@@ -717,7 +727,7 @@ impl Outlining<'_> {
 
     /// The one reference that is all of `node`'s content, with nothing but
     /// blank text beside it; None otherwise.
-    fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
+    pub(super) fn one_reference_content(&self, node: NodeId) -> Option<NodeId> {
         let d = self.dast;
         let mut one = None;
         for &n in d.children(node) {
@@ -755,9 +765,12 @@ impl Outlining<'_> {
         }
         let el = &self.outlined(t).elems[e.index()];
         let (node, name_scope, ty) = (el.node, el.name_scope, el.component_type);
-        let Some(over) = ty.over_value() else {
+        let Some(over) = whole_type(ty) else {
             return false;
         };
+        // One of texts or booleans is over the text another holds, not over
+        // a math.
+        let of_text = ty.over_value().is_none();
         // Its one reference: its `extend`, else its child.
         let d = self.dast;
         let m = match d.attr_peek(node, "extend") {
@@ -777,7 +790,8 @@ impl Outlining<'_> {
         };
         // One entry of a point list (`$l.points[$n]`): a list of it, or
         // of none, by the index (ADR 0074).
-        if let Some(entry) = ty.over_entry()
+        if !of_text
+            && let Some(entry) = ty.over_entry()
             && d.attr_peek(node, "extend").is_some()
             && self.names_point_entry(p)
         {
@@ -797,11 +811,15 @@ impl Outlining<'_> {
             if plan.hops == 0
                 && plan.prop.is_none()
                 && plan.entries.is_empty()
-                && crate::components::values::over_value::is_over_value(
-                    self.outlined(t).elems[x.index()].component_type,
-                ))
+                && {
+                    let source = self.outlined(t).elems[x.index()].component_type;
+                    match of_text {
+                        true => source == over,
+                        false => crate::components::values::over_value::is_over_value(source),
+                    }
+                })
         };
-        if !extends_over_value && !self.names_math_value(t, p) {
+        if !extends_over_value && (of_text || !self.names_math_value(t, p)) {
             return false;
         }
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
@@ -810,6 +828,144 @@ impl Outlining<'_> {
         self.outlined_mut(t).elems[e.index()].extend = None;
         self.make_over_value(t, e, over);
         true
+    }
+
+    /// Each `$ref` child drawn in a graph that names a property holding
+    /// points as one math (`$f.maxima`, `$c.xCriticalPoints[1]`) or a
+    /// math's `vector` (CORE-REQUESTS row 221): the points, or the vector,
+    /// drawn there as `<list extend="$f.maxima"/>` draws them, where the
+    /// value alone would be drawn as a label. A linked copy of what holds
+    /// the reference holds that `$ref` child too, so each of its holders
+    /// that is drawn in a graph gets an element of its own.
+    pub(super) fn make_drawn_refs(&mut self) {
+        for (t, id) in std::mem::take(&mut self.work.macros) {
+            let holds = |kids: &[Child]| {
+                kids.iter()
+                    .any(|c| matches!(c, Child::Macro(k) if *k == id))
+            };
+            let Some((p, over)) = self.drawn_ref(t, id) else {
+                self.work.macros.push((t, id));
+                continue;
+            };
+            let mut left = false;
+            let at_top = holds(&self.outlined(t).children).then_some(None);
+            let holders: Vec<Option<ElemId>> = ElemId::below(self.outlined(t).elems.len())
+                .filter(|&e| holds(&self.outlined(t).elems[e.index()].children))
+                .map(Some)
+                .chain(at_top)
+                .collect();
+            for holder in holders {
+                if self.drawn_in_graph(t, holder) {
+                    let e = self.make_drawn(t, holder, p, over);
+                    let kids = match holder {
+                        Some(h) => &mut self.outlined_mut(t).elems[h.index()].children,
+                        None => &mut self.outlined_mut(t).children,
+                    };
+                    for c in kids {
+                        if matches!(c, Child::Macro(k) if *k == id) {
+                            *c = Child::Elem(e);
+                        }
+                    }
+                } else {
+                    left = true;
+                }
+            }
+            if left {
+                self.work.macros.push((t, id));
+            }
+        }
+    }
+
+    /// What `$ref` child `id` of template `t` names and is drawn as, when
+    /// a graph draws it so somewhere and it is no reference site.
+    fn drawn_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        // A property is named after a dot: nothing is planned for the rest.
+        if self.dast.macro_path(m).len() < 2
+            || self.boxes.prior.contains(&m)
+            || self
+                .outlined(t)
+                .sites
+                .iter()
+                .any(|s| matches!(s.child, Child::Macro(k) if k == id))
+        {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .and_then(|p| Some((p, self.drawn_as(p)?)));
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found
+    }
+
+    /// The list of type `over` reading reference `p`, made among the
+    /// children of `holder`.
+    fn make_drawn(
+        &mut self,
+        t: TemplateId,
+        holder: Option<ElemId>,
+        p: RefId,
+        over: ComponentType,
+    ) -> ElemId {
+        let scope = holder.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let node = self.ar.refs[p.index()].node;
+        let e = self
+            .push_elem(t, node, over, StrId::NONE, scope)
+            .expect("an element with no name is no duplicate");
+        self.make_over_value(t, e, over);
+        let el = &mut self.outlined_mut(t).elems[e.index()];
+        el.extend = Some(p);
+        el.copy = CopyKind::Extend;
+        crate::compile::read::record_read(&mut self.work.reads, t, e, p);
+        self.work.to_plan.push((t, e));
+        e
+    }
+
+    /// Whether the children of `owner` (the template's own when None) are
+    /// drawn in a graph: a graph's, or those of a group, a repeat or a
+    /// choice that is.
+    fn drawn_in_graph(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
+        loop {
+            let Some(e) = owner else {
+                let Some((pt, pe)) = self.outlined(t).parent else {
+                    return false;
+                };
+                (t, owner) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(t).elems[e.index()];
+            if el.component_type.graph_bounds().is_some() {
+                return true;
+            }
+            if !el.component_type.plays(Role::Group)
+                && !matches!(el.body, Body::Repeat { .. } | Body::Choice(_))
+            {
+                return false;
+            }
+            owner = Some(el.name_scope).filter(|&s| s != ROOT_SCOPE && s != e);
+        }
+    }
+
+    /// What reference `p`, planned from template `t`, is drawn as in a
+    /// graph: a list of points, for a property holding points or one of
+    /// them; a list of one vector, for a math's `vector`. None for
+    /// anything else, a coordinate of a point among them.
+    fn drawn_as(&self, p: RefId) -> Option<ComponentType> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.then.is_some() {
+            return None;
+        }
+        let rp = plan.prop?;
+        let (over, entries) = crate::components::values::over_value::drawn_as(rp.of, &rp.name())?;
+        if plan.entries.len() > entries || !plan.entries.iter().all(EntryIndex::in_handle) {
+            return None;
+        }
+        Some(over)
     }
 
     /// Whether reference `p` names one entry of a list of points by an

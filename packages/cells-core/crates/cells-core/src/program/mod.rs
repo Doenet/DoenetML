@@ -46,6 +46,14 @@ pub use vector::{
     MAX_SEQUENCE, sequence_last, sequence_parameters, sequence_values, sequence_values_to,
 };
 
+/// Whether the mask of what an operator's inverse may write
+/// ([`OpSpec::writes`]) has input `k`: its bit, or bit 63 for every input
+/// from the 64th on, since an operator that writes so many writes each
+/// the same way (a sort's entry, its operand; a math, its references).
+pub(crate) fn writes_input(mask: u64, k: usize) -> bool {
+    mask & (1 << k.min(63)) != 0
+}
+
 /// What a cell's `f64` means: a number, a string id into the document's string
 /// table, or an expression handle in the symbolic engine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -282,6 +290,7 @@ pub(crate) fn differs(new: f64, old: f64) -> bool {
         && !(new.is_nan()
             && old.is_nan()
             && is_missing(new) == is_missing(old)
+            && (new.to_bits() == WHOLE.to_bits()) == (old.to_bits() == WHOLE.to_bits())
             && symbolic_handle(new) == symbolic_handle(old))
 }
 
@@ -648,7 +657,7 @@ impl Program {
             Op::RSub(a, b) => Some(('-', b, Some(a))),
             Op::RDiv(a, b) => Some(('/', b, Some(a))),
             Op::Negate(a) | Op::NegSlope(a) => Some(('n', a, None)),
-            Op::Copy(a) | Op::Shown(a) => Some(('=', a, None)),
+            Op::Copy(a) | Op::Shown(a) | Op::NumberOrMath(a, _) => Some(('=', a, None)),
             _ => None,
         };
         let out = ins.out;
@@ -996,6 +1005,12 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 .and_then(|h| engine.entry(h, v(1)))
                 .map_or(MISSING, Handle::to_value)
         }
+        SymKind::EntryInside => {
+            out[0] = handle(v(0))
+                .filter(|&h| engine.has_entries(h))
+                .and_then(|h| engine.entry(h, v(1)))
+                .map_or(MISSING, Handle::to_value)
+        }
         SymKind::SequenceTermsLeft { n_exclude, count } => {
             let at = usize::from(!count);
             let excludes: Vec<f64> = (0..n_exclude as usize).map(|j| v(at + 3 + j)).collect();
@@ -1081,7 +1096,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::MathIs { numeric } => {
-            let yes = match handle(v(0)) {
+            let form = handle(v(2)).filter(|_| !numeric);
+            let yes = match handle(v(0)).or(form) {
                 Some(h) if numeric => engine.evaluate(h, None).is_finite(),
                 Some(h) => engine.is_number(h),
                 // A value lowered to a number (no math of its own) is one.
@@ -1097,6 +1113,29 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 f64::from(h)
             } else {
                 engine.num(v(0)).to_value()
+            };
+        }
+        SymKind::NumberAsWritten { symbolic } => {
+            let value = v(0);
+            let as_number = || {
+                (!is_missing(value)).then(|| {
+                    scalar::symbolic_handle(value)
+                        .filter(|_| symbolic)
+                        .map(f64::from)
+                })
+            };
+            let form = handle(v(1)).or_else(|| handle(v(2)));
+            // Its text no longer says its value once a value is written
+            // over a literal (`2/4` set to 7).
+            let form = form.filter(|&h| engine.is_short(h)).filter(|&h| {
+                let of = engine.evaluate(h, None);
+                !value.is_finite() || (of - value).abs() <= 1e-12 * value.abs().max(1.0)
+            });
+            out[0] = match (as_number(), form) {
+                (Some(Some(h)), _) => h,
+                (_, Some(h)) => h.to_value(),
+                (None, None) => MISSING,
+                (Some(None), None) => engine.num(value).to_value(),
             };
         }
         SymKind::MaskList => {
@@ -1150,7 +1189,23 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
             };
         }
         SymKind::Extrema { max, of } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            use crate::sym::extrema::Pieces;
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            // A function of an interpolated or a piecewise one: its one
+            // piece is that function's pieces, searched as they are.
+            let mut of = of;
+            let one = 1 + DOMAIN_CELLS;
+            if of != Pieces::Numeric
+                && vals.len() == one + PIECE_CELLS
+                && let Some(h) = handle(vals[one])
+                && let Some(pieces) = spline_pieces(engine, h, vals[one + 1])
+            {
+                vals.truncate(one);
+                vals.extend(pieces);
+                if of == Pieces::One {
+                    of = Pieces::Spline;
+                }
+            }
             let found = crate::sym::extrema::search(engine, &vals[1..], vals[0], max, of);
             out[0] = engine.extrema_value(&found).to_value();
         }
@@ -1245,10 +1300,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::ClampFunction | SymKind::WrapFunctionPeriodic => {
             out[0] = match handle(v(0)) {
                 Some(h) if v(1).is_finite() && v(2).is_finite() => {
+                    let (lo, hi) = (v(1), v(2));
                     let h = if kind == SymKind::ClampFunction {
-                        engine.clamp(h, v(1), v(2))
+                        engine.over_pieces(h, &mut |engine, h| engine.clamp(h, lo, hi))
                     } else {
-                        engine.wrap_periodic(h, v(1), v(2))
+                        engine.over_pieces(h, &mut |engine, h| engine.wrap_periodic(h, lo, hi))
                     };
                     h.to_value()
                 }
@@ -1428,7 +1484,11 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
         | SymKind::BooleanWord
+        | SymKind::DirectionWord
+        | SymKind::DirectionCode
+        | SymKind::TextListAsMath
         | SymKind::ShownTextAsMath
+        | SymKind::EntryAsMath { .. }
         | SymKind::LatexAsMath
         | SymKind::NotationText { .. }
         | SymKind::DelimitedLatex
@@ -1462,6 +1522,10 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         SymKind::EvalFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
             eval_function(engine, &vals[1..], &[vals[0]], out);
+        }
+        SymKind::NearestAlong { flipped } => {
+            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            out[0] = nearest_along(engine, &vals, flipped);
         }
         SymKind::SampleFunction => {
             let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
@@ -1663,7 +1727,9 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         }
         SymKind::DerivativeBy => {
             out[0] = match (handle(v(0)), handle(v(1)).and_then(|h| engine.symbol(h))) {
-                (Some(h), Some(var)) => engine.derivative(h, &var).to_value(),
+                (Some(h), Some(var)) => engine
+                    .over_pieces(h, &mut |engine, h| engine.derivative(h, &var))
+                    .to_value(),
                 _ => f64::NAN,
             }
         }
@@ -1900,8 +1966,11 @@ fn run_text(
             partial,
             unordered,
             exact,
+            live,
         } => {
             let t = texts.as_deref();
+            // An entry past a live side's end is none.
+            let entry = |side: u8, i: usize| live & (1 << side) == 0 || !v(i).is_nan();
             let text_of = |x: f64| {
                 if is_missing(x) || x.is_nan() {
                     ""
@@ -1916,11 +1985,13 @@ fn run_text(
                     .collect()
             } else {
                 (0..given as usize)
+                    .filter(|&i| entry(0, i))
                     .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                     .collect()
             };
             let at = given.max(1) as usize;
             let wanted: Vec<String> = (at..at + n as usize)
+                .filter(|&i| entry(1, i))
                 .map(|i| texts::answer_text(text_of(v(i)), case_insensitive))
                 .collect();
             out[0] = texts::list_match(&typed, &wanted, partial, unordered && !exact, exact);
@@ -2102,12 +2173,36 @@ fn run_text(
             };
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
+        SymKind::DirectionWord => {
+            let word = bezier_controls::word(v(0));
+            out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
+        }
+        SymKind::DirectionCode => {
+            let text = if is_missing(v(0)) {
+                ""
+            } else {
+                texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("")
+            };
+            out[0] = bezier_controls::code(text).unwrap_or(bezier_controls::SYMMETRIC);
+        }
         SymKind::TextAsMath => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
                 engine.math_of_text(text).to_value()
+            };
+        }
+        SymKind::TextListAsMath => {
+            out[0] = if is_missing(v(0)) {
+                MISSING
+            } else {
+                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+                let items: Vec<Handle> = text_ops::split(text, text_ops::SplitBy::ListEntry)
+                    .iter()
+                    .map(|item| engine.math_of_text(item))
+                    .collect();
+                engine.list(&items).to_value()
             };
         }
         SymKind::ShownTextAsMath => {
@@ -2118,6 +2213,40 @@ fn run_text(
                 engine
                     .math_of_text(&crate::sym::display::unicode_to_super_subscripts(text))
                     .to_value()
+            };
+        }
+        SymKind::EntryAsMath {
+            split,
+            scientific,
+            union_from_u,
+        } => {
+            let text = |k: usize| {
+                texts
+                    .as_deref()
+                    .and_then(|t| t.get(v(k)))
+                    .filter(|_| !is_missing(v(k)))
+            };
+            let latex = text(1).unwrap_or("");
+            let words = |t: &str| t.split_whitespace().map(str::to_string).collect::<Vec<_>>();
+            let remove_strings = words(text(2).unwrap_or(""));
+            let removed = crate::sym::latex_input::remove_strings(latex, &remove_strings);
+            out[0] = if is_missing(v(0)) || removed == latex {
+                v(0)
+            } else {
+                let opts = crate::sym::ParseOpts {
+                    latex: true,
+                    no_split: !split,
+                    scientific,
+                    function_symbols: text(3).map(words),
+                    input_latex: Some(crate::sym::InputLatex {
+                        remove_strings,
+                        union_from_u,
+                    }),
+                    ..Default::default()
+                };
+                engine
+                    .parse_as(latex, Some(&opts))
+                    .map_or(v(0), |h| h.to_value())
             };
         }
         SymKind::LatexAsMath => {
@@ -2377,6 +2506,81 @@ fn run_text(
     }
 }
 
+/// The parameter `t` whose point `(t, f(t))` (`(f(t), t)` when `flipped`)
+/// is nearest a point, `vals` as [`SymKind::NearestAlong`] reads them. The
+/// nearest is no farther than the point the asked one is over, which
+/// bounds the search; the best of evenly spaced samples there is refined
+/// between its neighbors, as the current core's `getNearestPointFunctionCurve`
+/// does. A point with a coordinate that is no number is held in the
+/// domain.
+fn nearest_along(engine: &mut Engine, vals: &[f64], flipped: bool) -> f64 {
+    const STEPS: usize = 1000;
+    const FINER: usize = 32;
+    let (head, f) = vals.split_at(6);
+    let [mut u, mut v, mut su, mut sv] = [head[0], head[1], head[2], head[3]];
+    if flipped {
+        (u, v, su, sv) = (v, u, sv, su);
+    }
+    let held = vector::into_domain(u, &f[..DOMAIN_CELLS]);
+    if !(u.is_finite() && v.is_finite()) {
+        return held;
+    }
+    let mut over = [f64::NAN];
+    eval_function(engine, f, &[u], &mut over);
+    let far = ((over[0] - v) / sv * su).abs();
+    let bound = |x: f64, none: f64| if x.is_nan() { none } else { x };
+    let pad = bound((head[5] - head[4]) * 0.1, 0.0);
+    let mut lo = bound(f[0], f64::NEG_INFINITY).max(bound(head[4] - pad, f64::NEG_INFINITY));
+    let mut hi = bound(f[1], f64::INFINITY).min(bound(head[5] + pad, f64::INFINITY));
+    if far.is_finite() && u - far <= hi && u + far >= lo {
+        (lo, hi) = (lo.max(u - far), hi.min(u + far));
+    }
+    // No bound at all: a function with no value there, outside a graph.
+    if !lo.is_finite() {
+        lo = u.min(bound(hi, u)) - 10.0;
+    }
+    if !hi.is_finite() {
+        hi = u.max(lo) + 10.0;
+    }
+    if lo.partial_cmp(&hi) != Some(std::cmp::Ordering::Less) {
+        return held;
+    }
+    // An end that is not in an open domain, a little in from it.
+    let mut ends = [f64::NAN; 2];
+    eval_function(engine, f, &[lo, hi], &mut ends);
+    let inset = (hi - lo) * 1e-5;
+    if !ends[0].is_finite() {
+        lo += inset;
+    }
+    if !ends[1].is_finite() {
+        hi -= inset;
+    }
+    let mut nearest = |lo: f64, hi: f64, steps: usize| -> Option<(f64, f64)> {
+        let step = (hi - lo) / steps as f64;
+        let mut ts: Vec<f64> = (0..steps).map(|i| lo + step * i as f64).collect();
+        ts.push(hi);
+        let mut ys = vec![f64::NAN; ts.len()];
+        eval_function(engine, f, &ts, &mut ys);
+        let d2 = |t: f64, y: f64| ((t - u) / su).powi(2) + ((y - v) / sv).powi(2);
+        let at = (ts.into_iter().zip(ys))
+            .map(|(t, y)| (t, d2(t, y)))
+            .filter(|(_, d)| d.is_finite())
+            .min_by(|a, b| a.1.total_cmp(&b.1))?;
+        Some((at.0, step))
+    };
+    let Some((mut t, mut step)) = nearest(lo, hi, STEPS) else {
+        return held;
+    };
+    // Each round a sixteenth as wide, to the precision a least distance has.
+    for _ in 0..6 {
+        match nearest((t - step).max(lo), (t + step).min(hi), FINER) {
+            Some(finer) => (t, step) = finer,
+            None => break,
+        }
+    }
+    t
+}
+
 /// A function given as its domain and pieces (`f`: [`DOMAIN_CELLS`] cells,
 /// then [`PIECE_CELLS`] per piece; [`SymKind::EvalFunction`]) at each of
 /// `xs`, into `out`: NaN outside its domain, else the first piece whose
@@ -2554,6 +2758,26 @@ pub mod bezier_controls {
     /// alone, which [`SymKind::SampleBezier`](crate::program::SymKind::SampleBezier)
     /// reads as both given).
     pub const SYMMETRIC: f64 = 4.0;
+
+    /// Each direction's word, at its code.
+    pub const WORDS: [&str; 5] = ["none", "both", "previous", "next", "symmetric"];
+
+    /// The word of `code`, `none` for one that is no direction's.
+    pub fn word(code: f64) -> &'static str {
+        (0..WORDS.len())
+            .find(|&i| i as f64 == code)
+            .map_or(WORDS[0], |i| WORDS[i])
+    }
+
+    /// The code of the direction `text` names, in any case and with the
+    /// spaces around it left out; none for any other text.
+    pub fn code(text: &str) -> Option<f64> {
+        let text = text.trim();
+        WORDS
+            .iter()
+            .position(|w| w.eq_ignore_ascii_case(text))
+            .map(|i| i as f64)
+    }
 }
 
 /// The control vector toward the previous point of a spline through `p1`,

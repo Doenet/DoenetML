@@ -67,7 +67,7 @@ impl Outlining<'_> {
     /// (no prop, no index): an element of the repeat's type where the
     /// reference stands, its node the reference's, so its iterations are
     /// keyed apart from the referent's.
-    fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
+    pub(super) fn repeat_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
         let site = self
             .outlined(t)
             .sites
@@ -142,7 +142,7 @@ impl Outlining<'_> {
     }
 
     /// Each iteration of a repeat written in a typed list that is one bare
-    /// reference to something outside it (`<numberList><repeat …>$ns[$j]
+    /// reference to something outside it, or to a property of its item (`<numberList><repeat …>$ns[$j]
     /// </repeat></numberList>`, CORE-REQUESTS row 175): an element of the
     /// list's entry type extending the reference where it stands, as
     /// `<number extend="$ns[$j]"/>` would be, so each iteration is one
@@ -203,7 +203,10 @@ impl Outlining<'_> {
         let p = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, ROOT_SCOPE, m)
             .ok()
-            .filter(|&p| self.ar.refs[p.index()].hops > 0);
+            .filter(|&p| {
+                let plan = &self.ar.refs[p.index()];
+                plan.hops > 0 || plan.prop.is_some() || !plan.entries.is_empty()
+            });
         let Some(p) = p else {
             self.ar.truncate_refs(n);
             return None;
@@ -397,8 +400,9 @@ impl Outlining<'_> {
     }
 
     /// The structure a bare `$ref` child `id` naming a text's
-    /// `characters`, `words` or `list` (no index) stands as (#2988): an
-    /// element playing [`Role::TextPieces`] extending the reference, its
+    /// `characters`, `words` or `list` (no index) stands as (#2988), or one
+    /// naming a `<functionIterates>` or its lists of iterates (#3645): an
+    /// element playing [`Role::TextPieces`] or [`Role::Iterates`] extending the reference, its
     /// node the reference's, planned as one with the reference its child.
     fn pieces_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<ElemId> {
         let site = self
@@ -416,34 +420,56 @@ impl Outlining<'_> {
         }
         let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
         let n = self.ar.refs.len();
-        let p = Reader::new(self.dast, &self.settled)
+        let found = Reader::new(self.dast, &self.settled)
             .plan_ref_naming(&mut self.ar, t, scope, m)
             .ok()
-            .filter(|&p| {
-                let plan = &self.ar.refs[p.index()];
-                plan.entries.is_empty()
-                    && plan.prop.is_some_and(|rp| {
-                        crate::components::operators::split::pieces::split_of(rp.of, &rp.name())
-                            .is_some()
-                    })
-            });
-        let Some(p) = p else {
+            .and_then(|p| Some((p, self.pieces_role(t, p)?)));
+        let Some((p, role)) = found else {
             self.ar.truncate_refs(n);
             return None;
         };
+        // A `<functionIterates>` whole is its list of iterates.
+        if self.ar.refs[p.index()].prop.is_none()
+            && let Some((rt, x)) = self.rd().static_target(&self.ar, t, p)
+        {
+            let ty = self.outlined(rt).elems[x.index()].component_type;
+            self.ar.refs[p.index()].prop = ty
+                .prop_index("iterates")
+                .map(|at| RefProp::of(ty, PropSel::At(PropAt::Position(at))));
+        }
         let e = self
-            .push_elem(t, m, Role::TextPieces.ty(), StrId::NONE, scope)
+            .push_elem(t, m, role.ty(), StrId::NONE, scope)
             .expect("an element with no name is no duplicate");
         {
             let el = &mut self.outlined_mut(t).elems[e.index()];
             el.extend = Some(p);
             el.copy = CopyKind::Extend;
         }
-        // Its body: one piece, a text, per iteration.
+        // Its body: one piece, a text or a math, per iteration.
         self.add_item_body(t, e);
         crate::compile::read::record_read(&mut self.work.reads, t, e, p);
         self.work.to_plan.push((t, e));
         Some(e)
+    }
+
+    /// What [`Self::pieces_ref`] makes of reference `p` of template `t`:
+    /// None for one that names no such list.
+    fn pieces_role(&self, t: TemplateId, p: RefId) -> Option<Role> {
+        use crate::components::operators::split::pieces::split_of;
+        use crate::components::structure::function_iterates::shown::count_of;
+        let plan = &self.ar.refs[p.index()];
+        if !plan.entries.is_empty() || plan.names_nothing() {
+            return None;
+        }
+        match plan.prop {
+            Some(rp) if split_of(rp.of, &rp.name()).is_some() => Some(Role::TextPieces),
+            Some(rp) => count_of(rp.of, Some(&rp.name())).map(|_| Role::Iterates),
+            None => {
+                let (rt, x) = self.rd().static_target(&self.ar, t, p)?;
+                let ty = self.outlined(rt).elems[x.index()].component_type;
+                count_of(ty, None).map(|_| Role::Iterates)
+            }
+        }
     }
 
     /// Whether element `e` of template `t` is a repeat a copy rebuilds: one

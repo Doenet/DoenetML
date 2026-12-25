@@ -12,7 +12,7 @@ pub enum Error {
     #[error("invalid binary DAST: {0}")]
     WireFormat(String),
     /// The source uses a tag (or `<division type>`) this core has no component for.
-    #[error("Invalid component type: `<{0}>`.")]
+    #[error("Invalid component type: `<{0}>`")]
     UnsupportedTag(String),
     /// A retired tag: a typed list's, which `<list>` replaced (LISTS-1.8),
     /// or `<asList>`, which `<group displayWithCommas>` replaced (LISTS-1.1).
@@ -211,6 +211,23 @@ pub enum Error {
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
+    /// A reference, written as `shown`, is read where one value is and
+    /// names a component with none (a list of groups, a `<circle>`): a
+    /// type mismatch, a warning at it and the blank in its place
+    /// (VALUES-1.4, #3163).
+    #[error(
+        "{shown} is {what}, which has no value {reader} can read, so it is a blank here. To read a property of it, or of a component in it, name that and write {shown}.name"
+    )]
+    NoValueToRead {
+        /// The reference, where the warning is.
+        mark: crate::dast::NodeId,
+        /// It as written.
+        shown: String,
+        /// What it names, with an article ("a `<circle>`").
+        what: String,
+        /// What reads it ("a `<math>`").
+        reader: String,
+    },
     /// A reference copies a component whose type cannot be copied.
     #[error("cannot copy a <{0}>")]
     UncopyableType(String),
@@ -252,7 +269,8 @@ pub enum Error {
     ExtendsSeveral {
         /// The `extend` reference.
         referent: String,
-        /// The tag of the collection it names, or "property".
+        /// The tag of the collection it names, in code marks, or
+        /// "property".
         kind: String,
         /// The tag of the extending element.
         component_type: String,
@@ -326,6 +344,18 @@ pub enum Error {
         attr: String,
         /// Its text, or the value it came to.
         text: String,
+    },
+    /// An attribute that takes a count, a number not below 0, holds one
+    /// below it, or one that takes letters holds something else: the
+    /// element is made as if it were not written (DIAGNOSTICS-2.8, #3798).
+    #[error("{attr}=\"{text}\" is not {wanted}, so the tag is made as if {attr} were not written")]
+    BadParameter {
+        /// The attribute.
+        attr: String,
+        /// Its text, as written.
+        text: String,
+        /// What it takes ("a number 0 or more", "letters, such as `a`").
+        wanted: &'static str,
     },
     /// An attribute that takes one of a few keywords holds another: the
     /// element is made as if it were not written (DIAGNOSTICS-2.8).
@@ -450,6 +480,30 @@ pub enum Error {
         "'${0}' is indexed where there are no entries: only a list, a point or a vector, a math holding several, a repeat, a collect or a select can be indexed"
     )]
     NotIndexable(String),
+    /// An index after a component that makes nothing to select
+    /// (`$sec[2]` of a `<section>`, NAMES-1.3, #3045).
+    #[error(
+        "`{reference}`: an index cannot select anything in this `<{tag}>`. An index selects among what a component makes, such as the entries of a list or the iterations of a repeat, not among the children of a component. To refer to a child, give it a name and write that name after a `.`."
+    )]
+    IndexSelectsNothing {
+        /// The reference, as written.
+        reference: String,
+        /// The tag of what it indexes.
+        tag: String,
+    },
+    /// A sort of a group holding several components, which has nothing to
+    /// be compared by (LISTS-2.5).
+    #[error(
+        "`<{component}>` can't compare a `<group>` of {count} components. To sort its components, sort a `<collect>` of them (`<collect componentType=\"{first}\" from=\"$g\"/>` of a group `g`), or write them in the `<{component}>` without the group."
+    )]
+    SortOfGroup {
+        /// The sort's tag.
+        component: String,
+        /// How many components the group holds.
+        count: usize,
+        /// The tag of the first of them.
+        first: String,
+    },
     /// An index into a wrapper holding several components: a group
     /// (`$g[2]`), or an iteration of a repeat (`$r[1][2]`). It has no
     /// entries, so the index names nothing, an error that says to name the
@@ -632,7 +686,9 @@ pub enum Error {
         kinds: String,
     },
     /// A `<list type>` naming no type of list (`doenet-e0099`).
-    #[error("type=\"{0}\" names no type of list; the type is decided from the items")]
+    #[error(
+        "type=\"{0}\" names no type of list: write one of \"math\", \"number\", \"text\", \"boolean\" or \"content\", or the tag of an object, such as \"point\". The type is decided from the items"
+    )]
     ListTypeUnknown(String),
     /// An action whose target can never take a change, as the DoenetML
     /// alone shows: fixed, or computed with no way back (#4120,
@@ -890,6 +946,9 @@ pub enum Error {
         written: String,
         /// How many components it holds, and what to write.
         reason: String,
+        /// The values that fill the code's message, as the current core
+        /// sends them.
+        args: Vec<(&'static str, String)>,
     },
     /// A reference uses an interface name of a `<select>` or
     /// `<conditionalContent>` that not every branch has, with one type.

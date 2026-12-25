@@ -25,8 +25,27 @@ their owner fixes them, or re-records the marker if the change is intended.
 
 | Test or case | Since | Owner | Status | Confirmed |
 | --- | --- | --- | --- | --- |
-| Perf gate counts: one more 32-byte allocation for each element a load makes (breadth-10000 `load_allocs` 502785 → 512785), in 32 or more counts | 0ca15e0c7, bisected natively: `components` collects a `Vec` where the count was enough. Not re-recorded. Apart from it, 8c95e090c adds a fixed 24 bytes to a load, to be re-recorded once the fix lands | 0ca15e0c7's session (session_019Xq7C1C6Rg6j6Tbxq3msYs) | routed | 2026-12-24 18:10, f990f6e0f |
-| The error box of `doenet-e0101` says "`{$reference}` names nothing: nothing named `{$field}`…" literally: the core sends the code without its args. Parity document `principles/answers.md:465` (recorded as `dom:p` in ee5def8f1, whose note says so) | visible since cd8772f7f, which says a box by its code and args | orchestrator to assign (stream 2 or 10) | routed | 2026-12-24 16:43, f0130d572 |
+| doenetml-core `bridgeAsView.test.ts`, "a line in text" ×2: the expectations are out of date. The JS core shows `0 = -3.25 x + 1.5 y + 1.88` and, for the best-fit line, `y = x`, as cells does now | 98b111fb5 (#3808) | the orchestrator (a TS test) | routed | 2026-12-25, 01c91c9d2 |
+| Perf gate counts, symrepeat-10000: `load_allocs` 3 more for each element (3801906 → 3831920), `tick_bytes` 479986961 → 480626945; symbolic-10000: `tick_bytes` 515173067 → 515824499 (its `load_allocs` are below the record now). Not re-recorded | 4be12d429 (row 190, `mod` in math), bisected natively | MX (the orchestrator) | routed | 2026-12-25, 01c91c9d2 |
+| Perf gate counts, `load_peak_bytes`: 32 bytes more for each element on breadth, depth and poly, 33 on coords, 64 on refs; `load_bytes` 46 to 122 more for each element. Not re-recorded | bf470fecc for peak bytes, as stream 6 measured on an earlier tip; `load_bytes` not bisected | stream 6 | owned | 2026-12-25, 01c91c9d2 |
+
+A constant 12 allocations and 48 kept bytes a load are not a growth, and wait to be re-recorded with the rest: 10 of the allocations are from 6acad927b (#2987, bisected natively), the rest is not traced.
+
+## Pass 24 (01c91c9d2)
+
+The first pass on Rust 1.97.1 (aaf85a2ec), and the first whose native suite runs in the shipped wasm's profile (`wasm-release`, link-time optimization off). rustc 1.97.0 compiled a comparison of nested Options wrongly: see `rustc-1.97.0-miscompile.md`. Rebuild any wasm made with it.
+
+Cargo 2364/1 (the template graph's record, updated in ded08ecef; it passes on 9da0a79ba), fmt and clippy clean; cells cases 5473 with no unmarked failure and 5 drifts, all cleared or fixed; JS cases 5473/5473; docs examples 5008/5008 with 5 drifts, already cleared in 6dd377866; PreTeXt 1838/1838 once 8 records were removed; doenetml-core 269/271 (above); i18n 2470/2470; parity lock no new difference, and the same 2 "CI only" records gone, kept. Perf gate: counts red (above), every time and budget within its limit, over 4 of the 5 rounds. No known failure of a case or a docs example hides a stop of the core.
+
+Fixed since pass 23: the stop of the core for a `<list>` of a `<repeat>` over a collect of math inputs (cef78768); a number list of a `<repeat>`, NaN before (row 3), and a `<math>` holding one, now the blank with `doenet-w0203`; one allocation for each element from 6d7792856, three from f6a37a536, and 96 peak bytes from 91501c453; the period in the error box of `<copy>` (paginator); `<sort extend="$r"/>` with no error (fb3eca690, after this pass). Cleared: 3 markers of #3808 and 8 PreTeXt records; one marker of actions.md updated, where an extend of a list of maths takes a change now.
+
+## Pass 23 (0252ec6d9, then db2caa680)
+
+On db2caa680: cargo 2270/0, fmt and clippy clean; cells cases 5473 with no unmarked failure and 4 drifts, all explained below; docs examples 5012/5012; PreTeXt 1838/1838; doenetml-core 270/271; i18n 2465/2465 (one test passed its 5 s limit while the machine was loaded, and passes alone); parity lock 1 new difference (above) and 2 recorded ones gone, both "CI only" records, kept. JS cases 5473/5473 on 0252ec6d9.
+
+The save and reload at the end of every case and docs example gives the same document, with no marked exception. Reloads in the middle of a case still lose or change work in two marked cases (exit criterion 4): copies.md "a copyWithState in an iteration starts from the value when the iteration is made" (#3800, a drag is lost) and mathInput.md "an edit whose value changes from elsewhere is gone…" (#4434).
+
+Fixed since pass 22: the per-element allocation of 0ca15e0c7 (81b3fc330); false `doenet-i0064` on `<sampleRandomNumbers>` in brackets, from 9a9da7d1e (bbab62b73); the hidden rows of vector, polygon, lineSegment (55a0d5f01) and lists "a property after an index into a list operator's results…"; the matrix input read in a math, from be5a4d152 (d9263caea, after db2caa680: the doenetml-core failure above); `convertBoolean` of a relation or logic as an error, from 6d7792856 (1ec0aa058, after db2caa680: two of the drifts). The other two drifts, in lists.md: the select in a list's marker, updated in e1c8df1f7; and an info where a list may pass a point's coordinates, new in 6d7792856, to be marked or fixed by its author. Cleared: 1 docs known failure (subsetOfReals) and 4 stale lines of select.mdx#62d04124cb.
 
 ## Pass 22 (f0130d572, then f990f6e0f)
 
@@ -93,9 +112,8 @@ integrator clears them.
 
 | Case | Since | Owner | Status |
 | --- | --- | --- | --- |
-| `lists.md` "a property after an index into a list operator's results is the result's…" (`cells-path-too-deep` at `$c[2].value`, `.fixed`, `.styleNumber`…) | fc9420adf | stream 11 | routed; still so on f990f6e0f |
-| `tags/vector.md` "vectors and a point written from each other's parts and from their own are no cycle": P is hidden; before, it was drawn at blank coordinates | ec18ecf8e (#4166), bisected on wasm; its parent draws P. In the core, not the bridge | stream 12 (suggested to the orchestrator) | routed; the marker was re-recorded to say so in 6271e358f |
-| `tags/polygon.md` "an index from an input reaches a vertex…" and `tags/lineSegment.md` "an index from an input reaches an endpoint…": an index that names nothing shows `( ＿, ＿ )`, not ＿ | 004446ecd (#4313), bisected on wasm. It fixed the steps in range, which gave the first coordinate only; its parent gave ＿ out of range | stream 12 (suggested to the orchestrator) | routed; still so on f990f6e0f |
+
+None at db2caa680.
 
 ## Cleared in pass 13 (28cae2274)
 

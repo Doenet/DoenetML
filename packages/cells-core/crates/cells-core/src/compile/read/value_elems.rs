@@ -487,7 +487,9 @@ impl SourceReader<'_> {
         context: &str,
     ) -> Result<RefId> {
         if self.dast.kind(n) != NodeKind::Element {
-            return self.plan_ref(ar, t, scope, n);
+            let p = self.plan_ref(ar, t, scope, n)?;
+            self.name_chosen(ar, t, p);
+            return Ok(p);
         }
         let tag = self.dast.str(n);
         match self.value_elem(t, n) {

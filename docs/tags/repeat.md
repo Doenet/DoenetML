@@ -1203,14 +1203,6 @@ expectedFailures:
             - "after the load: renders r[1].P: it does not resolve"
             - "after the load: renders r[2].P: it does not resolve"
             - 'after step 1 (drag): Error: "r[2].P" does not resolve'
-    cells:
-        ref: "#3815"
-        reason: "an index into the number item reads (＿, 1), and a drag writes over the item, 3 becoming 8; the tuple item reads (2, 3)"
-        fails:
-            - 'after the load: renders r[2].P: coords'
-            - 'after step 1 (drag): shows'
-            - 'after step 1 (drag): renders r[2].P: coords'
-            - 'after step 2 (drag): shows'
 ```
 
 ```yaml case
@@ -1483,11 +1475,6 @@ expectedFailures:
         reason: "the repeat is built as a list, and the headless adapter can't resolve a path into it"
         fails:
             - 'after step 1 (drag): Error: "r[3].P" does not resolve'
-    cells:
-        ref: "#3795"
-        reason: "the third iteration, withheld at the reload, comes back at (3, 1), without the drag"
-        fails:
-            - "after step 4 (typeMath): renders r[3].P: coords"
 ```
 
 ```yaml case
@@ -1639,10 +1626,9 @@ steps:
       expect: { shows: "[4] (1,0), (2,0), (3,8), (4,0) [(3,8)] 7, 7, 4, 7 [4]" }
 expectedFailures:
     cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back without the values written: (3, 0) and 7; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at an index into what an input sets the length of is decided at compile and kept; the case expects none, or expects it to go"
         fails:
-            - "after step 5 (typeMath): shows"
             - "unexpected info doenet-i0054"
 ```
 

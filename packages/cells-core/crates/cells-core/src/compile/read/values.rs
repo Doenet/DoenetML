@@ -111,7 +111,7 @@ impl<'a> SourceReader<'a> {
                     .default_prop()
                     .is_some_and(|d| ty.list().is_some_and(|l| l.names.contains(&d)))
                 && !plan.steps.iter().any(|s| matches!(s, Step::Item(..)))
-                && !(self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
+                && !(self.dast.is_macro(plan.node)
                     && self.dast.macro_has_index(plan.node)))
     }
 
@@ -158,6 +158,17 @@ impl<'a> SourceReader<'a> {
             return !self.draws_one(ar, t, p);
         }
         let plan = &ar.refs[p.index()];
+        // A `<list>` settled as the items it holds (one of a repeat).
+        if plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                self.outlined(rt).elems[re.index()]
+                    .component_type
+                    .plays(Role::ItemList)
+            })
+        {
+            return true;
+        }
         // A point's or a vector's `xs`, its coordinates: several values,
         // unless the DoenetML fixes it one (#2989, LISTS-1.7).
         if let Some(rp) = plan.prop
@@ -313,6 +324,29 @@ impl<'a> SourceReader<'a> {
         self.ordered_kind(ar, t, p)
     }
 
+    /// The sort or shuffle reference `p` names whole, by a path of names
+    /// alone.
+    pub(in crate::compile) fn names_an_order(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId)> {
+        let plan = &ar.refs[p.index()];
+        if plan.prop.is_some()
+            || !plan.entries.is_empty()
+            || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_)))
+        {
+            return None;
+        }
+        let Some(&Step::Elem(x)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.template_up(t, plan.hops);
+        let el = &self.outlined(rt).elems[x.index()];
+        (el.node != NodeId::NONE && el.component_type.reads_literals_as_math()).then_some((rt, x))
+    }
+
     fn ordered_kind(&self, ar: &Arenas, t: TemplateId, p: RefId) -> Option<ValueKind> {
         use crate::components::ComponentType as T;
         let plan = &ar.refs[p.index()];
@@ -350,10 +384,13 @@ impl<'a> SourceReader<'a> {
             return kind_named(&written);
         }
         let (mut text, mut math, mut unknown) = (false, false, false);
+        // Booleans, and anything that is no boolean.
+        let (mut boolean, mut other) = (false, false);
         for &c in d.children(el.node) {
             match d.kind(c) {
                 NodeKind::Text => {
                     let s = d.str(c);
+                    other |= !s.trim().is_empty();
                     if s.split_whitespace()
                         .any(|w| !crate::components::operators::sort::decimal(w))
                     {
@@ -365,9 +402,14 @@ impl<'a> SourceReader<'a> {
                         "text" => Some(ValueKind::Text),
                         "math" => Some(ValueKind::Math),
                         "number" | "integer" => Some(ValueKind::Number),
+                        "boolean" => Some(ValueKind::Boolean),
                         "list" => named(d.attr_peek(c, "type")).and_then(|s| kind_named(&s)),
                         _ => None,
                     };
+                    match k {
+                        Some(ValueKind::Boolean) => boolean = true,
+                        _ => other = true,
+                    }
                     match k {
                         Some(ValueKind::Text) => text = true,
                         Some(ValueKind::Math) => math = true,
@@ -375,11 +417,13 @@ impl<'a> SourceReader<'a> {
                         _ => unknown = true,
                     }
                 }
-                NodeKind::Macro => unknown = true,
+                NodeKind::Macro => (unknown, other) = (true, true),
                 NodeKind::Other => {}
             }
         }
-        if text {
+        if boolean && !other {
+            Some(ValueKind::Boolean)
+        } else if text {
             Some(ValueKind::Text)
         } else if unknown {
             None
@@ -721,7 +765,18 @@ impl<'a> SourceReader<'a> {
                     Source::given(word.parse::<f64>().expect("a number"))
                 }
                 (_, [Token::Cell(_)]) => {
-                    Source::reference(self.plan_ref(ar, t, scope, item.macros[0])?)
+                    let p = self.plan_ref(ar, t, scope, item.macros[0])?;
+                    // A coordinate naming a math is the math where it gives
+                    // no number, as in the content (`($m, 2)`).
+                    if exact
+                        && ar.refs[p.index()].entries.is_empty()
+                        && self.ref_value_kind(ar, t, p) == Some(ValueKind::Math)
+                    {
+                        let id = ar.arena.push(Expr::Cell(p));
+                        self.plan_coord(ar, t, id, &[])
+                    } else {
+                        Source::reference(p)
+                    }
                 }
                 _ => {
                     let mt = MathText {
@@ -731,8 +786,31 @@ impl<'a> SourceReader<'a> {
                         read: None,
                     };
                     let id = self.parse_math_text(ar, t, scope, &mt)?;
+                    if exact && ar.arena.no_cells(id) {
+                        // The item's text, not the whole attribute's.
+                        ar.sym_text
+                            .insert(id, SymText::Spelled(expr::spelled(&mt.toks)));
+                        out.push(self.plan_coord(ar, t, id, &mt.toks));
+                        continue;
+                    }
                     if !ar.arena.is_numeric(id) {
                         return Err(bad(self));
+                    }
+                    if exact && !ar.arena.no_cells(id) {
+                        // The item's text, each reference its plan.
+                        if let Some(SymText::Nodes { plans, .. }) = ar.sym_text.get(&id) {
+                            let mut plans = plans.iter();
+                            let mut toks = mt.toks.clone();
+                            for tok in &mut toks {
+                                if let Token::Cell(p) = tok {
+                                    *p = *plans.next().expect("a plan for each reference");
+                                }
+                            }
+                            ar.sym_text
+                                .insert(id, SymText::Spelled(expr::spelled(&toks)));
+                        }
+                        out.push(self.plan_coord(ar, t, id, &[]));
+                        continue;
                     }
                     let source = self.plan_from_expr(ar, id);
                     if exact {
@@ -770,7 +848,22 @@ impl<'a> SourceReader<'a> {
             ar.sym_text
                 .entry(id)
                 .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
-            ar.coord_exprs.insert(id);
+            return Source::Flow(Flow::Symbol(id));
+        }
+        // Math with references, `2$m`: its number, or its math where what it
+        // reads is math that gives none.
+        if !ar.arena.no_cells(id)
+            && !matches!(ar.arena.get(id), Expr::Cell(_))
+            && !ar.arena.has_call(id)
+        {
+            if !toks.is_empty() {
+                ar.sym_text
+                    .entry(id)
+                    .or_insert_with(|| SymText::Spelled(expr::spelled(toks)));
+            }
+            if ar.sym_text.contains_key(&id) {
+                ar.coord_maths.insert(id);
+            }
         }
         // A reference to a math, `($x, 2)`: its number, or the math when it
         // gives none, as a written one is.
@@ -1129,7 +1222,7 @@ pub(in crate::compile) fn literal_value(text: &str) -> Option<Source> {
 /// is a text, as its type declares (ADR 0076 §7).
 pub(super) fn prop_is_text(component_type: ComponentType, prop: Option<&str>) -> bool {
     let sel = match prop {
-        Some(name) => component_type.resolve_prop(component_type.canonical_prop(name)),
+        Some(name) => component_type.named_prop(name),
         None => component_type.default_sel(),
     };
     sel.and_then(|sel| component_type.sel_type(sel))
@@ -1370,8 +1463,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
+            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
         {
             return false;
         }
@@ -1390,8 +1482,7 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some()
             || !plan.entries.is_empty()
-            || (self.dast.kind(plan.node) == crate::dast::NodeKind::Macro
-                && self.dast.macro_has_index(plan.node))
+            || (self.dast.is_macro(plan.node) && self.dast.macro_has_index(plan.node))
         {
             return false;
         }

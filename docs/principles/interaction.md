@@ -1751,14 +1751,6 @@ steps:
     - { do: typeMath, name: free, value: "1", expect: { shows: "«a» [«a»] [1]" } }
     - { do: reload, expect: { shows: "«a» [«a»] [1]" } }
     - { do: typeMath, name: isel, value: "7", expect: { shows: "«a» [«a»] [1]" } }
-expectedFailures:
-    cells:
-        ref: "#4531"
-        reason: "a select of several written in a list is read as a group, an error at the list"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-no-default-prop at "<list name=\"sel\" type=\"math\"><select name=\"s\" '
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
 ```
 
 ```yaml case
@@ -1788,8 +1780,8 @@ steps:
     - { do: typeMath, name: ie, value: "1, 2, 3", expect: { shows: "[] [] false[] [] 1[1] 1, 2, 3[1, 2, 3]" } }
 expectedFailures:
     cells:
-        ref: "#4273, #4531, #3903"
-        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md)"
+        ref: "#4273, #4531, #3903, #4802"
+        reason: "a group, a conditional or a select written in a list is an error at the list (a conditional showing a list names several values where an item is one, cells-unsupported); a select with no options is its own error (tags/select.md, which this case contradicts, #4802)"
         fails:
             - 'after the load: shows'
             - 'after the load: unexpected error cells-no-default-prop at "<list name=\"g1\" type=\"math\"><group/></list>"'
@@ -1815,14 +1807,15 @@ steps:
     - { do: typeMath, name: iw, value: "8", expect: { shows: "1, 2 1, 2 2|3|3 8 [8] 1, 2" } }
 expectedFailures:
     cells:
-        ref: "#3893, #3894, #4681"
-        reason: "an evaluation inside a math given a select is refused, and a select made with copy written in a list names several values where an item is one (cells-unsupported)"
+        ref: "#4531, #4681"
+        reason: "an evaluation inside a math given a select is refused, and an entry of another count typed into a list holding a one-pick select snaps back, not passed to the list its pick is"
         fails:
             - 'after the load: shows'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($s)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<math>$$f($c)</math>"'
-            - 'after the load: unexpected error cells-unsupported at "<list name=\"w\"><select copy=\"$s\"/></list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue that the core API''s adapter translates'
+            - 'unexpected error cells-unsupported at "<math>$$f($s)</math>"'
+            - 'unexpected error cells-unsupported at "<math>$$f($c)</math>"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case
@@ -1869,12 +1862,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4531"
-        reason: "a list holding a select is refused, with w0213 at the select"
+        reason: "an entry of another count typed into a list holding a one-pick select snaps back, not passed to the list its pick is"
         fails:
-            - "after the load: shows"
-            - "after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue"
-            - 'after the load: unexpected error cells-no-default-prop at "<list name=\"so\">'
-            - 'after the load: unexpected error doenet-w0104 at "$e"'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (reload): shows"
+            - "after step 3 (typeMath): shows"
 ```
 
 ```yaml case

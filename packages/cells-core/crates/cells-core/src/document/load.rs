@@ -227,7 +227,7 @@ fn deserialize(bytes: &[u8]) -> crate::Result<Dast> {
 impl Built {
     /// Whether every repeat was expanded with the iteration count its
     /// `count` cell now holds, and every collect gathered from the cases
-    /// now shown.
+    /// now shown and the entries lists now have.
     pub fn structure_settled(&self) -> bool {
         self.structure
             .repeats
@@ -238,6 +238,25 @@ impl Built {
                 .gates
                 .iter()
                 .all(|g| self.case_shown(g) == g.open)
+            && self
+                .structure
+                .lengths
+                .iter()
+                .all(|l| self.live_length(l) == l.gathered)
+    }
+
+    /// How many entries list `l`, which a collect gathers from, now has.
+    pub fn live_length(&self, l: &crate::build::Length) -> u32 {
+        let live = self
+            .component_type(l.list)
+            .live_len()
+            .expect("a list of a live length");
+        let v = self.cells[self.comp_cells(l.list)[live].index()];
+        if v >= 0.0 {
+            v.min(f64::from(u32::MAX)) as u32
+        } else {
+            0
+        }
     }
 
     /// Whether the case of `g`, which a collect gathers through, is shown.
@@ -347,7 +366,7 @@ impl Document {
         Ok(compiled)
     }
 
-    fn settle_load(
+    pub(crate) fn settle_load(
         compiled: Arc<crate::compile::Compiled>,
         options: LoadOptions,
     ) -> crate::Result<(Document, u32)> {
@@ -446,7 +465,33 @@ impl Document {
         result
     }
 
+    /// [`Self::rebuild`] for what a reader asks: refused, the document
+    /// left as it was, when it would take a collection past what an
+    /// element that reads its first items reads, which would then show
+    /// nothing. An element past it already (at load, or by a state
+    /// restored), one of `past`, refuses nothing.
+    pub(super) fn rebuild_for_request(
+        &mut self,
+        past: crate::fx::HashSet<crate::dast::NodeId>,
+    ) -> crate::Result<u32> {
+        self.rebuild_allowing(Some(past))
+    }
+
+    /// The elements past what they read of a collection now.
+    pub(super) fn past_cap(&self) -> crate::fx::HashSet<crate::dast::NodeId> {
+        self.built.past_cap().map(|(node, _)| node).collect()
+    }
+
     fn rebuild_passes(&mut self) -> crate::Result<u32> {
+        self.rebuild_allowing(None)
+    }
+
+    /// A rebuild; with `past`, one that takes no element past what it
+    /// reads but those written at `past`.
+    fn rebuild_allowing(
+        &mut self,
+        past: Option<crate::fx::HashSet<crate::dast::NodeId>>,
+    ) -> crate::Result<u32> {
         // Without a repeat the structure never changes: nothing to rebuild.
         let Some(compiled) = self.loaded.compiled.clone() else {
             return Ok(0);
@@ -465,6 +510,16 @@ impl Document {
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
+        if let Some(past) = past
+            && let Some((node, n)) = built.past_cap().find(|(node, _)| !past.contains(node))
+        {
+            return Err(crate::Error::TooLarge(format!(
+                "a <{}> of a collection of {n} items: it reads at most {} when their count is computed",
+                compiled.dast.str(node),
+                crate::components::operators::sort::MAX_LIVE_ITEMS
+            )));
+        }
+        self.withhold(&built, &mut session);
         self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
         // returned.
@@ -476,6 +531,24 @@ impl Document {
 }
 
 impl Document {
+    /// Keep in `session` what a student changed that `built` has no cell
+    /// for, as it is saved, and let go of what it has a cell for again
+    /// (#3795).
+    fn withhold(&self, built: &Built, session: &mut Session) {
+        let dropped = self.withheld_by(built);
+        if dropped.is_empty() && session.withheld.is_empty() {
+            return;
+        }
+        let withheld = Arc::make_mut(&mut session.withheld);
+        if !withheld.is_empty() {
+            let st = &built.structure;
+            for (&(scope, _), &(key, prop)) in st.essential_slots.iter().zip(&st.essential_keys) {
+                withheld.remove(&(scope, key, prop));
+            }
+        }
+        withheld.extend(dropped);
+    }
+
     /// The iterations `built` drops of a type that forgets them
     /// ([`ComponentType::forgets_dropped_iterations`]): what was written
     /// to them is forgotten in `session`, so one brought back is made
@@ -503,8 +576,27 @@ impl Document {
                 .any(|(&n, ty)| n == node && ty.forgets_dropped_iterations());
             if forgets {
                 session.forget(scope);
+                Arc::make_mut(&mut session.withheld).retain(|&(s, ..), _| s != scope);
             }
         }
+    }
+}
+
+impl Built {
+    /// The elements that read the first items of a collection holding more
+    /// than they read, each with the collection's count.
+    fn past_cap(&self) -> impl Iterator<Item = (crate::dast::NodeId, f64)> + '_ {
+        let most = crate::components::operators::sort::MAX_LIVE_ITEMS as f64;
+        self.structure
+            .capped
+            .iter()
+            .map(|&(cell, c)| {
+                (
+                    self.components.dast_node[c.index()],
+                    self.cells[cell.index()],
+                )
+            })
+            .filter(move |&(node, n)| n > most && !node.is_none())
     }
 }
 

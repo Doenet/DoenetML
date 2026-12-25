@@ -128,5 +128,6 @@ spec! {
         doenet r#"<repeatForSequence type="number" to="2" valueName="v" name="r"><number name="m">$v</number></repeatForSequence>
                   <repeatForSequence type="bogus" to="2" valueName="v" name="q"><number name="m">$v</number></repeatForSequence>"#;
         expect { "r.count" = 2, "r[2].m.value" = 2, "q.count" = 2, "q[2].m.value" = 2 }
+        diagnostics["cells-bad-keyword"]
     }
 }

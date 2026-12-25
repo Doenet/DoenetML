@@ -140,6 +140,29 @@ fn exp_below_floor(e: &Expr) -> bool {
     }
 }
 
+/// Whether `e` holds a unit (`50%`, `180 deg`, `$5`). By hand for the
+/// common shapes, which allocate nothing: every constant the core folds is
+/// walked, and few hold a unit.
+fn has_unit(e: &Expr) -> bool {
+    match e {
+        Expr::OtherOp(name, _) if name.name() == "unit" => true,
+        Expr::Num(_)
+        | Expr::Sym(_)
+        | Expr::Const(_)
+        | Expr::Bool(_)
+        | Expr::RootOf { .. }
+        | Expr::Blank
+        | Expr::Ldots => false,
+        Expr::Add(xs) | Expr::Mul(xs) | Expr::Seq(_, xs) | Expr::OtherOp(_, xs) => {
+            xs.iter().any(has_unit)
+        }
+        Expr::Apply(f, xs) => has_unit(f) || xs.iter().any(has_unit),
+        Expr::Div(a, b) | Expr::Pow(a, b) => has_unit(a) || has_unit(b),
+        Expr::Neg(x) => has_unit(x),
+        _ => e.children().into_iter().any(has_unit),
+    }
+}
+
 /// The math crate's value of closed expression `e`, but for one holding an
 /// `exp` it can't certify in bounded time ([`exp_below_floor`], #4213):
 /// that one's value is the `f64` walk's, which reads it as 0 against
@@ -149,7 +172,7 @@ pub(crate) fn evaluate_to_constant(e: &Expr) -> Option<num_complex::Complex64> {
     // `50%` is 0.5, `180 deg` is π and `$5` is 5 (the dollar, which
     // desugaring leaves a factor, only marks its value). A unit with no
     // value (`circ`) stays.
-    if e.any_subexpr(&|x| matches!(x, Expr::OtherOp(name, _) if name.name() == "unit")) {
+    if has_unit(e) {
         let plain = me::desugar_units(e);
         if plain != *e {
             let dollar = HashMap::from([("$".to_string(), number(1.0))]);
@@ -623,6 +646,7 @@ impl Engine {
         let text = &super::parse_opts::as_read(text);
         self.parser
             .convert(&super::workarounds::regroup_powers(text))
+            .map(super::workarounds::leaf_sign_apart)
             .map(|e| super::parse_opts::with_empty_sets_written(e, text))
             .map_err(|e| e.to_string())
     }
@@ -1005,6 +1029,47 @@ impl Engine {
         };
         let e = m.map(Expr::Matrix).unwrap_or(Expr::Blank);
         self.push(e)
+    }
+
+    /// `h` with its entries as a matrix ([`Engine::as_matrix`]) those of
+    /// `d`, its shape kept; none for a `d` of another size.
+    pub fn with_matrix(&mut self, h: Handle, d: Handle) -> Option<Handle> {
+        if self.matrix_size(h) != self.matrix_size(d) {
+            return None;
+        }
+        let d = self.as_matrix(d);
+        let Expr::Matrix(m) = &self.exprs[d.index()] else {
+            return None;
+        };
+        let e = match &self.exprs[h.index()] {
+            Expr::Matrix(_) => return Some(d),
+            e => with_vector_entries(e, m.entries().to_vec())?,
+        };
+        Some(self.push(e))
+    }
+
+    /// `h` with its rows, or with `cols` its columns
+    /// ([`Engine::matrix_lines`]), those listed in `d`, each a matrix of
+    /// one row or column or a vector of as many entries; its shape kept,
+    /// none for another size.
+    pub fn with_matrix_lines(&mut self, h: Handle, d: Handle, cols: bool) -> Option<Handle> {
+        let (r, c) = self.matrix_size(h);
+        let (n, len) = if cols { (c, r) } else { (r, c) };
+        let lines = Self::list_items(&self.exprs[d.index()])?;
+        let lines: Vec<Vec<Expr>> = lines.iter().map(vector_entries).collect();
+        if lines.len() != n as usize || lines.iter().any(|l| l.len() != len as usize) {
+            return None;
+        }
+        let at = |i: u32, j: u32| {
+            let (line, k) = if cols { (j, i) } else { (i, j) };
+            lines.get(line as usize)?.get(k as usize).cloned()
+        };
+        let entries: Option<Vec<Expr>> = (0..r)
+            .flat_map(|i| (0..c).map(move |j| (i, j)))
+            .map(|(i, j)| at(i, j))
+            .collect();
+        let m = self.push(Expr::Matrix(me::Mat::new(r, c, entries?)?));
+        self.with_matrix(h, m)
     }
 
     /// The list of `h`'s rows, read as [`Engine::as_matrix`] reads it,
@@ -1500,6 +1565,21 @@ impl Engine {
         Self::entries_of(&self.exprs[h.index()]).map_or(1, <[_]>::len)
     }
 
+    /// Whether the value `h` holds has entries an author's index names
+    /// (NAMES-1.3): a list's, tuple's, vector's or array's, or a matrix's
+    /// rows. A scalar's and the blank's do not.
+    pub fn has_entries(&self, h: Handle) -> bool {
+        let e = &self.exprs[h.index()];
+        rows_of(e).is_some() || Self::entries_of(e).is_some()
+    }
+
+    /// Whether `h` holds a scalar that is not the blank: a value an
+    /// author's index names nothing of, so none is written through it. The
+    /// blank takes what is typed as its first entry.
+    pub fn is_scalar_value(&self, h: Handle) -> bool {
+        !self.has_entries(h) && !matches!(self.exprs[h.index()], Expr::Blank)
+    }
+
     /// The position (0-based) entry `k` (1-based) of `n` names: none for
     /// an index that is no integer from 1 to `n` (ADR 0041, decision 3).
     fn entry_at(k: f64, n: usize) -> Option<usize> {
@@ -1684,8 +1764,16 @@ impl Engine {
             None => vec![self.exprs[h.index()].clone()],
         };
         let n = xs.len();
-        // A statistic passes over an item with no finite value.
-        if let Reduction::Statistic(_) = op {
+        // A statistic passes over an item with no finite value, and a
+        // position is one of any item.
+        if matches!(
+            op,
+            Reduction::Statistic(_)
+                | Reduction::ArgMin
+                | Reduction::ArgMax
+                | Reduction::IndexOf
+                | Reduction::SearchSorted { .. }
+        ) {
             let vs = self.values_of(&xs);
             let v = op.eval(&vs);
             return if v.is_nan() {
@@ -1841,6 +1929,25 @@ impl Engine {
             }
         }
         h
+    }
+
+    /// Whether `h` is within what a text as written may be
+    /// ([`MAX_WRITTEN_DEPTH`](crate::limits::MAX_WRITTEN_DEPTH),
+    /// [`MAX_WRITTEN_NODES`](crate::limits::MAX_WRITTEN_NODES)), read no further.
+    pub(crate) fn is_short(&self, h: Handle) -> bool {
+        fn within(e: &Expr, depth: usize, nodes: &mut usize) -> bool {
+            let Some(left) = nodes.checked_sub(1).filter(|_| depth > 0) else {
+                return false;
+            };
+            *nodes = left;
+            e.children()
+                .into_iter()
+                .all(|x| within(x, depth - 1, nodes))
+        }
+        let mut nodes = crate::limits::MAX_WRITTEN_NODES;
+        self.exprs
+            .get(h.index())
+            .is_some_and(|e| within(e, crate::limits::MAX_WRITTEN_DEPTH, &mut nodes))
     }
 
     /// Whether `h` is an exact number: an integer or a fraction, not a
@@ -2439,6 +2546,31 @@ impl Engine {
         self.push(e)
     }
 
+    /// `f` of the expression `h`, or, when `h` is an interpolated or a
+    /// piecewise function's pieces (`evalExpr`, a list of a tuple per
+    /// piece), the pieces with `f` of the expression of each: an operator
+    /// on a function that has no formula is one on each of its pieces.
+    pub(crate) fn over_pieces(
+        &mut self,
+        h: Handle,
+        f: &mut dyn FnMut(&mut Self, Handle) -> Handle,
+    ) -> Handle {
+        use me::expr::SeqKind;
+        let Some(pieces) = super::piecewise::rows_of_pieces(&self.exprs[h.index()]) else {
+            return f(self, h);
+        };
+        let pieces = pieces
+            .into_iter()
+            .map(|mut piece| {
+                let of = self.push(piece[0].clone());
+                let of = self.over_pieces(of, f);
+                piece[0] = self.exprs[of.index()].clone();
+                Expr::Seq(SeqKind::Tuple, piece)
+            })
+            .collect();
+        self.push(Expr::Seq(SeqKind::List, pieces))
+    }
+
     /// `h` with its values held between `lo` and `hi`, as `max(lo, min(hi,
     /// h))`, spelled with `abs` so it stays a tree (a template, a curve's
     /// tape): `(|h - lo| - |h - hi| + lo + hi) / 2`. Bounds out of order
@@ -3002,6 +3134,7 @@ fn convert<L: Leaf>(t: &Tree<L>, leaves: &mut Vec<(u32, bool)>, parser: &mut Tex
             .convert(&super::workarounds::regroup_powers(
                 &super::parse_opts::as_read(text),
             ))
+            .map(super::workarounds::leaf_sign_apart)
             .unwrap_or(Expr::Blank),
         Tree::Cell { cell, math } => {
             let cell = cell.raw();
@@ -3086,6 +3219,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
         },
         Shape::Dollar => match <[Expr; 1]>::try_from(xs) {
             Ok([x]) => Expr::OtherOp(me::Sym::new("unit"), vec![Expr::sym("$"), x]),
+            Err(_) => Expr::Blank,
+        },
+        Shape::Prime => match <[Expr; 1]>::try_from(xs) {
+            Ok([x]) => Expr::Prime(Box::new(x)),
             Err(_) => Expr::Blank,
         },
     }
@@ -3422,6 +3559,9 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         {
             Tree::Shape(Shape::Dollar, vec![to_tree(&args[1])?])
         }
+        // A prime of what it follows, which a math shows as written
+        // (`$f'`, #4790).
+        Expr::Prime(x) => Tree::Shape(Shape::Prime, vec![to_tree(x)?]),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

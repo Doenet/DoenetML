@@ -159,6 +159,8 @@ impl Document {
         checked: bool,
     ) -> TickOutcome {
         let mut tick = TickOutcome::default();
+        // What reads more of a collection than it takes before the writes.
+        let past = self.past_cap();
         // A request on a cell that is not an input's is refused (ADR 0018),
         // as is a reader's on a disabled input's (ADR 0122),
         // and one whose inverse would write a value reaching its cell along
@@ -349,7 +351,7 @@ impl Document {
                     ),
             }
             if !self.structure_settled() {
-                match self.rebuild() {
+                match self.rebuild_for_request(past) {
                     Ok(passes) => {
                         tick.rebuilt = true;
                         tick.rebuild_passes = passes;
@@ -509,15 +511,13 @@ impl Document {
         Some(attrs.text(&self.strings, value).to_string())
     }
 
-    /// Whether `comp` writes a `ref` attribute, as a literal or as a
-    /// reference (`ref="$P"`), whether or not it names anything.
+    /// Whether `comp` writes a reference as its `ref` (`ref="$P"`), whether
+    /// or not it names anything. Text (`ref="hello"`) is none.
     pub(crate) fn writes_ref(&self, comp: crate::document::CompIdx) -> bool {
         let Some(&node) = self.components.dast_node.get(comp.index()) else {
             return false;
         };
-        node != crate::dast::NodeId::NONE
-            && (self.loaded.literal_attrs.references_ref(node)
-                || self.attr_text(comp, "ref").is_some())
+        node != crate::dast::NodeId::NONE && self.loaded.literal_attrs.references_ref(node)
     }
 
     /// [`Self::attr_text`] of `comp`, else of the nearest of its referents

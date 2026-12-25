@@ -45,7 +45,7 @@ component! {
         labelIsName: echo("false"),
         applyStyleToLabel: echo("false"),
         maskLabel: echo("false"),
-        labelPosition: echo_choice(&["upperright=upperRight", "upperleft=upperLeft", "lowerright=lowerRight", "lowerleft=lowerLeft", "top", "bottom", "left", "right"]),
+        labelPosition: choice(crate::components::POINT_LABEL_POSITIONS) { rendered },
         flipFunction: echo("false"),
         numDiscretizationPoints: echo("1000"),
         periodic: echo("false"),
@@ -79,7 +79,7 @@ component! {
     // A point constrained to it goes to its nearest point (ADR 0100).
     constrain_target { ports: [a, b, c], shape: Parabola }
     attributes {
-        through: Points,
+        through: PlanarPoints,
         vertex: Point,
         draggable: Flag(true),
         // Read back as written (their echoes); drawn as a function's
@@ -88,6 +88,10 @@ component! {
         numDiscretizationPoints: Text,
         splineTension: Text,
         splineForm: Text,
+        periodic: Text,
+        extrapolateBackward: Text,
+        extrapolateForward: Text,
+        nearestPointAsCurve: Text,
     }
     params {
         // The leading coefficient where the points leave it free, and,
@@ -126,10 +130,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             .collect(),
     );
     let through_ports: Vec<[Port; 2]> = wiring.items().collect();
-    let vertex = match attrs.vertex {
-        Some(v) => Some(v.point()?),
-        None => None,
-    };
+    let vertex = super::in_plane(ctx, "vertex", attrs.vertex)?;
     let unsupported = match (&vertex, through.len()) {
         (Some(_), n) if n > 1 => Some(VERTEX_AND_POINTS),
         (None, n) if n > 3 => Some(TOO_MANY_POINTS),

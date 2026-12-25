@@ -355,6 +355,37 @@ impl<'a, 'c> Constants<'a, 'c> {
         }
     }
 
+    /// How many collect `n`, the node of its count or one that names it,
+    /// gathers, where the DoenetML fixes the count of every repeat it
+    /// gathers from.
+    fn gathers(&mut self, mut n: GraphNode) -> Option<f64> {
+        let g = self.g;
+        for _ in 0..64 {
+            let Def::Alias(v) = &g.defs[n.index()] else {
+                break;
+            };
+            n = *v;
+        }
+        let (_, (t, e), from) = g.gathered.iter().find(|(c, ..)| *c == n)?;
+        let mut total = 0.0;
+        for &held in from {
+            let (mut each, mut at) = (1.0, held);
+            while let Some((pt, _)) = self.c.plans.templates[at.index()].parent {
+                if let Some(count) = self.repeat_count(at) {
+                    if self.nonconst[count.index()] {
+                        return None;
+                    }
+                    each *= self.range(count).as_point()?;
+                }
+                at = pt;
+            }
+            total += each;
+        }
+        let tpl = &self.c.plans.templates[t.index()];
+        let ty = tpl.row(*e).component_type;
+        Some(ty.gathered(&tpl.plan(*e).props, total as usize) as f64)
+    }
+
     /// The count node of the repeat whose body is template `t`, if it is
     /// one.
     fn repeat_count(&self, t: TemplateId) -> Option<GraphNode> {
@@ -698,6 +729,11 @@ pub(crate) fn check_choices(
         let node = (!row.node.is_none()).then_some(row.node);
         let fail = |error| Failure { error, node };
         check_sequence(g, k, c, t, e).map_err(fail)?;
+        let tag = match node {
+            Some(n) if c.dast.kind(n) == crate::dast::NodeKind::Element => c.dast.str(n),
+            _ => row.component_type.tag(),
+        };
+        check_capped(g, k, tpl.plan(e), tag, t, e).map_err(fail)?;
         if row.component_type.chooses_at_load()
             && let Body::Choice(cid) = row.body
         {
@@ -707,6 +743,37 @@ pub(crate) fn check_choices(
     picks.sort_by_key(|p| p.0);
     picks.dedup_by_key(|p| p.0);
     Ok(picks)
+}
+
+/// An element that reads the first [`MAX_LIVE_ITEMS`] items of a
+/// collection (ADR 0129) is an error where the DoenetML fixes a count past
+/// that: it would show nothing. A count a reader changes is not known here,
+/// and the element is blank while it is past the cap.
+///
+/// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+fn check_capped(
+    g: &TemplateGraph,
+    k: &mut Constants<'_, '_>,
+    plan: &ElemPlan,
+    tag: &str,
+    t: TemplateId,
+    e: ElemId,
+) -> std::result::Result<(), Error> {
+    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    for p in &plan.capped {
+        let port = g.port(t, e, p.index());
+        let n = match k.range(port) {
+            Range::Span(lo, _) => lo,
+            Range::Top => k.gathers(port).unwrap_or(0.0),
+        };
+        if n > MAX_LIVE_ITEMS as f64 {
+            return Err(Error::Unsupported(format!(
+                "a <{tag}> of a collection of {n} items: it reads at most {MAX_LIVE_ITEMS} when their count is computed, and {} when it is written",
+                crate::limits::MAX_WIDE_VEC_IN - 1
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// The size budget at the counts the source fixes (#3037): the components

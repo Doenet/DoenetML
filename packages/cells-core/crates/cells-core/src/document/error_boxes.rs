@@ -346,6 +346,10 @@ pub(crate) fn error_chains(
                 chain.push(p);
                 at = p;
             }
+            // The function of `$$f(x)`: its box stands for the whole.
+            if dast.is_function_macro(node) {
+                chain.remove(0);
+            }
             let cause = if dast.kind(node) == NodeKind::Macro {
                 Cause::Reference
             } else if dast.kind(node) == NodeKind::Element

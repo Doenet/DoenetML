@@ -455,8 +455,8 @@ pub(super) fn plan_as(
     );
     // Constraints sit directly under the point or in <constraints>, the
     // element's own or, when it has none, its referent's. They are made for
-    // two coordinates: a point of one keeps its coordinate, and a point of
-    // three its third (#2989).
+    // two coordinates: a point of one keeps its coordinate; the third of a
+    // point of three is `constrain_third`'s.
     // Angles about a center are of a point in the plane: a point of
     // three isn't constrained by them (#2962).
     let constraints: Vec<Member> = attrs
@@ -471,10 +471,33 @@ pub(super) fn plan_as(
         })
         .cloned()
         .collect();
+    let (mut z, mut lines) = (z, None);
+    let constraints = if n == 3 && !constraints.is_empty() {
+        let raw = wiring.hidden_wire(z);
+        z = Wire::own(raw);
+        let kept = in_space(ctx, constraints)?;
+        // An attraction to a grid's points takes the three coordinates or
+        // none: the plane's two only while the third is near its own.
+        if let [c] = &kept[..]
+            && let Some(near) = near_third(&mut wiring, raw, c)?
+        {
+            lines = Some(near);
+        }
+        kept
+    } else {
+        constraints
+    };
     let [x, y, constraint_used] = if n == 1 {
         [x, y, Wire::constant(0.0)]
     } else {
-        constrain(ctx, &mut wiring, [x, y], &constraints)?
+        constrain_near(ctx, &mut wiring, [x, y], &constraints, lines)?
+    };
+    let constraint_used = if n == 3 && !constraints.is_empty() {
+        let [third, used] = constrain_third(&mut wiring, z, constraint_used, &constraints)?;
+        z = third;
+        used
+    } else {
+        constraint_used
     };
     let own = Props {
         x,
@@ -608,6 +631,164 @@ pub(crate) fn constrain(
     [x, y]: [Wire; 2],
     constraints: &[Member],
 ) -> Result<[Wire; 3]> {
+    constrain_near(ctx, wiring, [x, y], constraints, None)
+}
+
+/// Of the constraints of a point of three coordinates, those that say
+/// where all three go, as the current core's do: a grid and a graph's
+/// bounds, which hold each coordinate apart, and a `<constrainTo>`
+/// objects in the plane, where the third is 0. Another is an error at it,
+/// and the point is made without it (DIAGNOSTICS-2.5).
+fn in_space(ctx: &mut PlanCtx<'_, '_>, constraints: Vec<Member>) -> Result<Vec<Member>> {
+    let alone = constraints.len() == 1;
+    let mut kept = Vec::with_capacity(constraints.len());
+    for c in constraints {
+        let fits = c.cases.is_empty()
+            && match c.component_type {
+                ComponentType::ConstrainToGrid | ComponentType::ConstrainToGraph => true,
+                ComponentType::AttractToGrid => {
+                    let lines = super::attract_to_grid::Attrs::of(&c.record).includeGridlines;
+                    lines.literal().is_some() && (alone || with_gridlines(&c))
+                }
+                ComponentType::ConstrainTo => {
+                    let children = super::constrain_to::Attrs::of(&c.record).children;
+                    match targets(ctx, &children, c.component_type.tag()) {
+                        Ok(Targets { fixed, cases: None }) => {
+                            let mut plane = true;
+                            for p in fixed {
+                                plane &= matches!(
+                                    ctx.constrain_target(p),
+                                    Ok(ConstrainTarget::Graph { .. }
+                                        | ConstrainTarget::Polygon { .. })
+                                ) || matches!(
+                                    ctx.constrain_target(p),
+                                    Ok(ConstrainTarget::Project { shape, .. })
+                                        if shape != crate::program::Target::Point
+                                );
+                            }
+                            plane
+                        }
+                        Ok(_) => false,
+                        // Its own error, where the plane's two are planned.
+                        Err(_) => true,
+                    }
+                }
+                _ => false,
+            };
+        if fits {
+            kept.push(c);
+        } else {
+            let error = Error::Unsupported(format!(
+                "<{}> here on a point of three coordinates",
+                c.component_type.tag()
+            ));
+            ctx.error_at_member(&c, &error);
+        }
+    }
+    Ok(kept)
+}
+
+/// Whether an `<attractToGrid>` holds each coordinate apart, as written.
+fn with_gridlines(c: &Member) -> bool {
+    matches!(
+        super::attract_to_grid::Attrs::of(&c.record).includeGridlines.literal(),
+        Some(v) if v != 0.0
+    )
+}
+
+/// The third coordinate's part of a grid constraint, as a program of one
+/// coordinate.
+fn third_of_grid(program: &mut Program, wiring: &mut ElemWiring, c: &Member) {
+    if c.component_type == ComponentType::ConstrainToGrid {
+        let g = super::constrain_to_grid::Attrs::of(&c.record);
+        program.code(code::GRID);
+        program.scalar(wiring, g.dz, 1.0);
+        program.code(1.0);
+        program.scalar(wiring, g.zoffset, 0.0);
+        program.code(0.0);
+    } else {
+        let g = super::attract_to_grid::Attrs::of(&c.record);
+        program.code(code::ATTRACT_GRID);
+        program.scalar(wiring, g.dz, 1.0);
+        program.code(1.0);
+        program.scalar(wiring, g.zoffset, 0.0);
+        program.code(0.0);
+        program.scalar(wiring, g.zthreshold, 0.2);
+        program.code(0.0);
+        // Alone: whether the others are near is asked apart.
+        program.code(1.0);
+    }
+}
+
+/// For an `<attractToGrid>` of a point of three without its gridlines,
+/// whether the third coordinate `z` is near the grid's; None for another
+/// constraint.
+fn near_third(wiring: &mut ElemWiring, z: Port, c: &Member) -> Result<Option<Port>> {
+    if c.component_type != ComponentType::AttractToGrid || with_gridlines(c) {
+        return Ok(None);
+    }
+    let mut program = Program::at(None);
+    third_of_grid(&mut program, wiring, c);
+    let mut args = vec![Arg::Own(z), Arg::Const(NO_VALUE)];
+    args.extend(program.args);
+    Ok(Some(constrained(wiring, args, 1)?[2]))
+}
+
+/// The third coordinate `z` of a point as `constraints` ([`in_space`]'s)
+/// make it, each applied in order, and whether any applied to the point,
+/// whose first two it applied to when `used`: a grid's own third
+/// coordinate, and 0 on an object in the plane.
+fn constrain_third(
+    wiring: &mut ElemWiring,
+    z: Wire,
+    used: Wire,
+    constraints: &[Member],
+) -> Result<[Wire; 2]> {
+    let plane = wiring.hidden_wire(used);
+    let mut z = wiring.hidden_wire(z);
+    let mut any = plane;
+    for c in constraints {
+        match c.component_type {
+            ComponentType::ConstrainToGrid | ComponentType::AttractToGrid => {
+                let mut inner = Program::at(None);
+                third_of_grid(&mut inner, wiring, c);
+                let mut program = Program::at(None);
+                if c.component_type == ComponentType::AttractToGrid && !with_gridlines(c) {
+                    // Only while the other two are drawn to it.
+                    program.code(code::CASES);
+                    program.args.push(Arg::Own(plane));
+                    program.code(1.0);
+                    program.hold(Program::at(None));
+                    program.hold(inner);
+                } else {
+                    program = inner;
+                }
+                let mut args = vec![Arg::Own(z), Arg::Const(NO_VALUE)];
+                args.extend(program.args);
+                let out = constrained(wiring, args, 1)?;
+                z = out[0];
+                any = wiring.hidden(Source::computed(OpSpec::Max, vec![any, out[2]]));
+            }
+            ComponentType::ConstrainTo => {
+                let one = wiring.hidden(Source::constant(1.0));
+                let off = wiring.hidden(Source::computed(OpSpec::Sub, vec![one, plane]));
+                z = wiring.hidden(Source::computed(OpSpec::Mul, vec![z, off]));
+            }
+            _ => {}
+        }
+    }
+    Ok([Wire::own(z), Wire::own(any)])
+}
+
+/// [`constrain`], an `<attractToGrid>` among `constraints` drawing the
+/// point only while `near` is 1, when given.
+fn constrain_near(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [x, y]: [Wire; 2],
+    constraints: &[Member],
+    near: Option<Port>,
+) -> Result<[Wire; 3]> {
     if constraints.is_empty() {
         return Ok([x, y, Wire::constant(0.0)]);
     }
@@ -633,27 +814,51 @@ pub(crate) fn constrain(
             }
         }
     }
-    let mut program = Program {
-        args: vec![Arg::Own(raw_x), Arg::Own(raw_y)],
-    };
-    for c in constraints {
-        let at = program.args.len();
-        if let Err(error) = program.push(ctx, wiring, c) {
-            program.args.truncate(at);
-            dropped(ctx, c, error)?;
+    let mut program = Program::at(Some([raw_x, raw_y]));
+    let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+    if let Some(near) = near {
+        // The case shown of one: the constraints, while it is 1.
+        for c in constraints {
+            if let Err(error) = program.push(ctx, wiring, c) {
+                dropped(ctx, c, error)?;
+            }
         }
+        let mut gated = Program::at(None);
+        gated.code(code::CASES);
+        gated.args.push(Arg::Own(near));
+        gated.code(1.0);
+        gated.hold(Program::at(None));
+        gated.hold(program);
+        args.append(&mut gated.args);
+        let out = constrained(wiring, args, 0)?;
+        return Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])]);
     }
-    if program.args.len() == 2 {
-        return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
+    // Whether a target of the program follows the point (`Program::follows`).
+    let mut follows = false;
+    // Whether each program before the last applied.
+    let mut applied = Vec::new();
+    for c in constraints {
+        let mut pushed = program.push(ctx, wiring, c);
+        if pushed.is_err() && program.split && args.len() > 2 {
+            // It reads a place that follows the point as the constraints
+            // before it leave it: a program of its own, after theirs.
+            let axis = if follows { 3 } else { 0 };
+            let out = constrained(wiring, std::mem::take(&mut args), axis)?;
+            applied.push(Wire::own(out[2]));
+            args = vec![Arg::Own(out[0]), Arg::Own(out[1])];
+            follows = false;
+            program = Program::at(Some([out[0], out[1]]));
+            pushed = program.push(ctx, wiring, c);
+        }
+        match pushed {
+            Ok(()) => {
+                follows |= program.follows;
+                args.append(&mut program.args);
+            }
+            Err(error) => dropped(ctx, c, error)?,
+        }
+        program = Program::at(if args.len() > 2 { None } else { program.point });
     }
-    let n_in = program.args.len();
-    if n_in > crate::limits::MAX_WIDE_VEC_IN {
-        return Err(Error::Unsupported(format!(
-            "constraints on a point reading {n_in} values, more than {}",
-            crate::limits::MAX_WIDE_VEC_IN
-        )));
-    }
-    let n_in = n_in as u8;
     // Constraints that each hold a coordinate apart (a grid, a graph's
     // bounds): each coordinate constrained alone, the other missing, which
     // they leave alone, so neither reads the other, as in the current
@@ -665,19 +870,40 @@ pub(crate) fn constrain(
                 ComponentType::ConstrainToGrid | ComponentType::ConstrainToGraph
             )
     });
+    if args.len() == 2 && applied.is_empty() {
+        return Ok([Wire::own(raw_x), Wire::own(raw_y), Wire::constant(0.0)]);
+    }
     if apart {
-        let mut xs = program.args.clone();
+        let mut xs = args.clone();
         xs[1] = Arg::Const(NO_VALUE);
-        let mut ys = program.args;
+        let mut ys = args;
         ys[0] = Arg::Const(NO_VALUE);
-        let ox = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 1 }, xs);
-        let oy = wiring.hidden_vector_args(VecOp::Constrain { n_in, axis: 2 }, ys);
+        let ox = constrained(wiring, xs, 1)?;
+        let oy = constrained(wiring, ys, 2)?;
         let used = Wire::computed(OpSpec::Max, vec![ox[2], oy[2]]);
         return Ok([Wire::own(ox[0]), Wire::own(oy[1]), used]);
     }
-    let op = VecOp::Constrain { n_in, axis: 0 };
-    let out = wiring.hidden_vector_args(op, program.args);
-    Ok([Wire::own(out[0]), Wire::own(out[1]), Wire::own(out[2])])
+    let out = constrained(wiring, args, if follows { 3 } else { 0 })?;
+    let used = applied.into_iter().fold(Wire::own(out[2]), |used, before| {
+        let args = vec![wiring.hidden_wire(used), wiring.hidden_wire(before)];
+        Wire::computed(OpSpec::Max, args)
+    });
+    Ok([Wire::own(out[0]), Wire::own(out[1]), used])
+}
+
+/// The constraint program `args`, the point's coordinates first: the
+/// point constrained and whether any applied. `axis` as
+/// [`VecOp::Constrain`] says.
+fn constrained(wiring: &mut ElemWiring, args: Vec<Arg>, axis: u8) -> Result<Vec<Port>> {
+    let n_in = args.len();
+    if n_in > crate::limits::MAX_WIDE_VEC_IN {
+        return Err(Error::Unsupported(format!(
+            "constraints on a point reading {n_in} values, more than {}",
+            crate::limits::MAX_WIDE_VEC_IN
+        )));
+    }
+    let n_in = n_in as u8;
+    Ok(wiring.hidden_vector_args(VecOp::Constrain { n_in, axis }, args))
 }
 
 /// The most iterations of a repeat of objects written in a constraint
@@ -687,13 +913,40 @@ pub(crate) fn constrain(
 const REPEAT_OBJECTS: usize = 40;
 
 /// A constraint program's inputs as planned so far
-/// (`program/constrain.rs`): the point's raw coordinates, then each
+/// (`program/constrain.rs`), after the point's coordinates: each
 /// constraint's code and operands.
 struct Program {
     args: Vec<Arg>,
+    /// The point as the next constraint finds it: what a place on a
+    /// function's graph is found from. None after another constraint of
+    /// this program, whose result no port holds.
+    point: Option<[Port; 2]>,
+    /// A target of it follows the point: its place on a graph.
+    follows: bool,
+    /// One was refused for having no `point`.
+    split: bool,
+    /// The scales its last constraint to objects measures in.
+    scales: [Arg; 2],
 }
 
 impl Program {
+    fn at(point: Option<[Port; 2]>) -> Program {
+        Program {
+            args: Vec::new(),
+            point,
+            follows: false,
+            split: false,
+            scales: [Arg::Const(1.0); 2],
+        }
+    }
+
+    /// Program `inner` as one operand: its length, then its values.
+    fn hold(&mut self, inner: Program) {
+        self.follows |= inner.follows;
+        self.code(inner.args.len() as f64);
+        self.args.extend(inner.args);
+    }
+
     fn code(&mut self, code: f64) {
         self.args.push(Arg::Const(code));
     }
@@ -789,10 +1042,11 @@ impl Program {
                 self.code(cases.len() as f64);
                 for case in std::iter::once(Vec::new()).chain(cases) {
                     let objects: Vec<RefId> = fixed.iter().copied().chain(case).collect();
-                    let mut inner = Program { args: Vec::new() };
-                    inner.objects(ctx, wiring, c, &objects)?;
-                    self.code(inner.args.len() as f64);
-                    self.args.extend(inner.args);
+                    let mut inner = Program::at(self.point);
+                    let pushed = inner.objects(ctx, wiring, c, &objects);
+                    self.split |= inner.split;
+                    pushed?;
+                    self.hold(inner);
                 }
             }
             ComponentType::ConstrainToAngles | ComponentType::AttractToAngles => {
@@ -908,12 +1162,16 @@ impl Program {
         wiring: &mut ElemWiring,
         members: &[Member],
     ) -> Result<()> {
-        let mut inner = Program { args: Vec::new() };
+        let mut inner = Program::at(self.point);
         for m in members {
-            inner.push(ctx, wiring, m)?;
+            let pushed = inner.push(ctx, wiring, m);
+            self.split |= inner.split;
+            pushed?;
+            if !inner.args.is_empty() {
+                inner.point = None;
+            }
         }
-        self.code(inner.args.len() as f64);
-        self.args.extend(inner.args);
+        self.hold(inner);
         Ok(())
     }
 
@@ -929,16 +1187,16 @@ impl Program {
             .then(|| graph_props(ctx, ["xmin", "xmax", "ymin", "ymax"]))
             .flatten();
         let Some([xmin, xmax, ymin, ymax]) = bounds else {
-            self.code(1.0);
-            self.code(1.0);
+            self.scales = [Arg::Const(1.0); 2];
+            self.args.extend(self.scales);
             return false;
         };
-        for (lo, hi) in [(xmin, xmax), (ymin, ymax)] {
+        self.scales = [(xmin, xmax), (ymin, ymax)].map(|(lo, hi)| {
             let lo = wiring.hidden(lo);
             let hi = wiring.hidden(hi);
-            let scale = wiring.hidden(Source::computed(OpSpec::Sub, vec![hi, lo]));
-            self.args.push(Arg::Own(scale));
-        }
+            Arg::Own(wiring.hidden(Source::computed(OpSpec::Sub, vec![hi, lo])))
+        });
+        self.args.extend(self.scales);
         true
     }
 
@@ -1051,10 +1309,20 @@ impl Program {
                         }
                     }
                 }
+                // The place on its graph the point is over, a point.
                 ConstrainTarget::Graph { .. } => {
-                    return Err(Error::Unsupported(
-                        "a point constrained to a graph among other constraints or targets".into(),
-                    ));
+                    let Some(point) = self.point else {
+                        self.split = true;
+                        return Err(Error::Unsupported(
+                            "a constraint to a graph after another in one <case>".into(),
+                        ));
+                    };
+                    self.follows = true;
+                    self.code(code::POINT);
+                    let scales = nearest_as_curve(ctx, p)?.then_some(self.scales);
+                    for at in on_graph(ctx, wiring, point, p, target, scales)? {
+                        self.args.push(Arg::Own(wiring.hidden_wire(at)));
+                    }
                 }
                 ConstrainTarget::Region { .. } => {
                     return Err(Error::Unsupported(
@@ -1195,7 +1463,6 @@ fn ride_graph(
     [raw_x, raw_y]: [Port; 2],
     c: &Member,
 ) -> Result<Option<[Wire; 3]>> {
-    let at = Props::PORTS;
     let (p, attract) = match c.component_type {
         ComponentType::ConstrainTo => {
             let a = super::constrain_to::Attrs::of(&c.record);
@@ -1220,12 +1487,8 @@ fn ride_graph(
         Err(Error::Unsupported(_)) => return Ok(None),
         Err(error) => return Err(error),
     };
-    let (expr, function, flipped) = match target {
-        ConstrainTarget::Graph {
-            expr,
-            function,
-            flipped,
-        } => (expr, function, flipped),
+    match target {
+        ConstrainTarget::Graph { .. } => {}
         // Held in a region by its own wiring, as a graph is ridden.
         ConstrainTarget::Region { x_axis, flipped } => {
             if attract {
@@ -1242,11 +1505,86 @@ fn ride_graph(
             .map(Some);
         }
         _ => return Ok(None),
-    };
-    if attract {
-        return Err(Error::Unsupported("<attractTo> a function's graph".into()));
     }
-    let _ = raw_y;
+    // Attracted to it, or to its nearest point: a constraint among others
+    // (`Program::targets`).
+    if attract || nearest_as_curve(ctx, p)? {
+        return Ok(None);
+    }
+    let [x, y] = on_graph(ctx, wiring, [raw_x, raw_y], p, target, None)?;
+    Ok(Some([x, y, Wire::constant(1.0)]))
+}
+
+/// Whether a point constrained to the function or curve `p` names goes to
+/// the nearest point of its graph (`nearestPointAsCurve`), not the one it
+/// is over: as written on it, else, of a curve, on its function.
+fn nearest_as_curve(ctx: &mut PlanCtx<'_, '_>, p: RefId) -> Result<bool> {
+    use crate::components::geometry::curve as plain;
+    use crate::components::values::{curve as function, function_operators, piecewise_function};
+    let Some((ty, record)) = ctx.target_record(p)? else {
+        return Ok(false);
+    };
+    let of_function = |ty: ComponentType, record: &Record| match ty {
+        ComponentType::Function | ComponentType::Derivative => {
+            function::Attrs::of(record).nearestPointAsCurve
+        }
+        ComponentType::PiecewiseFunction => {
+            piecewise_function::Attrs::of(record).nearestPointAsCurve
+        }
+        ComponentType::ClampFunction | ComponentType::WrapFunctionPeriodic => {
+            function_operators::Attrs::of(record).nearestPointAsCurve
+        }
+        _ => None,
+    };
+    let written = match ty {
+        ComponentType::Curve | ComponentType::EquilibriumCurve => {
+            let attrs = plain::Attrs::of(&record);
+            match (&attrs.nearestPointAsCurve, attrs.functions.first()) {
+                (None, Some(member)) => of_function(member.component_type, &member.record),
+                (None, None) => {
+                    let nodes = attrs.children.unwrap_or_default();
+                    let (toks, _) = ctx.math_tokens(&nodes)?;
+                    return match toks[..] {
+                        [Token::Cell(f)] if f != p => nearest_as_curve(ctx, f),
+                        _ => Ok(false),
+                    };
+                }
+                (written, _) => *written,
+            }
+        }
+        _ => of_function(ty, &record),
+    };
+    match written {
+        None => Ok(false),
+        Some(Some(on)) => Ok(on),
+        Some(None) => Err(Error::Unsupported(
+            "constrainTo what has a `nearestPointAsCurve` that is no literal: it decides how the point is held"
+                .into(),
+        )),
+    }
+}
+
+/// The place on the graph of `target`, what `p` names, that is nearest a
+/// point at `[raw_x, raw_y]` in `scales`, when given, else that it is over: `x` as it is and `y` the expression there (a
+/// function's, held in its domain, ADR 0049; the other way round for a
+/// flipped curve's, ADR 0092), as the current core's `nearestPoint` of a
+/// function has it.
+fn on_graph(
+    ctx: &mut PlanCtx<'_, '_>,
+    wiring: &mut ElemWiring,
+    [raw_x, raw_y]: [Port; 2],
+    p: RefId,
+    target: ConstrainTarget,
+    scales: Option<[Arg; 2]>,
+) -> Result<[Wire; 2]> {
+    let ConstrainTarget::Graph {
+        expr,
+        function,
+        flipped,
+    } = target
+    else {
+        return Err(Error::Internal("a place on what is no graph".into()));
+    };
     // What an evaluation of a function reads: its formula, or an
     // interpolated function's pieces (`evalExpr`, ADR 0095).
     let evaluated = match ctx.reference_type(p)? {
@@ -1259,16 +1597,14 @@ fn ride_graph(
             .map(|pr| Ok(wiring.hidden(Source::reference(ctx.with_prop(p, pr)?))))
             .collect()
     };
-    let used = Wire::constant(1.0);
     if !function {
         // Riding the target's graph: `x` is what was asked and `y` the
         // target's expression there.
         let f = refs(wiring, &[expr])?;
-        return Ok(Some([
+        return Ok([
             Wire::own(raw_x),
             Wire::computed(OpSpec::Sym(SymKind::EvalAt), vec![f[0], raw_x]),
-            used,
-        ]));
+        ]);
     }
     // A function's (ADR 0049): `x` held in its domain, `y` the function
     // there, as an evaluation of it reads it.
@@ -1278,24 +1614,38 @@ fn ride_graph(
     let domain = [f[2], f[3], f[4], f[5]];
     // Flipped (ADR 0092), the function is of `y`: `y` is what was asked,
     // held in the domain, and `x` the function there.
-    let (raw, input) = if flipped {
-        (raw_y, at.y)
+    let of = crate::components::values::curve::one_piece(wiring, f[0], f[1], domain);
+    let along = if let Some(scales) = scales {
+        let mut args = vec![Arg::Own(raw_x), Arg::Own(raw_y)];
+        args.extend(scales);
+        let range = if flipped {
+            ["ymin", "ymax"]
+        } else {
+            ["xmin", "xmax"]
+        };
+        match graph_props(ctx, range) {
+            Some(range) => args.extend(range.map(|s| Arg::Own(wiring.hidden(s)))),
+            None => args.extend([Arg::Const(NO_VALUE); 2]),
+        }
+        args.extend(of.iter().map(|&port| Arg::Own(port)));
+        wiring.hidden(Source::op(
+            OpSpec::Sym(SymKind::NearestAlong { flipped }),
+            args,
+        ))
     } else {
-        (raw_x, at.x)
+        let mut held = vec![if flipped { raw_y } else { raw_x }];
+        held.extend(domain);
+        wiring.hidden(Source::vector(VecOp::IntoDomain, held))
     };
-    let mut held = vec![raw];
-    held.extend(domain);
-    let mut eval = vec![input];
-    eval.extend(crate::components::values::curve::one_piece(
-        wiring, f[0], f[1], domain,
-    ));
-    let along = Source::vector(VecOp::IntoDomain, held).into();
+    let mut eval = vec![along];
+    eval.extend(of);
     let across = Wire::computed(OpSpec::Sym(SymKind::EvalFunction), eval);
-    Ok(Some(if flipped {
-        [across, along, used]
+    let along = Wire::own(along);
+    Ok(if flipped {
+        [across, along]
     } else {
-        [along, across, used]
-    }))
+        [along, across]
+    })
 }
 
 #[cfg(all(test, feature = "testing"))]

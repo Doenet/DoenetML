@@ -226,7 +226,9 @@ impl Wire {
     /// anything else what it computes.
     pub(crate) fn scalar(source: Source, id: GivenId) -> Self {
         match source {
-            Source::Leaf(Leaf::Given(..)) => Wire {
+            // A coordinate written as a symbol too, `(2x, 2)`, which holds
+            // what is written to it.
+            Source::Leaf(Leaf::Given(..)) | Source::Flow(Flow::Symbol(_)) => Wire {
                 source,
                 given: Some(id),
             },
@@ -283,6 +285,9 @@ pub(crate) struct ElemWiring {
     given: HashMap<GivenId, Port>,
     /// What the element's draw depends on, when it draws one.
     draw_on: Option<DrawOn>,
+    /// Which ports hold the count of a collection read up to a cap
+    /// (`ElemPlan::capped`).
+    capped: Vec<Port>,
 }
 
 /// A plan's value that can be absent: what a table's flags that hold the
@@ -367,7 +372,16 @@ impl ElemWiring {
             own_entry: None,
             given: HashMap::default(),
             draw_on: None,
+            capped: Vec::new(),
         }
+    }
+
+    /// Wiring for an element of `component_type`, whose table's ports are
+    /// planned elsewhere, going on from the `hidden` ports it has so far.
+    pub(crate) fn continuing(component_type: ComponentType, hidden: Vec<Source>) -> Self {
+        let mut wiring = Self::of(component_type);
+        wiring.props.extend(hidden.into_iter().map(Some));
+        wiring
     }
 
     /// Wiring for an element of `component_type` whose list holds
@@ -565,6 +579,17 @@ impl ElemWiring {
         self.component_type.prop_index("hide").map(Port::table)
     }
 
+    /// Port `count` holds the count of a collection whose first
+    /// `MAX_LIVE_ITEMS` items alone are read.
+    pub(crate) fn caps(&mut self, count: Port) {
+        self.capped.push(count);
+    }
+
+    /// The ports [`caps`](Self::caps) was given.
+    pub(in crate::compile) fn capped(&self) -> &[Port] {
+        &self.capped
+    }
+
     pub(crate) fn set_live(&mut self, live: Port) {
         let ty = self.component_type;
         if let Some(i) = ty.live_len() {
@@ -760,6 +785,11 @@ impl ElemWiring {
     pub(crate) fn set_public_sources(&mut self, props: impl IntoIterator<Item = Source>) {
         self.set_public(props.into_iter().map(Wire::from));
     }
+    /// The source planned for the public `port`, taken so another can be
+    /// planned over it.
+    pub(crate) fn take_prop(&mut self, port: Port) -> Option<Source> {
+        self.props[port.index()].take()
+    }
     /// The list's points, which fill the public ports after the table's
     /// props (`item`), with their given leaves.
     pub(crate) fn set_list(&mut self, points: Vec<[Wire; 2]>) {
@@ -827,10 +857,14 @@ impl ElemWiring {
     /// `<textInput>` holds), or state the planner adds (an input's edit,
     /// `immediateEdit`, shared as its base is: CORE-REQUESTS row 112), and
     /// not when a setting: a text setting a copy doesn't write (a
-    /// `<video>`'s `size`) follows the copy's own settings.
+    /// `<video>`'s `size`) follows the copy's own settings. A coordinate
+    /// written as a symbol (`(2x, 2)`) is as a number is.
     pub(in crate::compile) fn is_given(&self, port: Port, id: GivenId) -> bool {
         match self.props[port.index()] {
-            Some(Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))) => true,
+            Some(
+                Source::Leaf(Leaf::Given(_, _) | Leaf::GivenMath(_))
+                | Source::Flow(Flow::Symbol(_)),
+            ) => true,
             Some(Source::Leaf(Leaf::GivenText(_))) => match id {
                 GivenId::Children(_) => true,
                 GivenId::Attr(a, _) => a.name() == "prefill",

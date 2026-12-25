@@ -26,6 +26,7 @@ pub(crate) mod item_list;
 pub(crate) mod list;
 pub mod math;
 pub(crate) mod piecewise_function;
+pub(crate) mod sequence_parameters;
 // regions-geometry group
 pub(crate) mod chart;
 pub(crate) mod periodic_set;
@@ -285,18 +286,55 @@ pub(crate) fn plan_list_as(
     // A capped typed list: each collection whose count is a cell is its
     // items, the live entries (ADR 0129, amended).
     let mut wide = true;
+    // Where the items of a collection before other items start: what follows moves up to its count (#3847).
+    let mut packed = None;
     let (entries, counts) = if component_type.live_len().is_some() {
         use crate::components::operators::sort::live_operands_of;
-        let (mut entries, mut counts, mut trailing) = live_operands_of(ctx, entries.clone(), true);
+        let (mut entries, mut counts, mut trailing, at) =
+            live_operands_of(ctx, entries.clone(), true);
+        let packs = match kind {
+            EntryKind::Text | EntryKind::Boolean => true,
+            EntryKind::Number | EntryKind::Math => pieces
+                .iter()
+                .any(|p| matches!(p, ListPiece::Element(q) if ctx.items_count(*q).is_some())),
+            _ => false,
+        };
+        if !trailing && counts.len() == 1 && packs {
+            packed = Some(at);
+            trailing = true;
+        }
         // A capped list before other items is one value of its live
         // entries, as before (ADR 0129).
         if !trailing {
-            (entries, counts, trailing) = live_operands_of(ctx, entries_written, false);
+            // The values a choice input has chosen are one value nowhere
+            // (#3691).
+            if entries_written
+                .iter()
+                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence)))
+            {
+                return Err(crate::error::Error::Unsupported(
+                    "a list whose length changes before other items of a <list>: write it last"
+                        .into(),
+                ));
+            }
+            (entries, counts, trailing, _) = live_operands_of(ctx, entries_written, false);
             wide = false;
         }
         // Its live entries first: one such collection, written last.
         if !trailing {
             return Err(collection_not_last());
+        }
+        // One left whole, its iterations no one value each (`$v+1` with no
+        // tag around it): as one number it would be no value at all.
+        if kind == EntryKind::Number
+            && entries
+                .iter()
+                .any(|entry| matches!(entry, ListEntry::Ref(p) if ctx.items_count(*p).is_some()))
+        {
+            return Err(crate::error::Error::Unsupported(
+                "a <repeat> or <collect> in a list of numbers whose items are not each one value: write each in a <number>"
+                    .into(),
+            ));
         }
         (entries, counts)
     } else {
@@ -407,6 +445,10 @@ pub(crate) fn plan_list_as(
         .chain(std::iter::repeat_with(Wire::missing))
         .take(n)
         .collect();
+    let entries = match (packed, &counts[..]) {
+        (Some(at), &[count]) => packed_entries(&mut wiring, entries, at, count)?,
+        _ => entries,
+    };
     wiring.set_entries(entries);
     if component_type.live_len().is_some() {
         // Entries past each collection's count are the missing value; its
@@ -420,6 +462,53 @@ pub(crate) fn plan_list_as(
         wiring.set_live(live);
     }
     Ok((wiring, n))
+}
+
+/// `entries`, those of a list with a collection's items at `at` and other
+/// items after them, each of those moved up to follow the last of the
+/// `count` items there are: entry `j` from `at` on is the collection's
+/// item `j` while there is one, else the other item as far past them.
+fn packed_entries(
+    wiring: &mut ElemWiring,
+    mut entries: Vec<Wire>,
+    at: usize,
+    count: RefId,
+) -> crate::error::Result<Vec<Wire>> {
+    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    use crate::program::{OpSpec, VecOp};
+    let mut items = entries.split_off(at);
+    let after = items.split_off(MAX_LIVE_ITEMS);
+    let n = after.len() + 1;
+    if n >= crate::limits::MAX_VEC_IN {
+        return Err(crate::error::Error::Unsupported(format!(
+            "a <list> of more than {} items after a collection whose count a value gives",
+            crate::limits::MAX_VEC_IN - 2
+        )));
+    }
+    let count = wiring.hidden(Source::reference(count));
+    let one = wiring.hidden(Source::constant(1.0));
+    let after: Vec<_> = after.into_iter().map(|w| wiring.hidden_wire(w)).collect();
+    let slots = MAX_LIVE_ITEMS + after.len();
+    let items = items
+        .into_iter()
+        .chain(std::iter::repeat_with(Wire::missing));
+    for (j, item) in items.take(slots).enumerate() {
+        let item = wiring.hidden_wire(item);
+        let j = wiring.hidden(Source::constant((j + 1) as f64));
+        // 1 for the item, 2 on for the others.
+        let past = wiring.hidden(Source::computed(OpSpec::Sub, vec![j, count]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Add, vec![one, past]));
+        let pick = wiring.hidden(Source::computed(OpSpec::Max, vec![one, pick]));
+        let mut args = vec![pick, item];
+        args.extend(&after);
+        entries.push(Wire::computed(
+            OpSpec::Vec(VecOp::Choose {
+                n: crate::limits::byte(n),
+            }),
+            args,
+        ));
+    }
+    Ok(entries)
 }
 
 /// The number math text `id` is, an entry of a number list: `i^2` as the
@@ -459,29 +548,17 @@ fn entry_wire(
             }),
         _ => false,
     };
+    // A math the build lowers to numbers: as written, its number what a
+    // write through the list lands on, or a symbolic number (ADR 0139,
+    // amended). A template of it would leave the math no writer (#3610).
+    if kind == EntryKind::Math
+        && let ListEntry::Ref(p) = entry
+        && let Some(source) = ctx.lowered_math(p)
+    {
+        return source.into();
+    }
     {
         match entry {
-            // A math the build lowers, one number written: its number as
-            // math, which a write through the list lands on as a number,
-            // or as a symbolic number (ADR 0139, amended). A template of
-            // it would leave the math no writer (#3610).
-            ListEntry::Ref(p)
-                if kind == EntryKind::Math
-                    && ctx.ref_written_tag(p) == Some("math")
-                    && ctx.ref_content_one_number(p, crate::compile::api::Numbers::Literal) =>
-            {
-                Source::op(
-                    OpSpec::Sym(SymKind::NumberAsMath {
-                        writes: true,
-                        symbolic: true,
-                    }),
-                    vec![crate::compile::ir::Arg::Ref(
-                        p,
-                        crate::compile::ir::Sel::Whole,
-                    )],
-                )
-                .into()
-            }
             // A number (a point's coordinate, `$P.xs`'s entry, #2989): its
             // number as math, which a write of a number through the list
             // lands on; a symbol it takes none of (a number is no math).
@@ -1522,7 +1599,7 @@ pub mod tuple {
         tags: ["tuple"],
         flags: [copyable, internal, owned],
         roles: [Item],
-        text: Math(value, x1),
+        text: Held(value),
         default_prop: value,
         props {
             n: by_planner { rendered },

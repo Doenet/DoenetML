@@ -5,6 +5,7 @@
 mod common;
 
 use cells_core::Document;
+use cells_core::testing::reference;
 use cells_core::testing::test_utils::{dast_json, load, load_error};
 use common::{set, text, type_into, v};
 
@@ -162,19 +163,13 @@ fn an_extend_of_a_reactive_choice_is_of_its_cases_one_component() {
     }
 }
 
-/// Cases whose components join at no type, or a conditional content with
-/// no else (its implicit case holds nothing), are no one component.
+/// Cases whose components join at no type are no one component.
 #[test]
 fn an_extend_of_a_choice_with_no_one_component_is_refused() {
-    for cases in [
-        r#"<case condition="$b"><text>a</text></case><else><math>x</math></else>"#,
-        r#"<case condition="$b"><math>y</math></case>"#,
-    ] {
-        let (code, _) = load_error(&format!(
-            r#"<booleanInput name="b"/><conditionalContent name="cc">{cases}</conditionalContent><math name="y" extend="$cc"/>"#
-        ));
-        assert_eq!(code, "doenet-e0065", "{cases}");
-    }
+    let (code, _) = load_error(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><text>a</text></case><else><math>x</math></else></conditionalContent><math name="y" extend="$cc"/>"#,
+    );
+    assert_eq!(code, "doenet-e0065");
 }
 
 /// An extend of an interface name that is a group of one list holds that
@@ -1198,6 +1193,153 @@ fn a_copy_of_a_repeat_in_a_branch_is_in_a_copy_of_its_choice() {
     assert_eq!(errors, 1, "{:?}", doc.diagnostics());
 }
 
+/// What a copy of a choice writes inside comes after its source's
+/// (COPIES-1.10): options to pick from, cases to show, through a copy of
+/// the copy and a container shown again or copied.
+#[test]
+fn a_copy_of_a_choice_adds_its_own_branches() {
+    let sorted = |s: &str| {
+        let mut c: Vec<char> = s.chars().filter(|c| c.is_alphabetic()).collect();
+        c.sort_unstable();
+        c.into_iter().collect::<String>()
+    };
+    for seed in 0..4 {
+        let doc = load_seeded(
+            r#"<group name="g"><p name="p"><select name="s"><option><text>a</text></option></select></p><p name="q"><select name="t" copy="$s" numToSelect="2"><option><text>b</text></option></select></p><p name="r"><select name="u" copy="$t" numToSelect="3"><option><text>c</text></option></select></p></group>
+<group name="h" extend="$g"/><group name="k" copy="$g"/>"#,
+            seed,
+        );
+        assert_eq!(sorted(&text(&doc, "q")), "ab");
+        assert_eq!(sorted(&text(&doc, "r")), "abc");
+        assert_eq!(text(&doc, "h.r"), text(&doc, "r"));
+        assert_eq!(sorted(&text(&doc, "k.r")), "abc");
+        assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    }
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="c" condition="$b">yes</conditionalContent><p name="p"><conditionalContent name="d" copy="$c"><else>no</else></conditionalContent></p><p name="q"><conditionalContent extend="$d"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("no", "no"));
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("yes", "yes"));
+}
+
+/// An extend of a choice is the same choice again: what would choose
+/// otherwise is an error at it (REFERENCES-1.9).
+#[test]
+fn an_extend_of_a_choice_cannot_change_what_it_chooses() {
+    for (extend, code) in [
+        (
+            r#"<select extend="$s"><option><text>b</text></option></select>"#,
+            "doenet-e0057",
+        ),
+        (r#"<select extend="$s" numToSelect="1"/>"#, "doenet-e0056"),
+        (
+            r#"<conditionalContent extend="$c"><else>no</else></conditionalContent>"#,
+            "doenet-e0057",
+        ),
+        (
+            r#"<conditionalContent extend="$c" condition="true"/>"#,
+            "doenet-e0056",
+        ),
+        (r#"<select extend="$s" hide/>"#, ""),
+    ] {
+        let doc = load(&format!(
+            r#"<select name="s"><option><text>a</text></option></select><conditionalContent name="c" condition="false">yes</conditionalContent><p>{extend}</p>"#
+        ))
+        .unwrap();
+        let want: Vec<&str> = Some(code).filter(|c| !c.is_empty()).into_iter().collect();
+        assert_eq!(codes_of(&doc), want, "{extend}");
+    }
+}
+
+/// A choice in a copied select's option that extends another is still that
+/// one; the copy's count is its own, not the inner select's.
+#[test]
+fn a_choice_inside_a_copied_option_is_read_as_written() {
+    let doc = load(
+        r#"<select name="s"><option><conditionalContent extend="$c"/></option></select><conditionalContent name="c" condition="true"><text>hi</text></conditionalContent><p name="p"><select copy="$s"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "hi");
+}
+
+/// A pick of a bare text or a math, read whole by a `<text>`, is an error
+/// at the text.
+#[test]
+fn a_pick_of_text_or_a_math_read_by_a_text_is_an_error() {
+    let doc = load(
+        r#"<select name="s"><option>x</option><option><math>4</math></option></select><text name="t">$s</text>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+}
+
+/// A copy of a copy is written with what each wrote: the condition the
+/// first gave, the content each joined to the one case (COPIES-1.12), a
+/// count that is no literal.
+#[test]
+fn a_copy_of_a_copied_choice_keeps_what_the_first_wrote() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="c" condition="$b">yes</conditionalContent>
+<conditionalContent name="d" copy="$c" condition="true"><text>more</text></conditionalContent>
+<p name="p"><conditionalContent name="e" copy="$d"/></p><p name="q"><conditionalContent copy="$e"><text>still</text></conditionalContent></p><p name="r"><conditionalContent extend="$d"/></p>
+<p name="u"><conditionalContent copy="$c" condition="false"><else>no</else></conditionalContent></p>"#,
+    )
+    .unwrap();
+    for on in [0.0, 1.0] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), "yesmore");
+        assert_eq!(text(&doc, "q"), "yesmorestill");
+        assert_eq!(text(&doc, "r"), "yesmore");
+        assert_eq!(text(&doc, "u"), "no");
+    }
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+
+    let doc = load(
+        r#"<integer name="n">2</integer><select name="s" numToSelect="$n"><option><text>a</text></option><option><text>b</text></option></select><select name="t" copy="$s"/><p name="p"><select copy="$t"/></p><p name="q"><select extend="$t"/></p>"#,
+    )
+    .unwrap();
+    for name in ["p", "q"] {
+        let shown = text(&doc, name);
+        assert!(
+            shown.contains('a') && shown.contains('b'),
+            "{name}: {shown}"
+        );
+    }
+}
+
+/// A condition beside cases is ignored, with a warning at it, written on
+/// the conditional or on a copy of one written with cases
+/// (conditionalContent.condition-with-cases, COPIES-1.12).
+#[test]
+fn a_condition_beside_cases_is_ignored_with_a_warning() {
+    let doc = load(
+        r#"<p name="p"><conditionalContent name="c" condition="false"><case condition="true">A</case></conditionalContent></p><p name="q"><conditionalContent copy="$c"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!((&*text(&doc, "p"), &*text(&doc, "q")), ("A", "A"));
+    assert_eq!(codes_of(&doc), ["doenet-w0079"]);
+    let doc = load(
+        r#"<conditionalContent name="c"><case condition="true">A</case></conditionalContent><p name="q"><conditionalContent copy="$c" condition="false"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "A");
+    assert_eq!(codes_of(&doc), ["doenet-w0079"]);
+}
+
+/// A copied feedback takes the condition written on it (COPIES-1.12).
+#[test]
+fn a_copy_of_a_feedback_takes_the_condition_it_writes() {
+    let doc = load(
+        r#"<feedback name="f" condition="true"><p>fb</p></feedback><section name="q"><feedback copy="$f" condition="false"/></section><section name="r"><feedback copy="$f"/></section>"#,
+    )
+    .unwrap();
+    assert!(!text(&doc, "q").contains("fb"));
+    assert!(text(&doc, "r").contains("fb"));
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+}
+
 /// An index after a group whose one component is a reference in error, or
 /// on a cycle, is a blank: the error is where that reference is written
 /// (DIAGNOSTICS-2.4, NAMES-1.7, #4584).
@@ -1246,4 +1388,749 @@ fn an_index_into_items_of_several_in_one_case_is_the_every_branch_error() {
             .collect();
         assert_eq!(codes, ["doenet-e0094"], "{at}");
     }
+}
+
+/// A group made from a conditional shows its case, and content written in
+/// the group comes after it, for a select's pick too (COPIES-1.10).
+#[test]
+fn a_group_made_from_a_choice_shows_it_and_its_own_content() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math name="x">6</math></case><else><math name="x">7</math></else></conditionalContent>
+<p name="p"><group extend="$cc"/></p>
+<p name="q"><group name="g" extend="$cc"><text name="y">more</text></group>|$g.x|$g.y|<group extend="$g"/>|<group copy="$g"/></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "7");
+    assert_eq!(text(&doc, "q"), "7more|7|more|7more|7more");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "6");
+    assert_eq!(text(&doc, "q"), "6more|6|more|6more|6more");
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    let doc = load(
+        r#"<select name="s"><option><math>6</math></option></select><p name="p"><group extend="$s"><text>more</text></group>|<group copy="$s"><text>more</text></group></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "6more|6more");
+}
+
+/// A math made from a conditional is the component its case shows, beside
+/// a setup too, and is missing, with an info at it, while none is
+/// (VALUES-1.2).
+#[test]
+fn a_math_made_from_a_conditional_with_no_else() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><setup><number name="n">3</number></setup><math>x+$n</math></case></conditionalContent><p name="p">|<math extend="$cc"/>|</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-i0055"]);
+    assert_eq!(text(&doc, "p"), "|\u{ff3f}|");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "|x + 3|");
+}
+
+/// A group copied from a conditional holds the case shown when it was
+/// made, and so does a group made from that one or a copy of a container
+/// holding it (COPIES-1.1); its own `hide` hides it.
+#[test]
+fn a_group_copied_from_a_conditional_holds_its_case() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b">yes</case><else>no</else></conditionalContent>
+<p name="p"><group copy="$cc" name="g"/>|<group copyWithState="$cc"/>|<group extend="$g"/>|<group copy="$g"/>|<group copy="$cc"><text>more</text></group>|<group copy="$cc" hide/></p>
+<p name="q"><group extend="$cc" name="h"/>|<group extend="$h"/>|<conditionalContent copy="$cc"/></p>
+<section name="n"><group copy="$cc"/></section><section name="m" extend="$n"/>"#,
+    )
+    .unwrap();
+    for (on, live) in [(0.0, "no"), (1.0, "yes"), (0.0, "no")] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), "no|no|no|no|nomore|");
+        assert_eq!(text(&doc, "q"), format!("{live}|{live}|{live}"));
+        assert_eq!((&*text(&doc, "n"), &*text(&doc, "m")), ("no", "no"));
+    }
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+}
+
+/// A group made from a conditional shows its case, as the conditional does,
+/// by name and by index, in a copy of the group and in a case of another
+/// conditional too (REFERENCES-2.2, #3811).
+#[test]
+fn a_group_made_from_a_conditional_shows_its_case() {
+    let cc = r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent>"#;
+    for (rest, before, after) in [
+        (
+            r#"<p name="p"><group name="g" extend="$cc"/>;<group extend="$g"/>;$g;$g[2]</p>"#,
+            "3, 4, 5;3, 4, 5;3, 4, 5;4",
+            "1, 2;1, 2;1, 2;2",
+        ),
+        (
+            r#"<conditionalContent name="dd"><else><group extend="$cc"/></else></conditionalContent><p name="p">$dd</p>"#,
+            "3, 4, 5",
+            "1, 2",
+        ),
+        (
+            r#"<conditionalContent name="dd"><else><conditionalContent extend="$cc"/></else></conditionalContent><p name="p">$dd</p>"#,
+            "3, 4, 5",
+            "1, 2",
+        ),
+        (
+            r#"<p name="p"><group extend="$e"/>;<conditionalContent extend="$e"/></p><conditionalContent name="e"><else>$cc|$r|$h</else></conditionalContent><repeat name="r" for="7 8" valueName="v"><math>$v</math></repeat><group name="h"><math>6</math></group>"#,
+            "3, 4, 5|7, 8|6;3, 4, 5|7, 8|6",
+            "1, 2|7, 8|6;1, 2|7, 8|6",
+        ),
+    ] {
+        let mut doc = load(&format!("{cc}{rest}")).unwrap();
+        assert_eq!(text(&doc, "p"), before, "{rest}");
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{rest}: {:?}",
+            doc.diagnostics()
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), after, "{rest}");
+    }
+}
+
+/// A conditional or a select copied into itself, alone or through another,
+/// is an error at each copy, and the rest shows (NAMES-1.7).
+#[test]
+fn a_choice_copied_into_itself_is_a_cycle() {
+    for (tag, branch) in [("conditionalContent", "else"), ("select", "option")] {
+        for made in [tag, "group"] {
+            let one = format!(
+                r#"<{tag} name="c"><{branch}>a<{made} extend="$c"/></{branch}></{tag}><p name="p">$c</p>"#
+            );
+            let two = format!(
+                r#"<{tag} name="c"><{branch}>a<{made} extend="$d"/><{made} extend="$d"/></{branch}></{tag}><{tag} name="d"><{branch}>b<{made} extend="$c"/><{made} extend="$c"/></{branch}></{tag}><p name="p">$c</p>"#
+            );
+            for (doc, errors) in [(one, 1), (two, 4)] {
+                let d = load(&doc).unwrap();
+                assert!(text(&d, "p").starts_with('a'), "{doc}");
+                let codes: Vec<_> = d
+                    .diagnostics()
+                    .iter()
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes, vec!["doenet-e0005"; errors], "{doc}");
+            }
+        }
+    }
+}
+
+/// Lists of different lengths named alike in the cases are refused by that
+/// name in a copy of the conditional too, not shown with blanks past the
+/// shorter one's end.
+#[test]
+fn lists_of_different_lengths_in_an_extended_conditional_are_refused_by_name() {
+    for tag in ["conditionalContent", "group"] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x">3 4 5</list></else></conditionalContent><{tag} name="d" extend="$cc"/><{tag} name="k" extend="$d"/><p>$d.x</p><p>$k.x</p>"#
+        ))
+        .unwrap();
+        let codes: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(codes, ["cells-unsupported"; 2], "{tag}");
+    }
+}
+
+/// A copy of a group made from a conditional, or of one made from that,
+/// holds the case shown when it was made too (#3841).
+#[test]
+fn a_group_copied_through_a_group_of_a_conditional_is_not_linked() {
+    for of in ["$cc", "$g", "$h"] {
+        for copy in ["copy", "copyWithState"] {
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math>1</math></case><else><math>2</math></else></conditionalContent><group name="g" extend="$cc"/><group name="h" extend="$g"/><p name="p"><group {copy}="{of}"/></p>"#
+            ))
+            .unwrap();
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), "2", "{copy} {of}");
+            assert!(
+                codes_of(&doc).is_empty(),
+                "{copy} {of}: {:?}",
+                codes_of(&doc)
+            );
+        }
+    }
+}
+
+/// An input in a conditional is read by name, though another conditional's
+/// case holds that conditional again.
+#[test]
+fn an_input_of_a_conditional_shown_again_in_a_case_is_read() {
+    for made in ["conditionalContent", "group"] {
+        let mut doc = load(&format!(
+            r#"<conditionalContent name="cc"><else><mathInput name="mi" prefill="2"/></else></conditionalContent><conditionalContent name="dd"><else><{made} name="ee" extend="$cc"/></else></conditionalContent><p name="p">$cc.mi $dd.ee.mi</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "2 2", "{made}");
+        type_into(&mut doc, "cc.mi", "5");
+        assert_eq!(text(&doc, "p"), "5 5", "{made}");
+    }
+}
+
+/// A value copied from what a conditional's cases name or hold is made of
+/// the case shown when it is made, and an input so copied keeps its own
+/// state (COPIES-1.1); an extend follows the case.
+#[test]
+fn a_value_copied_from_a_case_holds_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><math copy="$cc.x"/>|<math name="w" copyWithState="$cc.x"/>|<math copy="$cc"/>|<text copy="$cc"/>|$w.value|<math extend="$w"/>|<math extend="$cc.x"/></p>
+<conditionalContent name="ci"><case condition="$b"><mathInput name="x" prefill="1"><label>x</label></mathInput></case><else><mathInput name="x" prefill="2"><label>x</label></mathInput></else></conditionalContent>
+<mathInput name="k" copy="$ci.x"/><p name="q">$k.value $ci.x.value</p>
+<conditionalContent name="cl"><case condition="$b"><list name="l">1 2</list></case><else><list name="l">3 4</list></else></conditionalContent><p name="r"><list copy="$cl.l"/></p>
+<conditionalContent name="cp"><case condition="$b"><point name="P">(1,2)</point></case><else><point name="P">(3,4)</point></else></conditionalContent><point name="Q" copy="$cp.P"/><p name="s">$Q.x</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2|2|2|2|2|2|2");
+    assert_eq!(text(&doc, "q"), "2 2");
+    type_into(&mut doc, "k", "7");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2|2|2|2|2|2|1");
+    assert_eq!(text(&doc, "q"), "7 1");
+    assert_eq!(text(&doc, "r"), "3, 4");
+    assert_eq!(text(&doc, "s"), "3");
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+}
+
+/// What is copied whole from a hidden conditional is hidden with it, as an
+/// extend is; what is copied from a name in it is shown (INHERITANCE-2.4).
+#[test]
+fn a_copy_of_a_hidden_conditional_is_hidden_with_it() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc" hide="$b"><case condition="true"><math name="x">1</math></case><else><math name="x">2</math></else></conditionalContent>
+<p name="p"><math copy="$cc"/>|<math copy="$cc.x"/>|<math extend="$cc"/>|<math extend="$cc.x"/>|<group copy="$cc"/>|<conditionalContent copy="$cc"/>|<math copyWithState="$cc"/>|<math copy="$cc" hide="false"/></p>"#,
+    )
+    .unwrap();
+    for (on, shown) in [
+        (0.0, "1|1|1|1|1|1|1|1"),
+        (1.0, "|1||1||||1"),
+        (0.0, "1|1|1|1|1|1|1|1"),
+    ] {
+        set(&mut doc, "b", "value", on);
+        assert_eq!(text(&doc, "p"), shown);
+    }
+}
+
+/// A setup beside the one component of an option, a case or a group is no
+/// component of it (LISTS-2.4): among a list's items, the wrapper is that
+/// component.
+#[test]
+fn a_setup_in_a_wrapper_among_a_lists_items_is_no_item() {
+    let one = r#"<math name="e">1</math><setup><number name="k">3</number></setup>"#;
+    for wrapper in [
+        format!("<select><option>{one}</option></select>"),
+        format!("<conditionalContent><else>{one}</else></conditionalContent>"),
+        format!("<group>{one}</group>"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l">{wrapper} <math>2</math></list><p name="p">$l;$l[1];$l.numItems;$e</p>"#
+        ))
+        .unwrap();
+        assert_eq!(text(&doc, "p"), "1, 2;1;2;1", "{wrapper}");
+        assert_eq!(
+            doc.diagnostics().len(),
+            0,
+            "{wrapper}: {:?}",
+            doc.diagnostics()
+        );
+    }
+}
+
+/// A literal index past what every case holds, or below 1, is an error at
+/// the reference (DIAGNOSTICS-2.7), in a copy of the conditional as in the
+/// conditional itself.
+#[test]
+fn an_index_past_every_case_is_an_error_through_copies_too() {
+    let repeat = |of: &str| format!(r#"<repeat for="{of}" valueName="v"><math>$v</math></repeat>"#);
+    for (first, second, k) in [
+        (
+            "<list>1 2</list>".to_string(),
+            "<list>3 4 5</list>".into(),
+            4,
+        ),
+        (
+            "<math>(1,2)</math>".into(),
+            "<math>(3,4,5)</math>".into(),
+            4,
+        ),
+        ("<math>1</math>".into(), "<math>2</math>".into(), 1),
+        (repeat("1 2"), repeat("3 4 5"), 4),
+        (repeat("1 2"), repeat("3 4 5"), 0),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{first}</case><else>{second}</else></conditionalContent><conditionalContent name="d" extend="$cc"/><conditionalContent name="e" extend="$d"/><group name="g" extend="$e"/><p name="p">$cc[{k}]|$d[{k}]|$e[{k}]|$g[{k}]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            text(&doc, "p"),
+            "\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}",
+            "{second} {k}"
+        );
+        let errors: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert_eq!(errors.len(), 4, "{second} {k}: {errors:?}");
+    }
+}
+
+/// An index some case has is that case's entry while it shows, whichever
+/// case is written first, and however each writes its entries.
+#[test]
+fn an_index_one_case_has_is_its_entry_whichever_is_first() {
+    let doc_of = |first: &str, second: &str| {
+        load(&format!(
+            r#"<booleanInput name="b"/><setup><math name="m">(7,8,9)</math></setup><conditionalContent name="cc"><case condition="$b"><math name="x">{first}</math></case><else><math name="x">{second}</math></else></conditionalContent><p name="p">$cc[3];$cc.x[3];$cc.x.value[3];$cc[1]</p>"#
+        ))
+        .unwrap()
+    };
+    for (first, second, before, after) in [
+        ("(1,2)", "(3,4,5)", "5;5;5;3", "_;_;_;1"),
+        ("(3,4,5)", "(1,2)", "_;_;_;1", "5;5;5;3"),
+        ("(1,2)", "$m", "9;9;9;7", "_;_;_;1"),
+    ] {
+        let mut doc = doc_of(first, second);
+        assert_eq!(
+            doc.diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .count(),
+            0,
+            "{first} {second}"
+        );
+        assert_eq!(
+            text(&doc, "p"),
+            before.replace('_', "\u{ff3f}"),
+            "{first} {second}"
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(
+            text(&doc, "p"),
+            after.replace('_', "\u{ff3f}"),
+            "{first} {second}"
+        );
+    }
+}
+
+/// A list joins the list a choice in it shows, named or written, entry by
+/// entry (LISTS-2.4, #4531), by the case shown.
+#[test]
+fn a_list_joins_the_list_a_choice_shows() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/>
+<select name="s"><option><list>1 2 3</list></option></select>
+<conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5 6</list></else></conditionalContent>
+<p name="p1"><list name="u">$s 9</list>|$u[4]|$u.numItems</p>
+<p name="p2"><list><select><option><list>1 2 3</list></option></select> 9</list></p>
+<p name="p3"><list name="w">$cc 9</list>|$w[2]|$w.numItems</p>
+<p name="p4"><mean>$s</mean>|<max>$cc 2</max>|<sort>$s 0</sort></p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    assert_eq!(text(&doc, "p1"), "1, 2, 3, 9|9|4");
+    assert_eq!(text(&doc, "p2"), "1, 2, 3, 9");
+    assert_eq!(text(&doc, "p3"), "4, 5, 6, 9|5|4");
+    assert_eq!(text(&doc, "p4"), "2|6|0, 1, 2, 3");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p3"), "1, 2, 3, 9|2|4");
+    assert_eq!(text(&doc, "p4"), "2|3|0, 1, 2, 3");
+}
+
+/// One whose cases hold lists of different lengths is refused where it is
+/// an item, never read as one entry.
+#[test]
+fn a_choice_of_lists_of_different_lengths_is_no_item() {
+    let doc = load(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list>1 2 3</list></case><else><list>4 5</list></else></conditionalContent><list name="w">$cc 9</list>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-unsupported"]);
+}
+
+/// A select of several written in a list gives its picks, as one named
+/// there does; picks that are lists are an error at it (LISTS-2.11).
+#[test]
+fn a_select_of_several_written_in_a_list_gives_its_picks() {
+    let doc = load(
+        r#"<p name="p"><list name="w"><select numToSelect="2"><option><number>1</number></option><option><number>1</number></option></select> 9</list>|$w[2]|$w.numItems</p>"#,
+    )
+    .unwrap();
+    assert!(codes_of(&doc).is_empty(), "{:?}", codes_of(&doc));
+    assert_eq!(text(&doc, "p"), "1, 1, 9|1|3");
+    let doc = load(
+        r#"<list><select numToSelect="2"><option><list>1 2</list></option><option><list>1 2</list></option></select> 9</list>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["cells-list-of-lists"]);
+}
+
+#[test]
+fn an_index_into_a_collection_every_case_has_reads_the_shown_cases_item_anywhere() {
+    let errors = |doc: &Document| {
+        doc.diagnostics()
+            .iter()
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .count()
+    };
+    let cases = |a: &str, b: &str| {
+        format!(
+            r#"<mathInput name="k" prefill="1"/><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><repeat name="x" for="1 2" valueName="v">{a}</repeat></case><else><repeat name="x" for="3 4 5" valueName="v">{b}</repeat></else></conditionalContent>"#
+        )
+    };
+    let maths = cases("<math>$v</math>", "<math>$v</math>");
+    // A tag made from it, math written around it, a property and a name
+    // after it, and past what one case has (#4584, ADR 0143).
+    let mut doc = load(&format!(
+        r#"{maths}<p name="p"><math extend="$cc.x[1]"/>;<math>$cc.x[2]+1</math>;$cc.x[2].value;$cc.x[1].v;<math extend="$cc[2]"/>;<math extend="$cc.x[3]"/></p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "3;4 + 1;4;3;4;5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1;2 + 1;2;1;2;\u{ff3f}");
+    // By a cell, from an iteration too.
+    let mut doc = load(&format!(
+        r#"{maths}<p name="p">$cc.x[$k];<math extend="$cc.x[$k]"/>;<repeat for="7 8" valueName="w"><math>$cc.x[$k+1]+$w</math></repeat></p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "3;3;4 + 7, 4 + 8");
+    type_into(&mut doc, "k", "2");
+    assert_eq!(text(&doc, "p"), "4;4;5 + 7, 5 + 8");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2;2;\u{ff3f} + 7, \u{ff3f} + 8");
+    // Points, a coordinate after the index.
+    let points = cases("<point>($v,1)</point>", "<point>($v,2)</point>");
+    let mut doc = load(&format!(
+        r#"{points}<graph><point name="P" extend="$cc.x[2]"/></graph><p name="p">$P;$cc.x[2].x</p>"#
+    ))
+    .unwrap();
+    assert_eq!(errors(&doc), 0);
+    assert_eq!(text(&doc, "p"), "(4, 2);4");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "(2, 1);2");
+}
+
+#[test]
+fn a_component_a_cell_picks_in_each_case_is_refused_where_it_is_read() {
+    // Refused at the reference: it was a panic, or a blank with no message.
+    let paragraphs = r#"<repeat name="x" for="1 2" valueName="v"><p>$v</p></repeat>"#;
+    let select = r#"<select name="x" numToSelect="2"><option><math>5</math></option><option><math>5</math></option></select>"#;
+    for (held, read) in [
+        (paragraphs, r#"$cc.x[$k]"#),
+        (paragraphs, r#"<p extend="$cc.x[$k]"/>"#),
+        (select, r#"<p>$cc.x[$k]</p>"#),
+    ] {
+        let doc = load(&format!(
+            r#"<mathInput name="k" prefill="1"/><booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{held}</case><else>{held}</else></conditionalContent><section>{read}</section><p name="after">seen</p>"#
+        ))
+        .unwrap();
+        assert_eq!(
+            doc.diagnostics()
+                .iter()
+                .filter(|d| d.code == "cells-unsupported")
+                .count(),
+            1,
+            "{read}"
+        );
+        assert_eq!(text(&doc, "after"), "seen");
+    }
+}
+
+#[test]
+fn a_conditional_is_the_one_value_its_cases_show_however_they_hold_it() {
+    // A conditional, a one-pick select, a group, and references to them, in
+    // the cases (CHOICES-1.8, #3015).
+    let cond = |name: &str, a: &str, b: &str| {
+        format!(
+            r#"<conditionalContent name="{name}"><case condition="$b">{a}</case><else>{b}</else></conditionalContent>"#
+        )
+    };
+    let select = |k: u32| format!("<select><option><math>{k}</math></option></select>");
+    let group = |k: u32| format!("<group><math>{k}</math></group>");
+    let nested = |x: u32, y: u32| {
+        cond(
+            "inner",
+            &format!("<math>{x}</math>"),
+            &format!("<math>{y}</math>"),
+        )
+        .replace(" name=\"inner\"", "")
+    };
+    let through = format!(
+        r#"<group name="g2"><math>7</math></group>{}{}"#,
+        cond("g1", "$g2", "$g2"),
+        cond("cc", "$g1", "$g1")
+    );
+    for (setup, off, on) in [
+        (cond("cc", "<math>1</math>", "<math>4</math>"), 4, 1),
+        (cond("cc", &nested(1, 2), &nested(3, 4)), 4, 1),
+        (cond("cc", &nested(1, 2), "<math>4</math>"), 4, 1),
+        (cond("cc", &select(1), &select(4)), 4, 1),
+        (cond("cc", &group(1), &group(4)), 4, 1),
+        (through, 7, 7),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><setup>{setup}</setup><p name="p"><math>$cc+1</math>|$cc|<math extend="$cc"/>|<number>$cc</number>|<boolean>$cc = {off}</boolean></p>"#
+        ))
+        .unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .all(|d| d.kind != cells_core::DiagnosticKind::Error),
+            "{setup}"
+        );
+        assert_eq!(
+            text(&doc, "p"),
+            format!("{off} + 1|{off}|{off}|{off}|true"),
+            "{setup}"
+        );
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(
+            text(&doc, "p"),
+            format!("{on} + 1|{on}|{on}|{on}|{}", on == off),
+            "{setup}"
+        );
+    }
+    // With no else, nothing while no case is shown; a boolean is never
+    // blank (VALUES-1.3).
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><math>3</math></case></conditionalContent><conditionalContent name="cb"><case condition="$b"><boolean>true</boolean></case></conditionalContent></setup><p name="p"><number>$cc</number>|<boolean>$cb</boolean></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "\u{ff3f}|false");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "3|true");
+}
+
+#[test]
+fn a_group_named_after_an_index_in_each_case_is_copied_as_the_shown_cases() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><setup><conditionalContent name="cc"><case condition="$b"><repeat name="r" for="1 2"><group name="m"><math>x</math></group></repeat></case><else><repeat name="r" for="1 2"><group name="m"><math>y</math></group></repeat></else></conditionalContent></setup><p name="p"><group extend="$cc.r[1].m"/>|<math>$cc.r[2].m+1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "y|y + 1");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "x|x + 1");
+}
+
+#[test]
+fn an_index_after_a_conditional_named_in_each_option_is_the_every_branch_error() {
+    // The conditionals differ from option to option, or one holds several
+    // in a case (CHOICES-1.8): the error is the index's, bare and on a tag.
+    let cond = |a: &str, b: &str| {
+        format!(
+            r#"<option><conditionalContent name="cc"><case condition="$b">{a}</case><else>{b}</else></conditionalContent></option>"#
+        )
+    };
+    let maths = cond("<math>1</math>", "<math>2</math>");
+    let texts = cond("<text>a</text>", "<text>b</text>");
+    let several = cond("<math>1</math><math>2</math>", "<math>3</math>");
+    for (options, says) in [
+        (format!("{maths}{texts}"), "in one option of `s`"),
+        (format!("{several}{several}"), "case 1 holds several"),
+    ] {
+        for read in ["$s.cc[1]", r#"<math extend="$s.cc[1]"/>"#] {
+            let doc = load(&format!(
+                r#"<booleanInput name="b"/><select name="s">{options}</select><p>{read}</p>"#
+            ))
+            .unwrap();
+            let errors: Vec<_> = doc
+                .diagnostics()
+                .iter()
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .collect();
+            assert_eq!(errors.len(), 1, "{read}: {errors:?}");
+            assert_eq!(errors[0].code, "doenet-e0095", "{read}");
+            assert!(errors[0].message.contains(says), "{}", errors[0].message);
+        }
+    }
+}
+
+#[test]
+fn a_group_in_a_case_made_from_an_iteration_holding_a_repeat_does_not_fail_the_document() {
+    // A copy of it is a copy of a repeat written in the source (#3811).
+    let doc = load(
+        r#"<booleanInput name="b"/><repeat name="r" for="1 2" valueName="v"><repeatForSequence length="2"><math>x</math></repeatForSequence></repeat>
+        <conditionalContent name="cc"><case condition="$b"><group name="x"><math>a</math><math>b</math></group></case><else><group name="x" extend="$r[1]"/></else></conditionalContent>
+        <group name="g" extend="$cc.x"/><p name="p">[$g[2]]</p><p name="q">fine</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "[\u{ff3f}]");
+    assert_eq!(text(&doc, "q"), "fine");
+}
+
+/// The codes of `doc`'s errors and warnings.
+fn told(doc: &Document) -> Vec<&'static str> {
+    doc.diagnostics()
+        .iter()
+        .filter(|d| {
+            matches!(
+                d.kind,
+                cells_core::DiagnosticKind::Error | cells_core::DiagnosticKind::Warning
+            )
+        })
+        .map(|d| d.code)
+        .collect()
+}
+
+#[test]
+fn a_group_of_one_repeat_named_in_each_case_is_that_repeat() {
+    // LISTS-2.4: written in the case, made from an iteration, or around
+    // the conditional.
+    let group = |w: &str| {
+        format!(
+            r#"<group name="x"><repeat for="{w}" valueName="w"><math>$w</math></repeat></group>"#
+        )
+    };
+    let mut doc = load(&format!(
+        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{}</case><else>{}</else></conditionalContent>
+        <p name="p">$cc.x[2] <math>$cc.x[1]+1</math> <math extend="$cc.x[2]"/> [<group name="g" extend="$cc.x"/>] $g[2]</p>"#,
+        group("7 8"),
+        group("1 2 3")
+    ))
+    .unwrap();
+    assert_eq!(told(&doc), [""; 0]);
+    assert_eq!(text(&doc, "p"), "2 1 + 1 2 [1, 2, 3] 2");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "8 7 + 1 8 [7, 8] 8");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><repeat name="r" for="5 2" valueName="v"><repeatForSequence length="2" valueName="w"><math>$v$w</math></repeatForSequence></repeat>
+        <conditionalContent name="cc"><case condition="$b"><group name="x" extend="$r[2]"/></case><else><group name="x" extend="$r[1]"/></else></conditionalContent>
+        <p name="p">$cc.x[2] [<group extend="$cc.x"/>] [<group copy="$cc.x"/>]</p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), [""; 0]);
+    assert_eq!(text(&doc, "p"), "5 * 2 [5 * 1, 5 * 2] [5 * 1, 5 * 2]");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "2 * 2 [2 * 1, 2 * 2] [5 * 1, 5 * 2]");
+
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="g"><conditionalContent><case condition="$b"><repeat for="7 8" valueName="w"><math>$w</math></repeat></case><else><repeat for="1 2 3" valueName="w"><math>$w</math></repeat></else></conditionalContent></group><p name="p">$g[2] <math>$g[2]+1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "2 2 + 1");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "8 8 + 1");
+}
+
+#[test]
+fn a_group_of_several_beside_a_group_of_one_repeat_is_the_every_branch_error() {
+    let several = r#"<group name="x"><math>a</math><math>b</math></group>"#;
+    let one = r#"<group name="x"><repeat for="1 2"><math>c</math></repeat></group>"#;
+    for (a, b) in [(several, one), (one, several)] {
+        for read in ["$cc.x[2]", r#"<group extend="$cc.x"/>"#, "$cc.x"] {
+            let doc = load(&format!(
+                r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b">{a}</case><else>{b}</else></conditionalContent><p>{read}</p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), ["doenet-e0094"], "{read}: {a} {b}");
+        }
+    }
+}
+
+/// A group made from a group every case names holds what the case shown
+/// names, by its names too, and a copy of it does (REFERENCES-2.2, #4596).
+#[test]
+fn a_group_made_from_a_group_named_in_every_case_follows_the_case() {
+    for (one, two, first, second) in [
+        // One value in each: read through the name.
+        (
+            r#"<math name="m">1</math>"#,
+            r#"<math name="m">2</math>"#,
+            "2|2|2|2",
+            "1|1|2|1",
+        ),
+        // Several.
+        (
+            r#"<math name="m">1</math><text>u</text>"#,
+            r#"<math name="m">2</math><text>v</text>"#,
+            "2v|2v|2v|2",
+            "1u|1u|2v|1",
+        ),
+        // A point, no value.
+        (
+            r#"<point name="m">(1,2)</point>"#,
+            r#"<point name="m">(3,4)</point>"#,
+            "(3, 4)|(3, 4)|(3, 4)|(3, 4)",
+            "(1, 2)|(1, 2)|(3, 4)|(1, 2)",
+        ),
+    ] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><group name="x">{one}</group></case><else><group name="x">{two}</group></else></conditionalContent>
+            <p name="p"><group name="g" extend="$cc.x"/>|$g|<group copy="$x"/>|$g.m</p>"#
+        ))
+        .unwrap();
+        let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(told(&doc), Vec::<String>::new());
+        assert_eq!(p(&doc), first);
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(p(&doc), second);
+        assert_eq!(reference::check(&doc), None);
+    }
+}
+
+/// On a group's tag, a name the branches lack or give other types is the
+/// every-branch error at the reference, and what reads into the group is
+/// blank, with no error of its own (CHOICES-1.5, DIAGNOSTICS-2.4, #4596).
+#[test]
+fn a_group_made_from_a_name_the_cases_differ_on_is_the_every_branch_error() {
+    for (other, code) in [
+        (r#"<text name="x">t</text>"#, "doenet-e0094"),
+        (r#"<math name="y">2</math>"#, "doenet-e0093"),
+    ] {
+        let doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math name="x">1</math></case><else>{other}</else></conditionalContent>
+            <p name="p">[<group name="g" extend="$cc.x"/>|$g[2]|$g.m]</p>"#
+        ))
+        .unwrap();
+        assert_eq!(told(&doc), [code]);
+        assert_eq!(
+            doc.rendered_text(doc.resolve_path("p").unwrap()),
+            "[|\u{ff3f}|\u{ff3f}]"
+        );
+    }
+}
+
+/// An extend of a name in the cases shows by the display settings of the
+/// case shown, with nothing else reading the name.
+#[test]
+fn an_extend_of_a_name_in_the_cases_shows_by_the_case_s_settings() {
+    for ty in ["number", "math"] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><{ty} name="x" displayDigits="2">1.23456</{ty}></case><else><{ty} name="x" displayDigits="4">1.23456</{ty}></else></conditionalContent><p name="p"><{ty} extend="$x"/></p>"#
+        ))
+        .unwrap();
+        let p = |doc: &Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+        assert_eq!(p(&doc), "1.235");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(p(&doc), "1.2");
+    }
+}
+
+/// A number's extend has its source's display settings where it writes
+/// none, read by name too, of a name in the cases as of one written once;
+/// one it writes is its own (INHERITANCE-1.8). In a list, the list's come
+/// first (LISTS-1.5).
+#[test]
+fn an_extend_s_display_setting_read_by_name_is_its_source_s() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><conditionalContent><case condition="$b"><number name="x" displayDigits="2">1.23456</number></case><else><number name="x" displayDigits="4">1.23456</number></else></conditionalContent>
+        <p name="p"><number extend="$x" name="y"/> $y.displayDigits <number extend="$y" name="z" displayDigits="5"/> $z.displayDigits</p>
+        <number name="n" displayDigits="5">3.14159265</number><number extend="$n" name="m"/><p name="q">$m.displayDigits <list displayDigits="3"><number extend="$n"/><repeat for="1"><number extend="$n"/></repeat><number><number extend="$n"/></number></list></p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "p"), "1.235 4 1.2346 5");
+    assert_eq!(text(&doc, "q"), "5 3.14, 3.14, 3.14");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1.2 2 1.2346 5");
+    assert_eq!(reference::check(&doc), None);
 }

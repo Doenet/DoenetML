@@ -212,6 +212,24 @@ pub(crate) enum EntryOf {
     /// are is known as the document runs; each shows by the display
     /// settings of its own (LISTS-1.5, #4658).
     Piece(RefId),
+    /// Not a row but an operand, by its place among them, of a list that
+    /// puts its operands in an order of its own (a `<sort>`): the
+    /// reference naming it. The row that shows it, which the order says as
+    /// the document runs, shows by its display settings (#3857).
+    Operand(RefId),
+}
+
+/// Whose display settings fill in what an element does not write
+/// ([`ElemPlan::settings`]).
+#[derive(Debug, Clone)]
+pub(crate) struct SettingsOf {
+    /// The prop the element is a copy of (`extend="$c.radius"`), whose
+    /// owner's display settings they are (ADR 0107).
+    pub(crate) from: RefId,
+    /// The entry of a list the element shows alone (`<math>$l[$i]</math>`,
+    /// the item of a repeat over a list), whose settings come first
+    /// (LISTS-1.4, #3810).
+    pub(crate) entry: Option<RefId>,
 }
 
 /// What planning makes of one element, indexed by [`ElemId`] in its
@@ -233,10 +251,10 @@ pub(crate) struct ElemPlan {
     /// What the element is a copy of, if it is wired as one (not when it
     /// is an alias of an extended prop).
     pub(crate) extend: Option<RefId>,
-    /// The prop the element is a copy of (`extend="$c.radius"`), whose
-    /// owner's display settings fill in what it does not write (ADR
-    /// 0107).
-    pub(crate) settings_from: Option<RefId>,
+    /// What fills in the display settings it does not write, for the few
+    /// elements that show by another's: boxed, since every element pays
+    /// for what is held here.
+    pub(crate) settings: Option<Box<SettingsOf>>,
     /// What its `Component` and `After` attributes name (ADR 0040, 0042),
     /// each with the attribute's position among its type's declarations,
     /// in the order written: a build resolves each to a component.
@@ -258,7 +276,16 @@ pub(crate) struct ElemPlan {
     pub(crate) reads_as: Option<crate::components::ComponentType>,
     /// An answer with more than one response (`doenet-e0102`).
     pub(crate) several_responses: bool,
+    /// Its ports that hold the count of a collection it reads the first
+    /// [`MAX_LIVE_ITEMS`](crate::components::operators::sort::MAX_LIVE_ITEMS)
+    /// items of: a count the DoenetML fixes past that is an error at load
+    /// (`check_choices`).
+    pub(crate) capped: Vec<Port>,
 }
+
+// Every element pays for its plan's size at the load's peak: what few
+// elements need is boxed.
+const _: () = assert!(std::mem::size_of::<ElemPlan>() <= 160);
 
 impl ElemPlan {
     /// Whether a point list's children are made from what it extends: the
@@ -276,12 +303,13 @@ impl ElemPlan {
         hold: Hold(Vec::new()),
         from: None,
         extend: None,
-        settings_from: None,
+        settings: None,
         links: Vec::new(),
         entry_elems: Vec::new(),
         keeps_children: false,
         reads_as: None,
         several_responses: false,
+        capped: Vec::new(),
     };
 
     /// How many of the element's ports are public, for an element of
@@ -310,7 +338,8 @@ impl ElemPlan {
 /// The display props of a copy made whole from its referent
 /// ([`ListLen::AsReferent`]) that `plan`, of an element of type `ty`,
 /// gives a source of their own rather than the referent's: a `hide` it is
-/// hidden by too (INHERITANCE-2.4, #3897), a setting it writes. None
+/// hidden by too (INHERITANCE-2.4, #3897), a setting it writes, a flag
+/// (`fixed`) it writes or the container it sits in does (#4746). None
 /// written as a text or echoed, which the views read as written; none that
 /// reads a port of the element's own past the referent's, which such a
 /// copy does not have, nor a value a change sets.
@@ -325,8 +354,10 @@ pub(crate) fn own_settings(ty: ComponentType, plan: &ElemPlan) -> Vec<usize> {
         .iter()
         .enumerate()
         .filter(|(pi, d)| {
-            matches!(d.from, crate::components::PropFrom::Display)
-                && d.choices.is_none()
+            matches!(
+                d.from,
+                crate::components::PropFrom::Display | crate::components::PropFrom::Hold
+            ) && d.choices.is_none()
                 && d.echo.is_none()
                 && plan.props.get(*pi).is_some_and(of_its_own)
         })
@@ -397,6 +428,9 @@ pub(crate) struct SealedTemplate {
 pub(crate) struct Outlined {
     /// (template, element) of the repeat or choice this template belongs to.
     pub(crate) parent: Option<(TemplateId, ElemId)>,
+    /// The source document the element holding the template came from
+    /// (NAMES-1.6), whose names its root holds: 0 for the document itself.
+    pub(in crate::compile) doc: u32,
     /// The `<case>` or `<else>` a choice's branch is written in, whose
     /// inherited attributes (`fixed`, ...) its content takes, as from an
     /// element around it: a case is no element of its own.

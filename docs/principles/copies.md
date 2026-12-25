@@ -279,14 +279,6 @@ steps:
       expect: { shows: "[true] [1] [7]" }
     - do: reload
       expect: { shows: "[true] [1] [7]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copy=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case
@@ -644,14 +636,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] m: [1] m: [7]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case
@@ -678,14 +662,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] [1] [5]" }
-expectedFailures:
-    cells:
-        ref: "#3841"
-        reason: "a <group> can't be made from a <conditionalContent>"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error doenet-e0065 at "<group copyWithState=\"$cc\" name=\"c\" />"'
-            - 'after step 1 (typeMath): Error: "c.a" does not resolve'
 ```
 
 ```yaml case
@@ -775,12 +751,6 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(1,1)" }
               - { ref: "$r[3].P", value: "(7,3)" }
-expectedFailures:
-    cells:
-        ref: "#3800"
-        reason: "the drag of the third iteration's point, made after the load, is lost at the reload: (3, 3)"
-        fails:
-            - "after step 3 (reload): $r[3].P is"
 ```
 
 ```yaml case
@@ -804,14 +774,6 @@ steps:
           references:
               - { ref: "$r[1].P", value: "(5,8)" }
               - { ref: "$free", value: "(2,2)" }
-expectedFailures:
-    cells:
-        ref: "#3803"
-        reason: "the copy of the repeat's value takes no change: the drag moves only x, (5, 3)"
-        fails:
-            - "after step 1 (drag): $r[1].P is"
-            - "after step 2 (reload): $r[1].P is"
-            - "after step 3 (drag): $r[1].P is"
 ```
 
 ```yaml case
@@ -1646,15 +1608,9 @@ steps:
       expect: { shows: "[0] 0, 2, 4, 6 [2]" }
 expectedFailures:
     cells:
-        ref: "#3803"
-        reason: "the copy takes no change, with a warning that the input's change can never land, and follows from; and the info at an index into what an input sets the length of, decided at compile and kept (#3949)"
+        ref: "#3949"
+        reason: "the info at an index into what an input sets the length of, decided at compile and kept"
         fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
-            - "after step 3 (typeMath): shows"
-            - "after step 4 (typeMath): shows"
-            - "after step 5 (typeMath): shows"
-            - 'unexpected warning cells-request-lands-nowhere at "<mathInput name=\"a\"><number copy=\"$s[1]\"/></mathInput>"'
             - "unexpected info doenet-i0054"
 ```
 
@@ -1909,14 +1865,6 @@ expect:
         - level: warning
           marks: <number copy="$n"><point>(1,2)</point></number>
           code: doenet-w0107
-expectedFailures:
-    cells:
-        ref: "#3163"
-        reason: "an arity error, no warning, and the copy shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<number copy=\"$n\"><point>(1,2)</point'
-            - 'after the load: unexpected error cells-arity-mismatch at "<number copy=\"$n\"><point>(1,2)</point'
 ```
 
 ```yaml case
@@ -2210,16 +2158,6 @@ expect:
         - { level: warning, marks: condition="1=1", code: doenet-w0079 }
         - { level: warning, marks: condition="1=2", code: doenet-w0079 }
         - { level: warning, marks: condition="1>2", code: doenet-w0079 }
-expectedFailures:
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is refused, and the condition beside a case gives no warning (#3834)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "condition=\"2>3\""'
-            - 'after the load: no warning at "condition=\"1=1\""'
-            - 'after the load: no warning at "condition=\"1=2\""'
-            - 'after the load: no warning at "condition=\"1>2\""'
 ```
 
 ```yaml case
@@ -2250,14 +2188,6 @@ expectedFailures:
         fails:
             - "after the load: q shows"
             - "after step 1 (setBoolean): q shows"
-    cells:
-        ref: "#4752"
-        reason: "a copy of a conditionalContent is refused"
-        fails:
-            - 'after the load: q shows'
-            - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-unsupported-attribute at "condition=\"true\""'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "condition=\"true\""'
 ```
 
 ```yaml case
@@ -2426,9 +2356,8 @@ steps:
 expectedFailures:
     cells:
         ref: "#3015"
-        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back; and the list of the repeat's values is shown simplified (2, 4)"
+        reason: "a math's inverse writes a part only where the new value has its shape, so 2$v asked for 50 solves nothing (the current core gives v = 25): both inputs snap back"
         fails:
-            - 'after the load: shows'
             - 'after step 1 (typeMath): shows'
             - 'after step 2 (typeMath): shows'
             - 'after step 3 (reload): shows'
@@ -2480,34 +2409,27 @@ steps:
 expectedFailures:
     cells:
         ref: "#2982, #4597, #4747, #4749, #4766"
-        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a point or from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
+        reason: "a list has no hidden or styleNumber property, nor a math hidden; a list made from a group is refused (e0065, cells-list-of-lists), and a copy of one is boxed; unordered from a reference on a math is an error (e0090); the extend of a copy of a copy of the list shows 0, 1"
         fails:
-            - 'after the load: pa shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after the load: unexpected error cells-list-of-lists at "$g"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after the load: unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 1 (setBoolean): pa shows'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 1 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 1 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 2 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 2 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
-            - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 3 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'
             - 'after step 3 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$gh\" name=\"ch\"/>"'
             - 'after step 4 (setBoolean): u shows'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$P\" name=\"eP\"/>"'
             - 'after step 4 (setBoolean): unexpected error cells-list-of-lists at "$g"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list copy=\"$g\" name=\"gc\"/>"'
             - 'after step 4 (setBoolean): unexpected error doenet-e0065 at "<list extend=\"$gh\" name=\"eh\"/>"'

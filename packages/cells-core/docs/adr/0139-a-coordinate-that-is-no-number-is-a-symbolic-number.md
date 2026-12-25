@@ -156,3 +156,35 @@ whole, so a write to either coordinate makes it an ordinary point again.
 A number written where a point goes stays an error (`vertices="(1,2) 3"`),
 and its point is blank. `cells-point-not-numerical` is gone.
 `tests/whole_math_point.rs` pins it.
+
+## Amendment (2026-12-24): a lowered math read as math keeps its written form
+
+A math lowered to a number, read as math by a list or a math input, showed
+its number: `<list type="math">$m</list>` with `m` written `2/4` gave `0.5`,
+and `<mathInput>$a+1</mathInput>` gave `4`. The spec has it as written
+(math.content, VALUES-1.1, mathInput.child-formula).
+
+1. **`NumberAsWritten { symbolic }`** (value, written, expression) takes
+   the place of `NumberAsMath` there (`PlanCtx::lowered_math`). It shows
+   the first of the last two that is math while that evaluates to the
+   value, else the value, so `7` typed over `2/4` shows `7`. The request
+   reaches its source along one path, the value (`reads_fallback`).
+2. **A request** that is a number runs back through the chain's scalar
+   inverses, as before. Math that is no number runs back through the
+   formula's template: `y` typed in `<mathInput>$a+1</mathInput>` asks `a`
+   for `y - 1`. As in "a lowered math takes a symbolic entry", point 2,
+   only a math keeps it, and a `<number>` refuses it.
+
+`tests/written_form.rs` pins these.
+3. **Math that reads such a math holds it as written too**: `<math>$q+x</math>`
+   with `q` written `$n^2` is `2^2 + x`, and so are `<math>$q</math>`,
+   `$q.value`, a `<sum>`'s operands and an extend's copy
+   (`Builder::lowered_form`, the template graph's of the same name). What
+   computes with it reads its number, as before. `isNumber` reads the text
+   (VALUES-2.9).
+4. **The text is bounded** (`MAX_WRITTEN_DEPTH`, `MAX_WRITTEN_NODES`): each
+   math that reads another adds a level, and one that reads it twice
+   doubles it, so a chain of a thousand overflowed the stack where its
+   numbers cost nothing. Past the bound the operator gives the number,
+   the same value.
+5. **Not yet**: an entry of a tuple (`($q, 1)`) is still its number (#3163).

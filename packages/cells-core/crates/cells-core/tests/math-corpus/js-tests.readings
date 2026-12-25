@@ -4,7 +4,7 @@ S	!a
 S	$(the-base) y
 S	$(the-base)+y
 N	$5
-! unexpected '''	'-_^
+! unexpected '_'	'-_^
 S	( cellN0  +  cellN1 ,  cellN2 )
 S	( cellN0  +  cellN1 , 1)
 N	( cellN0  + 1)
@@ -177,7 +177,7 @@ S	(1,2)
 S	(1,2) +  cellN0  cellN1
 S	(1,2) union (3,4)
 S	(1,2) union [3,4]
-! unexpected '''	(1,2)'
+S	(1,2)'
 S	(1,2)+(3,4)
 S	(1,2),(3,4)
 S	(1,2)^T
@@ -329,7 +329,7 @@ S	(a+bi)(c+di)
 S	(a+c,b+d)
 S	(a,2,3)
 S	(a,b)
-! unexpected '''	(a,b)'
+S	(a,b)'
 S	(a,b)^T
 S	(a,b,c)
 S	(a,b,c)^T
@@ -953,7 +953,7 @@ N	cellN0 *1.23456
 N	cellN0 *10^( cellN1 -1)
 N	cellN0 *4
 N	cellN0 *40
-S	cellN0 +
+! a missing operand	cellN0 +
 N	cellN0 + cellN1
 N	cellN0 + cellN1 + cellN2 + cellN3 + cellN4 + cellN5
 N	cellN0 + cellN1 +2
@@ -1051,11 +1051,11 @@ N	log(0.5/0.3)
 S	m cellN0
 S	m cellN0 + cellN1 *n
 S	m/2
-! max does not take 1 arguments	max( cellN0  cellN1  cellN2 )
-! max does not take 1 arguments	max( cellN0 )
+N	max( cellN0  cellN1  cellN2 )
+N	max( cellN0 )
 N	max( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
 N	max( cellN0 , cellN1 , cellN2 )
-! max does not take 1 arguments	max(3 17 5-4)
+N	max(3 17 5-4)
 N	max(3,17,5-4)
 S	mean( cellN0  cellN1  cellN2 )
 S	mean( cellN0 )
@@ -1063,11 +1063,11 @@ S	mean( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
 S	mean( cellN0 , cellN1 , cellN2 )
 S	mean(3 17 5-4)
 S	mean(3,17,5-4)
-! min does not take 1 arguments	min( cellN0  cellN1  cellN2 )
-! min does not take 1 arguments	min( cellN0 )
+N	min( cellN0  cellN1  cellN2 )
+N	min( cellN0 )
 N	min( cellN0 ,  cellN1 ,  cellN2 ,  cellN3 )
 N	min( cellN0 , cellN1 , cellN2 )
-! min does not take 1 arguments	min(3 17 5-4)
+N	min(3 17 5-4)
 N	min(3,17,5-4)
 ! mod does not take 1 arguments	mod( cellN0 )
 N	mod( cellN0 , 2)
@@ -1225,12 +1225,12 @@ S	⟨ cellN0 , x⟩
 N	⟨ cellN0 ⟩
 S	⟨1, 2⟩
 S	⟨1,2⟩
-! unexpected '''	⟨1,2⟩'
+S	⟨1,2⟩'
 S	⟨1,2⟩^T
 S	⟨5,6⟩
 S	⟨a,b,c⟩
 S	⟨a,b⟩
-! unexpected '''	⟨a,b⟩'
+S	⟨a,b⟩'
 S	⟨a,b⟩^T
 S	⟨p,q⟩
 S	⟨r,s,t⟩

@@ -312,17 +312,15 @@ steps:
       expect: { shows: "[1] 6, 8, 10 7 3, 5 1" }
 expectedFailures:
     cells:
-        ref: "#3811"
-        reason: "a <group> extending an iteration by an index a reader changes ($r[$k]) is cells-uncopyable-type, so $h.v and $h.i are error boxes; by a literal index it is read"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "an index from an input gives an info at each reference through it, decided at compile"
         fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.v"'
-            - 'after the load: unexpected error cells-unknown-prop at "$h.i"'
-            - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error cells-uncopyable-type at "<group extend=\"$r[$k]\"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.v"'
-            - 'after step 1 (typeMath): unexpected error cells-unknown-prop at "$h.i"'
+            - 'after the load: unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
+            - 'after the load: unexpected info doenet-i0054 at "$h.v"'
+            - 'after the load: unexpected info doenet-i0054 at "$h.i"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "<group extend=\"$r[$k]\"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.v"'
+            - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$h.i"'
 ```
 
 ```yaml case
@@ -575,12 +573,6 @@ steps:
       name: n
       value: "2"
       expect: { shows: "[2] [], [x]" }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "an iteration withheld at a reload comes back empty: its input's value is not saved"
-        fails:
-            - "after step 6 (typeMath): shows"
 ```
 
 ```yaml case
@@ -635,12 +627,6 @@ steps:
               - { ref: "$r[1].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.creditAchieved", value: 0 }
               - { ref: "$r[2].ans.numSubmissions", value: 1 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back with no submissions"
-        fails:
-            - "after step 8 (typeMath): $r[2].ans.numSubmissions is"
 ```
 
 ```yaml case
@@ -732,13 +718,6 @@ steps:
           references:
               - { ref: "$r[2].ans.creditAchieved", value: 1 }
               - { ref: "$r[2].ans.submittedResponse", value: 4 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "the iteration withheld at the reload comes back never submitted"
-        fails:
-            - "after step 5 (typeMath): $r[2].ans.creditAchieved is"
-            - "after step 5 (typeMath): $r[2].ans.submittedResponse is"
 ```
 
 ```yaml case
@@ -772,17 +751,6 @@ steps:
               - { ref: "$s2.r[2].ans.creditAchieved", value: 1 }
               - { ref: "$s1.r[2].ans.submittedResponse", value: 4 }
               - { ref: "$s2.r[2].ans.submittedResponse", value: 6 }
-expectedFailures:
-    cells:
-        ref: "#3795"
-        reason: "iterations withheld at the reload come back never submitted"
-        fails:
-            - "after step 13 (typeMath): $s1.r[1].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s1.r[2].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s2.r[1].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s2.r[2].ans.creditAchieved is"
-            - "after step 13 (typeMath): $s1.r[2].ans.submittedResponse is"
-            - "after step 13 (typeMath): $s2.r[2].ans.submittedResponse is"
 ```
 
 ```yaml case

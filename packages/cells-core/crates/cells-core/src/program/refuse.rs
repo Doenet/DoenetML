@@ -77,7 +77,8 @@ pub(crate) trait Graph {
     fn kind(&self, node: Self::Node) -> NodeKind;
     /// Whether vector node `node` inverts from any of its outputs, or
     /// several together, to the same write (a point's constraint program,
-    /// which writes the point asked, constrained): its outputs read
+    /// which writes the point asked, constrained; the places chosen, a list
+    /// of as many written at once): its outputs read
     /// together are one path to what it writes.
     fn joint(&self, node: Self::Node) -> bool;
     /// Whether symbolic node `node` inverts entry by entry, a cell two
@@ -185,7 +186,7 @@ impl Graph for ProgramGraph<'_> {
     fn joint(&self, node: InstrIdx) -> bool {
         matches!(
             self.instrs[node.index()].op,
-            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. })
+            Op::Vec(_, _, v, _) if matches!(self.vecs[v.index()], VecOp::Constrain { .. } | VecOp::ChosenPlaces { .. })
         )
     }
 
@@ -210,10 +211,12 @@ impl Graph for ProgramGraph<'_> {
     }
 
     fn first_only(&self, node: InstrIdx) -> bool {
-        matches!(
-            self.instrs[node.index()].op,
-            Op::Sym(_, _, s, _) if self.syms[s.index()].kind.reads_fallback()
-        )
+        match self.instrs[node.index()].op {
+            Op::Sym(_, _, s, _) => self.syms[s.index()].kind.reads_fallback(),
+            // A coordinate's math shows it; its number is written.
+            Op::NumberOrMath(..) => true,
+            _ => false,
+        }
     }
 
     fn is_essential(&self, cell: CellIdx) -> bool {
@@ -488,7 +491,7 @@ impl<G: Graph> Walker<'_, G> {
             self.graph
                 .inputs(node)
                 .enumerate()
-                .filter(|&(k, _)| k < 64 && mask & (1 << k) != 0)
+                .filter(|&(k, _)| crate::program::writes_input(mask, k))
                 .map(|(_, c)| c),
         );
     }
