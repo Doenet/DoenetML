@@ -718,6 +718,7 @@ impl<'a> Outlining<'a> {
             body: Body::Plain,
             clones_pending: false,
             value: false,
+            iteration_value: false,
             source: NodeId::NONE,
         });
         if let Some(id) = name_id {
@@ -1288,7 +1289,8 @@ impl<'a> Outlining<'a> {
                     }
                 } else {
                     if let Some(vn) = self.rd().attr_name_str(el, "valueName") {
-                        self.add_synthetic(sub, value_type, vn);
+                        let v = self.add_synthetic(sub, value_type, vn);
+                        self.outlined_mut(sub).elems[v.index()].iteration_value = true;
                         if machinery == Some(Machinery::RepeatFor) {
                             self.repeat_items.push((t, e));
                         }
