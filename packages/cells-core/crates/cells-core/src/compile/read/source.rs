@@ -235,6 +235,20 @@ impl SourceReader<'_> {
         out
     }
 
+    /// The list of components that is all branch `b` of a choice holds.
+    pub(in crate::compile) fn list_of_components_in(&self, b: TemplateId) -> Option<ElemId> {
+        match self.outlined(b).children[..] {
+            [Child::Elem(x)]
+                if self.outlined(b).elems[x.index()]
+                    .component_type
+                    .plays(Role::ItemList) =>
+            {
+                Some(x)
+            }
+            _ => None,
+        }
+    }
+
     /// Whether element `e` of template `t` orders components (a `<sort>`
     /// or `<shuffle>` of them, LISTS-2.5): its children are elements
     /// alone, each an object or content, and its type names a
