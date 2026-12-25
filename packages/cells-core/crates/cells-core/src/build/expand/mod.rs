@@ -2257,12 +2257,6 @@ impl<'c> Builder<'c> {
                 };
                 let referent = self.single_component(target, plan)?;
                 let component_type = self.components.component_type[referent.index()];
-                if component_type.def().flags.not_extendable {
-                    return Err(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        component_type.tag()
-                    )));
-                }
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
                 // response, #4016).
@@ -2278,6 +2272,15 @@ impl<'c> Builder<'c> {
                     return Err(Error::SeveralResponses(
                         self.compiled.dast.strings.get(name).trim().to_string(),
                     ));
+                }
+                // Its value is no copy of it (REFERENCES-1.3).
+                if component_type.def().flags.not_extendable
+                    && (through_iteration || reads_as.is_none())
+                {
+                    return Err(Error::Banned(format!(
+                        "copying a whole <{}>: reference its interface names instead",
+                        component_type.tag()
+                    )));
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.

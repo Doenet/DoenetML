@@ -683,15 +683,28 @@ impl Document {
                 .then(|| self.parent(c))
                 .flatten()
         })
+        .find_map(|c| self.input_attr(c, name))
+    }
+
+    /// Attribute `name` of input `input` as written, else as the nearest
+    /// input it extends writes it: an extend is the same input, and reads
+    /// what is typed into it as its source does (REFERENCES-1.9, #4680).
+    pub(crate) fn input_attr(&self, input: CompIdx, name: &str) -> Option<String> {
+        let ty = self.component_type(input);
+        std::iter::successors(Some(input), |&c| {
+            self.components
+                .referent(c)
+                .filter(|&r| self.component_type(r) == ty)
+        })
         .find_map(|c| self.attr_text(c, name))
     }
 
     /// Whether math input `input` takes a list (LISTS-1.7): a `<mathInput
-    /// list>`, or the input an answer whose content is a list made
+    /// list>` or an extend of one, or the input an answer whose content is a list made
     /// (ANSWERS-1.8).
     pub fn takes_list(&self, input: CompIdx) -> bool {
         if self
-            .attr_text(input, "list")
+            .input_attr(input, "list")
             .is_some_and(|v| !v.trim().eq_ignore_ascii_case("false"))
         {
             return true;

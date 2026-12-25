@@ -92,12 +92,13 @@ impl SlotCells {
             });
             stack.extend(hide.map(|s| self.cell_of(s)));
             let ty = x.components.component_type[c.index()];
-            let node = x.components.dast_node[c.index()];
-            if ty.tag() == "mathInput"
-                && !node.is_none()
-                && x.compiled.dast.attr_peek(node, "list").is_some()
-                && let Some(pi) = ty.prop_index("numItems")
-            {
+            // An extend of one is one too (#4680).
+            let list_input = ty.tag() == "mathInput"
+                && std::iter::successors(Some(c), |&r| x.components.referent(r)).any(|r| {
+                    let node = x.components.dast_node[r.index()];
+                    !node.is_none() && x.compiled.dast.attr_peek(node, "list").is_some()
+                });
+            if list_input && let Some(pi) = ty.prop_index("numItems") {
                 stack.push(self.cell_of(x.slots().slot(c, pi)));
             }
             givers.extend(x.components.held(c));

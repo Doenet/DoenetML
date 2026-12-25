@@ -839,10 +839,10 @@ impl Seal<'_> {
         // Each member a list of its own, written in the branch, or an
         // extend of one: one that stands for a list (a group, a choice) is
         // read through, as is.
-        let lens: Option<Vec<usize>> = branches
-            .iter()
-            .zip(elems)
-            .map(|(&b, &x)| {
+        let lens: Option<Vec<usize>> = self
+            .lists_shown(branches, elems)
+            .into_iter()
+            .map(|(b, x)| {
                 let &(b, x) = self.list_chain(b, x).last()?;
                 let mty = self.view(b).row(x).component_type;
                 if mty.default_sel() != Some(PropSel::At(PropAt::List))
@@ -854,7 +854,43 @@ impl Seal<'_> {
                 plan.n_public(mty).map(|n| plan.shape(mty).list_len(n))
             })
             .collect();
-        lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0]))
+        // One conditional with no else is one blank while it shows no case.
+        let blank = branches.iter().zip(elems).any(|(&b, &x)| {
+            matches!(self.view(b).row(x).body, Body::Choice(cid)
+                if self.choices[cid.index()].reactive
+                    && self.choices[cid.index()].conditions.iter().all(Option::is_some))
+        });
+        lens.is_some_and(|lens| lens.iter().any(|&l| l != lens[0] || (blank && l != 1)))
+    }
+
+    /// Each of `elems` of `branches`, or for one that is a conditional or a
+    /// select of one pick, the one component each of its branches holds.
+    fn lists_shown(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<(TemplateId, ElemId)> {
+        let mut out = Vec::new();
+        let mut open: Vec<_> = branches
+            .iter()
+            .copied()
+            .zip(elems.iter().copied())
+            .collect();
+        while let Some((b, x)) = open.pop() {
+            let inner = match self.view(b).row(x).body {
+                Body::Choice(cid) => {
+                    let def = &self.choices[cid.index()];
+                    (def.reactive || def.num_to_select == Some(1))
+                        .then(|| {
+                            let one = |&ib| Some((ib, self.one_child(ib)?));
+                            def.branches.iter().map(one).collect::<Option<Vec<_>>>()
+                        })
+                        .flatten()
+                }
+                _ => None,
+            };
+            match inner {
+                Some(inner) => open.extend(inner),
+                None => out.push((b, x)),
+            }
+        }
+        out
     }
 
     /// List `x` of branch `t`, as [`Self::linked_member`] follows it, then
@@ -879,7 +915,7 @@ impl Seal<'_> {
     /// capped list. None where one can't.
     fn lists_to_cap(&self, branches: &[TemplateId], elems: &[ElemId]) -> Vec<NodeId> {
         let mut nodes = Vec::new();
-        for (&b, &x) in branches.iter().zip(elems) {
+        for (b, x) in self.lists_shown(branches, elems) {
             for (t, x) in self.list_chain(b, x) {
                 let row = self.view(t).row(x);
                 if row.node == NodeId::NONE
