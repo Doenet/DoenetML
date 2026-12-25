@@ -25,11 +25,10 @@
 import "../src/index";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Provider } from "react-redux";
 import { beforeAll, expect, test, vi } from "vitest";
-import YAML from "yaml";
 import { lezerToDast, normalizeDocumentDast } from "@doenet/parser";
 import { createDoenetStore } from "../src/state/store";
 import { _dastReducerActions } from "../src/state/redux-slices/dast";
@@ -40,6 +39,7 @@ import {
 } from "../src/renderers";
 import { initCellsCore, loadCellsDocument } from "./cellsDocument";
 import { NO_RENDERER, UNREAD } from "./prop-audit.allowlist";
+import { everyTag, repo, specCases } from "./audit-corpus";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has neither; the visibility sensor and some renderers watch with
@@ -50,53 +50,6 @@ for (const name of ["IntersectionObserver", "ResizeObserver"]) {
         unobserve() {}
         disconnect() {}
     };
-}
-
-const repo = resolve(__dirname, "../../..");
-
-type Case = { where: string; source: string };
-
-/** Every `yaml case` of the spec with its DoenetML. */
-function specCases(): Case[] {
-    const out: Case[] = [];
-    for (const dir of ["docs/principles", "docs/tags"]) {
-        for (const file of readdirSync(resolve(repo, dir))) {
-            if (!file.endsWith(".md")) continue;
-            const text = readFileSync(resolve(repo, dir, file), "utf8");
-            for (const m of text.matchAll(/^```yaml case\n([\s\S]*?)^```/gm)) {
-                let parsed: any;
-                try {
-                    parsed = YAML.parse(m[1]);
-                } catch {
-                    continue;
-                }
-                if (typeof parsed?.doenetML === "string") {
-                    out.push({
-                        where: `${dir}/${file}: ${parsed.name}`,
-                        source: parsed.doenetML,
-                    });
-                }
-            }
-        }
-    }
-    return out;
-}
-
-/** Every tag of the schema, alone. */
-function everyTag(): Case[] {
-    const schema = JSON.parse(
-        readFileSync(
-            resolve(
-                repo,
-                "packages/static-assets/src/generated/doenet-schema.json",
-            ),
-            "utf8",
-        ),
-    ).elements as { name: string }[];
-    return schema.map(({ name }) => ({
-        where: `<${name}/>`,
-        source: `<${name}/>`,
-    }));
 }
 
 beforeAll(async () => {
