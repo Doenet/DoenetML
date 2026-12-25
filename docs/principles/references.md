@@ -4395,12 +4395,12 @@ steps:
 expectedFailures:
     cells:
         ref: "#4176, #4732"
-        reason: "a group made from an item of a shuffle of groups is refused (cells-path-too-deep), an error box"
+        reason: "a group made from an item of a shuffle of groups is refused (cells-uncopyable-type), an error box"
         fails:
             - 'after the load: q shows'
             - 'after step 1 (setBoolean): q shows'
-            - 'after the load: unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-path-too-deep at "<group extend=\"$sh[1]\"/>"'
+            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
+            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$sh[1]\"/>"'
 ```
 
 ```yaml case
