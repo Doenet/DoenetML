@@ -2234,6 +2234,10 @@ impl<'c> Builder<'c> {
                 }
                 // A type a bare reference reads as a value (an award's,
                 // whether it was awarded) is no copy of it.
+                // So is a list over a value in an iteration or a pick: its
+                // items are made from its count, which a copy has none of
+                // (#4531).
+                let through_iteration = through_iteration && component_type.def().item.is_none();
                 let read_as_value = !through_iteration && reads_as.is_some();
                 // A bare `$c` of a collect shows copies of what it gathers,
                 // made once the collect is expanded (CORE-REQUESTS row 97).
@@ -3229,10 +3233,11 @@ impl<'c> Builder<'c> {
                 Flow::Symbol(expr) => match self.sym_source(*expr, Post::None, inst.scope) {
                     Ok(BuiltSource::Const(h)) if !h.is_nan() => {
                         let h = crate::sym::Handle::new(h as u32);
-                        BuiltSource::Given(if self.engine.is_blank(h) {
+                        BuiltSource::Given(if self.engine.is_the_blank(h) {
                             crate::program::MISSING
                         } else {
-                            crate::program::symbolic(self.engine.simplify(h).get())
+                            let h = self.engine.simplify(h);
+                            self.engine.symbolic_number(h)
                         })
                     }
                     _ => BuiltSource::Const(f64::NAN),

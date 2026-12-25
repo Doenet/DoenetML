@@ -280,13 +280,20 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
         let index = found.unwrap_or_else(|| {
             // Written empty, it is read as not written (#4199).
             if lower.is_empty() {
-                diags.push(Diagnostic::info(
-                    "doenet-i0048",
-                    Some(p),
-                    format!(
-                        "Invalid value `{name}` for attribute `palette`, using value `default`"
-                    ),
-                ));
+                diags.push(Diagnostic {
+                    args: crate::diagnostics::texts([
+                        ("value", name.to_string()),
+                        ("attribute", "palette".to_string()),
+                        ("default", "default".to_string()),
+                    ]),
+                    ..Diagnostic::info(
+                        "doenet-i0048",
+                        Some(p),
+                        format!(
+                            "Invalid value `{name}` for attribute `palette`, using value `default`"
+                        ),
+                    )
+                });
                 return 0;
             }
             let mut e = Diagnostic::error(

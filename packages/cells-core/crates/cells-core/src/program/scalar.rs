@@ -70,7 +70,10 @@ pub fn is_whole(x: f64, y: f64) -> bool {
 /// The tag of a symbolic number's bits: a NaN whose low 32 bits are the
 /// handle of a math that is no number (#3441).
 const SYMBOLIC_TAG: u64 = 0x7ffa_0000_0000_0000;
-const SYMBOLIC_MASK: u64 = 0xffff_ffff_0000_0000;
+const SYMBOLIC_MASK: u64 = 0xffff_fffe_0000_0000;
+
+/// The bit of a symbolic number whose math holds a blank, `＿ + 2`.
+const HOLDS_BLANK: u64 = 1 << 32;
 
 /// A symbolic number (#3441): what a number cell holds for a math that
 /// is no number, a coordinate `a` of a point `(a, 2)`. It is a NaN to
@@ -82,6 +85,21 @@ pub fn symbolic(h: u32) -> f64 {
     f64::from_bits(SYMBOLIC_TAG | h as u64)
 }
 
+/// A symbolic number whose math holds a blank: the coordinate `$mi + 2` of
+/// an empty input, shown `＿ + 2`. What computes with it computes from a
+/// blank, so gives one ([`is_blank_number`]; VALUES-2.3, #4478).
+#[inline(always)]
+pub fn symbolic_with_blank(h: u32) -> f64 {
+    f64::from_bits(SYMBOLIC_TAG | HOLDS_BLANK | h as u64)
+}
+
+/// Whether `x` is a blank to what computes with it: the missing value, or
+/// a symbolic number whose math holds a blank.
+#[inline(always)]
+pub fn is_blank_number(x: f64) -> bool {
+    is_missing(x) || x.to_bits() & !0xffff_ffff == SYMBOLIC_TAG | HOLDS_BLANK
+}
+
 /// The handle of the math a symbolic number stands for, none for any
 /// other value.
 #[inline(always)]
@@ -89,11 +107,16 @@ pub fn symbolic_handle(x: f64) -> Option<u32> {
     (x.to_bits() & SYMBOLIC_MASK == SYMBOLIC_TAG).then_some(x.to_bits() as u32)
 }
 
-/// `x`, the plain NaN when it is a symbolic number: an operator's value.
+/// `x`, the plain NaN when it is a symbolic number, or the missing value
+/// when that holds a blank: an operator's value.
 #[inline(always)]
 pub fn unsymbolic(x: f64) -> f64 {
     if symbolic_handle(x).is_some() {
-        f64::NAN
+        if is_blank_number(x) {
+            MISSING
+        } else {
+            f64::NAN
+        }
     } else {
         x
     }
@@ -450,12 +473,12 @@ scalar_ops! {
         range: a.hull(b),
     }
     /// A coordinate's number `a`, or its math `b` where a math it reads
-    /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070); a blank stays
-    /// blank. An ask goes to the number, whose inverse writes what it
+    /// gives none (`(2$m, 2)` of a symbolic `$m`, #4070, or of an empty
+    /// input, #4478). An ask goes to the number, whose inverse writes what it
     /// reads; a symbol asked has none.
     NumberOrMath(a, b) {
         missing: reads,
-        eval: if a.is_nan() && !is_missing(a) { b } else { a },
+        eval: if a.is_nan() { b } else { a },
         exact |d| (!d.is_nan() || is_missing(d)).then_some((A, d)),
         range: a.hull(b),
     }
