@@ -1922,6 +1922,21 @@ impl Outlining<'_> {
             }
             match made {
                 ExtendAs::Copy => {}
+                // A math of three entries, or of as many as a value gives, is
+                // a point or a vector of as many, as one with the math as
+                // its content is (#2989).
+                ExtendAs::Prop("entries")
+                    if held != Some(2)
+                        && !self.outlined(t).elems[e.index()].copy.unlinked()
+                        && self.rd().names_live_math(&self.ar, t, p)
+                        && at.is_none_or(|(rt, re)| {
+                            // One written as no tuple (`x+1`) is no point.
+                            self.rd().written_entries(&self.ar, rt, re) != Some(0)
+                        }) =>
+                {
+                    let named = self.rd().prop_named(&self.ar, t, p, "expr")?;
+                    self.ar.ref_mut(p).prop = named;
+                }
                 // A math as a point or a vector reads its entries, where it
                 // holds a pair (ADR 0064 §1); any other gives none
                 // (`doenet-i0053`), and the element extends nothing.
