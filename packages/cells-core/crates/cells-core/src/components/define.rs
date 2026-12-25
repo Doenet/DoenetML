@@ -566,6 +566,7 @@ pub(super) const fn definition(
             no_num_values: false,
             takes_no_whole_write: false,
             value_is_list: false,
+            is_unordered: false,
             drawn_extend_is_bare: false,
             shown_extend_is_bare: false,
             tags_rows: false,
@@ -989,6 +990,12 @@ impl ComponentDef {
         self.flags.no_num_values = true;
         self
     }
+    /// Its value compares in any order ([`super::Flags::is_unordered`]).
+    pub(super) const fn is_unordered(mut self) -> Self {
+        self.flags.is_unordered = true;
+        self
+    }
+
     /// Its value is a list of its own ([`super::Flags::value_is_list`]).
     pub(super) const fn value_is_list(mut self) -> Self {
         self.flags.value_is_list = true;
