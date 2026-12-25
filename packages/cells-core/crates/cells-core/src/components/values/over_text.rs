@@ -24,7 +24,25 @@ fn written(ctx: &mut PlanCtx<'_, '_>, extend: Option<RefId>) -> Result<Wire> {
     let pieces = match ctx.copied_list_pieces() {
         Some(pieces) => pieces?,
         None => match (extend, ctx.record().list_pieces()) {
-            (Some(p), _) | (None, &[ListPiece::Reference(p)]) => {
+            (Some(p), _) | (None, &[ListPiece::Reference(p) | ListPiece::Element(p)]) => {
+                // Over a list of maths written whole: its text, each entry
+                // as it is written (REFERENCES-2.2).
+                if let Ok(Some(ty)) = ctx.reference_type(p)
+                    && super::over_value::is_over_value(ty)
+                {
+                    let mut args = vec![
+                        ctx.reference_prop(p, "expr")?,
+                        ctx.reference_prop(p, "value")?,
+                    ];
+                    // No display setting: the text of what it holds.
+                    args.resize(7, Arg::Const(NO_VALUE));
+                    let kind = SymKind::MathText {
+                        latex: false,
+                        number: false,
+                        rounded: false,
+                    };
+                    return Ok(Source::op(OpSpec::Sym(kind), args).into());
+                }
                 return Ok(Source::reference(ctx.with_prop(p, "written")?).into());
             }
             (None, pieces) => pieces.to_vec(),
@@ -49,6 +67,8 @@ pub(crate) mod text_list {
         /// holds.
         tags: ["textList"],
         flags: [internal, copyable],
+        // A bare reference reads what it holds, a text.
+        reads_as: Text,
         roles: [WrittenTexts],
         structure: Repeat { count: numComponents },
         item: Text(item),
@@ -98,6 +118,7 @@ pub(crate) mod boolean_list {
         /// what it holds, true where the item is `true` in any case.
         tags: ["booleanList"],
         flags: [internal, copyable],
+        reads_as: Text,
         roles: [WrittenBooleans],
         structure: Repeat { count: numComponents },
         item: Boolean(item),

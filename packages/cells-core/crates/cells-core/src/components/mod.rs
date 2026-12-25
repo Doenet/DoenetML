@@ -2999,11 +2999,13 @@ mod tests {
         // of a list input (#2989).
         // `lowered_math`: a math lowered to numbers, as written where a list
         // or a math input reads it as math (ADR 0139, amended).
+        // `one_pick_whole`: a select of one whose pick is a list written
+        // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 221;
+        const PLAN_CTX_METHODS: usize = 222;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
