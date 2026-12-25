@@ -1,5 +1,7 @@
 //! An expression as the builder produces it, before it enters the engine.
 
+use math_expressions::expr::RelOp;
+
 /// What a tree's `Cell` leaves name, by stage: a reference plan id in the
 /// compile's trees, a slot in a build's templates, a cell once rebound
 /// (`CellIdx`).
@@ -134,9 +136,20 @@ pub enum Shape {
     Union,
     /// An intersection of sets.
     Intersect,
-    /// An equation, its sides in order: `y = a x + b` (ADR 0100), the
-    /// one relation a tree with cell leaves says.
+    /// An equation, its sides in order: `y = a x + b` (ADR 0100).
     Equation,
+    /// Any other relation, a chain included, its sides in order:
+    /// `0 < $a <= 5`.
+    Relation(Relations),
+    /// `$p and $q`.
+    And,
+    /// `$p or $q`.
+    Or,
+    /// Its one entry negated, `not ($a = 1)`.
+    Not,
+    /// Its entries joined by a connective the engine holds by name:
+    /// `$p iff $q`.
+    Connective(Connective),
     /// Its one entry as a percent, `$n%` (math.notation's `25%`).
     Percent,
     /// Its one entry in degrees, `$n deg` (math.notation's `60 deg`).
@@ -145,6 +158,65 @@ pub enum Shape {
     Dollar,
     /// Its one entry with a prime, `$f'` (#4790).
     Prime,
+}
+
+/// A connective the engine holds by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Connective {
+    /// `p iff q`.
+    Iff,
+    /// `p implies q`.
+    Implies,
+    /// `p impliedby q`.
+    ImpliedBy,
+}
+
+impl Connective {
+    /// The connective the engine calls `name`, if it is one.
+    pub(crate) fn named(name: &str) -> Option<Self> {
+        [Self::Iff, Self::Implies, Self::ImpliedBy]
+            .into_iter()
+            .find(|c| c.name() == name)
+    }
+
+    /// Its name in the engine.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Iff => "iff",
+            Self::Implies => "implies",
+            Self::ImpliedBy => "impliedby",
+        }
+    }
+}
+
+/// The relation between each two sides of a chain, first to last.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Relations {
+    ops: [RelOp; Relations::MOST],
+    len: u8,
+}
+
+impl Relations {
+    /// The longest chain a tree says; a longer one is refused.
+    const MOST: usize = 6;
+
+    /// The relations `ops`, unless there are none or too many.
+    pub(crate) fn new(ops: &[RelOp]) -> Option<Self> {
+        if ops.is_empty() || ops.len() > Self::MOST {
+            return None;
+        }
+        let mut held = [RelOp::Eq; Self::MOST];
+        held[..ops.len()].copy_from_slice(ops);
+        Some(Self {
+            ops: held,
+            len: ops.len() as u8,
+        })
+    }
+
+    /// The relations, first to last.
+    pub(crate) fn ops(&self) -> &[RelOp] {
+        &self.ops[..self.len as usize]
+    }
 }
 
 /// Where a reference to a list sits among brackets in math text (LISTS-2.9):

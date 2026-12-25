@@ -3719,7 +3719,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - 'after the load: no warning at "<boolean>1 = true</boolean>"'
-            - 'after the load: no warning at "<number>1</number>"'
 ```
 
 ```yaml case

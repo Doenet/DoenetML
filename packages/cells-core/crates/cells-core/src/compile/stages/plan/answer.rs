@@ -1126,8 +1126,8 @@ impl<'a> Planning<'a> {
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
-        let credit = if hand || match_blanks || (!own && entered_by.is_empty()) {
-            credit
+        let (credit, entered) = if hand || match_blanks || (!own && entered_by.is_empty()) {
+            (credit, Source::constant(1.0))
         } else {
             let mut entered = own.then_some(responded_port);
             for r in entered_by {
@@ -1170,8 +1170,10 @@ impl<'a> Planning<'a> {
                 });
             }
             let credit = wiring.hidden(credit);
-            let entered = entered.expect("a guard");
-            Source::computed(OpSpec::Mul, vec![credit, entered])
+            (
+                Source::computed(OpSpec::Mul, vec![credit, ports.entered]),
+                Source::own(entered.expect("a guard")),
+            )
         };
         let responded = Source::own(responded_port);
         // No credit before the first submission (ANSWERS-1.9, #3009): a
@@ -1229,6 +1231,7 @@ impl<'a> Planning<'a> {
             // Recorded at a submission, from `creditLive` (#3009).
             credit: Source::given(0.0),
             creditLive: credit,
+            entered,
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,
@@ -4889,7 +4892,8 @@ fn empty_list_if_missing(live: Arg) -> Source {
 }
 
 /// Whether the math submitted at `port` is something entered (ANSWERS-1.9):
-/// not missing, and a `list` input's with an entry.
+/// not missing, as a wholly blank one is submitted
+/// (`ActionView::submitted_value`), and a `list` input's with an entry.
 fn math_entered(wiring: &mut ElemWiring, port: Port, list: bool) -> Source {
     let finite = wiring.hidden(Source::computed(OpSpec::IsFinite, vec![port]));
     let entered = if list {
