@@ -5932,7 +5932,7 @@ impl<'a> SourceReader<'a> {
                         .collect();
                     if let Some(path) = path
                         && let [k, inside @ ..] = &path[..]
-                        && let Some(n) = self.written_list_piece_dims(cur_t, e, *k, inside)
+                        && let Some(n) = self.written_item_entries(ar, cur_t, e, *k, inside)
                     {
                         let r = self.entry_written_at(&index, n, cur_t, e, display, &path);
                         self.at_reference(ar, m, r)?;
@@ -11173,6 +11173,55 @@ impl SourceReader<'_> {
         } else {
             EntryIndex::INSIDE
         }
+    }
+
+    /// How many entries item `k` (from 1) of value list `e` of template
+    /// `t`, or the entry `inside` names in it, is written with: a piece of
+    /// its text, or a component written in it. Of a sort or a shuffle, whose
+    /// order the run decides, the most any of its items is written with.
+    /// None where one that may be the item isn't written with its entries.
+    fn written_item_entries(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        k: usize,
+        inside: &[usize],
+    ) -> Option<usize> {
+        let ordered = self.elem(t, e).component_type.reads_literals_as_math();
+        if !ordered && let Some(n) = self.written_list_piece_dims(t, e, k, inside) {
+            return Some(n);
+        }
+        let ty = self.outlined(t).elems[e.index()].component_type;
+        if ty.default_sel() != Some(PropSel::At(PropAt::List))
+            || ty.list_width() != 1
+            || self.outlined(t).elems[e.index()].extend.is_some()
+        {
+            return None;
+        }
+        let mut items = Vec::new();
+        let whole = self.entries_within(t, e, 0, &mut items);
+        let of = |item: &WrittenEntry| match *item {
+            // A number has none.
+            WrittenEntry::Component(x)
+                if inside.is_empty()
+                    && crate::components::PropType::Is(self.elem(t, x).component_type)
+                        .value_kind()
+                        == Some(ValueKind::Number) =>
+            {
+                Some(0)
+            }
+            WrittenEntry::Component(x) => self.written_entries_at(ar, t, x, inside),
+            WrittenEntry::TextOf(_) => None,
+        };
+        if !ordered {
+            return of(items.get(k.checked_sub(1)?)?);
+        }
+        if !whole {
+            return None;
+        }
+        let counts = items.iter().map(of).collect::<Option<Vec<usize>>>()?;
+        counts.into_iter().max()
     }
 
     /// How many entries entry `k` (from 1) of list `e` of template `t`, or
