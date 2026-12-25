@@ -1163,7 +1163,7 @@ impl<'a> Planning<'a> {
             && (matches!(kind, ChildrenKind::Math | ChildrenKind::Value)
                 || ty.is_notation()
                 || (ty.list().is_some() && kind != ChildrenKind::List));
-        if !makes_value || ty.is_input() {
+        if !ty.reads_no_text() && (!makes_value || ty.is_input()) {
             return Ok(());
         }
         // Text and references: an element child (a `<label>`) is read

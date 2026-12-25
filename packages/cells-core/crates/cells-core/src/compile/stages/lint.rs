@@ -48,7 +48,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(misplaced_messages(dast, &shown));
     list.extend(misplaced_graphics(dast, &shown));
     list.extend(stray_labels_and_descriptions(dast, &shown));
-    list.extend(math_in_short_descriptions(dast, &shown));
+    list.extend(math_in_short_descriptions(dast, &shown, &names));
     list.extend(style_numbers(dast, &shown));
     list.extend(empty_values(dast, &shown));
     list.extend(rejected_values(dast, &shown));
@@ -1556,8 +1556,13 @@ fn style_numbers(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic
 /// A `<shortDescription>` holding math (`<math>`, `<m>`, ...), which
 /// assistive technology reads verbatim: an accessibility finding of level
 /// 2 at the short description (`doenet-a0005`, DIAGNOSTICS-1.3,
-/// CORE-REQUESTS row 82), naming the first math tag in it.
-fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Diagnostic> {
+/// CORE-REQUESTS row 82), naming the first math tag in it, written there
+/// or named by a reference (`$m`), which shows it (#4247).
+fn math_in_short_descriptions(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
     const MATH: &[&str] = &["math", "m", "me", "md", "men", "mdn", "interval"];
     NodeId::below(d.len())
         .filter(|&n| {
@@ -1566,10 +1571,21 @@ fn math_in_short_descriptions(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> V
         .filter_map(|n| {
             let mut stack: Vec<NodeId> = d.children(n).to_vec();
             while let Some(c) = stack.pop() {
-                if d.kind(c) != NodeKind::Element {
-                    continue;
-                }
-                let tag = d.str(c);
+                let tag = match d.kind(c) {
+                    NodeKind::Element => d.str(c),
+                    NodeKind::Macro if !d.macro_has_index(c) => {
+                        let &[name] = d.macro_path(c) else {
+                            continue;
+                        };
+                        match names.only(d, d.strings.get(name)).map(|n| d.str(n)) {
+                            // What a math input shows there is its math.
+                            Some("mathInput") => "math",
+                            Some(tag) if MATH.contains(&tag) => tag,
+                            _ => continue,
+                        }
+                    }
+                    _ => continue,
+                };
                 if let Some(&m) = MATH.iter().find(|&&m| m == tag) {
                     return Some(Diagnostic::accessibility(
                         2,

@@ -3314,13 +3314,6 @@ expect:
         - { level: warning, marks: $f, code: doenet-w0203 }
         - { level: warning, marks: $f, code: doenet-w0203 }
         - { level: warning, marks: $f, code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#4317"
-        reason: "a count of a boolean gives no warning"
-        fails:
-            - 'after the load: no warning at "$b"'
-            - 'after the load: no warning at "$f"'
 ```
 
 ```yaml case

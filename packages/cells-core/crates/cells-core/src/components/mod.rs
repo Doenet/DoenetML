@@ -1801,6 +1801,11 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
+    pub(crate) fn reads_no_text(self) -> bool {
+        self.def().flags.reads_no_text
+    }
+
     /// Whether `disabled` is an attribute of the type (INHERITANCE-1.4):
     /// what a reader works, or a container, which passes it to what is
     /// inside (`<ref>`, `<solution>` and the spreadsheet among them). A

@@ -2176,6 +2176,122 @@ fn what_is_read_otherwise_than_it_looks_is_said() {
 /// What the DoenetML alone shows does nothing where it is written is a
 /// warning: an attribute at it (DIAGNOSTICS-2.8), a child at the tag that
 /// holds it (DIAGNOSTICS-2.1); and what is read gives none.
+/// What is written on purpose is no mistake: an ion's charge, a leading
+/// superscript (#4323, #4366), and a constraint in a copy of a list of
+/// points (#4632).
+#[test]
+fn what_is_written_on_purpose_is_no_warning() {
+    for src in [
+        "<p><math>Na^+</math><math>Ca^(++)</math><math>SO_4^(2-)</math><math>^14C</math></p>",
+        r#"<graph><list type="point" name="l">(1.2,3.4) (5.1,6.2)</list><list copy="$l"><constrainToGrid/></list><list copyWithState="$l"><constrainToGrid/></list></graph>"#,
+        // Widths take either separator (#4688).
+        r#"<sideBySide widths="30%, 70%"><p>a</p><p>b</p></sideBySide>"#,
+    ] {
+        let doc = load(src).unwrap();
+        let codes: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind != DiagnosticKind::Accessibility)
+            .map(|d| d.code)
+            .collect();
+        assert!(codes.is_empty(), "{src}: {codes:?}");
+    }
+}
+
+/// What a reader's entry or an empty list makes a blank is an info from the
+/// load on (ADR 0013): an index into what has as many as an input says,
+/// through what a repeat is for (#4642), and an empty list of any making in
+/// brackets (#3847, #4577).
+#[test]
+fn a_blank_the_document_can_come_to_is_an_info() {
+    const N: &str = r#"<mathInput name="n" prefill="3"><label>n</label></mathInput>"#;
+    for (src, codes) in [
+        (
+            format!(
+                r#"{N}<setup><function name="f">2x</function><functionIterates name="fi" function="$f" initialValue="1" numIterates="$n"/></setup><p>$fi[4]</p>"#
+            ),
+            vec!["doenet-i0054"],
+        ),
+        (
+            format!(
+                r#"{N}<setup><sequence name="s" length="$n"/></setup><p><repeat name="r" for="$s" valueName="k"><point name="pt">($k, 1)</point></repeat></p><p><repeat name="r2" for="$r" valueName="q"><point name="pt">($q.x, 2)</point></repeat></p><p>$r2[2].pt</p>"#
+            ),
+            vec!["doenet-i0054"],
+        ),
+        // The first of a repeat for the same list as the one it is read in.
+        (
+            format!(
+                r#"{N}<setup><sequence name="s" length="$n"/></setup><p><repeat name="r" for="$s" valueName="k"><math name="m">$k</math></repeat></p><p><repeat for="$s" valueName="k"><math>$r[1].m+$k</math></repeat></p>"#
+            ),
+            vec![],
+        ),
+        (
+            r#"<setup><group name="g"/><collect name="c" from="$g" componentType="math"/><sort name="so"/><shuffle name="sh"/></setup><p><math>($c)</math><math>($so)</math><math>[$sh]</math><math>{$so}</math><math>($so, 7)</math></p>"#.into(),
+            vec!["doenet-i0064"; 3],
+        ),
+    ] {
+        let doc = load(&src).unwrap();
+        let found: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.code != "cells-collect-gathers-nothing")
+            .map(|d| d.code)
+            .collect();
+        assert_eq!(found, codes, "{src}");
+    }
+}
+
+/// A short description that shows math by a reference is read as one that
+/// holds it (#4247), a number or a text not.
+#[test]
+fn math_named_in_a_short_description_is_an_advisory() {
+    for (reference, advised) in [("$m", true), ("$mi", true), ("$n", false), ("$t", false)] {
+        let doc = load(&format!(
+            r#"<setup><math name="m">x</math><number name="n">1</number><text name="t">a</text></setup><mathInput name="mi"><label>M</label></mathInput><graph><shortDescription>Note {reference}</shortDescription></graph>"#
+        ))
+        .unwrap();
+        let found = doc.diagnostics().iter().any(|d| d.code == "doenet-a0005");
+        assert_eq!(found, advised, "{reference}");
+    }
+}
+
+/// A value an attribute can't take is an error at it: a comma in a center
+/// (#4402), no variable (#4298), and a `sortByProp` no item has (#4503).
+#[test]
+fn a_value_an_attribute_cannot_take_is_an_error_at_it() {
+    for (src, code, attr) in [
+        (
+            r#"<graph><circle center="1,2"/></graph>"#,
+            Some("doenet-e0098"),
+            "center",
+        ),
+        (
+            r#"<function variables="">x^2</function>"#,
+            Some("cells-bad-variable"),
+            "variables",
+        ),
+        (
+            r#"<sort sortByProp="nope">3 1 2</sort>"#,
+            Some("doenet-w0198"),
+            "sortByProp",
+        ),
+        (
+            r#"<graph><point name="P">(3,1)</point><point name="Q">(1,2)</point></graph><p><sort sortByProp="x">$P $Q</sort></p>"#,
+            None,
+            "sortByProp",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        let found: Vec<_> = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error)
+            .map(|d| (d.code, d.attribute.clone()))
+            .collect();
+        let want: Vec<_> = code
+            .map(|c| (c, Some(attr.to_string())))
+            .into_iter()
+            .collect();
+        assert_eq!(found, want, "{src}");
+    }
+}
+
 #[test]
 fn what_does_nothing_as_written_is_a_warning() {
     const IGNORED: &str = "cells-attribute-ignored";
@@ -2210,6 +2326,16 @@ fn what_does_nothing_as_written_is_a_warning() {
             r#"<round numDecimals="1" numDigits="2">3</round><round numDecimals="1">3</round>"#
                 .into(),
             vec![(IGNORED, Some("numDecimals"))],
+        ),
+        // A sampler's parameters its distribution doesn't read (#3926).
+        (
+            r#"<sampleRandomNumbers mean="3" step="2" to="4"/><selectRandomNumbers type="poisson" mean="3" from="1"/>"#
+                .into(),
+            vec![
+                ("doenet-w0217", Some("mean")),
+                ("doenet-w0217", Some("step")),
+                ("doenet-w0217", Some("from")),
+            ],
         ),
         // Credits beside an award (#3771).
         (
