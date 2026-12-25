@@ -53,6 +53,9 @@ impl Built {
 
     /// Each interactive cell of a component whose `disabled` is not the
     /// constant 0, with that `disabled` cell, sorted by cell (ADR 0122).
+    /// Not where it is drawn in a graph: moving it enters nothing in it
+    /// (INHERITANCE-1.4), and `fixed`, `fixLocation` and `draggable` say
+    /// whether it moves.
     pub(crate) fn disabled_inputs(&self) -> Vec<(CellIdx, CellIdx)> {
         let mut out = Vec::new();
         for c in CompIdx::below(self.components.len()) {
@@ -64,8 +67,9 @@ impl Built {
             if flag.index() < self.n_const && self.cells[flag.index()] == 0.0 {
                 continue;
             }
+            let anchor = component_type.anchor_props().unwrap_or([usize::MAX; 2]);
             for (pi, &cell) in cells.iter().enumerate() {
-                if component_type.is_interactive_prop(cells.len(), pi) {
+                if component_type.is_interactive_prop(cells.len(), pi) && !anchor.contains(&pi) {
                     out.push((cell, flag));
                 }
             }
@@ -111,6 +115,17 @@ impl Built {
             .stopped_by()
             .and_then(|pi| cells.get(pi))
             .is_some_and(|&flag| self.flag_set(flag))
+    }
+
+    /// Whether every request is of where `c` is drawn in a graph, which its
+    /// being disabled doesn't hold.
+    pub(crate) fn only_moves(&self, c: CompIdx, requests: &[super::Request]) -> bool {
+        let cells = self.comp_cells(c);
+        self.component_type(c).anchor_props().is_some_and(|at| {
+            requests
+                .iter()
+                .all(|r| at.iter().any(|&pi| cells.get(pi) == Some(&r.cell)))
+        })
     }
 
     /// Whether 0/1 cell `cell` is set: neither 0 nor missing.

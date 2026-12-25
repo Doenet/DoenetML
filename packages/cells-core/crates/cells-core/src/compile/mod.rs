@@ -268,6 +268,7 @@ pub(crate) fn compile(
     blanks_written_to_are_infos(&dast, &mut list, &written_maths);
     tell_at_originals(&dast, &mut list);
     quote_references(&dast, &mut list);
+    say_what_is_refused(&dast, &mut list);
     crate::diagnostics::sort(&mut list);
     // What a reference site causes is the site's, not the document's.
     let mut sites: Vec<Vec<Diagnostic>> = vec![Vec::new(); dast.sites().len()];
@@ -374,6 +375,49 @@ fn quote_references(dast: &Dast, list: &mut [Diagnostic]) {
     }
 }
 
+/// The values of a refusal this core words itself, in hundreds of places
+/// (`cells-unsupported`, `cells-banned`): the catalog's entry says no more
+/// than what is refused, the attribute, the reference, the copy or the tag it
+/// is reported at. A warning has made it all the same, with a blank.
+fn say_what_is_refused(dast: &Dast, list: &mut [Diagnostic]) {
+    for d in list {
+        if !matches!(d.code, "cells-unsupported" | "cells-banned") || !d.args.is_empty() {
+            continue;
+        }
+        let node = d.node.filter(|&n| n != NodeId::NONE);
+        let copied = |n: NodeId| {
+            dast.attrs(n)
+                .filter(|&a| crate::dast::is_extend_attr(dast.attr_name(a)))
+                .flat_map(|a| dast.attr_children(a).iter().copied())
+                .find(|&c| dast.kind(c) == NodeKind::Macro)
+        };
+        let args = match node.map(|n| (n, dast.kind(n))) {
+            Some((n, NodeKind::Macro)) => vec![
+                ("reason", "reference".to_string()),
+                ("reference", dast.reference_written(n)),
+            ],
+            Some((n, NodeKind::Element)) => {
+                let mut args = vec![("componentType", dast.str(n).to_string())];
+                let reason = if d.kind == Kind::Warning {
+                    "blank"
+                } else if let Some(attribute) = &d.attribute {
+                    args.push(("attribute", attribute.clone()));
+                    "attribute"
+                } else if let Some(m) = copied(n) {
+                    args.push(("reference", dast.reference_written(m)));
+                    "copy"
+                } else {
+                    "tag"
+                };
+                args.push(("reason", reason.to_string()));
+                args
+            }
+            _ => vec![("reason", "other".to_string())],
+        };
+        d.args = crate::diagnostics::texts(args);
+    }
+}
+
 /// A blank written in a `<math>` an input or an action writes to is an
 /// info, not a warning: the value can change (DIAGNOSTICS-2.2, #3509). So
 /// is one at a `<number>` whose content is such a math.
@@ -433,6 +477,7 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     }
     tell_at_originals(dast, &mut list);
     quote_references(dast, &mut list);
+    say_what_is_refused(dast, &mut list);
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -1222,6 +1267,19 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
     {
         read.push(name);
     }
+    // A `<latex>` with a name may be read as its math (#4516).
+    let named_latex = (0..dast.len())
+        .map(crate::dast::NodeId::from_index)
+        .any(|n| {
+            dast.kind(n) == crate::dast::NodeKind::Element
+                && dast.attr_peek(n, "name").is_some()
+                && ComponentType::from_tag(dast.str(n))
+                    .is_some_and(|ty| ty.def().default_prop == Some("math"))
+        });
+    // Its LaTeX is that of the values in it.
+    if named_latex && let Some(&name) = all.iter().find(|&&a| a == "latex") {
+        read.push(name);
+    }
     // A choice input whose choices each hold a math reads each choice's
     // math as its values (#3731).
     let math_choices = (0..dast.len())
@@ -1233,7 +1291,9 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                         if f(dast, n).is_some())
                 })
         });
-    if math_choices && let Some(&name) = all.iter().find(|&&a| a == "math") {
+    if (math_choices || named_latex)
+        && let Some(&name) = all.iter().find(|&&a| a == "math")
+    {
         read.push(name);
     }
     // A math as written, which a comparison as written reads of each

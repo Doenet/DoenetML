@@ -98,6 +98,13 @@ impl<'a> Planning<'a> {
         let ty = self.rd.own_row(t, e).component_type;
         let points = ty.lists_points();
         let mut splice = self.splice_within(t, p, &mut Vec::new(), points);
+        // The coordinates of a point an index names (`$r[2].A.xs`).
+        if splice == Splice::Value
+            && !points
+            && let Some(n) = self.indexed_dims(t, p)
+        {
+            splice = Splice::Entries(n);
+        }
         // One list by an index that may name none (`$r[$i]`): of a missing
         // one each entry is missing, and so is their sum; how many it lists
         // is what an index past the end changes, so nothing else splices it.
@@ -138,6 +145,100 @@ impl<'a> Planning<'a> {
             self.report_past_end(t, p);
         }
         splice
+    }
+
+    /// The shape whose point's coordinates reference `p` of template `t`
+    /// names as a list, `$pg.vertices[2].xs`, and a plan of each: `p` is
+    /// planned as the point, which alone is one value (`$pg.vertices[2]`),
+    /// so the path as written tells them apart.
+    fn vertex_coordinates(
+        &self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<(TemplateId, ElemId, [RefPlan; 2])> {
+        let plan = &self.ar.refs[p.index()];
+        let d = self.rd.dast;
+        let xs = d.macro_path(plan.node).last()?;
+        if plan.then.is_some()
+            || d.strings.get(*xs).trim() != "xs"
+            || d.macro_ends_in_index(plan.node)
+        {
+            return None;
+        }
+        let rp = plan.prop?;
+        let of = |sel: PropSel| {
+            let mut one = plan.clone();
+            one.prop = Some(RefProp::of(rp.of, sel));
+            one
+        };
+        let coords = match (rp.sel, &plan.entries[..]) {
+            (PropSel::At(PropAt::Item(k)), []) => {
+                [0, 1].map(|j| of(PropSel::At(PropAt::Coord(k, j))))
+            }
+            // A line's or a segment's, whose table holds them.
+            (PropSel::Parts { list: false, .. }, []) => match *rp.sel.parts() {
+                [x, y] => [x, y].map(|i| of(PropSel::At(PropAt::Position(usize::from(i))))),
+                _ => return None,
+            },
+            // By an index a value gives.
+            (_, [EntryIndex { width: 2, .. }]) => [1, 2].map(|j| {
+                let mut one = plan.clone();
+                one.entries.push(EntryIndex {
+                    index: IndexPlan::constant(j),
+                    width: 1,
+                });
+                one
+            }),
+            _ => return None,
+        };
+        let (rt, x) = match plan.steps[..] {
+            [Step::Elem(x)] => (self.rd.template_up(t, plan.hops), x),
+            _ => self.rd.static_target(&self.ar, t, p)?,
+        };
+        Some((rt, x, coords))
+    }
+
+    /// How many coordinates reference `p` of template `t` names when it
+    /// reads whole those of a point or a vector an index names: one in a
+    /// repeat's iteration (`$r[2].A.xs`), or a point of a shape or a list
+    /// (`$pg.vertices[2].xs`), where the DoenetML fixes it.
+    fn indexed_dims(&mut self, t: TemplateId, p: RefId) -> Option<usize> {
+        if let Some((rt, x, _)) = self.vertex_coordinates(t, p) {
+            match self.rd.written_spatial(&mut self.ar, rt, x, 0) {
+                None => return Some(2),
+                // Refused where the reference is read.
+                Some(true) => return None,
+                // As many as a value gives: refused, not read as one point.
+                Some(false) => {}
+            }
+            let node = self.ar.refs[p.index()].node;
+            let written = self.rd.dast.macro_written(node);
+            self.ar.error_at(
+                node,
+                &Error::Unsupported(format!(
+                    "'${written}' reads whole the coordinates of a point that a value may give three: read them by index"
+                )),
+            );
+            return None;
+        }
+        let plan = &self.ar.refs[p.index()];
+        let rp = plan.prop?;
+        if !rp.sel.is_list_parts() || !plan.entries.is_empty() || plan.then.is_some() {
+            return None;
+        }
+        if let [Step::Elem(x), Step::Item(Collection::ListPoints, _)] = plan.steps[..] {
+            let rt = self.rd.template_up(t, plan.hops);
+            // In space, or of as many as a value gives: not fixed here.
+            let spatial = self.rd.written_spatial(&mut self.ar, rt, x, 0);
+            return spatial.is_none().then_some(2);
+        }
+        let mut whole = plan.clone();
+        whole.prop = None;
+        let whole = self.ar.push_ref(whole);
+        let (rt, x) = self.indexed_list(t, whole, false)?;
+        let ty = self.rd.referent_row(rt, x).component_type;
+        let n = self.fixed_dims(rt, x, ty)?;
+        (1..=rp.sel.parts().len()).contains(&n).then_some(n)
     }
 
     /// How many numbers reference `p` of template `t` names when it reads
@@ -1104,7 +1205,13 @@ impl<'a> Planning<'a> {
                 .iter()
                 .filter(|&&k| type_of(k).tag() == "choice")
                 .count();
-            return if choices == kids.len() && choices > 0 {
+            // Those of a `<conditionalContent>` come and go (#4447).
+            let (d, node) = (self.rd.dast, self.rd.own_row(rt, x).written());
+            let come_and_go = node != NodeId::NONE
+                && d.children(node)
+                    .iter()
+                    .any(|&k| d.choice_cases(k).is_some());
+            return if choices == kids.len() && choices > 0 && !come_and_go {
                 Splice::Entries(choices)
             } else {
                 Splice::Value
@@ -1126,7 +1233,12 @@ impl<'a> Planning<'a> {
             && rp.of == ty
             && plan.entries.is_empty()
             && rp.sel.is_list_parts()
-            && let Some(n) = self.fixed_dims(rt, x, ty)
+            // A circle's center and the like have two.
+            && let Some(n) = self.fixed_dims(rt, x, ty).or_else(|| {
+                ty.prop_index("numDimensions")
+                    .is_none()
+                    .then_some(rp.sel.parts().len())
+            })
             && (1..=rp.sel.parts().len()).contains(&n)
         {
             return Splice::Entries(n);
@@ -1993,7 +2105,7 @@ impl<'a> Planning<'a> {
     }
 
     /// A reference like `p` that names nothing: one blank entry (ADR 0046).
-    fn nothing_ref(&mut self, p: RefId) -> RefId {
+    pub(super) fn nothing_ref(&mut self, p: RefId) -> RefId {
         let mut q = self.ar.refs[p.index()].clone();
         q.steps = vec![Step::Nothing];
         q.prop = None;
@@ -3339,6 +3451,11 @@ impl<'a> Planning<'a> {
                 });
                 return self.ar.push_ref(plan);
             }
+        }
+        if let Some((.., coords)) = self.vertex_coordinates(t, p)
+            && let Some(one) = coords.into_iter().nth(k.wrapping_sub(1))
+        {
+            return self.ar.push_ref(one);
         }
         // Entry `k` of a point's `xs` (#2989) is its coordinate `k`, by
         // position, which a write reaches as the point's own.

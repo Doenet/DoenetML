@@ -204,10 +204,15 @@ impl Linking<'_, '_> {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)));
                 continue;
             }
-            if let Some(&port) = planned.given.get(&(rt, re)).and_then(|m| m.get(&s.id)) {
-                let arg = match s.referent {
-                    Referent::Here(r) => Arg::Elem(r, port),
-                    Referent::Path(p, ..) => Arg::Ref(p, Sel::Port(port.index() as u16)),
+            let held = planned.given.get(&(rt, re)).and_then(|m| m.get(&s.id));
+            // A math with no `simplify` holds its text in its own `expr`,
+            // or its `value`, which it says nowhere.
+            let own_text =
+                || math_text(self.rd, self.ar, self.tables, &planned.given, (rt, re), &s);
+            if let Some((held_by, port)) = held.map(|&port| (None, port)).or_else(own_text) {
+                let arg = match (held_by, s.referent) {
+                    (Some(r), _) | (None, Referent::Here(r)) => Arg::Elem(r, port),
+                    (None, Referent::Path(p, ..)) => Arg::Ref(p, Sel::Port(port.index() as u16)),
                 };
                 self.tables[s.t.index()].plans[s.e.index()].props[s.port.index()] = if s.seed {
                     Source::Leaf(Leaf::Scope(ScopeConst::SeedOf(arg)))
@@ -217,6 +222,65 @@ impl Linking<'_, '_> {
             }
         }
     }
+}
+
+/// The port that holds the text of math `at`, or of its entry where it is
+/// a tuple, whose extend shares it as `s` says: its `value` for a number,
+/// else its `expr` or the entry's. Through bare extends, which share every
+/// port, to one that has a `simplify`: the element that holds it, where it
+/// is in the extend's template.
+fn math_text(
+    rd: Reader<'_>,
+    ar: &Arenas,
+    tables: &[Tables],
+    given: &HashMap<(TemplateId, ElemId), HashMap<GivenId, Port>>,
+    at: (TemplateId, ElemId),
+    s: &Share,
+) -> Option<(Option<ElemId>, Port)> {
+    /// More bare extends in a row than anyone writes.
+    const MOST: usize = 64;
+    let GivenId::Children(k) = s.id else {
+        return None;
+    };
+    let ty = rd.elem(at.0, at.1).component_type;
+    let port = |name| ty.prop_index(name).map(Port::table);
+    let value = port("value").filter(|_| !s.seed)?;
+    let expr = port("expr")?;
+    let shared = &tables[s.t.index()].plans[s.e.index()].props[s.port.index()];
+    let number = |source: &Source| matches!(source, Source::Leaf(_));
+    let (mut t, mut e) = at;
+    for _ in 0..MOST {
+        let plan = &tables[t.index()].plans[e.index()];
+        let source = plan.props.get(value.index())?;
+        if let &Source::Flow(Flow::Alias(Arg::Ref(p, Sel::Port(_)))) = source {
+            (t, e) = rd.ref_target(ar, t, p).ok()?.1?;
+            continue;
+        }
+        if let Some(&port) = given.get(&(t, e)).and_then(|m| m.get(&s.id)) {
+            return (t == s.t).then_some((Some(e), port));
+        }
+        if let Source::Flow(Flow::MathValue(_)) = source {
+            if s.port == value {
+                return Some((None, value));
+            }
+            let own = matches!(
+                plan.props.get(expr.index()),
+                Some(Source::Flow(Flow::MathHandle(..)))
+            );
+            return own.then_some((None, expr));
+        }
+        // A tuple's entry, held as the extend's is.
+        let shape = ty.shape();
+        let n = plan.list.count()? as usize;
+        let slots = shape.sequence_slots(
+            ty.prop_defs().len() + shape.list_props(n),
+            shape.sequence_position("entries")?,
+        );
+        let entry = slots.start + k as usize;
+        return (slots.contains(&entry) && number(plan.props.get(entry)?) == number(shared))
+            .then_some((None, Port::table(entry)));
+    }
+    None
 }
 
 /// The elements of its template a source reads ports of (`Arg::Elem`).

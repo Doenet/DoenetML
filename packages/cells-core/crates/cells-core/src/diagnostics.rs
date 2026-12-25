@@ -458,6 +458,7 @@ impl Error {
                 };
                 Vec::from([("reason", kind.to_string()), ("text", text)])
             }
+            Error::TooLarge(_) => Vec::from([("reason", "load".to_string())]),
             Error::IteratesCannot { args, .. } => args.to_vec(),
             Error::IteratesSizes { inputs, outputs } => Vec::from([
                 ("inputs", inputs.to_string()),

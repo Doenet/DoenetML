@@ -272,9 +272,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
     // A point is a tuple among them, as in a list of maths (LISTS-2.5,
     // LISTS-2.8, #4395): `expr` holds it, and it is no number.
     let with_point = has_expr
-        && pieces
-            .iter()
-            .any(|p| ctx.entry_kind(p) == Some(ValueKind::Point));
+        && pieces.iter().any(|p| {
+            ctx.entry_kind(p) == Some(ValueKind::Point)
+                && !matches!(p, ListEntry::Ref(q) if ctx.ref_list_parts(*q))
+        });
     let symbolic = if !has_expr {
         None
     } else {
@@ -370,7 +371,10 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                         if let Some((count, _)) = ctx.piece_items(*p, 0) {
                             return Some(count);
                         }
-                        ctx.names_capped(*p)?;
+                        // Or a point's coordinates.
+                        if !ctx.ref_list_parts(*p) {
+                            ctx.names_capped(*p)?;
+                        }
                         ctx.capped_items(*p, 0).map(|(count, _)| count)
                     }) {
                         Some(q) => counts.push(wiring.hidden(Source::reference(q))),
