@@ -766,16 +766,6 @@ steps:
     - { do: setBoolean, name: f, value: true, expect: { shows: "[true] j j [j] [j]" } }
     - { do: typeText, name: t1, value: m, expect: { shows: "[true] j j [j] [j]" } }
     - { do: typeText, name: t2, value: p, expect: { shows: "[true] j j [j] [j]" } }
-expectedFailures:
-    cells:
-        ref: "#3861"
-        reason: "a text typed in an input bound to a <text> extending a <selectFromSequence> doesn't reach the selection"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (typeText): shows"
-            - "after step 3 (setBoolean): shows"
-            - "after step 4 (typeText): shows"
-            - "after step 5 (typeText): shows"
 ```
 
 ### selectFromSequence.display: the display settings act on the values drawn
