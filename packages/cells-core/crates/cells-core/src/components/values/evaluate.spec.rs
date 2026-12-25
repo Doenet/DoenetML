@@ -50,13 +50,12 @@ spec! {
     case "a function of several variables takes its inputs in order" {
         doenet r#"<function name="h" variables="s t">s - t</function>
                   <math name="m">$$h(5, 3)</math>
-                  <math name="spread">$$h((5, 3))</math>
                   <math name="sym">$$h(q, 3)</math>
                   <function name="k" variables="u v"><evaluate function="$h" input="u v"/> + 1</function>
                   <evaluate name="k1" function="$k" input="7 2"/>
                   <evaluate name="h1" function="$h" input="5, 3"/>"#;
         expect {
-            "m.value" = 2, "spread.value" = 2, "sym.expr" = "q - 3", "k1.value" = 6,
+            "m.value" = 2, "sym.expr" = "q - 3", "k1.value" = 6,
             "h1.value" = 2,
         }
     }
@@ -66,7 +65,7 @@ spec! {
                   <math name="m">$$g(2)</math>
                   <function name="h" variables="s">$$g(s) + 1</function>
                   <evaluate name="h1" function="$h" input="3"/>"#;
-        expect { "m.expr" = "2 + x", "h1.expr" = "x + 4", "h1.value" = f64::NAN }
+        expect { "m.expr" = "x + 2", "h1.expr" = "x + 4", "h1.value" = f64::NAN }
     }
 
     case "a function defined by an evaluation is one formula" {
@@ -132,11 +131,12 @@ spec! {
         act("ans", "submitAnswer")
         expect { "ans.creditAchieved" = 0 }
     }
-    case "in a condition, an evaluation of a function no formula inlines stays refused" {
+    case "in a condition, an evaluation of a function no formula inlines is its value" {
         doenet r#"<function name="f">x^2</function>
                   <function name="g" extend="$f"/>
-                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>"#;
-        diagnostics["cells-unsupported"]
+                  <answer name="ans"><mathInput name="mi"/><award><when>$mi = $$g(2)</when></award></answer>
+                  <boolean name="b">$$g(2) = 4</boolean><boolean name="c">$$g(2) = 5</boolean>"#;
+        expect { "b.value" = 1, "c.value" = 0 }
     }
 
     // Its text, LaTeX and shape, as a `<math>`'s: the current core's

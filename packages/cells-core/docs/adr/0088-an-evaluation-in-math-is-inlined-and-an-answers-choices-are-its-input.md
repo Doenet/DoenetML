@@ -184,3 +184,21 @@ was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
   with none by its values alone, as the current core.
 - An evaluation is inlined only where the function's formula holds numbers
   by its elements' tags. Any other is an `<evaluate>`, no longer refused.
+
+## Amendment (2026-12-25): a math shows an evaluation as its value
+
+`docs/tags/function.md` (function.evaluate) settles what the first
+consequence above left: an evaluation is its value, simplified, wherever it
+is written, `<math>$$f(2)+1</math>` of `x^2+1` showing `5 + 1` (#4294).
+
+- In a `<math>` or an `<interval>` (`Flags::shows_evaluations`), and in a
+  `<boolean>` or a `<when>`, an evaluation is always the `<evaluate>` built
+  there, its value a leaf. So a list is its inputs (#4681), a wrong number of
+  them the blank with its warning, and it is read with `format`,
+  `splitSymbols` or `functionSymbols` as a reference is.
+- Elsewhere (coordinates, a function's formula, an attribute) a plain one is
+  still inlined: its value shows simplified, and it costs no component.
+- PLACEMENT-1.1 is no longer on hold: a condition reads an evaluation, one in
+  an attribute (`condition="$$f(2)>4"`) inlined, so refused still where the
+  function is not a plain formula.
+- A tuple is one input where an evaluation is inlined too (LISTS-1.7).

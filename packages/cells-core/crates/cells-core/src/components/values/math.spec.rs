@@ -269,7 +269,7 @@ spec! {
         }
     }
 
-    case "an evaluation in math is the function's formula at its input" {
+    case "an evaluation in math is its value, simplified (function.evaluate)" {
         doenet r#"<function name="f">x^2</function>
                   <math name="m">$$f(2) + 1</math>
                   <math name="s">$$f(y + 1)</math>

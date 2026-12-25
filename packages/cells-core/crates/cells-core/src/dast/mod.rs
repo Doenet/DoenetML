@@ -792,6 +792,14 @@ impl Dast {
         self.kind(n) == NodeKind::Macro && self.function_macro_input(n).is_some()
     }
 
+    /// Whether element `ev` is an `<evaluate>` a function macro (`$$f(2)`)
+    /// stands for, its `input` the arguments between commas alone.
+    pub(crate) fn is_from_function_macro(&self, ev: NodeId) -> bool {
+        self.attr_peek(ev, "function")
+            .and_then(|a| self.attr_children(a).first())
+            .is_some_and(|&m| self.is_function_macro(m))
+    }
+
     /// The heap memory the tree holds, in bytes.
     pub fn heap_bytes(&self) -> usize {
         self.strings.heap_bytes()
