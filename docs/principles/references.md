@@ -349,11 +349,6 @@ expectedFailures:
         reason: "the flat document shows the tag as an empty text"
         fails:
             - "after the load: p shows"
-    cells:
-        ref: "#3722"
-        reason: "with nothing chosen, selectedValue is an empty text, not a blank"
-        fails:
-            - "after the load: p shows"
 ```
 
 ### REFERENCES-1.2: `$x` means the `extend` with nothing added
@@ -1699,8 +1694,7 @@ INHERITANCE-1.9. On a copy: COPIES-1.9.
 
 **Status.** Known violations: #2845 (the JavaScript core: `displayWithCommas` isn't a name yet, so an
 extend of a repeat can't write it), #3369 (the cells core: a drag of one end of a vector not
-written with both ends keeps the displacement, not the other end), #4649 (the cells core: a `<label for>` in a
-`<setup>` labels its input, so it isn't reported).
+written with both ends keeps the displacement, not the other end).
 
 **Cases.**
 
@@ -2028,12 +2022,6 @@ expectedFailures:
 name: a reference to a label, and an extend, don't take its for, and one written on the extend applies
 doenetML: <setup><label name="l" for="$mi">L</label></setup><p>$l <label extend="$l"/></p><p><label extend="$l" for="$ti"/></p><mathInput name="mi"/><textInput name="ti"/>
 expect: { shows: "L L L [] []", accessibility: [{ level: 1, marks: <mathInput }] }
-expectedFailures:
-    cells:
-        ref: "#4649"
-        reason: "the label in the <setup> still labels the input, so it isn't reported"
-        fails:
-            - 'after the load: no accessibility level 1 at "<mathInput"'
 ```
 
 ```yaml case

@@ -2473,17 +2473,23 @@ fn run_text(
                 _ => MISSING,
             };
         }
-        SymKind::TextAsNumber { nan } => {
+        SymKind::TextAsNumber { nan, latex } => {
             out[0] = if is_missing(v(0)) {
                 MISSING
             } else {
                 let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let x = engine.number_of_text(text);
+                let x = match latex {
+                    true => engine.number_of_latex(text),
+                    false => engine.number_of_text(text),
+                };
                 // A text math reads as a math that is no number (`hello`)
                 // is NaN; one it reads as the blank, or as one holding
                 // it, is the blank (VALUES-2.8, #4335).
                 if nan && is_missing(x) && {
-                    let h = engine.math_of_text(text);
+                    let h = match latex {
+                        true => engine.math_of_latex(text),
+                        false => engine.math_of_text(text),
+                    };
                     !engine.is_blank(h)
                 } {
                     f64::NAN
@@ -2780,17 +2786,13 @@ fn run_text(
             };
         }
         SymKind::TextLength => {
-            out[0] = if is_missing(v(0)) {
-                f64::NAN
-            } else {
-                // Of the value a reader sees: trimmed, each run of spaces
-                // and line breaks one space (VALUES-2.10).
-                // Counted as characters a reader sees (graphemes, an emoji
-                // with its skin tone one), as a text's `characters` are.
-                let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
-                let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-                text_ops::graphemes(&collapsed).len() as f64
-            };
+            // Of the value a reader sees: trimmed, each run of spaces and
+            // line breaks one space (VALUES-2.10), none for a missing text.
+            // Counted as characters a reader sees (graphemes, an emoji with
+            // its skin tone one), as a text's `characters` are.
+            let text = texts.as_deref().and_then(|t| t.get(v(0))).unwrap_or("");
+            let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+            out[0] = text_ops::graphemes(&collapsed).len() as f64;
         }
         SymKind::MathText {
             latex,

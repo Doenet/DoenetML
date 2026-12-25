@@ -180,4 +180,21 @@ spec! {
                   <text name="t">$p.vertex1 $p.vertices[1]</text>"#;
         expect { "t.value" = "(1, 0) (1, 0)" }
     }
+
+    // Past the most vertices it holds it is drawn with as many, and says so.
+    case "more vertices than a regular polygon holds" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="130"/></graph>"#;
+        diagnostics["cells-limit-reached"]
+        expect { "p.numVertices" = 100 }
+    }
+
+    case "more vertices from an input than a regular polygon holds" {
+        doenet r#"<graph><regularPolygon name="p" numVertices="$n"/></graph><mathInput name="n" prefill="130"/>"#;
+        diagnostics["cells-limit-reached"]
+        expect { "p.numVertices" = 100 }
+        request { "n.value" = 4 }
+        expect { "p.numVertices" = 4 }
+        request { "n.value" = 200 }
+        expect { "p.numVertices" = 100 }
+    }
 }

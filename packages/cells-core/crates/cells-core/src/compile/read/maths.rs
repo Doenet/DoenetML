@@ -1378,11 +1378,10 @@ impl SourceReader<'_> {
         let plan = &ar.refs[p.index()];
         if let Some(rp) = plan.prop
             && let PropSel::At(PropAt::Position(i)) = rp.sel
-            && rp
-                .of
-                .prop_defs()
-                .get(i)
-                .is_some_and(|def| def.name == "latex")
+            && rp.of.prop_defs().get(i).is_some_and(|def| {
+                def.name == "latex"
+                    || def.name == "value" && crate::components::values::text::holds_latex(rp.of)
+            })
         {
             return true;
         }

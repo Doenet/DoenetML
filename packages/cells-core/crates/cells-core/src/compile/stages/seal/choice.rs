@@ -297,8 +297,8 @@ impl Seal<'_> {
                     // stand-in follows the live length (ADR 0143).
                     Some((component_type, elems))
                         if self.lists_differ(&def.branches, *component_type, elems)
-                            && let Some((_, node)) =
-                                self.reference_reading_items(ChoiceId::from_index(cid), name) =>
+                            && let Some(node) =
+                                self.reads_a_list(ChoiceId::from_index(cid), name) =>
                     {
                         return Err(Failure {
                             error: Error::BranchListsDiffer {
@@ -491,10 +491,22 @@ impl Seal<'_> {
         if plan.prop.is_some() || !plan.entries.is_empty() || plan.then.is_some() {
             return None;
         }
-        let Some(&Step::Elem(y)) = plan.steps.last() else {
+        // Of a select of one, the pick (`$s1`), which is what it names.
+        let steps = match &plan.steps[..] {
+            [
+                steps @ ..,
+                Step::Item(crate::components::Collection::Picks, _),
+            ] if self.dast.kind(plan.node) == NodeKind::Macro
+                && !self.dast.macro_has_index(plan.node) =>
+            {
+                steps
+            }
+            steps => steps,
+        };
+        let Some(&Step::Elem(y)) = steps.last() else {
             return None;
         };
-        if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+        if !steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return None;
         }
         let mut at = t;
@@ -588,13 +600,15 @@ impl Seal<'_> {
             Body::Repeat { template } => one(template),
             Body::Choice(c) => {
                 let def = &self.choices[c.index()];
-                if def.reactive || def.num_to_select == Some(1) {
-                    return None;
-                }
+                let one_each = def.reactive || def.num_to_select == Some(1);
+                // What it shows is what it stands for.
                 let types: Vec<ComponentType> = def
                     .branches
                     .iter()
-                    .map(|&o| one(o))
+                    .map(|&o| match one_each {
+                        true => (self.one_shown(o)).and_then(|(b, y)| self.collection_item(b, y)),
+                        false => one(o),
+                    })
                     .collect::<Option<_>>()?;
                 crate::components::types::join(&types)
             }
@@ -745,11 +759,11 @@ impl Seal<'_> {
                 continue;
             }
             let lacking = members.iter().position(|&(t, x)| {
-                self.view(t)
-                    .row(x)
-                    .component_type
-                    .resolve_prop(&pname)
-                    .is_none()
+                // Of a choice, what it shows one of.
+                (self.lists_shown(&[t], &[x]).into_iter()).any(|(t, x)| {
+                    let ty = self.view(t).row(x).component_type;
+                    ty.resolve_prop(&pname).is_none()
+                })
             });
             let Some(k) = lacking else {
                 continue;
@@ -1057,6 +1071,26 @@ impl Seal<'_> {
                 })
             })
             .find(|(_, at)| !boxed.contains(at))
+    }
+
+    /// The node to box for a reference that reads interface name `name` of
+    /// choice `cid`, a list in each branch, as a list of one member's slots:
+    /// [`Self::reference_reading_items`]; or, of what the choice itself
+    /// shows, an extend or a copy of it (`<list extend="$cc"/>`), which has
+    /// those slots, where a reference in content shows the case itself.
+    fn reads_a_list(&self, cid: ChoiceId, name: &str) -> Option<NodeId> {
+        if !name.is_empty() {
+            return self.reference_reading_items(cid, name).map(|(_, at)| at);
+        }
+        let d = self.dast;
+        let references = self.references_using(cid, name);
+        references.into_iter().find_map(|(mark, at)| {
+            ["extend", "copy"]
+                .into_iter()
+                .filter_map(|attr| d.attr_peek(at, attr))
+                .any(|a| d.attr_children(a).contains(&mark))
+                .then_some(at)
+        })
     }
 
     fn reference_using(&self, cid: ChoiceId, name: &str) -> Option<(NodeId, NodeId)> {

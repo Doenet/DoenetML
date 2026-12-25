@@ -46,6 +46,7 @@ a curve that is a function's graph is ridden as the function's: cells 452 · ess
 attracted to a function's graph, then to a point on it (CORE-REQUESTS row 228): cells 254 · essential 6 · constant 43 · instrs 3 · components 5
 a function's graph among a constraint's targets, and after another constraint: cells 255 · essential 9 · constant 26 · instrs 8 · components 6
 riding a curve, a point stays in its function's domain: cells 242 · essential 6 · constant 24 · instrs 11 · components 4
+a circle's center and a line's point in a point's arithmetic: cells 54 · essential 16 · constant 26 · instrs 11 · components 10
 refused: constrained to a parametric curve: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a parametric curve given by a function: cells 432 · essential 6 · constant 426 · instrs 0 · components 4
 refused: constrained to a curve through points: cells 449 · essential 10 · constant 23 · instrs 12 · components 4
