@@ -841,6 +841,9 @@ pub enum SymKind {
     SubstituteFunction {
         /// How many inputs.
         k: u8,
+        /// Which are lists given whole (bit `i` for input `i`), whose items
+        /// are the inputs: a missing one is empty, and gives none.
+        lists: u64,
     },
     /// [`Self::SubstituteFunction`] at the `n` entries of input 10, a
     /// tuple, of a function with as many outputs: an iterate from the one
@@ -1215,6 +1218,15 @@ pub enum SymKind {
     /// `$t.characters` or `$t.list` whole, as the current core's list of
     /// texts shows.
     SplitJoined,
+    /// The text of input 0, a number and then a noun, its last word made the
+    /// text of input 1, its plural, where the number is not 1: input 2 when
+    /// `given`, else the one the words before the noun spell
+    /// ([`noun_by_number`](crate::program::text_ops::noun_by_number)): a
+    /// `<pluralize>`'s. Reads and makes strings.
+    NounByNumber {
+        /// Whether input 2 is the number that decides.
+        given: bool,
+    },
     /// The text of a list of texts joined from its `n` inputs, texts
     /// (`<list type="text">$l d</list>`, `$l` a list written whole): each a
     /// list bit `i` of `lists` says is its items (`SplitBy::ListEntry`),
@@ -1984,6 +1996,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
+                | SymKind::NounByNumber { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2076,6 +2089,7 @@ impl SymKind {
                 | SymKind::SplitPiece
                 | SymKind::GroupedText
                 | SymKind::SplitJoined
+                | SymKind::NounByNumber { .. }
                 | SymKind::TextListJoin { .. }
                 | SymKind::MathText { .. }
                 | SymKind::NotationText { .. }
@@ -2444,7 +2458,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SimplifyAssuming { .. }) => 2,
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
-            OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
+            OpSpec::Sym(SymKind::SubstituteFunction { k, .. }) => 10 + *k as usize,
             OpSpec::Sym(SymKind::IterateFunction { .. }) => 11,
             OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
@@ -2486,6 +2500,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::SplitPiece) => 3,
             OpSpec::Sym(SymKind::GroupedText) => 1,
             OpSpec::Sym(SymKind::SplitJoined) => 2,
+            OpSpec::Sym(SymKind::NounByNumber { .. }) => 3,
             OpSpec::Sym(SymKind::OdeSolution { n, .. } | SymKind::OdeLatex { n, .. }) => {
                 ODE_FIXED + 3 * *n as usize
             }
@@ -2889,7 +2904,7 @@ mod arity {
                 count: false,
             }),
             OpSpec::Vec(VecOp::Constrain { n_in: 7, axis: 0 }),
-            OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
+            OpSpec::Sym(SymKind::SubstituteFunction { k: 2, lists: 0 }),
             OpSpec::Sym(SymKind::IterateFunction { n: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
@@ -2944,6 +2959,7 @@ mod arity {
             OpSpec::Sym(SymKind::SplitPiece),
             OpSpec::Sym(SymKind::GroupedText),
             OpSpec::Sym(SymKind::SplitJoined),
+            OpSpec::Sym(SymKind::NounByNumber { given: true }),
             OpSpec::Sym(SymKind::MathText {
                 latex: false,
                 number: false,
@@ -3161,7 +3177,7 @@ mod arity {
                     SymKind::Normalize { .. } => 119,
                     SymKind::HasLatex => 120,
                     SymKind::Coordinate => 121,
-                    SymKind::EntryNumber => 163,
+                    SymKind::EntryNumber => 164,
                     SymKind::AsWritten => 123,
                     SymKind::NumberAsWritten { .. } => 148,
                     SymKind::BezierPoints { .. } => 125,
@@ -3171,6 +3187,7 @@ mod arity {
                     SymKind::LineMath { .. } => 159,
                     SymKind::GroupedText => 128,
                     SymKind::SplitJoined => 129,
+                    SymKind::NounByNumber { .. } => 163,
                     SymKind::DelimitedLatex => 130,
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
@@ -3202,7 +3219,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 192;
+    const N_TAGS: usize = 193;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.

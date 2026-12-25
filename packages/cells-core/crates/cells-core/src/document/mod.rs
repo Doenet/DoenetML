@@ -94,6 +94,9 @@ pub struct Document {
     /// follow-ups may change a response, whose submission is nested in it,
     /// at most `MAX_FOLLOW_UPS` in all. None otherwise.
     auto_submitted: Option<u32>,
+    /// The input a reader last typed in without entering it, by key: while
+    /// it is in sight its edit may go on (SAVING-2.4).
+    editing: Option<act::Key>,
     /// What submitted since a host last asked
     /// ([`Self::take_submitters`]), in turn, each with its
     /// [`Submitted::number`] and `left`.
@@ -447,6 +450,7 @@ impl Document {
             read_only: false,
             auto_submit: false,
             auto_submitted: None,
+            editing: None,
             submitters: Default::default(),
             visibility: Default::default(),
             tick_depth: 0,

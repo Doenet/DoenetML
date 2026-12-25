@@ -683,6 +683,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         pending: Vec::new(),
         collects: Vec::new(),
         point_lists: Vec::new(),
+        point_copies: Vec::new(),
         elem_children: FxMap::default(),
         collected: FxMap::default(),
         collects_done: false,
@@ -773,6 +774,9 @@ pub(super) struct Stamp<'c> {
     /// The collects and point lists to expand, in the order stamped.
     pub(super) collects: Vec<(TemplateId, ElemId)>,
     pub(super) point_lists: Vec<(TemplateId, ElemId)>,
+    /// Each made copy of a point list whose points are another's, and
+    /// that list, as the build's `point_copies`.
+    pub(super) point_copies: Vec<(u32, Comp, TemplateId)>,
     /// A collect's or point list's children, once expanded.
     pub(super) elem_children: FxMap<(TemplateId, ElemId), Vec<Comp>>,
     /// What each expanded collect gathered (its copies) and whether its
@@ -1034,17 +1038,26 @@ impl<'c> Stamp<'c> {
             loop {
                 if let Some(c) = next.take() {
                     if let Some(from) = path.iter().position(|&(x, _)| x == c) {
-                        let on_loop = path[from..].iter().rev();
-                        return on_loop
+                        // A bare reference to a collect stands for it.
+                        let on_loop: Vec<&Elem> = (path[from..].iter().rev())
                             .filter_map(|&(x, _)| match x {
+                                Comp::Made(m) => self.g.made[m as usize].gathers_of,
+                                x => Some(x),
+                            })
+                            .filter_map(|x| match x {
                                 Comp::Elem(t, e) => Some(self.c.plans.templates[t.index()].row(e)),
                                 Comp::Made(_) => None,
                             })
+                            .collect();
+                        let row = (on_loop.iter())
                             .find(|r| matches!(r.body, Body::Collect { .. }))
-                            .map(|row| Failure {
-                                error: Error::Cycle(elem_label(self.c.dast, row)),
-                                node: (row.node != NodeId::NONE).then_some(row.node),
-                            });
+                            .or(on_loop.first());
+                        return Some(Failure {
+                            error: Error::Cycle(
+                                row.map_or_else(String::new, |r| elem_label(self.c.dast, r)),
+                            ),
+                            node: row.map(|r| r.node).filter(|&n| n != NodeId::NONE),
+                        });
                     }
                     if done.insert(c) {
                         let mut kids = self.children(c);
@@ -1339,7 +1352,7 @@ impl<'c> Stamp<'c> {
                 Body::Choice(cid) => self.choice(t, e, cid),
                 Body::Collect { .. } => self.collects.push((t, e)),
                 _ if row.component_type.holds_list_points()
-                    && tpl.plan(e).points_from_elsewhere() =>
+                    && tpl.plan(e).points_from_elsewhere(row.copy) =>
                 {
                     self.point_lists.push((t, e))
                 }
@@ -1708,6 +1721,11 @@ impl<'c> Stamp<'c> {
             let (t, e) = self.point_lists[i];
             self.context = self.c.plans.templates[t.index()].row(e).node;
             self.expand_point_list(t, e);
+        }
+        for (m, list, t) in std::mem::take(&mut self.point_copies) {
+            let copies = self.children(list).into_iter();
+            let copies = copies.map(|orig| self.copy_of(orig, t)).collect();
+            self.g.made[m as usize].children = copies;
         }
         for &(t, id, _) in pending.iter().filter(|p| p.2) {
             self.place(t, id);

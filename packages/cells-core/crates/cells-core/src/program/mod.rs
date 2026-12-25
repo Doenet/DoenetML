@@ -1756,6 +1756,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::SplitPiece
         | SymKind::GroupedText
         | SymKind::SplitJoined
+        | SymKind::NounByNumber { .. }
         | SymKind::TextListJoin { .. }
         | SymKind::MathText { .. } => {
             unreachable!("text runs in step_sym")
@@ -1878,8 +1879,14 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 _ => 1.0,
             };
         }
-        SymKind::SubstituteFunction { .. } => {
-            let vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+        SymKind::SubstituteFunction { lists, .. } => {
+            let mut vals: Vec<f64> = inputs.iter().map(|c| cells[c.index()]).collect();
+            // A list with no items is missing, and gives no input.
+            for (k, v) in vals.iter_mut().skip(10).take(64).enumerate() {
+                if lists >> k & 1 == 1 && is_missing(*v) {
+                    *v = engine.empty_list().to_value();
+                }
+            }
             out[0] = substitute_function(engine, &vals).to_value();
         }
         SymKind::IterateFunction { n } => {
@@ -2014,6 +2021,20 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 entries.push(if w == 1 { hs[0] } else { engine.tuple(&hs) });
             }
             out[0] = match entries[..] {
+                // A list input's binding: a list, of however many, an entry
+                // that is a list its items.
+                _ if bracket == Bracketed::LIST => {
+                    let mut items = Vec::with_capacity(entries.len());
+                    for h in entries {
+                        if engine.is_list(h.to_value()) {
+                            let n = engine.list_count(h);
+                            items.extend((1..=n).filter_map(|k| engine.entry(h, k as f64)));
+                        } else {
+                            items.push(h);
+                        }
+                    }
+                    engine.list(&items).to_value()
+                }
                 [] if bracket != Bracketed::Entry => MISSING,
                 [one] if bracket != Bracketed::Entry => one.to_value(),
                 _ => {
@@ -2825,6 +2846,17 @@ fn run_text(
             if let Some(t) = texts {
                 out[0] = t.intern(&items.join(", "));
             }
+        }
+        SymKind::NounByNumber { given } => {
+            let text = texts.as_deref().and_then(|t| {
+                let read = |x: f64| (!x.is_nan()).then(|| t.get(x)).flatten();
+                let number = given.then(|| v(2));
+                Some(text_ops::noun_by_number(read(v(0))?, read(v(1))?, number))
+            });
+            out[0] = match (text, texts) {
+                (Some(text), Some(t)) => t.intern(&text),
+                _ => v(0),
+            };
         }
         SymKind::SplitJoined => {
             let by = text_ops::SplitBy::from_code(v(1));

@@ -7105,3 +7105,67 @@ fn a_buttons_label_with_math_says_it_has_latex() {
         assert_eq!(data.props["labelHasLatex"], latex, "{label}");
     }
 }
+
+/// A reference to a list that extends a shape's points shows them, as the
+/// list does: it showed nothing.
+#[test]
+fn a_reference_to_a_list_of_a_shapes_points_shows_them() {
+    for source in [
+        r#"<p>$v</p>"#,
+        r#"<setup><list name="w" extend="$v"/></setup><p>$w</p>"#,
+        r#"<p><repeat for="1">$v</repeat></p>"#,
+    ] {
+        let doc = load(&format!(
+            r#"<setup><graph><polygon name="g" vertices="(1,2) (3,0)"/></graph><list name="v" extend="$g.vertices"/></setup>{source}"#
+        ))
+        .unwrap();
+        let flat = View::new(&doc, Default::default(), Default::default()).flat_dast(&doc);
+        let json = serde_json::to_string(&flat).unwrap();
+        let shown = json.matches("coordsLatex").count();
+        assert_eq!(shown, 2, "{source}: {json}");
+    }
+}
+
+/// A reference to an orbital diagram's `value`, or to an orbital diagram
+/// input's `value` or `rows`, is drawn as the diagram, also after it
+/// changes; one made into a text is that text (CORE-REQUESTS row 62).
+#[test]
+fn an_orbital_diagram_referred_to_by_prop_is_drawn_as_one() {
+    let mut doc = load(
+        r#"<orbitalDiagramInput name="o" prefill="(u) (d)" prefillLabel="1s 2s"><label>o</label></orbitalDiagramInput>
+           <orbitalDiagram name="d" labels="1s">(u)</orbitalDiagram>
+           <p>$o</p><p>$o.value</p><p>$o.rows</p><p>$d.value</p><p><text extend="$o.value"/></p><p>$o.numRows</p>"#,
+    )
+    .unwrap();
+    let drawn = |doc: &Document| {
+        let (_, root) = view(doc, DisplayFlags::default());
+        let mut out = Vec::new();
+        for id in 0..root.elements.len() as u32 {
+            if let Some(FlatDastElement::Element { name, data, .. }) = root.elements.get(&id)
+                && ["orbitalDiagram", "text", "number"].contains(&name.as_str())
+            {
+                out.push(format!(
+                    "{name} {}",
+                    data.props.get("value").unwrap_or(&Value::Null)
+                ));
+            }
+        }
+        out
+    };
+    let u = r#"{"boxes":["U"],"orbitalText":"1s"}"#;
+    let d = r#"{"boxes":["D"],"orbitalText":"2s"}"#;
+    let as_text =
+        Value::from(r#"[{"orbitalText":"1s","boxes":["U"]},{"orbitalText":"2s","boxes":["D"]}]"#);
+    let [written, bare, value, rows, of, text, _] = &drawn(&doc)[..] else {
+        panic!("{:?}", drawn(&doc));
+    };
+    assert_eq!(*written, format!("orbitalDiagram [{u}]"));
+    assert_eq!(*bare, format!("orbitalDiagram [{u},{d}]"));
+    assert_eq!(value, bare);
+    assert_eq!(*rows, format!("orbitalDiagram [{d},{u}]"));
+    assert_eq!(of, written);
+    assert_eq!(*text, format!("text {as_text}"));
+    let o = doc.resolve_path("o").unwrap();
+    doc.act(o, "removeRow", &[]);
+    assert_eq!(drawn(&doc)[2], *written);
+}

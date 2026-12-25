@@ -67,8 +67,21 @@ impl Outlining<'_> {
         let type_of = |&(b, x): &(TemplateId, ElemId)| -> ComponentType {
             self.outlined(b).elems[x.index()].component_type
         };
-        let types: Vec<ComponentType> = lists.iter().map(type_of).collect();
-        let Some(j) = crate::components::types::join_lists(&types) else {
+        // One made for a case that holds nothing is of the others' type.
+        let empty = |&(b, x): &(TemplateId, ElemId)| {
+            let node = self.outlined(b).elems[x.index()].node;
+            self.dast.is_case_list_node(node)
+                && self.dast.children(node).is_empty()
+                && self.dast.attrs(node).next().is_none()
+        };
+        let some = lists.iter().any(&empty);
+        let types: Vec<ComponentType> =
+            (lists.iter().filter(|at| !empty(at)).map(type_of)).collect();
+        let j = match types[..] {
+            [first, ..] if some && types.iter().all(|&ty| ty == first) => Some(first),
+            _ => crate::components::types::join_lists(&types),
+        };
+        let Some(j) = j else {
             return Vec::new();
         };
         let unlike = lists.into_iter().filter(|at| type_of(at) != j);
@@ -238,6 +251,8 @@ impl Outlining<'_> {
                     if s.ty.plays(Role::ItemList) {
                         self.add_item_refs(t, e);
                         self.copy_items(t, e, &refs[k]);
+                    } else {
+                        self.copy_components_written(t, e);
                     }
                     // An item whose type the load can't read: a list of
                     // maths, with a warning suggesting `type` (LISTS-1.8).
@@ -2120,6 +2135,74 @@ impl Outlining<'_> {
             self.container_copies.push((t, e));
             self.outlined_mut(t).elems[e.index()].clones_pending = true;
         }
+    }
+
+    /// A list of values written to copy one with components written in it
+    /// (`<list copy="$l"/>` of `<list>1 <math>y</math></list>`): its
+    /// entries are clones of those, not the source's own (COPIES-1.1,
+    /// #4438), made with the container copies'.
+    fn copy_components_written(&mut self, t: TemplateId, e: ElemId) {
+        let el = &self.outlined(t).elems[e.index()];
+        if !el.copy.unlinked() || el.cloned || el.node == NodeId::NONE {
+            return;
+        }
+        let Some(m) = self
+            .dast
+            .attr_peek(el.node, "extend")
+            .and_then(|a| self.rd().single_macro(a))
+        else {
+            return;
+        };
+        if let Some((rt, r)) = self.whole_target(t, el.name_scope, m)
+            && let (rt, r) = self.list_extended(rt, r)
+            && (rt, r) != (t, e)
+            && (self.ref_copies.contains(&(rt, r))
+                || self.outlined(rt).elems[r.index()]
+                    .children
+                    .iter()
+                    .any(|c| matches!(c, Child::Elem(_))))
+        {
+            self.ref_copies.insert((t, e));
+            self.container_copies.push((t, e));
+            self.outlined_mut(t).elems[e.index()].clones_pending = true;
+        }
+    }
+
+    /// The list that list `r` of template `t` is, where it is an extend of
+    /// one in the same template, whose components are the ones it shows
+    /// (COPIES-2.1); else itself.
+    pub(super) fn list_extended(&mut self, t: TemplateId, r: ElemId) -> (TemplateId, ElemId) {
+        let mut at = (t, r);
+        for _ in 0..32 {
+            let el = &self.outlined(at.0).elems[at.1.index()];
+            let d = self.dast;
+            // By what it writes: one settled as another list no longer
+            // holds its extend.
+            if el.node == NodeId::NONE
+                || el.copy != crate::dast::CopyKind::Extend
+                || el.children.iter().any(|c| matches!(c, Child::Elem(_)))
+            {
+                break;
+            }
+            let scope = el.name_scope;
+            let Some(m) = d
+                .attr_peek(el.node, "extend")
+                .and_then(|a| self.rd().single_macro(a))
+            else {
+                break;
+            };
+            match self.whole_target(at.0, scope, m) {
+                Some((xt, x))
+                    if xt == t
+                        && x != r
+                        && (self.outlined(xt).elems[x.index()].component_type).lists_entries() =>
+                {
+                    at = (xt, x);
+                }
+                _ => break,
+            }
+        }
+        at
     }
 
     /// The `<group>` children of list `e` of template `t` that are lists

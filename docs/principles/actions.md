@@ -3109,16 +3109,6 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
-    cells:
-        ref: "#4389"
-        reason: "the point list is split wrongly: x is (NaN, ＿), and $a+1 is cells-bad-math"
-        fails:
-            - "after the load: v shows"
-            - 'after the load: unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
-            - "after step 1 (click): v shows"
-            - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
-            - "after step 2 (reload): v shows"
-            - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
 ```
 
 ### ACTIONS-1.5: a `<callAction>` runs its target's action, with one `value` read as that action declares

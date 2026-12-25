@@ -156,4 +156,24 @@ spec! {
         request { "n.expr" = "1" }
         expect { "l.numPoints" = 4, "l.point2" = (2, 0), "l.point3" = (1, 1) }
     }
+
+    // #4389: a piece that is no pair makes the list one of its own pieces,
+    // each its math; a sum of pairs is the pair it gives.
+    case "pieces that are no pairs, with a reference, a symbol and sums" {
+        doenet r#"<math name="a">3</math><list name="q" type="point">(1,2) $a+1</list>
+                  <list name="r" type="point">x (1,2)+(1,1)</list><point name="P">(3,4)</point>
+                  <list name="u" type="point">$P+(1,1) 2$P (1,2)+(1,1)</list>
+                  <text name="t">$q; $q[2]; $q[1].x</text><text name="v">$r; $r[1]; $r[2].x</text>
+                  <text name="w">$u; $u[1]; $u[2].x</text>"#;
+        expect {
+            "t.value" = "(1, 2), 4; 4; 1", "v.value" = "x, (2, 3); x; 2",
+            "w.value" = "(4, 5), (6, 8), (2, 3); (4, 5); 6"
+        }
+    }
+
+    case "a point and a vector of a list of several dimensions keep their symbols" {
+        doenet r#"<list name="q" type="point">(a,1/2) (1,2,3)</list><list name="r" type="vector">(a,1/2) (1,2,3)</list>
+                  <text name="t">$q; $q[1].x; $q[1].y; $r; $r[1].x</text>"#;
+        expect { "t.value" = "(a, 1/2), (1, 2, 3); a; 1/2; (a, 1/2), (1, 2, 3); a" }
+    }
 }

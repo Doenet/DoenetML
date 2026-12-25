@@ -888,6 +888,73 @@ fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
     assert_eq!(told(&live), ["cells-unsupported"]);
 }
 
+/// A conditional read whole as a list's items, an operator's or a function's
+/// inputs is what the case shown holds, whatever the numbers of values the
+/// cases hold: none for an empty case and while no case is shown
+/// (CHOICES-1.8, #4581).
+#[test]
+fn a_conditional_whose_cases_hold_different_numbers_of_values_is_those_of_the_case_shown() {
+    const F: &str = r#"<setup><function name="f" variables="x y">x+y</function><function name="g">x+1</function></setup><booleanInput name="b"><label>b</label></booleanInput><booleanInput name="c"><label>c</label></booleanInput>"#;
+    const READ: &str = "<list>$cc</list>;<sum>$cc</sum>;<count>$cc</count>;$$f($cc);$$g($cc);$$f($cc, 7);$$g($cc, 7)";
+    let run = |cases: &str, shown: [&str; 3]| {
+        let mut doc = load(&format!(
+            r#"{F}<conditionalContent name="cc">{cases}</conditionalContent><p name="p">{READ}</p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "p"), shown[0], "{cases}");
+        set(&mut doc, "c", "value", 1.0);
+        assert_eq!(text(&doc, "p"), shown[1], "{cases}, c");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), shown[2], "{cases}, b and c");
+    };
+    const NONE: &str = ";0;0;＿;＿;＿;8";
+    const FIVE: &str = "5;5;1;＿;6;12;＿";
+    const TWO: &str = "1, 2;3;2;3;＿;＿;＿";
+    run(
+        r#"<case condition="$b"><list>1 2</list></case><case condition="$c"></case><else><math>5</math></else>"#,
+        [FIVE, NONE, TWO],
+    );
+    run(
+        r#"<case condition="$b"><list>1 2</list></case><case condition="$c"><math>5</math></case>"#,
+        [NONE, FIVE, TWO],
+    );
+    // One in a case, and one that shows nothing there.
+    run(
+        r#"<case condition="$c"><conditionalContent><case condition="$b"><list>1 2</list></case><else><math>5</math></else></conditionalContent></case><else><list/></else>"#,
+        [NONE, FIVE, TWO],
+    );
+    run(
+        r#"<case condition="$c"><conditionalContent><case condition="$b"><list>1 2</list></case></conditionalContent></case><else><math>5</math></else>"#,
+        [FIVE, NONE, TWO],
+    );
+}
+
+/// So it is of texts, in an iteration, and in a copy of a module, where a
+/// repeat a name stands for in a case is read too.
+#[test]
+fn a_conditional_read_whole_is_the_case_shown_of_texts_in_a_repeat_and_in_a_module_copy() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list type="text">a b</list></case><case condition="not $b and false"></case><else><text>hi yo</text></else></conditionalContent><p name="p"><list>$cc</list> <count>$cc</count></p><p name="q"><repeat for="1 3" valueName="v"><conditionalContent name="d" hide><case condition="$b"><list>$v 2</list></case><else><math>5</math></else></conditionalContent><sum>$d</sum></repeat></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "hi yo 1");
+    let sums = |doc: &Document| text(doc, "q").replace(' ', "");
+    assert_eq!(sums(&doc), "5,5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "a, b 2");
+    assert_eq!(sums(&doc), "3,5");
+    let mut doc = load(
+        r#"<setup><module name="M"><moduleAttributes><boolean name="k">false</boolean></moduleAttributes><conditionalContent name="cc" hide><case condition="$k"><list>1 2</list></case><else><math>5</math></else></conditionalContent><conditionalContent name="d" hide><case condition="$k"><repeat name="x" for="1 2" valueName="v"><math>$v</math></repeat></case><else><list name="x">5</list></else></conditionalContent><p><sum>$cc</sum>;<list>$cc</list>;<list>$d.x</list></p></module></setup><booleanInput name="b"><label>b</label></booleanInput><module copy="$M" k="$b" name="m"/>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "m").trim(), "5;5;5");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "m").trim(), "3;1, 2;1, 2");
+}
+
 /// A list named in cases, one by an index and a pick's are their items in
 /// brackets beside others, and a type mismatch outside them, as a list by
 /// its name is (LISTS-1.7, LISTS-2.9).
@@ -3735,4 +3802,68 @@ fn an_answer_whose_response_is_itself_loads() {
         );
         assert_eq!(text(&doc, "q"), "\u{ff3f}|0", "{src}");
     }
+}
+
+/// A `<collect>` rebuilt in an extended container in a case is written
+/// nowhere: it shows as its source does (found by the everyday sweep).
+#[test]
+fn a_collect_in_an_extended_container_in_a_case_shows_as_its_source() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="g"><math>1.23456789</math><math>y</math></group>
+<p name="p"><conditionalContent condition="$b"><group name="s"><collect componentType="math" from="$g" name="c" displayDigits="4"/></group>|<group extend="$s" name="s2"/>|$s2.c[1]</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1.235, y|1.235, y|1.235");
+    assert_eq!(reference::check(&doc), None);
+}
+
+/// A collect that gathers what shows it, through a reference, is a cycle at
+/// it: the compile walked the copies of its copies without end.
+#[test]
+fn a_collect_of_what_shows_it_is_a_cycle() {
+    for src in [
+        r#"<section name="g"><p>a</p><p>$y</p></section><collect name="y" from="$g" componentType="p"/>"#,
+        r#"<section name="g"><p>a</p><p>$h</p></section><group name="h">$y</group><collect name="y" from="$g" componentType="p"/>"#,
+        r#"<p name="x">b $y</p><group name="g">$x</group><collect name="y" from="$g" componentType="p"/>"#,
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">a</p>"#)).unwrap();
+        assert_eq!(codes_of(&doc), ["doenet-e0005"], "{src}");
+        assert_eq!(text(&doc, "q"), "a", "{src}");
+    }
+}
+
+/// How many items a repeat has, asked through an entry of what it repeats
+/// over, is a cycle: it was asked without end.
+#[test]
+fn a_repeat_over_a_list_of_its_own_items_is_a_cycle() {
+    let doc = load(
+        r#"<list name="x">$y[2]</list><repeat name="y" for="$x" valueName="v">$v</repeat><p name="q">a</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0005"]);
+    assert_eq!(text(&doc, "q"), "a");
+}
+
+/// A copy of an answer on a tag that is no answer is refused at the tag, as
+/// an extend is: its awards were cloned without an answer around them. An
+/// award that reads an extend of its own answer loads.
+#[test]
+fn a_tag_made_from_an_answer_and_an_award_that_reads_its_extend() {
+    for link in ["copy", "extend"] {
+        for tag in ["group", "section"] {
+            let doc = load(&format!(
+                r#"<answer name="x"><mathInput name="i"/><award><when>$i=1</when></award></answer><{tag} name="y" {link}="$x"/><p name="q">$x.creditAchieved</p>"#
+            ))
+            .unwrap();
+            assert!(codes_of(&doc).contains(&"doenet-e0065"), "{tag} {link}");
+            assert_eq!(text(&doc, "q"), "0", "{tag} {link}");
+        }
+    }
+    let doc = load(
+        r#"<answer name="x"><award><when><math extend="$y"/>=1</when></award></answer><answer name="y" extend="$x"/><p name="q">$x|$y</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "\u{ff3f}|\u{ff3f}");
 }

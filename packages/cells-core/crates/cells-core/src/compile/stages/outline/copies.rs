@@ -297,12 +297,17 @@ impl Outlining<'_> {
         // Only an answer is made from an answer: refused before the referent
         // is given its clones, which one that extends another answer gets
         // once that answer's own children are made.
-        if let Err(Error::AwaitsClones { template, elem }) = self.rd().ref_target(&self.ar, t, p)
-            && matches!(self.ar.refs[p.index()].steps.last(), Some(s) if *s == Step::Elem(ElemId::new(elem)))
-        {
+        let named = match self.rd().ref_target(&self.ar, t, p) {
+            Err(Error::AwaitsClones { template, elem }) if matches!(self.ar.refs[p.index()].steps.last(), Some(s) if *s == Step::Elem(ElemId::new(elem))) => {
+                Some((TemplateId::new(template), ElemId::new(elem)))
+            }
+            Ok((_, at)) => at,
+            Err(_) => None,
+        };
+        if let Some((nt, n)) = named {
             let is_answer = |ty: ComponentType| ty.def().machinery == Some(Machinery::Answer);
             let ty = self.outlined(t).elems[e.index()].component_type;
-            let of = self.outlined(TemplateId::new(template)).elems[elem as usize].component_type;
+            let of = self.outlined(nt).elems[n.index()].component_type;
             if is_answer(of) && !is_answer(ty) {
                 return Err(Error::ExtendTypeMismatch {
                     referent: self.ar.ref_display(self.dast, p).to_string(),
@@ -381,6 +386,14 @@ impl Outlining<'_> {
                     }
                 }
             }
+        };
+        // A copy of an extend of a list copies the list (COPIES-2.1).
+        let (rt, r) = match r != ROOT_SCOPE
+            && self.outlined(t).elems[e.index()].copy.unlinked()
+            && (self.outlined(t).elems[e.index()].component_type).lists_entries()
+        {
+            true => self.list_extended(rt, r),
+            false => (rt, r),
         };
         // One in a case or an option of what it copies holds itself
         // (NAMES-1.7). One written there directly is reached again while
@@ -3183,7 +3196,7 @@ impl Outlining<'_> {
 
     /// The element reference `m`, read from `scope` of template `t`, names
     /// whole, by a path the document fixes.
-    fn whole_target(
+    pub(super) fn whole_target(
         &mut self,
         t: TemplateId,
         scope: ElemId,

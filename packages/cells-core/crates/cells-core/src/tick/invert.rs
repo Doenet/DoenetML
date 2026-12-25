@@ -2005,7 +2005,9 @@ impl RequestEngine<'_> {
                         SymKind::LiveList { width: 1, .. }
                     ) =>
                 {
-                    let SymKind::LiveList { n, kinds, .. } = self.program.syms[s.index()].kind
+                    let SymKind::LiveList {
+                        n, kinds, bracket, ..
+                    } = self.program.syms[s.index()].kind
                     else {
                         unreachable!("matched above")
                     };
@@ -2020,10 +2022,16 @@ impl RequestEngine<'_> {
                     let places = self.places(inputs[1]);
                     let m = if places.is_some() { m.max(1) } else { m };
                     let engine = &mut *self.sym.engine;
+                    // An entry that is a list shows its items, each no
+                    // cell of its own to write.
+                    let nested = bracket == crate::sym::Bracketed::LIST
+                        && (inputs[1..=m].iter()).any(|c| engine.is_list(self.cells[c.index()]));
                     let want: Option<Vec<Handle>> = match m {
-                        _ if d.is_nan() => None,
+                        _ if d.is_nan() || nested => None,
                         0 => None,
-                        1 => Some(vec![Handle::from_value(d)]),
+                        1 if bracket != crate::sym::Bracketed::LIST => {
+                            Some(vec![Handle::from_value(d)])
+                        }
                         _ => {
                             let d = Handle::from_value(d);
                             (1..=m)
