@@ -635,6 +635,46 @@ impl Planning<'_> {
         self.setting_of(t, q, name)
     }
 
+    /// A `hide` written as an expression (`hide="not $b"`), a condition
+    /// (ATTRIBUTES-1.3, ADR 0113), of a type whose planner reads only a
+    /// literal or a reference and left it off: a button, a sequence, a
+    /// select, a repeat, a collect. Its ports go after the plan's. One hidden
+    /// whatever it writes (an action in a `<triggerSet>`) stays so.
+    pub(super) fn hide_condition(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
+        let d = self.rd.dast;
+        let row = self.rd.own_row(t, e);
+        let (component_type, scope) = (row.component_type, row.name_scope);
+        let node = row.attr_node(d, "hide");
+        if node == NodeId::NONE {
+            return Ok(());
+        }
+        let Some(pi) = component_type
+            .prop_index("hide")
+            .filter(|&pi| component_type.prop_defs()[pi].from != PropFrom::Display)
+        else {
+            return Ok(());
+        };
+        let Some(a) = d.attr_peek(node, "hide") else {
+            return Ok(());
+        };
+        let plan = &self.tables[t.index()].plans[e.index()];
+        let off = match plan.props.get(pi) {
+            Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))) => *v != 1.0,
+            _ => false,
+        };
+        if !off || !self.is_attr_expression(a) {
+            return Ok(());
+        }
+        d.attr(node, "hide");
+        let n_ports = plan.props.len();
+        let nodes = d.attr_children(a);
+        let (port, made) = self.plan_condition_after(t, scope, component_type, n_ports, nodes)?;
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        props.extend(made);
+        props[pi] = Source::own(port);
+        Ok(())
+    }
+
     /// A copy's own `hide`, where it writes none. A copy of an entry of a
     /// list holds the one the entry had when the copy was made (COPIES-1.2,
     /// COPIES-1.5, #4444, #4498). A copy of a component whole has what its

@@ -1105,6 +1105,7 @@ impl<'a> Planning<'a> {
     fn plan_elem_body(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         self.plan_elem_inner(t, e)?;
         self.plan_anchor(t, e)?;
+        self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
