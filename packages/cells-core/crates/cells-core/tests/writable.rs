@@ -162,7 +162,8 @@ fn census() {
     // a feedback's `updateWith` press writes (FEEDBACK update-with): its
     // ten, one each.
     // Its ten math inputs' `focused` (e5531971b), one each.
-    assert_eq!(sir.0, 2807, "sir.doenet as Context counted it");
+    // Its one legend's `position` (#3989), one.
+    assert_eq!(sir.0, 2808, "sir.doenet as Context counted it");
     // A collapsible section's open state is the reader's to write (ADR
     // 0084): one each, where a section is collapsible or may be. An
     // answer's `justSubmitted` (ADR 0097, amended): one each. A typed

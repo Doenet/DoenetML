@@ -1482,7 +1482,8 @@ fn targets(ctx: &mut PlanCtx<'_, '_>, children: &ValueChildren, tag: &str) -> Re
     Ok(Targets { fixed, cases: None })
 }
 
-/// A point riding the graph of what its one `<constrainTo>` names, when
+/// A point riding the graph of what its one `<constrainTo>` (or
+/// `<constrainToInterior>`) names, when
 /// that is a function or a curve given by one (`constrain_target { graph:
 /// expr }`): `x` is what was asked and `y` the expression there (a
 /// function's, held in its domain, ADR 0049; the other way round for a
@@ -1496,6 +1497,15 @@ fn ride_graph(
     let (p, attract) = match c.component_type {
         ComponentType::ConstrainTo => {
             let a = super::constrain_to::Attrs::of(&c.record);
+            match a.children.value {
+                ChildValue::Reference(p) => (p, false),
+                _ => return Ok(None),
+            }
+        }
+        // In a region, or at a graph, which has no inside, as
+        // `<constrainTo>` holds it, as in the current core.
+        ComponentType::ConstrainToInterior => {
+            let a = super::constrain_to_interior::Attrs::of(&c.record);
             match a.children.value {
                 ChildValue::Reference(p) => (p, false),
                 _ => return Ok(None),

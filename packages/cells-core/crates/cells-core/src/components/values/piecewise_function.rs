@@ -42,7 +42,7 @@ component! {
         samples: by_planner { rendered, sampled: curve },
         // Its extrema (ADR 0061): its pieces', each on what of its domain
         // no earlier piece takes, and the ends between them.
-        xscale: by_planner,
+        xscale: by_planner { private },
         minima: by_planner { expr_when: minima },
         maxima: by_planner { expr_when: maxima },
         extrema: computed(OpSpec::Sym(SymKind::MergeExtrema), [minima, maxima]) {

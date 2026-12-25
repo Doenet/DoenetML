@@ -2625,6 +2625,30 @@ fn values_with_a_style_number_send_their_text_colors() {
     }
 }
 
+/// A legend's corner, its box and its closed swatches follow what they
+/// name, though nothing in the document reads them (#3989).
+#[test]
+fn a_legends_settings_follow_a_reference() {
+    let doc = load(
+        r#"<text name="t">LowerLeft</text><textInput name="ti"/><booleanInput name="b" prefill="true"/><graph><circle/>
+<legend name="lg" position="$t" boxed="$b" displayClosedSwatches="$b"><label>A</label></legend>
+<legend name="no" position="$ti" boxed="false"><label>A</label></legend>
+<legend name="bad" position="middle"/>
+</graph>"#,
+    )
+    .unwrap();
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+    let lg = sent("lg");
+    assert_eq!(lg["position"], "lowerleft");
+    assert_eq!(lg["boxed"], true);
+    assert_eq!(lg["legendElements"][0]["swatchType"], "rectangle");
+    let no = sent("no");
+    assert_eq!(no["position"], "upperright");
+    assert_eq!(no["boxed"], false);
+    assert_eq!(sent("bad")["position"], "upperright");
+}
+
 #[test]
 fn a_graph_object_sends_the_layer_it_is_drawn_on() {
     let doc = load(

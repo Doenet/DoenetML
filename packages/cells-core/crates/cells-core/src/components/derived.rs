@@ -1706,12 +1706,6 @@ pub(crate) const DERIVED: &[Derived] = &[
         "maskLabel",
         "false",
     ),
-    // Lower-cased, as the current core's legend reads it (`toLowerCase`).
-    echo_choice(
-        &[ComponentType::Legend],
-        "position",
-        &["upperright", "upperleft", "lowerright", "lowerleft"],
-    ),
     echo(&[ComponentType::Legend], "boxed", "false"),
     echo(&[ComponentType::Legend], "displayClosedSwatches", "false"),
     echo(

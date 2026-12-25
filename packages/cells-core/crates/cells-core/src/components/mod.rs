@@ -1674,13 +1674,15 @@ impl ComponentType {
     /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
     /// `<number>`, ADR 0124): the echo rows the view reads.
     pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
-        derived::echoes_of(self)
-            .filter(move |_| self.anchor_props().is_some())
-            .filter_map(|(op, row)| match row.name {
-                "draggable" => Some((op, SentIfGiven::Unless(1.0))),
-                "positionFromAnchor" => Some((op, SentIfGiven::Computed)),
-                _ => None,
-            })
+        derived::echoes_of(self).filter_map(move |(op, row)| match row.name {
+            "draggable" if self.anchor_props().is_some() => Some((op, SentIfGiven::Unless(1.0))),
+            "positionFromAnchor" if self.anchor_props().is_some() => {
+                Some((op, SentIfGiven::Computed))
+            }
+            // A legend's (ADR 0124).
+            "boxed" | "displayClosedSwatches" => Some((op, SentIfGiven::Unless(0.0))),
+            _ => None,
+        })
     }
 
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
