@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import { DastErrorComponent } from "./error";
 import { GraphErrorsContext } from "./doenet/_graph-errors";
 import { ComponentConstraint, getComponent } from "./get-component";
-import { VisibilitySensor } from "./visibility-sensor";
+import { RECORDS_VISIBILITY, VisibilitySensor } from "./visibility-sensor";
 import { RendererErrorBoundary } from "./renderer-error-boundary";
 import type {
     ElementRefAnnotation,
@@ -201,7 +201,7 @@ export const Element = React.memo(
         // For the editor's click-to-navigate (`source-navigation.ts`).
         recordSourceNode(sourceNodes, htmlId, value);
 
-        if (Component.monitorVisibility) {
+        if (Component.monitorVisibility || RECORDS_VISIBILITY.has(value.name)) {
             return (
                 <RendererErrorBoundary node={value}>
                     <VisibilitySensor

@@ -3,8 +3,10 @@
 //! </repeat>`, choiceInput.order, #3694). A choice input has as many
 //! choices as its DoenetML gives when it loads, so a repeat whose values
 //! are written in it is its choices, written once a value with the value
-//! where its `valueName` was, as if the author had. One whose values a
-//! reference gives stays a repeat, which the choice input refuses.
+//! where its `valueName` was, as if the author had. So is one over a list
+//! whose length is written (`for="$l"`), each value the reference to its
+//! entry (`$l[2]`). Any other stays a repeat, which the choice input
+//! refuses.
 
 use super::{Dast, DastWriter, DocumentPart, NodeId, NodeKind, StrId};
 
@@ -48,6 +50,9 @@ enum Value {
     Piece(NodeId),
     /// A number of a `<repeatForSequence>`.
     Number(f64),
+    /// The entry at this place, from 1, of the list this reference names,
+    /// or, at 0, the one value it names (a select of one).
+    Entry(NodeId, usize),
 }
 
 /// A `<repeat>` whose choices can be written out.
@@ -196,7 +201,14 @@ impl Dast {
     /// The elements the parser made of a `<repeat>`'s literal `for`.
     fn pieces(&self, n: NodeId) -> Option<Vec<Value>> {
         let mut out = Vec::new();
-        for &k in self.attr_children(self.attr_peek(n, "for")?) {
+        let given = self.attr_children(self.attr_peek(n, "for")?);
+        if let &[list] = given
+            && self.kind(list) == NodeKind::Macro
+        {
+            let places = self.entries_written(list)?;
+            return Some(places.map(|k| Value::Entry(list, k)).collect());
+        }
+        for &k in given {
             match self.kind(k) {
                 NodeKind::Text if self.str(k).trim().is_empty() => {}
                 NodeKind::Element if self.literal(self.children(k)).is_some() => {
@@ -206,6 +218,102 @@ impl Dast {
             }
         }
         Some(out)
+    }
+
+    /// The places of the entries the list reference `m` names has, where what is
+    /// written says it for good: a `<list>`'s text or its elements of one
+    /// value each, a `<sequence>`'s numbers, how many a select takes. None
+    /// for anything else, and for a list whose name another element or a
+    /// repeat's value has, or that is made again in each iteration.
+    fn entries_written(&self, m: NodeId) -> Option<std::ops::RangeInclusive<usize>> {
+        let &[name] = self.macro_path(m) else {
+            return None;
+        };
+        if self.macro_has_index(m) {
+            return None;
+        }
+        let name = self.strings.get(name).trim();
+        let elements = || NodeId::below(self.len()).filter(|&n| self.kind(n) == NodeKind::Element);
+        let mut found = None;
+        for n in elements() {
+            for a in self.attrs(n) {
+                let of = self.attr_name(a);
+                let names = |x: &str| of.eq_ignore_ascii_case(x);
+                if (names("name") || names("valueName") || names("indexName"))
+                    && (self.literal(self.attr_children(a)))
+                        .is_some_and(|x| x.trim().eq_ignore_ascii_case(name))
+                    && (!names("name") || found.replace(n).is_some())
+                {
+                    return None;
+                }
+            }
+        }
+        let list = found?;
+        let remade = |n: NodeId| {
+            matches!(
+                self.str(n),
+                "repeat" | "repeatForSequence" | "select" | "conditionalContent"
+            ) && n != list
+                && self.holds(n, list)
+        };
+        if elements().any(remade) {
+            return None;
+        }
+        let only = |allowed: &[&str]| {
+            self.attrs(list).all(|a| {
+                (allowed.iter()).any(|x| self.attr_name(a).eq_ignore_ascii_case(x))
+                    && self.literal(self.attr_children(a)).is_some()
+            })
+        };
+        let value_type = || {
+            self.attr_peek(list, "type").is_none_or(|a| {
+                self.literal(self.attr_children(a))
+                    .is_some_and(|ty| ["text", "number", "math", "boolean"].contains(&ty.trim()))
+            })
+        };
+        // An option gives an entry when it holds one value.
+        let one_value = |o: NodeId| {
+            self.kind(o) == NodeKind::Text && self.str(o).trim().is_empty()
+                || matches!(self.str(o), "text" | "number" | "math" | "boolean")
+                || self.str(o) == "option"
+                    && matches!(self.children(o), &[k]
+                        if matches!(self.str(k), "text" | "number" | "math" | "boolean"))
+        };
+        let count = match self.str(list) {
+            "list" if only(&["name", "type"]) && value_type() => {
+                let kids = self.children(list);
+                match self.literal(kids) {
+                    Some(text) => crate::components::values::list::split_pieces(&text).len(),
+                    None => (kids.iter())
+                        .map(|&k| match self.kind(k) {
+                            NodeKind::Text => self.str(k).trim().is_empty().then_some(0),
+                            // One value each: a `<math>` may hold several.
+                            NodeKind::Element => {
+                                matches!(self.str(k), "text" | "number").then_some(1)
+                            }
+                            _ => None,
+                        })
+                        .sum::<Option<usize>>()?,
+                }
+            }
+            "sequence" if only(&["name", "from", "to", "step", "length"]) => {
+                self.numbers(list)?.len()
+            }
+            "select" if !self.children(list).iter().all(|&o| one_value(o)) => return None,
+            "select" | "selectFromSequence" => {
+                let count = match self.attr_peek(list, "numToSelect") {
+                    None => 1,
+                    Some(a) => self.literal(self.attr_children(a))?.trim().parse().ok()?,
+                };
+                if count == 1 {
+                    // One value, no list of one.
+                    return Some(0..=0);
+                }
+                count
+            }
+            _ => return None,
+        };
+        (1..=MOST).contains(&count).then_some(1..=count)
     }
 
     /// The numbers of a `<repeatForSequence>` whose parameters are written
@@ -324,13 +432,15 @@ impl Dast {
 
     /// The text that stands for reference `i` of an attribute's `kids`, the
     /// value or the index: as written where it is all there is, or a plain
-    /// number among text that ends beside it. None where the text would
-    /// read as something else (`2$v`).
+    /// number among text that ends beside it; empty for a reference to an
+    /// entry, which is written as one. None where the text would read as something else (`2$v`).
     fn value_text(&self, kids: &[NodeId], i: usize, r: &Unrolled, value: Value) -> Option<String> {
         let text = match (self.stands_for(kids[i], r)?, value) {
             (false, _) => "1".to_string(),
             (true, Value::Number(v)) => v.to_string(),
             (true, Value::Piece(p)) => self.literal(self.children(p))?.trim().to_string(),
+            // A reference, which stands wherever the one to the value does.
+            (true, Value::Entry(..)) => return Some(String::new()),
         };
         if kids.len() == 1 {
             return Some(text);
@@ -495,10 +605,20 @@ impl Copier<'_> {
         }
     }
 
-    /// `value` where reference `n` was: its element, or its text.
+    /// `value` where reference `n` was: its element, its text, or a reference.
     fn value(&mut self, n: NodeId, value: Value, text: bool) -> NodeId {
         let d = self.d;
         let (tag, content) = match value {
+            Value::Entry(list, k) => {
+                let index = (k > 0).then(|| {
+                    let place = self.b.intern(&k.to_string());
+                    let place = self.b.leaf(NodeKind::Text, place);
+                    vec![self.wrote(place, n)]
+                });
+                let name = d.macro_path(list)[0];
+                let entry = self.b.macro_(vec![(name, index.into_iter().collect())]);
+                return self.wrote(entry, n);
+            }
             Value::Number(v) => ("number".to_string(), v.to_string()),
             Value::Piece(p) => {
                 let content = d.literal(d.children(p)).unwrap_or_default();
