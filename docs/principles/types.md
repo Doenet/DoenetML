@@ -230,7 +230,7 @@ expectedFailures:
             - 'after step 1 (choose): unexpected error doenet-e0091 at "<point extend=\"$b.selectedValue\"/>"'
     cells:
         ref: "#4592"
-        reason: "a missing point is (＿, ＿), of choices written out too"
+        reason: "a missing point shows as a blank, ＿, where the case expects nothing, of choices written out too"
         fails:
             - "after the load: shows"
 ```
@@ -612,11 +612,6 @@ expectedFailures:
     js:
         ref: "#4565"
         reason: "a number computed from a blank is recorded as NaN"
-        fails:
-            - "after step 5 (submit): shows"
-    cells:
-        ref: "#3444, #3743"
-        reason: "a point made from a response is an error, its number of coordinates being known only as the document runs, and a missing text response shows nothing, not a blank"
         fails:
             - "after step 5 (submit): shows"
 ```

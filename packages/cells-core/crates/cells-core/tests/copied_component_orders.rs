@@ -108,3 +108,33 @@ fn a_copys_inputs_are_its_originals() {
         assert!(text.contains("V 7"), "{name}: {text}");
     }
 }
+
+/// What reads the entries of one as values is refused, whichever way it
+/// comes to them; what shows its content shows the components, and only a
+/// reader of its text as a value is refused.
+#[test]
+fn an_orders_positions_are_never_read() {
+    for reader in [
+        "<numberList>$s</numberList>",
+        "<mathList>$s</mathList>",
+        "<textList>$s</textList>",
+        "<cumulativeSum>$s</cumulativeSum>",
+        "<sum>$s 3</sum>",
+        "<mean>$g</mean>",
+        "<math>($s)</math>",
+        "<number>sum($s)</number>",
+        "<boolean>$s = 3</boolean>",
+        r#"<repeat for="$s 3" valueName="v">$v</repeat>"#,
+        r#"<sort><math>3</math>$s</sort>"#,
+        r#"<repeat for="$l" valueName="v">$v</repeat><list name="l">$s 3</list>"#,
+        r#"<number>$s.numbers</number>"#,
+    ] {
+        let (_, said) = of(&format!(r#"<group name="g">{FOUR}</group>{reader}"#));
+        assert!(!said.is_empty(), "{reader}");
+    }
+    let shown = parts(&format!(
+        r#"{FOUR}|<tabular><row><cell>$s</cell></row></tabular>|<list name="l">$s</list>|<number>$s.numItems</number>"#
+    ));
+    assert_eq!([&shown[1], &shown[2]], [&shown[0], &shown[0]]);
+    assert_eq!(shown[3], "4");
+}

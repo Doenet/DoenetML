@@ -9,8 +9,8 @@
 //! A category is compared with the operands the way they are read: as a
 //! number when they are numbers or math and it is written as one (`1/2`
 //! names a half), as true or false when they are booleans, else as text
-//! ([`SymKind::Tally`]). A value that is no number by kind (a
-//! `<number>x</number>`) equals no category. Two written categories that
+//! ([`SymKind::Tally`]). A blank equals no category; `NaN` (a
+//! `<number>x</number>`) equals another and a category `NaN`. Two written categories that
 //! compare equal are the current core's warning.
 //!
 //! Its list is capped (ADR 0041 decision 2, ADR 0086): with declared
@@ -96,7 +96,7 @@ fn one_each(record: &Record, n: usize) -> Option<usize> {
 
 /// What a piece of text written among maths is compared by: its number,
 /// else the math as the engine prints it, as the tick compares it; None
-/// for text that is no math.
+/// for text that is no math, or a blank.
 fn math_key(text: &str) -> Option<Written> {
     let mut engine = crate::sym::Engine::new();
     let h = engine.parse(text.trim()).ok()?;
@@ -131,6 +131,7 @@ enum Written {
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let ty = ctx.component_type();
     let attrs = Attrs::of(ctx.record());
+    let empty = ctx.empty_list_kinds(&attrs.children);
     let entries = ctx.list_entries(attrs.children, f64::INFINITY)?;
     // A collection whose count only the run knows: its items past the
     // count are the missing value, which equals no category and is no
@@ -138,6 +139,9 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let (entries, live, _) = live_operands(ctx, entries);
     let n = entries.len();
     if attrs.categories.is_empty() && n == 0 {
+        if attrs.r#type.is_none() {
+            one_type(ty, &mut [], &empty, false)?;
+        }
         // No operands: nothing to count, and no category.
         let mut wiring = ElemWiring::with_list(ty, 0);
         wiring.set_sequence("categories", Vec::new());
@@ -165,7 +169,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // Its operands have one type, decided at load (LISTS-2.5); a written
     // `type` types every one of them.
     if attrs.r#type.is_none() {
-        one_type(ty, &mut ops, false)?;
+        one_type(ty, &mut ops, &empty, false)?;
     }
     let mode = mode_of(ty, &ops)?;
     if mode == Mode::Point {
@@ -193,6 +197,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut shown = Vec::with_capacity(k);
     let mut keys = Vec::with_capacity(k);
     let mut written = Vec::with_capacity(k);
+    // Those that name a number, a math or a text written elsewhere.
+    let mut named = Vec::new();
     for (j, c) in cats.into_iter().enumerate() {
         match c {
             ListEntry::Text(_, text) => {
@@ -233,6 +239,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                 let s = wiring.hidden(Source::reference(p));
                 keys.push(s);
                 written.push(None);
+                named.extend(ctx.child_written_text(p).map(|w| (j, w)));
                 // Beside one written, which is a text, it is listed as its
                 // text: its entries are read as of one kind.
                 let kind = ctx.entry_kind(&c).filter(|_| any_text);
@@ -263,27 +270,31 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     // DoenetML decides it, every item and category written as numbers or
     // as texts compared as written (DIAGNOSTICS-2.2, #3949, #4180).
     if let Some(items) = &literal {
+        // What each is compared by, a number with no value `NaN` (#4342);
+        // None inside for a blank, which equals nothing, and None where it
+        // can't be told.
         let key = |as_written: bool, text: &str| match mode {
-            Mode::Number => real_number(text).map(Written::Number),
-            Mode::Math => math_key(text),
-            Mode::Text if as_written => Some(Written::Text(text.to_string())),
+            Mode::Number | Mode::Math if text.is_empty() => Some(None),
+            Mode::Number => Some(Some(
+                real_number(text).map_or_else(|| Written::Text("NaN".into()), Written::Number),
+            )),
+            Mode::Math => math_key(text).map(Some),
+            Mode::Text if as_written => Some(Some(Written::Text(text.to_string()))),
             _ => None,
         };
-        // Whether each equals no category: a number with no value does,
-        // unless a category is `NaN` (#4180, #4342); None where it can't be told.
-        let outside = |cats: &[&Written], as_written: bool, text: &str| match key(as_written, text)
+        let mut cats: Vec<Option<Option<Written>>> =
+            written.into_iter().map(|w| w.map(Some)).collect();
+        for (j, (as_written, text)) in named {
+            cats[j] = key(as_written, &text);
+        }
+        let items: Option<Vec<Option<Written>>> = items.iter().map(|(w, t)| key(*w, t)).collect();
+        if cats.iter().all(Option::is_some)
+            && items.is_some_and(|items| {
+                items
+                    .into_iter()
+                    .any(|x| x.is_none() || !cats.contains(&Some(x)))
+            })
         {
-            Some(x) => Some(!cats.contains(&&x)),
-            None => (mode == Mode::Number).then(|| {
-                !cats
-                    .iter()
-                    .any(|c| matches!(c, Written::Text(t) if t == "NaN"))
-            }),
-        };
-        let cats: Option<Vec<&Written>> = written.iter().map(Option::as_ref).collect();
-        let outside: Option<Vec<bool>> =
-            cats.and_then(|cats| items.iter().map(|(w, t)| outside(&cats, *w, t)).collect());
-        if outside.is_some_and(|o| o.contains(&true)) {
             ctx.info_at_attribute(
                 None,
                 OUTSIDE,

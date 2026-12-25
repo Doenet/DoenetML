@@ -49,15 +49,18 @@ pub struct Gate {
 }
 
 /// A list whose live length a value gives, whose entries a `<collect>`
-/// gathers: only the live ones, so a change of the length rebuilds.
+/// gathers: only the live ones, so a change of the length rebuilds. Or a
+/// select whose `numToSelect` a value gives, which picks as many.
 #[derive(Debug, Clone, Copy)]
 pub struct Length {
     /// The list's component.
     pub list: CompIdx,
+    /// The prop that holds the length.
+    pub prop: usize,
     /// The scope and the element that name it in every build: its own, or
     /// for a copy those of the list it copies.
     pub key: (ScopeId, NodeId),
-    /// How many entries the build gathered from.
+    /// How many entries the build gathered from, or options it picked.
     pub gathered: u32,
 }
 

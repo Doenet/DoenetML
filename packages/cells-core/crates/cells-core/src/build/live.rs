@@ -121,8 +121,7 @@ impl SlotCells {
             stack.extend(active.map(|pi| self.cell_of(x.slots().slot(g.case, pi))));
         }
         for l in &x.lengths {
-            let live = x.components.component_type[l.list.index()].live_len();
-            stack.extend(live.map(|pi| self.cell_of(x.slots().slot(l.list, pi))));
+            stack.push(self.cell_of(x.slots().slot(l.list, l.prop)));
         }
         // The display settings a stand-in chooses among its members', where
         // one writes them: the view reads them through a copy of it

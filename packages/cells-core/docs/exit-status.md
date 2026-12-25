@@ -31,8 +31,10 @@ in [known-tip-reds.md](known-tip-reds.md).
 
 - **Properties and attributes:** `schema-gaps.txt` has 159 entries.
 - **Docs examples:** 42 known failures, and no other fails (4,966 checks).
-- **Compared with JavaScript:** stream 19 is running its 5,538 documents again; its count of 12-25 at 16:54
-  came from a stale parser build and is withdrawn.
+- **Compared with JavaScript** (stream 19, on `e8e7183bd`, 5,538 documents, pruned): 4,097 the same, 130
+  refused loudly, and 133 different in silence (114 in what shows, 11 in a component's kind, 8 in
+  credit). None of the 8 is a fault of the cells core; the 114 aren't all judged. The other 1,178 are set
+  aside, mostly by a script: random draws, the harness, diagnostics.
 
 ## 3. Every consumer on the core API: gap
 
@@ -53,7 +55,7 @@ in [known-tip-reds.md](known-tip-reds.md).
 ## 4. Students' work is safe: fail
 
 - **What a host receives** (29 documents, compared with the JavaScript core's): every `submitted` event
-  is the same. Matching and card sort, 4 documents, sent no `interacted`; `648583959` adds it.
+  is the same. On `62e34c946` no event of any kind differs.
 - **Reloads:** 33 marked cases fail at a reload; all of them also fail before it. Five of the six cases named here on 12-23 pass now (S).
 - **Clean slate:** decided (2026-12-16). Nothing to check.
 

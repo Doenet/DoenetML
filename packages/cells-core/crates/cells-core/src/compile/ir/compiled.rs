@@ -130,6 +130,11 @@ pub(crate) struct Plans {
     /// were left with nothing to check by one, by node: no scored items
     /// (#4818).
     pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
+    /// Whether what names an answer's responses reads them where no request
+    /// reaches back: only an entry in its input, or a submission, changes
+    /// one (answer.current-response, #3735). Only in a document where
+    /// something could.
+    pub(crate) responses_shown: bool,
 }
 
 impl Plans {
@@ -404,14 +409,14 @@ impl Plans {
     /// before it has run.
     /// How many options select `cid` picks, as the check evaluated its
     /// `numToSelect` (ADR 0037); 0 for a select the check never saw.
-    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> u32 {
+    pub(crate) fn num_to_select(&self, cid: ChoiceId) -> PickCount {
         let (t, e) = self.choices[cid.index()].at;
         self.templates[t.index()]
             .checked
             .picks
             .iter()
             .find(|p| p.0 == e)
-            .map_or(0, |p| p.1)
+            .map_or_else(PickCount::default, |p| p.1)
     }
 
     pub(crate) fn port_attrs(&self, template: TemplateId, slot: TemplateSlot) -> PortAttrs {

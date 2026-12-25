@@ -74,6 +74,7 @@ pub(crate) mod variants;
 
 pub use ir::Compiled;
 pub(crate) use ir::CompiledRef;
+pub(crate) use read::names_responses;
 pub use stages::lint;
 pub(crate) use stages::lint::Names;
 pub(crate) use stages::plan::{constant_condition, constant_math};
@@ -236,10 +237,12 @@ pub(crate) fn compile(
         let _s = crate::trace::span("check");
         let found = stages::check::check(CompiledRef { dast, plans }, check_cycles)?;
         plans.structural_depth = found.structural_depth;
-        let mut picks: Vec<Vec<(ElemId, u32)>> = vec![Vec::new(); plans.templates.len()];
+        let mut picks: Vec<Vec<(ElemId, PickCount)>> = vec![Vec::new(); plans.templates.len()];
         for &(cid, n) in &found.picks {
             let (t, e) = plans.choices[cid.index()].at;
             picks[t.index()].push((e, n));
+            // Its count is known a pass after what it reads is.
+            plans.structural_depth += u32::from(n.varies);
         }
         let prune = plans.prune;
         for ((tpl, mut attrs), picks) in plans.templates.iter_mut().zip(found.attrs).zip(picks) {
@@ -502,12 +505,14 @@ pub fn diagnose(dast: &Dast) -> Vec<Diagnostic> {
     // As a load compiles it.
     let shown = dast.with_shown_items();
     let dast = shown.as_ref().unwrap_or(dast);
-    let made = (dast.has_choice_repeats() || dast.case_list_reads().is_some()).then(|| {
-        let mut made = dast.clone();
-        made.write_choice_repeats();
-        made.append_case_lists();
-        made
-    });
+    let made =
+        (dast.has_choice_repeats() || dast.has_math_cases() || dast.case_list_reads().is_some())
+            .then(|| {
+                let mut made = dast.clone();
+                made.write_choice_repeats();
+                made.append_case_lists();
+                made
+            });
     let dast = made.as_ref().unwrap_or(dast);
     // The build is not wanted, but its warnings are, with the planners'.
     // A failure with no element to box is in the list already.
@@ -1048,6 +1053,7 @@ impl Compiler {
                 })
                 .collect(),
             unscored: unscored.into_iter().collect(),
+            responses_shown: read::writes_through_responses(dast),
             refs,
             gathered_counts,
             arena,

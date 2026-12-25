@@ -503,8 +503,9 @@ impl Reader<'_> {
             .live_len()
             .and_then(|pi| doc.comp_cells(c).get(pi).copied())
             .map_or(usize::MAX, |cell| self.cell(cell).max(0.0) as usize);
-        let pieces: Vec<String> = doc
-            .children(c)
+        let children = super::tree::components_in_order(self, c, doc.children(c).collect());
+        let pieces: Vec<String> = children
+            .into_iter()
             .take(live)
             .map(|child| match child {
                 Child::Text(t) => t.trim().to_string(),

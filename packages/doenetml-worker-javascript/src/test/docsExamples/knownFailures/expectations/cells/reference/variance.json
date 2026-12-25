@@ -1,0 +1,9 @@
+{
+    "reference/variance.mdx#64a1f98073": {
+        "ref": "#4679",
+        "reason": "a list input with nothing entered is a list of no items, which shows nothing (LISTS-1.2); the page shows it as the JS core's one blank entry",
+        "fails": [
+            "after the load: shows"
+        ]
+    }
+}

@@ -463,6 +463,23 @@ pub(super) fn plan_as(
             _ => (z, Wire::constant(n as f64)),
         },
     };
+    // One made whole from what is no point written with coordinates (a
+    // list's entry, a choice's value, a spreadsheet's place) has none, and
+    // is the blank, while that has none (VALUES-1.3, #4592).
+    let num_dimensions = match lone {
+        Some(p)
+            if any_dims
+                && follows.is_none()
+                && live_expr.is_none()
+                && (n, last_given) == (2, 0)
+                && ctx.may_have_no_coords(p) =>
+        {
+            let coords = vec![Props::PORTS.x, Props::PORTS.y];
+            let either = wiring.hidden(Source::computed(OpSpec::BlankTo, coords));
+            Source::computed_k(OpSpec::BlankWith, either, 2.0).into()
+        }
+        _ => num_dimensions,
+    };
     // `hide` is a 0/1 cell: a bare or literal flag, or a bound cell; a
     // copy inherits the original's.
     // Or a condition (`hide="not $b"`, ATTRIBUTES-1.3).

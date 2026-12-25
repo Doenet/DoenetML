@@ -187,6 +187,124 @@ fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
     Ok(())
 }
 
+/// The node the author wrote for component `k`: its own, else that of the
+/// nearest element around it that has one.
+fn written_around(c: CompiledRef<'_>, g: &TemplateGraph, k: Comp) -> Option<NodeId> {
+    let mut at = Some(k);
+    while let Some(comp) = at {
+        let (t, e) = match comp {
+            Comp::Made(m) => {
+                let made = &g.made[m as usize];
+                at = made.owner.or_else(|| {
+                    let (t, e) = c.plans.templates[made.template.index()].parent?;
+                    Some(Comp::Elem(t, e))
+                });
+                continue;
+            }
+            Comp::Elem(t, e) => (t, e),
+        };
+        let tpl = &c.plans.templates[t.index()];
+        let row = tpl.row(e);
+        if !row.node.is_none() {
+            return Some(row.node);
+        }
+        at = match row.name_scope {
+            scope if scope != ROOT_SCOPE && scope != e => Some(Comp::Elem(t, scope)),
+            _ => tpl.parent.map(|(t, e)| Comp::Elem(t, e)),
+        };
+    }
+    None
+}
+
+/// Whatever reads the entries of a `<sort>` or a `<shuffle>` of components
+/// (LISTS-2.5) as values, its own copies aside: those are the positions the
+/// components are written at, which no author's value is. Refused at the
+/// element that reads them, whichever way it came to.
+pub(crate) fn check_component_orders(
+    g: &TemplateGraph,
+    c: CompiledRef<'_>,
+) -> std::result::Result<(), Failure> {
+    let orders = |k: Comp| match k {
+        Comp::Elem(t, e) => {
+            let tpl = &c.plans.templates[t.index()];
+            tpl.plan(e).keeps_children
+                && (tpl.row(e).component_type)
+                    .resolve_prop("componentOrder")
+                    .is_some()
+        }
+        Comp::Made(_) => false,
+    };
+    let shows = |k: Comp| match k {
+        Comp::Elem(t, e) => {
+            let ty = c.plans.templates[t.index()].row(e).component_type;
+            ty.container()
+        }
+        Comp::Made(_) => false,
+    };
+    // A repeat over one alone, which the plan lets by where each reference
+    // to its item goes on to a name (CHOICES-1.5).
+    let iterates = |k: Comp| {
+        written_around(c, g, k)
+            .and_then(|n| c.dast.attr_peek(n, "for"))
+            .is_some_and(|a| matches!(c.dast.attr_children(a), [one] if c.dast.is_macro(*one)))
+    };
+    let mut positions: Vec<bool> = Vec::new();
+    for comp in &g.comps {
+        let Some((t, e)) = comp.elem else { continue };
+        if !orders(Comp::Elem(t, e)) {
+            continue;
+        }
+        positions.resize(g.nodes.len(), false);
+        let (shape, n) = (comp.shape(), comp.n_public as usize);
+        for k in 1..=shape.list_len(n) {
+            if let Some(pi) = shape.list_slot(n, k, 0) {
+                positions[g.port(t, e, pi).index()] = true;
+            }
+        }
+    }
+    if positions.is_empty() {
+        return Ok(());
+    }
+    // A value a read goes through holds them too: found by going over the
+    // nodes until no more is.
+    loop {
+        let mut more = false;
+        for u in 0..g.nodes.len() {
+            let read = |v: &GraphNode| positions[v.index()];
+            if positions[u] || !g.reads(GraphNode::from_index(u)).iter().any(read) {
+                continue;
+            }
+            let owner = match g.nodes[u].kind {
+                NodeKind::Read => None,
+                NodeKind::Port { elem, .. } => Some(Comp::Elem(g.nodes[u].template, elem)),
+                NodeKind::Made { made, .. } => Some(Comp::Made(made)),
+            };
+            match owner {
+                Some(k) if !orders(k) && !shows(k) && !iterates(k) => {
+                    let error = Error::Unsupported(
+                        "a <sort> or <shuffle> of components read where values are".into(),
+                    );
+                    return Err(Failure {
+                        error,
+                        node: written_around(c, g, k),
+                    });
+                }
+                // Its own order, read from its entries.
+                Some(k) if orders(k) => {}
+                // What shows its content (a cell, a title) shows the
+                // components: refused where its text is read as a value.
+                _ => {
+                    positions[u] = true;
+                    more = true;
+                }
+            }
+        }
+        if !more {
+            return Ok(());
+        }
+    }
+}
+
 /// A cycle named by component `k`, failing on the node the author wrote
 /// for it: its own, else its owner's.
 fn cycle_at(c: CompiledRef<'_>, g: &TemplateGraph, k: Option<Comp>, label: String) -> Failure {

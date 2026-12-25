@@ -50,11 +50,11 @@ spec! {
         expect { "t.numbers" = [2, 1, 1] }
     }
 
-    case "a value that is no number equals no category" {
+    case "a value that is no number equals only a category NaN" {
         doenet r#"<tally name="t" categories="1 2"><number>1</number><number>x</number><number>2</number></tally>
                   <tally name="n" type="text" categories="NaN fig"><number>x</number><text>fig</text></tally>"#;
         diagnostics["doenet-i0050"]
-        expect { "t.numbers" = [1, 1], "n.numbers" = [0, 1] }
+        expect { "t.numbers" = [1, 1], "n.numbers" = [1, 1] }
     }
 
     case "categories given as components" {
@@ -107,9 +107,9 @@ spec! {
         }
     }
 
-    case "with no categories, a value that is no number is none" {
+    case "with no categories, the values that are no number are one, last" {
         doenet r#"<tally name="t"><number>x</number><number>y</number><number>1</number></tally>"#;
-        expect { "t.numComponents" = 1, "t.numbers" = [1.0, M, M], "t.categories" = [1.0, M, M] }
+        expect { "t.numComponents" = 2, "t.numbers" = [1.0, 2.0, M] }
     }
 
     case "with no categories, the categories follow the values" {
