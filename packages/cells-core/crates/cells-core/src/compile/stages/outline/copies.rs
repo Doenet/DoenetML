@@ -4,6 +4,7 @@
 use super::Outlining;
 use crate::compile::*;
 use crate::components::types::ExtendAs;
+use crate::order::InOrder;
 
 /// Outlining, extends and container copies: every `extend`'s reference, and
 /// container copies' clones, made once every name is in the table. Plans
@@ -392,7 +393,7 @@ impl Outlining<'_> {
             // Compiled again with each copy on the way round boxed.
             if !on_it.is_empty() {
                 let node = on_it[0];
-                on_it.sort_unstable();
+                on_it.order();
                 on_it.dedup();
                 let boxes = on_it.iter().copied().filter(|&n| n != node).collect();
                 let error = Error::CycleAt {

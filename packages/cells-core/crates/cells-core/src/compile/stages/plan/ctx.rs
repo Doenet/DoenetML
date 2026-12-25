@@ -6261,13 +6261,18 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        self.child_count_of(self.e)
+        self.child_count_of(self.e, false)
     }
 
-    /// The most components a `held_by` among the element's children
-    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
-    /// children, or of such a one's, is one it can't count
-    /// ([`Self::child_count`]) or a reference.
+    /// How many panels a `<sideBySide>` has: [`Self::child_count`], and
+    /// each text among them that isn't blank (sideBySide.panels).
+    pub(crate) fn panel_count(&self) -> Option<usize> {
+        self.child_count_of(self.e, true)
+    }
+
+    /// The most panels a `held_by` among the element's children holds, an
+    /// `<sbsGroup>`'s per row ([`Self::panel_count`]); none when one of the
+    /// children, or of such a one's, is one it can't count or a reference.
     pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
         let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
@@ -6276,7 +6281,7 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
                     if ty == held_by {
-                        most = most.max(self.child_count_of(k)?);
+                        most = most.max(self.child_count_of(k, true)?);
                     } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }
@@ -6287,9 +6292,14 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(most)
     }
 
-    /// [`Self::child_count`] of the element `e` beside it in its template.
-    fn child_count_of(&self, e: ElemId) -> Option<usize> {
-        let mut n = 0;
+    /// [`Self::child_count`] of the element `e` beside it in its template,
+    /// with its texts that aren't blank where `texts` is set.
+    fn child_count_of(&self, e: ElemId, texts: bool) -> Option<usize> {
+        let mut n = if texts {
+            self.p.rd.texts_written(self.t, e)
+        } else {
+            0
+        };
         for c in self.p.rd.list_items(self.t, e) {
             match c {
                 Child::Text(_) => {}

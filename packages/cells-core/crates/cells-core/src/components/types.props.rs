@@ -672,7 +672,7 @@ impl ComponentType {
                 ("yLabel", Is(Text)),
                 ("aspectRatio", Is(Number)),
                 ("size", Is(Text)),
-                ("width", Is(Number)),
+                ("width", Is(Text)),
                 ("displayXAxis", Is(Boolean)),
                 ("displayYAxis", Is(Boolean)),
                 ("displayXAxisTicks", Is(Boolean)),

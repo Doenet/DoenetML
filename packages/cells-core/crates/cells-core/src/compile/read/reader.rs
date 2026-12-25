@@ -118,6 +118,9 @@ pub(in crate::compile) struct Arenas {
     /// under the copy (ADR 0130): a plain `<math>` written in it is its
     /// content there, so its references are the copy's answer's.
     pub(in crate::compile) copied_when: bool,
+    /// Whether a when is planned as its own props show it: what its
+    /// references name now, not what the answer submitted of it.
+    pub(in crate::compile) live_when: bool,
     /// Whether a spreadsheet's whole row, column, range or grid may be
     /// named, ending the reference at its grid: only where a copy reads
     /// it as cells (`<cellBlock extend="$s.rangeA1B2"/>`, ADR 0134).
@@ -274,6 +277,20 @@ impl<'a> SourceReader<'a> {
     /// The reference outlining planned for `$ref` `m` in an answer's when.
     pub(in crate::compile) fn when_ref(&self, at: WhenRef) -> Option<RefId> {
         self.settled.when_refs.get(&at).copied()
+    }
+
+    /// The name of the component marked `isResponse` that reference `node`
+    /// is the source of (`Settled::marked_names`).
+    pub(in crate::compile) fn marked_name(&self, node: NodeId) -> Option<&'a StrId> {
+        self.settled.marked_names.get(&node)
+    }
+
+    /// The names of the components marked `isResponse` that are made from
+    /// inputs, by answer and input (`Settled::marked_inputs`).
+    pub(in crate::compile) fn marked_inputs(
+        &self,
+    ) -> impl Iterator<Item = (&'a (TemplateId, ElemId, (u32, ElemId)), &'a StrId)> {
+        self.settled.marked_inputs.iter()
     }
 
     /// Every `response` outlining made in answer `e` of template `t` for a

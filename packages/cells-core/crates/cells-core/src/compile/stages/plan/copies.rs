@@ -1084,6 +1084,70 @@ impl<'a> Planning<'a> {
         }
         if !other_type && by_name.is_none() {
             self.number_where_shown(t, e, extend);
+            if !of_prop {
+                self.correctness_where_shown(t, e);
+            }
+        }
+    }
+
+    /// Whether a bare extend of an answer, or of what holds answers, shows
+    /// correctness and colors inputs: as its source writes, else as the
+    /// container it sits in, not its source's (INHERITANCE-1.5).
+    fn correctness_where_shown(&mut self, t: TemplateId, e: ElemId) {
+        let ty = self.rd.own_row(t, e).component_type;
+        let at = |name: &str| ty.prop_index(name);
+        let (Some(show), Some(written), Some(color)) = (
+            at("showCorrectness"),
+            at("colorCorrectnessWritten"),
+            at("colorCorrectness"),
+        ) else {
+            return;
+        };
+        // A hand-graded answer shows none wherever it is.
+        let wrote = |name: &str| self.setting_node(t, e, name).is_some();
+        if wrote("handGraded") {
+            return;
+        }
+        let (wrote_show, wrote_color) = (wrote("showCorrectness"), wrote("colorCorrectness"));
+        if wrote_show && wrote_color {
+            return;
+        }
+        let wrote_label = wrote("submitLabel") || wrote("submitLabelNoCorrectness");
+        if !wrote_show {
+            let source = if self.host.show_correctness {
+                self.check_work_ancestor(t, e, "showCorrectness")
+                    .unwrap_or(Source::constant(1.0))
+            } else {
+                Source::constant(0.0)
+            };
+            self.tables[t.index()].plans[e.index()].props[show] = source;
+            if let Some(label) = at("submitLabel").filter(|_| !wrote_label) {
+                let source = self.submit_label(t, e, false);
+                self.tables[t.index()].plans[e.index()].props[label] = source;
+            }
+        }
+        if !wrote_color {
+            let source = self
+                .check_work_ancestor(t, e, "colorCorrectnessWritten")
+                .unwrap_or(Source::constant(1.0));
+            self.tables[t.index()].plans[e.index()].props[written] = source;
+        }
+        // Read from what gives the two: a copy made whole reads no port of
+        // its own (`own_settings`).
+        let props = &mut self.tables[t.index()].plans[e.index()].props;
+        let given = [show, written].map(|pi| match &props[pi] {
+            Source::Flow(Flow::Alias(arg)) => Some(*arg),
+            Source::Leaf(Leaf::Const(v)) => Some(Arg::Const(*v)),
+            _ => None,
+        });
+        if let [Some(shown), Some(colored)] = given {
+            props[color] = match (shown, colored) {
+                (Arg::Const(a), Arg::Const(b)) => Source::constant(a.min(b)),
+                (Arg::Const(1.0), other) | (other, Arg::Const(1.0)) => {
+                    Source::Flow(Flow::Alias(other))
+                }
+                _ => Source::op(OpSpec::Min, vec![shown, colored]),
+            };
         }
     }
 

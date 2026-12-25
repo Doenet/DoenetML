@@ -1992,10 +1992,11 @@ impl ComponentType {
         self.def().flags.container
     }
 
-    /// A container never drawn (a `<setup>`): no component of the group,
-    /// iteration, pick or case that holds it (LISTS-2.4).
+    /// A container never drawn (a `<setup>`), or the response an answer
+    /// makes (in an iteration it records, #3715): no component of the
+    /// group, iteration, pick or case that holds it (LISTS-2.4).
     pub fn is_aside(self) -> bool {
-        self.container() && self.renders() == Renders::Never
+        (self.container() && self.renders() == Renders::Never) || self.plays(Role::Response)
     }
 
     /// Function, derivative and answer: planned as math cells.
@@ -2631,11 +2632,11 @@ pub(crate) fn attr_takes_one_value(tag: &str, attr: &str, spaces: bool) -> bool 
     let Some(ty) = ComponentType::from_tag(tag) else {
         return false;
     };
-    // A style's number and its settings, on what they style: a style's own
-    // definition reads its own (#4229, #4199).
-    if !tag.to_ascii_lowercase().starts_with("style")
-        && (attr.eq_ignore_ascii_case("styleNumber")
-            || (ty.draws_in_style_colors() && crate::style::is_setting(attr)))
+    // A style's number and its settings, on what they style (#4229) and in
+    // the style's own definition (#4199). A palette's name reads its own.
+    if attr.eq_ignore_ascii_case("styleNumber")
+        || (ty.draws_in_style_colors() && crate::style::is_setting(attr))
+        || (ty.def().flags.style_definition && crate::style::is_setting(attr))
     {
         return true;
     }
@@ -3355,7 +3356,8 @@ mod tests {
         // `item_list_count`: a count of a list of components (#4441).
         // `read_text_as_written`: a text among maths is read by their
         // `splitSymbols` and `functionSymbols` (#4049).
-        const PLAN_CTX_METHODS: usize = 267;
+        // `panel_count`: a side by side's panels, text's among them (#4359).
+        const PLAN_CTX_METHODS: usize = 268;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

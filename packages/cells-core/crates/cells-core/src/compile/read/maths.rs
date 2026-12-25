@@ -1938,7 +1938,7 @@ impl SourceReader<'_> {
             .outlined(template)
             .children
             .iter()
-            .filter(|c| !matches!(c, Child::Text(_)))
+            .filter(|c| !matches!(c, Child::Text(_)) && !self.never_shown(template, c))
             .count()
             > 1;
         if several && let Some(prop) = RefProp::named(el.component_type, "products") {
