@@ -627,7 +627,7 @@ impl Document {
             .filter_map(|name| Some(self.setting_cell(comp, name)?.0))
             .filter(|&cell| self.keeps(cell))
             .collect();
-        let mut k = Some(comp).filter(|_| !self.loaded.given_settings.is_empty());
+        let mut k = (!self.loaded.given_settings.is_empty()).then_some(comp);
         while let Some(at) = k {
             cells.extend(
                 self.settings_given(at)

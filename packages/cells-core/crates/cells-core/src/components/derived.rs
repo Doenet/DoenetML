@@ -1948,6 +1948,8 @@ pub(crate) fn drawn_as_written(ty: ComponentType, name: &str) -> bool {
     let def = ty.def();
     (def.presentation.iter()).any(|p| same_attr(p, name))
         && !def.flags.style_definition
+        // A palette's, which has its own warning (#4203).
+        && !same_attr("palette", name)
         // Every type's, planned as its `hidden` (ADR 0133).
         && !same_attr("hide", name)
         && !crate::style::is_override(name)
