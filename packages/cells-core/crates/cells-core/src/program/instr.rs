@@ -1987,9 +1987,12 @@ impl SymKind {
     }
 
     /// Whether output `k`, past the first, is an expression handle too: a
-    /// periodic set's listing.
+    /// periodic set's listing, a spline's knots and its coefficients.
     pub(crate) fn makes_math_at(self, k: u8) -> bool {
-        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
+        matches!(
+            (self, k),
+            (SymKind::PeriodicSet { .. }, 2) | (SymKind::Interpolate { .. }, 1 | 2)
+        )
     }
 
     /// Whether the output is an expression handle (a math cell).
