@@ -2875,6 +2875,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.shows_nothing_at_times(p)
     }
 
+    /// Whether reference `p` names bare a conditional that never shows a
+    /// case: each one's condition is written `false`.
+    pub(crate) fn never_shows(&self, p: RefId) -> bool {
+        self.p.never_shows(self.t, p)
+    }
+
     /// Whether reference `p` may name nothing ([`Planning::may_be_missing`]).
     pub(crate) fn may_be_missing(&self, p: RefId) -> bool {
         self.p.may_be_missing(p)
