@@ -200,6 +200,12 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
+    /// An evaluation as a function's formula reads it (`$$h(x)+1`): input
+    /// 0, its expression, where it is symbolic (input 1 is 1) and has one;
+    /// else the function inputs 3.. give (`D`, then one piece) applied to
+    /// the math in input 2: its value where that is a number, else a
+    /// marker of it (`sym::applied`). A math cell.
+    Applied,
     /// A `<curve>`'s Bézier spline's analysis, its inputs
     /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
     /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
@@ -1916,6 +1922,7 @@ impl SymKind {
                 | SymKind::ClampFunction
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
+                | SymKind::Applied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
@@ -2135,6 +2142,7 @@ impl OpSpec {
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::Applied
                 | SymKind::NearestAlong { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
@@ -2285,6 +2293,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. }) => {
                 n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
+            OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // Any number of entries, none included.
@@ -2624,6 +2633,7 @@ mod arity {
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
+            OpSpec::Sym(SymKind::Applied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2893,6 +2903,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::Applied => 152,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -2912,7 +2923,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 180;
+    const N_TAGS: usize = 181;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2976,6 +2987,7 @@ mod arity {
         for spec in ops {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(

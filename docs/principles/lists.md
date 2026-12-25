@@ -8835,13 +8835,6 @@ doenetML: |
     <setup><list name="l"/></setup>
     <p><number>($l, 7)</number>|<function name="f">{$l, x}</function>|<math>$$f(2)</math>|<math>(<math>($l, 7)</math>, 1)</math></p>
 expect: { shows: "7|\\{ x \\}|\\{ 2 \\}|( 7, 1 )" }
-expectedFailures:
-    cells:
-        ref: "#4681"
-        reason: "an evaluation in a math is refused"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<math>$$f(2)</math>"'
 ```
 
 ```yaml case

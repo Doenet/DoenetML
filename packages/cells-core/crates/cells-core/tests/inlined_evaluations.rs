@@ -39,20 +39,8 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
     // for what only planning sees.
     for (src, why) in [
         (
-            r#"<math name="g">x^2</math><function name="f">$g + 1</function><math>$$f(1)</math>"#,
-            "which is no number",
-        ),
-        (
-            r#"<function name="g">x^2</function><function name="f">$g</function><math>$$f(1)</math>"#,
-            "which is no number",
-        ),
-        (
             r#"<function name="f" variables="s t">s t</function><math>$$f(1)</math>"#,
             "at 1 inputs, where it takes 2",
-        ),
-        (
-            r#"<function name="f">$$f(x)</function><math>$$f(1)</math>"#,
-            "evaluates itself",
         ),
         (
             r#"<function name="f">ax</function><math>$$f(1)</math>"#,
@@ -67,6 +55,9 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
         let m = refusal(src);
         assert!(m.contains(why), "{src}: {m}");
     }
+    // One of itself is the circular dependency any other is.
+    let doc = load(r#"<function name="f">$$f(x)</function><math>$$f(1)</math>"#).unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"));
     // A condition reads no element (PLACEMENT-1.1, on hold).
     for src in [
         r#"<function name="f">x^2</function><boolean>$$f(2) > 3</boolean>"#,
@@ -97,6 +88,15 @@ fn an_evaluation_of_a_function_no_formula_inlines_is_a_leaf() {
         (
             r#"<function name="f">x^2</function><derivative name="d">$f</derivative><math name="m">$$d(1)</math>"#,
             2.0,
+        ),
+        // Its formula reads math that holds its variable.
+        (
+            r#"<math name="g">x^2</math><function name="f">$g + 1</function><math name="m">$$f(1)</math>"#,
+            2.0,
+        ),
+        (
+            r#"<function name="g">x^2</function><function name="f">$g</function><math name="m">$$f(1)</math>"#,
+            1.0,
         ),
     ] {
         let doc = load(src).unwrap();
