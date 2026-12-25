@@ -935,7 +935,13 @@ impl<'a> Planning<'a> {
             return None;
         }
         let (rt, x) = self.choice_named(t, p)?;
-        match self.rd.referent_row(rt, x).body {
+        let row = self.rd.referent_row(rt, x);
+        // A `<feedback>` shows by a choice too, and is itself.
+        let written = self.rd.own_row(rt, x).node;
+        if written != NodeId::NONE && self.rd.dast.str(written) != "conditionalContent" {
+            return None;
+        }
+        match row.body {
             // One no copy is made of (a graph) has no value to be an item.
             Body::Choice(cid)
                 if self.rd.one_component_each_case(cid)
@@ -2114,7 +2120,7 @@ impl<'a> Planning<'a> {
     /// The lists the cases of the conditional hold whose interface reference
     /// `p` reads whole ([`Self::shown_item`]), where each holds one: each its
     /// branch and element.
-    fn lists_in_cases(&self, p: RefId) -> Option<Vec<(TemplateId, ElemId)>> {
+    pub(super) fn lists_in_cases(&self, p: RefId) -> Option<Vec<(TemplateId, ElemId)>> {
         let plan = &self.ar.refs[p.index()];
         let Some(Step::Iface(cid, path)) = plan.steps.last() else {
             return None;

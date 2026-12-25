@@ -3961,13 +3961,14 @@ type-from-several =
     This takes its type from what it refers to, which is of more than one type ({ $types }). Give them one type.
 
 # $reason says what would make the list of lists: a `repeat`, a `collect` or a
-# `select` ($reference, as written, or its tag), or a `group` written in the
+# `select` ($reference, as written, or its tag), or a `group`, or the `case` of a conditional, written in the
 # list. $suggestion, for `collect`, is it with an index.
 list-of-lists-unsupported =
     { $reason ->
         [repeat] `{ $reference }` would make a list of lists, which is not supported yet: each of its iterations holds a list. Write the values without the inner list.
         [collect] `{ $reference }` would make a list of lists, which is not supported yet: each component it gathers is a list. Name one by its index, as `{ $suggestion }`, or gather the values by their own type.
         [select] `{ $reference }` would make a list of lists, which is not supported yet: each option it picks holds a list. Name one pick by its index for that list's items.
+        [case] A case of this `<conditionalContent>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the case's values in a `<list>`.
        *[group] This `<group>` holds several values, so it can't be one item of the list: a list of lists is not supported yet. Write the list, or the values, without the `<group>`.
     }
 

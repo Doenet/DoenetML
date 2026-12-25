@@ -4366,13 +4366,14 @@ impl<'a> PlanCtx<'_, 'a> {
     }
 
     /// Whether `p` names whole what every branch of a choice declares, by
-    /// that name (`$cc.x`).
+    /// that name (`$cc.x`), or the list each case holds, by the choice's.
     fn names_in_cases(&self, p: RefId) -> bool {
         let r = &self.p.ar.refs[p.index()];
         r.prop.is_none()
             && r.entries.is_empty()
-            && matches!(r.steps.split_last(), Some((Step::Iface(cid, path), before))
-                if (!path.is_empty() || self.p.rd.choice(*cid).reactive) && before.iter().all(|s| matches!(s, Step::Elem(_))))
+            && matches!(r.steps.split_last(), Some((Step::Iface(_, path), before))
+                if (!path.is_empty() || self.p.lists_in_cases(p).is_some())
+                    && before.iter().all(|s| matches!(s, Step::Elem(_))))
     }
 
     /// Whether `p` names something whole by an index into a repeat or into
