@@ -1243,17 +1243,32 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
         read.push(name);
     }
     // A choice's text writes math notation in it as its text (#3723).
-    let choice_of_notation = (0..dast.len())
+    let is_notation = |c: crate::dast::NodeId| {
+        element(c) && ComponentType::from_tag(dast.str(c)).is_some_and(|ty| ty.is_notation())
+    };
+    let holds_notation = |n: crate::dast::NodeId| {
+        let mut inside: Vec<crate::dast::NodeId> = dast.children(n).to_vec();
+        while let Some(c) = inside.pop() {
+            if is_notation(c) {
+                return true;
+            }
+            if element(c) {
+                inside.extend_from_slice(dast.children(c));
+            }
+        }
+        false
+    };
+    // So do a `<text>` and, where one is read, a title.
+    let title_read = dast.mentions_part("title");
+    let text_of_notation = (0..dast.len())
         .map(crate::dast::NodeId::from_index)
         .any(|n| {
             element(n)
-                && dast.str(n) == "choice"
-                && dast.children(n).iter().any(|&c| {
-                    element(c)
-                        && ComponentType::from_tag(dast.str(c)).is_some_and(|ty| ty.is_notation())
-                })
+                && (matches!(dast.str(n), "choice" | "text" | "textList")
+                    || (title_read && dast.str(n) == "title"))
+                && holds_notation(n)
         });
-    if choice_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
+    if text_of_notation && let Some(&name) = all.iter().find(|&&a| a == "text") {
         read.push(name);
     }
     for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
@@ -1392,6 +1407,45 @@ fn read_names(dast: &Dast) -> (Vec<&'static str>, Vec<&'static str>) {
                 }
             }
         }
+    }
+    // Math notation's text and math are its LaTeX's, made of the `latex` of
+    // each math it holds (`<m>2$z</m>`): read where it holds one and
+    // something reads them, a bare reference to it too (#4267).
+    let mut named: Vec<&str> = Vec::new();
+    let mut holds_values = false;
+    for n in (0..dast.len()).map(crate::dast::NodeId::from_index) {
+        let row = element(n) && dast.str(n) == "mrow";
+        if !(is_notation(n) || row)
+            || !dast.children(n).iter().any(|&c| {
+                dast.kind(c) == crate::dast::NodeKind::Macro
+                    || (element(c) && dast.str(c) != "mrow")
+            })
+        {
+            continue;
+        }
+        holds_values = true;
+        if let Some(a) = dast.attr_peek(n, "name") {
+            for &k in dast.attr_children(a) {
+                if dast.kind(k) == crate::dast::NodeKind::Text {
+                    named.push(dast.str(k).trim());
+                }
+            }
+        }
+    }
+    if holds_values
+        && let Some(&latex) = all.iter().find(|&&a| a == "latex")
+        && !read.contains(&latex)
+        && (read.contains(&"text")
+            || read.contains(&"math")
+            || (0..dast.len())
+                .map(crate::dast::NodeId::from_index)
+                .any(|n| {
+                    dast.kind(n) == crate::dast::NodeKind::Macro
+                        && matches!(dast.macro_path(n), [part]
+                            if named.contains(&dast.strings.get(*part).trim()))
+                }))
+    {
+        read.push(latex);
     }
     (read, by_path)
 }

@@ -607,3 +607,35 @@ fn a_repeat_that_cannot_be_written_out_is_refused() {
         );
     }
 }
+
+/// A choice's text is its content's, whatever holds it (choiceInput.
+/// choice-content): maths notation holds, a block, a group, a list, a
+/// repeat of values. One only a build knows is a warning, not a blank.
+#[test]
+fn a_choices_text_is_all_its_contents() {
+    let load_choice = |content: &str| {
+        load(&format!(
+            r#"<setup><math name="z">x+1</math><text name="t">cat</text></setup><choiceInput name="c"><choice>{content}</choice></choiceInput><p name="p">$c.choiceTexts</p>"#
+        ))
+        .unwrap()
+    };
+    for (content, want) in [
+        ("<m>2$z</m>", "2 x + 1"),
+        ("f is <me>$z</me>", "f is x + 1"),
+        ("<p>a <m>$z</m></p>", "a x + 1"),
+        ("<group>hi $t</group>", "hi cat"),
+        ("x <list>4 5</list>", "x 4, 5"),
+        (
+            r#"<repeat for="1 2" valueName="v"><number>$v+1</number></repeat>"#,
+            "2, 3",
+        ),
+    ] {
+        assert_eq!(common::text(&load_choice(content), "p"), want, "{content}");
+    }
+    let doc = load_choice(r#"<repeat for="1 2" valueName="v">q$v </repeat>"#);
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .any(|d| d.message.contains("this <choice>'s text is not known"))
+    );
+}
