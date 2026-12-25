@@ -307,6 +307,14 @@ impl Record {
         }
     }
 
+    /// A `Bool` as written, none when absent.
+    pub(crate) fn written_bool(&self, attr: Attr) -> Option<bool> {
+        match self.get(attr) {
+            AttrValue::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
     pub(crate) fn number(&self, attr: Attr, default: f64) -> f64 {
         match self.get(attr) {
             AttrValue::Number(v) => *v,

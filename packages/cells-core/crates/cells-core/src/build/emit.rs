@@ -441,6 +441,16 @@ impl Emit<'_> {
                     }
                 }
             };
+            // A math the build was asked to show as written though its value
+            // is math, no number (`e`, a group's `x y`): it is its text
+            // already, and shown as it is.
+            if matches!(spec, OpSpec::Sym(SymKind::NumberAsWritten { .. }))
+                && value_types[bound[0].index()] == ValueType::Math
+            {
+                spec = OpSpec::Shown;
+                bound.truncate(1);
+                value_types[slot_to_cell[s].index()] = ValueType::Math;
+            }
             if let OpSpec::Sym(kind) = spec {
                 if kind.makes_math() {
                     value_types[slot_to_cell[s].index()] = ValueType::Math;
