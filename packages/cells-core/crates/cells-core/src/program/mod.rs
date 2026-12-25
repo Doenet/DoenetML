@@ -1919,7 +1919,7 @@ fn run_text(
             let n = n as usize;
             let mut order: Vec<usize> = (0..n).collect();
             let t = texts.as_deref();
-            // A blank goes after every value (LISTS-2.12).
+            // Blanks go after every value, in the order written (LISTS-2.5).
             let blank: Vec<bool> = (0..n)
                 .map(|i| {
                     is_missing(v(i))
@@ -1933,9 +1933,11 @@ fn run_text(
                     .map(|i| texts::compare_text(engine, t, kinds.at(i), v(i)))
                     .collect();
                 order.sort_by(|&a, &b| {
-                    blank[a]
-                        .cmp(&blank[b])
-                        .then_with(|| words[a].cmp(&words[b]))
+                    if blank[a] || blank[b] {
+                        blank[a].cmp(&blank[b])
+                    } else {
+                        words[a].cmp(&words[b])
+                    }
                 });
             } else {
                 // Numbers and maths (LISTS-2.5): those with a numerical
@@ -1966,7 +1968,13 @@ fn run_text(
                     (None, Some(_)) => std::cmp::Ordering::Greater,
                     (None, None) => words[a].cmp(&words[b]),
                 };
-                order.sort_by(|&a, &b| blank[a].cmp(&blank[b]).then_with(|| compare(a, b)));
+                order.sort_by(|&a, &b| {
+                    if blank[a] || blank[b] {
+                        blank[a].cmp(&blank[b])
+                    } else {
+                        compare(a, b)
+                    }
+                });
             }
             for (o, k) in out.iter_mut().zip(order) {
                 *o = (k + 1) as f64;
