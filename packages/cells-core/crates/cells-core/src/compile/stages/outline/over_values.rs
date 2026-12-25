@@ -1592,7 +1592,8 @@ impl Outlining<'_> {
                     // One that may be in space is refused where it is read.
                     let space =
                         Reader::new(self.dast, &self.settled).is_in_space(&mut self.ar, t, p);
-                    return Some((p, whole_type(Role::MathValues.ty())?)).filter(|_| !space);
+                    let ty = whole_type(Role::MathValues.ty())?;
+                    return (!space).then_some((p, ty));
                 }
                 let x = self.names_whole(p)?;
                 let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
