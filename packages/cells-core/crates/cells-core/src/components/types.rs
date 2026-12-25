@@ -944,6 +944,17 @@ pub fn extend_as(from: ComponentType, to: ComponentType, referent: &str) -> Exte
         return ExtendAs::Copy;
     };
     let read = |prop: Option<&'static str>| prop.map_or(ExtendAs::Copy, ExtendAs::Prop);
+    // An `<integer>` of what a `<number>` can be made from is that number,
+    // rounded, as `extend="$x.value"` is (#4494).
+    if to == ComponentType::Integer && from != to {
+        let number = extend_as(from, ComponentType::Number, referent);
+        if from == ComponentType::Number {
+            return read(from.default_prop());
+        }
+        if matches!(number, ExtendAs::Prop(_)) {
+            return number;
+        }
+    }
     // A text of a `<latex>` is the LaTeX itself, not its math's text.
     if from == ComponentType::Latex && is_a(to, ComponentType::Text) {
         return read(Some("value"));
