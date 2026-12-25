@@ -3285,7 +3285,14 @@ impl<'c> Builder<'c> {
                     } else if !self.is_symbolic(comp)
                         && let Some(form) = self.referent_form(*expr, inst.scope)
                     {
-                        BuiltSource::Alias(form)
+                        // By this math's own `simplify` and `expand`, as a
+                        // formula is (math.simplify).
+                        match *post {
+                            Post::None => BuiltSource::Alias(form),
+                            post => {
+                                self.op_source(OpSpec::Sym(SymKind::Normalize { post }), &[form])
+                            }
+                        }
                     } else {
                         BuiltSource::Const(f64::NAN)
                     }

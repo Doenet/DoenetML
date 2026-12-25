@@ -1668,7 +1668,12 @@ impl<'c> Stamp<'c> {
                     } else if !self.is_symbolic(Comp::Elem(t, e))
                         && let Some(form) = self.referent_form(*id, t)
                     {
-                        Def::Alias(form)
+                        Def::Alias(match *post {
+                            Post::None => form,
+                            post => {
+                                self.op(t, OpSpec::Sym(SymKind::Normalize { post }), vec![form])
+                            }
+                        })
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
