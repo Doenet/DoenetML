@@ -6681,6 +6681,13 @@ steps:
           diagnostics:
               - { level: info, marks: $$f($mi), code: doenet-w0249 }
     - { do: typeMath, name: mi, value: "1, 2", expect: { shows: "[1, 2] 21" } }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
+        fails:
+            - 'after the load: unexpected info doenet-w0249 at "$$f($mi)"'
+            - 'after step 2 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case
@@ -6701,6 +6708,11 @@ expectedFailures:
         reason: "an empty list input given as all the arguments is a blank with no info"
         fails:
             - 'after the load: no info at "$$f($mi)"'
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info that a list input may give a wrong number of arguments is decided at compile and kept"
+        fails:
+            - 'after step 1 (typeMath): unexpected info doenet-w0249 at "$$f($mi)"'
 ```
 
 ```yaml case

@@ -1260,13 +1260,6 @@ expect: { shows: "[3] 1.23|[3] 1.23|[3] 1.23" }
 steps:
     - { do: typeMath, name: g.k, value: "5", expect: { shows: "[5] 1.2346|[5] 1.2346|[3] 1.23" } }
     - { do: typeMath, name: g3.k, value: "2", expect: { shows: "[5] 1.2346|[5] 1.2346|[2] 1.2" } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
-        fails:
-            - "after step 1 (typeMath): shows"
-            - "after step 2 (typeMath): shows"
 ```
 
 ### COPIES-1.6: references to outside the copied part keep their referents
@@ -1351,18 +1344,6 @@ steps:
     - { do: typeMath, name: k, value: "2", expect: { showsOf: [{ name: p, shows: "1.2;2.3, 1.2;3.46" }, { name: q, shows: "1.2;2.3, 1.2;3.46" }] } }
     - { do: setBoolean, name: h, value: true, expect: { showsOf: [{ name: p, shows: "1.2;, 1.2;3.46" }, { name: q, shows: "1.2;, 1.2;3.46" }] } }
     - { do: setBoolean, name: show, value: true, expect: { showsOf: [{ name: s, shows: "1.2;, 1.2;3.46" }] } }
-expectedFailures:
-    cells:
-        ref: "#4419"
-        reason: "the point's displayDigits from a reference is ignored"
-        fails:
-            - "after the load: p shows"
-            - "after the load: q shows"
-            - "after step 1 (typeMath): p shows"
-            - "after step 1 (typeMath): q shows"
-            - "after step 2 (setBoolean): p shows"
-            - "after step 2 (setBoolean): q shows"
-            - "after step 3 (setBoolean): s shows"
 ```
 
 ```yaml case
