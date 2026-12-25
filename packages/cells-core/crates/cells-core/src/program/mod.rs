@@ -1532,7 +1532,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
         | SymKind::TextNumber
         | SymKind::TextAsNumber { .. }
         | SymKind::TextAsMath
-        | SymKind::BooleanWord
+        | SymKind::BooleanWord { .. }
         | SymKind::DirectionWord
         | SymKind::DirectionCode
         | SymKind::TextListAsMath
@@ -2330,12 +2330,8 @@ fn run_text(
                 }
             };
         }
-        SymKind::BooleanWord => {
-            let word = if v(0) != 0.0 && !v(0).is_nan() {
-                "true"
-            } else {
-                "false"
-            };
+        SymKind::BooleanWord { local } => {
+            let word = engine.boolean_word(v(0) != 0.0 && !v(0).is_nan(), local);
             out[0] = texts.map_or(f64::NAN, |t| t.intern(word));
         }
         SymKind::DirectionWord => {

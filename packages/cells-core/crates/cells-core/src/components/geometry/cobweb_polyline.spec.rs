@@ -24,7 +24,7 @@ spec! {
         request { "cw.vertex1" = (1.02, 0) }
         expect { "P1.coords" = (1, 0), "cw.vertex1" = (1, 0) }
         // A new vertex starts at the graph's center.
-        request { "n.expr" = "2" }
+        request { "n.value" = 2 }
         expect { "cw.numPoints" = 2, "cw.vertex2" = (1.5, 1.15),
                  "cw.numIterateValues" = 2, "cw.numGradedVertices" = 1 }
         request { "cw.vertex2" = (3, 4) }
