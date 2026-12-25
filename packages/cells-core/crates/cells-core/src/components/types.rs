@@ -1006,3 +1006,20 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
     }
     None
 }
+
+/// Whether a component of type `ty` can stand for whichever of several of
+/// its type an index from a value names (`$r[$i]`, REFERENCES-1.3): its
+/// props are all it shows. Content shows its children, and an input is one
+/// response.
+pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
+    !ty.is_input()
+        && ty.copyable()
+        && (ty.list_entry().is_some() || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
+}
+
+/// Whether `sel` reads a list, or one of its sequences, whole: of the item
+/// an index from a value names, as many as that one has.
+pub(crate) fn reads_whole_list(sel: crate::components::PropSel) -> bool {
+    use crate::components::{PropAt, PropSel};
+    matches!(sel, PropSel::At(PropAt::List | PropAt::Sequence(_)))
+}

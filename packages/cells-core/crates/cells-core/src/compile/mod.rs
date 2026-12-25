@@ -501,8 +501,18 @@ fn plan_and_check<T>(
                    errors: &mut Vec<Diagnostic>,
                    failures: Vec<Failure>| {
         let mut unboxed = None;
-        for f in failures {
+        for mut f in failures {
             crate::trace::count("boxed", 1);
+            // Lists read by an index only the run knows: compiled again
+            // with live lengths, where that is something new.
+            if let Error::NeedLiveLists { cap, otherwise } = f.error {
+                let known = live_lists.len();
+                live_lists.extend(&cap);
+                if live_lists.len() > known {
+                    continue;
+                }
+                f.error = *otherwise;
+            }
             // One a tag is made from (`extend="$cc.x"`, `copy`): the
             // reference names nothing from now on, its error at it, and the
             // tag is built.
