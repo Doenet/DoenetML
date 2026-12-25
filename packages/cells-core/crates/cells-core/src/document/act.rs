@@ -293,6 +293,31 @@ impl ActionView<'_> {
         out
     }
 
+    /// Whether response `r` holds something entered (ANSWERS-1.9): a math
+    /// not wholly blank, a list input's with an entry, a text not empty; a
+    /// boolean always does.
+    pub(crate) fn holds_entry(&self, r: CompIdx) -> bool {
+        use crate::program::ValueType;
+        let Some(submit) = self.doc.component_type(r).def().submit else {
+            return false;
+        };
+        let live = self.doc.comp_cells(r)[submit.response];
+        match self.doc.value_types[live.index()] {
+            ValueType::Number => true,
+            ValueType::Text => !self.doc.text_value(live).trim().is_empty(),
+            ValueType::Math => {
+                let v = self.doc.submitted_value(live);
+                !v.is_nan()
+                    && self
+                        .doc
+                        .math
+                        .engine
+                        .list_count(crate::sym::Handle::from_value(v))
+                        > 0
+            }
+        }
+    }
+
     /// The responses below the component that are not its children: an
     /// answer's in the iterations of a `<repeat>` in it (ANSWERS-1.2), in
     /// order.

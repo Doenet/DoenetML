@@ -1126,10 +1126,27 @@ impl<'a> Planning<'a> {
         // guard.
         let match_blanks =
             self.rd.dast.attr(el, "matchBlanks").is_some() && self.rd.attr_on(el, "matchBlanks");
-        let (credit, entered) = if hand || match_blanks || (!own && entered_by.is_empty()) {
+        // Its responses in a repeat's iterations, unless it records values,
+        // which are never blank.
+        let below = self.rd.value_responses_of(t, e).is_empty()
+            && self.rd.iteration_responses_of(t, e).next().is_some();
+        let guarded = !hand && !match_blanks && (own || below || !entered_by.is_empty());
+        let entered_below = if guarded && below {
+            Source::given(0.0)
+        } else {
+            Source::absent()
+        };
+        let (credit, entered) = if !guarded {
             (credit, Source::constant(1.0))
         } else {
             let mut entered = own.then_some(responded_port);
+            if below {
+                let one = answer::Props::PORTS.enteredBelow;
+                entered = Some(match entered {
+                    None => one,
+                    Some(b) => wiring.hidden(Source::computed(OpSpec::Max, vec![b, one])),
+                });
+            }
             for r in entered_by {
                 let kind = self
                     .response_kinds
@@ -1232,6 +1249,7 @@ impl<'a> Planning<'a> {
             credit: Source::given(0.0),
             creditLive: credit,
             entered,
+            enteredBelow: entered_below,
             weight,
             handGraded: Source::constant(if hand { 1.0 } else { 0.0 }),
             responded,

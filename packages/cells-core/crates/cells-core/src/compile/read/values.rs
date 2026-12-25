@@ -1566,6 +1566,28 @@ impl SourceReader<'_> {
         })
     }
 
+    /// Whether reference `p` names whole a list of components, a `<list>`
+    /// holding no list among them: one read as a value says it has none.
+    pub(in crate::compile) fn names_a_list_of_no_values(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        plan.prop.is_none()
+            && plan.entries.is_empty()
+            && self.static_target(ar, t, p).is_some_and(|(rt, re)| {
+                self.outlined(rt).elems[re.index()]
+                    .component_type
+                    .plays(Role::ItemList)
+                    && !self
+                        .elem_children(rt, re)
+                        .into_iter()
+                        .any(|k| is_a_list(self.outlined(rt).elems[k.index()].component_type))
+            })
+    }
+
     /// Whether reference `p` names a collect whole, the list of what it
     /// gathers (LISTS-1.2): beside other text in a math, a list where one
     /// value is read (LISTS-1.7); a math's whole content, its list (ADR

@@ -1533,9 +1533,15 @@ impl<'a> PlanCtx<'_, 'a> {
                 continue;
             };
             let Some(entries) = self.fixed_entries(p)? else {
-                return Err(Error::Unsupported(
-                    "a list in `xs` whose count follows a value".into(),
-                ));
+                if !self.p.rd.names_a_list_of_no_values(&self.p.ar, self.t, p) {
+                    return Err(Error::Unsupported(
+                        "a list in `xs` whose count follows a value".into(),
+                    ));
+                }
+                // A list of components has no value to read: the build says
+                // so.
+                out.push(x);
+                continue;
             };
             for q in entries {
                 out.push(match self.p.rd.coord_may_be_math(&self.p.ar, self.t, q) {

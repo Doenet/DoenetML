@@ -1565,4 +1565,23 @@ spec! {
         act("a", "submitAnswer")
         expect { "c.value" = 1 }
     }
+
+    // ANSWERS-1.9, ANSWERS-1.2: inputs in a repeat's iterations are its
+    // responses, so nothing entered in any of them earns nothing.
+    case "nothing entered in the inputs of a repeat earns no credit" {
+        doenet r#"<answer name="a"><repeat name="r" for="1 2"><mathInput name="mi"><label>m</label></mathInput></repeat>
+                    <award><when>$r[1].mi != 5</when></award></answer>
+                  <answer name="b"><mathInput name="o"><label>o</label></mathInput><repeat name="s" for="1 2"><mathInput name="mj"><label>t</label></mathInput></repeat>
+                    <award><when>$s[1].mj != 5 and $o != 3</when></award></answer>
+                  <answer name="c" matchBlanks><repeat name="u" for="1 2"><mathInput name="mi"><label>m</label></mathInput></repeat>
+                    <award><when>$u[1].mi != 5</when></award></answer>"#;
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        act("c", "submitAnswer")
+        expect { "a.credit" = 0, "b.credit" = 0, "c.credit" = 1 }
+        request { "r[2].mi.expr" = "3", "s[1].mj.expr" = "y" }
+        act("a", "submitAnswer")
+        act("b", "submitAnswer")
+        expect { "a.credit" = 1, "b.credit" = 1 }
+    }
 }

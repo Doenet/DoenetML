@@ -6375,8 +6375,6 @@ expectedFailures:
         reason: "no warning"
         fails:
             - 'after the load: no warning at "$e"'
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case
