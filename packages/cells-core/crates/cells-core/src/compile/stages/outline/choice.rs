@@ -1279,6 +1279,14 @@ impl Outlining<'_> {
             self.refuse_choice_changed_by_extend(t, e, p)?;
             let own = self.outlined(t).elems[e.index()].node;
             let source = self.source_node(rt, re);
+            // One made for what each case holds has no DoenetML to make
+            // it from again.
+            if source == NodeId::NONE {
+                return Err(Error::Unsupported(format!(
+                    "a copy of '{}', which is itself made from what each case of a <{tag}> holds: name what the case holds",
+                    self.ar.ref_display(self.dast, p)
+                )));
+            }
             // A copy's branches read what is in its source's `<setup>`,
             // which is not made again: refused where a copy's would differ,
             // in what is drawn at random or a reader changes.
