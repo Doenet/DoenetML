@@ -157,6 +157,11 @@ fn a_number_among_maths_is_read_as_one() {
     assert!(shown(&doc).starts_with("1 1² 1 + 1"), "{}", shown(&doc));
     common::type_into(&mut doc, "b", "5");
     assert!(shown(&doc).starts_with("5 5² 5 + 1"), "{}", shown(&doc));
+    // The math takes a letter through its copy too, and a number refuses one.
+    common::type_into(&mut doc, "b", "z+1");
+    assert!(shown(&doc).starts_with("z + 1 (z + 1)²"), "{}", shown(&doc));
+    common::type_into(&mut doc, "b", "2");
+    assert!(shown(&doc).starts_with("2 2² 2 + 1"), "{}", shown(&doc));
 }
 
 #[test]

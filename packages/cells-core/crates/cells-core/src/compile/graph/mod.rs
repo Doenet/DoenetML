@@ -2079,7 +2079,7 @@ impl<'c> Stamp<'c> {
         let value = self.slot(of, value);
         let spec = OpSpec::Sym(SymKind::NumberAsMath {
             writes: true,
-            symbolic: false,
+            symbolic: true,
         });
         let math = self.op(t, spec, vec![value]);
         self.label(math, value, label);

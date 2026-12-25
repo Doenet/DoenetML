@@ -141,7 +141,7 @@ impl<'c> Builder<'c> {
         let value = self.slot(of, value);
         let spec = OpSpec::Sym(SymKind::NumberAsMath {
             writes: true,
-            symbolic: false,
+            symbolic: true,
         });
         self.op_slot(spec, &[value], scope)
     }
