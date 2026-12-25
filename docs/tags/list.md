@@ -622,12 +622,6 @@ expect:
         - { level: warning, marks: <mathList name="alone">$lm</mathList> }
         - { level: warning, marks: <mathList name="with">$lm 4</mathList> }
         - { level: warning, marks: <numberList name="aloneN">$lm</numberList> }
-expectedFailures:
-    cells:
-        ref: "#4441"
-        reason: "a count of a list holding only the math counts the math's values: 3"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

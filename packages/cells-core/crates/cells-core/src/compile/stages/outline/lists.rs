@@ -1234,13 +1234,16 @@ impl Outlining<'_> {
                 .children
                 .iter()
                 .filter_map(|c| match c {
-                    Child::Elem(k) => self.made_type(t, *k),
+                    Child::Elem(k) => self.made_type_in(t, *k, orders),
                     _ => None,
                 })
                 .map(|x| entry(x).unwrap_or(x))
                 .collect();
             if made.len() == composites
-                && (text_beside || !inputs.is_empty() || items.len() > composites)
+                && (text_beside
+                    || !inputs.is_empty()
+                    || items.len() > composites
+                    || !collection && settle(None, &made).is_ok_and(|s| holds_values(s.ty)))
             {
                 items.retain(|&i| !composite(i));
                 items.extend(made);
@@ -1556,6 +1559,44 @@ impl Outlining<'_> {
             _ => return None,
         };
         (PropType::Is(ty).value_kind().is_some() || is_one_component(ty)).then_some(ty)
+    }
+
+    /// [`Self::made_type`] of an item of a list: a sort's or a shuffle's
+    /// operands' type where they tell it, and a text or a math for a sequence
+    /// of letters or of maths.
+    fn made_type_in(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+        orders: &SortOperands,
+    ) -> Option<ComponentType> {
+        let rd = self.rd();
+        let el = &self.outlined(t).elems[e.index()];
+        let kind = if el.component_type.reads_literals_as_math() {
+            let refs = orders.get(&(t, e)).map_or(&[][..], Vec::as_slice);
+            if let Some(x) = self.order_items(t, e, refs) {
+                return Some(x);
+            }
+            rd.record_order_kind(t, e)
+                .or_else(|| self.settled.order_kinds.get(&(t, e)).copied())
+        } else {
+            (el.node != NodeId::NONE)
+                .then(|| self.dast.attr(el.node, "type"))
+                .flatten()
+                .and_then(|a| rd.attr_text(a))
+                .and_then(|w| match w.trim().to_ascii_lowercase().as_str() {
+                    "letters" => Some(ValueKind::Text),
+                    "math" => Some(ValueKind::Math),
+                    _ => None,
+                })
+        };
+        match kind {
+            Some(ValueKind::Text) => Some(Role::TextValue.ty()),
+            Some(ValueKind::Math) => Some(Role::MathValue.ty()),
+            Some(ValueKind::Number) => Some(Role::Value.ty()),
+            Some(ValueKind::Boolean) => Some(Role::BooleanValue.ty()),
+            _ => self.made_type(t, e),
+        }
     }
 
     /// What a `<collect>`, repeat or select of several that reference `p`

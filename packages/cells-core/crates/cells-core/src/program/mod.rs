@@ -2111,6 +2111,7 @@ fn run_text(
         SymKind::TextEquals {
             case_insensitive,
             exact,
+            blanks,
         } => {
             let t = texts.as_deref();
             if exact {
@@ -2122,7 +2123,9 @@ fn run_text(
                 });
                 out[0] = match (a, b) {
                     (Some(a), Some(b))
-                        if a == b || (case_insensitive && a.to_lowercase() == b.to_lowercase()) =>
+                        if (blanks || !a.contains(BLANK))
+                            && (a == b
+                                || (case_insensitive && a.to_lowercase() == b.to_lowercase())) =>
                     {
                         1.0
                     }

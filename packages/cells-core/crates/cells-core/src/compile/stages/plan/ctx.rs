@@ -4135,6 +4135,86 @@ impl<'a> PlanCtx<'_, 'a> {
         Some((shown, one))
     }
 
+    /// The value reference `p` names, as it is written: the text of a
+    /// `<number>`, `<math>` or `<text>` that writes text alone, one that
+    /// extends or holds another such, or a list's entry written so. None
+    /// where only a build knows it. Whether a reader can change it is not
+    /// told: what is made from the text must read `p` too.
+    pub(crate) fn known_text(&self, p: RefId) -> Option<String> {
+        self.known_text_from(self.t, p, 0)
+    }
+
+    fn known_text_from(&self, t: TemplateId, p: RefId, depth: u8) -> Option<String> {
+        if depth > 16 {
+            return None;
+        }
+        let plan = &self.p.ar.refs[p.index()];
+        if plan.then.is_some() || !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
+            return None;
+        }
+        let Some(&Step::Elem(e)) = plan.steps.last() else {
+            return None;
+        };
+        let rt = self.p.rd.template_up(t, plan.hops);
+        let row = self.p.rd.referent_row(rt, e);
+        let ty = row.component_type;
+        let record = self.p.parsed.record_ref(rt, e)?;
+        if let [entry] = &plan.entries[..] {
+            let k = usize::try_from(entry.index.constant_value()?).ok()?;
+            // A sort's entries are not in the order written.
+            if ty.entry_row().is_none() || ty.live_len().is_some() || row.extend.is_some() {
+                return None;
+            }
+            let pieces = record.list_pieces();
+            // An entry by its place, each piece before it one entry.
+            for (i, piece) in pieces.iter().take(k).enumerate() {
+                let text = match piece {
+                    record::ListPiece::Text(text) => Some(text.trim().to_string()),
+                    record::ListPiece::Math(_) => None,
+                    record::ListPiece::Reference(q) | record::ListPiece::Element(q) => {
+                        Some(self.known_text_from(rt, *q, depth + 1)?)
+                    }
+                };
+                if i + 1 == k {
+                    return text;
+                }
+            }
+            return None;
+        }
+        let whole = plan.prop.is_none_or(|rp| {
+            (ty.def().default_prop).is_some_and(|d| ty.resolve_prop(d) == Some(rp.sel))
+        });
+        if !plan.entries.is_empty() || !whole || row.node == NodeId::NONE {
+            return None;
+        }
+        let d = self.p.rd.dast;
+        if d.kind(row.node) != NodeKind::Element
+            || !matches!(d.str(row.node), "number" | "math" | "text")
+            || !d
+                .attrs(row.node)
+                .all(|a| matches!(d.attr_name(a), "name" | "hide" | "extend" | "copy"))
+        {
+            return None;
+        }
+        let kids = d.children(row.node);
+        let blank = kids
+            .iter()
+            .all(|&k| d.kind(k) == NodeKind::Text && d.str(k).trim().is_empty());
+        if blank {
+            return self.known_text_from(rt, row.extend?, depth + 1);
+        }
+        if row.extend.is_some() {
+            return None;
+        }
+        if let ChildValue::Reference(q) = record.child_value().value {
+            return self.known_text_from(rt, q, depth + 1);
+        }
+        kids.iter()
+            .map(|&k| (d.kind(k) == NodeKind::Text).then(|| d.str(k)))
+            .collect::<Option<String>>()
+            .map(|text| text.trim().to_string())
+    }
+
     /// The literal text the element reference `p` names by a path of names
     /// alone writes for attribute `name` (`includeAutoName`, a division's
     /// `type`), trimmed: None when it does not write it, writes it as a
@@ -4505,6 +4585,18 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// A reference to how many items the list of components `p` names
+    /// whole holds (`numItems`): None for anything else.
+    pub(crate) fn item_list_count(&mut self, p: RefId) -> Option<RefId> {
+        let r = &self.p.ar.refs[p.index()];
+        if r.prop.is_some() || !r.entries.is_empty() {
+            return None;
+        }
+        self.ref_elem_type(p)
+            .filter(|ty| ty.plays(Role::ItemList))?;
+        self.ref_prop(p, "numItems")
     }
 
     /// How many items the element reads of each collection whose count only
@@ -6036,6 +6128,17 @@ impl<'a> PlanCtx<'_, 'a> {
                 Child::Elem(k) => match self.p.rd.own_row(self.t, *k).body {
                     Body::Repeat { .. } | Body::Collect { .. } => Some(*k),
                     Body::Choice(cid) if !self.p.rd.choice(cid).reactive => Some(*k),
+                    // A shuffle of points, say, is its entries.
+                    Body::Plain
+                        if self
+                            .p
+                            .rd
+                            .own_row(self.t, *k)
+                            .component_type
+                            .reads_literals_as_math() =>
+                    {
+                        Some(*k)
+                    }
                     _ => None,
                 },
                 _ => None,
