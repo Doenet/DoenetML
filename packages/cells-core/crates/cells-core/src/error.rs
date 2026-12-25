@@ -211,6 +211,19 @@ pub enum Error {
     /// A bare `$name` is read as a value, but its type has no default prop.
     #[error("'{0}' has no default prop, so a bare reference to it cannot supply a value")]
     NoDefaultProp(String),
+    /// Lists of different lengths a name every branch of a choice
+    /// declares, read whole or by index. Those in `cap` get a live length
+    /// in the next compile, which what stands for them follows (ADR 0143);
+    /// the error itself where one can't have one.
+    #[error(
+        "unsupported: lists of different lengths named '{name}' in the branches, read whole or by index: name each case's list, or give them the same number of items"
+    )]
+    BranchListsDiffer {
+        /// The name.
+        name: String,
+        /// The lists, none where one can't have a live length.
+        cap: Vec<crate::dast::NodeId>,
+    },
     /// A reference, written as `shown`, is read where one value is and
     /// names a component with none (a list of groups, a `<circle>`): a
     /// type mismatch, a warning at it and the blank in its place

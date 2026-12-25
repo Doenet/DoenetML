@@ -306,10 +306,10 @@ pub(crate) fn plan_list_as(
         // entries, as before (ADR 0129).
         if !trailing {
             // The values a choice input has chosen are one value nowhere
-            // (#3691).
+            // (#3691), nor is a list named in every case (ADR 0143).
             if entries_written
                 .iter()
-                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence)))
+                .any(|e| matches!(e, ListEntry::Ref(p) if ctx.names_capped(*p).is_some_and(|c| c.sequence || c.in_cases)))
             {
                 return Err(crate::error::Error::Unsupported(
                     "a list whose length changes before other items of a <list>: write it last"
