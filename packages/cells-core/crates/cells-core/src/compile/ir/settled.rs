@@ -158,6 +158,10 @@ pub(in crate::compile) struct Settled {
     /// By conditional, what an index into a collection every case declares
     /// reads (`$cc.x[2]`, #4584).
     pub(in crate::compile) branch_items: HashMap<ChoiceId, Vec<BranchItem>>,
+    /// By (choice, interface path), the name of the element made in each
+    /// branch for a path that goes through a choice in some branch
+    /// (`$cc.dd.w`, CHOICES-1.5).
+    pub(in crate::compile) inner_names: HashMap<(ChoiceId, Box<[NameId]>), NameId>,
     /// The elements made for them, and for the values of an iteration a
     /// group extends by a cell (`$r[$k]`, #3811), each planned as one
     /// written with `extend` is.

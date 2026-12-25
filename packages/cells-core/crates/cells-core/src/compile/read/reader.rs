@@ -125,6 +125,9 @@ pub(in crate::compile) struct Arenas {
     /// a path walked from another place than where it is written (an index
     /// each case of a conditional reads its own collection at, #4584).
     pub(in crate::compile) index_given: Option<(NodeId, IndexPlan)>,
+    /// Whether the element a walk is given to start at is a choice that
+    /// shows the first name from inside it, as a bare `$x` finds it.
+    pub(in crate::compile) from_inside: bool,
     /// The references inside math whose text is read as LaTeX (VALUES-2.7):
     /// a `.latex` property, a `<text isLatex>`, or a text a `<math
     /// format="latex">` reads in its own notation.
