@@ -37,7 +37,10 @@ impl Outlining<'_> {
     /// normalizer doesn't write it, as it does a fraction input's, and a
     /// copy of the pretzel has the boxes its original has by then.
     pub(super) fn add_pretzel_boxes(&mut self) {
-        self.add_inner_inputs_of(|el| el.component_type == ComponentType::PretzelProblem);
+        self.add_inner_inputs_of(|el| {
+            el.component_type
+                .plays(crate::components::Role::PretzelProblem)
+        });
     }
 
     fn add_inner_inputs_of(&mut self, which: impl Fn(&Elem) -> bool) {
