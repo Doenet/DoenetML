@@ -107,11 +107,18 @@ impl std::fmt::Debug for Engine {
 /// #3282). A cell is an `f64`: `170!` is the largest factorial it holds, and
 /// an integer power past `2^1024` is not a number either; 4096 bits leaves
 /// a margin for exact display. `7777!` and `1^41^5^7` stay unfolded
-/// expressions, as the crate leaves any past its bounds.
+/// expressions, as the crate leaves any past its bounds. The digits of a
+/// constant are certified in 2048 bits at most, which reach past the largest
+/// and the smallest `f64` by as much again: `5^57755.5` took seven seconds in
+/// the crate's 17000. An exact value takes 2000 steps at most: the crate
+/// multiplies out the power in `csc(-3^(2^26))` a factor at a time, for half
+/// a minute in its 10000.
 pub(crate) fn limits() -> math_expressions::resource_limits::ResourceLimits {
     math_expressions::resource_limits::ResourceLimits {
         max_factorial: 170,
         max_pow_bits: 4096,
+        max_eval_precision_bits: 2048,
+        max_exact_eval_ops: 2000,
         ..Default::default()
     }
 }
