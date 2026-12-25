@@ -9,6 +9,8 @@ every comma separates two entries (LISTS-1.6): cells 17 · essential 0 · consta
 a reference beside text is part of its entry; one with spaces around is its own (LISTS-1.6): cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 entries inside its extend come after the source's (REFERENCES-1.6): cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 its text is its entries joined: cells 18 · essential 0 · constant 18 · instrs 0 · components 8
+the text of a list of a count only the run knows is its live entries: cells 218 · essential 7 · constant 65 · instrs 146 · components 78
+its text and older count name name nothing there either: cells 137 · essential 7 · constant 54 · instrs 76 · components 42
 a list's text names nothing: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
 a list's older count name names nothing: cells 14 · essential 0 · constant 14 · instrs 0 · components 6
 a type in another letter case is applied, with a warning: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
@@ -28,9 +30,9 @@ a type naming no object or content is an error, ignored: cells 6 · essential 0 
 items not of the type named are an error: cells 6 · essential 0 · constant 6 · instrs 0 · components 2
 a list's unordered: cells 14 · essential 0 · constant 14 · instrs 0 · components 7
 a label in a list of texts is its text: cells 12 · essential 0 · constant 12 · instrs 0 · components 5
-a name inside a copy of a copy of a list, and from an iteration: cells 44 · essential 0 · constant 44 · instrs 0 · components 30
-a name inside a copy in an iteration an index names is not the original's: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
-a name inside a copy in an iteration the repeat never makes: cells 17 · essential 0 · constant 17 · instrs 0 · components 9
+a name inside a copy of a copy of a list, and from an iteration: cells 50 · essential 0 · constant 50 · instrs 0 · components 34
+a name inside a copy in an iteration an index names is not the original's: cells 23 · essential 0 · constant 23 · instrs 0 · components 13
+a name inside a copy in an iteration the repeat never makes: cells 23 · essential 0 · constant 23 · instrs 0 · components 13
 only a list of maths takes the settings that read its text: cells 19 · essential 0 · constant 19 · instrs 0 · components 10
 an index that is an entry of a list, and a product: cells 38 · essential 0 · constant 34 · instrs 4 · components 27
 a digits attribute on a list of no numbers is an error: cells 26 · essential 0 · constant 26 · instrs 0 · components 14

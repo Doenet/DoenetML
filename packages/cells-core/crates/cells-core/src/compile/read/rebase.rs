@@ -22,9 +22,9 @@ struct Rebaser<'r, 'a> {
 pub(in crate::compile) trait Rewriter {
     fn reference(&mut self, p: &mut RefId);
     fn expr(&mut self, id: &mut ExprId);
-    /// Whether `nodes` are text alone, no reference or element among
-    /// them: content that reads the same from any template.
-    fn text_only(&self, nodes: &[NodeId]) -> bool;
+    /// Whether `nodes` are text and references, no element among them:
+    /// content read where it is written ([`Arenas::written_at`]).
+    fn no_elements(&self, nodes: &[NodeId]) -> bool;
     /// Whether the record is read from the same template, so the nodes its
     /// children name mean what they did.
     fn same_template(&self) -> bool {
@@ -41,9 +41,9 @@ impl Rewriter for Rebaser<'_, '_> {
         *id = self.rd.rebase_expr(self.ar, self.path, self.down, *id);
     }
 
-    fn text_only(&self, nodes: &[NodeId]) -> bool {
+    fn no_elements(&self, nodes: &[NodeId]) -> bool {
         let d = self.rd.dast;
-        nodes.iter().all(|&n| d.kind(n) == NodeKind::Text)
+        nodes.iter().all(|&n| d.kind(n) != NodeKind::Element)
     }
 }
 
@@ -53,13 +53,14 @@ impl Rewriter for Rebaser<'_, '_> {
 impl<'a> SourceReader<'a> {
     /// Record `record`, the referent's, as read from the template the
     /// extend `path` is planned from: every reference in it composed with
-    /// `path` (`rebase_ref`), every math text's references too.
+    /// `path` (`rebase_ref`), every math text's references too; and whether
+    /// it lost content ([`record::Record::rebase`]).
     pub(in crate::compile) fn rebase_record(
         &self,
         ar: &mut Arenas,
         path: RefId,
         mut record: record::Record,
-    ) -> record::Record {
+    ) -> (record::Record, record::Lost) {
         let down = self.levels_entered(ar, path);
         let mut rw = Rebaser {
             rd: *self,
@@ -67,8 +68,8 @@ impl<'a> SourceReader<'a> {
             path,
             down,
         };
-        record.rebase(&mut rw);
-        record
+        let lost = record.rebase(&mut rw);
+        (record, lost)
     }
 
     /// Source `source`, planned where the referent sits, as read from the
