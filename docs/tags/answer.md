@@ -5131,12 +5131,6 @@ steps:
     - do: submit
       name: a
       expect: { shows: "[3] [answer] 2 1" }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "each iteration is a response, but the when compares the iterations' submitted values, whose `$mi` evaluates blank, so the credit is 0"
-        fails:
-            - "after step 2 (submit): shows"
 ```
 
 ```yaml case

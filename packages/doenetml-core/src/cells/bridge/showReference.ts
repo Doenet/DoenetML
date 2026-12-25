@@ -211,7 +211,20 @@ function valuesOf(
     for (const name of ["value", "coords", "displacement"]) {
         const property = properties.get(name);
         if (property === undefined) continue;
-        const value = readProperty(core, table, c, name, property);
+        let value = readProperty(core, table, c, name, property);
+        // A value the schema types as its own tag (`<round>`, `<abs>`,
+        // `<sum>`) that is no number is its expression, as a `<math>`'s
+        // is (#4677, REFERENCES-1.3).
+        if (
+            property.type === componentType &&
+            typeof value === "number" &&
+            Number.isNaN(value)
+        ) {
+            value = readProperty(core, table, c, name, {
+                ...property,
+                type: "math",
+            });
+        }
         if (value !== undefined) return [{ componentType, value }];
     }
     const held = table
