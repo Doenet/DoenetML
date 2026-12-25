@@ -353,7 +353,7 @@ impl Document {
     /// Compile, then build until the structure settles; with the document,
     /// its structural depth as the check bounded it.
     /// Compile `dast` (ADR 0015); every pass is a build of that compile.
-    fn compile(
+    pub(super) fn compile(
         dast: Dast,
         options: &LoadOptions,
         live_needs: crate::compile::LiveNeeds,
@@ -576,15 +576,24 @@ impl Document {
         // may have added to and leaves valid: it only grows.
         let (built, mut session, passes) =
             settle(&compiled, &self.session, &mut self.math, counts, false)?;
-        if let Some(past) = past
-            && let Some((node, read, n)) = built.past_cap().find(|(node, ..)| !past.contains(node))
-        {
-            return Err(crate::Error::TooLarge(format!(
-                "a <{}> of a collection of {n} items: it reads at most {read} when their count is computed",
-                compiled.dast.str(node),
-            )));
+        if let Some(past) = past {
+            let found: Vec<_> = built
+                .past_cap()
+                .filter(|(node, ..)| !past.contains(node))
+                .collect();
+            if let Some(&(node, read, n)) = found.first() {
+                let refused = crate::Error::TooLarge(format!(
+                    "a <{}> of a collection of {n} items: it reads at most {read} when their count is computed",
+                    compiled.dast.str(node),
+                ));
+                let found = found
+                    .iter()
+                    .map(|&(node, _, n)| (node, n.min(f64::from(u32::MAX)) as u32))
+                    .collect();
+                return self.recompile_for_request(&past, found, &refused);
+            }
         }
-        self.withhold(&built, &mut session);
+        self.withhold(&built, &mut session, None);
         self.forget_dropped(&built, &mut session);
         // Replace what one build made; the session is the one the build
         // returned.
@@ -599,8 +608,15 @@ impl Document {
     /// Keep in `session` what a student changed that `built` has no cell
     /// for, as it is saved, and let go of what it has a cell for again
     /// (#3795).
-    fn withhold(&self, built: &Built, session: &mut Session) {
-        let dropped = self.withheld_by(built);
+    /// `carry` takes this build's keys to those of `built`, of another
+    /// compile.
+    pub(super) fn withhold(
+        &self,
+        built: &Built,
+        session: &mut Session,
+        carry: Option<&super::recompile::Carry<'_>>,
+    ) {
+        let dropped = self.withheld_by(built, carry);
         if dropped.is_empty() && session.withheld.is_empty() {
             return;
         }
@@ -618,7 +634,7 @@ impl Document {
     /// ([`ComponentType::forgets_dropped_iterations`]): what was written
     /// to them is forgotten in `session`, so one brought back is made
     /// anew (#3799).
-    fn forget_dropped(&self, built: &Built, session: &mut Session) {
+    pub(super) fn forget_dropped(&self, built: &Built, session: &mut Session) {
         let scopes = |b: &Built| -> crate::fx::HashSet<ScopeId> {
             b.structure
                 .essential_slots
@@ -651,7 +667,7 @@ impl Built {
     /// The elements that read the first items of a collection holding more
     /// than they read, each with how many it reads and the collection's
     /// count.
-    fn past_cap(&self) -> impl Iterator<Item = (crate::dast::NodeId, u32, f64)> + '_ {
+    pub(super) fn past_cap(&self) -> impl Iterator<Item = (crate::dast::NodeId, u32, f64)> + '_ {
         self.structure
             .capped
             .iter()
@@ -674,7 +690,7 @@ impl Built {
 /// `session` is only read; `math` is lent to every pass, which may add to
 /// it, so a caller that fails here is left as it was but for what its
 /// math gained.
-fn settle(
+pub(super) fn settle(
     compiled: &Arc<Compiled>,
     session: &Session,
     math: &mut MathStore,

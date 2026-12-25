@@ -224,6 +224,7 @@ impl Document {
     pub(super) fn withheld_by(
         &self,
         built: &super::Built,
+        carry: Option<&super::recompile::Carry<'_>>,
     ) -> Vec<((ScopeId, ElemKey, u32), Value)> {
         let st = &self.structure;
         let mut gone: HashMap<(ScopeId, TemplateSlot), usize> = HashMap::default();
@@ -242,8 +243,20 @@ impl Document {
         if gone.is_empty() {
             return Vec::new();
         }
-        for at in &built.structure.essential_slots {
-            gone.remove(at);
+        match carry {
+            None => {
+                for at in &built.structure.essential_slots {
+                    gone.remove(at);
+                }
+            }
+            // By the slot each is in `built`'s compile.
+            Some(carry) => {
+                let has: crate::fx::HashSet<_> =
+                    built.structure.essential_slots.iter().copied().collect();
+                gone.retain(|&(scope, slot), _| {
+                    !(carry.slot(scope, slot)).is_some_and(|to| has.contains(&(scope, to)))
+                });
+            }
         }
         if gone.is_empty() {
             return Vec::new();
@@ -255,10 +268,12 @@ impl Document {
         at.into_iter()
             .filter_map(|i| {
                 let ((scope, _), (key, prop)) = (st.essential_slots[i], st.essential_keys[i]);
-                Some((
-                    (scope, key, prop),
-                    self.saved_entry(i, &cells, &mut scratch)?,
-                ))
+                let entry = self.saved_entry(i, &cells, &mut scratch)?;
+                let (key, prop) = match carry {
+                    None => (key, prop),
+                    Some(carry) => carry.port(key, prop)?,
+                };
+                Some(((scope, key, prop), entry))
             })
             .collect()
     }
