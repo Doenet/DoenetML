@@ -541,3 +541,39 @@ fn a_held_values_position_takes_no_change() {
         }
     }
 }
+
+/// A disabled input or button takes nothing a reader enters and doesn't
+/// act, but is still dragged in its graph, its anchor written back to the
+/// value it is read from (INHERITANCE-1.4, #4153, #4110).
+#[test]
+fn a_disabled_input_or_button_is_dragged() {
+    for (tag, more) in [
+        ("textInput", ""),
+        ("booleanInput", ""),
+        ("mathInput", ""),
+        ("updateValue", r#" target="$n" newValue="2""#),
+    ] {
+        let mut doc = load(&format!(
+            r#"<number name="n">1</number><graph decorative><{tag} name="w" anchor="$a" disabled{more}><label>w</label></{tag}></graph><mathInput name="a" prefill="(1,3)"><label>a</label></mathInput>"#
+        ))
+        .unwrap();
+        let w = doc.resolve_path("w").unwrap();
+        assert!(doc.comp_disabled(w), "{tag}");
+        let to = |doc: &cells_core::Document| {
+            [
+                common::req(doc, "w", "anchorX", -2.0),
+                common::req(doc, "w", "anchorY", 4.0),
+            ]
+        };
+        let ask = to(&doc);
+        assert!(doc.request_from(w, &ask).dropped.is_empty(), "{tag}");
+        assert_eq!(text(&doc, "a"), "(-2, 4)", "{tag}");
+    }
+    let mut doc = load(
+        r#"<graph decorative><booleanInput name="w" disabled><label>w</label></booleanInput></graph>"#,
+    )
+    .unwrap();
+    let w = doc.resolve_path("w").unwrap();
+    let ask = [common::req(&doc, "w", "value", 1.0)];
+    assert_eq!(doc.request_from(w, &ask).dropped.len(), 1);
+}

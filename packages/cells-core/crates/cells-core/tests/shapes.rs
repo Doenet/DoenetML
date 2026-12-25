@@ -554,3 +554,30 @@ fn coordinates_written_in_a_copy_of_a_prop_replace_its() {
     common::set(&mut doc, "d", "value", 3.0);
     assert_eq!(common::text(&doc, "p"), "(9, 6, 3)|(3, 9)|(4, 6, 9)|(5, 6)");
 }
+
+/// A line and a segment read two points: a list last among them whose
+/// length a value gives gives its first ones, and a vertex of a shape in
+/// space gives all three coordinates.
+#[test]
+fn a_line_goes_through_the_first_points_of_a_live_list() {
+    let mut doc = load(
+        r#"<graph decorative><line name="d" through="(0,0) (1,1)"/><circle name="c" center="(0,0)" radius="5"/><line name="v">x = 3</line>
+        <intersection name="i">$v $c</intersection><function name="f" domain="(-8,8)">sin(x)</function><point name="P" x="3" y="3"/>
+        <line name="a" through="$P $f.maxima"/><lineSegment name="s" endpoints="$i"/><lineSegment name="e" endpoints="(5,5) $f.extrema"/>
+        <polygon name="g" vertices="(1,2,3) (4,5,6) (7,8,10)"/><line name="l3" through="$g.vertices[1] $g.vertices[2]"/>
+        <lineSegment name="s3" endpoints="$g.vertices[1] $g.vertices[3]"/><ray name="r3" endpoint="$g.vertices[1]" through="$g.vertices[2]"/></graph>
+        <p name="p">$a.slope|$s.length|$e.endpoints[1]|$l3.points[2]|$s3.length|$r3.through</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(
+        common::text(&doc, "p"),
+        "0.259|8|(5, 5)|(4, 5, 6)|11|(4, 5, 6)"
+    );
+    common::move_points(&mut doc, "P", &[("x", "y")], &[(3.0, 1.0)]);
+    assert!(
+        common::text(&doc, "p").starts_with("0|8|"),
+        "{}",
+        common::text(&doc, "p")
+    );
+}

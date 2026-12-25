@@ -6660,3 +6660,109 @@ fn a_piecewise_function_sends_its_pieces() {
         assert_eq!(children[2]["formula"], 3);
     }
 }
+
+/// The choices of a `<conditionalContent>` in a choice input are drawn
+/// while its case is shown, and an update sends those there then (#4447).
+#[test]
+fn a_choice_input_draws_the_choices_of_the_cases_shown() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><choiceInput name="ci" inline><choice>x</choice><conditionalContent condition="$b"><choice>y</choice></conditionalContent><choice>z</choice></choiceInput>"#,
+    )
+    .unwrap();
+    let (mut v, root) = view(&doc, DisplayFlags::default());
+    let id = v.id_of(doc.resolve_path("ci").unwrap()).unwrap();
+    let FlatDastElement::Element { children, .. } = &root.elements[&id] else {
+        panic!("an element");
+    };
+    assert_eq!(children.len(), 2);
+    assert_eq!(
+        props(&root.elements[&id])["choiceTexts"],
+        serde_json::json!(["x", "z"])
+    );
+    let b = doc.resolve_path("b").unwrap();
+    let value = doc.prop_cells(b, "value").unwrap()[0];
+    for (on, shown) in [(1.0, vec!["x", "y", "z"]), (0.0, vec!["x", "z"])] {
+        let tick = doc.request(&[Request {
+            cell: value,
+            value: on,
+        }]);
+        let diff = v.after_tick(&doc, &tick);
+        let changed = &diff.elements[&id];
+        let kids = match (&changed.new_children, &changed.new_flat_dast_element) {
+            (Some(kids), _) => Some(kids.len()),
+            (None, Some(FlatDastElement::Element { children, .. })) => Some(children.len()),
+            _ => None,
+        };
+        assert_eq!(kids, Some(shown.len()), "{on}");
+        let now = match (&changed.changed_state, &changed.new_flat_dast_element) {
+            (Some(state), _) => state["choiceTexts"].clone(),
+            (None, Some(whole)) => props(whole)["choiceTexts"].clone(),
+            _ => panic!("the choice input changes"),
+        };
+        assert_eq!(now, serde_json::json!(shown), "{on}");
+    }
+}
+
+/// An input written in an equation is named by it, read as text with a
+/// blank where the input sits, unless it has a name of its own; the blank
+/// is there whatever is typed (DIAGNOSTICS-1.3, #4410).
+#[test]
+fn an_input_in_an_equation_is_named_by_it() {
+    let doc = load(
+        r#"<number name="n">4</number><textInput name="t" prefill="hi"/>
+        <m>x = <mathInput name="mi" prefill="7"/> + $n</m>
+        <me>y = <textInput name="te"/></me>
+        <men>z = <textInput name="tn"/></men>
+        <m>y = <choiceInput inline name="ci"><choice>2</choice></choiceInput> x + 1</m>
+        <md><mrow>q \amp = \sin(x)</mrow><mrow>w \amp = <textInput name="r"/></mrow><mrow number>u &amp;= <textInput name="r2"/> + <textInput name="r3"/></mrow></md>
+        <m>\frac{<textInput name="f"/>}{2} = \sin(x)</m>
+        <m><textInput name="a"/> + <textInput name="b"/> = 5</m>
+        <m>x = <textInput name="own"><shortDescription>mine</shortDescription></textInput></m>
+        <m>x = <textInput name="lab"><label>L</label></textInput></m>
+        <label for="$ext">E</label><m>x = <textInput name="ext"/></m>
+        <m><textInput name="alone"/></m>"#,
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    for (name, described) in [
+        ("mi", "x = blank + 4"),
+        ("te", "y = blank"),
+        ("tn", "z = blank"),
+        ("ci", "y = blank x + 1"),
+        ("r", "w = blank"),
+        ("r2", "u = blank 1 of 2 + blank"),
+        ("r3", "u = blank + blank 2 of 2"),
+        ("f", "blank/2 = sin(x)"),
+        ("a", "blank 1 of 2 + blank = 5"),
+        ("b", "blank + blank 2 of 2 = 5"),
+        ("own", "mine"),
+        ("lab", ""),
+        ("ext", ""),
+        ("alone", "blank"),
+        ("t", ""),
+    ] {
+        let shown = &props(element(&root, &v, &doc, name))["shortDescription"];
+        assert_eq!(shown, described, "{name}");
+    }
+    // Only the input in no equation has no name.
+    let reported: Vec<_> = (doc.diagnostics().iter())
+        .filter(|d| d.code == "doenet-a0003")
+        .collect();
+    assert_eq!(reported.len(), 1, "{reported:?}");
+}
+
+/// Math on a graph draws no input, nor any math one with a shape that
+/// can't sit in it, so it names none: each is reported.
+#[test]
+fn an_equation_names_no_input_it_cannot_draw() {
+    for source in [
+        r#"<graph decorative><m>x = <textInput/></m></graph>"#,
+        r#"<m>x = <textInput expanded/></m>"#,
+        r#"<m>x = <choiceInput><choice>2</choice></choiceInput></m>"#,
+        r#"<p>x = <textInput/></p>"#,
+    ] {
+        let doc = load(source).unwrap();
+        let reported = (doc.diagnostics().iter()).filter(|d| d.code == "doenet-a0003");
+        assert_eq!(reported.count(), 1, "{source}");
+    }
+}
