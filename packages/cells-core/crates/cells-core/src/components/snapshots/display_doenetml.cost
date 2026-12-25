@@ -1,5 +1,6 @@
 its children's source, the indent their lines share taken off: cells 7 · essential 0 · constant 7 · instrs 0 · components 3
 a line of its own is the line: cells 18 · essential 0 · constant 18 · instrs 0 · components 7
 it is the source as written: quotes, spaces, comments and an entity: cells 10 · essential 0 · constant 10 · instrs 0 · components 4
+invalid markup in it is shown as written, with no error: cells 11 · essential 0 · constant 11 · instrs 0 · components 4
 what it shows is never made: no lint, no unread attribute: cells 10 · essential 0 · constant 10 · instrs 0 · components 3
 an extend shows the same: cells 13 · essential 0 · constant 13 · instrs 0 · components 6

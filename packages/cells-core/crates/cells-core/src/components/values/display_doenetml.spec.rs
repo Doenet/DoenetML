@@ -35,6 +35,13 @@ spec! {
         }
     }
 
+    case "invalid markup in it is shown as written, with no error" {
+        doenet r#"<p><displayDoenetML name="d"><p>mismatched</div></displayDoenetML>
+                  <displayDoenetML name="e">a &amp; b <c</displayDoenetML></p>"#;
+        expect { "d.value" = "<p>mismatched</div>", "e.value" = "a &amp; b <c" }
+        diagnostics[]
+    }
+
     case "what it shows is never made: no lint, no unread attribute" {
         doenet r#"<p><displayDoenetML name="d"><graph><point name="P" foo="bar"/></graph><mathInput/></displayDoenetML></p>"#;
         expect { "d.value" = "<graph><point name=\"P\" foo=\"bar\"/></graph><mathInput/>" }

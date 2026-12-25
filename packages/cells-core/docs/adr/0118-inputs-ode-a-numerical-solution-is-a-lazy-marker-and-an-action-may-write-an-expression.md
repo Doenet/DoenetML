@@ -48,6 +48,12 @@ cells core lacked:
    DoenetML (`Dast::source`), with their shared indentation removed, to
    form the prefill (`prefillFromChildren`). The unread-content lint does
    not look inside it. The core never runs the DoenetML it holds.
+   *Amended 2026-12-25 (CORE-REQUESTS row 84):* the prefill is the source
+   as written (`Dast::content_source`), invalid markup and comments
+   included, from the first child's start to the last one's end. Both wires
+   give it: the binary one in an optional last section, and JSON by the
+   parser's `sources` and positions. `Dast::source` is what is left for a
+   DAST sent without them. A `<displayDoenetML>` (ADR 0119) reads the same.
 4. **An action may request an expression.**
    `ActionView::request_math(prop, Expr)` collects the expression, and
    `ActionView::math(prop)` reads a math prop's expression. When the
