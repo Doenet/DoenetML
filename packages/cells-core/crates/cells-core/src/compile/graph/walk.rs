@@ -281,6 +281,17 @@ impl<'c> Stamp<'c> {
                         items: entries,
                     };
                 }
+                // One iteration stands for every iteration: at each, its
+                // own item (`over_items`).
+                let by_position = !varies
+                    && matches!(step, Step::Item(..))
+                    && ip.terms.iter().any(|x| matches!(x, IndexTerm::Iter(_)));
+                if by_position {
+                    if let Some(j) = self.items.at {
+                        return entries.get(j).cloned().unwrap_or(At::Missing);
+                    }
+                    self.items.count = self.items.count.max(entries.len());
+                }
                 let k = self.index_value(ip, t);
                 match abstract_index(entries.len(), k, varies) {
                     Some(j) => entries[j].clone(),
@@ -550,8 +561,66 @@ impl<'c> Stamp<'c> {
         t: TemplateId,
         expected: Option<usize>,
     ) -> (Vec<Option<GraphNode>>, Label) {
-        let (at, prop, label) = self.resolve(p, t);
-        self.port_targets(p, at, prop, label, t, expected)
+        self.over_items(t, |this| {
+            let (at, prop, label) = this.resolve(p, t);
+            this.port_targets(p, at, prop, label, t, expected)
+        })
+    }
+
+    /// What `read` names from template `t`, with the label of a read of it.
+    /// Where it names one of several things written one by one by the
+    /// position of an iteration (the item of a `<repeat>` over a
+    /// `<collect>`), the one iteration that stands for every iteration
+    /// reads the first: each value it names is any of theirs, the others'
+    /// its definitions in later iterations. Without them, what only a
+    /// later one reads would be taken as read by nothing (ADR 0123).
+    pub(super) fn over_items(
+        &mut self,
+        t: TemplateId,
+        read: impl Fn(&mut Self) -> (Vec<Option<GraphNode>>, Label),
+    ) -> (Vec<Option<GraphNode>>, Label) {
+        let outer = std::mem::take(&mut self.items);
+        let (mut nodes, label) = read(self);
+        let Items { at, count } = std::mem::take(&mut self.items);
+        if at.is_some() || count < 2 {
+            self.items = outer;
+            return (nodes, label);
+        }
+        let (walking, need) = (self.walking, self.need);
+        let mut others: Vec<Vec<(GraphNode, Label)>> = vec![Vec::new(); nodes.len()];
+        for at in 0..count {
+            self.items = Items {
+                at: Some(at),
+                count: 0,
+            };
+            let (found, to) = read(self);
+            for (i, n) in found.into_iter().enumerate() {
+                // A longer list's entries past the first's, with its last.
+                let i = i.min(nodes.len().saturating_sub(1));
+                if let (Some(n), Some(others)) = (n, others.get_mut(i))
+                    && nodes[i] != Some(n)
+                    && !others.iter().any(|(o, _)| *o == n)
+                {
+                    others.push((n, to.clone()));
+                }
+            }
+        }
+        self.items = outer;
+        (self.walking, self.need) = (walking, need);
+        if others.iter().all(Vec::is_empty) {
+            return (nodes, label);
+        }
+        for (node, others) in nodes.iter_mut().zip(others) {
+            let first = self.or_missing(*node);
+            let any = self.value(t, Def::Alias(first));
+            self.label(any, first, &label);
+            for (n, to) in others {
+                self.g.later.push((any, Def::Alias(n)));
+                self.label(any, n, &to);
+            }
+            *node = Some(any);
+        }
+        (nodes, Label::new())
     }
 
     /// `targets_of`, then plan `p`'s entry steps on the nodes the port
@@ -1464,12 +1533,16 @@ impl<'c> Stamp<'c> {
         p: RefId,
         t: TemplateId,
     ) -> (Vec<[Option<GraphNode>; 2]>, Label) {
-        let (at, prop, label) = self.resolve(p, t);
-        if !self.c.plans.refs[p.index()].entries.is_empty() && !matches!(at, At::Missing) {
-            self.fail(Error::PathTooDeep(self.display()));
-            return (Vec::new(), label);
-        }
-        (self.items_of(at, prop), label)
+        let (nodes, label) = self.over_items(t, |this| {
+            let (at, prop, label) = this.resolve(p, t);
+            if !this.c.plans.refs[p.index()].entries.is_empty() && !matches!(at, At::Missing) {
+                this.fail(Error::PathTooDeep(this.display()));
+                return (Vec::new(), label);
+            }
+            (this.items_of(at, prop).into_flattened(), label)
+        });
+        let items = nodes.chunks_exact(2).map(|xy| [xy[0], xy[1]]).collect();
+        (items, label)
     }
 
     /// The coordinate nodes of each item of the list prop `prop` of what a

@@ -705,6 +705,7 @@ fn stamp_graph(c: CompiledRef<'_>, parents: bool) -> (TemplateGraph, Option<Fail
         engine: None,
         need: None,
         walk_need: (Vec::new(), false),
+        items: Items::default(),
     };
     // A node per port of every template stamped once, about the slots the
     // plans sealed, with a tenth to spare (the read nodes a reference makes
@@ -844,6 +845,19 @@ pub(super) struct Stamp<'c> {
     /// The walk being resolved: its conditions so far, and whether it
     /// went through a cell index.
     pub(super) walk_need: (Vec<Cond>, bool),
+    /// The items the walk being resolved names by an iteration's position.
+    pub(super) items: Items,
+}
+
+/// What a walk names by an iteration's position among things written one by
+/// one (a collect's), where one iteration stands for all.
+#[derive(Default)]
+pub(super) struct Items {
+    /// The one to walk to instead of the iteration's own, each in turn
+    /// (`Stamp::over_items`).
+    pub(super) at: Option<usize>,
+    /// How many the walk named one of.
+    pub(super) count: usize,
 }
 
 /// Stamping: every live template stamped once in the abstract, a node per port,
@@ -2013,21 +2027,62 @@ impl<'c> Stamp<'c> {
                 (node, label)
             }
             Arg::Ref(p, Sel::Port(k)) => {
-                let (at, _, label) = self.resolve(p, t);
                 // A referent without the port (one of another type, which
                 // its extend has failed for) gives the missing value.
-                let node = match at {
-                    walk::At::Missing => None,
-                    at => self
-                        .single_component(at)
-                        .filter(|&c| self.has_port(c, k as usize))
-                        .map(|c| self.slot(c, k as usize)),
-                };
+                let (nodes, label) = self.over_items(t, |this| {
+                    let (at, _, label) = this.resolve(p, t);
+                    let node = match at {
+                        walk::At::Missing => None,
+                        at => this
+                            .single_component(at)
+                            .filter(|&c| this.has_port(c, k as usize))
+                            .map(|c| this.slot(c, k as usize)),
+                    };
+                    (vec![node], label)
+                });
+                let node = nodes.first().copied().flatten();
                 (node, label)
             }
         };
         let target = self.or_missing(target);
         (target, Some(label))
+    }
+
+    /// `node`, which port `pi` of element `e` of template `t` reads with
+    /// `label`; or, where the port is the expression of a copy that may be
+    /// of one, and `node` that of a math that is a number: that number as an
+    /// expression, as the build has it (`Expander::as_expr`).
+    pub(super) fn as_expr(
+        &mut self,
+        node: GraphNode,
+        (t, e): (TemplateId, ElemId),
+        pi: usize,
+        label: &Label,
+    ) -> GraphNode {
+        let reader = Comp::Elem(t, e);
+        let expr = |this: &Self, c: Comp| this.component_type(c).prop_index("expr");
+        let Some((of, at)) = self.comp_of(node) else {
+            return node;
+        };
+        if expr(self, reader) != Some(pi)
+            || !self.is_symbolic(reader)
+            || expr(self, of) != Some(at)
+            || self.is_symbolic(of)
+        {
+            return node;
+        }
+        let ty = self.component_type(of);
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return node;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: false,
+        });
+        let math = self.op(t, spec, vec![value]);
+        self.label(math, value, label);
+        math
     }
 
     /// The one node plan `p` names from template `t`, read by port `pi` of

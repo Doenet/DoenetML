@@ -40,7 +40,10 @@ impl<'c> Stamp<'c> {
             self.wait_for_collects(t, e);
             return false;
         }
+        let outer = std::mem::take(&mut self.items);
         let referent = plan.extend.and_then(|p| self.extend_referent(p, t, e));
+        // One of several by the position of an iteration (`$c[$i]`).
+        let items = std::mem::replace(&mut self.items, outer).count;
         let Some((referent, label)) = referent else {
             self.element_ports(t, e, plan.props.len());
             return true;
@@ -73,8 +76,16 @@ impl<'c> Stamp<'c> {
         self.copy_shape(Comp::Elem(t, e), referent);
         for pi in 0..n {
             let (s, target) = (self.g.port(t, e, pi), self.slot(referent, pi));
+            let target = self.as_expr(target, (t, e), pi, &label);
             self.set(s, Def::Alias(target));
             self.label(s, target, &label);
+        }
+        if items > 1
+            && let Some(p) = plan.extend
+        {
+            let outer = std::mem::take(&mut self.items);
+            self.place_later(t, p, Comp::Elem(t, e), items);
+            self.items = outer;
         }
         // A flag written on the copy that holds it always is its own, as
         // the build keeps it (#4557).
@@ -120,12 +131,109 @@ impl<'c> Stamp<'c> {
         matches!(at, At::Comp(Comp::Elem(rt, re)) if self.waiting.contains(&(rt, re)))
     }
 
+    /// Place `$ref` child `id` of template `t` ([`Self::place_one`]); where
+    /// it names one of several things by the position of an iteration
+    /// (`$c[$i]`), each of the others too, in later iterations
+    /// (`over_items`).
+    pub(super) fn place(&mut self, t: TemplateId, id: RefChildId) {
+        let outer = std::mem::take(&mut self.items);
+        self.place_one(t, id);
+        let count = std::mem::take(&mut self.items).count;
+        if count > 1
+            && let RefChildPlan::Ref(p) =
+                self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
+        {
+            self.place_later(t, p, Comp::Made(self.ref_children[&(t, id)]), count);
+        }
+        self.items = outer;
+    }
+
+    /// Give each port of `made`, placed as what plan `p` names in the first
+    /// iteration, its definitions in later ones: the same of each of the
+    /// `count` things it names one of.
+    fn place_later(&mut self, t: TemplateId, p: RefId, made: Comp, count: usize) {
+        let item = |this: &mut Self, at: usize| {
+            this.items = Items {
+                at: Some(at),
+                count: 0,
+            };
+            match this.resolve(p, t) {
+                (At::Comp(c), _, label) => Some((c, label)),
+                _ => None,
+            }
+        };
+        let Some((first, _)) = item(self, 0) else {
+            return;
+        };
+        let n = self.n_public(made);
+        for at in 1..count {
+            let Some((other, label)) = item(self, at) else {
+                continue;
+            };
+            for pi in 0..n {
+                let s = self.slot(made, pi);
+                let def = match made {
+                    // A copy of a list type reads the referent's ports.
+                    Comp::Elem(t, e) if self.has_port(other, pi) => {
+                        let read = self.slot(other, pi);
+                        Some(Def::Alias(self.as_expr(read, (t, e), pi, &label)))
+                    }
+                    _ => self.def_over(s, first, other, 8),
+                };
+                if let Some(def) = def {
+                    for &read in def.reads() {
+                        self.label(s, read, &label);
+                    }
+                    self.g.later.push((s, def));
+                }
+            }
+            // A longer list's entries past the first's, with its last port.
+            for pi in self.n_public(first)..self.n_public(other) {
+                let (s, read) = (self.slot(made, n - 1), self.slot(other, pi));
+                self.label(s, read, &label);
+                self.g.later.push((s, Def::Alias(read)));
+            }
+        }
+    }
+
+    /// The definition of node `s` with every read of a port of `from` one of
+    /// the same port of `to`, through the values it reads; none where it
+    /// reads no port of `from`.
+    fn def_over(&mut self, s: GraphNode, from: Comp, to: Comp, depth: u32) -> Option<Def> {
+        let mut def = self.g.defs[s.index()].clone();
+        let mut reads = def.reads().to_vec();
+        let mut changed = false;
+        for read in &mut reads {
+            let over = match self.comp_of(*read) {
+                Some((c, pi)) if c == from => (self.has_port(to, pi)).then(|| self.slot(to, pi)),
+                None if depth > 0 => {
+                    let t = self.g.nodes[read.index()].template;
+                    self.def_over(*read, from, to, depth - 1)
+                        .map(|def| self.value(t, def))
+                }
+                _ => None,
+            };
+            if let Some(over) = over {
+                (*read, changed) = (over, true);
+            }
+        }
+        if !changed {
+            return None;
+        }
+        match &mut def {
+            Def::Alias(n) | Def::VecOut(n, _) => *n = reads[0],
+            Def::Op(op) => def = Def::op(**op, reads),
+            Def::Unset | Def::Given(_) | Def::Const(_) => {}
+        }
+        Some(def)
+    }
+
     /// Place `$ref` child `id` of template `t`: the missing value is a
     /// number holding it; a prop is a number or a text aliasing it; a
     /// whole component is a copy aliasing its public ports, or for an
     /// input not read through an iteration the value type it reads as,
     /// each port aliasing the input's of that name.
-    pub(super) fn place(&mut self, t: TemplateId, id: RefChildId) {
+    fn place_one(&mut self, t: TemplateId, id: RefChildId) {
         let RefChildPlan::Ref(p) =
             self.c.plans.templates[t.index()].tables.ref_child_plans[id.index()]
         else {

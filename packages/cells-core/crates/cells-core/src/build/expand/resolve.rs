@@ -115,6 +115,37 @@ impl<'c> Builder<'c> {
         })
     }
 
+    /// `slot`, which port `pi` of `comp` aliases; or, where the port is the
+    /// expression of a copy that may be of one, and `slot` that of a math
+    /// that is a number (a collect of both, an item at a time): that number
+    /// as an expression, as a stand-in reads one.
+    pub(in crate::build) fn as_expr(
+        &mut self,
+        slot: SlotId,
+        comp: CompIdx,
+        pi: usize,
+        scope: ScopeId,
+    ) -> SlotId {
+        let of = self.slot_comp[slot.index()];
+        let ty = self.components.component_type[comp.index()];
+        if of == CompIdx::NONE || ty.prop_index("expr") != Some(pi) || !self.is_symbolic(comp) {
+            return slot;
+        }
+        let ty = self.components.component_type[of.index()];
+        if ty.prop_index("expr") != Some(self.slots().port_of(of, slot)) || self.is_symbolic(of) {
+            return slot;
+        }
+        let Some(value) = ty.default_prop().and_then(|dp| ty.prop_index(dp)) else {
+            return slot;
+        };
+        let value = self.slot(of, value);
+        let spec = OpSpec::Sym(SymKind::NumberAsMath {
+            writes: true,
+            symbolic: false,
+        });
+        self.op_slot(spec, &[value], scope)
+    }
+
     /// Walk a plan from `scope`. Returns where it arrived and the port it
     /// named, if any. An index reads the stamped entries, and one that
     /// reads a cell keeps every entry (`Chosen`).

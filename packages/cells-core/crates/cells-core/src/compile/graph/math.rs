@@ -507,6 +507,21 @@ impl<'c> Stamp<'c> {
         width: u8,
         bracket: Bracketed,
     ) -> (GraphNode, Label) {
+        let (nodes, label) = self.over_items(t, |this| {
+            let (node, label) = this.live_list_of_one(p, t, width, bracket);
+            (vec![Some(node)], label)
+        });
+        (self.or_missing(nodes[0]), label)
+    }
+
+    /// [`Self::live_list`] in one iteration.
+    fn live_list_of_one(
+        &mut self,
+        p: RefId,
+        t: TemplateId,
+        width: u8,
+        bracket: Bracketed,
+    ) -> (GraphNode, Label) {
         let (at, prop, label) = self.resolve(p, t);
         // The type whose list it reads: the prop's, or the element's own
         // for a bare reference.
