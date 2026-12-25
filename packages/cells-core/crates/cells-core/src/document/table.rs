@@ -818,8 +818,8 @@ impl Document {
             return;
         }
         // A `<sort>` or `<shuffle>` of components (LISTS-2.5) shows them
-        // in its order (`componentOrder`, after its entries): content one
-        // after another, objects separated by commas.
+        // in its order (`componentOrder`, after its entries): separated by
+        // commas unless one is a block.
         if ty
             .prop_index("inOrderOfComponents")
             .and_then(value)
@@ -857,17 +857,13 @@ impl Document {
             let n = kids.len();
             let start = ty.prop_defs().len() + n;
             let order = cells.get(start..start + n).unwrap_or(&[]);
+            // A block among them turns the commas off (LISTS-2.1).
+            let block = kids.iter().any(|&k| self.component_type(k).is_block());
             for (i, cell) in order.iter().enumerate() {
                 let at = self.cells[cell.index()];
                 let Some(&k) = (at >= 1.0).then(|| kids.get(at as usize - 1)).flatten() else {
                     continue;
                 };
-                let kid = self.component_type(k);
-                // Content of its own lines; an `<m>` stands in a line.
-                let block = kid
-                    .typing()
-                    .is_some_and(|t| t.kind == crate::components::types::TypeKind::Content)
-                    && kid.tag() != "m";
                 if i > 0 && !block {
                     out.push_str(", ");
                 }

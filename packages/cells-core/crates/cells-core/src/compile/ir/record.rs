@@ -1607,6 +1607,7 @@ impl Reader<'_> {
         let d = self.dast;
         let mut pieces = Vec::new();
         let mut frags: Vec<PieceFrag> = Vec::new();
+        let mut selects: Vec<Vec<RefId>> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
         let bracket = |c: char| match c {
@@ -1676,7 +1677,19 @@ impl Reader<'_> {
                     if !piece.is_empty() {
                         frags.push(PieceFrag::Text(std::mem::take(&mut piece)));
                     }
-                    frags.push(PieceFrag::Ref(self.plan_ref(ar, t, scope, n)?));
+                    // A select of several is its picks (LISTS-1.7, #4534).
+                    let refs = self.list_item_refs(ar, t, scope, n)?;
+                    if depth <= 0 {
+                        frags.push(PieceFrag::Ref(refs[0]));
+                        selects.extend((refs.len() > 1).then_some(refs));
+                        continue;
+                    }
+                    for (k, p) in refs.into_iter().enumerate() {
+                        if k > 0 {
+                            frags.push(PieceFrag::Text(", ".into()));
+                        }
+                        frags.push(PieceFrag::Ref(p));
+                    }
                 }
                 // An element written in the value (`$$f(<math>3</math>)`,
                 // whose arguments are its `<evaluate>`'s `input`) is
@@ -1699,7 +1712,7 @@ impl Reader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas);
-        Ok(pieces)
+        Ok(self.with_picks(ar, pieces, &selects))
     }
 
     /// Content nodes read as a list's entries ([`ListPiece`]), as
@@ -2635,8 +2648,20 @@ impl SourceReader<'_> {
             }
         }
         end(&mut frags, &mut piece, &mut pieces, commas && !filled);
+        Ok(self.with_picks(ar, pieces, &selects))
+    }
+
+    /// `pieces` with the picks of each select of several in `selects`, read
+    /// as its first pick's reference: alone in its entry, an entry each.
+    fn with_picks(
+        &self,
+        ar: &mut Arenas,
+        pieces: Vec<ListPiece>,
+        selects: &[Vec<RefId>],
+    ) -> Vec<ListPiece> {
+        let d = self.dast;
         if selects.is_empty() {
-            return Ok(pieces);
+            return pieces;
         }
         let mut out = Vec::with_capacity(pieces.len());
         for piece in pieces {
@@ -2677,7 +2702,7 @@ impl SourceReader<'_> {
                 piece => out.push(piece),
             }
         }
-        Ok(out)
+        out
     }
 
     /// What reference `n` gives a list written in `t`: itself, or, of a

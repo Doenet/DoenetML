@@ -150,17 +150,15 @@ fn it_is_graded_whatever_the_order_shown_and_beside_other_conditions() {
     }
 }
 
-/// `isin` is no relation of the core: an error, where the current core
+/// `isin` is no relation of the core: the words beside the choices are a
+/// type mix, false with a warning (VALUES-1.4, #3540), where the current core
 /// gives no credit.
 #[test]
-fn isin_is_an_error() {
+fn isin_is_a_type_mix() {
     let doc = load(&format!(
-        r#"<choiceInput name="ci" selectMultiple>{CHOICES}</choiceInput><boolean>cat isin $ci</boolean>"#
+        r#"<choiceInput name="ci" selectMultiple>{CHOICES}</choiceInput><p name="p"><boolean>cat isin $ci</boolean></p>"#
     ))
     .unwrap();
-    assert!(
-        doc.diagnostics()
-            .iter()
-            .any(|d| d.code.starts_with("cells-"))
-    );
+    assert_eq!(doc.rendered_text(doc.resolve_path("p").unwrap()), "false");
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-w0203"));
 }

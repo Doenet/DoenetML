@@ -316,6 +316,15 @@ fn plan_limited(
         ctx.list_read_opts();
     }
     let entries = ctx.list_entries(pieces.clone(), max)?;
+    // Each is a value of its own.
+    if entries.len() > crate::limits::MAX_PORTS {
+        return Err(crate::error::Error::TooLarge(format!(
+            "this <{}> lists {} items, more than the {} one list holds; list fewer",
+            component_type.tag(),
+            entries.len(),
+            crate::limits::MAX_PORTS
+        )));
+    }
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).

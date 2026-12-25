@@ -318,7 +318,12 @@ impl SourceReader<'_> {
     /// The kind of the value response `r` of template `t` records (ADR
     /// 0098), when it is one: a text a when reads by name as no text is a
     /// math, as the condition reads it there.
-    fn value_response_kind(&self, ar: &Arenas, t: TemplateId, r: ElemId) -> Option<ValueKind> {
+    pub(in crate::compile) fn value_response_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        r: ElemId,
+    ) -> Option<ValueKind> {
         let (p, _) = self
             .settled
             .value_responses
@@ -396,7 +401,7 @@ impl SourceReader<'_> {
                         && let Some(id) = self.bare_reference(t)
                     {
                         // Planned apart: the iteration's own plan reports it.
-                        let mut apart = Arenas::default();
+                        let mut apart = ar.apart();
                         return match self.plan_ref_naming(&mut apart, t, ROOT_SCOPE, id) {
                             // A property's cell is not reached through it.
                             Ok(q)
@@ -552,16 +557,10 @@ impl SourceReader<'_> {
                         }
                         // A value it records (ADR 0098), of its value's
                         // kind: a text a text, as it holds it (#3680).
-                        None => match self.value_response_kind(ar, t, c) {
-                            Some(ValueKind::Text) => Some(PropType::Is(Role::TextValue.ty())),
-                            Some(ValueKind::Boolean) => Some(PropType::Is(Role::BooleanValue.ty())),
-                            Some(ValueKind::Number) => Some(PropType::Is(Role::Value.ty())),
-                            Some(ValueKind::Math) => Some(PropType::Is(Role::MathValue.ty())),
-                            // A point (`$c.center`), which a text can't be
-                            // made from (TYPES-2.1).
-                            Some(ValueKind::Point) => Some(PropType::Is(Role::ListPoint.ty())),
-                            _ => read,
-                        },
+                        None => (self.value_response_kind(ar, t, c))
+                            .and_then(recorded_type)
+                            .map(PropType::Is)
+                            .or(read),
                         _ => read,
                     };
                     let Some(mut typed) = typed else {
@@ -595,8 +594,23 @@ impl SourceReader<'_> {
                     return Typed::Unknown;
                 }
                 let (t, c) = at;
-                match self.answer_response_type(ar, t, c, node) {
-                    Ok(ty) => Some(PropType::Is(ty)),
+                // Its one response, where no input of its own decides it.
+                if let Some(ty) = self.one_response_type(ar, t, c) {
+                    return Typed::Is(PropType::Is(ty));
+                }
+                // The one input written in it says what its response is.
+                let mut inputs = (self.elem_children(t, c).into_iter())
+                    .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response());
+                let own = inputs.next().filter(|_| inputs.next().is_none());
+                match self.answer_is_text(t, c, node) {
+                    Ok(_) if matches!(own, Some(ResponseKind::Text(_))) => {
+                        Some(PropType::Is(Role::TextValue.ty()))
+                    }
+                    Ok(true) => Some(PropType::Is(Role::TextValue.ty())),
+                    Ok(false) if self.answer_is_boolean(t, c, node) => {
+                        Some(PropType::Is(Role::BooleanValue.ty()))
+                    }
+                    Ok(false) => Some(PropType::Is(Role::MathValue.ty())),
                     Err(_) => read,
                 }
             }
@@ -636,6 +650,21 @@ impl SourceReader<'_> {
         }
         Typed::Is(read)
     }
+}
+
+/// The type of a value of `kind` an answer records (ADR 0098); none for a
+/// list.
+pub(in crate::compile) fn recorded_type(kind: ValueKind) -> Option<ComponentType> {
+    Some(match kind {
+        ValueKind::Text => Role::TextValue.ty(),
+        ValueKind::Boolean => Role::BooleanValue.ty(),
+        ValueKind::Number => Role::Value.ty(),
+        ValueKind::Math => Role::MathValue.ty(),
+        // A point (`$c.center`), which a text can't be made from
+        // (TYPES-2.1).
+        ValueKind::Point => Role::ListPoint.ty(),
+        ValueKind::List => return None,
+    })
 }
 
 #[cfg(test)]

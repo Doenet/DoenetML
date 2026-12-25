@@ -261,86 +261,6 @@ impl SourceReader<'_> {
         Ok(text)
     }
 
-    /// The response of answer `e` that stands for its own, where it holds no
-    /// input: the one it records, of an input written elsewhere or a value
-    /// its awards read (ANSWERS-2.1). None for an answer with an input, or
-    /// with several responses or none.
-    pub(in crate::compile) fn only_response(&self, t: TemplateId, e: ElemId) -> Option<ElemId> {
-        if self.holds_input(t, e) {
-            return None;
-        }
-        match (
-            self.answer_responses_of(t, e),
-            self.value_responses_of(t, e),
-        ) {
-            ([(_, r)], []) | ([], [(_, r)]) => Some(*r),
-            _ => None,
-        }
-    }
-
-    /// Whether answer `e` holds an input: written in it, or made for it.
-    fn holds_input(&self, t: TemplateId, e: ElemId) -> bool {
-        self.elem_children(t, e).into_iter().any(|k| {
-            let ty = self.outlined(t).elems[k.index()].component_type;
-            ty.response().is_some()
-                || ty.plays(Role::ImplicitChoiceInput)
-                || self.inputs_inside(t, k).is_some_and(|i| !i.is_empty())
-        })
-    }
-
-    /// What the submitted response of answer `e` (at `el`) is: a text, a
-    /// boolean or a math, by the answer's kind (ANSWERS-1.3), or, with no
-    /// input in it, as the one response it records is.
-    pub(in crate::compile) fn answer_response_type(
-        &self,
-        ar: &Arenas,
-        t: TemplateId,
-        e: ElemId,
-        el: NodeId,
-    ) -> Result<ComponentType> {
-        // The one input written in it says what its response is.
-        let mut inputs = (self.elem_children(t, e).into_iter())
-            .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response());
-        let own = inputs.next().filter(|_| inputs.next().is_none());
-        let own_text = matches!(own, Some(ResponseKind::Text(_)));
-        let by_kind = if self.answer_is_text(t, e, el)? || own_text {
-            Role::TextValue
-        } else if self.answer_is_boolean(t, e, el) {
-            Role::BooleanValue
-        } else {
-            Role::MathValue
-        };
-        let Some(r) = self.only_response(t, e) else {
-            // One that records none is blank, whatever its type.
-            let none = self.settled.answers_outlined
-                && !self.holds_input(t, e)
-                && self.answer_responses_of(t, e).is_empty()
-                && self.value_responses_of(t, e).is_empty();
-            return Ok(if none { Role::MathValue } else { by_kind }.ty());
-        };
-        let kind = if let [((hops, input), _)] = self.answer_responses_of(t, e) {
-            let it = self.template_up(t, *hops);
-            match self.outlined(it).elems[input.index()]
-                .component_type
-                .response()
-            {
-                Some(ResponseKind::Text(_) | ResponseKind::Index(_)) => Role::TextValue,
-                Some(ResponseKind::Boolean(_)) => Role::BooleanValue,
-                _ => Role::MathValue,
-            }
-        } else {
-            let read = (self.value_responses_of(t, e).iter())
-                .find(|&&(_, x)| x == r)
-                .and_then(|&(p, _)| self.ref_value_kind(ar, t, p));
-            match read {
-                Some(ValueKind::Text) => Role::TextValue,
-                Some(ValueKind::Boolean) => Role::BooleanValue,
-                _ => Role::MathValue,
-            }
-        };
-        Ok(kind.ty())
-    }
-
     /// The children of award `a`: its own, then, for a copy, those of the
     /// award it is made from, as the written-out award has them (#3705).
     fn award_children(&self, t: TemplateId, a: ElemId) -> Vec<ElemId> {
@@ -805,6 +725,11 @@ impl SourceReader<'_> {
                 {
                     values.push(self.outlined(t).elems[k.index()].written())
                 }
+                // One boxed as an error: the error is at it.
+                _ if ty.plays(Role::Refused) => {
+                    let of = self.outlined(t).elems[k.index()].written();
+                    return Err(Error::BoxedReferent(self.dast.str(of).to_string()));
+                }
                 other => {
                     return Err(Error::Unsupported(format!(
                         "a <{}> inside an <award>",
@@ -1150,7 +1075,8 @@ impl SourceReader<'_> {
     /// reads it (#3680): at a `<conditionalContent>` each of whose cases
     /// holds one element, all of one type, the element its chosen case
     /// holds, through its interface (ADR 0076 §5), so the response is of
-    /// that type; else `p` itself.
+    /// that type; else `p` itself. With no else, its value, missing while
+    /// no case is shown: read by its default prop, never the case whole.
     pub(in crate::compile) fn through_cases_of_ones(
         &self,
         ar: &mut Arenas,
@@ -1165,11 +1091,20 @@ impl SourceReader<'_> {
             return p;
         };
         let rt = self.template_up(t, plan.hops);
-        let Some(cid) = self.reactive_choice_of_ones(rt, x) else {
+        let Some((cid, no_else)) = self.cases_of_ones(rt, x) else {
             return p;
         };
         let mut plan = plan.clone();
         plan.steps.push(Step::Iface(cid, Box::new([])));
+        if no_else {
+            let b = self.choice(cid).branches[0];
+            let one = self.one_elem(b);
+            let ty = one.map(|one| self.outlined(b).elems[one.index()].component_type);
+            let Some((ty, sel)) = ty.and_then(|ty| Some((ty, ty.default_sel()?))) else {
+                return p;
+            };
+            plan.prop = Some(RefProp::of(ty, sel));
+        }
         ar.push_ref(plan)
     }
 
