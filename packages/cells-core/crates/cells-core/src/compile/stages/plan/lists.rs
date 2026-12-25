@@ -1211,10 +1211,15 @@ impl<'a> Planning<'a> {
 
     /// For a count of what the conditional reference `p` of template `t`
     /// names whole, or reads one component of, shows: a reference to its
-    /// `choice`, 0 while it shows nothing (CHOICES-1.8). None where it is one
-    /// whatever is shown, or is no conditional; an error where a case holds
-    /// what isn't counted.
-    pub(super) fn count_shown(&mut self, t: TemplateId, p: RefId) -> Option<Result<RefId>> {
+    /// `choice`, 0 while it shows nothing, and how many each case shows, a
+    /// list its items (CHOICES-1.8). None where it is one whatever is shown,
+    /// or is no conditional; an error where the DoenetML doesn't say how
+    /// many a case holds.
+    pub(super) fn count_shown(
+        &mut self,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<Result<(RefId, Vec<usize>)>> {
         let plan = &self.ar.refs[p.index()];
         if plan.prop.is_some() || !plan.entries.is_empty() {
             return None;
@@ -1238,29 +1243,61 @@ impl<'a> Planning<'a> {
         if !def.reactive {
             return None;
         }
-        // Each case one component, or text that is one item.
-        let ones = def.branches.iter().all(|&b| {
-            self.rd.values_held(b) == 1
-                && match self.rd.one_elem(b) {
-                    Some(x) => {
-                        let row = self.rd.referent_row(b, x);
-                        !row.component_type.lists_items()
-                            && !matches!(row.body, Body::Repeat { .. } | Body::Collect { .. })
-                    }
-                    None => !self.rd.holds_a_reference(b),
-                }
-        });
-        if whole && !ones {
+        let counts: Option<Vec<usize>> = def
+            .branches
+            .iter()
+            .map(|&b| self.count_in_case(b))
+            .collect();
+        let Some(counts) = counts.filter(|c| c.len() < crate::limits::MAX_VEC_IN - 1) else {
             return Some(Err(Error::Unsupported(
-                "a <count> of a <conditionalContent> a case of which holds several values, or a reference: write each case's in a <list>"
+                "a <count> of a <conditionalContent> a case of which holds several values, a list of a length a value gives, or a reference: write each case's in a <list>"
                     .into(),
             )));
-        }
-        if def.conditions.iter().any(Option::is_none) {
+        };
+        if def.conditions.iter().any(Option::is_none) && counts.iter().all(|&n| n == 1) {
             return None;
         }
         plan.prop = Some(RefProp::named(ty, "choice")?);
-        Some(Ok(self.ar.push_ref(plan)))
+        Some(Ok((self.ar.push_ref(plan), counts)))
+    }
+
+    /// How many case `b` of a conditional shows, whatever the document's
+    /// values are ([`Self::count_shown`]): a list its items, another
+    /// component or text of one item one. None where that isn't known.
+    fn count_in_case(&self, b: TemplateId) -> Option<usize> {
+        match (self.rd.values_held(b), self.rd.one_elem(b)) {
+            (0, _) => Some(0),
+            (1, Some(mut x)) => {
+                // A group of one component stands for it (LISTS-2.4).
+                while let Some(k) = self.rd.one_held(b, x) {
+                    x = k;
+                }
+                let row = self.rd.referent_row(b, x);
+                let ty = row.component_type;
+                if ty.live_len().is_some() || ty.plays(crate::components::Role::ItemList) {
+                    return None;
+                }
+                for points in [false, true] {
+                    if is_value_list(ty, points) {
+                        return self.list_len(b, x, &mut Vec::new(), points);
+                    }
+                }
+                match row.body {
+                    Body::Repeat { .. } | Body::Collect { .. } => None,
+                    // One in the case: as many whatever it shows.
+                    Body::Choice(cid) if self.rd.choice(cid).reactive => {
+                        let def = self.rd.choice(cid);
+                        let mut counts = def.branches.iter().map(|&b| self.count_in_case(b));
+                        let n = counts.next()??;
+                        (def.conditions.iter().any(Option::is_none) && counts.all(|k| k == Some(n)))
+                            .then_some(n)
+                    }
+                    _ => (!ty.lists_items() && !ty.stands_for_its_one()).then_some(1),
+                }
+            }
+            (1, None) => (!self.rd.holds_a_reference(b)).then_some(1),
+            _ => None,
+        }
     }
 
     /// The list the conditional reference `p` of template `t` names bare
