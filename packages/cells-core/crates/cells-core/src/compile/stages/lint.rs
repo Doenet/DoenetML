@@ -66,6 +66,7 @@ pub fn lint(dast: &Dast) -> Vec<Diagnostic> {
     list.extend(graph_settings(dast, &shown));
     list.extend(positions_from_anchor(dast, &shown));
     list.extend(annotation_refs_of_text(dast, &shown));
+    list.extend(unpaired_legend_labels(dast, &shown, &names));
     crate::diagnostics::sort(&mut list);
     list
 }
@@ -601,6 +602,240 @@ fn positions_from_anchor(d: &Dast, shown: &crate::fx::HashSet<NodeId>) -> Vec<Di
         ));
     }
     out
+}
+
+/// What a graph draws, for its legend's labels ([`unpaired_legend_labels`]),
+/// found from the DoenetML alone.
+struct Drawn<'d> {
+    d: &'d Dast,
+    names: &'d Names,
+    /// Each object's element, a referenced one's its own, with its kind of
+    /// swatch and its style number: a repeat's or a choice's once, for every
+    /// iteration and every pick.
+    objects: Vec<(NodeId, u8, StyleKey)>,
+    /// Every element walked, with what a reference shown there names.
+    met: crate::fx::HashSet<NodeId>,
+}
+
+/// An object's style number: written as a whole number, or None for the
+/// one around the graph, which is not looked for.
+type StyleKey = Option<u32>;
+
+impl Drawn<'_> {
+    /// The style `n` writes: `around` where it writes none, None where the
+    /// DoenetML doesn't say which it is (a reference, a 0, no number).
+    fn style(&self, n: NodeId, around: StyleKey) -> Option<StyleKey> {
+        let Some(a) = self.d.attr_peek(n, "styleNumber") else {
+            return Some(around);
+        };
+        match self.d.attr_children(a) {
+            &[t] if self.d.kind(t) == NodeKind::Text => (self.d.str(t).trim().parse().ok())
+                .filter(|&v| v > 0)
+                .map(Some),
+            _ => None,
+        }
+    }
+
+    /// Walk `n`, drawn where the style is `around`. None where the DoenetML
+    /// doesn't say what is drawn, or in how many styles.
+    fn walk(&mut self, n: NodeId, around: StyleKey, depth: u32) -> Option<()> {
+        const DRAWS_NOTHING: &[&str] = &[
+            "legend",
+            "setup",
+            "xLabel",
+            "yLabel",
+            "label",
+            "shortDescription",
+            "description",
+            "annotations",
+            // The parser's, in every graph: what an action may add.
+            "_dynamicChildren",
+        ];
+        const CLOSED: &[&str] = &[
+            "circle",
+            "polygon",
+            "triangle",
+            "rectangle",
+            "regularPolygon",
+            "angle",
+        ];
+        let d = self.d;
+        // A chain of references that comes back to itself is reported as one.
+        if depth > 32 {
+            return None;
+        }
+        match d.kind(n) {
+            NodeKind::Text => return Some(()),
+            NodeKind::Macro => {
+                let &[name] = d.macro_path(n) else {
+                    return None;
+                };
+                if d.macro_has_index(n) || d.is_function_macro(n) {
+                    return None;
+                }
+                let of = self.names.only(d, d.strings.get(name))?;
+                return self.walk(of, around, depth + 1);
+            }
+            NodeKind::Element => {}
+            _ => return None,
+        }
+        let tag = d.str(n);
+        if DRAWS_NOTHING.contains(&tag) {
+            return Some(());
+        }
+        if d.copy_kind(n).is_some() {
+            return None;
+        }
+        let style = self.style(n, around)?;
+        self.met.insert(n);
+        let kind = match tag {
+            "point" | "equilibriumPoint" | "endpoint" => 1,
+            t if CLOSED.contains(&t) => 2,
+            _ => 0,
+        };
+        if tag == "list" {
+            // Points written as text, each an object in the list's style.
+            let a = d.attr_peek(n, "type")?;
+            if attr_text(d, a).trim() != "point" {
+                return None;
+            }
+            self.objects.push((n, 1, style));
+        } else if !LOOKED_THROUGH.contains(&tag) {
+            if !ComponentType::from_tag(tag)?.is_graphical() {
+                return None;
+            }
+            self.objects.push((n, kind, style));
+            return Some(());
+        }
+        (d.children(n).iter()).try_for_each(|&c| self.walk(c, style, depth + 1))
+    }
+}
+
+/// A legend's `<label>` with no style left to take, which isn't drawn, a
+/// warning at it (`cells-legend-label-unpaired`, legend.unpaired-labels):
+/// one past the styles of the graph's objects (#4081), and one whose
+/// `forObject` names an object the graph doesn't draw (#4707). Only where
+/// the DoenetML alone says what the graph draws ([`Drawn`]): a label that
+/// may pair once a value changes gets none (ADR 0013).
+fn unpaired_legend_labels(
+    d: &Dast,
+    shown: &crate::fx::HashSet<NodeId>,
+    names: &Names,
+) -> Vec<Diagnostic> {
+    let is = |n: NodeId, tag: &str| {
+        d.kind(n) == NodeKind::Element && d.str(n) == tag && !shown.contains(&n)
+    };
+    let legends: Vec<NodeId> = NodeId::below(d.len())
+        .filter(|&n| is(n, "legend") && d.copy_kind(n).is_none())
+        .collect();
+    if legends.is_empty() {
+        return Vec::new();
+    }
+    let parent = parents(d);
+    let within = |n: NodeId, of: NodeId| {
+        std::iter::successors(Some(n), |&at| {
+            Some(parent[at.index()]).filter(|&p| p != NodeId::NONE)
+        })
+        .any(|at| at == of)
+    };
+    /// The labels surely in a legend, in order: its own and its groups'.
+    fn labels(d: &Dast, n: NodeId, out: &mut Vec<NodeId>) {
+        for &c in d.children(n) {
+            if d.kind(c) != NodeKind::Element
+                || d.copy_kind(c).is_some()
+                || d.attr_peek(c, "hide").is_some()
+            {
+                continue;
+            }
+            match d.str(c) {
+                "label" => out.push(c),
+                "group" => labels(d, c, out),
+                _ => {}
+            }
+        }
+    }
+    let mut found = Vec::new();
+    for legend in legends {
+        let mut graph = parent[legend.index()];
+        while graph != NodeId::NONE
+            && d.kind(graph) == NodeKind::Element
+            && LOOKED_THROUGH.contains(&d.str(graph))
+        {
+            graph = parent[graph.index()];
+        }
+        if graph == NodeId::NONE || !is(graph, "graph") || d.copy_kind(graph).is_some() {
+            continue;
+        }
+        let mut drawn = Drawn {
+            d,
+            names,
+            objects: Vec::new(),
+            met: Default::default(),
+        };
+        let Some(around) = drawn.style(graph, None) else {
+            continue;
+        };
+        if (d.children(graph).iter())
+            .try_for_each(|&c| drawn.walk(c, around, 0))
+            .is_none()
+        {
+            continue;
+        }
+        // Closed shapes are paired apart only with `displayClosedSwatches`.
+        let closed_apart = d.attr_peek(legend, "displayClosedSwatches").is_some();
+        let key = |&(_, kind, style): &(NodeId, u8, StyleKey)| match kind {
+            2 if !closed_apart => (0, style),
+            _ => (kind, style),
+        };
+        let mut styles: crate::fx::HashSet<(u8, StyleKey)> =
+            drawn.objects.iter().map(key).collect();
+        let mut all = Vec::new();
+        labels(d, legend, &mut all);
+        let mut unpaired = |at: NodeId, message: &str| {
+            found.push(Diagnostic::warning(
+                "cells-legend-label-unpaired",
+                Some(at),
+                message.to_string(),
+            ));
+        };
+        // Those naming their object are paired first, and take its style.
+        let mut others = Vec::new();
+        for label in all {
+            let Some(a) = d.attr_peek(label, "forObject") else {
+                others.push(label);
+                continue;
+            };
+            let &[m] = d.attr_children(a) else { continue };
+            if d.kind(m) != NodeKind::Macro {
+                continue;
+            }
+            let &[name] = d.macro_path(m) else { continue };
+            let Some(target) = names.only(d, d.strings.get(name)) else {
+                continue;
+            };
+            // An index is followed only into what is written as a list.
+            if d.macro_has_index(m)
+                && !matches!(d.str(target), "list" | "repeat" | "repeatForSequence")
+            {
+                continue;
+            }
+            if let Some(object) = drawn.objects.iter().find(|o| o.0 == target) {
+                styles.remove(&key(object));
+            } else if !within(target, graph) && !drawn.met.iter().any(|&n| within(n, target)) {
+                unpaired(
+                    label,
+                    "this `<label>` isn't drawn: the graph its legend is in doesn't draw the object its `forObject` names",
+                );
+            }
+        }
+        for label in others.into_iter().skip(styles.len()) {
+            unpaired(
+                label,
+                "this `<label>` isn't drawn: the graph has no style left that no other label of its legend has taken",
+            );
+        }
+    }
+    found
 }
 
 /// A `<boolean>` that compares a text with plain text in quotes (`$t =

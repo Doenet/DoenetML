@@ -10175,11 +10175,6 @@ expectedFailures:
         reason: "the label isn't drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
-    cells:
-        ref: "#4707, #3292"
-        reason: "the label is drawn, with no warning"
-        fails:
-            - 'after the load: no warning at "<label forObject=\"$pl[2]\">elsewhere</label>"'
 ```
 
 ```yaml case

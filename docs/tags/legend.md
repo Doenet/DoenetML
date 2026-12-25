@@ -252,12 +252,6 @@ expectedFailures:
         fails:
             - 'after the load: no warning at "<label>b</label>"'
             - 'after the load: no warning at "<label>c</label>"'
-    cells:
-        ref: "#4081, #4068"
-        reason: "every label is drawn, with no warning"
-        fails:
-            - 'after the load: no warning at "<label>b</label>"'
-            - 'after the load: no warning at "<label>c</label>"'
 ```
 
 ```yaml case
@@ -295,8 +289,8 @@ expectedFailures:
         fails:
             - 'after the load: no info at "<label>b</label>"'
     cells:
-        ref: "#4081, #4068"
-        reason: "every label is drawn, with no info, and the entries have no style"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "no info: whether the label pairs follows an input's value, and a diagnostic is decided at load for every value"
         fails:
             - 'after the load: no info at "<label>b</label>"'
 ```
@@ -464,11 +458,6 @@ expect:
 expectedFailures:
     js:
         ref: "#4707"
-        reason: "the label isn't drawn, with no warning"
-        fails:
-            - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
-    cells:
-        ref: "#4707, #3292"
         reason: "the label isn't drawn, with no warning"
         fails:
             - 'after the load: no warning at "<label forObject=\"$P\">elsewhere</label>"'
