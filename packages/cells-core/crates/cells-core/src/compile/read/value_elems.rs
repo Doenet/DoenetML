@@ -265,7 +265,8 @@ impl SourceReader<'_> {
                 return self.is_group_of_a_collection(one);
             }
         }
-        d.kind(n) == NodeKind::Element && d.str(n) == "evaluate"
+        // A conditional is the case shown, as `$cc` names it (#3715).
+        d.kind(n) == NodeKind::Element && matches!(d.str(n), "evaluate" | "conditionalContent")
             || self.is_value_element_in(&ChildrenDecl::RENDERED, n)
     }
 
@@ -615,6 +616,7 @@ impl SourceReader<'_> {
             NodeKind::Macro => self.macro_reads_text(t, scope, n),
             NodeKind::Element => self.value_elem(t, n).is_some_and(|x| {
                 super::values::prop_is_text(self.outlined(t).elems[x.index()].component_type, None)
+                    || self.choice_is_text(t, x)
             }),
             _ => false,
         }
@@ -667,8 +669,24 @@ impl SourceReader<'_> {
         }
     }
 
+    /// Whether element `n`, written in an award's `<when>`, is marked as a
+    /// response (`isResponse`, other than `false`).
+    pub(in crate::compile) fn marked_response(&self, n: NodeId) -> bool {
+        let d = self.dast;
+        d.attr(n, "isResponse").is_some_and(|a| {
+            let written: String = d
+                .attr_children(a)
+                .iter()
+                .filter(|&&k| d.kind(k) == NodeKind::Text)
+                .map(|&k| d.str(k))
+                .collect();
+            !written.trim().eq_ignore_ascii_case("false")
+        })
+    }
+
     /// Refuse an element inside `<when>` `w_el` that it reads no value of:
-    /// one outlining built none for.
+    /// one outlining built none for; and a conditional some of whose cases
+    /// mark a response, whose count follows the case shown (#3715).
     pub(in crate::compile) fn refuse_when_elements(
         &self,
         t: TemplateId,
@@ -685,6 +703,27 @@ impl SourceReader<'_> {
                     "a <{}> inside a <when>",
                     d.str(n)
                 )));
+            }
+            let mut below = vec![(n, false)];
+            while let Some((k, in_case)) = below.pop() {
+                if d.kind(k) != NodeKind::Element {
+                    continue;
+                }
+                if in_case && self.marked_response(k) {
+                    return Err(Error::Unsupported(
+                        "`isResponse` in a <conditionalContent> inside a <when> but on the one component of each case, an <else> among them".into(),
+                    ));
+                }
+                let cases = d.str(k) == "conditionalContent"
+                    && !(self.value_elem(t, k)).is_some_and(|x| {
+                        self.ones_of_choice(t, x).is_some_and(|ones| {
+                            ones.iter().all(|&(b, y)| {
+                                let node = self.outlined(b).elems[y.index()].written();
+                                node != NodeId::NONE && self.marked_response(node)
+                            })
+                        })
+                    });
+                below.extend(d.children(k).iter().map(|&c| (c, in_case || cases)));
             }
         }
         Ok(())

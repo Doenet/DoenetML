@@ -171,3 +171,11 @@ reference at all.
 - **A value bound to an expression** (`bindValueTo="$a+$b"`, 2 tests of
   `value_references.test.ts`, which also use the removed
   `modifyIndirectly`).
+
+Amended 2026-12-25 (#3715): a `<conditionalContent>` or a `<select>` written
+in a `<when>` is what it shows, as a reference to it is, a text, a math, a
+number or a boolean. Where each branch holds one component and each is marked
+`isResponse` (an `<else>` among the cases), it makes one response, the value
+of the one shown. A conditional that marks only some is refused: how many
+responses it makes would follow the case shown. An element marked
+`isResponse` in a `<repeat>` in a `<when>` is a response per iteration.

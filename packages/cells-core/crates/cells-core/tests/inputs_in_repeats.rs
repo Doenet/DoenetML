@@ -177,6 +177,30 @@ fn a_repeat_marked_as_responses_is_compared_as_its_values() {
     }
 }
 
+/// An element marked `isResponse` in a repeat's body is a response per
+/// iteration too, itself or inside another (#3715).
+#[test]
+fn an_element_marked_in_a_repeats_body_is_a_response_each_time() {
+    for (body, credit) in [
+        ("<math isResponse>$v+$mi</math>", "1 2"),
+        ("<math>$v+<math isResponse>$mi</math></math>", "1 2"),
+        (r#"<math isResponse="false">$v+$mi</math>"#, "1 0"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="mi" prefill="3"/><answer name="a"><award><when>(<repeat for="1 2" valueName="v">{body}</repeat>) = (4, 5)</when></award></answer><p name="p">$a.creditAchieved $a.numSubmittedResponses</p>"#
+        ))
+        .unwrap();
+        assert!(
+            !(doc.diagnostics().iter()).any(|d| d.code.starts_with("cells")),
+            "{body}: {:?}",
+            doc.diagnostics()
+        );
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), credit, "{body}");
+    }
+}
+
 /// A setup in a repeat's body is none of what an iteration holds
 /// (LISTS-2.4): in math the repeat is still its values, not their
 /// products.
@@ -187,4 +211,68 @@ fn a_setup_in_a_repeats_body_is_no_factor() {
         "7 + 1, 7 + 2|(8, 9)",
         &[],
     );
+}
+
+/// A conditional or a select in a `<when>` is the one it shows, a math, a
+/// text or a boolean, and one response where each branch marks its one
+/// component; a conditional that marks some is refused, not miscounted
+/// (#3715).
+#[test]
+fn a_choice_in_a_when_is_what_it_shows() {
+    let cases = |x: &str, y: &str| {
+        format!(
+            "<conditionalContent><case condition=\"$b\">{x}</case><else>{y}</else></conditionalContent>"
+        )
+    };
+    let text = r#"<select><option><text isResponse>x</text></option><option><text isResponse>x</text></option></select> = x"#;
+    for (when, first, then) in [
+        (
+            cases("<math>x</math>", "<math>y</math>") + " = x",
+            "0 0",
+            "1 0",
+        ),
+        (
+            cases("<math isResponse>x</math>", "<math isResponse>y</math>") + " = x",
+            "0 1",
+            "1 1",
+        ),
+        (
+            cases("<text>x</text>", "<text>y</text>") + " = x",
+            "0 0",
+            "1 0",
+        ),
+        (
+            cases("<text isResponse>x</text>", "<text isResponse>y</text>") + " = x",
+            "0 1",
+            "1 1",
+        ),
+        (
+            cases("<boolean>true</boolean>", "<boolean>false</boolean>"),
+            "0 0",
+            "1 0",
+        ),
+        ("$cc = x".to_string(), "0 0", "1 0"),
+        (text.to_string(), "1 1", "1 1"),
+    ] {
+        let named = r#"<conditionalContent name="cc"><case condition="$b"><text>x</text></case><else><text>y</text></else></conditionalContent>"#;
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/>{named}<answer name="a"><award><when>{when}</when></award></answer><p name="p">$a.creditAchieved $a.numSubmittedResponses</p>"#
+        ))
+        .unwrap();
+        let a = doc
+            .resolve_path("a")
+            .unwrap_or_else(|| panic!("{when}: {:?}", doc.diagnostics()));
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), first, "{when}");
+        common::set(&mut doc, "b", "value", 1.0);
+        let a = doc.resolve_path("a").unwrap();
+        doc.act(a, "submitAnswer", &[]);
+        assert_eq!(common::text(&doc, "p"), then, "{when}");
+    }
+    let some = cases("<math isResponse>x</math>", "<math>y</math>");
+    let doc = load(&format!(
+        r#"<booleanInput name="b"/><answer name="a"><award><when>{some} = x</when></award></answer>"#
+    ))
+    .unwrap();
+    assert!((doc.diagnostics().iter()).any(|d| d.code == "cells-unsupported"));
 }

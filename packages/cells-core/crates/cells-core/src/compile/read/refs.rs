@@ -7412,6 +7412,35 @@ impl<'a> SourceReader<'a> {
         types.all(|ty| ty == Some(first)).then_some(cid)
     }
 
+    /// The one element each branch of choice element `e` of template `t`
+    /// holds, with its branch, where all are of one type and the choice
+    /// shows one: a select that picks one, a conditional with an else. Its
+    /// value is then that of the branch shown (LISTS-2.4, #3715).
+    pub(in crate::compile) fn ones_of_choice(
+        &self,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<Vec<(TemplateId, ElemId)>> {
+        let Body::Choice(cid) = self.outlined(t).elems[e.index()].body else {
+            return None;
+        };
+        let def = self.choice(cid);
+        if def.reactive {
+            self.reactive_choice_of_ones(t, e)?;
+            if !(0..def.branches.len()).any(|k| is_else(def, k)) {
+                return None;
+            }
+        } else if def.num_to_select != Some(1) {
+            return None;
+        }
+        let ones: Vec<(TemplateId, ElemId)> = (def.branches.iter())
+            .map(|&b| Some((b, self.one_elem(b)?)))
+            .collect::<Option<_>>()?;
+        let ty = |&(b, x): &(TemplateId, ElemId)| self.outlined(b).elems[x.index()].component_type;
+        let first = ty(ones.first()?);
+        ones.iter().all(|one| ty(one) == first).then_some(ones)
+    }
+
     /// The types, named for an author, of the elements the cases of a
     /// reactive choice element `e` of template `t` (a `<conditionalContent>`)
     /// hold, when each holds one element and they are of two or more

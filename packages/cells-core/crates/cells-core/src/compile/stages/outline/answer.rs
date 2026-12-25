@@ -714,6 +714,25 @@ impl Outlining<'_> {
                 .unwrap_or_default();
             let mut stack = vec![w_el];
             while let Some(n) = stack.pop() {
+                if n != w_el && self.add_marked_iterations(t, e, n) {
+                    continue;
+                }
+                // A choice whose every branch holds one element marked
+                // `isResponse`: one response, the value of the one shown
+                // (#3715).
+                if n != w_el
+                    && let Some(x) = self.rd().value_elem(t, n)
+                    && let Some(ones) = self.rd().ones_of_choice(t, x)
+                    && ones.iter().all(|&(b, y)| {
+                        let row = &self.outlined(b).elems[y.index()];
+                        row.component_type.default_prop().is_some()
+                            && row.written() != NodeId::NONE
+                            && self.rd().marked_response(row.written())
+                    })
+                {
+                    list_responses.push((x, n));
+                    continue;
+                }
                 // What an element naming an iteration value holds reads
                 // that value, no reference of the document's.
                 let iterates = ["valueName", "indexName"]
@@ -752,79 +771,7 @@ impl Outlining<'_> {
                     list_responses.push((x, n));
                     continue;
                 }
-                let Some(a) = d.attr(n, "isResponse") else {
-                    continue;
-                };
-                let written: String = d
-                    .attr_children(a)
-                    .iter()
-                    .filter(|&&k| d.kind(k) == NodeKind::Text)
-                    .map(|&k| d.str(k))
-                    .collect();
-                if written.trim().eq_ignore_ascii_case("false") {
-                    continue;
-                }
-                // A `<repeat isResponse>`: each element its body holds is
-                // a response of its own, a response per iteration, made
-                // once in the body template, as a repeat a
-                // `<considerAsResponses>` holds makes them (#3680).
-                if let Some(x) = self.rd().value_elem(t, n)
-                    && let Body::Repeat { template: tb } = self.outlined(t).elems[x.index()].body
-                    && matches!(
-                        self.outlined(t).elems[x.index()]
-                            .component_type
-                            .structure_kind(),
-                        Some(StructureKind::Repeat { .. })
-                    )
-                {
-                    let made = self
-                        .settled
-                        .considered_repeats
-                        .get(&(t, e))
-                        .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
-                    if !made {
-                        let mut refs = Vec::new();
-                        let body: Vec<ElemId> = self
-                            .outlined(tb)
-                            .children
-                            .iter()
-                            .filter_map(|c| match c {
-                                Child::Elem(y) => Some(*y),
-                                _ => None,
-                            })
-                            .collect();
-                        for y in body {
-                            let row = &self.outlined(tb).elems[y.index()];
-                            if row.component_type.default_prop().is_none() {
-                                continue;
-                            }
-                            let tag = row.component_type.tag();
-                            let p = self.ar.push_ref(RefPlan::made(
-                                0,
-                                vec![Step::Elem(y)],
-                                None,
-                                RefDisplay::Spelled(
-                                    format!("(each iteration's <{tag}>, a response)").into(),
-                                ),
-                            ));
-                            let r = self
-                                .push_elem(
-                                    tb,
-                                    NodeId::NONE,
-                                    Role::Response.ty(),
-                                    StrId::NONE,
-                                    ROOT_SCOPE,
-                                )
-                                .expect("unnamed");
-                            self.outlined_mut(tb).children.push(Child::Elem(r));
-                            refs.push((p, r));
-                        }
-                        self.settled
-                            .considered_repeats
-                            .entry((t, e))
-                            .or_default()
-                            .push((x, tb, refs));
-                    }
+                if !self.rd().marked_response(n) {
                     continue;
                 }
                 // Of maths or numbers: one math holding the list. Of texts
@@ -1226,6 +1173,7 @@ impl Outlining<'_> {
         list_responses.order_by_key(|&(_, n)| n.index());
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
+            let p = Reader::new(self.dast, &self.settled).through_cases_of_ones(&mut self.ar, t, p);
             self.add_value_response(t, e, p);
         }
         // Each `<list isResponse>` of texts written as references, one
@@ -1384,6 +1332,105 @@ impl Outlining<'_> {
         if let Some(k) = kind {
             self.settled.answer_ref_kind.insert((t, e), k);
         }
+    }
+
+    /// The responses repeat `n`, written in a `<when>` of answer `e`, makes:
+    /// a `<repeat isResponse>`, each element its body holds, and any other
+    /// repeat, each marked `isResponse` in its body. Each is a response per
+    /// iteration, made once in the body template, as a repeat a
+    /// `<considerAsResponses>` holds makes them (#3680, #3715). Whether `n`
+    /// is a repeat that marks any.
+    fn add_marked_iterations(&mut self, t: TemplateId, e: ElemId, n: NodeId) -> bool {
+        let Some(x) = self.rd().value_elem(t, n) else {
+            return false;
+        };
+        let row = &self.outlined(t).elems[x.index()];
+        let Body::Repeat { template: tb } = row.body else {
+            return false;
+        };
+        if !matches!(
+            row.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return false;
+        }
+        let body: Vec<ElemId> = self
+            .outlined(tb)
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(y) => Some(*y),
+                _ => None,
+            })
+            .collect();
+        let d = self.dast;
+        let whole = self.rd().marked_response(n);
+        let mut marked: Vec<ElemId> = Vec::new();
+        for y in body {
+            let row = &self.outlined(tb).elems[y.index()];
+            let (node, valued) = (row.written(), row.component_type.default_prop().is_some());
+            if node == NodeId::NONE {
+                continue;
+            }
+            if whole || self.rd().marked_response(node) {
+                if valued {
+                    marked.push(y);
+                }
+                continue;
+            }
+            // One written further inside (`<math>$v+<math isResponse>$mi</math></math>`).
+            let mut inside: Vec<NodeId> = d.children(node).iter().rev().copied().collect();
+            while let Some(k) = inside.pop() {
+                if d.kind(k) != NodeKind::Element {
+                    continue;
+                }
+                if self.rd().marked_response(k)
+                    && let Some(z) = self.rd().value_elem(tb, k)
+                {
+                    marked.push(z);
+                    continue;
+                }
+                inside.extend(d.children(k).iter().rev());
+            }
+        }
+        if marked.is_empty() && !whole {
+            return false;
+        }
+        let made = self
+            .settled
+            .considered_repeats
+            .get(&(t, e))
+            .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
+        if made {
+            return true;
+        }
+        let mut refs = Vec::new();
+        for y in marked {
+            let tag = self.outlined(tb).elems[y.index()].component_type.tag();
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(y)],
+                None,
+                RefDisplay::Spelled(format!("(each iteration's <{tag}>, a response)").into()),
+            ));
+            let r = self
+                .push_elem(
+                    tb,
+                    NodeId::NONE,
+                    Role::Response.ty(),
+                    StrId::NONE,
+                    ROOT_SCOPE,
+                )
+                .expect("unnamed");
+            self.outlined_mut(tb).children.push(Child::Elem(r));
+            refs.push((p, r));
+        }
+        self.settled
+            .considered_repeats
+            .entry((t, e))
+            .or_default()
+            .push((x, tb, refs));
+        true
     }
 
     /// What tells apart the values an answer records (ADR 0098).
