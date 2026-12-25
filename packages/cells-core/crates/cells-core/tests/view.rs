@@ -6650,12 +6650,11 @@ fn a_choice_input_draws_the_choices_of_the_cases_shown() {
         }]);
         let diff = v.after_tick(&doc, &tick);
         let changed = &diff.elements[&id];
-        let kids = changed.new_children.as_ref().map(Vec::len).or_else(|| {
-            match &changed.new_flat_dast_element {
-                Some(FlatDastElement::Element { children, .. }) => Some(children.len()),
-                _ => None,
-            }
-        });
+        let kids = match (&changed.new_children, &changed.new_flat_dast_element) {
+            (Some(kids), _) => Some(kids.len()),
+            (None, Some(FlatDastElement::Element { children, .. })) => Some(children.len()),
+            _ => None,
+        };
         assert_eq!(kids, Some(shown.len()), "{on}");
         let now = match (&changed.changed_state, &changed.new_flat_dast_element) {
             (Some(state), _) => state["choiceTexts"].clone(),
