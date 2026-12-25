@@ -1415,6 +1415,20 @@ fn lists_sliders_refs_and_boxed_sections_send_how_they_are_drawn() {
     assert_eq!(prop("sec", "titleColorDarkMode"), Some("#3a3a3a".into()));
 }
 
+/// A `<label for>` in a `<setup>` is never drawn, so it names no input
+/// (#4649).
+#[test]
+fn a_label_in_a_setup_names_no_input() {
+    let doc =
+        load(r#"<setup><label for="$t">Your name:</label></setup><textInput name="t"/>"#).unwrap();
+    let codes: Vec<&str> = doc.diagnostics().iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["doenet-a0003"], "{:?}", doc.diagnostics());
+    let (view, root) = view(&doc, DisplayFlags::default());
+    let t = props(element(&root, &view, &doc, "t"));
+    assert_eq!(t.get("externalLabel"), None);
+    assert_eq!(t.get("externalLabelElementId"), None);
+}
+
 /// A `<label for>` written apart from its input names it (#2927): the
 /// input, or the one an answer makes, sends its text as its accessible
 /// name.
@@ -3319,8 +3333,8 @@ fn a_copy_of_a_label_keeps_its_markup() {
 }
 
 /// A bare `$ci.selectedValue` before a choice is sent as the blank, flagged
-/// as one; an extend of it is linked to the entry and stays empty (REFERENCES-1.1's
-/// exception, CORE-REQUESTS row 141).
+/// as one; an extend of it is a text of the same blank (REFERENCES-1.1's
+/// exception, CORE-REQUESTS row 141; #3722).
 #[test]
 fn a_bare_selected_value_before_a_choice_is_the_blank() {
     let mut doc = load(
@@ -3341,12 +3355,12 @@ fn a_bare_selected_value_before_a_choice_is_the_blank() {
             .unwrap();
         props(&root.elements[&id]).clone()
     };
-    // The blank is flagged, to be drawn as one; an empty value is not.
+    // The blank is flagged, to be drawn as one; an extend's is its text.
     let p = text_in(&doc, "p");
     assert_eq!(p["value"], "＿");
     assert_eq!(p["blank"], true);
     let q = text_in(&doc, "q");
-    assert_eq!(q["value"], "");
+    assert_eq!(q["value"], "＿");
     assert!(!q.contains_key("blank"));
     // Once a choice is made the flag is sent false, since an update merges props.
     let ci = doc.resolve_path("ci").unwrap();

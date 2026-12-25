@@ -3631,8 +3631,7 @@ silent; so are an alignment or a border a table tag doesn't take, read as the de
 not written), #2825 (no error box after a tag with an attribute in error), #4037 (`rowNum` and
 `colNum` on a row or a cell of a `<tabular>` are ignored with no warning), #4169 (an empty `slope`
 or `equation` of a `<line>` is read as a blank, with no warning), #4261 (a `<slider>`'s
-`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4271 (`from`,
-`to` and `step` on a `<slider>` holding numbers are ignored with no warning), #4229 (a style attribute
+`step` of 0 or less is no error), #4270 (one blank for now isn't read as not written), #4229 (a style attribute
 written empty on an object, or `styleNumber=""`, is read as no value or `NaN`, with no warning),
 #4483 (`isResponse=" "` is read as false, with no warning), #4615 (and so is `convertBoolean=""`).
 
