@@ -419,7 +419,7 @@ pub(crate) fn row_props(
 fn row_header(r: &mut super::read::Reader<'_>, row: CompIdx) -> bool {
     match r.doc.attr_through(row, "header") {
         Some(h) => !h.trim().eq_ignore_ascii_case("false"),
-        None => r.prop_cell(row, "headerFlag").is_some() && r.bool(row, "headerFlag"),
+        None => r.kept_prop(row, "headerFlag") == Some(1.0),
     }
 }
 
@@ -471,11 +471,13 @@ pub(crate) fn cell_props(
     .collect()
 }
 
-/// The text a cell with no children of its own is prefilled with (its
-/// `prefill`, the text its references show), as the current core's
-/// `text`: an exporter prints it in the cell's place.
+/// The text a cell holding nothing, or white space alone, is prefilled with
+/// (tabular.cell-prefill): its `prefill`, the text its references show, as
+/// the current core's `text`: an exporter prints it in the cell's place.
 fn prefilled_text(r: &mut super::read::Reader<'_>, cell: CompIdx) -> Option<(&'static str, Value)> {
-    if r.doc.children(cell).next().is_some() {
+    let blank =
+        |child| matches!(child, Child::Text(text) if text.chars().all(|c| c.is_ascii_whitespace()));
+    if !r.doc.children(cell).all(blank) {
         return None;
     }
     if let Some(text) = r.doc.attr_text(cell, "prefill") {
@@ -853,8 +855,8 @@ pub(crate) fn spreadsheet_props(
             .into();
         fixed[row][col] = (held_in_sheet(doc, cell, s)
             || all_fixed
-            || r.bool(cell, "fixed")
-            || r.bool(cell, "disabled"))
+            || r.kept_prop(cell, "fixed") == Some(1.0)
+            || r.kept_prop(cell, "disabled") == Some(1.0))
         .into();
     }
     // How many rows and columns stay in view as it scrolls: a whole

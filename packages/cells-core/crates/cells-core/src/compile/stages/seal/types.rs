@@ -514,6 +514,16 @@ impl<'s, 'a> Types<'s, 'a> {
                         | crate::components::AggOp::TextsWith(_),
                     ..
                 }) => PortType::Text,
+                // A periodic set's listing, a math as the set is.
+                Flow::VecOut(head, k)
+                    if matches!(
+                        self.seal.view(t).plan(e).props.get(head.index()),
+                        Some(Source::Flow(Flow::Op(op, _)))
+                            if matches!(**op, OpSpec::Sym(sym) if sym.makes_math_at(*k))
+                    ) =>
+                {
+                    PortType::Math
+                }
                 Flow::Aggregate(_) | Flow::VecOut(..) | Flow::ValueOf(..) => PortType::Num,
                 // The expression when it is math, else the number, which may
                 // itself be held as math (a bound math input's).
@@ -1801,6 +1811,14 @@ impl<'s, 'a> Types<'s, 'a> {
         rows: &mut bool,
         seen: &mut HashSet<(TemplateId, ElemId)>,
     ) {
+        // What a collect gathers from itself a repeat, a choice or another
+        // collect (`from="$r"`): its body, as one found inside it.
+        if let Some(e) = e
+            && !matches!(self.seal.view(t).row(e).body, Body::Plain)
+        {
+            self.gather_body(t, e, component_type, in_repeat, out, varies, rows, seen);
+            return;
+        }
         if let Some(e) = e
             && !seen.insert((t, e))
         {
@@ -1830,64 +1848,21 @@ impl<'s, 'a> Types<'s, 'a> {
                                 !matches!(c, Child::Elem(x)
                                     if tpl.row(*x).component_type == component_type)
                             }));
-                    match row.body {
-                        Body::Repeat { template } => {
-                            self.gather(
-                                template,
-                                None,
-                                component_type,
-                                true,
-                                out,
-                                varies,
-                                rows,
-                                seen,
-                            );
-                        }
-                        Body::Choice(cid) => {
-                            // What a case holds is gathered while it is
-                            // shown (#3848).
-                            let def = &self.seal.choices[cid.index()];
-                            let varying = in_repeat || def.reactive;
-                            for &b in &def.branches {
-                                self.gather(
-                                    b,
-                                    None,
-                                    component_type,
-                                    varying,
-                                    out,
-                                    varies,
-                                    rows,
-                                    seen,
-                                );
-                            }
-                        }
-                        Body::Collect { component_type: ct } => {
-                            // Its children are copies of what it gathered.
-                            if ct == component_type && seen.insert((t, k)) {
-                                let (items, v) = self.collected(t, k, ct);
-                                *varies |= v;
-                                *rows |= self.math_rows.contains(&(t, k));
-                                out.extend(items);
-                            }
-                        }
-                        Body::Plain if row.component_type.collected_through() => {
-                            self.gather(
-                                t,
-                                Some(k),
-                                component_type,
-                                in_repeat,
-                                out,
-                                varies,
-                                rows,
-                                seen,
-                            );
-                        }
-                        Body::Plain => {}
-                    }
+                    self.gather_body(t, k, component_type, in_repeat, out, varies, rows, seen);
                 }
                 // A `$ref` child is a copy of what it names when that is a
                 // component of the type, with the original's ports.
                 Child::Macro(id) => {
+                    // A property or an entry of what it names (`$m.value`)
+                    // is no element: a value, gathered as a math where it
+                    // shows as one.
+                    if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
+                        && let plan = &self.seal.ar.refs[p.index()]
+                        && (plan.prop.is_some() || !plan.entries.is_empty())
+                    {
+                        *rows |= Role::MathValue.ty().gathered_as_math(component_type);
+                        *varies |= in_repeat;
+                    }
                     if let RefChildPlan::Ref(p) = tpl.tables.ref_child_plans[id.index()]
                         && self.seal.ar.refs[p.index()].prop.is_none()
                         && let Walk::Elems(es) = self.walk(t, p).at
@@ -1906,6 +1881,69 @@ impl<'s, 'a> Types<'s, 'a> {
                 }
                 Child::Text(_) => {}
             }
+        }
+    }
+
+    /// [`Self::gather`] of what element `k` of template `t`, no item
+    /// itself, holds: its iterations, its cases, what it gathered, or its
+    /// children.
+    #[allow(clippy::too_many_arguments)]
+    fn gather_body(
+        &mut self,
+        t: TemplateId,
+        k: ElemId,
+        component_type: ComponentType,
+        in_repeat: bool,
+        out: &mut Vec<(TemplateId, ElemId)>,
+        varies: &mut bool,
+        rows: &mut bool,
+        seen: &mut HashSet<(TemplateId, ElemId)>,
+    ) {
+        let row = self.seal.view(t).row(k);
+        match row.body {
+            Body::Repeat { template } => {
+                self.gather(
+                    template,
+                    None,
+                    component_type,
+                    true,
+                    out,
+                    varies,
+                    rows,
+                    seen,
+                );
+            }
+            Body::Choice(cid) => {
+                // What a case holds is gathered while it is
+                // shown (#3848).
+                let def = &self.seal.choices[cid.index()];
+                let varying = in_repeat || def.reactive;
+                for &b in &def.branches {
+                    self.gather(b, None, component_type, varying, out, varies, rows, seen);
+                }
+            }
+            Body::Collect { component_type: ct } => {
+                // Its children are copies of what it gathered.
+                if ct == component_type && seen.insert((t, k)) {
+                    let (items, v) = self.collected(t, k, ct);
+                    *varies |= v;
+                    *rows |= self.math_rows.contains(&(t, k));
+                    out.extend(items);
+                }
+            }
+            Body::Plain if row.component_type.collected_through() => {
+                self.gather(
+                    t,
+                    Some(k),
+                    component_type,
+                    in_repeat,
+                    out,
+                    varies,
+                    rows,
+                    seen,
+                );
+            }
+            Body::Plain => {}
         }
     }
 

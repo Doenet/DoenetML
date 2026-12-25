@@ -610,16 +610,15 @@ pub(super) fn plan_draws_avoiding(
 /// Excludes with each reference to a list whole (`exclude="$l"`) read as
 /// its entries (#3011): a list of a static length spliced into them, and
 /// one math value holding a list (a list input's, whose length can
-/// change) read as its first [`MAX_LIVE_ITEMS`] items, the missing value
-/// past its end, which excludes nothing.
-///
-/// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+/// change) read as its first [`PlanCtx::live_cap`] items, the missing value
+/// past its end, which excludes nothing. A longer one is read whole at load,
+/// and refused as the document runs, never cut.
 fn list_excludes(
     ctx: &mut PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     excludes: Vec<Source>,
 ) -> Result<Vec<Source>> {
-    use crate::components::operators::sort::MAX_LIVE_ITEMS;
+    let cap = ctx.live_cap();
     let mut out = Vec::with_capacity(excludes.len());
     for s in excludes {
         let Source::Flow(Flow::Alias(Arg::Ref(p, crate::compile::ir::Sel::Whole))) = s else {
@@ -635,12 +634,33 @@ fn list_excludes(
                     .entry_math(&ListEntry::Ref(*q))
                     .expect("a reference is math");
                 let held = wiring.hidden(Source::sym_expr(id, crate::program::Post::None));
-                for k in 1..=MAX_LIVE_ITEMS {
-                    let k = wiring.hidden(Source::constant(k as f64));
-                    let item = wiring.hidden(Source::computed(
+                let count = wiring.hidden(Source::computed(
+                    OpSpec::Sym(crate::program::SymKind::ListCount),
+                    vec![held],
+                ));
+                wiring.caps(
+                    count,
+                    cap,
+                    crate::components::operators::sort::MAX_READ_ITEMS,
+                );
+                for k in 1..=cap {
+                    let at = wiring.hidden(Source::constant(k as f64));
+                    let mut item = wiring.hidden(Source::computed(
                         OpSpec::Sym(crate::program::SymKind::ListItem),
-                        vec![held, k],
+                        vec![held, at],
                     ));
+                    // The first reads the count too, missing where there is
+                    // none: a count nothing reads is no cell, and one past
+                    // what is read would go unseen.
+                    if k == 1 {
+                        let any = wiring.hidden(Source::computed(OpSpec::Le, vec![at, count]));
+                        let pick = wiring.hidden(Source::computed_k(OpSpec::Add, any, 1.0));
+                        let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+                        item = wiring.hidden(Source::computed(
+                            OpSpec::Vec(VecOp::Choose { n: 2 }),
+                            vec![pick, missing, item],
+                        ));
+                    }
                     out.push(Source::value_of(item, item));
                 }
             }

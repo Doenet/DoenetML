@@ -1800,13 +1800,19 @@ impl<'a> PlanCtx<'_, 'a> {
     /// parameter (ADR 0049). Its text for the engine is spelled from the
     /// tokens.
     pub(crate) fn sym_tokens(&mut self, toks: &[Token]) -> Result<Source> {
+        let id = self.sym_tokens_id(toks)?;
+        Ok(Source::sym_expr(id, crate::program::Post::None))
+    }
+
+    /// [`Self::sym_tokens`]' expression.
+    pub(crate) fn sym_tokens_id(&mut self, toks: &[Token]) -> Result<ExprId> {
         let src = MathSrc(&[]);
         let id = self.p.rd.parse_tokens(&mut self.p.ar, toks, src)?;
         self.p
             .ar
             .sym_text
             .insert(id, SymText::Spelled(crate::compile::read::spelled(toks)));
-        Ok(Source::sym_expr(id, crate::program::Post::None))
+        Ok(id)
     }
 
     /// The objects `nodes` name, each a reference to it: an element
@@ -3885,6 +3891,24 @@ impl<'a> PlanCtx<'_, 'a> {
             )
         })?;
         self.ref_prop(p, ty.prop_defs()[pi].name)
+    }
+
+    /// How many items the element reads of each collection whose count only
+    /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
+    /// (`LiveNeeds`), up to what an operator reads.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    pub(crate) fn live_cap(&self) -> usize {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
+        self.p
+            .host
+            .live_needs
+            .get(&self.node())
+            .map_or(MAX_LIVE_ITEMS, |&n| {
+                usize::try_from(n)
+                    .unwrap_or(usize::MAX)
+                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+            })
     }
 
     /// How many items the repeat `p` names whole makes, where the DoenetML

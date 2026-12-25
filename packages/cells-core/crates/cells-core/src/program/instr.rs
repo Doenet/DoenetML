@@ -162,17 +162,16 @@ pub enum SymKind {
     },
     /// `n` numbers with `lists` lists among them, each of so many live
     /// items: inputs 2k and 2k + 1 are where list k's items start (from
-    /// 0) and how many are live, of the [`MAX_LIVE_ITEMS`] it has places
-    /// for; the numbers come after those. Its outputs are the numbers
+    /// 0) and how many are live, of the `cap` it has places for; the numbers come after those. Its outputs are the numbers
     /// with each list's items past its live ones taken out, then the
     /// missing value; every one the missing value where a count is none.
-    ///
-    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
     PackLists {
         /// How many numbers.
         n: u8,
         /// How many lists are among them.
         lists: u8,
+        /// How many places each list has.
+        cap: u8,
     },
     // Functions of one variable with domains (ADR 0049). A function is
     // given as its domain and its pieces: `D` is four cells, an
@@ -201,6 +200,12 @@ pub enum SymKind {
     /// d/dv of input 0, where input 1 is a math cell holding the symbol
     /// `v`: a derivative in a function's own variable.
     DerivativeBy,
+    /// An evaluation as a function's formula reads it (`$$h(x)+1`): input
+    /// 0, its expression, where it is symbolic (input 1 is 1) and has one;
+    /// else the function inputs 3.. give (`D`, then one piece) applied to
+    /// the math in input 2: its value where that is a number, else a
+    /// marker of it (`sym::applied`). A math cell.
+    Applied,
     /// A `<curve>`'s Bézier spline's analysis, its inputs
     /// [`SymKind::SampleBezier`]'s: the list of points where coordinate
     /// `kind`'s derivative is 0 (`xCriticalPoints` for 0,
@@ -1957,6 +1962,12 @@ impl SymKind {
         self
     }
 
+    /// Whether output `k`, past the first, is an expression handle too: a
+    /// periodic set's listing.
+    pub(crate) fn makes_math_at(self, k: u8) -> bool {
+        matches!((self, k), (SymKind::PeriodicSet { .. }, 2))
+    }
+
     /// Whether the output is an expression handle (a math cell).
     pub fn makes_math(self) -> bool {
         matches!(
@@ -1967,6 +1978,7 @@ impl SymKind {
                 | SymKind::ClampFunction
                 | SymKind::WrapFunctionPeriodic
                 | SymKind::DerivativeBy
+                | SymKind::Applied
                 | SymKind::Subset { .. }
                 | SymKind::Entry
                 | SymKind::EntryInside
@@ -2181,12 +2193,13 @@ impl OpSpec {
                 SymKind::Join { n, .. } | SymKind::JoinWith { n, .. } | SymKind::Order { n, .. },
             ) => *n as usize,
             OpSpec::Sym(SymKind::Tally { n, k, .. }) => *n as usize + *k as usize,
-            OpSpec::Sym(SymKind::PackLists { n, lists }) => *n as usize + 2 * *lists as usize,
+            OpSpec::Sym(SymKind::PackLists { n, lists, .. }) => *n as usize + 2 * *lists as usize,
             OpSpec::Sym(SymKind::TallyDistinct { n, .. } | SymKind::TextFind { n, .. }) => {
                 *n as usize
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::Applied
                 | SymKind::NearestAlong { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
@@ -2338,6 +2351,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Extrema { .. }) => {
                 n > DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
+            OpSpec::Sym(SymKind::Applied) => n == 3 + DOMAIN_CELLS + PIECE_CELLS,
             // Its size, then any number of entries.
             OpSpec::Sym(SymKind::Grid) => n >= 2,
             // Any number of entries, none included.
@@ -2508,7 +2522,11 @@ mod arity {
                 kinds: 0,
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
-            OpSpec::Sym(SymKind::PackLists { n: 33, lists: 1 }),
+            OpSpec::Sym(SymKind::PackLists {
+                n: 33,
+                lists: 1,
+                cap: 32,
+            }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
@@ -2674,6 +2692,7 @@ mod arity {
             OpSpec::Sym(SymKind::FitPoints),
             OpSpec::Sym(SymKind::PiecewiseCases),
             OpSpec::Sym(SymKind::PiecewisePieces),
+            OpSpec::Sym(SymKind::Applied),
             OpSpec::Sym(SymKind::ExtractMath {
                 what: crate::sym::Extract::Operand,
             }),
@@ -2944,6 +2963,7 @@ mod arity {
                     SymKind::ShownTextAsMath => 132,
                     SymKind::TextListAsMath => 149,
                     SymKind::PiecewisePieces => 133,
+                    SymKind::Applied => 152,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
@@ -3027,6 +3047,7 @@ mod arity {
         for spec in ops {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(

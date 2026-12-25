@@ -160,11 +160,11 @@ fn a_list_made_from_one_thing_is_the_list_of_it() {
         (doc.rendered_text(doc.resolve_path("p").unwrap()), codes)
     };
     for (source, x, shown) in [
-        (r#"<atom name="a" atomicNumber="1"/>"#, "$a", ""),
+        (r#"<atom name="a" atomicNumber="1"/>"#, "$a", r"\text{H}"),
         (
             r#"<repeatForSequence name="r" length="2" valueName="v"><repeatForSequence name="inner" length="1"><atom name="a" atomicNumber="$v"/></repeatForSequence></repeatForSequence>"#,
             "$r[1].inner[1].a",
-            "",
+            r"\text{H}",
         ),
         (r#"<math name="m">x</math>"#, "$m", "x"),
         (r#"<text name="s">hi</text>"#, "$s", "hi"),
@@ -177,7 +177,7 @@ fn a_list_made_from_one_thing_is_the_list_of_it() {
         (
             r#"<repeatForSequence name="r" length="2" valueName="v"><atom atomicNumber="$v"/></repeatForSequence>"#,
             "$r[1]",
-            "",
+            r"\text{H}",
         ),
     ] {
         for way in ["extend", "copy"] {
@@ -195,6 +195,6 @@ fn a_list_made_from_one_thing_is_the_list_of_it() {
         let src = format!(r#"<atom name="a" atomicNumber="1"/><p name="p">{list}</p>"#);
         assert_eq!(shows(&src).1, ["doenet-e0076"], "{list}");
     }
-    let src = r#"<atom name="a" atomicNumber="1"/><p name="p"><list name="l">$a, <atom symbol="C"/></list>$l.numItems</p>"#;
+    let src = r#"<atom name="a" atomicNumber="1"/><p><list name="l">$a, <atom symbol="C"/></list></p><p name="p">$l.numItems</p>"#;
     assert_eq!(shows(src), ("2".into(), vec![]));
 }

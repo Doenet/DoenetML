@@ -51,7 +51,7 @@ component! {
         percentCreditAchieved: aggregate(PercentCredit, ScoredItems),
         // Its credit, but a hand-graded answer's 1 once answered: what a
         // `<cascade>` reads of it as a step (ADR 0062).
-        creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems),
+        creditAchievedForProgress: aggregate(ProgressCredit, ScoredItems) { rendered },
         // The weight it carries (ANSWERS-1.5, #3703): the weight written
         // while what it holds weighs anything, else 0, and 0 when it does
         // not aggregate.

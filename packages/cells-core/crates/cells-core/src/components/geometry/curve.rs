@@ -41,7 +41,7 @@ component! {
         // (ADR 0049): its expression, its variable and its domain; a
         // parametric curve's first coordinate's (ADR 0092); no value for a
         // spline.
-        functionExpr: by_planner,
+        functionExpr: by_planner { rendered },
         variable: by_planner,
         domainMin: by_planner,
         domainMax: by_planner,
@@ -60,7 +60,7 @@ component! {
         // A parametric curve's second coordinate's function, as the props
         // above hold its first's (ADR 0092); no value for a function's
         // graph or a spline.
-        functionExpr2: by_planner,
+        functionExpr2: by_planner { rendered },
         variable2: by_planner,
         domainMin2: by_planner,
         domainMax2: by_planner,

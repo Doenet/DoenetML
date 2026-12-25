@@ -225,3 +225,27 @@ instruction packs their items (`SymKind::PackLists`), which passes no write
 to them. A text read as a number where only the type pass knows it for one
 is the number it writes (`Flow::ValueOf`), not its place in the table of
 texts.
+
+2026-12-25 (#3847): 32 is how many items an element is first compiled to
+read, no longer the most it can. Where a collection has more when the
+document loads, the document is compiled again with that element reading as
+many (`LiveNeeds`, by node; `PlanCtx::live_cap`), up to 254, or 63 for a
+text; an operator's own limits stay (a tally's 64). Three places find it:
+
+- the check, for a count the DoenetML fixes (`check_capped`,
+  `Error::MoreItems`), hidden elements and cases not shown among them;
+- the load, once the structure settles, for a count an input's prefill, a
+  draw or a computed value gives (`Document::settle_load`), again until no
+  collection has more, as what reads a capped list learns its length only
+  once that list is read whole;
+- a state restored (`Document::restore_state`): the document is compiled
+  again, loaded afresh and the state applied to it. Saved state names a
+  cell by its element's key and prop, so it fits either compile.
+
+Past what an element can be compiled to read it is an error at load. That
+is the one diagnostic that can follow from a value and not from the source
+alone, so `diagnose` doesn't give it for a count an input holds. A count a
+reader changes past what is read is refused as before, now at the element's
+own number, which only a load raises. `<tally>`, and `<indexOf>` and
+`<searchSorted>` with a list `target`, now give nothing past what they read
+of their operands, where they answered from the first 32.
