@@ -786,13 +786,14 @@ pub(crate) fn evaluated_named(
 /// with a variable of its own or a domain over the range cut to the
 /// domain, as one piece. The ports are the table's: its expression,
 /// variable and domain, and the `xmin` and `xmax` the samples are spaced
-/// over.
+/// over. `within` is what else the range is cut to.
 pub(crate) fn function_curve(
     ctx: &PlanCtx<'_, '_>,
     wiring: &mut ElemWiring,
     plain: bool,
     [expr, variable]: [Port; 2],
     domain: [Port; 4],
+    within: Option<[Port; 2]>,
     [xmin, xmax]: [Port; 2],
 ) -> [Wire; 3] {
     let [gxmin, gxmax] = graph_range(ctx);
@@ -805,7 +806,7 @@ pub(crate) fn function_curve(
     }
     let gxmin = wiring.hidden_wire(gxmin);
     let gxmax = wiring.hidden_wire(gxmax);
-    let range = wiring.hidden_vector(VecOp::DomainRange, vec![gxmin, gxmax, domain[0], domain[1]]);
+    let range = drawn_range(wiring, [gxmin, gxmax], domain, within);
     let mut inputs = vec![xmin, xmax];
     inputs.extend(one_piece(wiring, expr, variable, domain));
     [
@@ -813,6 +814,22 @@ pub(crate) fn function_curve(
         Wire::own(range[1]),
         Wire::computed(OpSpec::Sym(SymKind::SampleFunction), inputs),
     ]
+}
+
+/// The part of a graph's `range` that a function is drawn over: cut to its
+/// domain, and to `within`.
+pub(crate) fn drawn_range(
+    wiring: &mut ElemWiring,
+    range: [Port; 2],
+    domain: [Port; 4],
+    within: Option<[Port; 2]>,
+) -> Vec<Port> {
+    let mut range = range.to_vec();
+    for [lo, hi] in [Some([domain[0], domain[1]]), within].into_iter().flatten() {
+        range.extend([lo, hi]);
+        range = wiring.hidden_vector(VecOp::DomainRange, range).to_vec();
+    }
+    range
 }
 
 /// A function of one variable as [`SymKind::EvalFunction`] reads one
@@ -1299,6 +1316,7 @@ fn plan_formula(ctx: &mut PlanCtx<'_, '_>, differentiated: Differentiated) -> Re
         parts.plain,
         [eval_port, at.variable],
         domain_ports,
+        None,
         [at.xmin, at.xmax],
     );
     let [d0, d1, d2, d3] = parts.domain;

@@ -385,8 +385,9 @@ fn plan(ctx: &mut PlanCtx<'_, '_>, &fold: &Fold) -> Result<ElemWiring> {
                             if let Some((count, _)) = ctx.piece_items(*p, 0) {
                                 return Some(count.of);
                             }
-                            // Or a point's coordinates.
-                            if !ctx.ref_list_parts(*p) {
+                            // Or a point's coordinates, or a list input's
+                            // entries.
+                            if !ctx.ref_list_parts(*p) && !ctx.names_list_input(*p) {
                                 ctx.names_capped(*p)?;
                             }
                             ctx.capped_items(*p, 0).map(|(count, _)| count.of)

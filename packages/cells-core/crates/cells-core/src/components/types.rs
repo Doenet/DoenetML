@@ -1036,10 +1036,10 @@ fn mismatch_hint(from: ComponentType, to: ComponentType, x: &str) -> Option<Stri
 
 /// Whether a component of type `ty` can stand for whichever of several of
 /// its type an index from a value names (`$r[$i]`, REFERENCES-1.3): its
-/// props are all it shows. Content shows its children, and an input is one
-/// response.
+/// props are all it shows. Content shows its children, as an input of
+/// choices does.
 pub(crate) fn chosen_by_index(ty: ComponentType) -> bool {
-    !ty.is_input()
+    !(ty.is_input() && ty.def().children.built())
         && ty.copyable()
         && (ty.list_entry().is_some() || ty.typing().is_some_and(|t| t.kind != TypeKind::Content))
 }
