@@ -12,10 +12,10 @@ type StyleMap = serde_json::Map<String, serde_json::Value>;
 /// Styles, as a reader resolves them.
 impl Document {
     /// Whether `comp`'s drag flag for a request on its prop `prop`
-    /// ([`drag_flag`](Self::drag_flag)) is false now, so the core API
+    /// (`drag_flag`) is false now, so the core API
     /// refuses the request (ADR 0120, #3369).
     /// A value drawn at its anchor has its `draggable` as an echo, planned
-    /// where read or given by a value ([`echo_cell`](Self::echo_cell)).
+    /// where read or given by a value (`echo_cell`).
     pub fn is_drag_refused(&self, comp: CompIdx, prop: &str, item: bool, alone: bool) -> bool {
         match self
             .drag_flag(comp, prop, item, alone)
