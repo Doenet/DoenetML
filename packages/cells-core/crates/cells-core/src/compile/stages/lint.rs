@@ -2738,7 +2738,7 @@ fn accessibility(
         _ => return None,
     };
     let tag = component_type.tag();
-    let mut args = vec![("component", tag.to_string())];
+    let args = vec![("component", tag.to_string())];
     Some(Diagnostic::accessibility(
         1,
         code,
