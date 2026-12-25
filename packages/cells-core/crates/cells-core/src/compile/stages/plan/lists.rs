@@ -202,7 +202,7 @@ impl<'a> Planning<'a> {
     /// reads whole those of a point or a vector an index names: one in a
     /// repeat's iteration (`$r[2].A.xs`), or a point of a shape or a list
     /// (`$pg.vertices[2].xs`), where the DoenetML fixes it.
-    fn indexed_dims(&mut self, t: TemplateId, p: RefId) -> Option<usize> {
+    pub(super) fn indexed_dims(&mut self, t: TemplateId, p: RefId) -> Option<usize> {
         if let Some((rt, x, _)) = self.vertex_coordinates(t, p) {
             match self.rd.written_spatial(&mut self.ar, rt, x, 0) {
                 None => return Some(2),

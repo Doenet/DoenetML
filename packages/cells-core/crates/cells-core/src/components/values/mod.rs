@@ -310,13 +310,7 @@ fn plan_limited(
     if kind == EntryKind::Math {
         ctx.list_read_opts();
     }
-    // A list whose whole content is a point's coordinates as a list
-    // (`<list>$P.xs</list>`, #2989) is that one value, which a write to
-    // the list passes to the point whole.
-    let entries = match pieces[..] {
-        [ListPiece::Reference(p)] if ctx.ref_list_parts(p) => vec![ListEntry::Ref(p)],
-        _ => ctx.list_entries(pieces.clone(), max)?,
-    };
+    let entries = ctx.list_entries(pieces.clone(), max)?;
     // A repeat whose iterations are each a bare reference (`$ns[$j]`): its
     // iterations are not read as entries yet, so it would be one entry of
     // the whole repeat, a wrong value. Refused (row 175).
@@ -1946,10 +1940,14 @@ pub mod response {
         props {
             response: by_planner { read_by_action },
             // A submit writes it (its answer's `submitAnswer`).
-            submitted: by_planner { written_by_action, expr_of: submitted },
+            submitted: by_planner { written_by_action, infinite, expr_of: submitted },
             value: by_planner { expr_of: submitted },
             // A score: what a renderer colors its input by.
             creditAchieved: by_planner { score },
+            // Of a value the answer records, no input's: the type a host
+            // is told it is, and the name of the component it is the value
+            // of, a space between.
+            recorded: by_planner { text, private, read_by_action },
         }
         actions { submit: submit }
         owner: Answer,

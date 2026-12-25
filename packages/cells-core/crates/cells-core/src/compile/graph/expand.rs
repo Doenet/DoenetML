@@ -512,10 +512,13 @@ impl<'c> Stamp<'c> {
                 }
                 // Its value is no copy of it (REFERENCES-1.3).
                 if rt.def().flags.not_extendable && (through_iteration || reads_as.is_none()) {
-                    self.fail(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        rt.tag()
-                    )));
+                    self.fail(Error::BannedFor {
+                        reason: "names",
+                        message: format!(
+                            "copying a whole <{}>: reference its interface names instead",
+                            rt.tag()
+                        ),
+                    });
                     return;
                 }
                 // A list over a value in an iteration or a pick is its value
