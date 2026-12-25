@@ -77,10 +77,7 @@ describe("a cell's prefill", () => {
         expect(cells).toEqual(["7", "y"]);
     });
 
-    // Known failure (`it.fails`): the cells core sends a cell holding
-    // only white space no `text`, so there is no prefill to draw; the
-    // renderer draws it once the core sends it (a core row, with S).
-    it.fails("is drawn in a cell holding only white space", async () => {
+    it("is drawn in a cell holding only white space", async () => {
         const el = await draw(
             `<tabular><row><cell prefill="7"> </cell><cell prefill="x">\n</cell></row></tabular>`,
         );
