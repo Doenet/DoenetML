@@ -382,6 +382,14 @@ impl Outlining<'_> {
                 }
             }
         };
+        // A copy of an extend of a list copies the list (COPIES-2.1).
+        let (rt, r) = match r != ROOT_SCOPE
+            && self.outlined(t).elems[e.index()].copy.unlinked()
+            && (self.outlined(t).elems[e.index()].component_type).lists_entries()
+        {
+            true => self.list_extended(rt, r),
+            false => (rt, r),
+        };
         // One in a case or an option of what it copies holds itself
         // (NAMES-1.7). One written there directly is reached again while
         // it expands; a case's copies expand on their own, so each would
@@ -3171,7 +3179,7 @@ impl Outlining<'_> {
 
     /// The element reference `m`, read from `scope` of template `t`, names
     /// whole, by a path the document fixes.
-    fn whole_target(
+    pub(super) fn whole_target(
         &mut self,
         t: TemplateId,
         scope: ElemId,

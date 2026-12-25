@@ -649,6 +649,11 @@ impl Record {
             }
         }
         if rw.same_template() {
+            // The components written in a list that is copied are the
+            // copy's clones of them (#4438).
+            if let Content::List(pieces) = &mut self.children.content {
+                rebase_pieces(pieces, rw);
+            }
             return Lost::default();
         }
         // Children name nodes planned where the referent sits. A list's
