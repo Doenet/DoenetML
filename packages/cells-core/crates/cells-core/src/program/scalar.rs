@@ -520,6 +520,14 @@ scalar_ops! {
         exact |d| (d >= 0.0).then_some((A, d)),
         range: a,
     }
+    /// `a`, a boolean counted as 1 or 0 (`convertBoolean`): a request for
+    /// any other number is dropped (#3506).
+    CountedBoolean(a) {
+        missing: reads,
+        eval: a,
+        exact |d| (d == 0.0 || d == 1.0).then_some((A, d)),
+        range: a,
+    }
     /// `a`: a held element's own cell for a value it reads from another
     /// element's, so the hold is on its cell and not on the other's.
     Copy(a) {

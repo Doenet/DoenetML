@@ -697,6 +697,14 @@ impl<'a> Planning<'a> {
             {
                 Source::reference(p)
             }
+            // Any other: it takes 1 or 0 alone, the only values that say
+            // which it is (#3506).
+            ChildValue::Reference(p)
+                if convert_boolean
+                    && self.rd.ref_value_kind(&self.ar, t, *p) == Some(ValueKind::Boolean) =>
+            {
+                Source::op(OpSpec::CountedBoolean, vec![Arg::Ref(*p, Sel::Whole)])
+            }
             // A list of no entries is the missing value where one value is
             // read (ADR 0041, decision 5; ADR 0046); an entry past a list's
             // end reads it through the reference.
