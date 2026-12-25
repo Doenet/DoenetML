@@ -614,14 +614,18 @@ impl<'a> Planning<'a> {
         let mut template = self.rd.template_up(t, plan.hops);
         let mut last = None;
         let mut named = true;
+        let mut in_another = false;
         for (i, step) in plan.steps.iter().enumerate() {
             match step {
+                // After a name in several branches, planned in the first.
+                Step::Elem(_) if in_another => return None,
                 Step::Elem(x) => last = Some(*x),
                 // The one component of the branch asked for.
                 Step::Iface(cid, path)
                     if path.is_empty() && self.rd.choice(*cid).branches.len() > 1 =>
                 {
                     named = false;
+                    in_another = branch? > 0;
                     template = *self.rd.choice(*cid).branches.get(branch?)?;
                     let mut x = self.rd.one_elem(template)?;
                     while let Some(y) = self.rd.group_one_elem(template, x) {
@@ -632,6 +636,7 @@ impl<'a> Planning<'a> {
                 // The one of that name in the branch asked for (`$cc.x`).
                 Step::Iface(cid, path) if self.rd.choice(*cid).branches.len() > 1 => {
                     named = false;
+                    in_another = branch? > 0;
                     template = *self.rd.choice(*cid).branches.get(branch?)?;
                     last = Some(self.rd.iface_member(template, path)?);
                 }

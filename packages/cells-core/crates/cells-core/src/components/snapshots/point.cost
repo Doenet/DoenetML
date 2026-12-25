@@ -10,7 +10,8 @@ a constraint with no object is an error at it, and the point is drawn without it
 an object in a group in the constraint: cells 45 · essential 16 · constant 23 · instrs 2 · components 12
 a constraint in a group applies: cells 31 · essential 6 · constant 19 · instrs 2 · components 4
 constrained to the lines of a repeat: cells 54 · essential 10 · constant 41 · instrs 1 · components 8
-a repeat in a constraint whose count follows a value is refused: cells 63 · essential 17 · constant 34 · instrs 12 · components 9
+a repeat in a constraint whose count follows a value: cells 54 · essential 13 · constant 26 · instrs 13 · components 5
+refused: a repeat of more objects than a constraint reads: cells 20 · essential 4 · constant 16 · instrs 0 · components 3
 a coordinate read from a math list's entry is its number: cells 33 · essential 7 · constant 24 · instrs 2 · components 8
 a drag through a sum of two changeable values leaves that coordinate: cells 25 · essential 5 · constant 20 · instrs 0 · components 6
 numItems after xs counts the coordinates: cells 17 · essential 5 · constant 12 · instrs 0 · components 5
@@ -60,4 +61,6 @@ a point's coordinates from a text are the math it writes: cells 73 · essential 
 a point extended from a text-valued prop is refused: cells 30 · essential 5 · constant 19 · instrs 6 · components 7
 coordinates that are entries of lists of numbers and maths: cells 24 · essential 4 · constant 15 · instrs 5 · components 10
 a list in place of coordinates is a blank, with a warning; in xs, its items: cells 82 · essential 22 · constant 33 · instrs 20 · components 32
+an input that starts with an array gives a blank coordinate, with an info (#3371): cells 41 · essential 7 · constant 15 · instrs 19 · components 5
+a complex coordinate, and symbols in arithmetic over points, keep their math: cells 107 · essential 13 · constant 22 · instrs 67 · components 10
 refused: a list in xs whose count follows a value: cells 30 · essential 7 · constant 13 · instrs 8 · components 7

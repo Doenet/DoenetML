@@ -226,3 +226,62 @@ fn a_boolean_answer_whose_award_reads_another_input_loads_and_grades() {
         assert_eq!(text(&doc), format!("true|{credit}"), "{when}");
     }
 }
+
+/// With no input of its own, an answer's responses are all its awards read,
+/// an input elsewhere and a value beside it alike (ANSWERS-2.1, #4338); with
+/// one of its own, or one `forAnswer` gives it, those alone.
+#[test]
+fn a_value_read_beside_an_input_elsewhere_is_a_response_too() {
+    let of = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(&format!(
+            r#"<graph><point name="P">(1,2)</point></graph><number name="n">3</number><numberList name="l">1 2</numberList>{src}<p name="c">$a.numResponses</p>"#
+        ))
+        .unwrap();
+        common::text(&doc, "c")
+    };
+    let mi = r#"<mathInput name="mi"/>"#;
+    for (src, n) in [
+        (format!("{mi}<answer name='a'><award><when>$P.x > 0 and $mi = 1</when></award></answer>"), "2"),
+        (format!("{mi}<answer name='a'><award><when>$mi = $n</when></award></answer>"), "2"),
+        (format!("{mi}<answer name='a'><award><when>$mi = $l[1] and $mi != $l[2]</when></award></answer>"), "3"),
+        (format!("{mi}<answer name='a'><award><when>$mi = $n</when></award><award><when>$n = $mi</when></award></answer>"), "2"),
+        (format!("{mi}<answer name='a'><award referencesAreResponses='$mi'><when>$mi = $n</when></award></answer>"), "1"),
+        (format!("<answer name='a'>{mi}<award><when>$mi = $n</when></award></answer>"), "1"),
+        ("<mathInput name='mi' forAnswer='$a'/><answer name='a'><award><when>$mi = $n</when></award></answer>".into(), "1"),
+    ] {
+        assert_eq!(of(&src), n, "{src}");
+    }
+}
+
+/// A bare `$a` of an answer with several responses is refused, whatever they
+/// are (ANSWERS-1.2), not the first of them alone.
+#[test]
+fn a_bare_reference_to_an_answer_of_several_values_is_an_error() {
+    let doc = cells_core::testing::test_utils::load(
+        r#"<booleanInput name="b"/><number name="n">3</number>
+        <answer name="a"><award><when>$b or $n = 3</when></award></answer><p>$a</p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0102"));
+}
+
+/// A host's event has the responses in the order the awards read them, an
+/// input elsewhere among the values (ANSWERS-2.1), as the JavaScript core
+/// sends them.
+#[test]
+fn an_events_responses_are_in_the_order_read() {
+    for (when, texts) in [
+        ("$n = $mi", ["3", "7"].as_slice()),
+        ("$mi = $n", &["7", "3"]),
+        ("$n = $m2 and $mi = $k", &["3", "8", "7", "x"]),
+    ] {
+        let mut doc = load(&format!(
+            r#"<number name="n">3</number><math name="k">x</math><mathInput name="mi" prefill="7"/><mathInput name="m2" prefill="8"/><answer name="a"><award><when>{when}</when></award></answer>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        submit(&mut doc, "a");
+        let sent: Vec<String> = (doc.submission(a).into_iter()).map(|r| r.text).collect();
+        assert_eq!(sent, texts, "{when}");
+    }
+}

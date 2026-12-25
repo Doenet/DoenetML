@@ -459,7 +459,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <conditionalContent> inside a <when> is unsupported"
+        reason: "a conditional in a <when> whose cases mark responses of two types is refused at the answer (cells-unsupported), not at the conditional"
         fails:
             - "after the load: shows"
             - 'after the load: no error at "<conditionalContent><case'
@@ -809,7 +809,6 @@ expectedFailures:
             - "after step 14 (submit): o shows"
             - "after step 14 (submit): u shows"
             - "after step 16 (submit): c shows"
-            - "after step 16 (submit): n shows"
             - "after the load: unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 1 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
             - "after step 2 (submit): unexpected error cells-unsupported-attribute at \"referencesAreResponses=\\\"$t[$v]\\\"\""
@@ -940,10 +939,9 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a <repeat> inside a <when> is unsupported"
+        reason: "a <when> that holds a text beside a repeat, and no comparison, is unsupported; the reference is the error"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "$a.currentResponses"'
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when><repeat'
 ```
 
@@ -976,15 +974,6 @@ steps:
           shows: "[x] [t] [answer] ⟦e0091⟧ [answer] 1"
           diagnostics:
               - { level: error, marks: $a1, code: doenet-e0091 }
-expectedFailures:
-    cells:
-        ref: "#3715"
-        reason: "a <select> inside a <when> is refused (cells-unsupported)"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "$a1'
-            - 'unexpected error cells-unsupported at "<answer name=\"a1\"><award><when><select><'
-            - "after step 1 (submit): Error: the cells bridge has no renderer action _error.submitAnswer"
 ```
 
 ```yaml case
@@ -1000,7 +989,7 @@ expect:
 expectedFailures:
     cells:
         ref: "#3715"
-        reason: "a select inside a when is refused, so the answer and its copy are error boxes"
+        reason: "a <when> that holds a math beside a select of texts, and no comparison, is refused, so the answer and its copy are error boxes"
         fails:
             - 'after the load: unexpected error cells-unsupported at "<answer name=\"a\"><award><when>'
 ```

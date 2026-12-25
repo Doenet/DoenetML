@@ -144,6 +144,8 @@ struct Outlining<'a> {
     /// the container copy that made it, so a copy of that copy makes its
     /// clone's clone visible up to the copy's clone, not further.
     clone_stops: HashMap<(TemplateId, ElemId), ElemId>,
+    /// The adder whose children each `_addedChildren` holds (ADR 0138).
+    adder_nodes: HashMap<(TemplateId, ElemId), NodeId>,
     /// The container copies a bare `$ref` child makes (`$p` of a `<p>`),
     /// which no `extend` attribute marks.
     ref_copies: HashSet<(TemplateId, ElemId)>,
@@ -297,6 +299,7 @@ impl<'a> Outlining<'a> {
             lists: Vec::new(),
             over_iterations: Vec::new(),
             clone_stops: HashMap::default(),
+            adder_nodes: HashMap::default(),
             ref_copies: HashSet::default(),
             parse_holders: blank_text::parse_holders(dast),
             math_choices: HashMap::default(),
@@ -353,6 +356,7 @@ impl<'a> Outlining<'a> {
         crate::trace::span("repeat copies").run(|| self.rebuild_repeat_copies());
         self.rebuild_choice_extends();
         self.make_case_lists();
+        self.type_copies_of_substitutes();
         let waiting = self.work.macros.len();
         crate::trace::span("lists").run(|| self.settle_lists());
         self.drop_unlike_case_lists();
@@ -378,6 +382,7 @@ impl<'a> Outlining<'a> {
         let with_props = self.settled.choices.len();
         self.find_copies_of_orders();
         let templates = self.settled.templates.len();
+        self.add_pretzel_boxes();
         crate::trace::span("container refs").run(|| self.make_container_refs());
         {
             let _s = crate::trace::span("container copies");
@@ -1065,8 +1070,13 @@ impl<'a> Outlining<'a> {
         };
         // math-operators group: a `<substitute type="text">` is its text
         // type, told from its literal `type` (ADR 0032).
-        let component_type =
-            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?;
+        let component_type = if d.copy_kind(el) == Some(crate::dast::CopyKind::Extend) {
+            // An extend is of its referent's type, whatever it writes
+            // (`type_copies_of_substitutes`).
+            component_type
+        } else {
+            component_type.substituted(d.attr_peek(el, "type").map(|a| self.rd().attr_text(a)))?
+        };
         // A `<slider type="text">` takes the texts in it as its values, and
         // one holding values, as `<number>`s, them (slider.items).
         let written_type = d.attr_peek(el, "type").and_then(|a| self.rd().attr_text(a));

@@ -30,6 +30,7 @@ pub(crate) mod values;
 // chemistry group
 pub(crate) mod chemistry;
 
+pub(crate) use containers::DESCRIBED_THROUGH;
 pub use containers::SECTION_TAGS;
 pub use decl::*;
 pub use shape::{ListShape, Live};
@@ -2629,6 +2630,13 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether a component of type `ty` is one a graph has no place for, a
+/// paragraph or a division: it isn't drawn there, with a warning at the
+/// graph (graph.children, #4061).
+pub(crate) fn has_no_place_in_a_graph(ty: ComponentType) -> bool {
+    matches!(ty.tag(), "p" | "div") || ty.def().list_item == Some(ListItemRole::Section)
+}
+
 /// Whether attribute `attr` of a `<tag>` is a boolean one read by its
 /// declaration (`AttrKind::Flag`), which may be a condition. `hide` is read
 /// apart (`Planning::hide_condition`), as is a container's hold.
@@ -3389,7 +3397,10 @@ mod tests {
         // settings that input takes from its source (#4426).
         // `may_have_no_coords`: a point made of what may be missing is the
         // blank then (#4592).
-        const PLAN_CTX_METHODS: usize = 274;
+        // `text_written_at`: a point reading a math that is an array (#3371).
+        // `live_repeat_objects`: a constraint to a repeat whose count
+        // follows a value (#3380).
+        const PLAN_CTX_METHODS: usize = 276;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

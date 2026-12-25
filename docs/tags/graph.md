@@ -2185,12 +2185,6 @@ expect:
     shows: "[graph: point]"
     diagnostics:
         - { level: warning, marks: "<graph><point>(1,2)</point>hello<p>para</p><section>sec</section></graph>" }
-expectedFailures:
-    cells:
-        ref: "#4061"
-        reason: "no warning, and the paragraph and the section are drawn in the graph"
-        fails:
-            - "after the load: shows"
 ```
 
 ```yaml case

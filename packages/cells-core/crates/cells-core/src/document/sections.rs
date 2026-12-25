@@ -5,6 +5,18 @@ use super::*;
 use crate::components::{AggOp, Collection, ResponseKind};
 use crate::program::{Op, SymKind};
 
+/// A submission as a host records it ([`Document::take_submitters`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Submitted {
+    /// What was submitted, or pressed.
+    pub comp: CompIdx,
+    /// Which of its submissions it was, from 1.
+    pub number: f64,
+    /// How many attempts it left an answer; NaN where its own submissions
+    /// take none, as under a section-wide check work.
+    pub left: f64,
+}
+
 /// Answers and sections, as a reader sees them: submitting an answer, its
 /// responses and inputs, a section's number and title.
 impl Document {
@@ -35,24 +47,31 @@ impl Document {
         v
     }
 
-    /// An answer's responses as (live cell, submitted cell): its own pair,
-    /// then one per `response` child its awards reference, each once.
+    /// An answer's responses as (live cell, submitted cell), each once: one
+    /// per `response` child its awards reference, in order, and its own
+    /// pair, before them where it is none of theirs.
     pub fn answer_responses(&self, answer: CompIdx) -> Vec<(CellIdx, CellIdx)> {
-        // What a submit copies of `c`: its response, and where it goes.
-        let pair = |c: CompIdx| {
-            let submit = self.component_type(c).def().submit?;
-            let cells = self.comp_cells(c);
-            Some((cells[submit.response], cells[submit.submitted]))
-        };
-        let mut out: Vec<(CellIdx, CellIdx)> = pair(answer).into_iter().collect();
+        let mut out: Vec<(CellIdx, CellIdx)> = Vec::new();
         for r in self.response_components(answer) {
-            if let Some(pair) = pair(r)
+            if let Some(pair) = self.submit_pair(r)
                 && !out.contains(&pair)
             {
                 out.push(pair);
             }
         }
+        if let Some(own) = self.submit_pair(answer)
+            && !out.contains(&own)
+        {
+            out.insert(0, own);
+        }
         out
+    }
+
+    /// What a submit copies of `c`: its response, and where it goes.
+    fn submit_pair(&self, c: CompIdx) -> Option<(CellIdx, CellIdx)> {
+        let submit = self.component_type(c).def().submit?;
+        let cells = self.comp_cells(c);
+        Some((cells[submit.response], cells[submit.submitted]))
     }
 
     /// The entries of `c`'s list response, as (live cells, submitted
@@ -78,8 +97,8 @@ impl Document {
     /// The submitted entries of an answer's own list response, the places
     /// a `<choiceInput selectMultiple>` chose as submitted, in the order
     /// chosen, the missing value past its length (ADR 0077, amended); none
-    /// when its response is one value. Its response is then the first
-    /// that [`answer_recorded`](Self::answer_recorded) gives.
+    /// when its response is one value. Its response is then its own among
+    /// those that [`answer_recorded`](Self::answer_recorded) gives.
     pub fn answer_submitted_list(&self, answer: CompIdx) -> Vec<CellIdx> {
         self.list_response(answer)
             .map(|(_, submitted)| submitted)
@@ -250,20 +269,25 @@ impl Document {
     /// What an answer records at submit, one entry per response: its
     /// submitted cell and the input it reads, none for a value it
     /// records (ADR 0098). Its own response is left out when it reads no
-    /// input (a blank `response=`).
+    /// input (a blank `response=`). In the order the awards read them, an
+    /// input of its own that none reads after those.
     pub fn answer_recorded(&self, answer: CompIdx) -> Vec<(CellIdx, Option<CompIdx>)> {
-        let own = self.component_type(answer).def().submit.is_some();
+        let own = self.submit_pair(answer);
         let responses = self.answer_responses(answer);
         // A boolean answer's own response is its input's, which a `<when>`
         // naming that input has a `response` for too: recorded once. In a
-        // copied answer that one is a copy of the input.
-        let first = responses.first().filter(|_| own).map(|&(live, _)| live);
-        responses
+        // copied answer that one is a copy of the input. The answer's own,
+        // first here, stands in its place, after the `kept` before it.
+        let mut before = None;
+        let mut kept = 0;
+        let mut recorded: Vec<(CellIdx, Option<CompIdx>)> = responses
             .into_iter()
             .enumerate()
             .filter_map(|(k, (response, submitted))| {
                 let read: Vec<CellIdx> = self.reads_through(response).collect();
-                if k > 0 && first.is_some_and(|first| read.contains(&first)) {
+                let is_own = own == Some((response, submitted));
+                if !is_own && own.is_some_and(|(live, _)| read.contains(&live)) {
+                    before.get_or_insert(kept);
                     return None;
                 }
                 let found: Vec<CompIdx> = (CompIdx::below(self.components.len()))
@@ -283,24 +307,89 @@ impl Document {
                     })
                     .or_else(|| found.first().copied())
                     .or_else(|| self.referents_input(answer, k));
-                (input.is_some() || !(own && k == 0)).then_some((submitted, input))
+                let entry = (input.is_some() || !is_own).then_some((submitted, input));
+                kept += usize::from(entry.is_some());
+                entry
+            })
+            .collect();
+        if let Some(place) = before
+            && own.is_some_and(|(_, own)| recorded.first().is_some_and(|&(s, _)| s == own))
+        {
+            recorded[..place].rotate_left(1);
+        }
+        recorded
+    }
+
+    /// What a press, a check work or `autoSubmit` submitted since this was
+    /// last asked, in turn: answers and components scored as one block, and
+    /// before its answers the container whose check work was pressed. Of an
+    /// answer and its extends, which are one answer (REFERENCES-1.9), only
+    /// those that were submitted.
+    pub fn take_submitters(&mut self) -> Vec<Submitted> {
+        let told = std::mem::take(self.submitters.get_mut());
+        told.into_iter()
+            .filter_map(|(key, number, left)| {
+                let comp = self.find_key(key)?;
+                Some(Submitted { comp, number, left })
             })
             .collect()
     }
 
-    /// The answers, and the components scored as one block, that a press, a
-    /// check work or `autoSubmit` submitted since this was last asked, each
-    /// once, in turn: of an answer and its extends, which are submitted as
-    /// one, the ones that were. A submit refused may be among them.
-    pub fn take_submitters(&mut self) -> Vec<CompIdx> {
-        let keys = std::mem::take(self.submitters.get_mut());
-        let mut out: Vec<CompIdx> = Vec::new();
-        for c in keys.into_iter().filter_map(|key| self.find_key(key)) {
-            if !out.contains(&c) {
-                out.push(c);
+    /// The cell that counts the submissions of `scored`, which an extend
+    /// shares with what it extends.
+    fn submissions_cell(&self, scored: CompIdx) -> Option<CellIdx> {
+        let pi = self.component_type(scored).prop_index("numSubmissions")?;
+        self.reads_through(self.comp_cells(scored)[pi]).last()
+    }
+
+    /// What of `fired`, the actions one act carried out, submitted
+    /// something that counts its submissions with `answer`'s.
+    pub(super) fn submitted_with<'a>(
+        &'a self,
+        answer: CompIdx,
+        fired: &'a [(CompIdx, crate::components::Event)],
+    ) -> impl Iterator<Item = CompIdx> + 'a {
+        let count = self.submissions_cell(answer);
+        fired.iter().map(|&(c, _)| c).filter(move |&c| {
+            self.action(c, "submitAnswer").is_some() && self.submissions_cell(c) == count
+        })
+    }
+
+    /// `requests` of an act that carried out `fired`, where each write of
+    /// the count that an answer and its extends share is of the last of
+    /// them: of several writes of one cell the first is kept
+    /// (INTERACTION-2.4).
+    pub(super) fn counted_together(
+        &self,
+        mut requests: Vec<Request>,
+        fired: &[(CompIdx, crate::components::Event)],
+    ) -> Vec<Request> {
+        for &(c, _) in fired {
+            if self.action(c, "submitAnswer").is_none() {
+                continue;
+            }
+            let cells: Vec<CellIdx> = self
+                .submitted_with(c, fired)
+                .filter_map(|c| Some(*self.prop_cells(c, "numSubmissions")?.first()?))
+                .collect();
+            if cells.len() < 2 {
+                continue;
+            }
+            let of = |r: &Request| cells.contains(&r.cell);
+            let last = (requests.iter().filter(|r| of(r))).fold(0.0, |n, r| r.value.max(n));
+            for r in requests.iter_mut().filter(|r| of(r)) {
+                r.value = last;
             }
         }
-        out
+        requests
+    }
+
+    /// The attempts `answer` has left where its own submissions take them;
+    /// None under a section-wide check work, whose presses do, and for
+    /// anything but an answer.
+    pub(super) fn own_attempts_left(&self, answer: CompIdx) -> Option<f64> {
+        let value = |prop| Some(self.cells[self.prop_cells(answer, prop)?.first()?.index()]);
+        (value("delegateCheckWorkToAncestor")? != 1.0).then_some(value("numAttemptsLeft")?)
     }
 
     /// The input response `k` of answer `answer`, an extend built in cells

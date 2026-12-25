@@ -691,6 +691,11 @@ impl Outlining<'_> {
         // (`<math extend="$mi" isResponse/>`) names what it is made from:
         // its extend's reference, else the references it holds (ADR 0098,
         // #2982); a `<list>` is one response, its list of values (#3668).
+        // The types of the components written as responses, and whether a
+        // conditional with no else, a select or a repeat is among them: then
+        // their places are known only as the document runs (TYPES-2.3).
+        let mut types: Vec<ComponentType> = Vec::new();
+        let mut placeless = false;
         let mut list_responses: Vec<(ElemId, NodeId)> = Vec::new();
         let mut entry_lists: Vec<(ElemId, NodeId, ElemId)> = Vec::new();
         for form in &forms {
@@ -714,6 +719,32 @@ impl Outlining<'_> {
                 .unwrap_or_default();
             let mut stack = vec![w_el];
             while let Some(n) = stack.pop() {
+                if n != w_el
+                    && let Some(each) = self.add_marked_iterations(t, e, n)
+                {
+                    types.extend(each);
+                    placeless = true;
+                    continue;
+                }
+                // A choice whose every branch holds one element marked
+                // `isResponse`: one response, the value of the one shown
+                // (#3715).
+                if n != w_el
+                    && let Some(x) = self.rd().value_elem(t, n)
+                    && let Some(ones) = self.rd().ones_of_choice(t, x)
+                    && ones.iter().all(|&(b, y)| {
+                        let row = &self.outlined(b).elems[y.index()];
+                        row.component_type.default_prop().is_some()
+                            && row.written() != NodeId::NONE
+                            && self.rd().marked_response(row.written())
+                    })
+                {
+                    let (b, y) = ones[0];
+                    types.push(self.outlined(b).elems[y.index()].component_type);
+                    placeless |= d.str(n) == "select";
+                    list_responses.push((x, n));
+                    continue;
+                }
                 // What an element naming an iteration value holds reads
                 // that value, no reference of the document's.
                 let iterates = ["valueName", "indexName"]
@@ -752,81 +783,10 @@ impl Outlining<'_> {
                     list_responses.push((x, n));
                     continue;
                 }
-                let Some(a) = d.attr(n, "isResponse") else {
-                    continue;
-                };
-                let written: String = d
-                    .attr_children(a)
-                    .iter()
-                    .filter(|&&k| d.kind(k) == NodeKind::Text)
-                    .map(|&k| d.str(k))
-                    .collect();
-                if written.trim().eq_ignore_ascii_case("false") {
+                if !self.rd().marked_response(n) {
                     continue;
                 }
-                // A `<repeat isResponse>`: each element its body holds is
-                // a response of its own, a response per iteration, made
-                // once in the body template, as a repeat a
-                // `<considerAsResponses>` holds makes them (#3680).
-                if let Some(x) = self.rd().value_elem(t, n)
-                    && let Body::Repeat { template: tb } = self.outlined(t).elems[x.index()].body
-                    && matches!(
-                        self.outlined(t).elems[x.index()]
-                            .component_type
-                            .structure_kind(),
-                        Some(StructureKind::Repeat { .. })
-                    )
-                {
-                    let made = self
-                        .settled
-                        .considered_repeats
-                        .get(&(t, e))
-                        .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
-                    if !made {
-                        let mut refs = Vec::new();
-                        let body: Vec<ElemId> = self
-                            .outlined(tb)
-                            .children
-                            .iter()
-                            .filter_map(|c| match c {
-                                Child::Elem(y) => Some(*y),
-                                _ => None,
-                            })
-                            .collect();
-                        for y in body {
-                            let row = &self.outlined(tb).elems[y.index()];
-                            if row.component_type.default_prop().is_none() {
-                                continue;
-                            }
-                            let tag = row.component_type.tag();
-                            let p = self.ar.push_ref(RefPlan::made(
-                                0,
-                                vec![Step::Elem(y)],
-                                None,
-                                RefDisplay::Spelled(
-                                    format!("(each iteration's <{tag}>, a response)").into(),
-                                ),
-                            ));
-                            let r = self
-                                .push_elem(
-                                    tb,
-                                    NodeId::NONE,
-                                    Role::Response.ty(),
-                                    StrId::NONE,
-                                    ROOT_SCOPE,
-                                )
-                                .expect("unnamed");
-                            self.outlined_mut(tb).children.push(Child::Elem(r));
-                            refs.push((p, r));
-                        }
-                        self.settled
-                            .considered_repeats
-                            .entry((t, e))
-                            .or_default()
-                            .push((x, tb, refs));
-                    }
-                    continue;
-                }
+                types.extend(ComponentType::from_tag(d.str(n)));
                 // Of maths or numbers: one math holding the list. Of texts
                 // written as references: one response of its entries
                 // (#3668). Otherwise (a list of booleans, whose entries a
@@ -916,11 +876,6 @@ impl Outlining<'_> {
         // With an award's `referencesAreResponses`, the references it names
         // are the responses its whens read, and no other (ANSWERS-2.1).
         let selects = !names.is_empty() || !list_responses.is_empty() || !entry_lists.is_empty();
-        // The types of the components written as responses, and whether a
-        // conditional among them has no else: then their places are known
-        // only as the document runs (TYPES-2.3).
-        let mut types: Vec<ComponentType> = Vec::new();
-        let mut placeless = false;
         for &k in &considered {
             let node = self.outlined(t).elems[k.index()].written();
             names.extend(d.children(node).iter().map(|&n| (k, n)));
@@ -1124,17 +1079,18 @@ impl Outlining<'_> {
                     el.written() != NodeId::NONE && el.component_type.response().is_some()
                 })
             });
-        // With no response named or read, every value its whens read is
-        // one, as the current core makes them its potential responses.
+        // With no input of its own and no response named, every value its
+        // whens read is one, beside an input elsewhere they read too
+        // (ANSWERS-2.1).
         let any_response = selects
             || !inputs.is_empty()
             || iteration_read
             || !for_answer.is_empty()
             || d.attr_peek(el, "response").is_some()
-            || !names.is_empty()
-            || reads
-                .iter()
-                .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
+            || !names.is_empty();
+        let beside_input = reads
+            .iter()
+            .any(|&(_, p)| self.rd().input_named(&self.ar, t, p).is_some());
         let mut values: Vec<(ValueKey, ElemId)> = Vec::new();
         for (m, p) in reads {
             let (_, scope, m) = m;
@@ -1196,6 +1152,12 @@ impl Outlining<'_> {
                     r
                 }
             };
+            // Beside an input elsewhere the when reads it as it is, with its
+            // source's settings (`unordered`): the credit is the
+            // submission's.
+            if beside_input && !any_response {
+                continue;
+            }
             // The `$P` stands for the submitted copy of its value.
             self.settled.submitted.insert((t, scope, m), r);
             self.settled.value_reads.insert((t, scope, m));
@@ -1226,6 +1188,7 @@ impl Outlining<'_> {
         list_responses.order_by_key(|&(_, n)| n.index());
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
+            let p = Reader::new(self.dast, &self.settled).through_cases_of_ones(&mut self.ar, t, p);
             self.add_value_response(t, e, p);
         }
         // Each `<list isResponse>` of texts written as references, one
@@ -1384,6 +1347,111 @@ impl Outlining<'_> {
         if let Some(k) = kind {
             self.settled.answer_ref_kind.insert((t, e), k);
         }
+    }
+
+    /// The responses repeat `n`, written in a `<when>` of answer `e`, makes:
+    /// a `<repeat isResponse>`, each element its body holds, and any other
+    /// repeat, each marked `isResponse` in its body. Each is a response per
+    /// iteration, made once in the body template, as a repeat a
+    /// `<considerAsResponses>` holds makes them (#3680, #3715). Their types,
+    /// None where `n` is no repeat that marks any.
+    fn add_marked_iterations(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        n: NodeId,
+    ) -> Option<Vec<ComponentType>> {
+        let x = self.rd().value_elem(t, n)?;
+        let row = &self.outlined(t).elems[x.index()];
+        let Body::Repeat { template: tb } = row.body else {
+            return None;
+        };
+        if !matches!(
+            row.component_type.structure_kind(),
+            Some(StructureKind::Repeat { .. })
+        ) {
+            return None;
+        }
+        let body: Vec<ElemId> = self
+            .outlined(tb)
+            .children
+            .iter()
+            .filter_map(|c| match c {
+                Child::Elem(y) => Some(*y),
+                _ => None,
+            })
+            .collect();
+        let d = self.dast;
+        let whole = self.rd().marked_response(n);
+        let mut marked: Vec<ElemId> = Vec::new();
+        for y in body {
+            let row = &self.outlined(tb).elems[y.index()];
+            let (node, valued) = (row.written(), row.component_type.default_prop().is_some());
+            if node == NodeId::NONE {
+                continue;
+            }
+            if whole || self.rd().marked_response(node) {
+                if valued {
+                    marked.push(y);
+                }
+                continue;
+            }
+            // One written further inside (`<math>$v+<math isResponse>$mi</math></math>`).
+            let mut inside: Vec<NodeId> = d.children(node).iter().rev().copied().collect();
+            while let Some(k) = inside.pop() {
+                if d.kind(k) != NodeKind::Element {
+                    continue;
+                }
+                if self.rd().marked_response(k)
+                    && let Some(z) = self.rd().value_elem(tb, k)
+                {
+                    marked.push(z);
+                    continue;
+                }
+                inside.extend(d.children(k).iter().rev());
+            }
+        }
+        let types: Vec<ComponentType> = (marked.iter())
+            .map(|&y| self.outlined(tb).elems[y.index()].component_type)
+            .collect();
+        if marked.is_empty() && !whole {
+            return None;
+        }
+        let made = self
+            .settled
+            .considered_repeats
+            .get(&(t, e))
+            .is_some_and(|v| v.iter().any(|&(y, _, _)| y == x));
+        if made {
+            return Some(types);
+        }
+        let mut refs = Vec::new();
+        for y in marked {
+            let tag = self.outlined(tb).elems[y.index()].component_type.tag();
+            let p = self.ar.push_ref(RefPlan::made(
+                0,
+                vec![Step::Elem(y)],
+                None,
+                RefDisplay::Spelled(format!("(each iteration's <{tag}>, a response)").into()),
+            ));
+            let r = self
+                .push_elem(
+                    tb,
+                    NodeId::NONE,
+                    Role::Response.ty(),
+                    StrId::NONE,
+                    ROOT_SCOPE,
+                )
+                .expect("unnamed");
+            self.outlined_mut(tb).children.push(Child::Elem(r));
+            refs.push((p, r));
+        }
+        self.settled
+            .considered_repeats
+            .entry((t, e))
+            .or_default()
+            .push((x, tb, refs));
+        Some(types)
     }
 
     /// What tells apart the values an answer records (ADR 0098).

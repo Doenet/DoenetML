@@ -617,6 +617,10 @@ export class CellsCoreWorker implements DoenetCoreWorker {
      * current core's shape (`Answer.js`'s `submitAnswer`); whether any was.
      */
     _recordSubmissions(result: CallResult | undefined): boolean {
+        // A container's check work first, as the current core sends it.
+        for (const event of this._cells.doc?.takeCheckWorkEvents() ?? []) {
+            this._recordEvent(event);
+        }
         const submitted = (result?.answers ?? []).filter((a) => a.submitted);
         for (const answer of submitted) {
             this._recordEvent({
@@ -631,9 +635,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 result: {
                     ...answer.submitted,
                     creditAchieved: answer.creditAchieved,
-                    numSubmissions: answer.numSubmissions,
+                    numSubmissions:
+                        answer.submitted!.numSubmissions ??
+                        answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
-                    numAttemptsLeft: answer.numAttemptsLeft ?? null,
+                    numAttemptsLeft:
+                        answer.submitted!.numAttemptsLeft ??
+                        answer.numAttemptsLeft ??
+                        null,
                 },
             });
         }
