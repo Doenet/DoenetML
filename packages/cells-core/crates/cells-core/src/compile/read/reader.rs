@@ -235,6 +235,12 @@ pub(in crate::compile) struct Arenas {
     pub(in crate::compile) failed_within: Option<(String, usize)>,
 }
 
+/// Where a diagnostic about `node` is reported: nowhere in the document for
+/// a part the compile made of nothing written.
+fn at_written(node: NodeId) -> Option<NodeId> {
+    (node != NodeId::NONE).then_some(node)
+}
+
 impl Arenas {
     /// Arenas to plan a reference in apart from the document's, whose plan
     /// is read and dropped. They start with the document's references: an
@@ -763,7 +769,7 @@ impl Arenas {
         message: &str,
         args: crate::diagnostics::Values,
     ) {
-        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        let mut d = Diagnostic::warning(code, at_written(node), message.into());
         d.args = crate::diagnostics::texts(args);
         if !self
             .warnings
@@ -789,7 +795,7 @@ impl Arenas {
             .warnings
             .iter_mut()
             .rev()
-            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+            .find(|w| w.node == at_written(node) && w.code == code && w.message == message)
         {
             d.attribute = Some(attr.to_string());
         }
@@ -810,7 +816,7 @@ impl Arenas {
             .warnings
             .iter_mut()
             .rev()
-            .find(|w| w.node == Some(node) && w.code == code && w.message == message)
+            .find(|w| w.node == at_written(node) && w.code == code && w.message == message)
         {
             d.attribute = Some(attr.to_string());
         }
@@ -843,17 +849,17 @@ impl Arenas {
         // one (an angle between three lines, ADR 0080), and one of its
         // errors (`doenet-e…`) as an error.
         let mut d = if code.starts_with("doenet-i") {
-            Diagnostic::info(code, Some(node), message.into())
+            Diagnostic::info(code, at_written(node), message.into())
         } else if code.starts_with("doenet-e") {
             // A code of the current core's errors (`doenet-e…`): a mistake
             // the DoenetML proves in an element built all the same (D75; a
             // circuit pretzel's first problem a distractor).
             Diagnostic {
                 kind: crate::diagnostics::Kind::Error,
-                ..Diagnostic::warning(code, Some(node), message.into())
+                ..Diagnostic::warning(code, at_written(node), message.into())
             }
         } else {
-            Diagnostic::warning(code, Some(node), message.into())
+            Diagnostic::warning(code, at_written(node), message.into())
         };
         d.args = args;
         if !self
@@ -888,7 +894,7 @@ impl Arenas {
         message: &str,
         args: crate::diagnostics::Args,
     ) -> Warned {
-        let mut d = Diagnostic::warning(code, Some(node), message.into());
+        let mut d = Diagnostic::warning(code, at_written(node), message.into());
         d.args = args;
         d.attribute = Some(attr.to_string());
         if !self.warnings.iter().any(|w| {
@@ -916,7 +922,7 @@ impl Arenas {
     /// its box is shown where the document places it (DIAGNOSTICS-1.2). Reported
     /// once per node and message.
     pub(in crate::compile) fn error_at(&mut self, node: NodeId, error: &Error) {
-        let d = Diagnostic::error(Some(node), error);
+        let d = Diagnostic::error(at_written(node), error);
         if !self
             .warnings
             .iter()

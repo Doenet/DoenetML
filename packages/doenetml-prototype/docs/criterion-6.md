@@ -162,6 +162,18 @@ Under typing, the hop is mostly the main thread finishing MathQuill's and React'
 - The cells viewer costs 0.39× the JS viewer per extra viewer, and its first viewer costs +154 MB over blank, against JS's +261.
 - The 20 MB budget is still not met (3.7×). Where a viewer's memory goes is in packages/memory-benchmark/README.md.
 
+**A second figure: GC in every worker** (2026-12-25, at 46792cd7e, the same command, 3 runs). measure.mjs forces a GC in the page only, so its total also counts garbage the idle workers haven't collected. MathJax's speech worker leaves most of its start-up as garbage: its heap is about 30 MB before a GC and 12 MB after. The harness now also reads the total a second time, after a GC in every worker, as `totalPssAllGcMB`. The first figure is read before the worker GC and doesn't change; the budget is read against it.
+
+| Scenario | Page GC only (MB) | GC in every worker too (MB) |
+| --- | --- | --- |
+| blank | 176 / 177 / 176 | 176 / 177 / 176 |
+| 1 viewer | 334 / 333 / 333 | 310 / 311 / 311 |
+| 4 viewers | 561 / 559 / 561 | 470 / 470 / 473 |
+| 8 viewers | 857 / 847 / 845 | 670 / 675 / 672 |
+| **Per extra viewer, 1 to 4** | **76 / 75 / 76** | **53 / 53 / 54** |
+
+Of the 76 MB, about 18 MB is the speech worker's garbage and 2.5 MB the core worker's. These runs are on a later build and a different container than the table above (blank 176 against 299), so compare the two columns, not the tables.
+
 **One speech worker for the page's viewers.** This is a measurement prototype behind a flag (`--shared-speech`; the viewer page's `?sharedSpeech=parent`, `packages/benchmark/browser/rust-viewer/shared-speech.ts`), not the viewer's path.
 
 - **What it does:**
