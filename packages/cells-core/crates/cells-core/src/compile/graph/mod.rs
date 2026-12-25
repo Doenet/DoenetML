@@ -1664,6 +1664,10 @@ impl<'c> Stamp<'c> {
                         )
                     {
                         self.blank_source(*id, *post, t, None)
+                    } else if !self.is_symbolic(Comp::Elem(t, e))
+                        && let Some(form) = self.referent_form(*id, t)
+                    {
+                        Def::Alias(form)
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }

@@ -23,6 +23,7 @@ mod clock;
 mod copies;
 mod counters;
 mod display;
+pub(crate) use display::SETTINGS as DISPLAY_SETTINGS;
 mod error_boxes;
 mod functions;
 mod interactive;

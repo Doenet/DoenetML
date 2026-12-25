@@ -172,6 +172,15 @@ pub enum SymKind {
     // `<function>` is one piece on the whole line, its domain `D`.
     /// Input 1.. a function (`D`, then pieces) at input 0.
     EvalFunction,
+    /// Inputs 6.. a function (`D`, then pieces): the parameter of its
+    /// graph's point nearest (input 0, input 1), distances measured in the
+    /// scales of inputs 2 and 3, over the range from input 4 to input 5
+    /// widened by a tenth of its width at each end, NaN for none. Its
+    /// graph is drawn `x = f(y)` when `flipped`.
+    NearestAlong {
+        /// Whether its parameter is the second coordinate.
+        flipped: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -453,10 +462,12 @@ pub enum SymKind {
     /// as written where it is lowered to numbers (`-$n` as `-(-5)`), else
     /// its expression, else its value as a number.
     AsWritten,
-    /// Inputs (expression, value): whether a math is a number as it
+    /// Inputs (expression, value, written): whether a math is a number as it
     /// stands (`isNumber`), or, `numeric`, whether it evaluates to a real
-    /// number (`isNumeric`; #3646), 1 or 0. A math lowered to numbers is
-    /// none as it stands; its planner says otherwise of a literal.
+    /// number (`isNumeric`; #3646), 1 or 0. One lowered to numbers is a
+    /// number as it stands only where it has no text of its own (`2^2` is
+    /// none, VALUES-2.9); a type with no `written` gives its expression
+    /// again.
     MathIs {
         /// `isNumeric`, not `isNumber`.
         numeric: bool,
@@ -2044,7 +2055,8 @@ impl OpSpec {
                 | SymKind::NumberAsMath { .. }
                 | SymKind::MaskList,
             ) => 1,
-            OpSpec::Sym(SymKind::MathNumber | SymKind::MathIs { .. }) => 2,
+            OpSpec::Sym(SymKind::MathNumber) => 2,
+            OpSpec::Sym(SymKind::MathIs { .. }) => 3,
             OpSpec::Sym(SymKind::AsWritten | SymKind::NumberAsWritten { .. }) => 3,
             OpSpec::Sym(SymKind::SlopeIntercept) => 4,
             OpSpec::Sym(SymKind::LineEquation { coeffs }) => {
@@ -2068,6 +2080,7 @@ impl OpSpec {
             }
             OpSpec::Sym(
                 SymKind::EvalFunction
+                | SymKind::NearestAlong { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
                 | SymKind::BezierEnds { .. },
@@ -2200,6 +2213,9 @@ impl OpSpec {
             // A domain and at least one piece, after the input or range.
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
+            }
+            OpSpec::Sym(SymKind::NearestAlong { .. }) => {
+                n > 6 + DOMAIN_CELLS && (n - 6 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::SampleFunction) => {
                 n > 2 + DOMAIN_CELLS && (n - 2 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
@@ -2385,6 +2401,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::TallyDistinct { n: 3, kinds: 0 }),
             OpSpec::Sym(SymKind::EvalFunction),
+            OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -2827,13 +2844,14 @@ mod arity {
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
+                    SymKind::NearestAlong { .. } => 150,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 178;
+    const N_TAGS: usize = 179;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -2897,6 +2915,7 @@ mod arity {
         for spec in ops {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },

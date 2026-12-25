@@ -230,6 +230,13 @@ impl<'a> Outlining<'a> {
             }
         }
         settled.description_refs = description_refs(dast);
+        for n in NodeId::below(dast.len()) {
+            for &c in dast.children(n) {
+                if crate::components::values::math::left_out_of_number(dast, n, c) {
+                    settled.left_out.insert(c);
+                }
+            }
+        }
         Outlining {
             dast,
             settled,
@@ -1541,6 +1548,13 @@ impl<'a> Outlining<'a> {
                 let component_type = found
                     .filter(|k| k.copyable() || k.def().flags.gathered_whole)
                     .ok_or_else(|| Error::BadCollectType(tag.into()).at_attr(&written))?;
+                // What it gathers would be a list of lists (LISTS-2.11).
+                if crate::components::values::list::is_list(component_type) {
+                    let what = format!(
+                        "a <collect> of lists (componentType=\"{tag}\"), a list of lists: write the type of their entries"
+                    );
+                    return Err(Error::Unsupported(what).at_attr(&written));
+                }
                 if let Some(suggestion) = other_case {
                     let collect = d.str(el).to_string();
                     let mut warning = Diagnostic::warning(
@@ -2119,7 +2133,7 @@ fn is_ancestor(tpl: &Outlined, o: ElemId, mut scope: ElemId) -> bool {
 /// source: one name, no index or prop, every element of that name a
 /// `<description>` (#4134). Nothing is allocated for a source with no
 /// named `<description>`.
-fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
+pub(in crate::compile) fn description_refs(dast: &Dast) -> crate::fx::HashSet<NodeId> {
     let literal_name = |n: NodeId| -> Option<&str> {
         let a = dast.attr_peek(n, "name")?;
         match dast.attr_children(a) {

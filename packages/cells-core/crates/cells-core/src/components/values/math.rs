@@ -87,10 +87,10 @@ component! {
         number: computed(OpSpec::Sym(SymKind::MathNumber), [expr, value]) {
             derived, expr_of: number
         },
-        isNumber: computed(OpSpec::Sym(SymKind::MathIs { numeric: false }), [expr, value]) {
+        isNumber: computed(OpSpec::Sym(SymKind::MathIs { numeric: false }), [expr, value, written]) {
             boolean, derived
         },
-        isNumeric: computed(OpSpec::Sym(SymKind::MathIs { numeric: true }), [expr, value]) {
+        isNumeric: computed(OpSpec::Sym(SymKind::MathIs { numeric: true }), [expr, value, written]) {
             boolean, derived
         },
         // Shown neither drawn nor in its parent's text; planned as a
@@ -196,7 +196,8 @@ fn coords_settled(_: &[Token]) -> ComponentType {
 /// Whether a lowered math of type `ty`, whose text is `id`, keeps its
 /// expression made from its leaves whatever its value (VALUES-1.1, #3471):
 /// a `<math>` shows what is written, `$n + 1` as `3 + 1`, not the number
-/// its value is. A lone reference shows its value, and so does text an
+/// its value is. A lone reference shows its referent's text
+/// ([`WrittenForm::Of`]), else its value, and so does text an
 /// evaluation was inlined into (`$$f(1)` shows `11`, as an `<evaluate>`
 /// would); any other type with a math's props (an `<interval>`), only
 /// while its value is missing (ADR 0046).
@@ -227,6 +228,57 @@ pub(crate) fn shows_written(
         ComponentType::Math | ComponentType::Coords | ComponentType::RightHandSide
     ) && !matches!(plans.arena.get(id), Expr::Cell(_))
         && (plans.inlined_refs.is_empty() || !inlines(plans, id))
+}
+
+/// Where the text as written of a component of type `ty`, planned as
+/// `plan`, comes from, for math that reads it (math.content): a lowered
+/// math's own, one reference's referent (`<math>$q</math>`), or none (its
+/// expression, or its number, is all it has).
+pub(crate) enum WrittenForm {
+    Own,
+    Of(crate::compile::api::RefId),
+    None,
+}
+
+/// How many references to a math of one reference a [`WrittenForm`] is
+/// looked for through.
+pub(crate) const MAX_FORMS: u32 = 32;
+
+/// The `value`, `written` and `expr` ports of a type that has a text as
+/// written.
+pub(crate) fn form_ports(ty: ComponentType) -> Option<[usize; 3]> {
+    Some([
+        ty.prop_index("value")?,
+        ty.prop_index("written")?,
+        ty.prop_index("expr")?,
+    ])
+}
+
+/// The [`WrittenForm`] of a component of type `ty` planned as `props`.
+pub(crate) fn written_form(
+    ty: ComponentType,
+    plans: &crate::compile::ir::Plans,
+    props: &[Source],
+) -> WrittenForm {
+    use crate::compile::ir::expr::Expr;
+    let Some(source) = ty.prop_index("written").and_then(|pi| props.get(pi)) else {
+        return WrittenForm::None;
+    };
+    match source {
+        Source::Flow(Flow::MathWritten(id, _)) => match plans.arena.get(*id) {
+            Expr::Cell(p) if !plans.leaf_shapes.contains_key(p) => WrittenForm::Of(*p),
+            _ if shows_written(ty, plans, *id) && plans.arena.any_cell(*id, &|_| true) => {
+                WrittenForm::Own
+            }
+            _ => WrittenForm::None,
+        },
+        // An extend's, or a copy's, is its referent's.
+        Source::Flow(Flow::Alias(Arg::Ref(
+            p,
+            crate::compile::ir::Sel::Whole | crate::compile::ir::Sel::Port(_),
+        ))) => WrittenForm::Of(*p),
+        _ => WrittenForm::None,
+    }
 }
 
 /// The wiring of a type whose props are a math's (`expr`, `value`), as a
@@ -682,6 +734,21 @@ fn planned_math(
             }
         }
     })
+}
+
+/// Whether a `<number>`, node `n` of `d`, leaves out its child `c`: a
+/// point or a vector, which is several numbers and none of what it takes
+/// (DIAGNOSTICS-2.1, #3163).
+pub(crate) fn left_out_of_number(
+    d: &crate::dast::Dast,
+    n: crate::dast::NodeId,
+    c: crate::dast::NodeId,
+) -> bool {
+    use crate::dast::NodeKind::Element;
+    d.kind(c) == Element
+        && matches!(d.str(c), "point" | "vector")
+        && d.kind(n) == Element
+        && d.str(n) == "number"
 }
 
 #[cfg(all(test, feature = "testing"))]
