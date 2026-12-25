@@ -1170,18 +1170,15 @@ impl<'a> Planning<'a> {
                         props[pi] = computed_or_absent(ty, pi);
                     }
                 }
-                // Of digits and decimals, the one it does not write is off,
-                // whatever its source says (`numberDisplay.js`).
+                // Of digits and decimals, the one it does not write is not
+                // given, whatever its source says (`own_settings`).
                 let writes = |n: &str| own_attrs.iter().any(|o| o.eq_ignore_ascii_case(n));
-                for (off, other, value) in [
-                    ("displayDigits", "displayDecimals", 0.0),
-                    ("displayDecimals", "displayDigits", f64::NEG_INFINITY),
-                ] {
+                for (one, other) in crate::compile::ir::COUPLED_SETTINGS {
                     if writes(other)
-                        && !writes(off)
-                        && let Some(pi) = ty.prop_index(off)
+                        && !writes(one)
+                        && let Some(pi) = ty.prop_index(one)
                     {
-                        props[pi] = Source::constant(value);
+                        props[pi] = Source::absent();
                     }
                 }
                 return Ok(());
