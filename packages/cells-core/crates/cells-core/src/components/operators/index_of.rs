@@ -588,8 +588,8 @@ pub(crate) mod list {
         Attrs::of(record).target
     }
 
-    fn one_each(_: &Record, n: usize) -> usize {
-        n
+    fn one_each(_: &Record, n: usize) -> Option<usize> {
+        Some(n)
     }
 
     /// One position per entry of its target, each over the same operand

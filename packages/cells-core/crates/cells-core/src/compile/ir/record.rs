@@ -1440,8 +1440,8 @@ impl Reader<'_> {
     }
 
     /// An attribute's nodes read as a list's entries ([`ListPiece`]):
-    /// split at the spaces outside any bracket pair, a piece that is one
-    /// reference alone a reference, one of text alone text, and one
+    /// split at the commas outside any bracket pair when there is one, else
+    /// at the spaces (LISTS-1.6), a piece that is one reference alone a reference, one of text alone text, and one
     /// mixing them math text (`exclude="$a $b-$a 7"` is three).
     fn parse_attr_entries(
         &self,
@@ -1455,7 +1455,43 @@ impl Reader<'_> {
         let mut frags: Vec<PieceFrag> = Vec::new();
         let mut piece = String::new();
         let mut depth = 0i32;
-        fn end(frags: &mut Vec<PieceFrag>, piece: &mut String, pieces: &mut Vec<ListPiece>) {
+        let bracket = |c: char| match c {
+            '(' | '[' | '{' => 1,
+            ')' | ']' | '}' => -1,
+            _ => 0,
+        };
+        let commas = {
+            let mut depth = 0i32;
+            (nodes.iter())
+                .filter(|&&n| d.kind(n) == NodeKind::Text)
+                .flat_map(|&n| d.str(n).chars())
+                .any(|c| {
+                    depth += bracket(c);
+                    c == ',' && depth <= 0
+                })
+        };
+        fn end(
+            frags: &mut Vec<PieceFrag>,
+            piece: &mut String,
+            pieces: &mut Vec<ListPiece>,
+            commas: bool,
+        ) {
+            if commas {
+                // The spaces around an entry are no part of it, and each
+                // comma separates two, an empty one with nothing there.
+                if frags.is_empty() {
+                    pieces.push(ListPiece::Text(piece.trim().to_string()));
+                    piece.clear();
+                    return;
+                }
+                piece.truncate(piece.trim_end().len());
+                if let Some(PieceFrag::Text(first)) = frags.first_mut() {
+                    *first = first.trim_start().to_string();
+                    if first.is_empty() {
+                        frags.remove(0);
+                    }
+                }
+            }
             if !piece.is_empty() {
                 frags.push(PieceFrag::Text(std::mem::take(piece)));
             }
@@ -1470,13 +1506,13 @@ impl Reader<'_> {
             match d.kind(n) {
                 NodeKind::Text => {
                     for c in d.str(n).chars() {
-                        match c {
-                            '(' | '[' | '{' => depth += 1,
-                            ')' | ']' | '}' => depth -= 1,
-                            _ => {}
-                        }
-                        if c.is_whitespace() && depth <= 0 {
-                            end(&mut frags, &mut piece, &mut pieces);
+                        depth += bracket(c);
+                        let separates = match commas {
+                            true => c == ',',
+                            false => c.is_whitespace(),
+                        };
+                        if separates && depth <= 0 {
+                            end(&mut frags, &mut piece, &mut pieces, commas);
                         } else {
                             piece.push(c);
                         }
@@ -1508,7 +1544,7 @@ impl Reader<'_> {
                 _ => {}
             }
         }
-        end(&mut frags, &mut piece, &mut pieces);
+        end(&mut frags, &mut piece, &mut pieces, commas);
         Ok(pieces)
     }
 

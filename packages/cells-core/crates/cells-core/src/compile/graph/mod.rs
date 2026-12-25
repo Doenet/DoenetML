@@ -1683,7 +1683,12 @@ impl<'c> Stamp<'c> {
                     } else if !self.is_symbolic(Comp::Elem(t, e))
                         && let Some(form) = self.referent_form(*id, t)
                     {
-                        Def::Alias(form)
+                        Def::Alias(match *post {
+                            Post::None => form,
+                            post => {
+                                self.op(t, OpSpec::Sym(SymKind::Normalize { post }), vec![form])
+                            }
+                        })
                     } else {
                         Def::Const(Known::of(f64::NAN))
                     }
@@ -1710,6 +1715,11 @@ impl<'c> Stamp<'c> {
                     if self.port_type(t, e, expr.index()) == PortType::Math {
                         let expr = self.g.port(t, e, expr.index());
                         Def::op(GraphOp::Spec(OpSpec::Sym(SymKind::Evaluate)), vec![expr])
+                    } else if self.port_type(t, e, numeric.index()) == PortType::Text {
+                        // As the build: the number a text writes.
+                        let text = self.g.port(t, e, numeric.index());
+                        let op = SymKind::TextAsNumber { nan: false };
+                        Def::op(GraphOp::Spec(OpSpec::Sym(op)), vec![text])
                     } else {
                         Def::Alias(self.g.port(t, e, numeric.index()))
                     }

@@ -120,10 +120,8 @@ component! {
 
 /// Variable names of the equation (`variables="(s,t)"` or `"s t"`), `x`
 /// and `y` unless exactly two are given.
-fn variables(attrs: &Attrs) -> (String, String) {
-    let names: Vec<String> = attrs
-        .variables
-        .as_ref()
+pub(crate) fn variables(written: Option<&str>) -> (String, String) {
+    let names: Vec<String> = written
         .map(|text| {
             text.split(|c: char| !c.is_alphanumeric())
                 .filter(|s| !s.is_empty())
@@ -163,7 +161,7 @@ fn drag_by_first_point(
 /// made into as a math, and shows in text.
 fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs) -> Wire {
     let at = Props::PORTS;
-    let (vx, vy) = variables(attrs);
+    let (vx, vy) = variables(attrs.variables.as_deref());
     let vx = wiring.hidden(ctx.symbol(&vx));
     let vy = wiring.hidden(ctx.symbol(&vy));
     Wire::computed(
@@ -175,7 +173,7 @@ fn equation_of(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, attrs: &Attrs
 /// Its variables at `port`, a list of two symbols: `variables`'s, else
 /// `x` and `y`. A line's, and an equilibrium line's.
 pub(crate) fn plan_variables(ctx: &mut PlanCtx<'_, '_>, wiring: &mut ElemWiring, port: Port) {
-    let (vx, vy) = variables(&Attrs::of(ctx.record()));
+    let (vx, vy) = variables(Attrs::of(ctx.record()).variables.as_deref());
     let mut args = Vec::with_capacity(4);
     for name in [vx, vy] {
         args.push(wiring.hidden(ctx.symbol(&name)));
@@ -289,7 +287,7 @@ pub(super) fn plan_as(
 
     if let Some(equation) = equation {
         // Equation mode: coefficients are the state, points follow.
-        let (vx, vy) = variables(&attrs);
+        let (vx, vy) = variables(attrs.variables.as_deref());
         let value = ctx.equation_value(&equation, &vx, &vy)?;
         // The equation as written: the math value a reference names, else
         // the text.
@@ -338,7 +336,7 @@ pub(super) fn plan_as(
             vec![at.coeffvar1, at.coeffvar2],
         ));
         // From its coefficients, which keep the scale it was written in.
-        let (vx, vy) = variables(&attrs);
+        let (vx, vy) = variables(attrs.variables.as_deref());
         let vx = wiring.hidden(ctx.symbol(&vx));
         let vy = wiring.hidden(ctx.symbol(&vy));
         // As written while its coefficients are those it was written with
