@@ -162,6 +162,13 @@ steps:
           shows: "[(1,2)] [graph]"
           renders:
               P: { coords: [1, 2] }
+expectedFailures:
+    cells:
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "accepted divergence: a diagnostic is the compile's alone, so the info for the prefill stays once a tuple is typed"
+        fails:
+            - 'after step 2 (typeMath): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
+            - 'after step 3 (drag): unexpected info doenet-i0053 at "<point name=\"P\">$mi</point>"'
 ```
 
 ```yaml case
