@@ -781,11 +781,9 @@ expectedFailures:
             - "after step 5 (submit): p shows"
     cells:
         ref: "#4338"
-        reason: "a choice input's place, a number and the answer's own input beside them aren't all recorded as responses"
+        reason: "a choice input's place not chosen yet is recorded, and shown, as no number response"
         fails:
             - "after step 5 (submit): p shows"
-            - "after step 5 (submit): q shows"
-            - "after step 11 (submit): q shows"
 ```
 
 ```yaml case

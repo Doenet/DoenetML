@@ -1532,12 +1532,15 @@ impl<'a> Outlining<'a> {
                 // A tag in another case is a name, applied with a warning for
                 // one release (NAMES-1.1, #3163).
                 let tag = text.trim();
-                let (found, other_case) = match ComponentType::from_tag(tag) {
+                let (found, other_case) = match ComponentType::from_tag(tag)
+                    .or_else(|| crate::components::values::list::gathered_by_tag(tag))
+                {
                     Some(k) => (Some(k), None),
                     None => match ComponentType::ALL
                         .iter()
                         .filter(|k| !k.def().flags.internal)
                         .flat_map(|&k| k.def().tags.iter().map(move |&t| (t, k)))
+                        .chain(crate::components::values::list::gathered_tags())
                         .find(|(t, _)| t.eq_ignore_ascii_case(tag))
                     {
                         Some((t, k)) => (Some(k), Some(t)),

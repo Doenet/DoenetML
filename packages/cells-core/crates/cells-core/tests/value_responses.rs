@@ -57,14 +57,14 @@ fn an_answer_records_each_value_with_or_without_an_input() {
     )
     .unwrap();
     let a = doc.resolve_path("a").unwrap();
-    assert_eq!(doc.answer_inputs(a).len(), 1);
+    assert_eq!(doc.answer_inputs(a).len(), 0);
     let recorded = doc.answer_recorded(a);
-    assert_eq!(recorded.len(), 2);
-    assert!(recorded[0].1.is_some() && recorded[1].1.is_none());
+    assert_eq!(recorded.len(), 1);
+    assert!(recorded[0].1.is_none());
     type_into(&mut doc, "mi", "3");
     submit(&mut doc, "a");
     assert_eq!(v(&doc, "a", "creditAchieved"), 1.0);
-    assert_eq!(doc.cells[recorded[1].0.index()], 3.0);
+    assert_eq!(doc.cells[recorded[0].0.index()], 3.0);
 }
 
 /// A response of one value has no entry, the first or another, whether its
