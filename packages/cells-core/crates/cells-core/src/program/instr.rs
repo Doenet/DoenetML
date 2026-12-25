@@ -435,8 +435,9 @@ pub enum SymKind {
     ListAtMost {
         /// How many items it keeps; `u32::MAX` for no limit.
         max: u32,
-        /// Whether it is a list of numbers' own value, whose inverse drops
-        /// a value with an entry that is no number too (INTERACTION-1.1).
+        /// Whether it is a list of numbers': each item is evaluated (`1+1`
+        /// is 2), and its inverse drops a value with an entry that is no
+        /// number too (INTERACTION-1.1).
         numbers: bool,
     },
     /// The point the math input 0 holds with as many coordinates, 2 or 3,

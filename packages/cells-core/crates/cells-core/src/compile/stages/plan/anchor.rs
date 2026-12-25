@@ -14,8 +14,8 @@ impl Planning<'_> {
     /// point a drag writes, or `$P`, which a drag moves), else under
     /// `extend` the referent's, else the origin, given. With no graph
     /// above it nothing draws or drags it, so it stays not given, a
-    /// constant that costs no state (ADR 0019); its `anchor` is still
-    /// read, so the attribute is accepted. A copy that aliases
+    /// constant that costs no state (ADR 0019), unless a reference names an
+    /// `anchor`; its `anchor` is still read, so the attribute is accepted. A copy that aliases
     /// its referent's props (a bare copy, a clone) keeps them.
     pub(super) fn plan_anchor(&mut self, t: TemplateId, e: ElemId) -> Result<()> {
         let Elem {
@@ -40,7 +40,7 @@ impl Planning<'_> {
             .then(|| d.attr(node, "anchor"))
             .flatten();
         let coords: [Source; 2] = match attr {
-            _ if !self.rd.under_graph(t, e) => return Ok(()),
+            _ if !self.anchor_named && !self.rd.under_graph(t, e) => return Ok(()),
             Some(a) => match self.rd.plan_point_attr(&mut self.ar, t, scope, a)? {
                 // A math (an input's, `anchor="$ai"`): its `x` and `y`,
                 // its tuple's first and second entries, the blank where it
