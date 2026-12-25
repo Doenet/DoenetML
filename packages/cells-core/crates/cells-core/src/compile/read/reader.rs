@@ -28,6 +28,15 @@ pub(in crate::compile) struct SourceReader<'a> {
 #[derive(Clone, Copy)]
 pub(in crate::compile) struct Reader<'a>(SourceReader<'a>);
 
+impl SourceReader<'_> {
+    /// The type of every element outlined, those no one wrote included.
+    pub(in crate::compile) fn settled_types(
+        &self,
+    ) -> impl Iterator<Item = crate::components::ComponentType> {
+        (self.settled.templates.iter()).flat_map(|t| t.elems.iter().map(|e| e.component_type))
+    }
+}
+
 impl<'a> std::ops::Deref for Reader<'a> {
     type Target = SourceReader<'a>;
 

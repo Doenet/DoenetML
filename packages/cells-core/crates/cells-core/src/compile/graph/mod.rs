@@ -1140,6 +1140,15 @@ impl<'c> Stamp<'c> {
         for i in 0..self.instances.len() {
             let (t, e) = self.instances[i];
             let c = Comp::Elem(t, e);
+            let node = plans.templates[t.index()].row(e).node;
+            for op in self.component_type(c).echoed_settings() {
+                if let Some(&port) = plans.echoes.get(&(node, op)) {
+                    let echo = self.g.port(t, e, port.index());
+                    if !matches!(self.g.defs[echo.index()], Def::Const(_)) {
+                        self.g.view_reads.push(echo);
+                    }
+                }
+            }
             if !placed.contains_key(&c) && !as_value.contains_key(&c) {
                 continue;
             }

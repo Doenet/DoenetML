@@ -2,6 +2,6 @@ its text, its credit held from 0 to 1, selected while chosen: cells 42 · essent
 its text follows what it shows: cells 40 · essential 11 · constant 19 · instrs 10 · components 8
 its selected read inside it is no cycle: cells 30 · essential 5 · constant 17 · instrs 8 · components 5
 a boolean in its text shows as true or false: cells 31 · essential 5 · constant 16 · instrs 10 · components 7
-a choice's math: cells 78 · essential 9 · constant 59 · instrs 10 · components 21
-the math of an answer's choice: cells 58 · essential 10 · constant 32 · instrs 15 · components 11
+a choice's math: cells 71 · essential 9 · constant 52 · instrs 10 · components 21
+the math of an answer's choice: cells 56 · essential 10 · constant 30 · instrs 15 · components 11
 a conditional in its text is the case it shows: cells 40 · essential 5 · constant 22 · instrs 13 · components 7

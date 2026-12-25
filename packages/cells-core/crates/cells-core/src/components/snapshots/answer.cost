@@ -129,6 +129,6 @@ a container's maxNumAttempts passes to an answer that writes none, whose own wri
 the factors of creditByAttempt are numbers to an operator: cells 70 · essential 12 · constant 39 · instrs 18 · components 6
 a value in a text answer's <text> is the text it shows: cells 66 · essential 11 · constant 33 · instrs 21 · components 14
 an evaluation of a function is an answer's or an award's content: cells 77 · essential 24 · constant 25 · instrs 26 · components 9
-a when evaluates a function: cells 86 · essential 22 · constant 27 · instrs 35 · components 17
+a when evaluates a function: cells 89 · essential 22 · constant 29 · instrs 36 · components 19
 a text never equals a math: cells 42 · essential 12 · constant 18 · instrs 11 · components 7
 an answer that can't be built earns nothing, so its document has not full credit: cells 63 · essential 13 · constant 34 · instrs 14 · components 5

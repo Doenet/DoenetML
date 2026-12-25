@@ -132,7 +132,13 @@ impl Planning<'_> {
             let Some(echo) = row.echo else {
                 continue;
             };
-            if !crate::compile::name_read(row.name) {
+            // A number display setting given by a value is read by whatever
+            // shows the component or a value of it (#4419).
+            let shown_by = node != NodeId::NONE
+                && crate::document::DISPLAY_SETTINGS.contains(&row.name)
+                && d.attr_peek(node, row.name)
+                    .is_some_and(|a| self.rd.attr_text(a).is_none());
+            if !shown_by && !crate::compile::name_read(row.name) {
                 continue;
             }
             if !self.planned.echo_defaults.contains_key(&op) {
@@ -476,6 +482,24 @@ impl Planning<'_> {
         scope: ElemId,
         node: NodeId,
     ) -> Result<Option<(RefId, Option<RefId>)>> {
+        // One planned through a choice's names to find no owner would have
+        // them built, though nothing reads it.
+        let n = self.ar.refs.len();
+        let owner = self.entry_owner(t, scope, node)?;
+        let named = |plan: &RefPlan| plan.steps.iter().any(|s| matches!(s, Step::Iface(..)));
+        if owner.is_none() && self.ar.refs[n..].iter().any(named) {
+            self.ar.truncate_refs(n);
+        }
+        Ok(owner)
+    }
+
+    /// [`Self::sole_entry_owner`], leaving the references it planned.
+    fn entry_owner(
+        &mut self,
+        t: TemplateId,
+        scope: ElemId,
+        node: NodeId,
+    ) -> Result<Option<(RefId, Option<RefId>)>> {
         let d = self.rd.dast;
         let mut sole = None;
         for &n in d.children(node) {
@@ -486,23 +510,75 @@ impl Planning<'_> {
                 _ => return Ok(None),
             }
         }
-        let Some(m) = sole.filter(|&m| d.macro_path(m).len() == 1) else {
+        let Some(m) = sole else {
             return Ok(None);
         };
+        if !self.digits_said && d.macro_path(m).len() > 1 {
+            return Ok(None);
+        }
         // A select picking several names no one entry (#3668).
         if self.rd.select_picks(&mut self.ar, t, scope, m).is_some() {
             return Ok(None);
         }
-        let n = self.ar.refs.len();
-        let p = self.rd.plan_ref(&mut self.ar, t, scope, m)?;
+        // One that can't be planned is refused where the content reads it.
+        let Ok(p) = self.rd.plan_ref(&mut self.ar, t, scope, m) else {
+            return Ok(None);
+        };
         // An index into what every case of a conditional declares is each
         // case's, copied case by case when outlining (ADR 0143): no entry
         // of one owner.
         if !self.ar.refs[p.index()].entries.is_empty()
             && matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
         {
-            self.ar.truncate_refs(n);
             return Ok(None);
+        }
+        // A property (`<number>$P.x</number>`), an entry of one, or a
+        // component named through others (`$g.n`, `$r[1].n`): as the
+        // component it is of shows (PROPERTIES-1.1, VALUES-2.1, #4450).
+        // An entry of a list shows by what is written on it too, below.
+        let of_list = !self.ar.refs[p.index()].entries.is_empty()
+            && self
+                .rd
+                .ref_target_type(&self.ar, t, p)?
+                .is_some_and(|ty| ty.list().is_some());
+        if let Some(rp) = self.ar.refs[p.index()].prop.filter(|_| !of_list) {
+            let ty = self.rd.ref_target_type(&self.ar, t, p)?;
+            // A count is a whole number, shown whole.
+            let counts = ty.is_some_and(|ty| ty.is_whole_number_prop(&rp.name()));
+            let shows = !counts
+                && !crate::document::DISPLAY_SETTINGS.contains(&&*rp.name())
+                && matches!(
+                    self.rd.ref_value_kind(&self.ar, t, p),
+                    Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+                );
+            if !shows {
+                return Ok(None);
+            }
+            let mut owner = self.ar.refs[p.index()].clone();
+            owner.entries.clear();
+            owner.prop = None;
+            return Ok(Some((self.ar.push_ref(owner), None)));
+        }
+        // Of what a case shows, only one value: a group or a repeat there is
+        // copied case by case.
+        let one_value = !matches!(self.ar.refs[p.index()].steps.last(), Some(Step::Iface(..)))
+            || matches!(
+                self.rd.ref_value_kind(&self.ar, t, p),
+                Some(ValueKind::Number | ValueKind::Math | ValueKind::Point)
+            );
+        if one_value
+            && self.ar.refs[p.index()].entries.is_empty()
+            && matches!(
+                self.ar.refs[p.index()].steps.last(),
+                Some(Step::Elem(_) | Step::Item(..) | Step::Iface(..) | Step::Named(_))
+            )
+            && self.rd.ref_target_type(&self.ar, t, p)?.is_some_and(|ty| {
+                let own = ty.prop_index("displayDigits").is_some();
+                (own && (d.macro_path(m).len() > 1 || d.macro_has_index(m)))
+                    || (!own && ty.echoed_settings().next().is_some())
+            })
+        {
+            return Ok(Some((p, None)));
         }
         if !d.macro_has_index(m) {
             // A bare reference to what holds its values in a list and
@@ -636,7 +712,7 @@ impl Planning<'_> {
         }
         let whole = self.ar.refs[p.index()].clone();
         let q = self.ar.push_ref(whole);
-        self.setting_of(t, q, name)
+        self.setting_of(t, q, name, false)
     }
 
     /// A `hide` written as an expression (`hide="not $b"`), a condition
@@ -810,7 +886,17 @@ impl Planning<'_> {
                     .filter(|&pi| row.component_type.prop_defs()[pi].from == PropFrom::Display)
                     .map(|pi| Source::alias(Arg::Elem(k, Port::saturating(pi))))
             })),
-            _ => self.ref_setting(t, scope, m, name),
+            // A function holding a math input takes only what the input
+            // writes, not its own defaults (10 digits), as in the current
+            // core; a math or a number holding one takes both (VALUES-2.1).
+            _ => {
+                let defaults = !self
+                    .rd
+                    .own_row(t, e)
+                    .component_type
+                    .plays(crate::components::Role::Function);
+                self.ref_setting(t, scope, m, name, defaults)
+            }
         }
     }
 
@@ -832,7 +918,7 @@ impl Planning<'_> {
         else {
             return Ok(None);
         };
-        self.ref_setting(t, scope, m, name)
+        self.ref_setting(t, scope, m, name, false)
     }
 
     /// Setting `name` of what macro `m` names, when it is one bare name
@@ -845,6 +931,7 @@ impl Planning<'_> {
         scope: ElemId,
         m: NodeId,
         name: &'static str,
+        defaults: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let path = d.macro_path(m);
@@ -869,9 +956,9 @@ impl Planning<'_> {
             let mut owner = self.ar.refs[p.index()].clone();
             owner.prop = None;
             let q = self.ar.push_ref(owner);
-            return self.setting_of(t, q, name);
+            return self.setting_of(t, q, name, defaults);
         }
-        self.setting_of(t, p, name)
+        self.setting_of(t, p, name, defaults)
     }
 
     /// Setting `name` of what reference `p`, naming a component whole,
@@ -881,6 +968,7 @@ impl Planning<'_> {
         t: TemplateId,
         p: RefId,
         name: &'static str,
+        defaults: bool,
     ) -> Result<Option<Source>> {
         let d = self.rd.dast;
         let has_setting = self
@@ -891,10 +979,10 @@ impl Planning<'_> {
             return Ok(None);
         }
         // A math input's own defaults (10 digits, no small number as zero)
-        // are no setting it writes: a reader takes none, and goes on to
-        // its own default, as the current core's sole child passes on no
-        // default (#3630). An extend may write its settings elsewhere.
-        if let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
+        // are no setting it writes: a reader that takes no `defaults` goes
+        // on to its own (#3630). An extend may write its settings elsewhere.
+        if !defaults
+            && let (Some(ty), Some((rt, re))) = self.rd.ref_target(&self.ar, t, p)?
             && crate::components::has_own_display_defaults(ty)
         {
             let el = self.rd.outlined_elem(rt, re)?;

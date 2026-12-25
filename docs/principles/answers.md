@@ -3135,14 +3135,15 @@ steps:
     - { do: typeMath, name: a3, value: "1, 2", expect: { diagnostics: [{ level: info, marks: '<answer name="a1">((1,2),(3,4))</answer>' }, { level: info, marks: '<answer name="a2"><award><math format="latex">\{1,2\}</math></award></answer>' }, { level: info, marks: '<answer name="a3"><award><math format="latex">\left(1,2\right)</math></award></answer>' }] } }
 expectedFailures:
     cells:
-        ref: "#4484, #3949 (decided 2026-12-21; ADR 0013)"
-        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013), and a LaTeX math in an award is cells-bad-math (#4484)"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013)"
         fails:
-            - "after the load: shows"
-            - 'unexpected error cells-bad-math at "<answer name=\"a2\">'
-            - 'unexpected error cells-bad-math at "<answer name=\"a3\">'
             - 'after step 1 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
-            - "after step 2 (typeMath): Error: the cells bridge has no renderer action _error."
+            - 'after step 2 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
+            - 'after step 2 (typeMath): no info at "<answer name=\"a2\"><award><math format=\"latex\">\\{1,2\\}</math></award></answer>"'
+            - 'after step 3 (typeMath): no info at "<answer name=\"a1\">((1,2),(3,4))</answer>"'
+            - 'after step 3 (typeMath): no info at "<answer name=\"a2\"><award><math format=\"latex\">\\{1,2\\}</math></award></answer>"'
+            - 'after step 3 (typeMath): no info at "<answer name=\"a3\"><award><math format=\"latex\">\\left(1,2\\right)</math></award></answer>"'
 ```
 
 ```yaml case
@@ -3428,15 +3429,37 @@ steps:
               - { level: info, marks: '<answer name="a8">$c</answer>' }
 expectedFailures:
     cells:
-        ref: "#4484"
-        reason: "a LaTeX math in an award is cells-bad-math"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "a list entered in a plain input gets no info, a diagnostic decided by what is entered (ADR 0013)"
         fails:
-            - "after the load: cr shows"
-            - 'no error at "<math format=\"latex\">\\{1,2\\}, 3</math>"'
-            - 'no error at "<math format=\"latex\">\\left(1,2\\right), 3</math>"'
-            - 'unexpected error cells-bad-math at "<answer name=\"a4\">'
-            - 'unexpected error cells-bad-math at "<answer name=\"a5\">'
-            - "after step 3 (typeMath): Error: the cells bridge has no renderer action _error."
+            - 'after step 15 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 16 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 16 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 17 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 17 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 17 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'after step 18 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 18 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 18 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'after step 18 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
+            - 'after step 19 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 19 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 19 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'after step 19 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
+            - 'after step 19 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
+            - 'after step 20 (typeMath): no info at "<answer name=\"a7\"><award>$s</award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a2\"><award><math unordered>1,2</math></award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a3\"><award><math unordered>x=1, y=2</math></award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a4\"><award><math format=\"latex\">\\{1,2\\}, 3</math></award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a5\"><award><math format=\"latex\">\\left(1,2\\right), 3</math></award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a6\"><award><math copy=\"$m6\"/></award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a7\"><award>$s</award></answer>"'
+            - 'after step 21 (typeMath): no info at "<answer name=\"a8\">$c</answer>"'
 ```
 
 ```yaml case
