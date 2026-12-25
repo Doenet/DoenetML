@@ -2611,42 +2611,6 @@ expectedFailures:
             - 'after step 6 (typeMath): p shows'
             - 'after step 6 (typeMath): no error at "$cc.x"'
             - 'after step 6 (typeMath): unexpected warning doenet-w0188 at "$g[3]"'
-    cells:
-        ref: "#3811, #4596"
-        reason: "e0094 is at the group, not at the reference, and an index into the group in error is an error of its own (cells-not-indexable)"
-        fails:
-            - 'after the load: p shows'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after the load: unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 1 (setBoolean): p shows'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 1 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 2 (setBoolean): p shows'
-            - 'after step 2 (setBoolean): no error at "$cc.x"'
-            - 'after step 2 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 2 (setBoolean): unexpected error cells-not-indexable at "$g[2]"'
-            - 'after step 3 (load): p shows'
-            - 'after step 3 (load): no error at "$cc.x"'
-            - 'after step 3 (load): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 3 (load): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 3 (load): unexpected warning cells-repeat-count-reads-iterations at ""'
-            - 'after step 4 (setBoolean): p shows'
-            - 'after step 4 (setBoolean): no error at "$cc.x"'
-            - 'after step 4 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 4 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 4 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at ""'
-            - 'after step 5 (setBoolean): p shows'
-            - 'after step 5 (setBoolean): no error at "$cc.x"'
-            - 'after step 5 (setBoolean): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 5 (setBoolean): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 5 (setBoolean): unexpected warning cells-repeat-count-reads-iterations at ""'
-            - 'after step 6 (typeMath): p shows'
-            - 'after step 6 (typeMath): no error at "$cc.x"'
-            - 'after step 6 (typeMath): unexpected error doenet-e0094 at "<group name=\"g\"'
-            - 'after step 6 (typeMath): unexpected error cells-not-indexable at "$g[3]"'
-            - 'after step 6 (typeMath): unexpected warning cells-repeat-count-reads-iterations at ""'
 ```
 
 ```yaml case
@@ -4199,24 +4163,6 @@ expectedFailures:
             - 'after step 2 (load): no error at "$s.x"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$x\"/>"'
             - 'after step 2 (load): unexpected error doenet-e0094 at "<group extend=\"$s.x\"/>"'
-    cells:
-        ref: "#4596, #3894"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0094 at the reference"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
-            - 'after step 1 (setBoolean): no error at "$x"'
-            - 'after step 1 (setBoolean): no error at "$cc.x"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group copy=\"$x\"/>"'
-            - 'after step 2 (load): no error at "$x"'
-            - 'after step 2 (load): no error at "$s.x"'
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 2 (load): unexpected error cells-uncopyable-type at "<group extend=\"$s.x\"/>"'
 ```
 
 ```yaml case
@@ -4236,14 +4182,6 @@ expectedFailures:
             - 'after the load: no error at "$cc.x"'
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$x\"/>"'
             - 'after the load: unexpected error doenet-e0093 at "<group extend=\"$cc.x\"/>"'
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type) at the group, not e0093 at the reference"
-        fails:
-            - 'after the load: no error at "$x"'
-            - 'after the load: no error at "$cc.x"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4256,17 +4194,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type)"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
 ```
 
 ```yaml case
@@ -4286,23 +4213,6 @@ steps:
       name: b
       value: true
       expect: { shows: "[true] 1 [1] [1] [1] [1]" }
-expectedFailures:
-    cells:
-        ref: "#4596"
-        reason: "a <group> made from the name is refused (cells-uncopyable-type): error boxes"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after the load: unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 2 (setBoolean): shows'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 2 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
-            - 'after step 3 (setBoolean): shows'
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$cc.x\"/>"'
-            - 'after step 3 (setBoolean): unexpected error cells-uncopyable-type at "<group extend=\"$x\"/>"'
 ```
 
 ```yaml case

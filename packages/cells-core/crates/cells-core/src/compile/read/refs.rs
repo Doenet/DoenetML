@@ -1678,15 +1678,7 @@ impl<'a> SourceReader<'a> {
         // One an earlier compile found an error on a tag names nothing, its
         // error reported already (#4594).
         if ar.naming_nothing.contains(&m) {
-            return Ok(ar.push_ref(RefPlan {
-                then: None,
-                hops: 0,
-                steps: vec![Step::Nothing],
-                prop: None,
-                entries: Vec::new(),
-                display: RefDisplay::Written,
-                node: m,
-            }));
+            return Ok(ar.push_ref(RefPlan::nothing(m)));
         }
         let key = (t, scope, m);
         let hit = ar
@@ -4550,6 +4542,12 @@ impl<'a> SourceReader<'a> {
                                 {
                                     return Err(several);
                                 }
+                                // Nor a component of a group made from a
+                                // reference in error, that error the only
+                                // one (DIAGNOSTICS-2.4).
+                                if self.group_of_an_error(ar, cur_t, e) {
+                                    return Ok(ar.push_ref(RefPlan::nothing(m)));
+                                }
                                 return Err(if component_type.lists_items() {
                                     Error::CollectionHasNoProp { name, prop }
                                 } else {
@@ -5357,6 +5355,12 @@ impl<'a> SourceReader<'a> {
                         return Err(self.index_into_several(m, cur_t, &held, &index, |n| {
                             format!("the `<{tag}>` holds {n}")
                         }));
+                    }
+                    // A group made from a reference in error holds
+                    // nothing, and an index after it is the blank, that
+                    // error the only one (DIAGNOSTICS-2.4, LISTS-2.4).
+                    _ if self.group_of_an_error(ar, cur_t, e) => {
+                        return Ok(ar.push_ref(RefPlan::nothing(m)));
                     }
                     // A component with no value and no entries. A group of
                     // one passes the index to it (NAMES-1.3), and a
@@ -7142,6 +7146,151 @@ impl<'a> SourceReader<'a> {
             ),
             mark: m,
         })
+    }
+
+    /// The every-branch error of reference `m` to interface name `id` of
+    /// choice `cid` on a group's tag, as sealing gives it where a value
+    /// reads the name: a branch lacks the name (`doenet-e0093`), or its
+    /// components stand for types that join at none (`doenet-e0094`).
+    pub(in crate::compile) fn iface_name_differs(
+        &self,
+        cid: ChoiceId,
+        id: &[NameId],
+        m: NodeId,
+    ) -> Option<Error> {
+        // A property each case gives in a type of its own (`$cc.value`,
+        // #4514) is copied case by case.
+        let [one] = id else {
+            return None;
+        };
+        if self.names().text(*one).starts_with('.') {
+            return None;
+        }
+        let def = self.choice(cid);
+        let what = if def.reactive { "case" } else { "option" };
+        let choice = self.elem_label(def.at.0, def.at.1);
+        let name = self.names().path_text(id);
+        let written = format!("${}", self.dast.macro_written(m));
+        let mut types = Vec::with_capacity(def.branches.len());
+        for (k, &b) in def.branches.iter().enumerate() {
+            match self.iface_hit(b, id) {
+                NameHit::One(x) => types.push(self.stand_type_of(b, x, 0)),
+                NameHit::Ambiguous => return None,
+                NameHit::None => {
+                    let branch = match def.conditions.get(k) {
+                        Some(None) if def.reactive => format!("the `<else>` of `{choice}`"),
+                        _ => format!("{what} {} of `{choice}`", k + 1),
+                    };
+                    return Some(Error::NameMissingInBranch {
+                        written,
+                        reason: format!(
+                            "{branch} has no `{name}`, so what it names would change with what is shown. Give it one, or use a name every {what} has."
+                        ),
+                        choice,
+                        name,
+                        mark: m,
+                    });
+                }
+            }
+        }
+        let first = *types.first()?;
+        let other = *types.iter().find(|&&ty| ty != first)?;
+        if self.iface_collection(cid, id).is_some()
+            || (!types.iter().any(|ty| ty.plays(Role::Group))
+                && crate::components::types::join(&types).is_some())
+        {
+            return None;
+        }
+        Some(Error::NameTypeChangesWithBranch {
+            written,
+            reason: format!(
+                "`{name}` is a `<{}>` in one {what} of `{choice}` and a `<{}>` in another, so its type would change with what is shown. Use the same type, or different names.",
+                first.tag(),
+                other.tag(),
+            ),
+            choice,
+            name,
+            mark: m,
+        })
+    }
+
+    /// The conditional and the group each of its cases names, when
+    /// reference `p` reads interface name of it whole and that is a group
+    /// in every case, of one component too: what a group made from it
+    /// copies, case by case (LISTS-2.4, #4596).
+    pub(in crate::compile) fn iface_group_cases(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ChoiceId, Vec<ElemId>)> {
+        let plan = &ar.refs[p.index()];
+        let Some(Step::Iface(cid, path)) = plan.steps.last() else {
+            return None;
+        };
+        let def = self.choice(*cid);
+        if path.is_empty() || plan.prop.is_some() || !plan.entries.is_empty() || !def.reactive {
+            return None;
+        }
+        let xs: Option<Vec<ElemId>> = def
+            .branches
+            .iter()
+            .map(|&b| match self.iface_hit(b, path) {
+                NameHit::One(x) => {
+                    let el = &self.outlined(b).elems[x.index()];
+                    (el.component_type.plays(Role::Group) && matches!(el.body, Body::Plain))
+                        .then_some(x)
+                }
+                _ => None,
+            })
+            .collect();
+        Some((*cid, xs?))
+    }
+
+    /// The type and the name of the one value the group interface name
+    /// reference `p` reads holds in every case, the name none where the
+    /// cases give it several.
+    pub(in crate::compile) fn iface_value(
+        &self,
+        ar: &Arenas,
+        p: RefId,
+    ) -> Option<(ComponentType, StrId)> {
+        let Some(Step::Iface(cid, path)) = ar.refs[p.index()].steps.last() else {
+            return None;
+        };
+        // With no `<else>` it holds nothing while no case is shown: a
+        // conditional's cases.
+        if !self.choice(*cid).conditions.iter().any(Option::is_none) {
+            return None;
+        }
+        let ty = self.iface_stand_type(*cid, path)?;
+        if !ty.copyable() || ty.symbolic() || ty.plays(Role::Group) {
+            return None;
+        }
+        let mut name = None;
+        for &b in &self.choice(*cid).branches {
+            let x = self.iface_member(b, path)?;
+            let this = self.outlined(b).elems[x.index()].name;
+            if *name.get_or_insert(this) != this {
+                name = Some(StrId::NONE);
+                break;
+            }
+        }
+        Some((ty, name?))
+    }
+
+    /// Whether element `e` of template `t` is a group made from a reference
+    /// an earlier compile found an error: it holds nothing, and what
+    /// reads into it is blank with no error of its own.
+    fn group_of_an_error(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> bool {
+        let el = &self.outlined(t).elems[e.index()];
+        let d = self.dast;
+        !ar.naming_nothing.is_empty()
+            && el.component_type.plays(Role::Group)
+            && el.node != NodeId::NONE
+            && d.attrs(el.node).any(|a| {
+                let children = d.attr_children(a);
+                children.iter().any(|x| ar.naming_nothing.contains(x))
+            })
     }
 
     /// How many components element `x` of template `t` holds, when it is a
