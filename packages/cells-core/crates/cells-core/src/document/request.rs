@@ -270,6 +270,16 @@ impl Document {
         } else {
             self.math_value_cells()
         };
+        // Those whose state is a math's own: its number, or a tuple's.
+        let owned: crate::fx::HashSet<CellIdx> = exact
+            .iter()
+            .map(|&(cell, _)| cell)
+            .filter(|&cell| {
+                self.owned_by(cell, |ty| {
+                    ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
+                })
+            })
+            .collect();
         let mut writes = inv.writes;
         // An answer whose credit depends on what the tick changes was not
         // just submitted (ADR 0097).
@@ -307,9 +317,21 @@ impl Document {
         // not have (5/2 to 2.5): what shows it is shown again.
         let mut exact_changed: Vec<CellIdx> = Vec::new();
         if !sym.state.exact.is_empty() || !exact.is_empty() {
-            let new: crate::fx::FxMap<CellIdx, u32> = exact
+            // A math's own number keeps it as typed; one it reads elsewhere
+            // (a `<number>`'s), the exact number.
+            let new: crate::fx::FxMap<CellIdx, crate::program::Exact> = exact
                 .into_iter()
-                .filter(|(cell, _)| maths.contains(cell))
+                .filter_map(|(cell, h)| {
+                    let own = owned.contains(&cell);
+                    let h = crate::program::Exact::of_typed(sym.engine, crate::sym::Handle::new(h));
+                    let exact = || sym.engine.is_exact_number(h.number());
+                    if own {
+                        Some((cell, h))
+                    } else {
+                        (maths.contains(&cell) && exact())
+                            .then(|| (cell, crate::program::Exact::new(h.number())))
+                    }
+                })
                 .collect();
             for &(cell, _) in &writes {
                 let old = sym.state.exact.remove(&cell);

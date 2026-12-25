@@ -207,7 +207,7 @@ impl Document {
                 "x",
                 json!({
                     "n": number(v),
-                    "m": self.math.engine.saved_form(crate::sym::Handle::new(h), scratch),
+                    "m": self.math.engine.saved_form(h.typed(), scratch),
                 }),
             ),
             // A string id in a number cell, as its text.
@@ -519,6 +519,8 @@ impl Document {
             }
         }
         for (cell, h) in exact {
+            let h =
+                crate::program::Exact::of_typed(&mut self.math.engine, crate::sym::Handle::new(h));
             self.built.sym.exact.insert(cell, h);
         }
         self.recompute();

@@ -431,3 +431,54 @@ fn a_setting_holds_for_what_is_written_and_an_extend_shares_the_content() {
         }
     }
 }
+
+/// A math written as a number shows what is entered as it was entered
+/// (math.content), and is its number to what computes with it, to a point,
+/// and to a math that simplifies it.
+#[test]
+fn a_number_written_in_a_math_keeps_what_is_entered_as_entered() {
+    for (typed, shown, number) in [
+        ("1+1", "1 + 1", "2"),
+        ("2/4", "2/4", "0.5"),
+        ("3^2", "3²", "9"),
+        ("4+(-1)", "4 - 1", "3"),
+    ] {
+        for (math, read) in [("3", "$m"), ("1+2", "$m"), ("(3,7)", "$m.x")] {
+            let mut doc = load(&format!(
+                r#"<math name="m">{math}</math><mathInput name="i">{read}</mathInput><p name="p">{read}</p><p name="n"><number>{read}+1</number></p>"#
+            ))
+            .unwrap();
+            type_into(&mut doc, "i", typed);
+            assert_eq!(text(&doc, "p"), shown, "{typed} into {math}");
+            let n = number.parse::<f64>().unwrap() + 1.0;
+            assert_eq!(text(&doc, "n"), n.to_string(), "{typed} into {math}");
+        }
+        let mut doc = load(
+            r#"<math name="m">(3,7)</math><math name="s" simplify>3</math><mathInput name="i">$m</mathInput><mathInput name="j">$s</mathInput><p name="p">$m</p><p name="q">$s</p>"#,
+        )
+        .unwrap();
+        type_into(&mut doc, "i", &format!("({typed},7)"));
+        assert_eq!(text(&doc, "p"), format!("({shown}, 7)"));
+        type_into(&mut doc, "j", typed);
+        let simple = if typed == "2/4" { "1/2" } else { number };
+        assert_eq!(text(&doc, "q"), simple, "{typed}, simplified");
+    }
+}
+
+/// What was entered comes back from a save as it was entered.
+#[test]
+fn what_is_entered_in_a_number_is_restored_as_entered() {
+    for math in ["3", "1+2", "(3,7)"] {
+        let read = if math.starts_with('(') { "$m.x" } else { "$m" };
+        let source = format!(
+            r#"<math name="m">{math}</math><mathInput name="i">{read}</mathInput><p name="p">{read} <number>{read}</number></p>"#
+        );
+        let mut doc = load(&source).unwrap();
+        type_into(&mut doc, "i", "1+1");
+        assert_eq!(text(&doc, "p"), "1 + 1 2", "{math}");
+        let saved = doc.save_state();
+        let mut fresh = load(&source).unwrap();
+        fresh.restore_state(&saved).unwrap();
+        assert_eq!(text(&fresh, "p"), "1 + 1 2", "{math}, restored");
+    }
+}

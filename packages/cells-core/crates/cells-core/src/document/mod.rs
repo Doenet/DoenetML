@@ -489,7 +489,8 @@ impl Document {
             // in any order.
             #[allow(clippy::iter_over_hash_type)]
             for &h in built.sym.exact.values() {
-                root(f64::from(h));
+                root(h.typed().to_value());
+                root(h.number().to_value());
             }
         });
         // Every handle a value holds by its type is live: a math cell's,
@@ -859,11 +860,29 @@ impl Document {
     }
 
     /// The value of `cell` as what shows it as math reads it: a number
-    /// with an exact form (`1/2`, ADR 0141) as the symbolic number of it.
+    /// with an exact form (`1/2`, ADR 0141) as the symbolic number of it,
+    /// simplified.
     pub(crate) fn shown_value(&self, cell: CellIdx) -> f64 {
         match self.sym.exact.get(&cell) {
-            Some(&h) => crate::program::symbolic(h),
+            Some(h) => crate::program::symbolic(h.number().get()),
             None => self.cells[cell.index()],
+        }
+    }
+
+    /// [`Self::shown_value`] of `cell`, the value of component `c`: as typed
+    /// where `c` is an entry of a math (`$m.x`), which isn't simplified as a
+    /// point's coordinate is.
+    pub(crate) fn shown_value_of(&self, c: CompIdx, cell: CellIdx) -> f64 {
+        let of_math = || {
+            let owner = self.components.settings_from.get(&c).copied();
+            owner.is_some_and(|o| {
+                let ty = self.component_type(o);
+                ty.prop_index("expr").is_some() && ty.prop_index("written").is_some()
+            })
+        };
+        match self.sym.exact.get(&cell) {
+            Some(h) if of_math() => crate::program::symbolic(h.typed().get()),
+            _ => self.shown_value(cell),
         }
     }
 
