@@ -2123,6 +2123,12 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.target_through_one(self.t, p)
     }
 
+    /// Reference `p` to a select of one whose pick is one list written
+    /// whole, as that list; None for any other.
+    pub(crate) fn one_pick_whole(&mut self, p: RefId) -> Option<RefId> {
+        self.p.one_pick_whole(self.t, p)
+    }
+
     /// How a point is constrained to what `p` names: its type's
     /// `constrain_target` declaration; an error when it names
     /// no component in this template or one of a type that is no target.
@@ -3114,10 +3120,23 @@ impl<'a> PlanCtx<'_, 'a> {
         self.p.names_group_of_several(self.t, p)
     }
 
-    /// How many components the `<group>` of several reference `p` names
-    /// holds, and the tag of the first; None for anything else.
+    /// How many components the `<group>` of several reference `p` names,
+    /// or each iteration of the repeat it names is, holds, and the tag of the first; None for anything else.
     pub(crate) fn held_by_group(&self, p: RefId) -> Option<(usize, String)> {
         self.p.held_by_group(self.t, p)
+    }
+
+    /// Whether reference `p` names values of a sort, a shuffle or a tally's
+    /// `categories`, which are of the kind of its operands.
+    pub(crate) fn names_ordered_value(&self, p: RefId) -> bool {
+        self.p.rd.names_ordered_value(&self.p.ar, self.t, p)
+    }
+
+    /// Whether reference `p` names a repeat whose iterations each hold a
+    /// component and text beside it, of which a reader of values would
+    /// leave the text out.
+    pub(crate) fn repeats_with_text(&self, p: RefId) -> bool {
+        self.p.repeats_with_text(self.t, p)
     }
 
     /// How this list reads the text of its items: its literal
@@ -4507,7 +4526,10 @@ impl<'a> PlanCtx<'_, 'a> {
     /// value (#2989). None for any other.
     pub(crate) fn live_point(&mut self, p: RefId) -> Result<Option<[RefId; 2]>> {
         let (rd, ar) = (&self.p.rd, &mut self.p.ar);
-        if !rd.names_live_entry(ar, self.t, p) {
+        if let Some(vertex) = rd.live_vertex(ar, self.t, p, 0) {
+            return Ok(Some(vertex));
+        }
+        if !rd.names_live_entry(ar, self.t, p, 0) {
             return Ok(None);
         }
         Ok(Some([
@@ -4824,6 +4846,11 @@ impl<'a> PlanCtx<'_, 'a> {
             || rd.names_iterations(ar, self.t, p, false)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
+    }
+
+    /// Whether reference `p` names nothing, as an item in error does.
+    pub(crate) fn is_nothing(&self, p: RefId) -> bool {
+        self.p.ar.refs[p.index()].names_nothing()
     }
 
     /// Reference `p` made to name nothing: the blank wherever it is read.
@@ -5288,12 +5315,40 @@ impl<'a> PlanCtx<'_, 'a> {
     /// structure (a group, a repeat, a choice), whose count is not the
     /// compile's.
     pub(crate) fn child_count(&self) -> Option<usize> {
-        let mut n = 0;
+        self.child_count_of(self.e)
+    }
+
+    /// The most components a `held_by` among the element's children
+    /// holds, an `<sbsGroup>`'s panels per row; none when one of the
+    /// children, or of such a one's, is one it can't count
+    /// ([`Self::child_count`]) or a reference.
+    pub(crate) fn most_held_by(&self, held_by: ComponentType) -> Option<usize> {
+        let mut most = 0;
         for c in self.p.rd.list_items(self.t, self.e) {
             match c {
                 Child::Text(_) => {}
                 Child::Elem(k) => {
                     let ty = self.p.rd.owned_row(self.t, self.e, k).component_type;
+                    if ty == held_by {
+                        most = most.max(self.child_count_of(k)?);
+                    } else if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
+                        return None;
+                    }
+                }
+                _ => return None,
+            }
+        }
+        Some(most)
+    }
+
+    /// [`Self::child_count`] of the element `e` beside it in its template.
+    fn child_count_of(&self, e: ElemId) -> Option<usize> {
+        let mut n = 0;
+        for c in self.p.rd.list_items(self.t, e) {
+            match c {
+                Child::Text(_) => {}
+                Child::Elem(k) => {
+                    let ty = self.p.rd.owned_row(self.t, e, k).component_type;
                     if ty.structure_kind().is_some() || ty.def().machinery.is_some() {
                         return None;
                     }

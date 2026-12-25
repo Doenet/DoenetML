@@ -46,6 +46,10 @@ struct CellDef<'a> {
     /// The inputs a symbolic template's inverse may write: every one of a
     /// `<matrix>`'s (ADR 0060), else none.
     template_writes: u64,
+    /// For a stand-in for the pick of a select, that prop of every option:
+    /// the build's pick is any one of them, so a request may land on each,
+    /// whichever the operator reading them would write.
+    options: &'a [GraphNode],
 }
 
 impl<'a> CellDef<'a> {
@@ -70,11 +74,17 @@ impl<'a> CellDef<'a> {
         } else {
             self.def.reads()
         };
+        let options = if self.held_always {
+            &[][..]
+        } else {
+            self.options
+        };
         reads
             .iter()
             .enumerate()
             .filter(move |&(k, _)| crate::program::writes_input(mask, k))
             .map(|(_, &n)| n)
+            .chain(options.iter().copied())
     }
 }
 
@@ -178,7 +188,7 @@ impl Defined {
         self.flags.get(&cell).map_or(&[], Vec::as_slice)
     }
 
-    fn def_of<'a>(&'a self, node: GraphNode, def: &'a Def) -> CellDef<'a> {
+    fn def_of<'a>(&'a self, g: &'a TemplateGraph, node: GraphNode, def: &'a Def) -> CellDef<'a> {
         let cell = self.cell_of(node);
         CellDef {
             node,
@@ -194,6 +204,7 @@ impl Defined {
                 }
                 _ => 0,
             },
+            options: g.select_reads.get(&node).map_or(&[], Vec::as_slice),
         }
     }
 
@@ -227,10 +238,10 @@ impl Defined {
                 continue;
             }
             let def = self.def[cell.index()];
-            edge(self.def_of(def, &g.defs[def.index()]), &mut stack);
+            edge(self.def_of(g, def, &g.defs[def.index()]), &mut stack);
             if let Some(entries) = besides.get(&cell) {
                 for (node, d) in entries {
-                    edge(self.def_of(*node, d), &mut stack);
+                    edge(self.def_of(g, *node, d), &mut stack);
                 }
             }
         }
@@ -488,7 +499,7 @@ impl Defined {
                 stack.push((cell, true));
                 for at in sources_of(cell) {
                     let (node, def) = at.get(g);
-                    for s in self.def_of(node, def).needs() {
+                    for s in self.def_of(g, node, def).needs() {
                         let below = self.cell_of(s);
                         if state[below.index()] == NEW {
                             stack.push((below, false));
@@ -559,7 +570,7 @@ impl Defined {
             *at.get_mut(g) = Def::op(GraphOp::Spec(spec), vec![a, b]);
         }
         let (node, def) = at.get(g);
-        let def = self.def_of(node, def);
+        let def = self.def_of(g, node, def);
         match def.def {
             Def::Given(_) => !def.held_always,
             _ => def.request_targets().any(leads_from),

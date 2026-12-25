@@ -87,6 +87,10 @@ component! {
         data: LivePoints,
         // The names of its equation's variables, as a line's.
         variables: Text,
+        // The current core takes a line's here and follows neither: its
+        // data place it. Taken, and said to do nothing.
+        parallelTo: Written,
+        perpendicularTo: Written,
     }
     children: None,
     planner: Plan(plan),
@@ -99,6 +103,21 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = ElemWiring::of(ComponentType::BestFitLine);
     let attrs = Attrs::of(ctx.record());
     let (x, y) = super::line::variables(attrs.variables.as_deref());
+    for (name, written) in [
+        ("parallelTo", attrs.parallelTo),
+        ("perpendicularTo", attrs.perpendicularTo),
+    ] {
+        if written {
+            ctx.warn_at_attribute(
+                name,
+                "cells-attribute-ignored",
+                &format!(
+                    "the `{name}` attribute is ignored: a `<bestFitLine>` has the direction its `data` give it"
+                ),
+                &[],
+            );
+        }
+    }
     let data = attrs.data;
     let n = data.len();
     let reads_data = ctx.reads_prop("data");

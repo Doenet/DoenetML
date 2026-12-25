@@ -251,8 +251,10 @@ export const Slider: BasicComponent<SliderData> = ({ node, htmlId }) => {
 
     const lastLabelIndex = labels[labels.length - 1]?.index ?? 0;
     const trackWidth = inputWidth || DEFAULT_WIDTH;
+    // The share of the track the labels span, divided first: over a huge
+    // range (`to="1e308"`) the product overflows to Infinity.
     const dataWidth =
-        numItems > 1 ? (trackWidth * lastLabelIndex) / (numItems - 1) : 0;
+        numItems > 1 ? trackWidth * (lastLabelIndex / (numItems - 1)) : 0;
 
     return (
         // `DoenetViewer`'s markup: the label above, then the track, pinned

@@ -383,3 +383,30 @@ fn a_write_past_the_first_entries_of_a_long_list_is_sent_on() {
     doc.act(u, "updateValue", &[]);
     assert_eq!(shown(&doc), "second|a91|second");
 }
+
+/// The running entries over a `<list>`'s entries, read each by its own
+/// place: an entry that is a number beside one that is an expression keeps
+/// its kind, and a long list's entries are each typed by the one they name,
+/// not by every entry (which took a list of 240 half a minute to load).
+#[test]
+fn a_running_sum_over_a_list_reads_each_entry_at_its_place() {
+    let text = |src: &str| {
+        let doc = cells_core::testing::test_utils::load(src).unwrap();
+        doc.rendered_text(doc.resolve_path("p").unwrap())
+    };
+    assert_eq!(
+        text(
+            r#"<list name="l">1 x 3</list><p name="p"><cumulativeSum>$l</cumulativeSum> | <differences>$l</differences> | $l[1] | $l[2] | $l[3]</p>"#
+        ),
+        "1, 1 + x, 1 + x + 3 | x - 1, 3 - x | 1 | x | 3"
+    );
+    let numbers: Vec<String> = (1..=100).map(|k| k.to_string()).collect();
+    let sums: Vec<String> = (1..=100).map(|k| (k * (k + 1) / 2).to_string()).collect();
+    assert_eq!(
+        text(&format!(
+            r#"<list name="l">{}</list><p name="p"><cumulativeSum>$l</cumulativeSum></p>"#,
+            numbers.join(" ")
+        )),
+        sums.join(", ")
+    );
+}

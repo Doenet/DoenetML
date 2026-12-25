@@ -331,7 +331,14 @@ impl<'a> Planning<'a> {
                 other => other,
             };
             let plan = match planned {
-                Ok(p) => RefChildPlan::Ref(p),
+                Ok(p) => {
+                    if self.ar.refs[p.index()].prop.is_some()
+                        && self.rd.ordered_kind(&self.ar, t, p) == Some(ValueKind::Boolean)
+                    {
+                        self.ar.boolean_refs.insert(p);
+                    }
+                    RefChildPlan::Ref(p)
+                }
                 // A reference that cannot be planned is boxed where it
                 // stands (ADR 0027).
                 Err(error) => {
@@ -458,6 +465,26 @@ impl<'a> Planning<'a> {
     /// settled. None, changing nothing, where that has two coordinates.
     fn follow(&mut self, f: &FollowDims) -> Option<()> {
         let (t, e) = f.at;
+        // A vertex of a shape whose dimension is its points' (ADR 0137).
+        if let Some([third, dims]) = self.rd.live_vertex(&mut self.ar, t, f.p, 0) {
+            // Held as math: the number it is.
+            let props = &mut self.tables[t.index()].plans[e.index()].props;
+            // One-way: a change of it would reach the value through the
+            // shape's points and its dimension both.
+            use crate::program::SymKind;
+            props.push(Source::reference(third));
+            let held = Port::table(props.len() - 1);
+            props.push(Source::value_of(held, held));
+            let number = Port::table(props.len() - 1);
+            let as_math = SymKind::NumberAsMath {
+                writes: false,
+                symbolic: false,
+            };
+            props.push(Source::computed(OpSpec::Sym(as_math), vec![number]));
+            let math = Port::table(props.len() - 1);
+            let third = Source::computed(OpSpec::Sym(SymKind::Evaluate), vec![math]);
+            return self.take_dims(f, Some(dims), third);
+        }
         let (rt, re) = self.item_target(t, f.p)?;
         let ty = self.rd.referent_row(rt, re).component_type;
         let sel = self.ar.refs[f.p.index()]
@@ -489,6 +516,13 @@ impl<'a> Planning<'a> {
             .rd
             .plan_with_prop(&mut self.ar, t, f.p, names[1])
             .ok()?;
+        self.take_dims(f, count, Source::reference(third))
+    }
+
+    /// What `f` makes of the dimension of what it reads: `count`'s, or
+    /// three, and its `third` coordinate.
+    fn take_dims(&mut self, f: &FollowDims, count: Option<RefId>, third: Source) -> Option<()> {
+        let (t, e) = f.at;
         // The value for a count of one, two or three.
         let by_count = |of: [f64; 3]| match count {
             None => Source::constant(of[2]),
@@ -527,10 +561,10 @@ impl<'a> Planning<'a> {
         };
         let mut set = vec![("numDimensions", dims)];
         match f.how {
-            Follow::Point { z_given: false, .. } => set.push(("z", Source::reference(third))),
+            Follow::Point { z_given: false, .. } => set.push(("z", third)),
             Follow::Displacement => set.extend([
-                ("z", Source::reference(third)),
-                ("headZ", Source::reference(third)),
+                ("z", third.clone()),
+                ("headZ", third),
                 ("tailZ", by_count([BLANK, BLANK, 0.0])),
                 // The length of a vector of other than two coordinates is
                 // not computed yet.
@@ -1093,6 +1127,18 @@ impl<'a> Planning<'a> {
         ty.def().children.kind == ChildrenKind::List && ty.list().is_some()
     }
 
+    /// Whether reference `p` of template `t` names a `<list>` written as
+    /// one, no extend itself: one whose `type` could be written there
+    /// (`sourceIsList` of `doenet-e0056`).
+    fn names_a_written_list(&self, t: TemplateId, p: RefId) -> bool {
+        let Some(&Step::Elem(x)) = self.ar.refs[p.index()].steps.last() else {
+            return false;
+        };
+        let rt = self.rd.template_up(t, self.ar.refs[p.index()].hops);
+        let row = self.rd.referent_row(rt, x);
+        !row.node.is_none() && row.extend.is_none() && self.rd.dast.str(row.node) == "list"
+    }
+
     /// An `extend` written in the source, of a type whose value is made
     /// from its content (math text, a value, a list's entries, notation),
     /// with text or references of its own: `doenet-e0057` (REFERENCES-1.9).
@@ -1129,6 +1175,7 @@ impl<'a> Planning<'a> {
                     attribute,
                     referent: format!("${}", self.ar.ref_display(d, p)),
                     tag: d.str(row.node).to_string(),
+                    source_is_list: Some(self.names_a_written_list(t, p)),
                 }),
             });
         }

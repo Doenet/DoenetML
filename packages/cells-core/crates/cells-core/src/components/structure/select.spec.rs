@@ -89,7 +89,7 @@ spec! {
                     <option><number name="v">2</number></option>
                   </select>
                   <number>$s.v</number>"#;
-        diagnostics["cells-banned"]
+        diagnostics["cells-unknown-prop"]
     }
 
     case "with one pick, a name through it is the pick's" {

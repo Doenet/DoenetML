@@ -41,6 +41,7 @@ fn number_text(r: &mut Reader<'_>, c: CompIdx) -> String {
         // A coordinate that is no number, `$P.x` of `(a, 2)`, which the
         // current core holds as math (#3441).
         Some(h) => r.doc.math.engine.display_text(h, &display),
+        None if crate::program::is_blank_number(value) => BLANK.into(),
         None => display.number_text(value),
     }
 }

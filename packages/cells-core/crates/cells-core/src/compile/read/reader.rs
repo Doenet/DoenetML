@@ -133,6 +133,10 @@ pub(in crate::compile) struct Arenas {
     /// 0088): a math reading one shows its value, not the formula
     /// inlined (#3471).
     pub(in crate::compile) inlined_refs: crate::fx::HashSet<RefId>,
+    /// The `$ref` children that show values which are true or false, where
+    /// the prop they name doesn't say so: a sort's `values`, a tally's
+    /// `categories`.
+    pub(in crate::compile) boolean_refs: crate::fx::HashSet<RefId>,
     /// The references to the elements of a group of several read as its
     /// content in math text (PLACEMENT-1.1): that text is spelled from
     /// its tokens, not as written.
@@ -567,18 +571,8 @@ impl Arenas {
 
     /// A warning about the element at `node`, reported as a warning
     /// whatever its code: one the current core reports as an info in one
-    /// place and as a warning in another (`doenet-i0058`).
-    pub(in crate::compile) fn warn_as_warning(
-        &mut self,
-        node: NodeId,
-        code: &'static str,
-        message: &str,
-    ) {
-        self.warn_as_warning_with(node, code, message, BTreeMap::new());
-    }
-
-    /// [`Self::warn_as_warning`], with the values that fill the coded
-    /// message's blanks.
+    /// place and as a warning in another (`doenet-i0058`), with the values
+    /// that fill the coded message's blanks.
     pub(in crate::compile) fn warn_as_warning_with(
         &mut self,
         node: NodeId,

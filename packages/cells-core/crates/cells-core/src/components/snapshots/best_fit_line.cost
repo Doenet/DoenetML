@@ -3,3 +3,4 @@ one point: the horizontal line through it: cells 33 · essential 6 · constant 2
 points at one x: the horizontal line through their mean: cells 35 · essential 8 · constant 20 · instrs 2 · components 5
 a polygon's vertices, and the line's points: cells 38 · essential 10 · constant 19 · instrs 3 · components 4
 no data: no line: cells 26 · essential 4 · constant 22 · instrs 0 · components 3
+parallelTo and perpendicularTo do nothing, and say so: cells 34 · essential 8 · constant 26 · instrs 0 · components 4
