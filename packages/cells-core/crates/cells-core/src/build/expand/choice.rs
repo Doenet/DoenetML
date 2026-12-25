@@ -646,7 +646,8 @@ impl<'c> Builder<'c> {
             return Ok(Resolved::Missing);
         };
         let ty = self.components.component_type[first.index()];
-        if !crate::components::types::chosen_by_index(ty)
+        // An `extend`'s holds what it shows itself.
+        if parent != self.root && !crate::components::types::chosen_by_index(ty)
             || members
                 .iter()
                 .any(|&m| self.components.component_type[m.index()] != ty)

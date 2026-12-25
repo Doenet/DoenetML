@@ -538,7 +538,8 @@ impl<'c> Stamp<'c> {
         }
         let ty = members.first().map(|&m| self.component_type(m));
         let Some(ty) = ty.filter(|&ty| {
-            crate::components::types::chosen_by_index(ty)
+            // An `extend`'s holds what it shows itself.
+            (owner.is_none() || crate::components::types::chosen_by_index(ty))
                 && members.iter().all(|&m| self.component_type(m) == ty)
         }) else {
             return At::Chosen {
