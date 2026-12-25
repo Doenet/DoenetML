@@ -148,4 +148,20 @@ Until then, a collection name read as values stays a loud refusal
 (`cells-unsupported`, "a `<repeat>` in a branch interface"), never a
 silent blank.
 
+## Amended: value lists of different lengths follow the case shown
+
+A `<list>` of values every branch declares, of another length in each, is
+the shown one's by that name (#4584). When sealing finds a reference that
+reads such lists whole or by index, it fails with
+`Error::BranchListsDiffer`, and the compile starts again with those lists,
+and those they extend, capped (`Boxes::live_lists`): each has its written
+count as its live length (ADR 0129), so the stand-in chooses the length as
+it chooses the entries, and an entry past it is the missing value. Only a
+document with such lists pays for it.
+
+A list or an operator that holds the name takes its items: spliced where
+the lengths are the same, else as the live entries of a capped list, the
+items after them moved up. Two of changing lengths in one list stay
+refused, and so do lists of points, which are not capped this way.
+
 [`MAX_LIVE_ITEMS`]: ../../crates/cells-core/src/components/operators/sort.rs
