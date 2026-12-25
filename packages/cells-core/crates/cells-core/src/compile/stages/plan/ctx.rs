@@ -3991,6 +3991,24 @@ impl<'a> PlanCtx<'_, 'a> {
         self.ref_prop(p, ty.prop_defs()[pi].name)
     }
 
+    /// How many items the element reads of each collection whose count only
+    /// the run knows: [`MAX_LIVE_ITEMS`], or as many as the load found there
+    /// (`LiveNeeds`), up to what an operator reads.
+    ///
+    /// [`MAX_LIVE_ITEMS`]: crate::components::operators::sort::MAX_LIVE_ITEMS
+    pub(crate) fn live_cap(&self) -> usize {
+        use crate::components::operators::sort::{MAX_LIVE_ITEMS, MAX_READ_ITEMS};
+        self.p
+            .host
+            .live_needs
+            .get(&self.node())
+            .map_or(MAX_LIVE_ITEMS, |&n| {
+                usize::try_from(n)
+                    .unwrap_or(usize::MAX)
+                    .clamp(MAX_LIVE_ITEMS, MAX_READ_ITEMS)
+            })
+    }
+
     /// How many items the repeat `p` names whole makes, where the DoenetML
     /// fixes it.
     pub(crate) fn written_items(&self, p: RefId) -> Option<usize> {
