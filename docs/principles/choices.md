@@ -4467,15 +4467,6 @@ steps:
           shows: "[true] 5 1 [⟦e0093⟧]"
           diagnostics:
               - { level: error, marks: $h.x.y, quotes: ["$h.x.y", "<else>"], code: doenet-e0093 }
-expectedFailures:
-    cells:
-        ref: "#4602"
-        reason: "$h.x.y is doenet-e0106 (x has no prop y), not e0093 naming the else that lacks x"
-        fails:
-            - 'after the load: no error at "$h.x.y"'
-            - 'after the load: unexpected error doenet-e0106 at "$h.x.y"'
-            - 'after step 1 (setBoolean): no error at "$h.x.y"'
-            - 'after step 1 (setBoolean): unexpected error doenet-e0106 at "$h.x.y"'
 ```
 
 ```yaml case
