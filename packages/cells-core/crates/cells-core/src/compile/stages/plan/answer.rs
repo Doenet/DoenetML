@@ -375,7 +375,6 @@ impl<'a> Planning<'a> {
         // So one with no input, whose awards are all conditions: outlining
         // makes it none (`Outliner::conditions_alone`).
         let conditions_alone = inputs.is_empty()
-            && !boxed_awards
             && !self.rd.elem_children(t, e).into_iter().any(|k| {
                 let row = self.rd.owned_row(t, e, k);
                 row.written() == NodeId::NONE
@@ -441,10 +440,12 @@ impl<'a> Planning<'a> {
                 .filter_map(|&a| self.rd.award_form(&self.ar, t, a).ok())
                 .collect();
             self.warn_award_type_mix(t, e, el, scope, &inputs, &forms);
-            return self.plan_text_answer(t, e, el, text_child, &inputs, &awards);
+            let awards = (&awards[..], boxed_awards);
+            return self.plan_text_answer(t, e, el, text_child, &inputs, awards);
         }
         if boolean_answer && !several {
-            return self.plan_boolean_answer(t, e, el, &inputs, &awards, credited);
+            let awards = (&awards[..], boxed_awards);
+            return self.plan_boolean_answer(t, e, el, &inputs, awards, credited);
         }
         // How its math is read (ADR 0098), refused here when not a literal.
         self.rd.answer_math_read(el)?;
@@ -605,9 +606,20 @@ impl<'a> Planning<'a> {
                 self.warn_for_answer_content(el, added, true);
             }
         }
+        // One whose every condition is boxed for reading the answer has no
+        // input either: outlining makes it none (`conditions_alone`).
+        let nothing_beside_input = nothing
+            && (!boxed_awards
+                || !inputs.is_empty()
+                || (self.rd.elem_children(t, e).into_iter()).any(|k| {
+                    let row = self.rd.owned_row(t, e, k);
+                    row.written() == NodeId::NONE && row.component_type.plays(Role::ImplicitInput)
+                }));
         // An award comparing an expression needs a response to compare.
         let needs_input = !several
-            && (nothing || !text_nodes.is_empty() || forms.iter().any(|f| f.when.is_none()));
+            && (nothing_beside_input
+                || !text_nodes.is_empty()
+                || forms.iter().any(|f| f.when.is_none()));
 
         let ports = answer::Props::PORTS;
         let mut wiring = ElemWiring::of(self.rd.own_row(t, e).component_type);
@@ -2941,7 +2953,7 @@ impl<'a> Planning<'a> {
         el: NodeId,
         text_child: Option<NodeId>,
         inputs: &[ElemId],
-        awards: &[ElemId],
+        (awards, boxed): (&[ElemId], bool),
     ) -> Result<()> {
         let credited = self.rd.num_awards_credited(el)?;
         let ti = match inputs {
@@ -2974,9 +2986,10 @@ impl<'a> Planning<'a> {
         let weight = wiring.held_weight(self.plan_weight(t, e, el)?);
         if awards.is_empty() {
             // A hand-graded answer may have nothing to check (ADR 0098).
-            // So may one holding an input, which earns nothing (#2928).
+            // So may one holding an input, which earns nothing (#2928), and
+            // one whose awards are `boxed`, the error at them.
             let nothing = content.is_empty() && text_child.is_none();
-            if nothing && inputs.is_empty() && !self.rd.hand_graded(el)? {
+            if nothing && inputs.is_empty() && !boxed && !self.rd.hand_graded(el)? {
                 return Err(Error::UnsupportedFor {
                     reason: "nothingToCheck",
                     message: "an <answer type=\"text\"> with nothing to check".into(),
@@ -3228,7 +3241,7 @@ impl<'a> Planning<'a> {
         e: ElemId,
         el: NodeId,
         inputs: &[ElemId],
-        awards: &[ElemId],
+        (awards, boxed): (&[ElemId], bool),
         credited: u8,
     ) -> Result<()> {
         let value = boolean_input::Props::PORTS.value;
@@ -3301,11 +3314,12 @@ impl<'a> Planning<'a> {
             content
         };
         // One holding an input and nothing to check earns nothing (#2928);
-        // so does a hand-graded one with nothing to check (ADR 0098, #3716).
+        // so does a hand-graded one with nothing to check (ADR 0098, #3716),
+        // and one whose awards are `boxed`, the error at them.
         let credit = if awards.is_empty()
             && boolean_child.is_none()
             && content.is_empty()
-            && (!inputs.is_empty() || self.rd.hand_graded(el)?)
+            && (!inputs.is_empty() || boxed || self.rd.hand_graded(el)?)
         {
             Source::constant(0.0)
         } else if awards.is_empty() {

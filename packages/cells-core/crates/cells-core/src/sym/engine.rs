@@ -2544,12 +2544,16 @@ impl Engine {
     /// gives made a vector, as the current core gives a function's
     /// several outputs.
     pub fn substitute_all(&mut self, h: Handle, names: &[String], with: &[Handle]) -> Handle {
-        // An ODE system's solution has no formula: at a number, its value.
+        // An ODE system's solution has no formula: at a number, its value,
+        // and at a blank the blank (VALUES-2.3).
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             let x = match with {
-                [x] if !self.is_blank(*x) => self.evaluate(*x, None),
+                [x] => self.evaluate(*x, None),
                 _ => f64::NAN,
             };
+            if crate::program::is_missing(x) {
+                return self.blank();
+            }
             let y = self.ode_value(h, x);
             return self.num(y);
         }
@@ -2609,6 +2613,7 @@ impl Engine {
     pub fn evaluate_all(&mut self, h: Handle, names: &[String], values: &[f64]) -> Handle {
         if super::ode::of(&self.exprs[h.index()]).is_some() {
             let y = match values {
+                [x] if crate::program::is_missing(*x) => return self.blank(),
                 [x] => self.ode_value(h, *x),
                 _ => f64::NAN,
             };
@@ -3266,7 +3271,11 @@ impl Engine {
         let e = super::applied::resolved(self, &e, &names, &values)?;
         // One left is at no number.
         Some(if super::applied::has(&e) {
-            self.num(f64::NAN)
+            if has_blank(&e) {
+                self.blank()
+            } else {
+                self.num(f64::NAN)
+            }
         } else {
             self.push(e)
         })
@@ -3288,11 +3297,11 @@ impl Engine {
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
     pub fn evaluate(&mut self, h: Handle, var: Option<(&str, f64)>) -> f64 {
+        if var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
+            return crate::program::MISSING;
+        }
         if super::ode::of(&self.exprs[h.index()]).is_some() {
-            return match var {
-                Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
-                _ => f64::NAN,
-            };
+            return var.map_or(f64::NAN, |(_, x)| self.ode_value(h, x));
         }
         // A function with no formula applied in it, at its value.
         if let Some(h) = self.resolved(h, var) {
@@ -3313,7 +3322,7 @@ impl Engine {
         let e = &self.exprs[h.index()];
         // A number cannot hold a blank: one computed from it is missing
         // (VALUES-2.3, ADR 0046).
-        if has_blank(e) || var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
+        if has_blank(e) {
             return crate::program::MISSING;
         }
         match var {
