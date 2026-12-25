@@ -230,3 +230,21 @@ fn a_shape_of_one_every_case_declares_is_refused() {
         doc.diagnostics()
     );
 }
+
+/// A list by an index keeps its rounding, and an extend of it its `hide`
+/// and `fixed` as well, whichever the index names (REFERENCES-1.5).
+#[test]
+fn it_keeps_the_settings_of_the_one_named() {
+    let src = r#"<setup><mathInput name="i" prefill="1"/><repeatForSequence length="2" name="r" indexName="k"><list name="l" type="math" hide="$k=1" fixed="$k=1" displayDigits="$k+1">1.2345 2</list></repeatForSequence>
+        <repeat name="s" for="1 2" valueName="k"><list type="math" displayDigits="$k+1">1.2345 2</list></repeat>
+        <group name="g"><list type="math" hide>1 2</list><list type="math">3 4</list></group><collect name="c" componentType="mathList" from="$g"/></setup>
+        <p name="p">[<list extend="$r[$i].l" name="e"/>] $e.hidden $e.fixed|[<list extend="$r[$i].l" name="o" hide="false" fixed="false" displayDigits="1"/>] $o.fixed|<list>$s[$i]</list>|[<list extend="$c[$i]"/>]</p>"#;
+    let mut doc = load(src).unwrap();
+    let shown = |doc: &cells_core::Document| doc.rendered_text(doc.resolve_path("p").unwrap());
+    assert_eq!(shown(&doc), "[] true true|[1, 2] false|1.2, 2|[]");
+    common::type_into(&mut doc, "i", "2");
+    assert_eq!(
+        shown(&doc),
+        "[1.23, 2] false false|[1, 2] false|1.23, 2|[3, 4]"
+    );
+}

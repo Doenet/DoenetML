@@ -39,7 +39,7 @@ pub(in crate::compile) fn collect_as_points() -> Error {
 
 /// Whether path `steps` goes by an index into a repeat or into what a
 /// collect gathers, or by a name every branch of a choice declares.
-fn goes_by_index(steps: &[Step]) -> bool {
+pub(in crate::compile) fn goes_by_index(steps: &[Step]) -> bool {
     use crate::components::Collection;
     steps.iter().any(|s| {
         matches!(
@@ -1627,15 +1627,12 @@ impl<'a> SourceReader<'a> {
     }
 
     /// Whether reference `p` of template `t` names whole a list by an index
-    /// into a repeat or a collect, or a shape's points so. Not where the
-    /// index is all that names it and it is read `alone`, which a bare
-    /// extend is made from.
+    /// into a repeat or a collect, or a shape's points so.
     pub(in crate::compile) fn names_list_by_index(
         &self,
         ar: &Arenas,
         t: TemplateId,
         p: RefId,
-        alone: bool,
     ) -> bool {
         let plan = &ar.refs[p.index()];
         if plan.prop.is_some() {
@@ -1644,7 +1641,6 @@ impl<'a> SourceReader<'a> {
         plan.entries.is_empty()
             && plan.then.is_none()
             && goes_by_index(&plan.steps)
-            && !(alone && !matches!(plan.steps.last(), Some(Step::Elem(_))))
             && matches!(self.ref_target_type(ar, t, p),
                 Ok(Some(ty)) if crate::components::values::list::is_list(ty)
                     || crate::components::values::list::is_typed_list(ty))

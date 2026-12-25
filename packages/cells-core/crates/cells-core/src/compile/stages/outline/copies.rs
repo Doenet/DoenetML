@@ -1690,7 +1690,10 @@ impl Outlining<'_> {
         if tag == "list"
             && d.attr_name(a).eq_ignore_ascii_case("extend")
             && d.attr_peek(node, "type").is_none()
-            && self.rd().names_list_by_index(&self.ar, t, p, blank)
+            // One the cases of a conditional declare is made from what
+            // stands for them.
+            && !(blank && matches!(plan.steps.last(), Some(Step::Iface(..))))
+            && self.rd().names_list_by_index(&self.ar, t, p)
         {
             return true;
         }

@@ -2089,21 +2089,17 @@ expectedFailures:
             - 'after step 2 (typeMath): v shows'
             - 'after step 3 (typeMath): v shows'
     cells:
-        ref: "#3212, #4597, #4747, #4748"
-        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and one extending a list through an index an input decides (cells-unsupported)"
+        ref: "#3212, #3949, #4597, #4747, #4748"
+        reason: "disabled on a list or a point is refused, an accepted divergence (#3212); a list made from a point doesn't take the point's attributes, and the info at an index a reader enters is decided at compile and kept, doenet-i0054"
         fails:
-            - 'after the load: p3 shows'
             - 'after the load: v shows'
-            - 'after the load: unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 1 (setBoolean): p3 shows'
+            - 'after the load: unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 1 (setBoolean): v shows'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 2 (typeMath): p3 shows'
+            - 'after step 1 (setBoolean): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 2 (typeMath): v shows'
-            - 'after step 2 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
-            - 'after step 3 (typeMath): p3 shows'
+            - 'after step 2 (typeMath): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after step 3 (typeMath): v shows'
-            - 'after step 3 (typeMath): unexpected error cells-unsupported at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
+            - 'after step 3 (typeMath): unexpected info doenet-i0054 at "<list extend=\"$r2[$i].ml\" name=\"f2\"/>"'
             - 'after the load: unexpected error cells-unsupported-attribute at "disabled"'
             - 'after step 1 (setBoolean): unexpected error cells-unsupported-attribute at "disabled"'
             - 'after step 2 (typeMath): unexpected error cells-unsupported-attribute at "disabled"'
