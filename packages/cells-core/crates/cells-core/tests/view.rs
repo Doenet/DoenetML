@@ -934,7 +934,7 @@ fn values_and_math_are_sent_as_drawn() {
     let prop = |name: &str, p: &str| props(element(&root, &view, &doc, name))[p].clone();
     assert_eq!(prop("n", "text"), "1.23");
     assert_eq!(prop("n", "clickTarget"), false);
-    assert_eq!(prop("i", "text"), "7.0");
+    assert_eq!(prop("i", "text"), "7");
     assert_eq!(prop("ic", "text"), "1,234,567");
     assert_eq!(prop("b", "value"), true);
     assert_eq!(prop("mt", "latex"), "x + 1");
