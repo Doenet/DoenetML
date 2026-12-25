@@ -232,6 +232,23 @@ impl Outlining<'_> {
         {
             return self.copy_iface_cases(t, e, p, cid, &xs);
         }
+        // Only an answer is made from an answer: refused before the referent
+        // is given its clones, which one that extends another answer gets
+        // once that answer's own children are made.
+        if let Err(Error::AwaitsClones { template, elem }) = self.rd().ref_target(&self.ar, t, p)
+            && matches!(self.ar.refs[p.index()].steps.last(), Some(s) if *s == Step::Elem(ElemId::new(elem)))
+        {
+            let is_answer = |ty: ComponentType| ty.def().machinery == Some(Machinery::Answer);
+            let ty = self.outlined(t).elems[e.index()].component_type;
+            let of = self.outlined(TemplateId::new(template)).elems[elem as usize].component_type;
+            if is_answer(of) && !is_answer(ty) {
+                return Err(Error::ExtendTypeMismatch {
+                    referent: self.ar.ref_display(self.dast, p).to_string(),
+                    referent_type: of.tag().into(),
+                    component_type: ty.tag().into(),
+                });
+            }
+        }
         let target = self.with_clones(|cp| cp.rd().ref_target(&cp.ar, t, p))?;
         let group = self.outlined(t).elems[e.index()]
             .component_type
