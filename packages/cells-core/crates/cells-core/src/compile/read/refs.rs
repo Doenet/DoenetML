@@ -8766,6 +8766,15 @@ impl<'a> SourceReader<'a> {
             .entry_itself()
     }
 
+    /// Whether template `t` holds a component and text beside it.
+    pub(in crate::compile) fn holds_text_beside(&self, t: TemplateId) -> bool {
+        let held = &self.outlined(t).children;
+        held.iter().any(|c| matches!(c, Child::Elem(_)))
+            && held.iter().any(
+                |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
+            )
+    }
+
     /// The one element template `t` holds, a setup aside (LISTS-2.4).
     pub(in crate::compile) fn one_elem(&self, t: TemplateId) -> Option<ElemId> {
         let mut comps = self

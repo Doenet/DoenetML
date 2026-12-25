@@ -26,7 +26,6 @@ fn a_text_of_a_valueless_component_loads_with_an_error() {
     loads_with(
         &[
             r#"<group name="g">x</group><p><text>$g</text></p>"#,
-            r#"<repeat name="g" for="1 2" valueName="v"><text>$v</text></repeat><p><text>$g</text></p>"#,
             r#"<line name="g" through="(0,0) (1,1)"/><p><text>$g</text></p>"#,
             r#"<p name="q"><math>1</math></p><collect name="g" from="$q" componentType="math"/><p><text>$g</text></p>"#,
             r#"<section name="g"><text>x</text></section><p><text>$g</text></p>"#,

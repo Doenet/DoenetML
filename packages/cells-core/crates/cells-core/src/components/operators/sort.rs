@@ -140,6 +140,8 @@ pub(crate) enum Pieces {
 pub(crate) struct Operand {
     pub(crate) entry: ListEntry,
     pub(crate) kind: ValueKind,
+    /// Whether it is an item in error, a blank of no type (LISTS-2.8).
+    pub(crate) blank: bool,
 }
 
 /// The order port and an entry per position over the operands: see the
@@ -437,6 +439,27 @@ pub(crate) fn wire_order(
                     first,
                 });
             }
+        }
+    } else if let Some(count) = how.children.iter().find_map(|piece| match piece {
+        ListPiece::Element(p) | ListPiece::Reference(p) => ctx.held_by_group(*p).map(|h| h.0),
+        _ => None,
+    }) {
+        // Kept whole only among components, each written in it
+        // (`component_operands`); read as values, all but the first of what
+        // it holds would be left out.
+        return Err(Error::Unsupported(format!(
+            "a <{}> of values, or of a repeat, with a <group> of {count} components among its items",
+            ty.tag()
+        )));
+    }
+    for piece in &how.children {
+        if let ListPiece::Element(p) | ListPiece::Reference(p) = piece
+            && ctx.repeats_with_text(*p)
+        {
+            return Err(Error::Unsupported(format!(
+                "a <{}> of a repeat whose iterations are each a component and text beside it: write one of them, or each in a tag",
+                ty.tag()
+            )));
         }
     }
     let entries = ctx.list_entries(how.children, f64::INFINITY)?;
@@ -751,7 +774,7 @@ impl ItemType {
 pub(crate) fn one_type(ty: ComponentType, ops: &mut [Operand], written: bool) -> Result<()> {
     let mut types: Vec<ItemType> = Vec::new();
     for o in ops.iter() {
-        let counts = written || !matches!(o.entry, ListEntry::Text(..));
+        let counts = !o.blank && (written || !matches!(o.entry, ListEntry::Text(..)));
         if let Some(t) = ItemType::of(o.kind).filter(|_| counts)
             && !types.contains(&t)
         {
@@ -826,7 +849,8 @@ pub(crate) fn mode_of(ty: ComponentType, ops: &[Operand]) -> Result<Mode> {
             )));
         }
         Mode::Point
-    } else if !ops.is_empty() && ops.iter().all(|o| o.kind == ValueKind::Boolean) {
+    } else if has(ValueKind::Boolean) && ops.iter().all(|o| o.blank || o.kind == ValueKind::Boolean)
+    {
         Mode::Boolean
     } else if has(ValueKind::Text) || has(ValueKind::Boolean) {
         Mode::Text
@@ -913,6 +937,7 @@ pub(crate) fn operands_of(
                         ops.push(Operand {
                             entry: ListEntry::Ref(q),
                             kind: ValueKind::Point,
+                            blank: false,
                         });
                         continue;
                     }
@@ -927,7 +952,12 @@ pub(crate) fn operands_of(
             },
             ListEntry::Math(_) => ValueKind::Math,
         };
-        ops.push(Operand { entry: e, kind });
+        let blank = matches!(&e, ListEntry::Ref(p) if ctx.is_nothing(*p));
+        ops.push(Operand {
+            entry: e,
+            kind,
+            blank,
+        });
     }
     Ok(ops)
 }

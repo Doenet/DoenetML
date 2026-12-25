@@ -1172,10 +1172,14 @@ impl Outlining<'_> {
                 continue;
             }
             // Iterations that each hold an input stand for no value: an
-            // error at the input, once.
+            // error at the input, once. A list of values reports it as it
+            // reads its items, a blank for each.
             if let Some((mark, input)) = self.one_input(template)
                 && node != NodeId::NONE
             {
+                if values {
+                    continue;
+                }
                 let list = self.outlined(t).elems[e.index()].node;
                 self.boxes.box_in_place(
                     &self.settled.templates,
@@ -1192,12 +1196,7 @@ impl Outlining<'_> {
                 );
                 continue;
             }
-            let held = &self.outlined(template).children;
-            let mixed = values
-                && held.iter().any(|c| matches!(c, Child::Elem(_)))
-                && held.iter().any(
-                    |c| matches!(c, Child::Text(s) if !self.dast.strings.get(*s).trim().is_empty()),
-                );
+            let mixed = values && self.rd().holds_text_beside(template);
             let nested = self.repeats_collections(t, k);
             if (nested || mixed) && node != NodeId::NONE {
                 let shown = format!("`<{}>`", self.dast.str(node));
