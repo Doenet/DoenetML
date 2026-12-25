@@ -121,13 +121,6 @@ variants: [1, 2]
 doenetML: <shuffle name="xs"><math>x</math><list>a b</list><math>q</math><list>1 2</list></shuffle><p><sort>$xs[1] $xs[2] $xs[3] $xs[4] $xs[5] $xs[6]</sort></p>
 expect:
     shows: "«a», «b», «c», «d», «e», «f» 1, 2, a, b, q, x"
-expectedFailures:
-    cells:
-        ref: "#4185"
-        reason: "a sort of the shuffle's maths, read through indices, shows NaN for those with no numerical value"
-        fails:
-            - "after the load (variant 1): shows"
-            - "after the load (variant 2): shows"
 ```
 
 ```yaml case

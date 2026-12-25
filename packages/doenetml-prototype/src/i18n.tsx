@@ -25,6 +25,7 @@ import {
     createDiagnosticFormatter,
     EN_CHROME_TRANSLATOR,
     formatEnglishDiagnostic,
+    missingDiagnosticArgs,
     stripBidiIsolates,
     createChromeTranslator,
     directionOf,
@@ -116,6 +117,7 @@ export const DIAGNOSTIC_POLICY: DiagnosticPolicy = {
         formatEnglishDiagnostic(d.code as DiagnosticCode, d.args ?? undefined),
     strip: stripBidiIsolates,
     messageOnly: CORE_MESSAGE_ONLY_CODES,
+    missing: (d) => missingDiagnosticArgs(d.code ?? "", d.args),
 };
 
 /** A diagnostic's message in the chrome's language, by its code, as the

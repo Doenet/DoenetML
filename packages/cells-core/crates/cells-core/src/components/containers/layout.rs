@@ -187,7 +187,13 @@ pub(crate) fn counted_name(
 
 /// The definition of `<sbsGroup>`.
 mod sbs_group {
+    use super::super::table_layout::{
+        fit_panels, margins_written, valigns_written, widths_written,
+    };
+    use crate::compile::api::*;
+    use crate::components::ComponentType;
     use crate::components::define::*;
+    use crate::error::Result;
 
     component! {
         /// A group of `<sideBySide>`s, one above the other, sharing the
@@ -196,8 +202,70 @@ mod sbs_group {
         tags: ["sbsGroup"],
         flags: [container],
         structure: Transparent,
+        // The layout it gives a row of as many panels as its widest, read
+        // back as the current core's.
+        sequence: [widths, vAligns] quiet [widths, vAligns],
+        props {
+            margin1: by_planner,
+            margin2: by_planner,
+            gapWidth: by_planner,
+            // Sizes are percents here, as a side-by-side's.
+            absoluteMeasurements: echo("false"),
+        }
+        combined_props {
+            margins: [margin1, margin2],
+        }
         presentation { width, widths, margins, valign, valigns }
-        planner: Props,
+        planner: Plan(plan),
+    }
+
+    /// Its layout from its attributes as written, in rows of as many
+    /// panels as its widest `<sideBySide>`; absent where it can't count
+    /// them.
+    fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
+        let ty = ComponentType::SbsGroup;
+        let Some(n) = ctx.most_held_by(ComponentType::SideBySide) else {
+            let mut wiring = ElemWiring::with_list(ty, 0);
+            wiring.set_planned(Planned {
+                margin1: Wire::absent(),
+                margin2: Wire::absent(),
+                gapWidth: Wire::absent(),
+            });
+            return Ok(wiring);
+        };
+        let written = |name: &str| ctx.written_attr_text(name);
+        let widths: Vec<Option<f64>> =
+            widths_written(written("widths").as_deref(), written("width").as_deref(), n)
+                .into_iter()
+                .map(Option::flatten)
+                .collect();
+        let margins =
+            margins_written(written("margins").as_deref()).unwrap_or_else(|| vec![None, None]);
+        let valigns = valigns_written(
+            written("valigns").as_deref(),
+            written("valign").as_deref(),
+            n,
+        );
+        let (widths, margins, gap) = fit_panels(n, &widths, &margins);
+        let mut wiring = ElemWiring::with_list(ty, n);
+        wiring.set_sequence("widths", widths.into_iter().map(Wire::constant).collect());
+        let valigns = valigns
+            .iter()
+            .map(|v| {
+                super::super::side_by_side::fixed_text(
+                    ctx,
+                    &mut wiring,
+                    v.as_deref().unwrap_or("top"),
+                )
+            })
+            .collect();
+        wiring.set_sequence("vAligns", valigns);
+        wiring.set_planned(Planned {
+            margin1: Wire::constant(margins[0]),
+            margin2: Wire::constant(margins[1]),
+            gapWidth: Wire::constant(gap),
+        });
+        Ok(wiring)
     }
 }
 
@@ -536,7 +604,8 @@ pub(crate) fn absolute_sizes(
                 return false;
             }
             let text: String = kids.iter().map(|&c| d.str(c)).collect();
-            text.split_whitespace()
+            text.split(|c: char| c.is_whitespace() || c == ',')
+                .filter(|size| !size.is_empty())
                 .take(at_most)
                 .any(|size| size_is_absolute(size) == Some(true))
         })

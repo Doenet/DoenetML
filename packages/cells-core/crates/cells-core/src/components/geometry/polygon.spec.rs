@@ -202,4 +202,11 @@ spec! {
         doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (0,1)" allowReflection="false"/><triangle name="t"/><polyline name="l"/></graph>"#;
         expect { "p.allowReflection" = 0, "t.allowReflection" = 1, "l.allowReflection" = 1 }
     }
+
+    // How many vertices, a property of the list of them (#3852).
+    case "its vertices count themselves" {
+        doenet r#"<graph><polygon name="p" vertices="(0,0) (1,0) (1,1) (0,1)"/><polyline name="l" vertices="(0,0) (1,0)"/></graph>
+                  <number name="n">$p.vertices.numItems + 10 $l.vertices.numItems</number>"#;
+        expect { "n.value" = 24 }
+    }
 }

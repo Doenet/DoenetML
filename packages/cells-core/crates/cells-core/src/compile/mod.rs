@@ -273,6 +273,11 @@ fn style_zero_warnings(plans: &Plans, list: &mut Vec<Diagnostic>) {
             "Invalid value `0` for attribute `styleNumber`, using value `1`".into(),
         );
         d.attribute = Some("styleNumber".to_string());
+        d.args = crate::diagnostics::texts([
+            ("value", "0".to_string()),
+            ("attribute", "styleNumber".to_string()),
+            ("default", "1".to_string()),
+        ]);
         if !list.iter().any(|w| w.node == d.node && w.code == d.code) {
             list.push(d);
         }
@@ -742,6 +747,7 @@ impl Compiler {
             list_answers,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             style_zero,
             ..
         } = ar;
@@ -771,6 +777,7 @@ impl Compiler {
             leaf_shapes,
             latex_texts,
             inlined_refs,
+            boolean_refs,
             choices: (choices.into_iter().zip(choice_seals))
                 .map(|(def, seal)| seal.into_def(def))
                 .collect(),
