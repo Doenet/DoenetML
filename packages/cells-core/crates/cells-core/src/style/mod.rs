@@ -281,17 +281,12 @@ fn scope_of(d: &Dast, n: NodeId, parent: &Arc<Scope>, diags: &mut Vec<Diagnostic
             // Written empty, it is read as not written (#4199).
             if lower.is_empty() {
                 diags.push(Diagnostic {
-                    args: crate::diagnostics::texts([
-                        ("value", name.to_string()),
-                        ("attribute", "palette".to_string()),
-                        ("default", "default".to_string()),
-                    ]),
-                    ..Diagnostic::info(
-                        "doenet-i0048",
+                    attribute: Some("palette".to_string()),
+                    args: crate::diagnostics::texts([("attribute", "palette".to_string())]),
+                    ..Diagnostic::warning(
+                        "doenet-e0072",
                         Some(p),
-                        format!(
-                            "Invalid value `{name}` for attribute `palette`, using value `default`"
-                        ),
+                        "the `palette` attribute is empty, so it is read as not written".into(),
                     )
                 });
                 return 0;

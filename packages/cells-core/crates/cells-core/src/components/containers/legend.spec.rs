@@ -11,7 +11,7 @@ spec! {
     case "a label per curve, loading with nothing to say" {
         doenet r#"<graph>
                     <curve name="c"><function>x^2</function></curve>
-                    <line name="l" through="(0,0) (1,1)"/>
+                    <line name="l" through="(0,0) (1,1)" styleNumber="2"/>
                     <legend><label>parabola</label><label>line</label></legend>
                   </graph>"#;
     }
