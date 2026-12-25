@@ -1858,6 +1858,27 @@ impl<'a> Outlining<'a> {
                         ));
                         continue;
                     }
+                    // So are the choices of a `<conditionalContent>`
+                    // there, each while its case is shown (#4447).
+                    if tag == "conditionalContent"
+                        && owner.is_some_and(|o| {
+                            crate::components::is_choice_input(
+                                self.outlined(t).elems[o.index()].component_type,
+                            )
+                        })
+                        && let Some(cases) = d.choice_cases(n)
+                    {
+                        for case in cases {
+                            kids.extend(self.add_children(
+                                t,
+                                owner,
+                                name_scope,
+                                &case.choices,
+                                keep_blank,
+                            ));
+                        }
+                        continue;
+                    }
                     let from = self.lifted.len();
                     let e = self.add_elem(t, n, name_scope);
                     // A `<setup>` among the items of `owner` is none of

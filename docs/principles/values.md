@@ -921,11 +921,6 @@ expectedFailures:
         fails:
             - "after step 4 (setBoolean): n shows"
             - "after step 4 (setBoolean): t shows"
-    cells:
-        ref: "#4447"
-        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
-        fails:
-            - "after step 1 (choose): Error"
 ```
 
 ```yaml case

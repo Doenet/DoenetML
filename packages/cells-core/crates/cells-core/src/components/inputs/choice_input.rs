@@ -34,7 +34,7 @@ macro_rules! choice_input_component {
             list_item: Choices,
             settle: MathChoices($settle),
             default_prop: selectedValue,
-            sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts, choiceMaths] quiet [selectedValues, choiceTexts, choiceMaths],
+            sequence: [choiceOrder, selectedIndices, selectedValues, choiceTexts, choiceMaths] quiet [selectedValues, choiceTexts, choiceMaths] live [choiceOrder: numChoices, choiceTexts: numChoices, choiceMaths: numChoices],
             props {
                 // Shown or not, a display setting (ADR 0071).
                 hide: display,
@@ -187,7 +187,15 @@ fn math_choices(d: &crate::dast::Dast, node: crate::dast::NodeId) -> Option<Comp
             })
     };
     let mut any = false;
+    // Those of a `<conditionalContent>` too, shown or not (TYPES-1.1).
+    let mut nodes = Vec::new();
     for &c in d.children(node) {
+        match d.choice_cases(c) {
+            Some(cases) => nodes.extend(cases.into_iter().flat_map(|k| k.choices)),
+            None => nodes.push(c),
+        }
+    }
+    for c in nodes {
         match d.kind(c) {
             NodeKind::Text if d.str(c).trim().is_empty() => {}
             NodeKind::Element if d.str(c) == "label" => {}
@@ -547,7 +555,8 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else {
         ctx.choice_runs()
     };
-    let permuted = shuffled > 1 || !runs.is_empty();
+    let conditionals = ctx.choice_conditionals()?;
+    let permuted = shuffled > 1 || !runs.is_empty() || !conditionals.is_empty();
     if !runs.is_empty() {
         if runs.iter().filter(|r| r.shuffle).count() > 1 {
             return Err(Error::Unsupported(
@@ -590,6 +599,67 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             for (j, p) in drawn.into_iter().enumerate() {
                 ports[r.start + j] = p;
             }
+        }
+        order = ports.iter().map(|&p| Wire::own(p)).collect();
+        order_ports = ports;
+    }
+    // The choices of the cases shown, in the order written, are those
+    // there are (#4447): each place's the next one shown, missing past
+    // them, and how many.
+    let mut live_choices = None;
+    if !conditionals.is_empty() {
+        if multiple
+            || shuffled > 1
+            || !runs.is_empty()
+            || attrs.bindValueTo.is_some()
+            || n >= usize::from(u8::MAX)
+            || (attrs.choices.iter()).any(|m| super::choice::Attrs::of(&m.record).preSelect)
+        {
+            return Err(Error::Unsupported(
+                "a <conditionalContent> among the choices of a <choiceInput> with selectMultiple, bindValueTo, preSelect, or choices shuffled or sorted"
+                    .into(),
+            ));
+        }
+        // Each choice's place while it is shown, else 0.
+        let mut ranks: Vec<Port> = (1..=n)
+            .map(|k| wiring.hidden(Source::constant(k as f64)))
+            .collect();
+        for (start, cases) in conditionals {
+            let mut k = start;
+            // Whether no case before it is shown.
+            let mut open: Option<Port> = None;
+            for case in cases {
+                let holds = match &case.condition {
+                    Some(nodes) => Some(ctx.condition(nodes, &mut wiring)?),
+                    None => None,
+                };
+                let shown = match (open, holds) {
+                    (Some(o), Some(h)) => {
+                        Some(wiring.hidden(Source::computed(OpSpec::Mul, vec![o, h])))
+                    }
+                    (one, None) | (None, one) => one,
+                };
+                if let Some(h) = holds {
+                    let not = wiring.hidden(Source::computed(OpSpec::Not, vec![h]));
+                    open = Some(match open {
+                        Some(o) => wiring.hidden(Source::computed(OpSpec::Mul, vec![o, not])),
+                        None => not,
+                    });
+                }
+                for _ in &case.choices {
+                    if let (Some(shown), Some(rank)) = (shown, ranks.get_mut(k)) {
+                        *rank =
+                            wiring.hidden(Source::computed_k(OpSpec::Mul, shown, (k + 1) as f64));
+                    }
+                    k += 1;
+                }
+            }
+        }
+        let mut ports = wiring.hidden_vector(VecOp::ChosenPlaces { n: byte(n) }, ranks);
+        live_choices = ports.pop();
+        // No choice shown: the first is 0, where one never named is missing.
+        if let Some(first) = ports.first_mut() {
+            *first = wiring.hidden(Source::computed_k(OpSpec::NanTo, *first, 0.0));
         }
         order = ports.iter().map(|&p| Wire::own(p)).collect();
         order_ports = ports;
@@ -1051,6 +1121,22 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     } else if places_written && !shown_ports.is_empty() {
         // The empty text for none.
         let none = wiring.hidden(Source::Leaf(Leaf::GivenText(Some(ctx.intern("")))));
+        // The blank for a place whose choice is no longer shown
+        // (VALUES-1.3, #4447).
+        let none = if live_choices.is_some() {
+            let missing = wiring.hidden(Source::constant(crate::program::MISSING));
+            let chosen = wiring.hidden(Source::op(
+                OpSpec::Lt,
+                vec![Arg::Const(0.0), Arg::Own(at.selectedIndex)],
+            ));
+            let pick = wiring.hidden(Source::computed_k(OpSpec::Add, chosen, 1.0));
+            wiring.hidden(Source::computed(
+                OpSpec::Vec(VecOp::Choose { n: 2 }),
+                vec![pick, none, missing],
+            ))
+        } else {
+            none
+        };
         let mut args = vec![at.selectedIndex, none];
         args.extend(shown_ports.iter().copied());
         Source::computed(
@@ -1243,7 +1329,7 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submittedValues: submitted_values.into(),
         selectMultiple: Wire::constant(if multiple { 1.0 } else { 0.0 }),
         numSelectedIndices: count,
-        numChoices: Wire::constant(n as f64),
+        numChoices: live_choices.map_or_else(|| Wire::constant(n as f64), Wire::own),
         inline: Wire::constant(if inline { 1.0 } else { 0.0 }),
     });
     Ok(wiring)

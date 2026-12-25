@@ -396,13 +396,6 @@ expectedFailures:
         reason: "an info at a number reading a text that isn't a number"
         fails:
             - 'after step 3 (choose): unexpected info doenet-i0053 at "<number>$ci.selectedValue</number>"'
-    cells:
-        ref: "#4447"
-        reason: "a conditionalContent among a choice input's choices is refused, so there is no choice to choose"
-        fails:
-            - 'after step 1 (choose): p shows "＿|false|", expected "1|true|1"'
-            - 'after step 2 (setBoolean): p shows "＿|false|", expected "1|true|1"'
-            - 'after step 3 (choose): Error: the choice input "ci" shows 2 choices: it has no choice 3'
 ```
 
 ### TYPES-2.2: an answer's responses may differ in type, each decided at load
@@ -880,12 +873,12 @@ expectedFailures:
             - "after step 6 (submit): s shows"
             - "after step 2 (submit): q shows"
     cells:
-        ref: "#4447, #3688, #4338, #4555"
-        reason: "a conditionalContent among a choice input's choices is refused, a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
+        ref: "#3688, #4338, #4555"
+        reason: "a text response is typed as a math, and a property an award reads isn't recorded, so an answer with nothing entered earns credit; a feedbackText not written is an empty text, not a blank"
         fails:
             - "after step 1 (submit): p shows"
             - "after step 2 (submit): q shows"
-            - "after step 3 (choose): Error"
+            - "after step 6 (submit): s shows"
 ```
 
 ```yaml case
