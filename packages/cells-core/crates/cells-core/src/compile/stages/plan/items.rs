@@ -5,6 +5,7 @@
 use super::Planning;
 use crate::compile::*;
 use crate::components::ItemDecl;
+use crate::components::{DISABLED, HOLD_PROPS};
 
 /// What an item's function (`item: Number(item)`, ADR 0040) is given: the
 /// iteration's position and the repeat's own ports, one scope up, each as
@@ -250,6 +251,44 @@ impl Planning<'_> {
                     self.tables[sub.index()].plans[i].hold = hold;
                 }
             }
+            // A box of a grid is the input's part a reader types into:
+            // disabled and fixed as the input is (INHERITANCE-1.4).
+            if i == 0 && ty.def().flags.internal && ty.draws_disabled() {
+                self.hold_as_maker(sub, ElemId::from_index(i));
+            }
+        }
+    }
+
+    /// Hold box `x` of template `sub` by the `fixed` and `disabled` of the
+    /// input whose grid it is in, however that got them: written, from a
+    /// container, an answer or a source.
+    fn hold_as_maker(&mut self, sub: TemplateId, x: ElemId) {
+        let (mut t, mut e, mut hops) = (sub, x, 0);
+        loop {
+            let row = self.rd.own_row(t, e);
+            if row.node != NodeId::NONE || row.source != NodeId::NONE || row.extend.is_some() {
+                break;
+            }
+            let Some((up, maker)) = self.rd.outlined_parent(t) else {
+                return;
+            };
+            (t, e, hops) = (up, maker, hops + 1);
+        }
+        let ty = self.rd.own_row(sub, x).component_type;
+        for k in [0, DISABLED] {
+            // An input nothing fixes leaves its boxes no hold to read.
+            if k == 0 && self.static_flag(t, e, k, 0) == Some(0.0) {
+                continue;
+            }
+            if let Some(pi) = ty.hold_prop(k)
+                && let Some(p) = self.container_flag(t, e, hops, HOLD_PROPS[k])
+            {
+                self.tables[sub.index()].plans[x.index()].props[pi] = Source::reference(p);
+            }
+        }
+        // An error in a flag is the input's, which its own hold reports.
+        if let Ok(hold) = self.plan_holds(sub, x, true) {
+            self.tables[sub.index()].plans[x.index()].hold = hold;
         }
     }
 

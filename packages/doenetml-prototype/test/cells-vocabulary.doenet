@@ -332,7 +332,6 @@
     <equilibriumCurve through="(1,2) (3,4) (2,6)" stable="false" switchable />
     <slopeField dx="2" dy="2">y - x</slopeField>
     <vectorField normalize>(-y, x)</vectorField>
-    <collect from="$g" componentType="point" />
     $n $t $b <math>x</math> <m>x</m> <abs>-3</abs> <and>true</and>
     <math anchor="(2,3)" positionFromAnchor="upperRight" draggable="false">x^2</math>
     <text anchor="$P1">origin</text>
@@ -352,6 +351,8 @@
     <pegboard dx="2" />
     <cobwebPolyline function="$f" initialPoint="(0.5,0)" numPoints="3" />
 </graph>
+<!-- after the graph: collecting from inside it is a cycle (#4815) -->
+<p><collect from="$g" componentType="point" /></p>
 <!-- pretzel viewer group -->
 <pretzel mode="circuit" maxNumColumns="3">
     <problem><statement>1+1</statement><answer>2</answer></problem>

@@ -59,9 +59,14 @@ ignores would no longer be refused.
    pruned load keeps it on every drawn component, and
    `Document::attr_through` answers it where the nearest writer wrote a
    reference, so a copy follows its source's. A document that writes no
-   setting so pays nothing. A setting with no such prop
-   (`derived::drawn_as_written`: a `<cascade>`'s `boxAll`, a list's
-   `marker`) is an error at the attribute (`doenet-e0090`), and the element
+   setting so pays nothing. A name the current core has no property of
+   (a list's `marker`, a choice input's `placeHolder`, a `<cascade>`'s
+   `boxAll`), or that the type computes a prop of its own for (a
+   spreadsheet's `hiddenRows`), is held by an echo no reference can name
+   (`Echo::drawn`); a text one takes text and references together
+   (`placeHolder="Pick $t"`). A copy has no such echo: it reads its
+   referent's, which a pruned load keeps, drawn or not. A setting with no
+   prop (`derived::drawn_as_written`) is an error at the attribute (`doenet-e0090`), and the element
    is drawn as if it were not written; one that decides how the element is
    made (`components::read_as_written`) is an error in the element's place,
    as in the current core.
