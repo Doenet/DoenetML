@@ -1043,6 +1043,9 @@ pub(crate) fn tokenize_with(
                 // engine's to read, as it reads one in text with no
                 // reference (#4790).
                 '\'' => Token::Op(c),
+                // A subscript of what is before it (`x_$k`), the engine's
+                // to read too.
+                '_' => Token::Op(c),
                 // Only conditions use these; the math parser rejects them.
                 '<' | '>' | '!' | '&' | '|' => Token::Op(c),
                 '(' => Token::LParen,

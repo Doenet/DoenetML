@@ -4,7 +4,7 @@ S	!a
 S	$(the-base) y
 S	$(the-base)+y
 N	$5
-! unexpected '_'	'-_^
+! a missing operand	'-_^
 S	( cellN0  +  cellN1 ,  cellN2 )
 S	( cellN0  +  cellN1 , 1)
 N	( cellN0  + 1)
@@ -584,10 +584,10 @@ S	2x + (1E-13)y
 S	2x + (1E-15)y
 S	2x-x
 S	2x^1y^23+z^456-a^(7+8-90)
-! unexpected '_'	2x_1y_23+z_456-a_(7+8-90)
-! unexpected '_'	2x_\\operatorname{x2}
+S	2x_1y_23+z_456-a_(7+8-90)
+! unexpected '\'	2x_\\operatorname{x2}
 S	2x_x2
-! unexpected '_'	2x_{x2}
+S	2x_{x2}
 N	3
 N	3 cellN0
 N	3 cellN0  cellN1
@@ -791,7 +791,7 @@ S	[5,6]
 ! unexpected '\'	\\{1,2\\}, 3
 ! unexpected '\'	\\{35203423.02352343201, \\{\\}\\}
 ! unexpected '\'	\\{\\}
-! unexpected '_'	_6^14C
+! a missing operand	_6^14C
 ! unexpected '`'	`y`
 S	a
 S	a = (not b)
@@ -1186,7 +1186,7 @@ S	x^2+alpha + x/alpha
 S	x^2/2
 S	x^3
 S	x^4
-! unexpected '_'	x_{1, 2}
+S	x_{1, 2}
 S	xy
 ! unexpected '\'	xy uv \\operatorname{x2y} 2x \\operatorname{x2}
 S	xy uv x2y 2x x2

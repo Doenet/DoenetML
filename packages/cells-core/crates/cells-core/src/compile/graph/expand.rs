@@ -685,6 +685,8 @@ impl<'c> Stamp<'c> {
                         let rows = self.rows_of(Comp::Made(m), t, &[], &[]);
                         if !rows.is_empty() {
                             self.g.made[m as usize].children = rows;
+                        } else if rt.holds_list_points() {
+                            self.point_copies.push((m, referent, t));
                         }
                         // A copy of a collect holds copies of what it
                         // gathers, as the build makes them (CORE-REQUESTS
@@ -795,7 +797,7 @@ impl<'c> Stamp<'c> {
 
     /// A copy of component `c` in template `t`: of its type, each public
     /// port aliasing `c`'s, unlabelled.
-    fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
+    pub(super) fn copy_of(&mut self, c: Comp, t: TemplateId) -> Comp {
         let n = self.n_public(c);
         let m = self.make(self.component_type(c), t, n, MadeKind::Alias);
         self.copy_shape(Comp::Made(m), c);
