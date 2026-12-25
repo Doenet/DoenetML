@@ -154,6 +154,14 @@ impl SlotCells {
                     .then(|| self.cell_of(slot))
                 }));
             }
+            if !echoes.is_empty() {
+                let node = x.components.dast_node[c.index()];
+                stack.extend(ty.echoed_settings().filter_map(|op| {
+                    let slot = x.slots().slot(c, echoes.get(&(node, op))?.index());
+                    (!matches!(x.sources[slot.index()], BuiltSource::Const(_)))
+                        .then(|| self.cell_of(slot))
+                }));
+            }
             // Snapping reads a sticky group's settings and every point of
             // its members (`document/sticky.rs`); a member is rendered, so
             // in a sticky group is in a rendered one.

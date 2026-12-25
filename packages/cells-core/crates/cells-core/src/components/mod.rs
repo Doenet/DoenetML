@@ -1683,6 +1683,15 @@ impl ComponentType {
             })
     }
 
+    /// The echo rows that are number display settings (`displayDigits` on
+    /// a `<point>`), which whatever shows the component, or a value of it,
+    /// rounds by: the document reads one given by a value, drawn or not.
+    pub(crate) fn echoed_settings(self) -> impl Iterator<Item = u8> {
+        derived::echoes_of(self)
+            .filter(|(_, row)| crate::document::DISPLAY_SETTINGS.contains(&row.name))
+            .map(|(op, _)| op)
+    }
+
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
     /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held

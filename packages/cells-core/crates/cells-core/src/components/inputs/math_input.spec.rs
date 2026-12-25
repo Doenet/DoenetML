@@ -84,7 +84,7 @@ spec! {
 
     // Its own defaults: 10 significant digits, and no small number shown
     // as zero; one written as zero there is. A math holding it takes
-    // none of its defaults, only what it writes (#3630). Its own `text`
+    // them, as what the value brings (INHERITANCE-1.8, VALUES-2.1). Its own `text`
     // writes the power with `^` (#3603).
     case "a small number shows, not as zero, unless written so" {
         doenet r#"<mathInput name="mi"/><mathInput name="mz" displaySmallAsZero="false"/>
@@ -93,7 +93,7 @@ spec! {
                   <math name="n">$mz</math><text name="v" extend="$n.text"/>"#;
         request { "mi.expr" = "0.00000000000000004736286523434185" }
         request { "mz.expr" = "0.00000000000000004736286523434185" }
-        expect { "t.value" = "4.736286523 * 10^(-17)", "u.value" = "0", "v.value" = "4.74 * 10⁻¹⁷" }
+        expect { "t.value" = "4.736286523 * 10^(-17)", "u.value" = "4.736286523 * 10⁻¹⁷", "v.value" = "4.736286523 * 10⁻¹⁷" }
     }
 
     case "unbound: what is typed, its value the number it is" {

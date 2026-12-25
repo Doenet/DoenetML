@@ -815,6 +815,12 @@ pub fn join_lists(types: &[ComponentType]) -> Option<ComponentType> {
 }
 
 impl ComponentType {
+    /// Whether prop `name` is a whole number (`numItems`), which no display
+    /// setting rounds.
+    pub(crate) fn is_whole_number_prop(self, name: &str) -> bool {
+        self.prop_type(name) == Some(PropType::Is(ComponentType::Integer))
+    }
+
     /// The item type of a list of numbers or of maths (a math, a number,
     /// an integer); none for any other type.
     /// The item type of a typed list (`TypeDecl::ListOf`).

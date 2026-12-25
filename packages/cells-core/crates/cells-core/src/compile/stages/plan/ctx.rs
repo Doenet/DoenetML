@@ -2649,10 +2649,10 @@ impl<'a> PlanCtx<'_, 'a> {
         }
         let plan_prop_none = plan.prop.is_none();
         // A number's math keeps its display settings (PROPERTIES-1.1):
-        // `$n.math` is shown as `$n` is.
+        // `$n.math` and `$n.value` are shown as `$n` is.
         let p = match plan.prop {
             None => p,
-            Some(rp) if rp.name() == "math" => {
+            Some(rp) if matches!(&*rp.name(), "math" | "value") => {
                 let mut owner = plan.clone();
                 owner.prop = None;
                 self.p.ar.push_ref(owner)

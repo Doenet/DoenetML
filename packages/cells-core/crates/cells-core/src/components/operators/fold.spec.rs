@@ -277,7 +277,7 @@ spec! {
     // Text JavaScript's `Number` reads as a finite number is a number
     // operand, as the current core's: `1E-15` is no `1 E - 15`.
     case "text that is a number in JavaScript is that number" {
-        doenet r#"<sum name="a">1E-15 1</sum><mean name="b">2E1 4</mean>
+        doenet r#"<sum name="a" displayDigits="16">1E-15 1</sum><mean name="b">2E1 4</mean>
                   <gcd name="c">2e1 6</gcd><sum name="d">0x1F 2e1 x</sum>
                   <text name="p">$a.value; $b.value; $c.value; $d.text</text>"#;
         expect { "p.value" = "1.000000000000001; 12; 2; 31 + 20 + x" }
