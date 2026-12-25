@@ -1,8 +1,4 @@
 {
-    "guides/charting-a-simulation.mdx#1fc7dcb9a7": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
-    },
     "guides/charting-a-simulation.mdx#62c372db05": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"

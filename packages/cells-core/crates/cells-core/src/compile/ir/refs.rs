@@ -370,6 +370,12 @@ impl RefProp {
         of.resolve_prop(name).map(|sel| RefProp { of, sel })
     }
 
+    /// Whether the prop is several points held as one math, a list of them
+    /// (a function's `maxima`).
+    pub(crate) fn is_points_as_math(&self) -> bool {
+        crate::components::types::POINTS_AS_MATH.contains(&&*self.of.sel_name(self.sel))
+    }
+
     /// The prop's name, for an error.
     pub(crate) fn name(&self) -> std::borrow::Cow<'static, str> {
         self.of.sel_name(self.sel)

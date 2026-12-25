@@ -888,6 +888,30 @@ fn a_count_of_a_conditional_is_of_the_items_of_the_case_shown() {
     assert_eq!(told(&live), ["cells-unsupported"]);
 }
 
+/// A list named in cases, one by an index and a pick's are their items in
+/// brackets beside others, and a type mismatch outside them, as a list by
+/// its name is (LISTS-1.7, LISTS-2.9).
+#[test]
+fn a_list_in_cases_or_by_an_index_is_its_items_in_brackets() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list name="x">1 2</list></case><else><list name="x"/></else></conditionalContent><repeat name="r" for="1 2" valueName="v"><list name="L">$v 7</list></repeat><select name="s"><option><list>3 4</list></option></select><p name="p"><math>(2, $cc.x, 1)</math> <math>($r[2], 1)</math> <math>($r[2].L, 1)</math> <math>($s, 1)</math></p>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    assert_eq!(text(&doc, "p"), "(2, 1) (2, 7, 1) (2, 7, 1) (3, 4, 1)");
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(
+        text(&doc, "p"),
+        "(2, 1, 2, 1) (2, 7, 1) (2, 7, 1) (3, 4, 1)"
+    );
+    let outside = load(
+        r#"<repeat name="r" for="1 2" valueName="v"><list>$v 7</list></repeat><p name="p"><math>$r[2] + 1</math></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&outside), ["doenet-w0203"]);
+    assert_eq!(text(&outside, "p"), "＿ + 1");
+}
+
 /// Of collections named in the branches, a property one branch's lacks
 /// is the every-branch error, and an entry of collections whose items
 /// differ is too (ADR 0143, decision 3).
@@ -3261,6 +3285,64 @@ fn a_select_picks_as_many_as_a_value_says() {
     assert_eq!(counts.into_iter().collect::<Vec<_>>(), [1, 2, 3]);
 }
 
+/// The picks of a select whose count a value gives are items of a list,
+/// operands of an operator and a function's inputs, named, written there or
+/// reached by a path of names, as those of a written count are (LISTS-2.5,
+/// #4531); picks that each hold a list are a list of lists (LISTS-2.11).
+#[test]
+fn a_list_holds_the_picks_a_value_counts() {
+    let of = |n: &str, body: &str| {
+        let select = |name: &str, ty: &str, held: &str| {
+            format!(
+                r#"<select {name} numToSelect="{n}" withReplacement><option><{ty}>{held}</{ty}></option></select>"#
+            )
+        };
+        let src = format!(
+            r#"<selectFromSequence name="n" from="2" to="2" hide/>{}{}{}<group name="g">{}</group><p name="p">{}</p>"#,
+            select(r#"name="s""#, "math", "5"),
+            select(r#"name="t""#, "text", "a"),
+            select(r#"name="z""#, r#"list"#, "1 2"),
+            select(r#"name="q""#, "number", "7"),
+            body.replace("INLINE", &select("", "math", "5"))
+                .replace("TEXTS", &select("", "text", "a")),
+        );
+        let doc = load(&src).unwrap();
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .map(|d| d.code)
+            .collect();
+        (text(&doc, "p"), errors)
+    };
+    for (body, shown) in [
+        ("<list>$s</list>", "5, 5"),
+        ("<list>1 $s 7</list>", "1, 5, 5, 7"),
+        ("<list>INLINE 3</list>", "5, 5, 3"),
+        (r#"<list type="text">b TEXTS c</list>"#, "b, a, a, c"),
+        ("<list>$t c</list>", "a, a, c"),
+        ("<list>$g.q 1</list>", "7, 7, 1"),
+        (
+            "<sum>$s</sum>|<sum>INLINE</sum>|<sum>$g.q 1</sum>",
+            "10|10|15",
+        ),
+        ("<count>$s</count>|<sort>$s 1</sort>", "2|1, 5, 5"),
+        (
+            "<number>sum($s)</number>|<number>count($s)</number>",
+            "10|2",
+        ),
+        (
+            r#"<list name="l">$s 7</list>|$l[2]|$l[3]|$l.numItems"#,
+            "5, 5, 7|5|7|3",
+        ),
+    ] {
+        for n in ["2", "$n"] {
+            assert_eq!(of(n, body), (shown.to_string(), vec![]), "{body} of {n}");
+        }
+    }
+    let lists = of("2", "<list>$z</list>");
+    assert_eq!(lists.1.len(), 1);
+    assert_eq!(of("$n", "<list>$z</list>"), lists);
+}
+
 /// An index past the most a computed count can be is an error at the
 /// reference, and so is a count past the options (DIAGNOSTICS-2.7,
 /// CHOICES-2.1).
@@ -3531,6 +3613,23 @@ fn a_group_of_a_reference_to_a_value_beside_a_value_is_the_value_shown() {
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0094"));
 }
 
+/// A math made from a conditional whose `<else>` holds nothing is missing,
+/// with an info at it, while no other case is shown, as with no `<else>`
+/// (VALUES-1.2, #4457).
+#[test]
+fn an_empty_else_is_no_else() {
+    for other in ["<else/>", "<else> </else>", ""] {
+        let mut doc = load(&format!(
+            r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><math>1</math></case>{other}</conditionalContent><p name="p">|<math extend="$cc"/>|$cc|</p>"#
+        ))
+        .unwrap();
+        assert_eq!(codes_of(&doc), ["doenet-i0055"], "{other}");
+        assert_eq!(text(&doc, "p"), "|\u{ff3f}||", "{other}");
+        set(&mut doc, "b", "value", 1.0);
+        assert_eq!(text(&doc, "p"), "|1|1|", "{other}");
+    }
+}
+
 /// A select of more picks than the core holds is refused where it is
 /// written, a list of it too, whether its count is a literal, a value or
 /// drawn in a repeat: it ran out of memory or stopped the core.
@@ -3581,5 +3680,59 @@ fn a_select_that_fails_in_a_module_copy_fails_the_copy() {
             "1",
             "{select}"
         );
+    }
+}
+
+/// A conditional a case of it shows again, alone or through another, is an
+/// error at the reference: its text was planned without end.
+#[test]
+fn a_conditional_that_shows_itself_is_an_error() {
+    for (src, shown) in [
+        (
+            r#"<p name="q">y<conditionalContent name="cc">$cc<text><m/></text></conditionalContent></p>"#,
+            "y\u{ff3f}",
+        ),
+        (
+            r#"<p name="q">y $cc</p><conditionalContent name="cc"><case condition="true">a $dd</case></conditionalContent><conditionalContent name="dd"><case condition="true">b $cc</case></conditionalContent>"#,
+            "y a b ",
+        ),
+    ] {
+        let doc = load(src).unwrap();
+        assert!(
+            doc.diagnostics()
+                .iter()
+                .any(|d| d.kind == cells_core::DiagnosticKind::Error),
+            "{src}"
+        );
+        assert_eq!(text(&doc, "q"), shown, "{src}");
+    }
+}
+
+/// The type of an answer's one response, asked through the response itself
+/// (an award that reads its own answer, two answers that read each other),
+/// is none: it was asked without end (ANSWERS-2.1, #3682).
+#[test]
+fn an_answer_whose_response_is_itself_loads() {
+    for (src, code) in [
+        (
+            r#"<answer name="a"><award><when>$a</when></award></answer>"#,
+            "cells-banned",
+        ),
+        (
+            r#"<answer name="a"><award><when>$a=3</when></award></answer>"#,
+            "cells-banned",
+        ),
+        (
+            r#"<answer name="a"><award><when>$b</when></award></answer><answer name="b"><award><when>$a</when></award></answer>"#,
+            "doenet-w0203",
+        ),
+    ] {
+        let doc = load(&format!(r#"{src}<p name="q">$a|$a.creditAchieved</p>"#)).unwrap();
+        assert!(
+            codes_of(&doc).contains(&code),
+            "{src}: {:?}",
+            codes_of(&doc)
+        );
+        assert_eq!(text(&doc, "q"), "\u{ff3f}|0", "{src}");
     }
 }

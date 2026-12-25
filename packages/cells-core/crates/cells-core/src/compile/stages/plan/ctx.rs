@@ -1323,7 +1323,6 @@ impl<'a> PlanCtx<'_, 'a> {
         show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
-        use crate::components::TextKind;
         let Some(&Step::Elem(k)) = whole.steps.last() else {
             return Ok(None);
         };
@@ -1332,6 +1331,30 @@ impl<'a> PlanCtx<'_, 'a> {
         if !def.reactive || def.branches.len() + 1 > crate::limits::MAX_VEC_IN - 1 {
             return Ok(None);
         }
+        // One a case of it shows again has no text: the build reports the
+        // reference.
+        if self.p.showing.contains(&cid) {
+            return Ok(None);
+        }
+        self.p.showing.push(cid);
+        let shown = self.cases_shown(whole, (at, k), cid, wiring, show, drawn);
+        self.p.showing.pop();
+        shown
+    }
+
+    /// [`Self::choice_shown`]'s text of choice `cid`, component `k` of
+    /// template `at`, case by case.
+    fn cases_shown(
+        &mut self,
+        whole: &RefPlan,
+        (at, k): (TemplateId, ElemId),
+        cid: ChoiceId,
+        wiring: &mut ElemWiring,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        drawn: bool,
+    ) -> Result<Option<Source>> {
+        use crate::components::TextKind;
+        let def = self.p.rd.choice(cid);
         let d = self.p.rd.dast;
         let empty = self.p.ar.intern_literal(d, "");
         let mut texts = vec![wiring.hidden(Source::Leaf(Leaf::GivenText(Some(empty))))];
@@ -6309,6 +6332,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // are lists too.
         (rd.names_a_list_value(ar, self.t, p)
             || rd.names_iterations(ar, self.t, p, false)
+            || rd.names_a_list_prop(ar, self.t, p)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
@@ -6585,11 +6609,26 @@ impl<'a> PlanCtx<'_, 'a> {
     /// ADR 0095).
     pub(crate) fn may_be_number(&self, id: ExprId) -> bool {
         let arena = &self.p.ar.arena;
+        // `6/2` is folded to its number, its text kept.
+        let as_written = || {
+            self.p.ar.sym_text.get(&id).is_none_or(|text| {
+                let text = text.spell(self.p.rd.dast);
+                text.trim().parse::<f64>().is_ok()
+            })
+        };
         match arena.get(id) {
-            Expr::Num(_) | Expr::Cell(_) => true,
-            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)),
+            Expr::Cell(_) => true,
+            Expr::Num(_) => as_written(),
+            Expr::Neg(x) => matches!(arena.get(*x), Expr::Num(_)) && as_written(),
             _ => false,
         }
+    }
+
+    /// Whether math `id` reads a reference.
+    pub(crate) fn reads_a_cell(&self, id: ExprId) -> bool {
+        let mut leaves = Vec::new();
+        self.p.ar.arena.cell_leaves(id, &mut leaves);
+        !leaves.is_empty()
     }
 
     /// Whether math `id` is an expression around a reference that names

@@ -230,7 +230,10 @@ impl Outlining<'_> {
                     self.outlined(rt).elems[x.index()].body,
                     Body::Repeat { .. } | Body::Collect { .. }
                 );
-                if !collection && (ty.list_entry().is_none() || ty.lists_items()) {
+                // A sampler or a selection that draws one is one value.
+                if !collection && (ty.list_entry().is_none() || ty.lists_items())
+                    || self.rd().draws_one(&self.ar, t, p)
+                {
                     continue;
                 }
                 crate::compile::read::record_read(&mut self.work.reads, t, e, p);
@@ -1088,6 +1091,17 @@ impl Outlining<'_> {
             .collect();
         let mut whole = Vec::new();
         for k in held {
+            if let Some(&r) = self.settled.pick_repeats.get(&(t, k))
+                && of_maths
+            {
+                whole.push(self.ar.push_ref(RefPlan::made(
+                    0,
+                    vec![Step::Elem(r)],
+                    None,
+                    RefDisplay::Spelled("<select>".into()),
+                )));
+                continue;
+            }
             if self
                 .whole_named(t, k)
                 .is_some_and(|ty| same_whole(ty, over))
@@ -1115,8 +1129,14 @@ impl Outlining<'_> {
                 }
                 NodeKind::Macro if depth == 0 => {
                     let rd = Reader::new(self.dast, &self.settled);
-                    let Ok(p) = rd.plan_ref_naming(&mut self.ar, t, scope, n) else {
-                        continue;
+                    let p = match rd.plan_ref_naming(&mut self.ar, t, scope, n) {
+                        Ok(p) => p,
+                        // A select whose count only the check knows: the
+                        // repeat over its picks (#4531).
+                        Err(_) => match rd.select_picks(&mut self.ar, t, scope, n).as_deref() {
+                            Some(&[p]) => p,
+                            _ => continue,
+                        },
                     };
                     let several = of_maths && self.rd().names_what_holds_several(&self.ar, t, p);
                     if several

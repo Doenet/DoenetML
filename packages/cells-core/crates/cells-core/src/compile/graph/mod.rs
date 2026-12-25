@@ -906,6 +906,10 @@ impl<'c> Stamp<'c> {
             if row.name != StrId::NONE {
                 return self.c.dast.strings.get(row.name).trim().to_string();
             }
+            // The repeat over a select's picks is that select, to an author.
+            if row.node.is_none() && row.component_type == ComponentType::repeat_over_picks() {
+                return "<select>".to_string();
+            }
         }
         format!(
             "<{}>#{}",
