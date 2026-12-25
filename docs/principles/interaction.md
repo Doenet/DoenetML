@@ -1781,12 +1781,19 @@ steps:
 expectedFailures:
     cells:
         ref: "#3893, #4531"
-        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, is refused (cells-banned), an error box no input can type into"
+        reason: "a list holding a select whose numToSelect is a reference, or a copy of one, and whose option holds a list, is a list of lists whatever the number is (cells-list-of-lists), and reads as a blank"
         fails:
             - "after the load: shows"
-            - 'unexpected error cells-banned at "<list name=\"w\">$sel</list>"'
-            - 'after the load: unexpected error cells-banned at "<list name=\"wc\">$c</list>"'
-            - 'after step 1 (typeMath): Error: the cells bridge has no renderer action _error.updateRawValue'
+            - "after step 1 (typeMath): shows"
+            - "after step 2 (typeMath): shows"
+            - "after step 3 (typeMath): shows"
+            - "after step 4 (typeMath): shows"
+            - "after step 5 (typeMath): shows"
+            - "after step 6 (reload): shows"
+            - "after step 7 (typeMath): shows"
+            - "after step 8 (typeMath): shows"
+            - 'unexpected error cells-list-of-lists at "$sel"'
+            - 'unexpected error cells-list-of-lists at "$c"'
 ```
 
 ```yaml case

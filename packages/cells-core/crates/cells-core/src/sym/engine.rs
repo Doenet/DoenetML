@@ -3307,6 +3307,11 @@ impl Engine {
         if let Some(h) = self.resolved(h, var) {
             return self.evaluate(h, var);
         }
+        // A number cannot hold a blank: one computed from it is missing
+        // (VALUES-2.3, ADR 0046).
+        if var.is_some_and(|(_, x)| crate::program::is_missing(x)) {
+            return crate::program::MISSING;
+        }
         // A piecewise function's cases (ADR 0104): the formula of the row
         // whose condition holds at `var`, NaN where none does, as a
         // function outside its domain is.
@@ -4171,6 +4176,7 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
             }
         }
         Expr::Blank => Tree::Sym(BLANK.into()),
+        Expr::Ldots => Tree::Written("...".into()),
         Expr::Const(me::MathConst::Pi) => Tree::Sym("pi".into()),
         Expr::Const(me::MathConst::E) => Tree::Sym("e".into()),
         Expr::Const(me::MathConst::Inf) => Tree::Num(f64::INFINITY),

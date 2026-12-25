@@ -6,6 +6,7 @@ use crate::compile::ir::record::ListPiece;
 use crate::compile::*;
 use crate::components::ConstrainTarget;
 use crate::dast::choice_cases::ChoiceCase;
+use crate::order::Gather;
 
 mod table;
 pub(crate) use table::ColumnSetting;
@@ -6299,6 +6300,7 @@ impl<'a> PlanCtx<'_, 'a> {
         // are lists too.
         (rd.names_a_list_value(ar, self.t, p)
             || rd.names_iterations(ar, self.t, p, false)
+            || rd.names_a_list_prop(ar, self.t, p)
             || rd.ref_value_kind(ar, self.t, p) == Some(ValueKind::List))
         .then(|| list_as_one_value(&display_of(rd.dast, &self.p.ar.refs[p.index()])))
     }
@@ -6435,7 +6437,7 @@ impl<'a> PlanCtx<'_, 'a> {
         let args = lists
             .into_iter()
             .map(|(k, v)| (k, crate::diagnostics::Arg::List(v)))
-            .collect();
+            .gathered();
         self.p
             .ar
             .warn_at_attribute_args(node, attr, code, message, args)

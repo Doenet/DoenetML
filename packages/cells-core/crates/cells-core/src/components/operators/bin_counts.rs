@@ -16,7 +16,8 @@
 //! current core's warning.
 
 use super::sort::real_number;
-use super::{PieceKind, operands};
+use super::tally::counted_in_parts;
+use super::{MAX_REDUCED, PieceKind, operands, operands_up_to};
 use crate::compile::api::*;
 use crate::components::define::*;
 use crate::error::{Error, Result};
@@ -175,11 +176,11 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         wiring.set_planned(Planned {});
         return Ok(wiring);
     }
-    if edges.len() + values.len() > crate::limits::MAX_VEC_IN {
+    if edges.len() >= crate::limits::MAX_VEC_IN {
         return Err(Error::Unsupported(format!(
-            "<{}> of more than {} cut points and operands together",
+            "<{}> of more than {} cut points",
             ty.tag(),
-            crate::limits::MAX_VEC_IN
+            crate::limits::MAX_VEC_IN - 1
         )));
     }
     if edges
@@ -192,14 +193,24 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
             ty.tag()
         )));
     }
-    let op = VecOp::BinCounts {
-        edges: byte(edges.len()),
-        values: byte(values.len()),
-        right,
-    };
-    let mut args = operands(ctx, &mut wiring, edges, PieceKind::Math, false)?;
-    args.extend(operands(ctx, &mut wiring, values, PieceKind::Math, false)?);
-    let counts = wiring.hidden_vector(op, args);
+    let edges = operands(ctx, &mut wiring, edges, PieceKind::Math, false)?;
+    let values = operands_up_to(
+        ctx,
+        &mut wiring,
+        values,
+        PieceKind::Math,
+        false,
+        MAX_REDUCED,
+    )?;
+    let counts = counted_in_parts(&mut wiring, &values, &edges, &|wiring, part| {
+        let op = VecOp::BinCounts {
+            edges: byte(edges.len()),
+            values: byte(part.len()),
+            right,
+        };
+        let args = edges.iter().chain(part).copied().collect();
+        wiring.hidden_vector(op, args)
+    });
     wiring.set_entries(counts.into_iter().map(Wire::own).collect());
     wiring.set_planned(Planned {});
     Ok(wiring)

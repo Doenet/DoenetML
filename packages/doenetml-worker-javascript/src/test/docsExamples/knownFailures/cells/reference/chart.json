@@ -19,10 +19,6 @@
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"
     },
-    "reference/chart.mdx#d3666bdd87": {
-        "ref": "#3163",
-        "reason": "cells-unsupported: unsupported: <binCounts> of more than 64 cut points and operands together"
-    },
     "reference/chart.mdx#f66d5f7b6f": {
         "ref": "#2960",
         "reason": "doenet-e0002: unsupported tag <chart>"

@@ -254,22 +254,6 @@ expectedFailures:
             - "after the load: pt shows"
             - "after step 3 (setBoolean): pm shows"
             - "after step 3 (setBoolean): pt shows"
-    cells:
-        ref: "#4016"
-        reason: "a bare reference to an answer made into a math, a text or a boolean is refused (e0065), and a missing text response shows nothing (#3743)"
-        fails:
-            - "after the load: pm shows"
-            - "after the load: pt shows"
-            - "after the load: pb shows"
-            - 'unexpected error doenet-e0065 at "<math extend=\"$x\" />"'
-            - 'unexpected error doenet-e0065 at "<text extend=\"$hello\" />"'
-            - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
-            - "after step 3 (setBoolean): pm shows"
-            - "after step 3 (setBoolean): pt shows"
-            - "after step 3 (setBoolean): pb shows"
-            - "after step 6 (submit): pm shows"
-            - "after step 6 (submit): pt shows"
-            - "after step 6 (submit): pb shows"
 ```
 
 ```yaml case
@@ -290,12 +274,6 @@ expectedFailures:
         fails:
             - "after the load: p shows"
             - "after step 1 (setBoolean): p shows"
-    cells:
-        ref: "#4016"
-        reason: "a <boolean> made from a bare reference to an answer is refused (e0065)"
-        fails:
-            - "p shows"
-            - 'unexpected error doenet-e0065 at "<boolean extend=\"$b\" />"'
 ```
 
 ```yaml case
@@ -1400,20 +1378,6 @@ expect:
 steps:
     - { do: typeText, name: c, value: hi, expect: { diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
     - { do: submit, name: c, expect: { shows: "[answer] [answer] [answer] 1", diagnostics: [{ level: warning, marks: <math>x</math> }, { level: warning, marks: <answer><textInput/> <award><text>hello</text></award> <math>x</math></answer> }, { level: warning, marks: <answer><textInput/> <math>x</math> <award><text>hello</text></award> <math>y</math></answer> }, { level: warning, marks: <answer name="c"><text>hello</text><award><text>hi</text></award><math>y</math></answer> }] } }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "an answer with both content and <award> children is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "<math>x</math>"'
-            - 'after the load: no warning at "<answer><textInput/> <award><text>hello<'
-            - 'after the load: no warning at "<answer><textInput/> <math>x</math> <'
-            - 'after the load: no warning at "<answer name=\"c\"><text>hello</text><'
-            - 'after the load: unexpected error cells-unsupported at "<answer><textInput/> <award><text>hello<'
-            - 'after the load: unexpected error cells-unsupported at "<answer><textInput/> <math>x</math> <'
-            - 'after the load: unexpected error cells-unsupported at "<answer name=\"c\"><text>hello</text><'
-            - "after step 1 (typeText): Error: the cells bridge has no renderer action _error."
 ```
 
 ```yaml case
@@ -1728,14 +1692,6 @@ expect:
     diagnostics:
         - { level: warning, marks: 1 and true }
         - { level: warning, marks: <answer>2 and true<label>M</label><booleanInput/></answer> }
-expectedFailures:
-    cells:
-        ref: "#3666"
-        reason: "a boolean answer with both content and <award> children is cells-unsupported"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no warning at "1 and true"'
-            - 'after the load: unexpected error cells-unsupported at "<answer><booleanInput/><label>L</label>'
 ```
 
 ```yaml case
