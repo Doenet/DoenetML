@@ -264,3 +264,24 @@ fn a_bare_reference_to_an_answer_of_several_values_is_an_error() {
     .unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0102"));
 }
+
+/// A host's event has the responses in the order the awards read them, an
+/// input elsewhere among the values (ANSWERS-2.1), as the JavaScript core
+/// sends them.
+#[test]
+fn an_events_responses_are_in_the_order_read() {
+    for (when, texts) in [
+        ("$n = $mi", ["3", "7"].as_slice()),
+        ("$mi = $n", &["7", "3"]),
+        ("$n = $m2 and $mi = $k", &["3", "8", "7", "x"]),
+    ] {
+        let mut doc = load(&format!(
+            r#"<number name="n">3</number><math name="k">x</math><mathInput name="mi" prefill="7"/><mathInput name="m2" prefill="8"/><answer name="a"><award><when>{when}</when></award></answer>"#
+        ))
+        .unwrap();
+        let a = doc.resolve_path("a").unwrap();
+        submit(&mut doc, "a");
+        let sent: Vec<String> = (doc.submission(a).into_iter()).map(|r| r.text).collect();
+        assert_eq!(sent, texts, "{when}");
+    }
+}
