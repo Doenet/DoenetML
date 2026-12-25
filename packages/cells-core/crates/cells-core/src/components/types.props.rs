@@ -62,6 +62,8 @@ pub const COMMON: &[(&str, PropType)] = &[
     ("displayBlanks", Is(C::Boolean)),
     // An object's label, as text (INHERITANCE-1.9).
     ("label", Is(C::Text)),
+    // What a text of a math input shows (#3603).
+    ("shownText", Is(C::Text)),
     // A table's layout settings, as their words (`<tabular>`, `<row>`,
     // `<cell>`).
     ("hAlign", Is(C::Text)),
