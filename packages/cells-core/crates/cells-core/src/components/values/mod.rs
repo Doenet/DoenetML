@@ -1412,6 +1412,9 @@ pub(crate) mod evaluate {
         let pieces = pieces
             .into_iter()
             .flat_map(|piece| match piece {
+                // One every condition of which is written false gives no
+                // input, ever (CHOICES-1.8).
+                ListPiece::Reference(p) if ctx.never_shows(p) => Vec::new(),
                 ListPiece::Reference(p) => {
                     // A list of `<m>`s is their maths (REFERENCES-2.2).
                     if let Some(items) = ctx.maths_shown_by_items(p) {
