@@ -1939,7 +1939,13 @@ impl<'a> Planning<'a> {
                 Vec::new(),
             ),
             (EntryKind::Number, EntryKind::Text) => (
-                Source::op(OpSpec::Sym(SymKind::TextAsNumber { nan: false }), whole()),
+                Source::op(
+                    OpSpec::Sym(SymKind::TextAsNumber {
+                        nan: false,
+                        latex: false,
+                    }),
+                    whole(),
+                ),
                 Vec::new(),
             ),
             (EntryKind::Math, EntryKind::Text) => (math_cell(self), Vec::new()),

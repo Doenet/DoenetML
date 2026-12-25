@@ -1295,7 +1295,10 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
                         ))
                     }
                     _ if number => wiring.hidden(Source::computed(
-                        OpSpec::Sym(SymKind::TextAsNumber { nan: false }),
+                        OpSpec::Sym(SymKind::TextAsNumber {
+                            nan: false,
+                            latex: false,
+                        }),
                         vec![t],
                     )),
                     _ => t,
