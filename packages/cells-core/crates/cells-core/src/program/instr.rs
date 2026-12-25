@@ -2838,14 +2838,14 @@ mod arity {
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
                     SymKind::EntryInside => 144,
-                    SymKind::NearestAlong { .. } => 149,
+                    SymKind::NearestAlong { .. } => 150,
                 }
             }
             _ => return None,
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 178;
+    const N_TAGS: usize = 179;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
