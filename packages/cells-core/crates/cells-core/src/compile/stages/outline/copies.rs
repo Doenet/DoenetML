@@ -320,6 +320,32 @@ impl Outlining<'_> {
                 }
             }
         };
+        // One in a case or an option of what it copies holds itself
+        // (NAMES-1.7). One written there directly is reached again while
+        // it expands; a case's copies expand on their own, so each would
+        // make another.
+        if r != ROOT_SCOPE
+            // A choice is made again, with a check of its own
+            // (`rebuild_choice_extend`).
+            && !matches!(self.outlined(rt).elems[r.index()].body, Body::Choice(_))
+            && let Some(mut on_it) = self.within_its_copy(t, e, rt, r)
+        {
+            let label = self.rd().elem_label(rt, r);
+            // Compiled again with each copy on the way round boxed.
+            if !on_it.is_empty() {
+                let node = on_it[0];
+                on_it.sort_unstable();
+                on_it.dedup();
+                let boxes = on_it.iter().copied().filter(|&n| n != node).collect();
+                let error = Error::CycleAt {
+                    label: label.clone(),
+                    marks: on_it,
+                    boxes,
+                };
+                self.boxes.fail(error, Some(node));
+            }
+            return Err(Error::Cycle(label));
+        }
         // A copy of a group made again as the select it extends (`$gs` of
         // `<group name="gs" extend="$s"/>`, #3893): that select made again
         // here too, as the group is.
@@ -955,6 +981,79 @@ impl Outlining<'_> {
                 label,
                 marks,
                 boxes: Vec::new(),
+            }
+        }
+    }
+
+    /// Whether element `e` of template `t` is in a case of something
+    /// written in element `r` of `rt`, or in what that is a copy of: a copy
+    /// of `r` there would hold itself. Told by where each thing around `e`
+    /// is written, as the cases are outlined anew in each copy. The copies
+    /// the way round goes through, where written, `e` first; None when `r`
+    /// is not around it.
+    fn within_its_copy(
+        &self,
+        mut t: TemplateId,
+        mut e: ElemId,
+        rt: TemplateId,
+        r: ElemId,
+    ) -> Option<Vec<NodeId>> {
+        let written = |t: TemplateId, e: ElemId| {
+            self.written_node(t, e)
+                .unwrap_or_else(|| self.source_node(t, e))
+        };
+        let holds = |n: NodeId, c: NodeId| n != NodeId::NONE && self.dast.children(n).contains(&c);
+        let mut node = written(t, e);
+        let mut on_it = Vec::from_iter((node != NodeId::NONE).then_some(node));
+        let mut left = false;
+        let mut copied: Vec<NodeId> = Vec::new();
+        loop {
+            if left {
+                if (t, e) == (rt, r) {
+                    return Some(on_it);
+                }
+                if copied.is_empty() {
+                    copied = self.nodes_copied(rt, r);
+                }
+                if copied.iter().any(|&n| holds(n, node)) {
+                    return Some(on_it);
+                }
+            }
+            let up = self.outlined(t).elems[e.index()].name_scope;
+            if up != ROOT_SCOPE {
+                e = up;
+            } else if let Some(at) = self.outlined(t).parent {
+                left = true;
+                (t, e) = at;
+            } else {
+                return None;
+            }
+            let below = std::mem::replace(&mut node, written(t, e));
+            // A copy that was given what is below, not one holding it as
+            // its own.
+            if node != NodeId::NONE
+                && self.work.clones.maps.contains_key(&(t, e))
+                && !holds(node, below)
+            {
+                on_it.push(node);
+            }
+        }
+    }
+
+    /// The nodes of element `e` of template `t` and of what it is a copy
+    /// of, followed back through copies of copies.
+    fn nodes_copied(&self, t: TemplateId, e: ElemId) -> Vec<NodeId> {
+        let (mut at, mut nodes) = ((t, e), Vec::new());
+        loop {
+            nodes.extend(self.written_node(at.0, at.1));
+            let from = self.work.clones.maps.get(&at).and_then(|m| {
+                let (&r, _) = m.elems.iter().find(|&(_, &c)| c == at.1)?;
+                // A pick or an iteration has no element of its own.
+                Some((m.from, r)).filter(|&from| r != ROOT_SCOPE && from != at)
+            });
+            match from {
+                Some(from) => at = from,
+                None => return nodes,
             }
         }
     }
