@@ -470,8 +470,12 @@ impl<'c> Builder<'c> {
             return Ok(indices.iter().map(|&i| i as usize - 1).collect());
         }
         let mut h = self.seeded_stream(scope, t, e);
-        // The number the check evaluated (ADR 0037).
-        let num_to_select = self.compiled.plans.num_to_select(cid);
+        // The number the check evaluated (ADR 0037), or its value in this
+        // scope as the build before this one had it (ADR 0129).
+        let num_to_select = match self.compiled.plans.num_to_select(cid) {
+            PickCount { varies: true, most } => self.live_picks(scope, t, e).min(most),
+            PickCount { most, .. } => most,
+        };
         // The options picked for the variant it is in (ADR 0085), in an
         // order drawn when it picks more than one.
         if !def.for_variants.is_empty()
@@ -512,6 +516,28 @@ impl<'c> Builder<'c> {
             }
         }
         Ok(picks)
+    }
+
+    /// How many options the select at `(scope, t, e)` picks, whose
+    /// `numToSelect` a value gives: as many as the build before found, none
+    /// in the first; kept in `lengths`, so another build follows one that
+    /// picked too few.
+    fn live_picks(&mut self, scope: ScopeId, t: TemplateId, e: ElemId) -> u32 {
+        let key = (scope, self.repeat_node(t, e));
+        let gathered = self.counts.get(key.0, key.1);
+        let list = self.scope_comps[scope.index()][e.index()];
+        if list != CompIdx::NONE
+            && !self.lengths.iter().any(|l| l.key == key)
+            && let Some(prop) = self.components.component_type[list.index()].prop_index("numItems")
+        {
+            self.lengths.push(Length {
+                list,
+                prop,
+                key,
+                gathered,
+            });
+        }
+        gathered
     }
 
     /// Sources of the interface components of reactive choices: each

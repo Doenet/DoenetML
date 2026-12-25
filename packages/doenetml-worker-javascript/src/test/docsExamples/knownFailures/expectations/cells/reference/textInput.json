@@ -1,12 +1,4 @@
 {
-    "reference/textInput.mdx#55583f136f": {
-        "ref": "#3615",
-        "reason": "a text answer whose award compares a text input outside it earns no credit",
-        "fails": [
-            "after step 2 (submit): $ans.creditAchieved is",
-            "after step 3 (typeText): $ans.creditAchieved is"
-        ]
-    },
     "reference/textInput.mdx#6cc66ec05f": {
         "ref": "#3640",
         "reason": "caseInsensitiveMatch on an answer is unsupported: an error box, and no submission",

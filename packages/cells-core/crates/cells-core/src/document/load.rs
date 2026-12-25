@@ -249,13 +249,9 @@ impl Built {
 
     /// How many entries list `l`, which a collect gathers from, now has.
     pub fn live_length(&self, l: &crate::build::Length) -> u32 {
-        let live = self
-            .component_type(l.list)
-            .live_len()
-            .expect("a list of a live length");
-        let v = self.cells[self.comp_cells(l.list)[live].index()];
+        let v = self.cells[self.comp_cells(l.list)[l.prop].index()];
         if v >= 0.0 {
-            v.min(f64::from(u32::MAX)) as u32
+            v.ceil().min(f64::from(u32::MAX)) as u32
         } else {
             0
         }

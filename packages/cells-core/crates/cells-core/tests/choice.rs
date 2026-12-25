@@ -3119,6 +3119,84 @@ fn a_list_of_components_named_in_cases_is_no_argument_of_a_function() {
     assert_eq!(text(&doc, "p"), "＿|＿|＿ + 3");
 }
 
+/// A select whose `numToSelect` a selection or an iteration gives picks as
+/// many as that is, wherever it is read, through what a student adds and a
+/// repeat over its picks (ADR 0129).
+#[test]
+fn a_select_picks_as_many_as_a_value_says() {
+    let src = r#"<selectFromSequence name="n" from="1" to="3" hide/><mathInput name="k" prefill="2"/>
+<p name="p"><select name="v" type="number" numToSelect="$n">4 5 6 7</select></p>
+<p name="q">$v</p><p name="r"><repeat for="$v" valueName="x"><number>$x</number></repeat></p>
+<p name="e"><select name="w" numToSelect="$v.numItems" withReplacement><option><text>w</text></option></select></p>
+<repeatForSequence name="rs" length="$k" indexName="i"><p name="t"><select numToSelect="$i" withReplacement><option><text>t</text></option></select></p></repeatForSequence>
+<number name="m">$v.numItems</number><number name="c">$n</number>"#;
+    let mut counts = std::collections::BTreeSet::new();
+    for seed in 0..12 {
+        let mut doc = load_seeded(src, seed);
+        let errors: Vec<_> = (doc.diagnostics().iter())
+            .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+            .collect();
+        assert!(errors.is_empty(), "seed {seed}: {errors:?}");
+        let n = num(&doc, "c");
+        counts.insert(n as u32);
+        assert_eq!(num(&doc, "m"), n, "seed {seed}");
+        let items = |doc: &Document, name: &str| {
+            text(doc, name)
+                .chars()
+                .filter(char::is_ascii_alphanumeric)
+                .count()
+        };
+        for name in ["p", "q", "r", "e"] {
+            assert_eq!(items(&doc, name), n as usize, "seed {seed}: {name}");
+        }
+        assert_eq!(text(&doc, "p"), text(&doc, "q"), "seed {seed}");
+        type_into(&mut doc, "k", "4");
+        for i in 1..=4 {
+            assert_eq!(items(&doc, &format!("rs[{i}].t")), i, "seed {seed}");
+        }
+        assert_eq!(items(&doc, "p"), n as usize, "seed {seed}");
+    }
+    assert_eq!(counts.into_iter().collect::<Vec<_>>(), [1, 2, 3]);
+}
+
+/// An index past the most a computed count can be is an error at the
+/// reference, and so is a count past the options (DIAGNOSTICS-2.7,
+/// CHOICES-2.1).
+#[test]
+fn an_index_past_the_most_a_select_picks_is_an_error() {
+    let n = r#"<selectFromSequence name="n" from="1" to="3" hide/>"#;
+    for (made, index) in [
+        (
+            r#"<select name="v" type="text" numToSelect="$n">a b c d</select>"#,
+            4,
+        ),
+        (
+            r#"<selectFromSequence name="v" from="1" to="9" numToSelect="$n"/>"#,
+            4,
+        ),
+        (
+            r#"<selectPrimeNumbers name="v" to="30" numToSelect="$n"/>"#,
+            4,
+        ),
+        (r#"<selectRandomNumbers name="v" numToSelect="$n"/>"#, 4),
+    ] {
+        let code = |k: usize| {
+            let doc = load(&format!("{n}<p>{made}</p><p>$v[{k}]</p>")).unwrap();
+            (doc.diagnostics().iter())
+                .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                .map(|d| d.code)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(code(index), ["cells-no-entry"], "{made}");
+        assert!(code(index - 1).is_empty(), "{made}");
+    }
+    let doc = load(&format!(
+        r#"{n}<p><select type="text" numToSelect="$n">a b</select></p>"#
+    ))
+    .unwrap();
+    assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0073"));
+}
+
 /// `body` as what case 1 names `x`, beside a longer list in the else, read
 /// whole and by index with each case shown.
 fn beside_a_list(before: &str, body: &str, list: &str) -> [String; 2] {
@@ -3221,6 +3299,47 @@ fn an_index_reading_its_own_value_is_a_cycle_beside_the_reference_s_error() {
         let codes = cycles(body);
         let is = |code: &str| codes.iter().filter(|c| **c == code).count();
         assert_eq!((is("doenet-w0188"), is("doenet-e0005")), (1, n), "{body}");
+    }
+}
+
+/// A `<text>` reads a reference to a conditional as the text of the case
+/// shown, alone or among other content, and follows it: the empty text
+/// while no case is (CHOICES-1.3).
+#[test]
+fn a_text_reads_a_conditional_named_as_the_case_shown() {
+    for (cases, off, on) in [
+        (
+            r#"<case condition="$b">yes $n</case><else>no</else>"#,
+            "no|is no.",
+            "yes 3|is yes 3.",
+        ),
+        (r#"<case condition="$b">yes</case>"#, "|is .", "yes|is yes."),
+        (
+            r#"<case condition="$b"><text>yes</text></case><else><text>no</text></else>"#,
+            "no|is no.",
+            "yes|is yes.",
+        ),
+        (
+            r#"<case condition="$b"><number>3</number></case><else><number>4</number></else>"#,
+            "4|is 4.",
+            "3|is 3.",
+        ),
+    ] {
+        for (within, name) in [("", "$cc"), ("section", "$s.cc")] {
+            let (open, close) = match within {
+                "" => (String::new(), String::new()),
+                tag => (format!(r#"<{tag} name="s">"#), format!("</{tag}>")),
+            };
+            let mut doc = load(&format!(
+                r#"<booleanInput name="b"/><number name="n">3</number>{open}<conditionalContent name="cc">{cases}</conditionalContent>{close}<p name="p"><text>{name}</text>|<text>is {name}.</text></p>"#
+            ))
+            .unwrap();
+            assert_eq!(told(&doc), Vec::<String>::new(), "{cases}");
+            assert_eq!(text(&doc, "p"), off, "{name} {cases}");
+            set(&mut doc, "b", "value", 1.0);
+            assert_eq!(text(&doc, "p"), on, "{name} {cases}");
+            assert_eq!(reference::check(&doc), None);
+        }
     }
 }
 
