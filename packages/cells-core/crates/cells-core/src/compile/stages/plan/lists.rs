@@ -637,6 +637,33 @@ impl<'a> Planning<'a> {
         p
     }
 
+    /// Reference `p` of template `t`, naming whole a select of one each of
+    /// whose options holds one list over a value, as the list it shows: one
+    /// value a write reaches whole, of any count (ACTIONS-1.4, #4531). None
+    /// for any other.
+    pub(super) fn one_pick_whole(&mut self, t: TemplateId, p: RefId) -> Option<RefId> {
+        let plan = &self.ar.refs[p.index()];
+        if plan.prop.is_some() || !plan.entries.is_empty() {
+            return None;
+        }
+        let (rt, x) = self.choice_named(t, p)?;
+        let Body::Choice(cid) = self.rd.referent_row(rt, x).body else {
+            return None;
+        };
+        let def = self.rd.choice(cid);
+        let whole = !def.reactive
+            && def.num_to_select == Some(1)
+            && !def.branches.is_empty()
+            && def.branches.iter().all(|&b| {
+                self.rd.one_elem(b).is_some_and(|k| {
+                    crate::components::values::over_value::is_over_value(
+                        self.rd.referent_row(b, k).component_type,
+                    )
+                })
+            });
+        whole.then(|| self.shown_list(t, p))
+    }
+
     /// The list the conditional reference `p` of template `t` names bare
     /// shows, read through its interface, whether or not a case always is:
     /// each case holds one list, all of a length.
