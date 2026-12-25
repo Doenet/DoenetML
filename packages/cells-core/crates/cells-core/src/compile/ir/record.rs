@@ -786,27 +786,12 @@ impl Reader<'_> {
                 ar.warnings.push(warning);
             }
         }
-        // One written with no value (PLACEMENT-1.3): a boolean is true, as
-        // any boolean attribute written bare is; anything else needs a
-        // value, so it is an error at the module, and the component keeps
-        // its default.
-        let empty = given.filter(|&(_, a)| self.blank_attr(a));
-        let given = match empty {
-            Some(_) if planned_as.tag() == "boolean" => {
-                return self.bare_boolean_record(ar, t, e, node, planned_as);
-            }
-            Some((module, a)) => {
-                let name = self.dast.attr_name(a).to_string();
-                ar.warn_with(
-                    self.outlined(t).elems[module.index()].node,
-                    "doenet-e0072",
-                    &format!("the `{name}` attribute is empty, and it needs a value: the module keeps its default"),
-                    [("attribute", name.clone())].into_iter().collect(),
-                );
-                None
-            }
-            None => given.map(|(_, a)| a),
-        };
+        // A boolean written bare is true, as any boolean attribute is
+        // (PLACEMENT-1.3).
+        let given = given.map(|(_, a)| a);
+        if planned_as.tag() == "boolean" && given.is_some_and(|a| self.dast.attr_is_blank(a)) {
+            return self.bare_boolean_record(ar, t, e, node, planned_as);
+        }
         let given_scope = match given {
             Some(_) => self.module_attr_scope(ar, t, e),
             None => scope,
@@ -857,17 +842,7 @@ impl Reader<'_> {
                     &planned_as.def().children,
                     planned_as.tag(),
                 )?,
-                Some(a) => {
-                    let kids = self.dast.attr_children(a);
-                    self.parse_children(
-                        ar,
-                        t,
-                        given_scope,
-                        kids,
-                        &planned_as.def().children,
-                        planned_as.tag(),
-                    )?
-                }
+                Some(a) => self.given_children(ar, t, given_scope, a, planned_as)?,
                 None => Children::default(),
             };
             return Ok(Record {
@@ -889,12 +864,39 @@ impl Reader<'_> {
                 self.parse_children(ar, t, scope, kids, &planned_as.def().children, tag)?;
         }
         if let Some(a) = given {
-            let kids = self.dast.attr_children(a);
-            let tag = self.dast.str(node);
-            record.children =
-                self.parse_children(ar, t, given_scope, kids, &planned_as.def().children, tag)?;
+            record.children = self.given_children(ar, t, given_scope, a, planned_as)?;
         }
         Ok(record)
+    }
+
+    /// The content a module's attribute `a`, read in `scope`, gives a
+    /// component of type `ty` (module.types): written empty, a text's is
+    /// the empty text and a list's no entries, instead of none of its own;
+    /// a number may be in scientific notation, as in any attribute.
+    fn given_children(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        scope: ElemId,
+        a: AttrId,
+        ty: ComponentType,
+    ) -> Result<Children> {
+        if matches!(ty.tag(), "number" | "integer")
+            && let Some(v) =
+                (self.attr_text(a)).and_then(|x| crate::compile::read::scientific_literal(&x))
+        {
+            return Ok(Children::literal_text(&v.to_string()));
+        }
+        let (kids, spec) = (self.dast.attr_children(a), &ty.def().children);
+        let mut children = self.parse_children(ar, t, scope, kids, spec, ty.tag())?;
+        if self.dast.attr_is_blank(a) {
+            match spec.kind {
+                ChildrenKind::Value => children = Children::literal_text(""),
+                ChildrenKind::List => children.content = Content::List(Vec::new()),
+                _ => {}
+            }
+        }
+        Ok(children)
     }
 
     /// Whether element `e` of template `t` is a repeat a copy of its
@@ -919,22 +921,28 @@ impl Reader<'_> {
 
     /// The source node clone `e` is made from: its original's, followed
     /// through clones of clones.
-    fn clone_source(&self, ar: &Arenas, t: TemplateId, e: ElemId) -> Option<NodeId> {
-        let elems = &self.outlined(t).elems;
-        let mut x = e;
-        for _ in 0..elems.len() {
-            let el = &elems[x.index()];
+    pub(in crate::compile) fn clone_source(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+    ) -> Option<NodeId> {
+        // Its original may be in an outer template: a copy in an iteration
+        // of what is outside it.
+        let mut at = (t, e);
+        for _ in 0..1000 {
+            let el = &self.outlined(at.0).elems[at.1.index()];
             if el.node != NodeId::NONE {
                 return Some(el.node);
             }
             if !el.cloned {
                 return None;
             }
-            let r = self.plan_elem_target(ar, t, el.extend?)?;
-            if r == x {
+            let next = self.static_target(ar, at.0, el.extend?)?;
+            if next == at {
                 return None;
             }
-            x = r;
+            at = next;
         }
         None
     }
@@ -974,14 +982,6 @@ impl Reader<'_> {
         let record = self.parse_node_record(ar, t, el.name_scope, node, el.planned_as);
         ar.warnings.truncate(n_warnings);
         Some(record)
-    }
-
-    /// Whether attribute `a` is written with no value, or only space.
-    fn blank_attr(&self, a: AttrId) -> bool {
-        let d = self.dast;
-        d.attr_children(a)
-            .iter()
-            .all(|&c| d.kind(c) == NodeKind::Text && d.str(c).trim().is_empty())
     }
 
     /// The record of element `e`, a boolean a module's attribute written
@@ -2003,7 +2003,26 @@ impl Reader<'_> {
                         && d.attr_peek(node, "type")
                             .and_then(|a| self.attr_text(a))
                             .is_some_and(|ty| !ty.trim().eq_ignore_ascii_case("number"));
-                let r = if as_held {
+                let scientific = || {
+                    use crate::components::{ComponentType as C, types::PropType};
+                    C::from_tag(d.str(node))
+                        .and_then(|ty| ty.prop_type(decl.name))
+                        .is_some_and(|ty| matches!(ty, PropType::Is(C::Number | C::Integer)))
+                        .then(|| crate::compile::read::scientific_literal(&self.attr_text(a)?))
+                        .flatten()
+                };
+                // A sampler's `type` is its distribution, not what its
+                // `from` holds.
+                let of_letters_or_maths = as_held
+                    && d.attr_peek(node, "type")
+                        .and_then(|a| self.attr_text(a))
+                        .is_some_and(|ty| {
+                            let ty = ty.trim();
+                            ty.eq_ignore_ascii_case("letters") || ty.eq_ignore_ascii_case("math")
+                        });
+                let r = if !of_letters_or_maths && let Some(v) = scientific() {
+                    Ok(Source::given(v))
+                } else if as_held {
                     self.plan_scalar_as_held(ar, t, scope, d.attr_children(a))
                 } else {
                     self.plan_scalar(ar, t, scope, d.attr_children(a))
@@ -2168,7 +2187,23 @@ impl Reader<'_> {
                 AttrValue::Points(self.plan_point_list(ar, t, scope, node, a, dims, live, first)?)
             }
             AttrKind::Scalars => {
-                AttrValue::Scalars(self.plan_scalar_list(ar, t, scope, a, decl.name == "xs")?)
+                match self.plan_scalar_list(ar, t, scope, a, decl.name == "xs") {
+                    // An exclude holding what is no number is an error at
+                    // it, read as not written (DIAGNOSTICS-2.8); with a
+                    // `step` that is none, the error is the step's.
+                    Err(Error::BadValue { .. })
+                        if decl.name == "exclude" && self.attr_text(a).is_some() =>
+                    {
+                        let step = d.attr_peek(node, "step").and_then(|a| self.attr_text(a));
+                        if step.is_none_or(|s| {
+                            crate::compile::stages::plan::constant_math(s.trim()).is_some()
+                        }) {
+                            self.invalid_value(ar, node, a, InvalidKind::Number);
+                        }
+                        AttrValue::Absent
+                    }
+                    list => AttrValue::Scalars(list?),
+                }
             }
             AttrKind::Entries => {
                 let commas = d.kind(node) == NodeKind::Element && d.is_from_function_macro(node);

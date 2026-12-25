@@ -273,6 +273,122 @@ fn the_least_width_of_a_box_follows_a_reference() {
     assert_eq!(errors(&load(read).unwrap()), ["doenet-e0106"]);
 }
 
+/// What a renderer alone draws by follows a reference, on the element and
+/// on every copy of it, though no reference reads it: a text its text with
+/// what is written around it, a number as it shows.
+#[test]
+fn what_is_drawn_follows_a_reference() {
+    let values = r#"<text name="t">a</text><number name="n">2</number><boolean name="b">true</boolean><list name="l" type="number">1 3</list>"#;
+    let choice = "<choice>x</choice>";
+    let caption = "<caption>c</caption>";
+    for (tag, setting, inside, prop, want) in [
+        (
+            "choiceInput",
+            r#"inline placeHolder="$t""#,
+            choice,
+            "placeHolder",
+            json!("a"),
+        ),
+        (
+            "choiceInput",
+            r#"inline placeHolder="Pick $t of $n""#,
+            choice,
+            "placeHolder",
+            json!("Pick a of 2"),
+        ),
+        ("ol", r#"marker="$t""#, "<li>x</li>", "marker", json!("a")),
+        ("ol", r#"marker="$n""#, "<li>x</li>", "marker", json!("2")),
+        ("ol", r#"level="$n""#, "<li>x</li>", "level", json!(2)),
+        ("ul", r#"level="$n""#, "<li>x</li>", "level", json!(2)),
+        (
+            "section",
+            r#"level="$n""#,
+            "<p>x</p>",
+            "divisionDepth",
+            json!(2),
+        ),
+        (
+            "aside",
+            r#"level="$n""#,
+            "<p>x</p>",
+            "divisionDepth",
+            json!(2),
+        ),
+        (
+            "figure",
+            r#"suppressFigureNameInCaption="$b""#,
+            caption,
+            "suppressFigureNameInCaption",
+            json!(true),
+        ),
+        (
+            "table",
+            r#"suppressTableNameInTitle="$b""#,
+            "<title>t</title>",
+            "titlePrefix",
+            json!(""),
+        ),
+        (
+            "spreadsheet",
+            r#"hiddenRows="$l""#,
+            "",
+            "hiddenRows",
+            json!([1.0, 3.0]),
+        ),
+        (
+            "spreadsheet",
+            r#"hiddenColumns="1 $n""#,
+            "",
+            "hiddenColumns",
+            json!([1.0, 2.0]),
+        ),
+    ] {
+        let written = format!("{values}<{tag} name=\"a\" {setting}>{inside}</{tag}>");
+        // A reference to an input shows what it holds.
+        let shown = match tag {
+            "choiceInput" => format!("{written}<{tag} extend=\"$a\"/>"),
+            _ => format!("{written}$a"),
+        };
+        for source in [
+            shown,
+            format!("{written}<{tag} extend=\"$a\"/>"),
+            format!("{written}<{tag} copy=\"$a\"/>"),
+        ] {
+            assert_eq!(errors(&load(&source).unwrap()), [""; 0], "{source}");
+            let sent: Vec<Value> = sent(&source, prop);
+            assert_eq!(sent, [want.clone(), want.clone()], "{prop} of {source}");
+        }
+    }
+    let button = format!(r#"{values}<ref name="a" to="https://x.y" createButton="$b">x</ref>"#);
+    assert_eq!(sent(&button, "createButton"), [json!(true)]);
+    let steps = format!(r#"{values}<cascade boxAll="$b"><section><p>x</p></section></cascade>"#);
+    assert_eq!(sent(&steps, "boxed"), [json!(true)]);
+    // The original in no page that is drawn.
+    let setup = format!(
+        r#"{values}<setup><ol name="a" marker="$t"><li>x</li></ol></setup><ol extend="$a"/>"#
+    );
+    assert_eq!(sent(&setup, "marker"), [json!("a")]);
+    for read in [
+        r#"<ol name="a" marker="$t"><li>x</li></ol><p>$a.marker</p>"#,
+        r#"<choiceInput name="a" placeHolder="$t"/><p>$a.placeHolder</p>"#,
+    ] {
+        let doc = load(&format!("{values}{read}")).unwrap();
+        assert_eq!(errors(&doc), ["doenet-e0106"], "{read}");
+    }
+}
+
+/// A paginator's buttons say what a reference gives, and so does a
+/// reference to one.
+#[test]
+fn a_paginators_labels_follow_a_reference() {
+    let source = r#"<text name="t">Back</text><paginator name="p"><p>a</p></paginator>
+        <paginatorControls name="c" paginator="$p" previousLabel="$t" nextLabel="Go $t"/><p>$c.nextLabel</p>"#;
+    let doc = load(source).unwrap();
+    assert!(errors(&doc).is_empty(), "{:?}", errors(&doc));
+    assert_eq!(sent(source, "previousLabel"), [json!("Back")]);
+    assert_eq!(sent(source, "nextLabel"), [json!("Go Back")]);
+}
+
 /// A setting only the renderer reads has no value a reference can give:
 /// an error at it, the element drawn without it; one that decides how
 /// the element is made is an error in its place.
@@ -280,9 +396,6 @@ fn the_least_width_of_a_box_follows_a_reference() {
 fn a_setting_read_as_written_refuses_a_reference() {
     let b = r#"<booleanInput name="b"/><textInput name="t"/>"#;
     for element in [
-        r#"<cascade boxAll="$b"><section><title>S</title></section></cascade>"#,
-        r#"<ol marker="$t"><li>a</li></ol>"#,
-        r#"<choiceInput placeHolder="$t"><choice>a</choice></choiceInput>"#,
         r#"<graph renderer="$t"><shortDescription>g</shortDescription></graph>"#,
         r#"<answer inline="$b"><choice credit="1">a</choice></answer>"#,
     ] {

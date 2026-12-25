@@ -1286,7 +1286,7 @@ impl<'a> Planning<'a> {
                 let blank = wiring.hidden(Source::computed(
                     OpSpec::Sym(SymKind::TextEquals {
                         case_insensitive: false,
-                        exact: false,
+                        matching: crate::program::TextMatch::Answer,
                         blanks: true,
                     }),
                     vec![ports.submitted, empty],
@@ -1352,7 +1352,7 @@ impl<'a> Planning<'a> {
                         let blank = wiring.hidden(Source::computed(
                             OpSpec::Sym(SymKind::TextEquals {
                                 case_insensitive: false,
-                                exact: false,
+                                matching: crate::program::TextMatch::Answer,
                                 blanks: true,
                             }),
                             vec![sub, empty],
@@ -2789,7 +2789,7 @@ impl<'a> Planning<'a> {
         };
         let equals = OpSpec::Sym(SymKind::TextEquals {
             case_insensitive: self.rd.attr_on(el, "caseInsensitiveMatch"),
-            exact: false,
+            matching: crate::program::TextMatch::Answer,
             blanks: true,
         });
         // A `<text>` child's content is the answer's (ADR 0067).
@@ -2939,7 +2939,7 @@ impl<'a> Planning<'a> {
                         // answer, says.
                         let equals = OpSpec::Sym(SymKind::TextEquals {
                             case_insensitive: self.compare_attrs(&els)?.case_insensitive,
-                            exact: false,
+                            matching: crate::program::TextMatch::Answer,
                             blanks: true,
                         });
                         award_wiring.hidden(Source::op(
@@ -5002,6 +5002,22 @@ impl<'a> Planning<'a> {
                 NodeKind::Other => false,
             })
             .collect();
+        self.plan_text_of(t, e, scope, wiring, &nodes, d.str(el) == "text")
+    }
+
+    /// The text `nodes` write, text, references and values together, as a
+    /// hidden port of `wiring`, for element `e`. `shows`: a number, a math
+    /// or a boolean that stands alone is the text it shows, not itself.
+    pub(super) fn plan_text_of(
+        &mut self,
+        t: TemplateId,
+        e: ElemId,
+        scope: ElemId,
+        wiring: &mut ElemWiring,
+        nodes: &[NodeId],
+        shows: bool,
+    ) -> Result<Port> {
+        let d = self.rd.dast;
         if nodes.iter().all(|&n| d.kind(n) == NodeKind::Text) {
             let text: String = nodes.iter().map(|&n| d.str(n)).collect();
             let id = self.ar.intern_literal(d, text.trim());
@@ -5015,7 +5031,7 @@ impl<'a> Planning<'a> {
             .all(|&n| is_ref(n) || d.str(n).trim().is_empty())
             && nodes.iter().filter(|&&n| is_ref(n)).count() == 1;
         let mut parts = Vec::new();
-        for &n in &nodes {
+        for &n in nodes {
             let source = if is_ref(n) {
                 let p = self
                     .rd
@@ -5028,8 +5044,7 @@ impl<'a> Planning<'a> {
                     // is one, compared with a text: it never earns credit
                     // (`doenet-w0205`).
                     Some(kind @ (ValueKind::Number | ValueKind::Math | ValueKind::Boolean))
-                        if (!lone || d.str(el) == "text")
-                            && !self.rd.names_a_list(&self.ar, t, p) =>
+                        if (!lone || shows) && !self.rd.names_a_list(&self.ar, t, p) =>
                     {
                         parts.push(self.text_shown(t, e, p, kind, wiring)?);
                         continue;
@@ -5054,9 +5069,7 @@ impl<'a> Planning<'a> {
             return Ok(one);
         }
         if parts.len() > usize::from(u8::MAX) {
-            return Err(Error::Unsupported(
-                "a text answer's content of more than 255 pieces".into(),
-            ));
+            return Err(Error::Unsupported("a text of more than 255 pieces".into()));
         }
         let join = SymKind::JoinWith {
             n: byte(parts.len()),

@@ -183,6 +183,8 @@ spec! {
                   <module copy="$md3" n="0" name="md4" />
                   <module copy="$md" m="13" n="17" name="md5" />
                   <module copy="$md5" m="b" n="a" name="md6" />"#;
+        // No numbers: read as not written (module.types).
+        diagnostics["doenet-i0051", "doenet-i0051"]
         expect {
             "md.pm.value" = 1, "md.pn.value" = 2,
             "md1.pm.value" = 1, "md1.pn.value" = 2,
@@ -190,7 +192,7 @@ spec! {
             "md3.pm.value" = 100, "md3.pn.value" = 10,
             "md4.pm.value" = 100, "md4.pn.value" = 0,
             "md5.pm.value" = 13, "md5.pn.value" = 17,
-            "md6.pm.value" = f64::NAN, "md6.pn.value" = f64::NAN,
+            "md6.pm.value" = 13, "md6.pn.value" = 17,
         }
     }
 
