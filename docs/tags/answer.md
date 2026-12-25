@@ -4767,14 +4767,6 @@ steps:
   - { do: submit, name: a, expect: { shows: "[3] [2] [2] 2 \\cos(\\frac{2 \\pi (x - 3)}{2}) [answer] 0" } }
   - { do: typeMath, name: x, value: "10/3", expect: {} }
   - { do: submit, name: a, expect: { references: [ { ref: $a.creditAchieved, value: 1 } ] } }
-expectedFailures:
-    cells:
-        ref: "#3719, #3645"
-        reason: "$$f($x) of a function whose formula reads an input is cells-unsupported; a function in text shows a blank"
-        fails:
-            - "after the load: shows"
-            - 'unexpected error cells-unsupported at "<answer name=\"a\"><mathInput name=\"x\"/><award credit='
-            - 'after step 4 (typeMath): Error: "x" does not resolve'
 ```
 
 ```yaml case

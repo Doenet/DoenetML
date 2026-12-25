@@ -1245,12 +1245,6 @@ steps:
     - do: click
       name: uv
       expect: { shows: x + 1 x + 1 }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "a math newValue isn't written as its text: the text becomes empty"
-        fails:
-            - "after step 1 (click): shows"
 ```
 
 ```yaml case
@@ -1657,7 +1651,7 @@ steps:
 expectedFailures:
     cells:
         ref: "#3592"
-        reason: "newValue isn't read as a text: each text target is emptied"
+        reason: "a newValue written to a text input's immediateValue is entered as its value too"
         fails:
             - "after step 1 (click): $ti is"
 ```

@@ -109,7 +109,7 @@ fn measure(
         [Token::Cell(_)] => ctx.operand_expr(&source).map(|id| (id, Kind::ByOperands)),
         _ => Some((ctx.sym_math(nodes, &mt)?, Kind::Symbolic)),
     };
-    Ok((Wire::scalar(source, given), expr))
+    Ok((Wire::scalar(ctx.number_of_text(source), given), expr))
 }
 
 /// Plans an angle from its `radians`, its `degrees`, its children (a

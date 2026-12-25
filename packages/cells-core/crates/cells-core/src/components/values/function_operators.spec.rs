@@ -64,9 +64,8 @@ spec! {
                     <point name="P" x="2" y="0"><constrainTo>$c</constrainTo></point>
                   </graph>"#;
         expect { "P.coords" = (2, 1) }
-        // A drag's y is f(x), which no request writes.
+        // A drag's y is where the point is asked to be; it shows f(x).
         request { "P.coords" = (0.5, 7) }
-        dropped(1)
         expect { "P.coords" = (0.5, 0.125) }
     }
 

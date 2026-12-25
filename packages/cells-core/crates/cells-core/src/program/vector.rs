@@ -215,6 +215,9 @@ pub struct Produced {
     pub writes: Vec<(CellIdx, f64)>,
     /// Point groups: the points in each one move together.
     pub groups: Vec<Vec<PointRequest>>,
+    /// The positions in `writes` of entries asked to stay as they are: they
+    /// matter only against a later write to the same value.
+    pub kept: Vec<usize>,
 }
 
 impl Produced {
@@ -222,6 +225,12 @@ impl Produced {
     pub fn clear(&mut self) {
         self.writes.clear();
         self.groups.clear();
+        self.kept.clear();
+    }
+    /// Entry `cell` stays at `value`, what it holds.
+    pub fn keep(&mut self, cell: CellIdx, value: f64) {
+        self.kept.push(self.writes.len());
+        self.writes.push((cell, value));
     }
     /// Request `value` for input `cell`.
     pub fn write(&mut self, cell: CellIdx, value: f64) {
@@ -2375,7 +2384,7 @@ fn open_step(end: f64, width: f64) -> f64 {
 /// `x` held in the domain `d` (lower, upper, lower closed, upper closed):
 /// past an end it stops there when the end is closed, an [`open_step`]
 /// inside it when open. An endpoint that is no number is no bound.
-pub(super) fn into_domain(x: f64, d: &[f64]) -> f64 {
+pub(crate) fn into_domain(x: f64, d: &[f64]) -> f64 {
     let (lo, hi, lo_closed, hi_closed) = (d[0], d[1], d[2], d[3]);
     if x.is_nan() {
         return x;

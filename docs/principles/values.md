@@ -1569,13 +1569,6 @@ doenetML: |
     <setup><function variables="u" name="f">1+u</function><function variables="u" name="fn" symbolic="false">1+u</function><list name="l">1 2</list></setup>
     <p name="s"><repeatForSequence from="1" to="3" indexName="i"><evaluate function="$fn" input="$l[$i]"/></repeatForSequence>|<repeatForSequence from="1" to="3" indexName="i"><math>$$fn($l[$i])</math></repeatForSequence>|<repeatForSequence from="1" to="3" indexName="i"><evaluate function="$f" input="$l[$i]" forceNumeric/></repeatForSequence></p><p name="t"><repeatForSequence from="1" to="3" indexName="i"><evaluate function="$f" input="$l[$i]"/></repeatForSequence></p>
 expect: { showsOf: [{ name: s, shows: "2, 3, ＿|2, 3, ＿|2, 3, ＿" }, { name: t, shows: "2, 3, 1+＿" }] }
-expectedFailures:
-    cells:
-        ref: "#4471"
-        reason: "an evaluate at an entry of a list of maths shows the function's formula"
-        fails:
-            - "after the load: s shows"
-            - "after the load: t shows"
 ```
 
 ```yaml case
@@ -1911,16 +1904,10 @@ expectedFailures:
             - 'after step 3 (typeMath): no error at "$t[3]"'
             - 'after step 3 (typeMath): no error at "$s[4]"'
     cells:
-        ref: "#4284, #2674, #4466"
-        reason: "the maxNumber from an input is refused, so the list keeps every entry; the list holding $m[1] is refused (cells-bad-math); no error at $m[1] and $m[2], and no info at $l[$k]"
+        ref: "#3949 (decided 2026-12-21; ADR 0013)"
+        reason: "the info at $l[$k] is decided at load, so it stays while the index names an entry"
         fails:
-            - 'after the load: unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 1 (typeMath): p1 shows"
-            - 'after step 1 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 1 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
-            - 'after step 2 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
-            - "after step 3 (typeMath): p1 shows"
-            - 'after step 3 (typeMath): unexpected error cells-banned at "<list name=\"l\" type=\"number\" maxNumber=\"$max\">1 2 3</list>"'
             - 'after step 3 (typeMath): unexpected info doenet-i0054 at "$l[$k]"'
 ```
 
@@ -2141,7 +2128,7 @@ blank part (`x + ＿`) is not blank, since the reader gave something.
 **Related.** VALUES-1.3, VALUES-2.3, VALUES-2.4.
 
 **Status.** Known violations: #4491 (the cells core ignores `valueOnBlank` on a tag made with
-`extend`), #4492 (and takes no change through one), #4493 (the JavaScript core uses it for a `NaN`),
+`extend`), #4493 (the JavaScript core uses it for a `NaN`),
 #3210 (it shows `NaN` for a number computed from a blank), #3509 (it gives no warning at a math that
 doesn't parse).
 
@@ -2310,12 +2297,6 @@ expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" }
 steps:
     - { do: typeMath, name: bm, value: "5", expect: { shows: "[5] 5 5 5 [5] false|false|false|false|false|false" } }
     - { do: typeMath, name: mi, value: "", expect: { shows: "[] 0 0 none [0] false|false|false|true|true|true" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a math showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeMath): shows"
 ```
 
 ```yaml case
@@ -2330,13 +2311,6 @@ steps:
     - { do: reload, expect: { shows: "hi|none|hi|false|false [hi]" } }
     - { do: typeText, name: ti, value: "", expect: { shows: "none|none|none|false|true [none]" } }
     - { do: reload, expect: { shows: "none|none|none|false|true [none]" } }
-expectedFailures:
-    cells:
-        ref: "#4492"
-        reason: "an entry through a text showing its valueOnBlank is lost"
-        fails:
-            - "after step 1 (typeText): shows"
-            - "after step 2 (reload): shows"
 ```
 
 ```yaml case

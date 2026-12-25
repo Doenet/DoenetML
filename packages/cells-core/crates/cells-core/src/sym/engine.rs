@@ -1279,8 +1279,8 @@ impl Engine {
     /// or an entry may be an expression (INTERACTION-1.3): `2$a+1` set to 11
     /// gives `a` 5, and set to `y`, `y/2 - 1/2`. A tuple (or list) set to one
     /// of as many entries is solved entry by entry (INTERACTION-2.4), a tuple
-    /// in it too; an entry that is already what is asked keeps its leaf, and
-    /// a leaf two entries give takes the first. Empty when nothing is
+    /// in it too; an entry that is already what is asked keeps its leaf (its
+    /// value `None`), and a leaf two entries give takes the first. Empty when nothing is
     /// solved: no changeable leaf or more than one, a power, a factor of
     /// zero or with a vector (INTERACTION-2.2), or a tuple of another count
     /// anywhere in it. A decimal typed is that decimal unless `exact` (ADR
@@ -1292,7 +1292,7 @@ impl Engine {
         exact: bool,
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
-    ) -> Vec<(u32, bool, Handle)> {
+    ) -> Vec<(u32, bool, Option<Handle>)> {
         let t = self.exprs[template.index()].clone();
         let Some(d) = self.exprs.get(desired.index()).cloned() else {
             return Vec::new();
@@ -1300,6 +1300,7 @@ impl Engine {
         if entries_of(&t).is_none() {
             return self
                 .solve_scalar(&t, &d, exact, changeable, value_of)
+                .map(|(cell, math, w)| (cell, math, Some(w)))
                 .into_iter()
                 .collect();
         }
@@ -1319,7 +1320,7 @@ impl Engine {
         exact: bool,
         changeable: &dyn Fn(u32) -> bool,
         value_of: &dyn Fn(u32) -> Option<f64>,
-        out: &mut Vec<(u32, bool, Handle)>,
+        out: &mut Vec<(u32, bool, Option<Handle>)>,
     ) {
         let (Some((_, ts)), Some((_, ds))) = (entries_of(t), entries_of(d)) else {
             return;
@@ -1336,13 +1337,13 @@ impl Engine {
             };
             let bind = match leaf {
                 Some((cell, math)) if math || self.evaluate(dh, None).is_finite() => {
-                    Some((cell, math, dh))
+                    Some((cell, math, Some(dh)))
                 }
                 _ => {
                     let solved = self.solve_scalar(te, de, exact, changeable, value_of);
                     // An entry a write only carries is what it was.
                     let kept = solved.is_some() && self.is_value_of(te, dh, value_of);
-                    solved.filter(|_| !kept)
+                    solved.map(|(cell, math, w)| (cell, math, (!kept).then_some(w)))
                 }
             };
             if let Some(b) = bind
@@ -1354,23 +1355,53 @@ impl Engine {
     }
 
     /// Whether `desired` has the entries `template` has, in each tuple in it
-    /// too: what [`Self::solve_template`] solves entry by entry.
-    pub fn template_fits(&self, template: Handle, desired: Handle) -> bool {
-        fn fits(t: &Expr, d: &Expr) -> bool {
+    /// too, and the same constant where an entry is one (`(($a, 1), $b)`,
+    /// whose `1` takes no other): what [`Self::solve_template`] solves entry
+    /// by entry.
+    pub fn template_fits(&mut self, template: Handle, desired: Handle) -> bool {
+        fn has_leaf(e: &Expr) -> bool {
+            matches!(e, Expr::Sym(s) if leaf_of(&s.name()).is_some())
+                || e.children().into_iter().any(has_leaf)
+        }
+        fn fits<'e>(t: &'e Expr, d: &'e Expr, constants: &mut Vec<(&'e Expr, &'e Expr)>) -> bool {
             let list = |k| k == me::expr::SeqKind::List;
             match (entries_of(t), entries_of(d)) {
-                (None, _) => true,
+                (None, _) => {
+                    if !has_leaf(t) {
+                        constants.push((t, d));
+                    }
+                    true
+                }
                 (Some((tk, ts)), Some((dk, ds))) => {
                     list(tk) == list(dk)
                         && ts.len() == ds.len()
-                        && ts.iter().zip(ds).all(|(t, d)| fits(t, d))
+                        && ts.iter().zip(ds).all(|(t, d)| fits(t, d, constants))
                 }
                 _ => false,
             }
         }
-        self.exprs
+        let t = &self.exprs[template.index()];
+        // A formula that is no tuple is solved whole.
+        if entries_of(t).is_none() {
+            return desired.index() < self.exprs.len();
+        }
+        let mut constants = Vec::new();
+        if !self
+            .exprs
             .get(desired.index())
-            .is_some_and(|d| fits(&self.exprs[template.index()], d))
+            .is_some_and(|d| fits(t, d, &mut constants))
+        {
+            return false;
+        }
+        let constants: Vec<(Expr, Expr)> = constants
+            .into_iter()
+            .filter(|(t, d)| t != d)
+            .map(|(t, d)| (t.clone(), d.clone()))
+            .collect();
+        constants.into_iter().all(|(t, d)| {
+            let (t, d) = (self.push(t), self.push(d));
+            self.equals(t, d)
+        })
     }
 
     /// The places of the leaves of `template` that
@@ -2169,9 +2200,9 @@ impl Engine {
     /// `h` as a function applied again and again takes it (a
     /// `<functionIterates>`): an exact number of over
     /// [`MAX_EXACT_BITS`] bits its decimal, as the current core's is once
-    /// it is that large, since `x(1-x)` doubles its digits each time; none
-    /// for an expression of over [`MAX_INPUT_NODES`] nodes, which `x(1-x)`
-    /// doubles too.
+    /// it is that large, since `x(1-x)` doubles its digits each time. An
+    /// expression of over [`crate::limits::MAX_INPUT_NODES`] nodes, which `x(1-x)` doubles
+    /// too, is its number, and none where a symbol leaves it without one.
     pub(crate) fn bounded_input(&mut self, h: Handle) -> Option<Handle> {
         use me::num::BigNumber;
         fn nodes(e: &Expr, left: &mut usize) -> bool {
@@ -2190,7 +2221,11 @@ impl Engine {
             }
             return Some(h);
         }
-        nodes(e, &mut { MAX_INPUT_NODES }).then_some(h)
+        if nodes(e, &mut { crate::limits::MAX_INPUT_NODES }) {
+            return Some(h);
+        }
+        let v = self.evaluate(h, None);
+        v.is_finite().then(|| self.num(v))
     }
 
     /// `h` evaluated with each symbol of `names` bound to the number at
@@ -2251,6 +2286,41 @@ impl Engine {
             })
             .collect();
         self.push(Expr::Seq(me::expr::SeqKind::List, items))
+    }
+
+    /// The intervals `maths` are, one each or a list of them, as
+    /// [`Self::domains`] reads them, four numbers each, into `out` while it
+    /// has room: every one the whole line where they are too few or one is
+    /// no interval.
+    pub(crate) fn interval_ends(&mut self, maths: &[Option<Handle>], out: &mut [f64]) {
+        let mut items = Vec::new();
+        for h in maths {
+            match h.map(|h| &self.exprs[h.index()]) {
+                Some(Expr::Seq(me::expr::SeqKind::List, xs)) => items.extend(xs.iter().cloned()),
+                Some(e) => items.push(e.clone()),
+                None => items.push(Expr::Blank),
+            }
+        }
+        items.truncate(out.len() / 4);
+        let fits = items.len() == out.len() / 4
+            && items.iter().all(|e| matches!(e, Expr::Interval { .. }));
+        if !fits {
+            for d in out.chunks_exact_mut(4) {
+                d.copy_from_slice(&[f64::NEG_INFINITY, f64::INFINITY, 0.0, 0.0]);
+            }
+            return;
+        }
+        for (d, e) in out.chunks_exact_mut(4).zip(items) {
+            let Expr::Interval { endpoints, closed } = e else {
+                continue;
+            };
+            let mut end = |e: Expr| {
+                let h = self.store(e);
+                self.evaluate(h, None)
+            };
+            let (lo, hi) = (end(endpoints.0), end(endpoints.1));
+            d.copy_from_slice(&[lo, hi, f64::from(closed.0), f64::from(closed.1)]);
+        }
     }
 
     /// The coordinates of the points in the list `h`, two each: of a tuple
@@ -3230,9 +3300,6 @@ pub(crate) fn number_text(v: f64) -> String {
 
 /// The most bits an exact number a function is evaluated at has.
 const MAX_EXACT_BITS: u64 = 128;
-
-/// The most nodes an expression a function is evaluated at has.
-const MAX_INPUT_NODES: usize = 4096;
 
 /// The symbol a cell leaf becomes: `cellN<i>` for a numeric cell, `cellM<i>`
 /// for a math cell.
