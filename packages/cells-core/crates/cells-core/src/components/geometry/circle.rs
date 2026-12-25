@@ -88,7 +88,7 @@ component! {
     }
     // A point constrained to a circle is projected onto it.
     // Whether the renderer fills it.
-    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, hideOffGraphIndicator, addControls, controlOrder }
+    presentation { filled, lineStyle, lineWidth, fillOpacity, fillPatternOpacity, fillStyle, applyStyleToLabel, maskLabel, showCoordsWhenDragging, hideOffGraphIndicator, addControls, controlOrder }
     constrain_target { ports: [cx, cy, radius], shape: Circle }
     // A drag of its center, the center as a reference, moves the circle:
     // its numerical center (ADR 0125).
@@ -104,6 +104,10 @@ component! {
         numDiscretizationPoints: Text,
         splineTension: Text,
         splineForm: Text,
+        periodic: Text,
+        extrapolateBackward: Text,
+        extrapolateForward: Text,
+        nearestPointAsCurve: Text,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).

@@ -5472,7 +5472,8 @@ fn a_list_extending_a_repeat_is_indexed_by_its_values() {
     )
     .unwrap();
     let p = doc.resolve_path("p").unwrap();
-    assert_eq!(doc.rendered_text(p), "2|4|2|4");
+    // Each as written (math.content, VALUES-1.1), as the repeat shows it.
+    assert_eq!(doc.rendered_text(p), "2 * 1|2 * 2|2 * 1|2 * 2");
     assert!(
         doc.diagnostics()
             .iter()
