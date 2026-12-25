@@ -2532,6 +2532,7 @@ fn run_text(
             latex,
             number,
             rounded,
+            plain,
         } => {
             // As `Document::display_settings` reads one component's own
             // settings: digits and decimals together when either is given.
@@ -2570,6 +2571,7 @@ fn run_text(
                 .filter(|_| !number)
             {
                 Some(h) if latex => engine.display_latex(h, &d),
+                Some(h) if plain => engine.display_plain_text(h, &d),
                 Some(h) => engine.display_text(h, &d),
                 None if is_missing(v(1)) || (v(1).is_nan() && is_missing(v(0))) => {
                     if d.show_blanks {
@@ -2581,7 +2583,7 @@ fn run_text(
                 None if latex => d.number_latex(v(1)),
                 // A math's numbers' scripts in Unicode (`1.54 * 10⁻¹⁷`), as
                 // its expression's are; a number's as written.
-                None if number => d.number_text(v(1)),
+                None if number || plain => d.number_text(v(1)),
                 None => crate::sym::display::super_subscripts_to_unicode(&d.number_text(v(1))),
             };
             out[0] = match texts {
