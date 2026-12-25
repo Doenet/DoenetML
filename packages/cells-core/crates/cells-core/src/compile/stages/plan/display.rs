@@ -381,8 +381,11 @@ impl Planning<'_> {
                 // it starts, which a request may change (ATTRIBUTES-2.3).
                 // An extend made whole from its referent has no value of its
                 // own for it to start: a constant, as its flags are (#4557).
-                Some(text) if def.name == "hide" && self.hide_named => {
-                    let on = literal_setting(def.name, &text);
+                Some(text)
+                    if def.name == "hide"
+                        && self.hide_named
+                        && let Some(on) = literal_hide(&text) =>
+                {
                     match self.tables[t.index()].plans[e.index()].list {
                         ListLen::AsReferent => Source::constant(on),
                         _ => Source::given(on),
@@ -434,17 +437,21 @@ impl Planning<'_> {
                         }
                     }
                 }
-                Some(text) => Source::constant(literal_setting(def.name, &text)),
+                Some(text) if def.name != "hide" || literal_hide(&text).is_some() => {
+                    Source::constant(literal_setting(def.name, &text))
+                }
                 // `hide` as a condition (`hide="not $s"`, VALUES-1.3): its
-                // ports after the plan's.
-                None if def.name == "hide" && self.rd.single_macro(a).is_none() => {
+                // ports after the plan's. So is text that is not `true` or
+                // `false` (`hide="1"`, `hide="not 1"`): a type mix, with a
+                // warning at it (VALUES-1.4, #4485).
+                _ if def.name == "hide" && self.rd.single_macro(a).is_none() => {
                     let ports = std::mem::take(&mut self.tables[t.index()].plans[e.index()].props);
                     let mut wiring = ElemWiring::resume(component_type, ports);
                     let held = self.plan_condition(t, scope, &mut wiring, d.attr_children(a));
                     self.tables[t.index()].plans[e.index()].props = wiring.into_ports();
                     Source::own(held?)
                 }
-                None => {
+                _ => {
                     let v = self.rd.plan_value(
                         &mut self.ar,
                         t,
@@ -949,7 +956,8 @@ impl Planning<'_> {
     }
 
     /// A `hide` written as an expression (`hide="not $b"`), a condition
-    /// (ATTRIBUTES-1.3, ADR 0113), of a type whose planner reads only a
+    /// (ATTRIBUTES-1.3, ADR 0113), or as text that is not `true` or `false`
+    /// (`hide="1"`, a type mix, #4485), of a type whose planner reads only a
     /// literal or a reference and left it off: a button, a sequence, a
     /// select, a repeat, a collect. Its ports go after the plan's. One hidden
     /// whatever it writes (an action in a `<triggerSet>`) stays so.
@@ -975,7 +983,7 @@ impl Planning<'_> {
             Some(Source::Leaf(Leaf::Const(v) | Leaf::Given(v, _))) => *v != 1.0,
             _ => false,
         };
-        if !off || !self.is_attr_expression(a) {
+        if !off || !self.is_flag_condition(a) {
             return Ok(());
         }
         d.attr(node, "hide");
@@ -1144,8 +1152,8 @@ impl Planning<'_> {
             }
             if let Some(a) = self.rd.dast.attr_peek(row.node, "hide") {
                 return Some(match self.rd.attr_text(a) {
-                    Some(text) => WrittenHide::Literal(literal_setting("hide", &text)),
-                    None => WrittenHide::Reference,
+                    Some(text) if let Some(on) = literal_hide(&text) => WrittenHide::Literal(on),
+                    _ => WrittenHide::Reference,
                 });
             }
             match row.extend {
@@ -1154,6 +1162,16 @@ impl Planning<'_> {
             }
         }
         None
+    }
+
+    /// Whether attribute `a`, a `hide`, `fixed` or `disabled`, is read as a
+    /// condition: an expression, or text that is neither `true` nor `false`
+    /// (`2 > 1`, or `1`, a type mix, VALUES-1.4).
+    pub(super) fn is_flag_condition(&self, a: AttrId) -> bool {
+        match self.rd.attr_text(a) {
+            Some(text) => literal_hide(&text).is_none(),
+            None => self.is_attr_expression(a),
+        }
     }
 
     fn sole_child_setting(
@@ -1340,6 +1358,16 @@ enum WrittenHide {
 /// Whether type `ty` is a list over a value: maths', texts' or booleans'.
 fn is_list_whole(ty: ComponentType) -> bool {
     is_over_value(ty) || ty.plays(Role::WrittenTexts) || ty.plays(Role::WrittenBooleans)
+}
+
+/// Whether a `hide` written as `text` hides, 1 or 0: bare or `true`, or
+/// `false`, in any case; None for other text, which is read as a condition.
+fn literal_hide(text: &str) -> Option<f64> {
+    match text.trim().to_ascii_lowercase().as_str() {
+        "" | "true" => Some(1.0),
+        "false" => Some(0.0),
+        _ => None,
+    }
 }
 
 /// A display setting `name` written as the literal `text`: a number as

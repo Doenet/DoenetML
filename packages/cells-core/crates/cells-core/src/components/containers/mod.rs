@@ -57,6 +57,14 @@ pub(crate) mod paginator;
 
 pub use section::SECTION_TAGS;
 
+/// The children that describe what holds them, one written in a group there
+/// included (PLACEMENT-1.1).
+pub(crate) const DESCRIBED_THROUGH: &[super::ComponentType] = &[
+    super::ComponentType::Title,
+    super::ComponentType::Caption,
+    super::ComponentType::ShortDescription,
+];
+
 #[cfg(all(test, feature = "testing"))]
 #[path = "document.spec.rs"]
 mod document_spec;

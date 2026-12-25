@@ -758,6 +758,36 @@ fn a_sliders_label_is_not_among_its_children() {
     assert_eq!(shown(&root), ["document", "p", "slider"]);
 }
 
+/// A title written in a group or a module is the title of the section the
+/// group is in (PLACEMENT-1.1), drawn in its heading and read by its
+/// `title`; at the top of a document it shows where it is written.
+#[test]
+fn a_title_in_a_group_is_the_title_of_what_the_group_is_in() {
+    for inside in [
+        "<group><title>T</title></group>",
+        r#"<group name="g"><title>T</title></group>"#,
+        r#"<module name="m"><group><title>T</title></group></module>"#,
+        "<title>Old</title><module><title>T</title></module>",
+    ] {
+        let doc = load(&format!(
+            r#"<section name="s">{inside}<p>a</p></section><text name="t">$s.title</text>"#
+        ))
+        .unwrap();
+        let t = doc.resolve_path("t").unwrap();
+        assert_eq!(doc.rendered_text(t), "T", "{inside}");
+        let (_, root) = view(&doc, DisplayFlags::default());
+        assert!(!shown(&root).contains(&"title".to_string()), "{inside}");
+    }
+    let doc = load("<module><title>T</title><p>a</p></module>").unwrap();
+    let (_, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(shown(&root), ["document", "title", "p"]);
+    let doc = load(
+        r#"<section name="s"><conditionalContent condition="true"><title>T</title></conditionalContent></section><p>$s.title</p>"#,
+    )
+    .unwrap();
+    assert!(!doc.diagnostics().is_empty());
+}
+
 #[test]
 fn ids_stay_the_same_across_a_rebuild() {
     let mut doc = load(
@@ -6841,6 +6871,43 @@ fn a_box_leaves_a_blank_empty() {
     let a = props(&root.elements[&element_id(&root, &v, &doc, "a")]);
     assert_eq!(a["rawRendererValue"], r"\frac{}{x}");
     assert_eq!(a["latex"], r"\frac{}{x}");
+}
+
+/// A sort of components read whole shows them in its order: referenced,
+/// extended, copied, in a list, and in a group or a repeat made again
+/// (LISTS-2.5, COPIES-1.1). Each showed the positions of its order.
+#[test]
+fn a_sort_of_components_read_whole_shows_them_in_order() {
+    let source = r#"<list name="a"><p>c</p><p>a</p><p>b</p></list><sort name="s" sortByProp="text">$a</sort>"#;
+    for again in [
+        r#"<section name="q">$s</section>"#,
+        r#"<section name="q"><sort extend="$s"/></section>"#,
+        r#"<section name="q"><sort copy="$s"/></section>"#,
+        r#"<section name="q"><list>$s</list></section>"#,
+        r#"<section name="q"><list extend="$s"/></section>"#,
+        r#"<group name="g"><sort sortByProp="text">$a</sort></group><section name="q"><group extend="$g"/></section>"#,
+        r#"<group name="g"><sort sortByProp="text">$a</sort></group><section name="q">$g</section>"#,
+        r#"<sort name="t" extend="$s"/><section name="q">$t</section>"#,
+    ] {
+        let doc = load(&format!("{source}{again}")).unwrap();
+        assert!(doc.error_boxes().is_empty(), "{again}");
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let FlatDastContent::Element(top) = &root.children[0] else {
+            panic!("no document");
+        };
+        let shows: String = text_of(&root, top.id)
+            .chars()
+            .filter(|c| c.is_alphanumeric())
+            .collect();
+        assert!(shows.ends_with("abc"), "{again}: {shows}");
+    }
+    for refused in [
+        r#"<repeat for="$s" valueName="v">$v</repeat>"#,
+        r#"<sort extend="$s"><p>d</p></sort>"#,
+    ] {
+        let doc = load(&format!("{source}{refused}")).unwrap();
+        assert!(!doc.diagnostics().is_empty(), "{refused}");
+    }
 }
 
 /// A math input bound to a number shows it rounded as the input's own
