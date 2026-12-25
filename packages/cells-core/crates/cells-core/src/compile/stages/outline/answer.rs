@@ -1223,7 +1223,7 @@ impl Outlining<'_> {
         }
         // Each `<list isResponse>` in a when, one response of its values.
         // In document order, as `considered_key`'s and the inputs are.
-        list_responses.sort_by_key(|&(_, n)| n.index());
+        list_responses.order_by_key(|&(_, n)| n.index());
         for (x, n) in list_responses {
             let p = Reader::new(self.dast, &self.settled).plan_value_elem(&mut self.ar, x, n);
             self.add_value_response(t, e, p);

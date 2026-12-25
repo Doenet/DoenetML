@@ -8,6 +8,7 @@ use super::*;
 use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
+use crate::order::InOrder as _;
 
 mod aggregate;
 mod choice;
@@ -1707,7 +1708,9 @@ impl<'c> Builder<'c> {
             }
         }
         // Stable: each attribute's components stay in the order written.
-        self.components.links.sort_by_key(|&(c, attr, _)| (c, attr));
+        self.components
+            .links
+            .order_by_key(|&(c, attr, _)| (c, attr));
     }
 
     /// Hold every slot of every element the compile says is held, each by

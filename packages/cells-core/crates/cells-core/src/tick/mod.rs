@@ -17,6 +17,7 @@ use crate::index::CellIdx;
 
 pub(crate) mod eval;
 pub mod invert;
+pub(crate) mod rigid;
 pub(crate) mod snap;
 
 /// A renderer's ask to change one cell to a value.

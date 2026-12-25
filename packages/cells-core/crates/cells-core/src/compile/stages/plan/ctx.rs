@@ -678,7 +678,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         parts: &mut Vec<Port>,
     ) -> bool {
         let Some((gt, ge)) = self.p.rd.group_of_several(&self.p.ar, self.t, p) else {
@@ -764,7 +764,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         p: RefId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Option<Source> {
         if self.names_hidden(p) {
             return None;
@@ -783,7 +783,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Drawn> {
         let row = self.p.rd.own_row(self.t, k);
         let made = row.node == NodeId::NONE || self.p.rd.dast.kind(row.node) == NodeKind::Macro;
@@ -831,7 +831,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
     ) -> Result<Option<Source>> {
         self.elem_text(k, wiring, show, true)
     }
@@ -842,7 +842,7 @@ impl<'a> PlanCtx<'_, 'a> {
         &mut self,
         k: ElemId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;
@@ -982,7 +982,7 @@ impl<'a> PlanCtx<'_, 'a> {
         k: ElemId,
         cid: ChoiceId,
         wiring: &mut ElemWiring,
-        show: &impl Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
+        show: &dyn Fn(&mut Self, &mut ElemWiring, RefId) -> Source,
         drawn: bool,
     ) -> Result<Option<Source>> {
         use crate::components::TextKind;

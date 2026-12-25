@@ -6,6 +6,7 @@
 //! and last extended to the infinite ends. Its pieces are expressions in
 //! the function's variable on domains (ADR 0049).
 
+use crate::order::InOrder as _;
 use math_expressions as me;
 use me::Expr;
 use me::expr::SeqKind;
@@ -123,8 +124,8 @@ fn interpolation_points(given: &[Given], xscale: f64, yscale: f64) -> Option<Vec
             }
         }
     }
-    with_x.sort_by(|a, b| a.x.total_cmp(&b.x));
-    without_x.sort_by(|a, b| num(a.y).total_cmp(&num(b.y)));
+    with_x.order_by(|a, b| a.x.total_cmp(&b.x));
+    without_x.order_by(|a, b| num(a.y).total_cmp(&num(b.y)));
 
     let mut x_prev = f64::NEG_INFINITY;
     for p in &with_x {

@@ -9,6 +9,7 @@
 //! ancestor share keys neither.
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 
 use serde_json::{Value, json};
 
@@ -328,7 +329,7 @@ impl Keys {
         }
         #[allow(clippy::iter_over_hash_type, reason = "each is sorted by itself")]
         for ports in out.values_mut() {
-            ports.sort_unstable();
+            ports.order();
         }
         out
     }

@@ -1599,7 +1599,7 @@ impl<'a> Planning<'a> {
                 .iter()
                 .map(|(&id, &port)| (id, port))
                 .collect();
-            given.sort_by_key(|&(_, port)| port);
+            given.order_by_key(|&(_, port)| port);
             for (id, port) in given {
                 let own = match id {
                     GivenId::Attr(a, _) => {
