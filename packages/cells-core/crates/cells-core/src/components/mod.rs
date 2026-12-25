@@ -1910,6 +1910,13 @@ impl ComponentType {
         self.def().flags.worked
     }
 
+    /// Whether text in it is a list of what it works on, split as a
+    /// `<list>`'s is (LISTS-1.6): an operator's operands, and a curve's
+    /// control vectors.
+    pub(crate) fn operands_are_text_list(self) -> bool {
+        self == ComponentType::BezierControls || self.def().children.kind == ChildrenKind::List
+    }
+
     /// Whether text in it is read as nothing (`flags: [reads_no_text]`).
     pub(crate) fn reads_no_text(self) -> bool {
         self.def().flags.reads_no_text
@@ -3145,11 +3152,17 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
+        // `brackets_ignored`: a piece of a list's text that its unbalanced
+        // brackets leave unreadable is a blank (LISTS-1.6, #4691).
+        // `child_written_text`: an item of a `<tally>` written as a tag of
+        // text alone, for its info (#4180).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
         // `names_booleans` and `ref_written`, for a math input bound to a
         // boolean, which it doesn't edit (#4317).
-        const PLAN_CTX_METHODS: usize = 236;
+        // `with_private_prop`: a curve reads a function's spline, which no
+        // reference names.
+        const PLAN_CTX_METHODS: usize = 239;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
