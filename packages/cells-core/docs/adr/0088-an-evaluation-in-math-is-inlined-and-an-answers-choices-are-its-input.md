@@ -191,6 +191,14 @@ was NaN everywhere. With `h` a formula on a domain, `g` forgot the domain.
 consequence above left: an evaluation is its value, simplified, wherever it
 is written, `<math>$$f(2)+1</math>` of `x^2+1` showing `5 + 1` (#4294).
 
+This replaces a maintainer's decision, decision 1 above (decision (d) of
+2026-11-26), for the places below. That one chose inlining when no planner
+could make an evaluation a leaf of an expression, and accepted that the
+texts differ. The amendment of 2026-12-17 made the leaf, for functions no
+formula inlines; the spec now has a case for the value; and the current core,
+as the Context says, puts the value in the expression. It is listed on #4057
+for the maintainers to object to.
+
 - In a `<math>` or an `<interval>` (`Flags::shows_evaluations`), and in a
   `<boolean>` or a `<when>`, an evaluation is always the `<evaluate>` built
   there, its value a leaf. So a list is its inputs (#4681), a wrong number of
@@ -202,3 +210,7 @@ is written, `<math>$$f(2)+1</math>` of `x^2+1` showing `5 + 1` (#4294).
   an attribute (`condition="$$f(2)>4"`) inlined, so refused still where the
   function is not a plain formula.
 - A tuple is one input where an evaluation is inlined too (LISTS-1.7).
+- The cost, over 10,000 maths of one evaluation each, inlined and then built:
+  a load 12.4 s and 2.2 s (inlining was quadratic), its peak 55 and 170 MB,
+  a tick that changes them all 0.4 and 27 ms. At 1,000 a load is 0.18 s either
+  way, and a tick 0.05 and 2 ms: the value is computed by the engine.
