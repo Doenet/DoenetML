@@ -284,9 +284,12 @@ fn a_tuple_of_numbers_takes_a_symbol() {
         ("(y,3)", "(y, 3)"),
         ("(4,z)", "(4, z)"),
         ("(4,5)", "(4, 5)"),
-        // Another count, or no tuple, snaps back (INTERACTION-1.3).
-        ("(4,5,6)", "(4, 5)"),
-        ("z", "(4, 5)"),
+        // A math takes any value typed for it (#3480).
+        ("(4,5,6)", "(4, 5, 6)"),
+        ("z", "z"),
+        ("(4,5)", "(4, 5)"),
+        ("7", "7"),
+        ("", "＿"),
     ] {
         type_into(&mut doc, "m", typed);
         assert_eq!(text(&doc, "a"), shown, "{typed}");
@@ -555,4 +558,48 @@ fn a_save_of_the_simplified_number_alone_still_loads() {
     assert_eq!(text(&doc, "p"), "1/2 0.5");
     type_into(&mut doc, "i", "2/4");
     assert_eq!(text(&doc, "p"), "2/4 0.5");
+}
+
+/// A math written as a tuple that names nothing takes any value typed for
+/// it (#3480), which its entries and a point made of it follow, and a
+/// reload keeps.
+#[test]
+fn a_tuple_takes_a_value_of_another_shape() {
+    let source = r#"<math name="m">(x,2,z)</math><mathInput name="i">$m</mathInput>
+        <graph><point name="P">$m</point></graph><p name="p">$m|$m.x|$m.y|$m.z|<math>$m.y+1</math></p>"#;
+    let mut doc = load(source).unwrap();
+    for (typed, shown) in [
+        ("(1+1,q)", "(1 + 1, q)|1 + 1|q|\u{ff3f}|q + 1"),
+        ("(5,6,7,8)", "(5, 6, 7, 8)|5|6|7|6 + 1"),
+        ("(a,b+b,3)", "(a, b + b, 3)|a|b + b|3|b + b + 1"),
+        ("", "\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f}|\u{ff3f} + 1"),
+        ("(3,4,5)", "(3, 4, 5)|3|4|5|4 + 1"),
+    ] {
+        type_into(&mut doc, "i", typed);
+        assert_eq!(text(&doc, "p"), shown, "{typed}");
+        let mut again = load(source).unwrap();
+        again.restore_state(&doc.save_state()).unwrap();
+        assert_eq!(text(&again, "p"), shown, "{typed}, restored");
+    }
+    // One value: the math is it.
+    type_into(&mut doc, "i", "y+y");
+    assert!(text(&doc, "p").starts_with("y + y|"));
+}
+
+/// What is entered in an entry of a simplified tuple is simplified in the
+/// tuple, and in the input that reads the entry.
+#[test]
+fn an_entry_of_a_simplified_tuple_is_simplified() {
+    let mut doc = load(
+        r#"<math name="m" simplify>(1,2)</math><mathInput name="i">$m.x</mathInput><p name="p">$m|$m.x</p>"#,
+    )
+    .unwrap();
+    for (typed, shown) in [
+        ("y+y", "(2 y, 2)|2 y"),
+        ("1+1", "(2, 2)|2"),
+        ("7", "(7, 2)|7"),
+    ] {
+        type_into(&mut doc, "i", typed);
+        assert_eq!(text(&doc, "p"), shown, "{typed}");
+    }
 }

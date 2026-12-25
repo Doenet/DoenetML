@@ -186,6 +186,8 @@ pub(in crate::build) struct Builder<'c> {
     /// The value slots of written `<number>`s, where a coordinate is
     /// written as an exact number (`SymState::decimal`).
     pub(in crate::build) decimal_slots: Vec<SlotId>,
+    /// The slots a math as written stops at, simplified (ADR 0141).
+    pub(in crate::build) simplified_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -395,6 +397,8 @@ pub(in crate::build) struct Expanded<'c> {
     /// The value slots of written `<number>`s, where a coordinate is
     /// written as an exact number (`SymState::decimal`).
     pub(in crate::build) decimal_slots: Vec<SlotId>,
+    /// The slots a math as written stops at, simplified (ADR 0141).
+    pub(in crate::build) simplified_slots: Vec<SlotId>,
     pub(in crate::build) components: ComponentTable,
     pub(in crate::build) slot_base: Vec<SlotId>,
     /// Per component, its elided ports, a bit each (ADR 0123): port `pi`
@@ -479,6 +483,7 @@ impl<'c> Builder<'c> {
         let staged = (|| {
             crate::trace::span("expand").run(|| self.expand_all())?;
             crate::trace::span("resolve").run(|| self.resolve_all())?;
+            self.keep_coordinates_simplified();
             self.keep_numbers_decimal();
             Ok(())
         })();
@@ -487,6 +492,41 @@ impl<'c> Builder<'c> {
             node: self.failed_node,
         })?;
         Ok(self.finish())
+    }
+
+    /// A point's coordinate that is an entry of a math (`<point>$m</point>`)
+    /// is that math simplified, where the entry is as written
+    /// ([`SymKind::EntryNumber`]): a copy of it, where the math as written
+    /// stops.
+    fn keep_coordinates_simplified(&mut self) {
+        let entry = |s: &BuiltSource| match s {
+            BuiltSource::Op(op, ..) => {
+                matches!(**op, PlannedOp::Spec(OpSpec::Sym(SymKind::EntryNumber)))
+            }
+            _ => false,
+        };
+        if !self.sources.iter().any(entry) {
+            return;
+        }
+        for c in CompIdx::below(self.components.component_type.len()) {
+            if !self.components.component_type[c.index()].is_graphical() {
+                continue;
+            }
+            for pi in 0..self.slots().n_public(c) {
+                let s = self.slot(c, pi);
+                let BuiltSource::Alias(of) = self.sources[s.index()] else {
+                    continue;
+                };
+                let mut root = of;
+                while let BuiltSource::Alias(next) = self.sources[root.index()] {
+                    root = next;
+                }
+                if entry(&self.sources[root.index()]) {
+                    self.sources[s.index()] = self.op_source(OpSpec::Copy, &[of]);
+                    self.simplified_slots.push(s);
+                }
+            }
+        }
     }
 
     /// Where a coordinate is written as an exact number (`1/2`, ADR 0141),
@@ -498,7 +538,9 @@ impl<'c> Builder<'c> {
         let of_math = |s: &BuiltSource| match s {
             BuiltSource::Op(op, ..) => matches!(
                 **op,
-                PlannedOp::Spec(OpSpec::Sym(SymKind::Coordinate) | OpSpec::NumberOrMath)
+                PlannedOp::Spec(
+                    OpSpec::Sym(SymKind::Coordinate | SymKind::EntryNumber) | OpSpec::NumberOrMath
+                )
             ),
             _ => false,
         };
@@ -561,6 +603,7 @@ impl<'c> Builder<'c> {
             chosen_slots,
             exact_texts,
             decimal_slots,
+            simplified_slots,
             components,
             slot_base,
             elided_ports,
@@ -603,6 +646,7 @@ impl<'c> Builder<'c> {
             chosen_slots,
             exact_texts,
             decimal_slots,
+            simplified_slots,
             components,
             slot_base,
             elided_ports,
@@ -858,6 +902,7 @@ impl<'c> Builder<'c> {
             chosen_slots: Vec::new(),
             exact_texts: Vec::new(),
             decimal_slots: Vec::new(),
+            simplified_slots: Vec::new(),
             components: ComponentTable {
                 component_type: Vec::with_capacity(guess),
                 name: Vec::with_capacity(guess),
@@ -3690,7 +3735,7 @@ impl<'c> Builder<'c> {
                     {
                         self.written_source(*expr, *post, inst.scope)?
                     } else if !self.is_symbolic(comp)
-                        && let Some(form) = self.referent_form(*expr, inst.scope)
+                        && let Some(form) = self.referent_form(*expr, *post, inst.scope)
                     {
                         // By this math's own `simplify` and `expand`, as a
                         // formula is (math.simplify).

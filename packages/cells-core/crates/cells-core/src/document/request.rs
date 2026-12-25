@@ -630,6 +630,24 @@ impl Document {
         None
     }
 
+    /// The component `comp` is again, through each `extend`: itself where
+    /// it extends nothing, or is a copy.
+    pub(crate) fn extended_source(
+        &self,
+        comp: crate::document::CompIdx,
+    ) -> crate::document::CompIdx {
+        let mut at = comp;
+        for _ in 0..64 {
+            let node = self.components.dast_node.get(at.index());
+            let copied = node.is_some_and(|n| self.loaded.unlinked.binary_search(n).is_ok());
+            let Some(next) = self.components.referent(at).filter(|_| !copied) else {
+                break;
+            };
+            at = next;
+        }
+        at
+    }
+
     /// [`Self::attr_through`] of what the element of `comp` writes itself,
     /// not of its referents.
     pub(crate) fn setting_written(

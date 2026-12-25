@@ -368,8 +368,11 @@ impl Outlining<'_> {
             let replacement_node = own_count("withReplacement");
             let count_at = d.attr(count_node, "numToSelect");
             let num = match count_at {
-                Some(a) if self.rd().attr_text(a).is_some() => {
-                    Some(self.rd().literal_attr(a, "numToSelect")?)
+                // One only as `1` is written: `01` is a count that happens
+                // to be 1, so a collection (CHOICES-1.8, #3860).
+                Some(a) if let Some(text) = self.rd().attr_text(a) => {
+                    let num = self.rd().literal_attr(a, "numToSelect")?;
+                    (num != 1.0 || text.trim() == "1").then_some(num)
                 }
                 Some(_) => None,
                 None => Some(1.0),

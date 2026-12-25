@@ -243,9 +243,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
         && prop_cell(r.doc, c, "immediateValueChanged").is_none_or(|k| r.cell(k) != 1.0);
     // A reference there shows the LaTeX the element it names writes: an
     // `<m>`'s as written, a `<math>`'s (#2996).
+    // An extend shows its source's: it starts from none of its own
+    // (REFERENCES-1.9).
+    let source = r.doc.extended_source(c);
     let named_latex = |r: &mut Reader<'_>| {
         let at = crate::components::inputs::math_input::PREFILL_LATEX;
-        let k = r.doc.components.linked(c, at).next()?;
+        let k = r.doc.components.linked(source, at).next()?;
         if is_display_math(r.doc, k) {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
@@ -269,10 +272,10 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
     };
     // A literal prefill holding a string `removeStrings` takes out shows
     // as written too, its value that LaTeX read as an entry (#2996).
-    let prefill_latex = match r.doc.attr_text(c, "prefillLatex") {
+    let prefill_latex = match r.doc.attr_text(source, "prefillLatex") {
         Some(text) => Some(text),
         None => named_latex(r)
-            .or_else(|| r.doc.prefill_shown_latex(c))
+            .or_else(|| r.doc.prefill_shown_latex(source))
             .or_else(|| followed_latex(r)),
     }
     .filter(|_| untouched && typing.is_none());
