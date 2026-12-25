@@ -1566,16 +1566,32 @@ impl<'t> CondParser<'t> {
                 _ => self.not_boolean(a),
             };
         }
-        // A text among them is compared, or refused, as a text.
-        let unknown_or_text = |t: &Token| {
+        self.expression_not_boolean(a)
+    }
+
+    /// Where and why operand `a`, an expression of numbers and maths (`$n +
+    /// 0`, #3553), is not true or false: at the first reference in it, or,
+    /// with none, at what holds the condition. None for one reference, for
+    /// one holding a text, which is compared, or refused, as a text, and
+    /// for one holding a value the records don't tell the type of.
+    fn expression_not_boolean(&self, a: &Operand) -> Option<(Option<NodeId>, String)> {
+        let toks = &self.toks[a.span.clone()];
+        let other = |t: &Token| {
             matches!(t, Token::Cell(p)
                 if self.kind_of(*p).is_none_or(|k| k.kind == ValueKind::Text))
         };
-        if toks.is_empty() || toks.iter().any(unknown_or_text) {
+        if matches!(toks, [] | [Token::Cell(_)])
+            || toks.iter().any(other)
+            || self.is_telling_call(&a.span)
+        {
             return None;
         }
-        let message = "a number or a math is compared with `true` or `false`, which it never is: compare it with a number, as `$n != 0`";
-        Some((None, message.to_string()))
+        let at = toks.iter().find_map(|t| match t {
+            Token::Cell(p) => self.kind_of(*p).map(|k| k.node),
+            _ => None,
+        });
+        let message = "a number or a math is read as true or false, which it is not: to test it, write a comparison such as `$n != 0`";
+        Some((at, message.to_string()))
     }
 
     /// Where and why operand `a` is not true or false, when it is surely
@@ -1932,6 +1948,12 @@ impl<'t> CondParser<'t> {
                     written.trim()
                 );
                 return Ok(two_valued(wiring, self.mix_at(cp, None, &message)));
+            }
+            // Nor is one with a reference in it, `$n + 0` (#3553).
+            if !self.counting
+                && let Some((node @ Some(_), message)) = self.expression_not_boolean(&a)
+            {
+                return Ok(two_valued(wiring, self.mix_at(cp, node, &message)));
             }
             let a = self.number(cp, wiring, &a);
             if when_part {

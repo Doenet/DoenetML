@@ -37,3 +37,28 @@ fn what_is_no_boolean_equals_neither_word() {
         }
     }
 }
+
+/// One alone, as an expression with a reference in it (`$n + 0`), is no
+/// boolean either (#3553).
+#[test]
+fn an_expression_of_a_number_is_not_true() {
+    for (content, shows, warns) in [
+        ("$n + 0", "false", true),
+        ("not ($n + 0)", "true", true),
+        ("$n^2 and true", "false", true),
+        ("$m + 1", "false", true),
+        ("$n + 0 = 2", "true", false),
+        ("isnumber($n)", "true", false),
+        ("1 elementof {1,2}", "true", false),
+    ] {
+        let src = format!(
+            r#"<setup><number name="n">2</number><math name="m">x</math></setup><p name="p"><boolean>{content}</boolean></p>"#
+        );
+        for doc in [load(&src).unwrap(), load_unpruned(&src).unwrap()] {
+            assert_eq!(text(&doc, "p"), shows, "{content}");
+            let said = doc.diagnostics();
+            let mixes = said.iter().any(|d| d.code == "doenet-w0203");
+            assert_eq!(mixes, warns, "{content}: {said:?}");
+        }
+    }
+}
