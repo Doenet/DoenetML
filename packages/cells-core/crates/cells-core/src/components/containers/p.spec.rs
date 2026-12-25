@@ -63,4 +63,9 @@ spec! {
         doenet r#"<p name="a"><repeatForSequence length="2" valueName="v"><repeatForSequence length="2" valueName="w">$v$w.</repeatForSequence></repeatForSequence></p><p>$a.text</p>"#;
         diagnostics["cells-unsupported"]
     }
+
+    case "a group by reference is its content" {
+        doenet r#"<group name="g"><text>b</text><text>c</text></group><p name="a">a$g</p><p name="t">$a.text</p>"#;
+        expect { "a.text" = "abc" }
+    }
 }

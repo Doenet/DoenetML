@@ -6,3 +6,4 @@ its text is its content's, as it shows, a hidden child left out: cells 35 · ess
 a group written in it shows its content, a hidden child left out: cells 26 · essential 0 · constant 26 · instrs 0 · components 11
 a group with asList has commas, one by reference is its content: cells 27 · essential 0 · constant 27 · instrs 0 · components 15
 a text only a build knows is not made, with a warning: cells 53 · essential 0 · constant 53 · instrs 0 · components 21
+a group by reference is its content: cells 18 · essential 0 · constant 18 · instrs 0 · components 10

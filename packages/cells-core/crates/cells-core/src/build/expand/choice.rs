@@ -292,7 +292,7 @@ impl<'c> Builder<'c> {
     /// order they were made.
     pub(super) fn size_stand_ins(&mut self) -> Result<()> {
         let mut waiting: Vec<CompIdx> = self.unsized_stand_ins.keys().copied().collect();
-        waiting.sort_unstable();
+        waiting.order();
         for w in waiting {
             if let Err(e) = self.size_stand_in(w, &mut Vec::new()) {
                 self.fail_at_comp(self.components.parent[w.index()]);

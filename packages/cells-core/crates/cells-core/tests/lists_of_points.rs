@@ -3,8 +3,8 @@
 //! (#4315).
 
 mod common;
-use cells_core::Document;
 use cells_core::testing::test_utils::load;
+use cells_core::{DiagnosticKind, Document};
 
 /// The text `body` shows after the shapes and lists it reads.
 fn shown(body: &str) -> String {
@@ -127,4 +127,58 @@ fn a_points_xs_are_the_entries_of_what_reads_them() {
     assert_eq!(text("p"), "[[5, 2, 9]]|[[5, 2], [4, 6]]|[[5], [2], [9]]");
     assert_eq!(text("q"), "5, 2, 9|3|2");
     assert_eq!(text("r"), "5;, 2;, 9;|1=4;, 2=5;, 3=4;, 4=6;, 5=7;");
+}
+
+/// A list of a point's `xs` holds as many entries as the point has
+/// coordinates, where a value, an iteration or a vertex gives them.
+#[test]
+fn a_list_of_live_xs_counts_and_indexes_its_coordinates() {
+    let doc = load(
+        r#"<setup><mathInput name="mi" prefill="(3,4)"/><point name="Q" coords="$mi"/><repeatForSequence name="r" to="2" valueName="v"><point name="a">($v,8,9)</point></repeatForSequence><polygon name="g" vertices="(1,2) (4,5) (6,7)"/></setup>
+           <list name="M">$Q.xs 7</list><list name="A">$r[2].a.xs</list><list name="G">$g.vertices[2].xs</list>
+           <p name="p">$M;<count>$M</count>;$M[3]|$A;<count>$A</count>;$A[2];<sum>$A</sum>|$G;<count>$G</count>;$G[2]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    assert_eq!(
+        doc.rendered_text(doc.resolve_path("p").unwrap()),
+        "3, 4, 7;3;7|2, 8, 9;3;8;19|4, 5;2;5"
+    );
+}
+
+/// Several lists of live lengths in one are the entries of each in turn,
+/// whatever their type, as their lengths change (ADR 0129, amended).
+#[test]
+fn several_live_lists_in_one_are_the_entries_of_each() {
+    let mut doc = load(
+        r#"<setup><mathInput name="n" prefill="2"/><textInput name="t" prefill="a b"/>
+           <list name="L" maxNumber="$n">3 4 5</list><list name="B" type="boolean" maxNumber="$n">true false true</list>
+           <list name="M">$L 9 $L</list><list name="N" type="text">$t.words $t.words</list><list name="O" type="boolean">$B $B</list>
+           <mathInput name="mi" prefill="(3,4)"/><point name="Q" coords="$mi"/><list name="X">$Q.xs $Q.xs</list></setup>
+           <p name="p">$M;<count>$M</count>;$M[4];<sum>$M</sum>|$N;<count>$N</count>;$N[3]|$O;<count>$O</count>|$X;<count>$X</count>;$X[3]</p>"#,
+    )
+    .unwrap();
+    assert!(
+        doc.diagnostics()
+            .iter()
+            .all(|d| d.kind != DiagnosticKind::Error),
+        "{:?}",
+        doc.diagnostics()
+    );
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(
+        doc.rendered_text(p),
+        "3, 4, 9, 3, 4;5;3;23|a, b, a, b;4;a|true, false, true, false;4|3, 4, 3, 4;4;3"
+    );
+    common::type_into(&mut doc, "n", "3");
+    assert_eq!(
+        doc.rendered_text(p),
+        "3, 4, 5, 9, 3, 4, 5;7;9;33|a, b, a, b;4;a|true, false, true, true, false, true;6|3, 4, 3, 4;4;3"
+    );
 }

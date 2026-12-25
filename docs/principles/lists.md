@@ -10570,7 +10570,7 @@ expect:
         - { ref: $ch11.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178"
+        ref: "ADR 0037, ADR 0085"
         reason: "the hidden item lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'
@@ -10627,7 +10627,7 @@ expect:
         - { ref: $ch16.text, value: "2" }
 expectedFailures:
     cells:
-        ref: "#4178"
+        ref: "ADR 0037, ADR 0085"
         reason: "the hidden entry lands elsewhere in this variant's order, as every draw differs between the cores (ADR 0037, ADR 0085)"
         fails:
             - 'after the load (variant 2): shows'

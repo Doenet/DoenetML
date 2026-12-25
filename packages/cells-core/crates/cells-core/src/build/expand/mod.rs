@@ -8,6 +8,7 @@ use super::*;
 use crate::build::structure::SiteComp;
 use crate::compile::variants::Desired;
 use crate::components::{Collection, PropAt, PropSel};
+use crate::order::InOrder as _;
 
 mod aggregate;
 mod choice;
@@ -309,9 +310,6 @@ pub(in crate::build) struct Builder<'c> {
     /// Collects whose count reads the counts of the
     /// repeats they gather from.
     pub(in crate::build) follows_counts: HashSet<CompIdx>,
-    /// Each step of a type with a [`StepGate`](crate::components::StepGate)
-    /// (ADR 0062): the component whose step it is, and its gate.
-    pub(in crate::build) step_gates: HashMap<CompIdx, (CompIdx, SlotId)>,
     /// The slots of the counted values (ADR 0028), as the ports'
     /// attributes say.
     pub(in crate::build) counted_slots: Vec<SlotId>,
@@ -921,7 +919,6 @@ impl<'c> Builder<'c> {
             slot_scope: ChunkVec::with_chunks_for(slots),
             scope_repeat: Vec::new(),
             follows_counts: HashSet::default(),
-            step_gates: HashMap::default(),
             counted_slots: Vec::new(),
             author_ops: Vec::new(),
             share_math: false,
@@ -1727,7 +1724,9 @@ impl<'c> Builder<'c> {
             }
         }
         // Stable: each attribute's components stay in the order written.
-        self.components.links.sort_by_key(|&(c, attr, _)| (c, attr));
+        self.components
+            .links
+            .order_by_key(|&(c, attr, _)| (c, attr));
     }
 
     /// Hold every slot of every element the compile says is held, each by

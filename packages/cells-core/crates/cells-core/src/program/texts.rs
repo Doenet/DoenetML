@@ -17,6 +17,7 @@
 //! current text beside an id of its own, which a keystroke replaces.
 
 use crate::fx::HashMap;
+use crate::order::InOrder as _;
 
 use crate::build::{ScopeId, TemplateSlot};
 use crate::dast::{StrId, StringTable};
@@ -264,7 +265,7 @@ pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
         TallyKey::Text(s) => s.clone(),
     };
     if numeric {
-        distinct.sort_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
+        distinct.order_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
             (TallyKey::Number(a), TallyKey::Number(b)) => {
                 a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
             }
@@ -273,7 +274,7 @@ pub(crate) fn tally_distinct(keys: &[Option<TallyKey>], out: &mut [f64]) {
     } else {
         // As a sort puts them (LISTS-2.5, #4180): those with a numerical
         // value first, by value; those without after them, by their text.
-        distinct.sort_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
+        distinct.order_by(|&(a, _), &(b, _)| match (key(a), key(b)) {
             (TallyKey::Number(a), TallyKey::Number(b)) => {
                 a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal)
             }

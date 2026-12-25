@@ -2598,6 +2598,18 @@ pub(crate) fn read_as_written(tag: &str, attr: &str) -> bool {
     read.iter().any(|name| attr.eq_ignore_ascii_case(name))
 }
 
+/// Whether attribute `attr` of a `<tag>` is a boolean one read by its
+/// declaration (`AttrKind::Flag`), which may be a condition. `hide` is read
+/// apart (`Planning::hide_condition`), as is a container's hold.
+pub(crate) fn attr_is_flag(tag: &str, attr: &str) -> bool {
+    !attr.eq_ignore_ascii_case("hide")
+        && ComponentType::from_tag(tag).is_some_and(|ty| {
+            ty.def().attributes.iter().any(|a| {
+                matches!(a.kind, AttrKind::Flag { .. }) && crate::dast::same_attr(attr, a.name)
+            })
+        })
+}
+
 /// Whether attribute `attr` of a `<tag>` takes one number, math or point:
 /// written empty, it is read as not written, with a warning at it
 /// (DIAGNOSTICS-2.8, #3250). A boolean written with no value is true, and

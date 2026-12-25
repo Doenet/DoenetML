@@ -689,7 +689,7 @@ impl Share<'_> {
                     .flatten()
                     .map(|&(k, o)| (k, class[nodes.uf.find(o) as usize]))
                     .collect();
-                out_sig.sort_unstable_by_key(|o| o.0);
+                out_sig.order_by_key(|o| o.0);
                 let key = (
                     cands[ci].what,
                     ins,

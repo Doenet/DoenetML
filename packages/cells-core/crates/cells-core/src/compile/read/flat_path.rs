@@ -253,7 +253,7 @@ impl SourceReader<'_> {
                 }
             }
         }
-        found.sort_unstable();
+        found.order();
         let mut seen = HashSet::default();
         found
             .into_iter()

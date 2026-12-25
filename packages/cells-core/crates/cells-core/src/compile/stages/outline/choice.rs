@@ -565,7 +565,7 @@ impl Outlining<'_> {
                 }
             }
         }
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         ids
     }
@@ -613,7 +613,7 @@ impl Outlining<'_> {
                     .filter(|&id| names.entry(b, ROOT_SCOPE, id).is_some()),
             );
         }
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         let names = &mut self.settled.names;
         let tpl = &self.settled.templates[t.index()];
@@ -662,7 +662,7 @@ impl Outlining<'_> {
                 names.entry(b, ROOT_SCOPE, id).is_some().then_some(id)
             })
             .collect();
-        ids.sort_unstable();
+        ids.order();
         ids.dedup();
         let tpl = &templates[t.index()];
         let scope = tpl.elems[e.index()].name_scope;
