@@ -1159,17 +1159,9 @@ impl<'c> Stamp<'c> {
                     }
                 }
             }
-            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
-                continue;
-            }
             let ty = self.component_type(c);
-            for pi in
-                (0..self.n_public(c)).filter(|&pi| ty.echoes_setting(pi, &plans.given_settings))
-            {
-                let echo = self.slot(c, pi);
-                self.g.view_reads.push(echo);
-            }
-            let node = plans.templates[t.index()].row(e).node;
+            // One in no table is read through a copy of what writes it too,
+            // drawn or not (`Document::attr_through`).
             for (op, row) in crate::components::derived::echoes_of(ty) {
                 if plans.gives_setting(row.name)
                     && let Some(&port) = plans.echoes.get(&(node, op))
@@ -1177,6 +1169,15 @@ impl<'c> Stamp<'c> {
                     let echo = self.g.port(t, e, port.index());
                     self.g.view_reads.push(echo);
                 }
+            }
+            if !placed.contains_key(&c) && !as_value.contains_key(&c) {
+                continue;
+            }
+            for pi in
+                (0..self.n_public(c)).filter(|&pi| ty.echoes_setting(pi, &plans.given_settings))
+            {
+                let echo = self.slot(c, pi);
+                self.g.view_reads.push(echo);
             }
         }
     }

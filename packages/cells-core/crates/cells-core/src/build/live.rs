@@ -148,9 +148,9 @@ impl SlotCells {
         for c in CompIdx::below(x.components.component_type.len()) {
             let ty = x.components.component_type[c.index()];
             let np = x.slots().n_public(c);
-            // The echoes of what is drawn whose attribute the document
-            // writes with a reference (`Stamp::view_reads_echoes`).
-            if !echoes.is_empty() && (rendered[c.index()] || as_value[c.index()]) {
+            // The echoes whose attribute the document writes with a
+            // reference (`Stamp::view_reads_echoes`).
+            if !echoes.is_empty() {
                 let node = x.components.dast_node[c.index()];
                 stack.extend(
                     crate::components::derived::echoes_of(ty)
