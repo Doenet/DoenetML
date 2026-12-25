@@ -734,7 +734,7 @@ impl AggregateTree for Builder<'_> {
         self.components.component_type[c.index()]
     }
 
-    fn written_tag(&self, c: CompIdx) -> Option<&str> {
+    fn written_answer(&self, c: CompIdx) -> Option<bool> {
         let i = self.comp_instance[c.index()];
         if i.is_none() {
             return None;
@@ -743,7 +743,8 @@ impl AggregateTree for Builder<'_> {
         let node = self.compiled.plans.templates[inst.template.index()]
             .row(inst.elem)
             .node;
-        (!node.is_none()).then(|| self.compiled.dast.str(node))
+        (!node.is_none() && self.compiled.dast.str(node) == "answer")
+            .then(|| self.compiled.plans.unscored.contains(&node))
     }
 
     fn all_components(&self) -> Vec<CompIdx> {

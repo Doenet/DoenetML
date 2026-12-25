@@ -125,6 +125,10 @@ pub(crate) struct Plans {
     /// The style numbers given by a value that is 0 unless something
     /// writes it, for the check's verdict (ADR 0126, decision 5).
     pub(crate) style_zero: Vec<StyleZero>,
+    /// The answers that could not be built for an error of the author's, or
+    /// were left with nothing to check by one, by node: no scored items
+    /// (#4818).
+    pub(crate) unscored: crate::fx::HashSet<crate::dast::NodeId>,
 }
 
 impl Plans {
