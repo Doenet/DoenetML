@@ -6920,7 +6920,7 @@ pub(super) fn shown_text(ty: ComponentType) -> Option<crate::compile::ir::RefPro
         None => RefProp::named(ty, "text")?,
     };
     match shown.sel {
-        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(&ty.prop_defs()[i]) => {
+        PropSel::At(PropAt::Position(i)) if crate::compile::unread_derived(ty.prop_defs()[i]) => {
             None
         }
         _ => Some(shown),
