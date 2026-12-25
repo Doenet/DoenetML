@@ -35,23 +35,4 @@ export const CRASH_KNOWN: Record<string, Known> = {
         environment(
             "jsdom has no blob URLs: the code editor's language worker is made from one",
         ),
-    "console: Failed to initialize diagnostics handler (unprintable)":
-        environment(
-            "the code editor's language worker failing to start in jsdom, logged with a value that has no text",
-            "sometimes",
-        ),
-    "console: (unprintable)": environment(
-        "the code editor's language worker, after an earlier case, logging a value that has no text",
-        "sometimes",
-    ),
-    "core: Error: The cells core stopped: panicked at /rustc/NdNbNbNeNdNdfdNaNaNefaeNfNdN/library/alloc/src/raw_vec/mod.rs:N:N:":
-        {
-            seen: "fuzz",
-            reason: 'core: a capacity overflow on a huge count, `<matrix numRows="1e308"/>`, `<derivative numInputs="1e308"/>`: CORE-REQUESTS row 241, criterion 5',
-        },
-    "core: Error: The cells core stopped: panicked at crates/cells-core/src/compile/ir/wiring.rs:N:N:":
-        {
-            seen: "fuzz",
-            reason: 'core: `<list maxNumber="NaN"/>` panics in wiring.rs: CORE-REQUESTS row 242, criterion 5',
-        },
 };
