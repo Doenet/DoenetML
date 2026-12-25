@@ -116,10 +116,18 @@ fn corpus() -> Vec<(String, String)> {
     out
 }
 
+/// Documents whose load is known to panic, by how their names start, until
+/// what makes them panic is fixed. One that no longer does is to be taken out.
+const KNOWN_PANICS: &[&str] = &[
+    // A debug assertion: a prop that is a boolean is held as the text.
+    r#"<odeSystem hideInitialCondition="$zt">"#,
+];
+
 /// How the two views of each document differ, one line for each that does.
-/// One that loads neither way shows nothing to compare; one whose load
-/// panics is another test's.
+/// One that loads neither way shows nothing to compare; one whose load or
+/// view panics is a line too, unless it is known to.
 fn differences(documents: &[(String, String)]) -> Vec<String> {
+    let known = |name: &str| KNOWN_PANICS.iter().any(|k| name.starts_with(k));
     par_map(documents, |(name, source)| {
         let differs = catch_unwind(AssertUnwindSafe(|| {
             match (load_unpruned(source), load(source)) {
@@ -129,7 +137,20 @@ fn differences(documents: &[(String, String)]) -> Vec<String> {
                 (Err(e), Ok(_)) => Some(format!("loads only pruned: {e}")),
             }
         }));
-        differs.ok().flatten().map(|d| format!("{name}: {d}"))
+        let differs = match differs {
+            // The assertion that panics is off in a release build.
+            Ok(_) if cfg!(debug_assertions) && known(name) => {
+                Some("no longer panics: take it out of KNOWN_PANICS".to_string())
+            }
+            Ok(differs) => differs,
+            Err(_) if known(name) => None,
+            Err(panic) => {
+                let said = (panic.downcast_ref::<String>().map(String::as_str))
+                    .or_else(|| panic.downcast_ref::<&str>().copied());
+                Some(format!("panics: {}", said.unwrap_or("no message")))
+            }
+        };
+        differs.map(|d| format!("{name}: {d}"))
     })
     .into_iter()
     .flatten()
