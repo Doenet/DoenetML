@@ -3850,6 +3850,10 @@ pub(crate) fn shape_expr(head: Shape, xs: Vec<Expr>) -> Expr {
             Ok([x]) => Expr::Prime(Box::new(x)),
             Err(_) => Expr::Blank,
         },
+        Shape::Subscript => match <[Expr; 2]>::try_from(xs) {
+            Ok([x, sub]) => Expr::Index(Box::new(x), Box::new(sub)),
+            Err(_) => Expr::Blank,
+        },
     }
 }
 
@@ -4291,6 +4295,7 @@ fn to_tree<L: Leaf>(e: &Expr) -> Option<Tree<L>> {
         // A prime of what it follows, which a math shows as written
         // (`$f'`, #4790).
         Expr::Prime(x) => Tree::Shape(Shape::Prime, vec![to_tree(x)?]),
+        Expr::Index(x, sub) => Tree::Shape(Shape::Subscript, vec![to_tree(x)?, to_tree(sub)?]),
         Expr::Interval { endpoints, closed } => Tree::Shape(
             Shape::Interval([closed.0, closed.1]),
             vec![to_tree(&endpoints.0)?, to_tree(&endpoints.1)?],

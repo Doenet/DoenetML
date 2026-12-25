@@ -109,8 +109,7 @@ ACTIONS-1.2, REFERENCES-1.3, SAVING-2.4, DIAGNOSTICS-2.3, COPIES-1.7.
 **Status.** Known violations: #3178 (the warning at a binding that can never write isn't given),
 #3202 (a `<number>` or an `<integer>` takes an entry that isn't a number, or a blank, as `NaN`);
 #3543 (the JavaScript core refuses `TRUE` and `FALSE` in capitals, and a word with spaces around
-it, written to a `<boolean>`); #3634 (the cells core refuses a value written
-in place as an input's content); #3633 (the JavaScript core keeps a check in a
+it, written to a `<boolean>`); #3633 (the JavaScript core keeps a check in a
 boolean input bound to a type mix); #3613 (the cells core: a text input bound to a number or a math);
 #3648 (the JavaScript core: an entry equal to the value the input already has doesn't end the
 following of its prefill); #4075 (the JavaScript core: an entry that isn't a number, typed into an
@@ -240,16 +239,6 @@ steps:
       expect: { shows: "[bye] [false] ignore [now] bye false now" }
     - do: reload
       expect: { shows: "[bye] [false] ignore [now] bye false now" }
-expectedFailures:
-    cells:
-        ref: "#3634"
-        reason: "an input with content other than one reference is unsupported: an error, and no input"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<textInput name=\"ti\">hello</textInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<booleanInput name=\"bi\">true</booleanInput>"'
-            - 'after the load: unexpected error cells-unsupported at "<textInput name=\"tk\" bindValueTo=\"$k\">there</textInput>"'
-            - "after step 1 (typeText): Error"
 ```
 
 ```yaml case

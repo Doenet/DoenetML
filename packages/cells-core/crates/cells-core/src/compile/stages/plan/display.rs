@@ -686,8 +686,12 @@ impl Planning<'_> {
     }
 
     /// The one reference element `node` is made from: its `extend`, else
-    /// its one child, when that is one.
+    /// its one child, when that is one. None of an element made where none
+    /// is written (one rebuilt in an extended container).
     fn all_it_holds(&self, node: NodeId) -> Option<NodeId> {
+        if node == NodeId::NONE {
+            return None;
+        }
         let d = self.rd.dast;
         let extend = d
             .attrs(node)

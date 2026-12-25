@@ -536,6 +536,7 @@ impl ComponentType {
             // What the core makes of an element the author named otherwise.
             MathValue | Tuple => Presents(Math),
             PointListEntry => Presents(Point),
+            CaseCondition => Presents(Case),
             OverValueMathList => Presents(MathList),
             OverValueNumberList => Presents(NumberList),
             OverValueTextList => Presents(TextList),

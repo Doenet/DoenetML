@@ -3776,6 +3776,15 @@ impl<'a> SourceReader<'a> {
         {
             return Err(Error::UnknownName(d.strings.get(names[0]).into()));
         }
+        // A case's name alone names nothing: it is no component
+        // (REFERENCES-1.9), whatever it tells about its condition.
+        if names.len() == 1
+            && self.outlined(cur_t).elems[e0.index()]
+                .component_type
+                .plays(Role::CaseCondition)
+        {
+            return Err(Error::UnknownName(d.strings.get(names[0]).into()));
+        }
         drop(g);
         let path = crate::trace::tally("path");
         // Most paths are one step: no room for more is reserved.
@@ -7029,12 +7038,16 @@ impl<'a> SourceReader<'a> {
             return Ok(None);
         };
         let mut indices: Vec<&[NodeId]> = d.part_indices(part).collect();
+        // Whole, it is a prop of its own: each point's two sides in turn.
+        if indices.is_empty() && sel.is_some() {
+            return Ok(None);
+        }
         if indices.len() < 2 {
             return Err(Error::UnsupportedFor {
                 reason: "bothControls",
                 message: format!(
-                    "'${display}': both of a curve's control vectors or points at a through point, \
-                 or all of them: name one by a second index, 1 for the side before the point \
+                    "'${display}': both of a curve's control vectors or points at a through point: \
+                 name one by a second index, 1 for the side before the point \
                  and 2 for the side after (`$c.{written}[2][1]`)"
                 ),
             });

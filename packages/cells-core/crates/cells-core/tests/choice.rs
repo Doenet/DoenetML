@@ -3737,6 +3737,21 @@ fn an_answer_whose_response_is_itself_loads() {
     }
 }
 
+/// A `<collect>` rebuilt in an extended container in a case is written
+/// nowhere: it shows as its source does (found by the everyday sweep).
+#[test]
+fn a_collect_in_an_extended_container_in_a_case_shows_as_its_source() {
+    let mut doc = load(
+        r#"<booleanInput name="b"/><group name="g"><math>1.23456789</math><math>y</math></group>
+<p name="p"><conditionalContent condition="$b"><group name="s"><collect componentType="math" from="$g" name="c" displayDigits="4"/></group>|<group extend="$s" name="s2"/>|$s2.c[1]</conditionalContent></p>"#,
+    )
+    .unwrap();
+    assert_eq!(told(&doc), Vec::<String>::new());
+    set(&mut doc, "b", "value", 1.0);
+    assert_eq!(text(&doc, "p"), "1.235, y|1.235, y|1.235");
+    assert_eq!(reference::check(&doc), None);
+}
+
 /// A collect that gathers what shows it, through a reference, is a cycle at
 /// it: the compile walked the copies of its copies without end.
 #[test]
@@ -3750,4 +3765,38 @@ fn a_collect_of_what_shows_it_is_a_cycle() {
         assert_eq!(codes_of(&doc), ["doenet-e0005"], "{src}");
         assert_eq!(text(&doc, "q"), "a", "{src}");
     }
+}
+
+/// How many items a repeat has, asked through an entry of what it repeats
+/// over, is a cycle: it was asked without end.
+#[test]
+fn a_repeat_over_a_list_of_its_own_items_is_a_cycle() {
+    let doc = load(
+        r#"<list name="x">$y[2]</list><repeat name="y" for="$x" valueName="v">$v</repeat><p name="q">a</p>"#,
+    )
+    .unwrap();
+    assert_eq!(codes_of(&doc), ["doenet-e0005"]);
+    assert_eq!(text(&doc, "q"), "a");
+}
+
+/// A copy of an answer on a tag that is no answer is refused at the tag, as
+/// an extend is: its awards were cloned without an answer around them. An
+/// award that reads an extend of its own answer loads.
+#[test]
+fn a_tag_made_from_an_answer_and_an_award_that_reads_its_extend() {
+    for link in ["copy", "extend"] {
+        for tag in ["group", "section"] {
+            let doc = load(&format!(
+                r#"<answer name="x"><mathInput name="i"/><award><when>$i=1</when></award></answer><{tag} name="y" {link}="$x"/><p name="q">$x.creditAchieved</p>"#
+            ))
+            .unwrap();
+            assert!(codes_of(&doc).contains(&"doenet-e0065"), "{tag} {link}");
+            assert_eq!(text(&doc, "q"), "0", "{tag} {link}");
+        }
+    }
+    let doc = load(
+        r#"<answer name="x"><award><when><math extend="$y"/>=1</when></award></answer><answer name="y" extend="$x"/><p name="q">$x|$y</p>"#,
+    )
+    .unwrap();
+    assert_eq!(text(&doc, "q"), "\u{ff3f}|\u{ff3f}");
 }
