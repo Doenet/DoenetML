@@ -1,17 +1,16 @@
 {
-    "reference/collect.mdx#072c6f0eb2": {
-        "ref": "#4782",
-        "reason": "a bare collect of circles outside a graph shows a separator per circle",
-        "fails": ["after the load: shows"]
-    },
     "reference/collect.mdx#3bea1b015a": {
         "ref": "#3797",
         "reason": "the empty count gives no info",
-        "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
+        "fails": [
+            "after the load: no info at \"to=\\\"$n\\\"\""
+        ]
     },
     "reference/collect.mdx#f97b8f1e44": {
         "ref": "#3797",
         "reason": "the empty count gives no info",
-        "fails": ["after the load: no info at \"to=\\\"$n\\\"\""]
+        "fails": [
+            "after the load: no info at \"to=\\\"$n\\\"\""
+        ]
     }
 }
