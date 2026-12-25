@@ -942,7 +942,8 @@ impl<'a> Outlining<'a> {
         self.add_evaluations_in(t, within, e);
     }
 
-    /// Builds the evaluations among nodes `within`, an attribute's, as
+    /// Builds the evaluations among nodes `within`, an attribute's, and the
+    /// condition a boolean one is (`Dast::write_conditions`), as
     /// values element `e` reads; one built there already is that one.
     fn add_evaluations_in(&mut self, t: TemplateId, mut within: Vec<NodeId>, e: ElemId) {
         let d = self.dast;
@@ -951,7 +952,7 @@ impl<'a> Outlining<'a> {
             if d.kind(c) != NodeKind::Element {
                 continue;
             }
-            if d.str(c) != "evaluate" {
+            if d.str(c) != "evaluate" && !d.is_condition(c) {
                 within.extend(d.children(c));
             } else if self.rd().value_elem(t, c).is_none() {
                 let x = self.add_elem(t, c, e);

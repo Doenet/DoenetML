@@ -293,8 +293,13 @@ pub(crate) fn compile(
 }
 
 /// What is wrong with a choice a repeat gives is told at what the author
-/// wrote, once for all the choices written for it.
+/// wrote, once for all the choices written for it; with a condition an
+/// attribute is, at its element.
 fn tell_at_originals(dast: &Dast, list: &mut Vec<Diagnostic>) {
+    for d in list.iter_mut() {
+        let of = d.node.and_then(|n| dast.condition_owner(dast.original(n)));
+        d.node = of.or(d.node);
+    }
     if dast.choice_copies().is_none() {
         return;
     }
