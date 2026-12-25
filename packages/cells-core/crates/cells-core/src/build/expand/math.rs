@@ -330,6 +330,11 @@ impl<'c> Builder<'c> {
         else {
             return Ok(self.missing_slot());
         };
+        // Whether it is in angle brackets, where a flag says (#3428).
+        let flag = match (bracket, of.angle_position()) {
+            (Bracketed::Angled, Some(k)) => Some(self.part_of(&target, of, k, plan, scope)?),
+            _ => None,
+        };
         // A point's coordinates (#2989), every one it can have; else a
         // list's entries.
         let (entries, live) = match sel {
@@ -347,9 +352,10 @@ impl<'c> Builder<'c> {
             }
         };
         let n = entries.len() / usize::from(width.max(1));
-        let mut inputs = Vec::with_capacity(1 + entries.len());
+        let mut inputs = Vec::with_capacity(2 + entries.len());
         inputs.push(live);
         inputs.extend(entries);
+        inputs.extend(flag);
         let spec = OpSpec::Sym(SymKind::LiveList {
             n: crate::limits::byte(n),
             width,
@@ -374,17 +380,30 @@ impl<'c> Builder<'c> {
         plan: RefId,
         scope: ScopeId,
     ) -> Result<(Vec<SlotId>, SlotId)> {
-        let one = |b: &mut Self, pi: usize| {
-            let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
-            let slots = b.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
-            Ok::<_, Error>(slots.first().copied().unwrap_or_else(|| b.missing_slot()))
-        };
         let mut parts = Vec::with_capacity(sel.parts().len());
         for &pi in sel.parts() {
-            parts.push(one(self, usize::from(pi))?);
+            parts.push(self.part_of(target, of, usize::from(pi), plan, scope)?);
         }
-        let live = one(self, at)?;
+        let live = self.part_of(target, of, at, plan, scope)?;
         Ok((parts, live))
+    }
+
+    /// The prop at table position `pi` of what `target`, of type `of`,
+    /// names.
+    fn part_of(
+        &mut self,
+        target: &Resolved,
+        of: crate::components::ComponentType,
+        pi: usize,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<SlotId> {
+        let part = RefProp::of(of, PropSel::At(PropAt::Position(pi)));
+        let slots = self.value_targets(target.clone(), Some(part), plan, Some(1), scope)?;
+        Ok(slots
+            .first()
+            .copied()
+            .unwrap_or_else(|| self.missing_slot()))
     }
 
     /// What `prop` of `target` reads where it is the coordinates of a point
@@ -409,6 +428,39 @@ impl<'c> Builder<'c> {
             return Ok(None);
         };
         self.coords_of(target, ty, sel, at, plan, scope).map(Some)
+    }
+
+    /// What `prop` of `target` reads where it is the coordinates of a point
+    /// or a vector whose count follows a value, or whose brackets do: what
+    /// makes the tuple of them, over the count, every one it can have
+    /// ([`coords_of`](Self::coords_of)) and the flag that says which
+    /// brackets (#3428). None for anything else.
+    pub(super) fn made_coords(
+        &mut self,
+        target: &Resolved,
+        prop: RefProp,
+        plan: RefId,
+        scope: ScopeId,
+    ) -> Result<Option<(SymKind, Vec<SlotId>)>> {
+        let Some(c) = self.component_named(target) else {
+            return Ok(None);
+        };
+        let ty = self.components.component_type[c.index()];
+        let Some(sel @ PropSel::Parts { .. }) = prop.sel_on(ty) else {
+            return Ok(None);
+        };
+        let props = crate::aggregate::AggregateTree::plan_props(self, c);
+        let Some((at, flag)) = ty.made_parts(sel, props) else {
+            return Ok(None);
+        };
+        let (parts, live) = self.coords_of(target, ty, sel, at, plan, scope)?;
+        let kind = SymKind::live_coords(parts.len(), flag.is_some());
+        let mut inputs = vec![live];
+        inputs.extend(parts);
+        if let Some(k) = flag {
+            inputs.push(self.part_of(target, ty, k, plan, scope)?);
+        }
+        Ok(Some((kind, inputs)))
     }
 
     /// The type of the component `target` names: an iteration's, its one

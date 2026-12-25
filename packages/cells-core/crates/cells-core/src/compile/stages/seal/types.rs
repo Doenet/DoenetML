@@ -976,7 +976,7 @@ impl<'s, 'a> Types<'s, 'a> {
                         // too, not items.
                         (
                             LeafShape::Live {
-                                bracket: Bracketed::Alone(_),
+                                bracket: Bracketed::Alone(_) | Bracketed::Angled,
                                 ..
                             },
                             _,
@@ -1352,6 +1352,16 @@ impl<'s, 'a> Types<'s, 'a> {
                         | crate::components::TextKind::Coords(n, ..),
                     ),
                 ) => match self.seal.view(ct).plan(ce).props.get(n) {
+                    // Made whole where a flag says which brackets (#3428).
+                    _ if ty
+                        .angle_flag(sel, Some(&self.seal.view(ct).plan(ce).props))
+                        .is_some() =>
+                    {
+                        Some(LeafShape::Live {
+                            width: 1,
+                            bracket: Bracketed::Angled,
+                        })
+                    }
                     Some(Source::Leaf(Leaf::Const(len))) => Some(LeafShape::Tuple {
                         len: byte(*len as usize),
                     }),

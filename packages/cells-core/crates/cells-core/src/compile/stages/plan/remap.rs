@@ -3,7 +3,7 @@
 //! is in the copied part naming that referent's clone. A reference whose
 //! referent is outside keeps it.
 
-use super::Planning;
+use super::{Placing, Planning};
 use crate::compile::read::{Rewriter, enters_template};
 use crate::compile::*;
 
@@ -95,6 +95,11 @@ impl<'a> Remap<'a> {
         }
         self.refs.insert(p, q);
         q
+    }
+
+    /// `refs` name what they name in the clone's template already.
+    fn keep(&mut self, refs: &[RefId]) {
+        self.refs.extend(refs.iter().map(|&p| (p, p)));
     }
 
     /// Reference `p` through copy `k` of the steps.
@@ -553,6 +558,11 @@ impl Planning<'_> {
             self.planned.paths.len(),
             self.ar.warnings.len(),
         );
+        let outer = self.placing.replace(Placing {
+            original: (wt, w),
+            clone: (t, ne),
+            refs: Vec::new(),
+        });
         let mut r = self.plan_elem_body(wt, w);
         // An owned element its owner leaves to plan itself (a bare
         // `<when>` in an answer, read as a boolean, #4591) is planned
@@ -566,6 +576,9 @@ impl Planning<'_> {
             {
                 r = self.plan_elem_body(wt, x);
             }
+        }
+        if let Some(placed) = std::mem::replace(&mut self.placing, outer) {
+            remap.keep(&placed.refs);
         }
         let produced: Vec<ElemPlan> = under
             .iter()

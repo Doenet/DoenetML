@@ -45,7 +45,7 @@ component! {
     list_item: Top,
     sequence: [segments] quiet [segments] written [segments],
     props {
-        size: by_planner,
+        size: by_planner { text },
         width: by_planner { rendered },
         // Its player's width over its height: as written, 1 where that is
         // no finite number, else 16/9, as the current core's.
@@ -88,7 +88,7 @@ component! {
 /// Its layout settled from its literal attributes, and its source.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let attrs = Attrs::of(ctx.record());
-    let l = layout(ctx, attrs.size, attrs.width, attr::size, FULL);
+    let l = layout(ctx, attrs.size, attrs.width, FULL);
     let youtube = ctx.intern(attrs.youtube.as_deref().unwrap_or("").trim());
     let source = ctx.intern(attrs.source.as_deref().unwrap_or("").trim());
     let mut wiring = ElemWiring::with_list(ComponentType::Video, 2 * MAX_SEGMENTS);
