@@ -623,9 +623,14 @@ export class CellsCoreWorker implements DoenetCoreWorker {
                 result: {
                     ...answer.submitted,
                     creditAchieved: answer.creditAchieved,
-                    numSubmissions: answer.numSubmissions,
+                    numSubmissions:
+                        answer.submitted!.numSubmissions ??
+                        answer.numSubmissions,
                     maxNumAttempts: answer.maxNumAttempts ?? null,
-                    numAttemptsLeft: answer.numAttemptsLeft ?? null,
+                    numAttemptsLeft:
+                        answer.submitted!.numAttemptsLeft ??
+                        answer.numAttemptsLeft ??
+                        null,
                 },
             });
         }

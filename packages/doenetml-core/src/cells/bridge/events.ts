@@ -370,21 +370,6 @@ export function actionEvent(action: {
     return interactedEvent(action) ?? videoEvent(action);
 }
 
-/** Each answer's `numSubmissions`, by component: what a tick is compared
- * against to tell which answers it submitted. */
-export function submissionCounts(bridge: CellsBridge): Map<number, number> {
-    const table = bridge.table;
-    table.sync();
-    const counts = new Map<number, number>();
-    for (let c = 0; c < table.length; c++) {
-        const type = table.componentType(c);
-        if (type !== "answer" && !SCORED_BLOCKS.has(type)) continue;
-        const cell = table.cell(c, "numSubmissions");
-        if (cell !== undefined) counts.set(c, table.value(cell));
-    }
-    return counts;
-}
-
 /**
  * The `submitted` event of each submission since this was last asked, in
  * turn: what it submitted, its credit and its attempts, in the current
@@ -392,13 +377,13 @@ export function submissionCounts(bridge: CellsBridge): Map<number, number> {
  * button, a check work or `autoSubmit`. An answer and its extends are one
  * answer, whose submissions are counted together: an event is of the one
  * pressed, and a check work's of each, not of each place it is shown.
- * `before` is what was counted then (`submissionCounts`).
  */
 export function submittedEvents(
     bridge: CellsBridge,
-    before: Map<number, number>,
     numbers: Map<number, number>,
 ): EventBody[] {
+    const { table } = bridge;
+    table.sync();
     const scored = new Set(bridge.scored());
     const told = bridge.core.take_submitters();
     const out: EventBody[] = [];
@@ -406,10 +391,13 @@ export function submittedEvents(
         const [c, number, left] = told.slice(k, k + 3);
         // A container's check work is no answer's, and a submission the
         // tick undid is none.
-        if (!scored.has(c) || !(number > (before.get(c) ?? 0))) continue;
-        const answerNumber = numbers.get(bridge.table.node(c));
+        const count = scored.has(c)
+            ? table.cell(c, "numSubmissions")
+            : undefined;
+        if (count === undefined || !(number <= table.value(count))) continue;
+        const answerNumber = numbers.get(table.node(c));
         out.push(
-            bridge.table.componentType(c) === "answer"
+            table.componentType(c) === "answer"
                 ? submittedEvent(bridge, c, answerNumber, number, left)
                 : blockSubmittedEvent(bridge, c, answerNumber, number),
         );

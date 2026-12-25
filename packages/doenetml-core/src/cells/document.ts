@@ -29,11 +29,7 @@ import {
     readProperty,
     type PropertyType,
 } from "./bridge/properties";
-import {
-    answerNumbers,
-    submissionCounts,
-    submittedEvents,
-} from "./bridge/events";
+import { answerNumbers, submittedEvents } from "./bridge/events";
 import {
     referenceSites,
     showReference as showSite,
@@ -269,11 +265,9 @@ export class CellsDocument implements DoenetDocument {
      * node. */
     _answerNumbers = new Map<number, number>();
     /** Each answer as last reported, as JSON, by id; the document's credit
-     * as last reported; each answer's submissions as last reported, by
-     * component. */
+     * as last reported. */
     _reportedAnswers = new Map<number, string>();
     _reportedScore: number | undefined;
-    _reportedCounts = new Map<number, number>();
     /** The writable props of each component's type that its cells allow,
      * before holds and `readOnly`, by component: they change only with a
      * rebuild. */
@@ -1699,16 +1693,14 @@ export class CellsDocument implements DoenetDocument {
     _reportCredit(bridge: CellsBridge, result?: CallResult) {
         const submitted = new Map<number, AnswerChange["submitted"]>();
         if (result) {
-            for (const event of submittedEvents(
-                bridge,
-                this._reportedCounts,
-                this._answerNumbers,
-            )) {
+            for (const event of submittedEvents(bridge, this._answerNumbers)) {
                 const {
                     response,
                     responseText,
                     responseSources,
                     componentTypes,
+                    numSubmissions,
+                    numAttemptsLeft,
                 } =
                     event.result as unknown as Required<AnswerChange>["submitted"];
                 submitted.set(event.object.componentIdx as number, {
@@ -1716,6 +1708,8 @@ export class CellsDocument implements DoenetDocument {
                     responseText,
                     responseSources,
                     componentTypes,
+                    numSubmissions,
+                    numAttemptsLeft,
                 });
             }
         }
@@ -1752,6 +1746,14 @@ export class CellsDocument implements DoenetDocument {
             if (!answer) continue;
             const json = JSON.stringify(answer);
             const sub = submitted.get(answer.component);
+            // Said of the submission only where another of the same answer
+            // followed it in this call.
+            if (sub?.numSubmissions === answer.numSubmissions) {
+                delete sub.numSubmissions;
+                delete sub.numAttemptsLeft;
+            } else if (sub?.numAttemptsLeft === null) {
+                delete sub.numAttemptsLeft;
+            }
             if (json !== this._reportedAnswers.get(answer.component) || sub) {
                 changes.push(sub ? { ...answer, submitted: sub } : answer);
                 this._reportedAnswers.set(answer.component, json);
@@ -1763,7 +1765,6 @@ export class CellsDocument implements DoenetDocument {
             if (score !== this._reportedScore) result.score = score;
         }
         this._reportedScore = score;
-        this._reportedCounts = submissionCounts(bridge);
     }
 
     // --- Internals ------------------------------------------------------

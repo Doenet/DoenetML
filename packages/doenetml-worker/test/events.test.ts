@@ -1068,3 +1068,44 @@ describe("the answer a submission names", () => {
         }
     });
 });
+
+/** A submission that shows more of the document numbers its components
+ * anew, and is still told. */
+it("a submission that shows more content sends its event", async () => {
+    const answer = (name: string) =>
+        `<answer name="${name}"><mathInput/><award>1</award></answer>`;
+    const source = `<repeatForSequence length="$y.numSubmissions + $w.numSubmissions + $z.numSubmissions + $u.numSubmissions" valueName="v"><p>$v <math>$v</math></p></repeatForSequence>${["w", "x", "y", "z", "u"].map(answer).join("")}`;
+    const w: any = new CellsCoreWorker();
+    w.setCoreType("cells");
+    await w.setSource({
+        source,
+        dast: normalizeDocumentDast(lezerToDast(source), "referenced"),
+    });
+    const events: any[] = [];
+    w.setEventSender((e: any) => events.push(e));
+    w.setStateReporter(() => {});
+    await w.initialize({
+        flags: FLAGS,
+        activityId: "a",
+        docId: "d",
+        attemptNumber: 1,
+    });
+    const answers = (await w.returnDast()).elements.filter(
+        (e: any) => e?.name === "answer",
+    );
+    const pressed = [..."yywwzzuuuuuuxwyzu"];
+    for (const name of pressed) {
+        await w.dispatchAction({
+            component: "answer",
+            componentIdx: answers["wxyzu".indexOf(name)].data.id,
+            actionName: "submitAnswer",
+            args: {},
+        });
+    }
+    const p = (x: any) => (typeof x === "string" ? JSON.parse(x) : x);
+    expect(
+        events
+            .filter((e) => e.verb === "submitted")
+            .map((e) => p(e.object).rootName),
+    ).toEqual(pressed);
+});
