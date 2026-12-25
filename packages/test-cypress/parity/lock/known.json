@@ -326,7 +326,18 @@
         },
         "lock-8d180df6e5": {
             "origin": "docs/reference/problem.mdx:115",
-            "known": []
+            "known": [
+                {
+                    "diff": "pixels",
+                    "issue": 3960,
+                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
+                },
+                {
+                    "diff": "style:division:background-color",
+                    "issue": 3960,
+                    "note": "CORE-REQUESTS row 244: an answerless boxed section's heading is sent the completed color (var(--lightGreen)), where JS draws mainGray; until the core fixes it"
+                }
+            ]
         },
         "lock-9160cd0e78": {
             "origin": "docs/reference/product.mdx:81",
