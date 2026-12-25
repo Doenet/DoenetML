@@ -34,7 +34,6 @@ cobwebPolyline@rotationHandleVertices #2866
 *@video                            #2866
 *@videoCreditLabel                 #2866
 *@z                                #2866
-*.absoluteMeasurements             #2866
 *.alwaysVisible                    #2866
 *.binCounts                        #2866  parked: chart geometry, with the PreFigure drawing port
 *.binEdges                         #2866  parked: chart geometry, with the PreFigure drawing port
@@ -50,10 +49,8 @@ cobwebPolyline@rotationHandleVertices #2866
 *.feedbackCodes                    #2866
 *.fractionSatisfiedIfSubmit        #2866
 *.fs                               #2866
-*.gapWidth                         #2866
 *.hasAuthorAnnotations             #2866
 *.items                            #2866
-*.margins                          #2866
 *.maxNumber                        #2866
 *.numComponents                    #2866
 *.numSubmittedResponses            #2866
@@ -64,8 +61,6 @@ cobwebPolyline@rotationHandleVertices #2866
 *.showCorrectness                  #2866
 *.showLegend                       #2866  parked: chart geometry, with the PreFigure drawing port
 *.submittedResponse                #2866
-*.vAligns                          #2866
-*.widths                           #2866
 *.xLabel                           #2866
 *.yLabel                           #2866
 *.z                                #2866

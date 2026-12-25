@@ -528,7 +528,6 @@ impl ComponentType {
             | Caption
             | Footnote
             | PostponeRenderContainer
-            | SbsGroup
             | Pretext
             | Article
             | Book
@@ -741,7 +740,7 @@ impl ComponentType {
             Title => &[("value", Is(Text))],
             Hint => &[("title", Is(Text))],
             // Its layout as resolved, in percent of the row (#3001).
-            SideBySide => &[
+            SideBySide | SbsGroup => &[
                 ("widths", ListOf(Number)),
                 ("vAligns", ListOf(Text)),
                 ("margins", ListOf(Number)),
