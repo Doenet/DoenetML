@@ -238,17 +238,33 @@ impl SourceReader<'_> {
 
     /// The count of sequence `row` (a `<sequence>`, a
     /// `<repeatForSequence>`) when its parameters are written literally,
-    /// as numbers, and it excludes none; None otherwise.
+    /// as numbers or, of letters, as letters, and it excludes none; None otherwise.
     pub(in crate::compile) fn literal_sequence_count(&self, row: &Elem) -> Option<f64> {
         let d = self.dast;
+        let letters = d
+            .attr_peek(row.attr_node(d, "type"), "type")
+            .and_then(|a| self.attr_text(a))
+            .is_some_and(|ty| ty.trim().eq_ignore_ascii_case("letters"));
         let number = |name: &str| -> Option<Option<f64>> {
             match d.attr_peek(row.attr_node(d, name), name) {
                 None => Some(None),
-                Some(a) => self.attr_text(a)?.trim().parse::<f64>().ok().map(Some),
+                Some(a) => {
+                    let text = self.attr_text(a)?;
+                    let text = text.trim();
+                    match letters && matches!(name, "from" | "to") {
+                        true => crate::program::texts::letters_number(text).map(Some),
+                        false => text.parse::<f64>().ok().map(Some),
+                    }
+                }
             }
         };
-        if d.attr_peek(row.attr_node(d, "exclude"), "exclude")
-            .is_some()
+        let written = |name: &str| d.attr_peek(row.attr_node(d, name), name).is_some();
+        if written("exclude")
+            // Letters round their step, and drop a length no whole step
+            // makes (`letter_run`).
+            || (letters
+                && (written("from") || written("to"))
+                && (written("step") || written("length")))
         {
             return None;
         }

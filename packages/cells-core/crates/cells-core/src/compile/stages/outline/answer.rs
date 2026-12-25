@@ -492,26 +492,14 @@ impl Outlining<'_> {
         // Its inputs' kind (ANSWERS-1.3) is the typing stage's once outlining is
         // done; here, an answer with no `type` whose inputs written in it
         // are all `<textInput>`s is a text answer as it will be.
-        // Its `forAnswer` inputs (ADR 0094) are among them (#3667).
+        // Its `forAnswer` inputs (ADR 0094) are none of them.
         let inputs_are_text = {
-            let mut kinds: Vec<_> = self
+            let kinds: Vec<_> = self
                 .rd()
                 .elem_children(t, e)
                 .into_iter()
                 .filter_map(|k| self.outlined(t).elems[k.index()].component_type.response())
                 .collect();
-            if let Some(for_answer) = self.settled.for_answer.get(&(t, e)) {
-                // A choice input among them, read only by a `<when>`,
-                // decides nothing (#3879).
-                kinds.extend(
-                    for_answer
-                        .iter()
-                        .filter_map(|&((_, x), _)| {
-                            self.outlined(t).elems[x.index()].component_type.response()
-                        })
-                        .filter(|k| !matches!(k, ResponseKind::Index(_))),
-                );
-            }
             !kinds.is_empty() && kinds.iter().all(|k| matches!(k, ResponseKind::Text(_)))
         };
         let text_answer = inputs_are_text || self.rd().answer_is_text(t, e, el)?;

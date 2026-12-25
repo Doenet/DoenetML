@@ -1208,7 +1208,7 @@ impl ComponentType {
                 ("points", ListOf(Point)),
                 // `y = m x + k`, and its variables as a line's.
                 ("equation", Is(Math)),
-                ("variables", Is(Math)),
+                ("variables", ListOf(Math)),
             ],
             Line => &[
                 ("basedOnDirection", Is(Boolean)),
@@ -1216,9 +1216,8 @@ impl ComponentType {
                 ("equation", Is(Math)),
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
-                // Its equation's variables, `x` and `y` unless written: one
-                // math list, as a spreadsheet's hidden rows are (#2999).
-                ("variables", Is(Math)),
+                // Its equation's variables, `x` and `y` unless written.
+                ("variables", ListOf(Math)),
             ],
             EquilibriumLine => &[
                 ("basedOnDirection", Is(Boolean)),
@@ -1226,7 +1225,7 @@ impl ComponentType {
                 ("points", ListOf(Point)),
                 ("endpoints", ListOf(Point)),
                 // A line's (`Line`).
-                ("variables", Is(Math)),
+                ("variables", ListOf(Math)),
             ],
             LineSegment => &[
                 // A math, as the current core makes it (CORE-REQUESTS row

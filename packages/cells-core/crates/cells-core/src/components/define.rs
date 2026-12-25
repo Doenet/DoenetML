@@ -1695,7 +1695,8 @@ macro_rules! component {
                 $(, own_hides: $lvownhides:literal)? $(,)?)?
             $(points: [$([$px:ident, $py:ident]),+ $(,)?]
                 $(, interactive: $lpinteractive:literal)?
-                $(, rendered: $lprendered:literal)? $(,)?)?
+                $(, rendered: $lprendered:literal)?
+                $(, sequences: [$($lpseq:ident),+ $(,)?])? $(,)?)?
             $(entry_coords: [$ex:ident, $ey:ident], max_by: $emax:ident, entries: children
                 $(, interactive: $einteractive:literal)?
                 $(, rendered: $erendered:literal)? $(,)?)?
@@ -1835,6 +1836,7 @@ macro_rules! component {
                     interactive: $crate::components::define::component!(@flag $($($lpinteractive)?)? $($($lcinteractive)?)? $($($lvinteractive)?)? $($($einteractive)?)? $($($qinteractive)?)?),
                     rendered: $crate::components::define::component!(@flag $($($lprendered)?)? $($($lcrendered)?)? $($($lvrendered)?)? $($($erendered)?)? $($($qrendered)?)?),
                     sequences: &[
+                        $($($(stringify!($lpseq),)+)?)?
                         $($($(stringify!($lvseq),)+)?)?
                         $($($(stringify!($lcseq),)+)?)?
                         $($($(stringify!($qseq),)+)?)?
@@ -1846,8 +1848,12 @@ macro_rules! component {
                         $($($((stringify!($lcgroup), &[$(stringify!($lcgmember)),+]),)+)?)?
                     ],
                     live: $crate::components::define::component!(@name $($($lvlive)?)? $($qlive)?),
-                    // An unnamed sequence is read by references alone.
-                    quiet: &[$($($(stringify!($lcunnamed)),+)?)?],
+                    // An unnamed sequence is read by references alone, and so
+                    // is one beside points the table holds.
+                    quiet: &[
+                        $($($(stringify!($lcunnamed),)+)?)?
+                        $($($(stringify!($lpseq),)+)?)?
+                    ],
                     unnamed: &[$($($(stringify!($lcunnamed)),+)?)?],
                     written: &[],
                     own_hides: $crate::components::define::component!(@flag $($($lvownhides)?)?),
