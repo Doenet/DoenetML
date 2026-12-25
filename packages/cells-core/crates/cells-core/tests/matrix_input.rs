@@ -6,6 +6,7 @@
 mod common;
 
 use cells_core::components::ComponentType;
+use cells_core::testing::reference;
 use cells_core::testing::test_utils::load_unpruned;
 use cells_core::{Child, CompIdx, Document};
 
@@ -100,4 +101,63 @@ fn what_is_typed_into_an_extend_and_a_copy_is_kept() {
             );
         }
     }
+}
+
+/// A disabled matrix input takes nothing in its boxes, however it came to
+/// be disabled (INHERITANCE-1.4), nor does a fixed one (INHERITANCE-1.1); a
+/// change from elsewhere still shows in them.
+#[test]
+fn the_boxes_of_a_disabled_or_fixed_one_take_nothing() {
+    let held = [
+        (r#"<matrixInput name="u" disabled/>"#, true),
+        (r#"<matrixInput name="u" fixed/>"#, true),
+        (
+            r#"<section disabled><matrixInput name="u"/></section>"#,
+            true,
+        ),
+        (r#"<section fixed><matrixInput name="u"/></section>"#, true),
+        (
+            r#"<matrixInput name="s" disabled/><matrixInput name="u" extend="$s"/>"#,
+            true,
+        ),
+        (
+            r#"<answer disabled><matrixInput name="u"/><award>x</award></answer>"#,
+            true,
+        ),
+        (
+            r#"<math name="m">(1,2)</math><matrixInput name="u" bindValueTo="$m" disabled/>"#,
+            true,
+        ),
+        (
+            r#"<section disabled><matrixInput name="u" disabled="false"/></section>"#,
+            false,
+        ),
+        (
+            r#"<matrixInput name="s" disabled/><matrixInput name="u" extend="$s" disabled="false"/>"#,
+            false,
+        ),
+        (r#"<matrixInput name="u"/>"#, false),
+    ];
+    for (src, holds) in held {
+        let mut doc = load_unpruned(src).unwrap();
+        let was = common::text(&doc, "u");
+        common::type_into(&mut doc, "u[1][1][1]", "q");
+        assert_eq!(common::text(&doc, "u") == was, holds, "{src}");
+        assert_eq!(reference::check(&doc), None, "{src}");
+    }
+}
+
+#[test]
+fn its_boxes_are_disabled_while_it_is() {
+    let mut doc = load_unpruned(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><matrixInput name="u" disabled="$b"/>"#,
+    )
+    .unwrap();
+    common::set(&mut doc, "b", "value", 1.0);
+    common::type_into(&mut doc, "u[1][1][1]", "q");
+    assert_eq!(common::text(&doc, "u"), "[[＿]]");
+    common::set(&mut doc, "b", "value", 0.0);
+    common::type_into(&mut doc, "u[1][1][1]", "q");
+    assert_eq!(common::text(&doc, "u"), "[[q]]");
+    assert_eq!(reference::check(&doc), None);
 }
