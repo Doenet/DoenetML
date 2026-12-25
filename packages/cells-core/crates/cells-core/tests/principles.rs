@@ -2053,3 +2053,29 @@ fn a_function_reference_that_names_nothing_is_its_error_box() {
     let places: Vec<_> = doc.error_boxes().iter().map(|b| b.place).collect();
     assert_eq!(places, [cells_core::BoxPlace::Instead]);
 }
+
+/// An item in error is a blank in the list it is written in, which has the
+/// type of the rest (DIAGNOSTICS-2.5, #3163), a repeat that would make a
+/// list of lists among them (LISTS-2.11).
+#[test]
+fn an_item_in_error_is_a_blank_in_its_list() {
+    const REPEATS: &str = r#"<repeat for="1 2"><repeat for="3 4" valueName="j"><number>$j</number></repeat></repeat>"#;
+    for (items, shown) in [
+        ("<foo/>", "＿"),
+        ("1 <foo/> 2", "1, ＿, 2"),
+        ("<text>x</text><foo/><text>a</text>", "x, ＿, a"),
+        (REPEATS, "＿"),
+        (&format!("<math>1</math>{REPEATS}"), "1, ＿"),
+    ] {
+        let doc = load(&format!(
+            r#"<list name="l">{items}</list><text name="t">$l</text>"#
+        ))
+        .unwrap();
+        let errors = doc
+            .diagnostics()
+            .iter()
+            .filter(|d| d.kind == DiagnosticKind::Error);
+        assert_eq!(errors.count(), 1, "{items}: {:?}", doc.diagnostics());
+        assert_eq!(text(&doc, "t"), shown, "{items}");
+    }
+}
