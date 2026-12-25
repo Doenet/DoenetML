@@ -142,6 +142,14 @@ macro_rules! scalar_ops {
             #[inline]
             #[allow(unused_variables)]
             pub fn invert(&self, cells: &[f64], desired: f64) -> Option<(CellIdx, f64)> {
+                // Arithmetic runs back no math that is no number: `y+1`
+                // asked of `2$a` is refused, not `$a` made NaN (#4147).
+                if desired.is_nan()
+                    && crate::program::symbolic_handle(desired).is_some()
+                    && !self.keeps_symbolic()
+                {
+                    return None;
+                }
                 match *self {
                     $(Op::$name($($in),+) => {
                         let written = [$($in),+];

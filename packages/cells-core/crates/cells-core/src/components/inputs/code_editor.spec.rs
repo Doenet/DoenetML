@@ -97,7 +97,7 @@ spec! {
         doenet r#"<codeEditor name="ce"><text name="t1">hi</text></codeEditor>
                   <text name="t">$t1</text>"#;
         expect { "ce.value" = "<text name=\"t1\">hi</text>\n" }
-        diagnostics["doenet-w0104"]
+        diagnostics["doenet-e0104"]
     }
 
     // Markup the parser cannot read in its content is another document's

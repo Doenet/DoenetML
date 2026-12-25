@@ -10,7 +10,7 @@ The current core answers `$m.simplify`, `$p.hidden`, `$g.showNavigation`
 and hundreds of others: almost every attribute an author writes is also a
 property of its name, read back as the current core shows it. The cells
 core planned a prop only where its planner acts on the attribute, so a
-reference to any other attribute was an unknown prop (`cells-unknown-prop`),
+reference to any other attribute was an unknown prop (`doenet-e0106`),
 and an author's document that read one did not load as written (#2866).
 The property probe (#2981) lists 612 such props on 81 types.
 

@@ -2061,11 +2061,11 @@ expectedFailures:
         reason: "a valueName or indexName written on a copy leaves the source's $v unknown, an error box in each iteration of the source and of the copies"
         fails:
             - "after the load: shows"
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
-            - 'after the load: unexpected error doenet-w0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
+            - 'after the load: unexpected error doenet-e0104 at "$v"'
             - "after step 1 (typeMath): shows"
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
-            - 'after step 1 (typeMath): unexpected error doenet-w0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
+            - 'after step 1 (typeMath): unexpected error doenet-e0104 at "$v"'
 ```
 
 ### COPIES-1.13: what a copy holds is reached through the copy's own name
@@ -2438,11 +2438,11 @@ steps:
 expectedFailures:
     cells:
         ref: "#4795, #3250"
-        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (cells-unknown-prop)"
+        reason: "a tag in error in a case not shown is drawn as an error box, as DIAGNOSTICS-1.2 says; a copied collect has no numItems (doenet-e0106)"
         fails:
             - 'after the load: q shows'
             - 'after step 3 (load): q shows'
-            - 'after step 3 (load): unexpected error cells-unknown-prop at "$c.numItems"'
+            - 'after step 3 (load): unexpected error doenet-e0106 at "$c.numItems"'
 ```
 
 ## Tier 3

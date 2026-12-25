@@ -1396,8 +1396,16 @@ fn collects_of_nothing(
         if d.kind(n) != NodeKind::Element || d.str(n) != "collect" || shown.contains(&n) {
             continue;
         }
-        let nothing = |attribute: Option<&str>, message: &str| Diagnostic {
-            attribute: attribute.map(str::to_string),
+        let nothing = |source: Option<(&str, &str)>, message: &str| Diagnostic {
+            attribute: source.is_none().then(|| "maxNumber".to_string()),
+            args: crate::diagnostics::texts(match source {
+                Some((name, tag)) => vec![
+                    ("reason", "holdsNone".to_string()),
+                    ("reference", format!("${name}")),
+                    ("componentType", tag.to_string()),
+                ],
+                None => vec![("reason", "maxNumber".to_string())],
+            }),
             ..Diagnostic::warning(
                 "cells-collect-gathers-nothing",
                 Some(n),
@@ -1406,7 +1414,7 @@ fn collects_of_nothing(
         };
         if literal(n, "maxNumber").is_some_and(|t| t.parse() == Ok(0.0)) {
             found.push(nothing(
-                Some("maxNumber"),
+                None,
                 "this `<collect>` gathers nothing: its `maxNumber` is 0",
             ));
             continue;
@@ -1434,7 +1442,7 @@ fn collects_of_nothing(
             && holds_no(d, source, tag)
         {
             found.push(nothing(
-                None,
+                Some((d.strings.get(name), tag)),
                 &format!(
                     "this `<collect>` gathers nothing: `${}` holds no `<{tag}>`",
                     d.strings.get(name)
