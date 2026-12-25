@@ -5976,12 +5976,10 @@ doenetML: <graph><line name="l" labelIsName through="(0,0) (1,1)"/><point name="
 expect: { showsOf: [{ name: p, shows: "[] []" }], renders: { l: { label: l }, P: { label: "" } } }
 expectedFailures:
     cells:
-        ref: "#2984, #4358"
-        reason: "a point's label isn't a property, and a copy of an entry of a property is refused"
+        ref: "#2984"
+        reason: "a point's label isn't a property of an entry of a list"
         fails:
             - "after the load: p shows"
-            - "after the load: renders P: it is"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"P\"'
 ```
 
 ```yaml case
