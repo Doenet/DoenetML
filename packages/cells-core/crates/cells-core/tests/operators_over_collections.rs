@@ -164,27 +164,189 @@ fn an_untyped_list_types_what_a_collection_in_it_makes() {
     );
 }
 
-/// What reads only the first 32 items of a collection whose count is
-/// computed is an error where the DoenetML fixes more.
+/// A collection whose count is computed is read whole where the DoenetML
+/// fixes the count, up to what a reader can be compiled for; past that it
+/// is an error, as [`cells_core::diagnose`] says too.
 #[test]
-fn more_items_than_a_reader_takes_is_an_error() {
-    let of = |length: &str, body: &str| {
+fn a_computed_count_the_doenetml_fixes_is_read_whole() {
+    let of = |length: usize, body: &str| {
         load(&format!(
             r#"<setup><group name="g"><repeatForSequence name="r" length="{length}" valueName="v"><number>$v</number><text>t$v</text></repeatForSequence></group><number name="k">{length}</number><repeatForSequence name="s" length="$k" valueName="v"><number>$v</number></repeatForSequence><collect name="ct" componentType="text" from="$g"/></setup><p name="q">{body}</p>"#
         ))
         .unwrap()
     };
-    for body in [
-        "<sort>$s</sort>",
-        "<shuffle>$s</shuffle>",
-        "<cumulativeSum>$s</cumulativeSum>",
-        "<text>$ct</text>",
-        "<list>$ct</list>",
+    let numbers = |n: usize| joined((1..=n).map(|k| k.to_string()));
+    let texts = |n: usize| joined((1..=n).map(|k| format!("t{k}")));
+    for n in [32, 33, 63] {
+        assert_eq!(shown(&of(n, "<sort>$s</sort>")), numbers(n));
+        assert_eq!(
+            shown(&of(n, "<cumulativeMax>$s</cumulativeMax>")),
+            numbers(n)
+        );
+        assert_eq!(shown(&of(n, "<text>$ct</text>")), texts(n));
+        assert_eq!(shown(&of(n, "<list>$ct</list>")), texts(n));
+    }
+    for (n, body) in [
+        (64, "<text>$ct</text>"),
+        (255, "<cumulativeSum>$s</cumulativeSum>"),
+        (255, "<list>$ct</list>"),
     ] {
-        let found = errors(&of("40", body));
+        let found = errors(&of(n, body));
         assert_eq!(found.len(), 1, "{body}: {found:?}");
-        assert!(found[0].contains("40 items"), "{body}: {found:?}");
-        assert!(errors(&of("32", body)).is_empty(), "{body}");
+        assert!(
+            found[0].contains(&format!("{n} items")),
+            "{body}: {found:?}"
+        );
+        assert!(errors(&of(n - 1, body)).is_empty(), "{body}");
+    }
+}
+
+fn joined(texts: impl Iterator<Item = String>) -> String {
+    texts.collect::<Vec<_>>().join(", ")
+}
+
+/// [`doc_of`], its input starting at `n`.
+fn starting(n: usize, collection: &str, body: &str) -> Document {
+    load(&format!(
+        r#"<mathInput name="n" prefill="{n}"/>{collection}<p name="q">{body}</p>"#
+    ))
+    .unwrap()
+}
+
+/// A count an input gives as the document loads is read whole too, by every
+/// reader and by what reads that, however far (#3847).
+#[test]
+fn a_count_past_the_first_items_at_load_is_read_whole() {
+    let all = joined((1..=40).map(|k| k.to_string()));
+    for (body, expected) in [
+        ("<sort>$r</sort>", all.clone()),
+        ("<sortIndices>$r</sortIndices>", all.clone()),
+        (
+            "<cumulativeMin>$r</cumulativeMin>",
+            joined((1..=40).map(|_| "1".into())),
+        ),
+        ("<text>$r</text>", all.clone()),
+        (r#"<list type="number">$r</list>"#, all.clone()),
+        ("<list>$r 7</list>", format!("{all}, 7")),
+        (r#"<list type="math">7 $r</list>"#, format!("7, {all}")),
+        (
+            r#"<tally categories="1 35 39 50">$r</tally>"#,
+            "1, 1, 1, 0".into(),
+        ),
+        (
+            r#"<tally name="t">$r</tally>|$t.numItems"#,
+            format!("{}|40", joined((1..=40).map(|_| "1".into()))),
+        ),
+        (r#"<indexOf target="35 2">$r</indexOf>"#, "35, 2".into()),
+        (
+            r#"<searchSorted target="35.5">$r</searchSorted>"#,
+            "36".into(),
+        ),
+        ("<and>$r</and>", "false".into()),
+        // What reads a reader.
+        (
+            "<text><sort><sort><sortIndices>$r</sortIndices></sort></sort></text>",
+            all.clone(),
+        ),
+        ("<sum><sort>$r</sort></sum>", "820".into()),
+        // Hidden, and extended.
+        (
+            r#"<sort name="s" hide>$r</sort><sort extend="$s" hide="false"/>"#,
+            all.clone(),
+        ),
+        (
+            r#"<setup><list name="l" type="number">$r</list></setup>$l[38]|$l.numItems"#,
+            "38|40".into(),
+        ),
+    ] {
+        let doc = starting(40, REPEAT, body);
+        assert!(errors(&doc).is_empty(), "{body}: {:?}", errors(&doc));
+        assert_eq!(shown(&doc), expected, "{body}");
+    }
+}
+
+/// Such a reader keeps reading as many: a count that goes down comes back,
+/// and one past it is refused.
+#[test]
+fn a_count_read_whole_at_load_goes_down_and_back() {
+    let mut doc = starting(40, REPEAT, "<sort>$r</sort>");
+    let whole = shown(&doc);
+    type_into(&mut doc, "n", "2");
+    assert_eq!(shown(&doc), "1, 2");
+    type_into(&mut doc, "n", "40");
+    assert_eq!(shown(&doc), whole);
+    let tick = common::set(&mut doc, "n", "value", 41.0);
+    let failure = tick.rebuild_failure.unwrap();
+    assert!(
+        failure.message.contains("at most 40"),
+        "{}",
+        failure.message
+    );
+    assert_eq!(shown(&doc), whole);
+}
+
+/// More than a reader can be compiled for is an error at load, wherever
+/// the reader is, never a blank alone.
+#[test]
+fn more_items_at_load_than_a_reader_takes_is_an_error() {
+    for (n, body) in [
+        (300, "<cumulativeSum>$r</cumulativeSum>"),
+        (300, r#"<list type="number">$r</list>"#),
+        (300, "<text><sortIndices>$r</sortIndices></text>"),
+        (64, "<text>$r</text>"),
+        (100, "<tally>$r</tally>"),
+        (100, r#"<indexOf target="35 2">$r</indexOf>"#),
+    ] {
+        let found = errors(&starting(n, REPEAT, body));
+        assert_eq!(found.len(), 1, "{body}: {found:?}");
+        assert!(
+            found[0].contains("more than") || found[0].contains("at most"),
+            "{found:?}"
+        );
+    }
+}
+
+/// An element in error inside one that reads it is reported.
+#[test]
+fn the_error_of_an_element_read_by_what_holds_it_is_reported() {
+    let texts = r#"<setup><repeatForSequence name="r" length="$n" valueName="v"><text>t$v</text></repeatForSequence></setup>"#;
+    for body in [
+        "<sort>$r</sort>",
+        "<text><sort>$r</sort></text>",
+        "<sort><sort>$r</sort></sort>",
+        "<text><sort><sort>$r</sort></sort></text>",
+    ] {
+        assert_eq!(errors(&doc_of(texts, body)).len(), 1, "{body}");
+    }
+}
+
+/// A state restored that gives a collection more items than the document
+/// loads with is read whole, with everything else it holds.
+#[test]
+fn a_restored_count_is_read_whole() {
+    let source = |prefill: usize| {
+        format!(
+            r#"<mathInput name="n" prefill="{prefill}"/><mathInput name="m" prefill="1"/>{REPEAT}<p name="q"><sort>$r <number>$m</number></sort></p>"#
+        )
+    };
+    let mut saved = load(&source(40)).unwrap();
+    type_into(&mut saved, "m", "50");
+    type_into(&mut saved, "n", "39");
+    type_into(&mut saved, "n", "38");
+    let state = saved.save_state();
+    let whole = joined((1..=38).chain([50]).map(|k| k.to_string()));
+    assert_eq!(shown(&saved), whole);
+    for prefill in [2, 40] {
+        let mut doc = load(&source(prefill)).unwrap();
+        doc.restore_state(&state).unwrap();
+        assert_eq!(shown(&doc), whole, "{prefill}");
+        // The two documents differ, by their `doc`; what is saved doesn't.
+        let cells = |s: &str| s[s.find("\"state\"").unwrap()..].to_string();
+        assert_eq!(cells(&doc.save_state()), cells(&state), "{prefill}");
+        type_into(&mut doc, "n", "1");
+        assert_eq!(shown(&doc), "1, 50", "{prefill}");
+        type_into(&mut doc, "n", "38");
+        assert_eq!(shown(&doc), whole, "{prefill}");
     }
 }
 

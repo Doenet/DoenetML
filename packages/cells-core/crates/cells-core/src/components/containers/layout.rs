@@ -200,7 +200,7 @@ mod sbs_group {
         /// widths, margins and alignments a side-by-side gives none of:
         /// presentation, as written (ADR 0089).
         tags: ["sbsGroup"],
-        flags: [container],
+        flags: [container, gathered_whole],
         structure: Transparent,
         // The layout it gives a row of as many panels as its widest, read
         // back as the current core's.
@@ -474,7 +474,7 @@ pub(crate) mod axis_label {
         /// and its graph's `xLabel` or `yLabel` (#3000).
         tags: ["xLabel", "yLabel"],
         // A bare reference reads its value, as a `<title>`'s does.
-        flags: [container, copyable],
+        flags: [container, copyable, drawn_by_parent],
         renders: Never,
         reads_as: Text,
         default_prop: value,

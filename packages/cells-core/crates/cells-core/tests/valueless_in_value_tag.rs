@@ -3,8 +3,8 @@
 //! `<collect>`, a `<section>`, a `<graph>`) loaded with a panic in the
 //! seal's type check: the text's value aliased what has no value. A group
 //! of one, and a conditional whose cases each hold one, stand in as that
-//! component (ADR 0076 §5), in a text and bound to a `<textInput>`. Any
-//! other is a blank in a text, with `doenet-w0203` (REFERENCES-2.2), and an
+//! component (ADR 0076 §5), in a text and bound to a `<textInput>`. A
+//! repeat of values in a text is its items (#3847). Any other is a blank in a text, with `doenet-w0203` (REFERENCES-2.2), and an
 //! input bound to it is refused, as the same reference in a `<math>`, a
 //! `<number>` or a `<boolean>` already was.
 

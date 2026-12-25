@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 
 use cells_core::api::{FlatDastContent, FlatDastElement, FlatDastRoot, SolutionDisplayMode};
-use cells_core::testing::test_utils::load;
+use cells_core::testing::test_utils::{load, load_unpruned};
 use cells_core::view::{DisplayFlags, View};
 use cells_core::{Document, Request};
 use serde_json::Value;
@@ -2366,6 +2366,17 @@ fn a_cell_with_no_children_sends_the_text_it_is_prefilled_with() {
     );
     assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
     assert!(!props(element(&root, &v, &doc, "c")).contains_key("text"));
+
+    // White space alone is nothing (tabular.cell-prefill, CORE-REQUESTS row
+    // 219); one with no prefill has no text to send.
+    let doc = load(
+        "<tabular><row><cell name=\"p\" prefill=\"hi\"> </cell><cell name=\"q\" prefill=\"x\">\n\t</cell><cell name=\"e\"> </cell></row></tabular>",
+    )
+    .unwrap();
+    let (v, root) = view(&doc, DisplayFlags::default());
+    assert_eq!(props(element(&root, &v, &doc, "p"))["text"], "hi");
+    assert_eq!(props(element(&root, &v, &doc, "q"))["text"], "x");
+    assert!(!props(element(&root, &v, &doc, "e")).contains_key("text"));
 
     // A prefill of references: the text they show, as the current core's.
     let doc = load(
@@ -4757,8 +4768,12 @@ fn a_sort_of_a_sequence_whose_length_a_value_gives_follows_its_count() {
         ),
         "2, 1"
     );
-    // Past the cap it lists none rather than some.
-    assert_eq!(text("40", r#"<sort><sequence length="$n"/></sort>"#), "");
+    // As many as there are when it loads.
+    let all: Vec<String> = (1..=40).map(|k: u32| k.to_string()).collect();
+    assert_eq!(
+        text("40", r#"<sort><sequence length="$n"/></sort>"#),
+        all.join(", ")
+    );
     // Read whole, it is one value of its live entries.
     let s = r#"<sort name="s">9 <sequence length="$n"/></sort>"#;
     assert_eq!(
@@ -6160,5 +6175,220 @@ fn a_text_of_a_live_repeat_is_drawn() {
         assert_eq!(doc.rendered_text(p), "1, 2, 3|t1, t3");
         let root = view.flat_dast(&doc);
         assert!(!shown(&root).contains(&"error".to_string()));
+    }
+}
+
+/// What reads a collection of more items than 32 as the document loads, or
+/// once a state is restored, shows them all, in a pruned document too
+/// (#3847).
+#[test]
+fn a_reader_of_many_items_at_load_is_drawn() {
+    let source = |n: usize| {
+        format!(
+            r#"<mathInput name="n" prefill="{n}"/><setup><sequence name="s" length="$n"/></setup><p name="p"><text>$s</text>|<sort>$s</sort>|<indexOf target="39 50">$s</indexOf></p>"#
+        )
+    };
+    let all: Vec<String> = (1..=40).map(|k| k.to_string()).collect();
+    let all = all.join(", ");
+    let state = load(&source(40)).unwrap().save_state();
+    let state = state.replace(
+        "\"state\":[]",
+        "\"state\":[[[],\"n\",\"expr\",\"m\",\"40\"]]",
+    );
+    for unpruned in [false, true] {
+        for (prefill, restores) in [(40, false), (3, true)] {
+            let src = &source(prefill);
+            let mut doc = if unpruned {
+                cells_core::testing::test_utils::load_unpruned(src).unwrap()
+            } else {
+                load(src).unwrap()
+            };
+            if restores {
+                doc.restore_state(&state).unwrap();
+            }
+            let p = doc.resolve_path("p").unwrap();
+            assert_eq!(doc.rendered_text(p), format!("{all}|{all}|39, 0"));
+            let mut view = View::new(&doc, DisplayFlags::default(), HashMap::new());
+            let root = view.flat_dast(&doc);
+            assert!(!shown(&root).contains(&"error".to_string()));
+        }
+    }
+}
+
+#[test]
+fn rows_written_in_a_table_are_drawn_as_one_tabular() {
+    // table.rows (#1335): where the first of them is, the rest of the
+    // table's content around it.
+    let doc = load(
+        r#"<table name="t"><title>F</title><p name="a">x</p><row name="r"><cell>A</cell></row><p name="b">y</p><row name="s"><cell>B</cell><cell>C</cell></row></table>"#,
+    )
+    .unwrap();
+    assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+    let (v, root) = view(&doc, DisplayFlags::default());
+    let kids = |e: &serde_json::Value| -> Vec<u64> {
+        e["children"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|c| c["id"].as_u64())
+            .collect()
+    };
+    let json = serde_json::to_value(&root).unwrap();
+    let id = |name: &str| u64::from(v.id_of(doc.resolve_path(name).unwrap()).unwrap());
+    let drawn = kids(&json["elements"][id("t").to_string()]);
+    let tabular = drawn[1];
+    assert_eq!(drawn, [id("a"), tabular, id("b")]);
+    let tabular = &json["elements"][tabular.to_string()];
+    assert_eq!(tabular["name"], "tabular");
+    assert_eq!(kids(tabular), [id("r"), id("s")]);
+}
+
+#[test]
+fn a_collect_gathers_containers_whole() {
+    // collect.component-type (#3846): content of any tag that is what it
+    // holds, with no number or state of its own.
+    for (tag, content, shown) in [
+        (
+            "row",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "cell",
+            "<tabular><row><cell>$x</cell><cell>b</cell></row></tabular>",
+            "2b",
+        ),
+        (
+            "tabular",
+            "<tabular><row><cell>$x</cell></row></tabular>",
+            "2",
+        ),
+        ("em", "<em>a $x</em>", "a 2"),
+        ("blockQuote", "<blockQuote><p>$x</p></blockQuote>", "2"),
+        ("md", "<md><mrow>x^{$x}</mrow><mrow>2</mrow></md>", "x^{2}2"),
+        (
+            "sideBySide",
+            "<sideBySide><p>$x</p><p>b</p></sideBySide>",
+            "2b",
+        ),
+        ("graph", "<graph><point>($x,1)</point></graph>", "(2, 1)"),
+    ] {
+        let mut doc = load(&format!(
+            r#"<mathInput name="x" prefill="2"><label>x</label></mathInput><setup><group name="g">{content}</group></setup>
+            <div name="q"><collect from="$g" componentType="{tag}"/></div>"#
+        ))
+        .unwrap();
+        let text = |d: &Document| d.rendered_text(d.resolve_path("q").unwrap());
+        assert_eq!(text(&doc), shown, "{tag}");
+        let x = doc.resolve_path("x").unwrap();
+        let value = doc.parse_math_for(x, "3").unwrap();
+        let cell = doc.prop_cells(x, "expr").unwrap()[0];
+        doc.request(&[Request { cell, value }]);
+        assert_eq!(text(&doc), shown.replacen('2', "3", 1), "{tag}");
+    }
+}
+
+#[test]
+fn what_a_collect_gathers_from_a_setup_is_drawn_as_unpruned() {
+    // What a gathered container holds is read by its copy alone.
+    for (tag, content) in [
+        (
+            "p",
+            r#"<p><mathInput name="i" prefill="2"/> <number>$i+1</number> <text styleNumber="$i">t</text></p>"#,
+        ),
+        (
+            "graph",
+            r#"<numberInput name="n" prefill="2"/><graph xMax="$n"><point>($n,1)</point><line labelIsName through="(1,$n) (3,4)"><label>l</label></line></graph>"#,
+        ),
+        (
+            "p",
+            r#"<p><group name="h"><em>a</em></group><collect from="$h" componentType="em"/></p>"#,
+        ),
+    ] {
+        let src = format!(
+            r#"<setup><group name="g">{content}</group></setup><div><collect from="$g" componentType="{tag}"/></div>"#
+        );
+        let sent = |doc: Document| serde_json::to_value(view(&doc, DisplayFlags::default()).1);
+        assert_eq!(
+            sent(load(&src).unwrap()).unwrap(),
+            sent(load_unpruned(&src).unwrap()).unwrap(),
+            "{content}"
+        );
+    }
+}
+
+/// A curve of any kind of function sends the PreFigure conversion its
+/// formula, which its samples don't read where the function is evaluated by
+/// its pieces: kept when the document is pruned. One with no formula at all
+/// has none, and is drawn by its samples.
+#[test]
+fn a_curve_of_each_kind_of_function_sends_its_formula() {
+    let src = r#"<piecewiseFunction name="f"><function domain="(-2,2)">x^3</function><function>x^2</function></piecewiseFunction>
+        <function name="g" maxima="(2,5)" minima="(-2,-3)"/><function name="h">x^3</function>
+        <graph><curve name="written"><piecewiseFunction><function domain="(-2,2)">x^3</function><function>x^2</function></piecewiseFunction></curve>
+        <curve name="named">$f</curve><curve name="flipped" flipFunction>$f</curve>
+        <equilibriumCurve name="equilibrium">$f</equilibriumCurve>
+        <curve name="pair">($f, $f)</curve>
+        <curve name="domain"><function domain="(-2,2]">x^2</function></curve>
+        <curve name="derivative"><derivative>$h</derivative></curve>
+        <curve name="interpolated">$g</curve>
+        <curve name="slope"><derivative>$g</derivative></curve></graph>"#;
+    for doc in [load(src).unwrap(), load_unpruned(src).unwrap()] {
+        let (view, root) = view(&doc, DisplayFlags::default());
+        let sent = |name: &str| props(element(&root, &view, &doc, name)).clone();
+        for (name, n) in [
+            ("written", 1),
+            ("named", 1),
+            ("flipped", 1),
+            ("equilibrium", 1),
+            ("pair", 2),
+        ] {
+            let p = sent(name);
+            let defs = p["fDefinitions"].as_array().unwrap();
+            assert_eq!(defs.len(), n, "{name}");
+            for d in defs {
+                assert_eq!(d["formula"][0], "piecewise", "{name}");
+                assert_eq!(d["formula"].as_array().unwrap().len(), 3, "{name}");
+            }
+        }
+        let d = &sent("domain")["fDefinitions"][0];
+        assert_eq!(d["formula"], serde_json::json!(["^", "x", 2]));
+        assert_eq!(
+            d["domain"],
+            serde_json::json!([["interval", ["tuple", -2.0, 2.0], ["tuple", false, true]]])
+        );
+        assert_eq!(
+            sent("derivative")["fDefinitions"][0]["formula"],
+            serde_json::json!(["*", 3, ["^", "x", 2]])
+        );
+        for name in ["interpolated", "slope"] {
+            let p = sent(name);
+            assert_eq!(p["curveType"], "function", "{name}");
+            let vertices = p["numericalVertices"].as_array().unwrap();
+            assert!(
+                vertices.iter().any(|v| v[1].is_number()),
+                "{name}: no sample has a value"
+            );
+        }
+    }
+}
+
+/// So is an item of a list that joins one an input writes: a component
+/// named in it, an iteration's own, the list again (LISTS-1.5).
+#[test]
+fn a_hidden_item_of_a_joined_list_is_not_drawn() {
+    let e = r#"<setup><list name="e" type="math">x y</list><math name="h" hide>7</math></setup><mathInput list>$e</mathInput>"#;
+    let w = r#"<setup><list name="w" type="math">$e $h 5</list></setup>"#;
+    let r = r#"<setup><repeat name="r" for="1 2" valueName="v"><math hide="$v = 2">$v</math></repeat></setup>"#;
+    for (source, n) in [
+        (format!(r#"{e}<p><list type="math">$e $h 5</list></p>"#), 3),
+        (format!(r#"{e}{w}<p><list type="math">$w</list></p>"#), 3),
+        (format!(r#"{r}<p><list type="math">$r 7</list></p>"#), 2),
+    ] {
+        let doc = load(&source).unwrap();
+        let (_, root) = view(&doc, DisplayFlags::default());
+        let names = shown(&root);
+        let maths = names.iter().filter(|n| *n == "math").count();
+        assert_eq!(maths, n, "{source}: {names:?}");
     }
 }

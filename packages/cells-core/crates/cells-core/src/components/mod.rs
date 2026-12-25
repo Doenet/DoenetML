@@ -59,6 +59,28 @@ pub const COMPARE_ATTRS: &[&str] = &[
     "matchBlanks",
 ];
 
+/// When a prop the view reads only where it is given is an output
+/// ([`ComponentType::sent_if_given`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SentIfGiven {
+    /// Unless it is the constant given, its default, or missing.
+    Unless(f64),
+    /// Where a value gives it: a constant is read from what is written.
+    Computed,
+}
+
+impl SentIfGiven {
+    /// Whether the prop is an output where it is the constant `value`
+    /// (none: where it is computed).
+    pub fn is_output(self, value: Option<f64>) -> bool {
+        match (self, value) {
+            (_, None) => true,
+            (SentIfGiven::Unless(default), Some(v)) => !v.is_nan() && v != default,
+            (SentIfGiven::Computed, Some(_)) => false,
+        }
+    }
+}
+
 /// Presentation attributes a renderer reads and the core does not, accepted
 /// on any element. Every other attribute must be read by the type's
 /// planner, or the element is refused.
@@ -704,6 +726,13 @@ impl Role {
     pub const fn ty(self) -> ComponentType {
         ROLE_TYPES[self as usize]
     }
+}
+
+/// What a prop is, by its type's table ([`ComponentType::is_input_prop`],
+/// [`ComponentType::is_root_prop`]).
+struct PropMarks {
+    input: bool,
+    root: bool,
 }
 
 impl ComponentType {
@@ -1580,6 +1609,42 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether the view reads prop `pi` of a drawn component of the type
+    /// only where it is given another value than its default, and what that
+    /// default is: how a value placed in a graph is held there (`fixed`,
+    /// `fixLocation`, `draggable`) and where it sits against its anchor
+    /// (`positionFromAnchor`, with none: any constant is read as written).
+    /// Every value drawn in text has these too, so one left at its default
+    /// is no output, and the view reads the default (`Reader::kept`).
+    pub fn sent_if_given(self, pi: usize) -> Option<SentIfGiven> {
+        // A graphical object drawn in text as its value (a function) is not
+        // rendered there, so its `hide` is no display setting's output.
+        if self.def().flags.value_in_text && self.prop_index("hide") == Some(pi) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        self.anchor_props()?;
+        if (0..DISABLED).any(|k| self.hold_prop(k) == Some(pi)) {
+            return Some(SentIfGiven::Unless(0.0));
+        }
+        if self.prop_index("draggable") == Some(pi) {
+            return Some(SentIfGiven::Unless(1.0));
+        }
+        (self.prop_index("positionFromAnchor") == Some(pi)).then_some(SentIfGiven::Computed)
+    }
+
+    /// As [`sent_if_given`](Self::sent_if_given), the settings a type with
+    /// an anchor has as echoes in ports of no table (`draggable="$d"` on a
+    /// `<number>`, ADR 0124): the echo rows the view reads.
+    pub(crate) fn echoes_sent_if_given(self) -> impl Iterator<Item = (u8, SentIfGiven)> {
+        derived::echoes_of(self)
+            .filter(move |_| self.anchor_props().is_some())
+            .filter_map(|(op, row)| match row.name {
+                "draggable" => Some((op, SentIfGiven::Unless(1.0))),
+                "positionFromAnchor" => Some((op, SentIfGiven::Computed)),
+                _ => None,
+            })
+    }
+
     /// Whether prop `pi` is a spreadsheet's `fixed` or `disabled`, which
     /// its renderer draws (a grid a reader can't type into) and its
     /// `onChange` reads (ADR 0134): the places no `<cell>` fills are held
@@ -1661,8 +1726,13 @@ impl ComponentType {
     /// repeat's count, or what the view reads of it for its parent, whose
     /// tree need not hold it (a chart's `<series>`).
     pub fn is_root_prop(self, n_props: usize, pi: usize) -> bool {
+        self.marks(n_props, pi).root
+    }
+
+    /// [`Self::is_root_prop`], worked out from the type's definition.
+    fn finds_root_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_score_prop(pi)
-            || self.is_input_prop(n_props, pi)
+            || self.finds_input_prop(n_props, pi)
             || self.is_read_by_action_prop(pi)
             || self.count_prop() == Some(pi)
             || (self.def().flags.read_by_view && self.is_rendered_prop(n_props, pi))
@@ -1725,7 +1795,44 @@ impl ComponentType {
     /// Whether prop `pi` is where a student's action starts: a renderer's
     /// request (`is_interactive_prop`) or an action (`is_action_prop`).
     pub fn is_input_prop(self, n_props: usize, pi: usize) -> bool {
+        self.marks(n_props, pi).input
+    }
+
+    /// [`Self::is_input_prop`], worked out from the type's definition.
+    fn finds_input_prop(self, n_props: usize, pi: usize) -> bool {
         self.is_interactive_prop(n_props, pi) || self.is_action_prop(n_props, pi)
+    }
+
+    /// Whether prop `pi` is an input and a root. Every load asks it of
+    /// every prop of every element, and for a prop of the table the answer
+    /// is the type's alone, so those are found once.
+    fn marks(self, n_props: usize, pi: usize) -> PropMarks {
+        /// The props of a type that are inputs, and that are roots, by bit.
+        static TABLE: std::sync::OnceLock<[(u128, u128); ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        if pi >= self.prop_defs().len().min(128) {
+            return PropMarks {
+                input: self.finds_input_prop(n_props, pi),
+                root: self.finds_root_prop(n_props, pi),
+            };
+        }
+        let table = TABLE.get_or_init(|| {
+            std::array::from_fn(|t| {
+                let ty = ComponentType::ALL[t];
+                let n = ty.prop_defs().len();
+                (0..n.min(128)).fold((0, 0), |(input, root), pi| {
+                    (
+                        input | u128::from(ty.finds_input_prop(n, pi)) << pi,
+                        root | u128::from(ty.finds_root_prop(n, pi)) << pi,
+                    )
+                })
+            })
+        });
+        let (input, root) = table[self as usize];
+        PropMarks {
+            input: input >> pi & 1 == 1,
+            root: root >> pi & 1 == 1,
+        }
     }
 
     /// The prop a bare `$name` reference resolves to.
@@ -2294,6 +2401,19 @@ impl ComponentType {
     /// ([`PropFrom::Aggregate`]): a section's credit is its `Credit` over
     /// its `ScoredItems`, its number its `Count` over `SectionsThrough`.
     pub fn aggregate_prop(self, op: AggOp, over: Collection) -> Option<usize> {
+        // Asked of every element for each collection, and most types
+        // declare none.
+        static DECLARES: std::sync::OnceLock<[bool; ComponentType::ALL.len()]> =
+            std::sync::OnceLock::new();
+        let declares = DECLARES.get_or_init(|| {
+            std::array::from_fn(|t| {
+                (ComponentType::ALL[t].prop_defs().iter())
+                    .any(|d| matches!(d.from, PropFrom::Aggregate(_)))
+            })
+        });
+        if !declares[self as usize] {
+            return None;
+        }
         self.prop_defs()
             .iter()
             .position(|d| d.from == PropFrom::Aggregate(Aggregate { op, over }))
@@ -3008,6 +3128,15 @@ mod tests {
         // whole is read and written as that list (#4531).
         // `report_unused_content`: a point's or a vector's content its
         // attributes cover, an info where an input decides it (#4608).
+        // `piece_rows`: what each item of a joined list names, for its
+        // display settings.
+        // `reads_as_list`: a list input or a repeat among a list's items
+        // joins them, as a list written whole does.
+        // `coords_of_items`: a list in `xs` is its items; `around_nothing`: an
+        // operator on one value shows the blank an empty list is (#4315).
+        // `sym_tokens_id`: `sym_tokens`, for a formula planned further.
+        // `live_cap`: how many items of a collection an element reads, by
+        // what the load finds there (#3847).
         // `is_nothing`: the blank of an item in error is of no type among a
         // sort's items (LISTS-2.8, #4575).
         // `repeats_with_text`: iterations a sort would read the first
@@ -3016,7 +3145,9 @@ mod tests {
         // tell is refused, not read as a number.
         // `most_held_by`: an sbsGroup's panels per row, its widest
         // side-by-side's (#2866).
-        const PLAN_CTX_METHODS: usize = 225;
+        // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
+        // (ADR 0141).
+        const PLAN_CTX_METHODS: usize = 232;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text

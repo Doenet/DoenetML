@@ -760,11 +760,19 @@ pub(crate) mod list {
                 find,
             ));
         }
+        // Operands past what it reads of them: no position, not that of
+        // some.
+        if !piece_counts.is_empty() {
+            let cap = ctx.live_cap();
+            let live = super::super::sort::live_count(&mut wiring, cap, 0, &piece_counts);
+            entries = super::super::sort::none_past_cap(&mut wiring, live, entries);
+        }
         let live = if counts.is_empty() {
             Wire::constant(n as f64)
         } else {
-            let others = n - counts.len() * super::super::sort::MAX_LIVE_ITEMS;
-            let live = super::super::sort::live_count(&mut wiring, others, &counts);
+            let cap = ctx.live_cap();
+            let others = n - counts.len() * cap;
+            let live = super::super::sort::live_count(&mut wiring, cap, others, &counts);
             wiring.set_live(live);
             // A position past the live count is missing, not where the
             // missing target would go (a `<searchSorted>` places it

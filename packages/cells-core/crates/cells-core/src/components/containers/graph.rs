@@ -15,7 +15,7 @@ component! {
     /// core's `Graph.js` computes them; without an `aspectRatio`, the ratio
     /// follows from the scales.
     tags: ["graph"],
-    flags: [container],
+    flags: [container, gathered_whole],
     encloses: Graph(xmin, xmax, ymin, ymax),
     needs: Description,
     list_item: Top,

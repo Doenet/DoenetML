@@ -121,14 +121,6 @@ doenetML: |
       <row><collect from="$cells" componentType="cell"/></row>
     </tabular>
 expect: { shows: "a b c d" }
-expectedFailures:
-    cells:
-        ref: "#3846"
-        reason: "componentType row or cell is cells-bad-collect-type, an error box"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"row\""'
-            - 'after the load: unexpected error cells-bad-collect-type at "componentType=\"cell\""'
 ```
 
 ```yaml case
@@ -1422,12 +1414,6 @@ expectedFailures:
             - "after the load: $c.text is"
             - "after the load: $c.number is"
             - "after the load: $d.text is"
-    cells:
-        ref: "#4055"
-        reason: "the cell's values are its prefill, but the prefill is not sent to be drawn"
-        fails:
-            - "after the load: renders t: rows[1].cells[1].text is"
-            - "after the load: renders t: rows[1].cells[2].text is"
 ```
 
 ```yaml case

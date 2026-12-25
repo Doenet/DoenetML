@@ -1979,16 +1979,32 @@ impl Engine {
 
     /// The exact number `text` writes, simplified as the current core
     /// simplifies a coordinate (`2/4` is 1/2, `sqrt(2)/2` stays): none for
-    /// text with a decimal in it, or that is no finite number (ADR 0141).
+    /// text that comes to a decimal, or that is no finite number (ADR
+    /// 0141).
     pub fn exact_of_text(&mut self, text: &str) -> Option<Handle> {
-        fn decimal(e: &Expr) -> bool {
-            matches!(
-                e,
-                Expr::Num(Number::Float(_) | Number::Rat(_, _, me::num::Spelling::Decimal))
-            ) || e.children().into_iter().any(decimal)
+        let tree = self.parse_tree::<crate::CellIdx>(text).ok()?;
+        let h = self.import(&tree);
+        self.exact_of(h)
+    }
+
+    /// The finite number `h`, simplified, where that is more than a decimal
+    /// or an integer: `2e`, `1/3`, `sqrt(2)`, `1.5e`, not `1.5` or `4`.
+    pub fn exact_of(&mut self, h: Handle) -> Option<Handle> {
+        fn plain(e: &Expr) -> bool {
+            match e {
+                Expr::Num(Number::Rat(_, _, me::num::Spelling::Decimal) | Number::Float(_)) => true,
+                Expr::Num(Number::Rat(..)) => false,
+                Expr::Num(_) | Expr::Blank => true,
+                Expr::Neg(x) => plain(x),
+                _ => false,
+            }
         }
-        let e = me::simplify(&self.convert_text(text).ok()?);
-        if decimal(&e) || matches!(e, Expr::Blank) {
+        let e = self.exprs.get(h.index())?;
+        if plain(e) {
+            return None;
+        }
+        let e = me::simplify(e);
+        if plain(&e) {
             return None;
         }
         let h = self.push(e);
@@ -2144,6 +2160,9 @@ impl Engine {
         // are (`symbols`), and back.
         let flat = me::subscripts_to_strings(&self.exprs[h.index()]);
         let e = me::strings_to_subscripts(&me::substitute(&flat, &subs));
+        // A function with no formula applied in it, where its input is now
+        // a number, is its value there.
+        let e = super::applied::resolved(self, &e, &[], &[]).unwrap_or(e);
         self.push(as_vector(e))
     }
 
@@ -2160,6 +2179,11 @@ impl Engine {
             return self.num(y);
         }
         let b: HashMap<String, f64> = names.iter().cloned().zip(values.iter().copied()).collect();
+        let e = self.exprs[h.index()].clone();
+        let h = match super::applied::resolved(self, &e, names, values) {
+            Some(e) => self.push(e),
+            None => h,
+        };
         let at = |e: &Expr| {
             if has_blank(e) {
                 f64::NAN
@@ -2755,6 +2779,37 @@ impl Engine {
         self.push(e)
     }
 
+    /// `h` with each function with no formula applied in it
+    /// ([`super::applied`]) at a number, `var` bound, its value there, one
+    /// at no number NaN; none when it holds none.
+    fn resolved(&mut self, h: Handle, var: Option<(&str, f64)>) -> Option<Handle> {
+        if !super::applied::has(&self.exprs[h.index()]) {
+            return None;
+        }
+        let (names, values): (Vec<String>, Vec<f64>) =
+            var.iter().map(|&(name, x)| (name.to_string(), x)).unzip();
+        let e = self.exprs[h.index()].clone();
+        let e = super::applied::resolved(self, &e, &names, &values)?;
+        // One left is at no number.
+        Some(if super::applied::has(&e) {
+            self.num(f64::NAN)
+        } else {
+            self.push(e)
+        })
+    }
+
+    /// `e`, which applies a function (`super::applied`), at `var` = `x`.
+    pub(crate) fn value_at(&mut self, e: &Expr, var: &str, x: f64) -> f64 {
+        if let Some(y) = super::applied::value(e, var, x) {
+            return y;
+        }
+        let e = super::applied::resolved(self, e, &[var.to_string()], &[x]);
+        let Some(e) = e.filter(|e| !super::applied::has(e) && !has_blank(e)) else {
+            return f64::NAN;
+        };
+        super::extrema::real_at(&e, &mut HashMap::new(), var, x)
+    }
+
     /// Evaluate to a real number with `var` bound; any other free symbol
     /// gives NaN. An ODE system's solution (ADR 0118) is its value at
     /// `var`'s.
@@ -2764,6 +2819,10 @@ impl Engine {
                 Some((_, x)) if !crate::program::is_missing(x) => self.ode_value(h, x),
                 _ => f64::NAN,
             };
+        }
+        // A function with no formula applied in it, at its value.
+        if let Some(h) = self.resolved(h, var) {
+            return self.evaluate(h, var);
         }
         // A piecewise function's cases (ADR 0104): the formula of the row
         // whose condition holds at `var`, NaN where none does, as a
@@ -2807,7 +2866,9 @@ impl Engine {
         // [`Self::evaluate`] gives it, the formula of the row whose
         // condition holds (a curve given a `<piecewiseFunction>` samples
         // it, CORE-REQUESTS row 197).
-        if super::piecewise::rows(&self.exprs[h.index()]).is_some() {
+        if super::piecewise::rows(&self.exprs[h.index()]).is_some()
+            || super::applied::has(&self.exprs[h.index()])
+        {
             for (o, &x) in out.iter_mut().zip(xs) {
                 *o = self.evaluate(h, Some((var, x)));
             }
