@@ -270,6 +270,7 @@ impl Reader<'_> {
         if el.node != NodeId::NONE {
             let parent = el.name_scope;
             if parent == ROOT_SCOPE
+                || el.name == StrId::NONE
                 || !elems[parent.index()]
                     .component_type
                     .plays(Role::ModuleAttributes)

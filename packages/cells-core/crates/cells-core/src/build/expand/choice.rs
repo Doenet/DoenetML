@@ -558,11 +558,19 @@ impl<'c> Builder<'c> {
         scope: ScopeId,
     ) -> Result<Resolved> {
         let mut members = Vec::with_capacity(items.len());
+        // Where each item stands among the members: nowhere for one that is
+        // missing, an iteration's own repeat not having made it, or not yet
+        // (`$r[$i][2]`), which is a blank when chosen.
+        let mut places = Vec::with_capacity(items.len());
         for item in &items {
-            if matches!(item, Resolved::Missing | Resolved::Chosen { .. }) {
-                return Ok(Resolved::Chosen { index, items });
+            match item {
+                Resolved::Missing => places.push(f64::NAN),
+                Resolved::Chosen { .. } => return Ok(Resolved::Chosen { index, items }),
+                item => {
+                    members.push(self.single_component(item.clone(), plan)?);
+                    places.push(members.len() as f64);
+                }
             }
-            members.push(self.single_component(item.clone(), plan)?);
         }
         let Some(&first) = members.first() else {
             return Ok(Resolved::Missing);
@@ -599,6 +607,12 @@ impl<'c> Builder<'c> {
             }
             None => return Ok(Resolved::Chosen { index, items }),
         };
+        let index = if members.len() < places.len() {
+            let places: Vec<SlotId> = places.into_iter().map(|k| self.const_slot(k)).collect();
+            self.choose_over(index, &places, false, scope)
+        } else {
+            index
+        };
         self.stand_ins.insert(w, members);
         self.index_stand_ins.push((w, index));
         Ok(Resolved::Comp(w))
@@ -607,7 +621,8 @@ impl<'c> Builder<'c> {
     /// Where the interface name with name-table id `id` of choice `cid`
     /// lands from `cur`. From the missing value (a choice that is a box,
     /// read as undefined, ADR 0027) it is the missing value: a boxed
-    /// choice has no interface to look the name up in.
+    /// choice has no interface to look the name up in, and one has none for
+    /// a name only what is boxed reads.
     pub(in crate::build) fn resolve_iface(
         &self,
         cid: ChoiceId,
@@ -615,7 +630,9 @@ impl<'c> Builder<'c> {
         cur: Resolved,
     ) -> (Resolved, ScopeId) {
         let def = &self.compiled.plans.choices[cid.index()];
-        let u = def.used_at[id];
+        let Some(&u) = def.used_at.get(id) else {
+            return (Resolved::Missing, ScopeId::DOCUMENT);
+        };
         match cur {
             Resolved::Iter(c, s) => {
                 let elems = &def.iface[&def.used[u.index()]].1;

@@ -205,6 +205,9 @@ pub struct Loaded {
     /// The DAST's elements another document gave, with its index, in node
     /// order: empty for a document of one source (NAMES-1.6).
     source_docs: Vec<(NodeId, u32)>,
+    /// The choices written for repeats in a choice input, and the nodes
+    /// the author wrote them as.
+    choice_copies: Option<crate::dast::choice_repeats::ChoiceCopies>,
 }
 
 /// The built document: its cells and program, which are essential or constant,
@@ -356,6 +359,7 @@ impl Loaded {
                     .collect(),
             ),
             source_docs: compiled.dast.source_docs().to_vec(),
+            choice_copies: compiled.dast.choice_copies().cloned(),
             options: None,
             // Kept to build again: a count may change, or a reload may
             // bring back the seed its free samplers drew from (#3908).
@@ -370,6 +374,13 @@ impl Loaded {
 }
 
 impl Document {
+    /// The node the author wrote that `n` stands for: `n`, or the one a
+    /// choice a repeat gives was written from.
+    pub(crate) fn original_node(&self, n: NodeId) -> NodeId {
+        let copies = self.loaded.choice_copies.as_ref();
+        copies.and_then(|c| c.original(n)).unwrap_or(n)
+    }
+
     /// The source document component `c` came from, for content another
     /// document gave (NAMES-1.6); None for the document's own content and
     /// for a component the build made.
@@ -591,7 +602,7 @@ impl Document {
         held: f64,
     ) -> Option<String> {
         let at = |h: f64| {
-            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64)
+            (h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64)
                 .then(|| Handle::from_value(h))
         };
         let (prefill, held) = (at(prefill)?, at(held)?);
@@ -756,7 +767,7 @@ impl Document {
         };
         if crate::program::is_missing(h) {
             MathAt::Missing
-        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        } else if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             MathAt::Expr(Handle::from_value(h))
         } else {
             MathAt::Nothing
@@ -767,7 +778,7 @@ impl Document {
     /// returns), as text and as LaTeX: what a math input shows while it is
     /// typed into (#3359). Empty for no expression.
     pub fn handle_text_latex(&self, h: f64) -> (String, String) {
-        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.len() as f64 {
+        if h >= 0.0 && h.fract() == 0.0 && h < self.math.engine.end() as f64 {
             let h = Handle::from_value(h);
             (self.math.engine.text(h), self.math.engine.latex(h))
         } else {
@@ -937,7 +948,7 @@ impl Document {
             // cells (a fuzz crash, #3281: saved, the leaf did not restore).
             Some(ValueType::Math) => {
                 value.is_nan()
-                    || (index_below(self.math.engine.len())
+                    || (index_below(self.math.engine.end())
                         && self.math.engine.is_value(Handle::from_value(value)))
             }
         }

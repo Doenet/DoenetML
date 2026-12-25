@@ -348,6 +348,12 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                     return Err(Error::ListKindsMix {
                         tag: "list".into(),
                         kinds: format!("content, {}", other.tag()),
+                        args: Box::new(crate::diagnostics::list_mix_args(
+                            "list",
+                            true,
+                            "content",
+                            other.tag(),
+                        )),
                     });
                 }
                 out.ty = ComponentType::ItemList;
@@ -367,6 +373,12 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
                         return Err(Error::ListKindsMix {
                             tag: "list".into(),
                             kinds: format!("{}, {}", ty.tag(), other.tag()),
+                            args: Box::new(crate::diagnostics::list_mix_args(
+                                "list",
+                                true,
+                                tag,
+                                other.tag(),
+                            )),
                         });
                     }
                     out.ty = ComponentType::ItemList;
@@ -392,9 +404,16 @@ pub(crate) fn settled(written: Option<&str>, items: &[ComponentType]) -> Result<
     let entry = crate::components::types::join(items).ok_or_else(|| {
         let mut tags: Vec<&str> = items.iter().map(|t| t.tag()).collect();
         tags.dedup();
+        // The first two types, in the order written.
+        let second = tags.iter().find(|&&t| t != tags[0]).copied();
+        let args = match second {
+            Some(second) => crate::diagnostics::list_mix_args("list", false, tags[0], second),
+            None => Vec::new(),
+        };
         Error::ListKindsMix {
             tag: "list".into(),
             kinds: tags.join(", "),
+            args: Box::new(args),
         }
     })?;
     // Items of a type with no typed list (objects, content) make a list
@@ -482,6 +501,12 @@ pub(crate) fn refuses(written: &str, item: ComponentType) -> Option<Error> {
     refused.then(|| Error::ListKindsMix {
         tag: "list".into(),
         kinds: format!("{t}, {}", item.tag()),
+        args: Box::new(crate::diagnostics::list_mix_args(
+            "list",
+            true,
+            t,
+            item.tag(),
+        )),
     })
 }
 

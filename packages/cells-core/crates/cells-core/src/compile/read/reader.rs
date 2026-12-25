@@ -392,6 +392,15 @@ impl<'a> SourceReader<'a> {
         &self.settled.choices[cid.index()]
     }
 
+    /// The choice element `e` of template `t` is, when it is one, as
+    /// outlining made it.
+    pub(in crate::compile) fn choice_at(&self, t: TemplateId, e: ElemId) -> Option<ChoiceId> {
+        match self.elem(t, e).body {
+            Body::Choice(cid) => Some(cid),
+            _ => None,
+        }
+    }
+
     /// How element `e` is named in a diagnostic.
     pub(in crate::compile) fn elem_label(&self, t: TemplateId, e: ElemId) -> String {
         elem_label(self.dast, self.elem(t, e))

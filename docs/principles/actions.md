@@ -1645,12 +1645,6 @@ steps:
       expect:
           references:
               - { ref: $ce, value: see you }
-expectedFailures:
-    cells:
-        ref: "#3592"
-        reason: "the runner compares the reload with the document before the edit the click typed is entered (SAVING-2.4); the steps pass"
-        fails:
-            - "after a save and reload: it saves"
 ```
 
 ```yaml case
@@ -1969,7 +1963,7 @@ SAVING-2.1.
 
 **Status.** Known violations: #4120 (a `<sort>`, `<sequence>` or fixed target is a warning, not an
 error: the JavaScript core's only when clicked; the cells core's at load for a sort or a sequence,
-and for a shuffle or a fixed list only when clicked, #4108), #4112 (on both cores, a count or a
+and for a shuffle or a fixed list only when clicked, #4108), #4112 (the JavaScript core: a count or a
 `maxNumber` the DoenetML fixes is a warning when clicked, not an error at load), #2674 (a name after a
 collection in a target is a warning, `w0200`, with no error box).
 
@@ -2050,16 +2044,6 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"uv3\"'
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "<updateValue name=\"uv3\"'
-    cells:
-        ref: "#4112"
-        reason: "no error at load: uv3 is a button, and its click is refused with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"uv3\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"uv3\"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): no error at "<updateValue name=\"uv3\"'
 ```
 
 ```yaml case
@@ -2078,14 +2062,6 @@ steps:
               - { level: error, marks: '<updateValue name="refsMore" target="$refs" newValue="$refs, 3"/>', quotes: [$refs] }
 expectedFailures:
     js:
-        ref: "#4112"
-        reason: "no error at load: refsMore is a button whose click is refused with an info"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"refsMore\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"refsMore\"'
-    cells:
         ref: "#4112"
         reason: "no error at load: refsMore is a button whose click is refused with an info"
         fails:
@@ -2532,22 +2508,6 @@ expectedFailures:
             - "after step 3 (reload): shows"
             - 'after step 3 (reload): no error at "<updateValue name=\"mixFewer\"'
             - 'after step 3 (reload): no error at "<updateValue name=\"writtenMore\"'
-    cells:
-        ref: "#4112, #4106"
-        reason: "no error at load; a list of components written in it can never take a change (a warning at load), and a mix refuses the same count"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"mixFewer\"'
-            - 'after the load: no error at "<updateValue name=\"writtenMore\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"mixFewer\"'
-            - 'after step 1 (click): no error at "<updateValue name=\"writtenMore\"'
-            - "after step 2 (click): shows"
-            - 'after step 2 (click): no error at "<updateValue name=\"mixFewer\"'
-            - 'after step 2 (click): no error at "<updateValue name=\"writtenMore\"'
-            - "after step 3 (reload): shows"
-            - 'after step 3 (reload): no error at "<updateValue name=\"mixFewer\"'
-            - 'after step 3 (reload): no error at "<updateValue name=\"writtenMore\"'
 ```
 
 ```yaml case
@@ -2591,17 +2551,14 @@ expectedFailures:
             - "after step 2 (reload): shows"
             - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
     cells:
-        ref: "#2989, #4106, #4112"
-        reason: "a list of $P.xs holds the point as one entry, so it shows (6, 7) and takes no write; and xsMore is no error at load"
+        ref: "#2989, #4106"
+        reason: "a list of $P.xs holds the point as one entry, so it shows (6, 7) and takes no write"
         fails:
             - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"xsMore\"'
             - "after step 1 (click): shows"
             - "after step 1 (click): renders P: coords"
-            - 'after step 1 (click): no error at "<updateValue name=\"xsMore\"'
             - "after step 2 (reload): shows"
             - "after step 2 (reload): renders P: coords"
-            - 'after step 2 (reload): no error at "<updateValue name=\"xsMore\"'
             - 'after step 1 (click): unexpected info doenet-w0223 at "<updateValue name=\"xsSame\" target=\"$xs\" newValue=\"3 4\"/>"'
 ```
 
@@ -2644,13 +2601,11 @@ expectedFailures:
             - 'after the load: no error at "<updateValue name=\"uo\"'
     cells:
         ref: "#4108"
-        reason: "only the collect is an error box; the sequence and the list of a sequence warn at load, and the others warn only on the click"
+        reason: "the sequence and the collect warn at load, with no error box"
         fails:
             - "after the load: b shows"
             - 'after the load: no error at "<updateValue name=\"us\"'
-            - 'after the load: no error at "<updateValue name=\"uls\"'
             - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"us\"'
-            - 'after the load: unexpected warning doenet-w0223 at "<updateValue name=\"uls\"'
             - "after the load: no error at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
             - "after the load: unexpected warning doenet-w0223 at \"<updateValue name=\\\"uc\\\" target=\\\"$c\\\" newValue=\\\"7 8\\\"/>\""
 ```
@@ -2671,14 +2626,6 @@ steps:
               - { level: error, marks: '<updateValue name="three" target="$m" newValue="7 8 9"/>', quotes: [$m] }
 expectedFailures:
     js:
-        ref: "#4112"
-        reason: "no error at load: three is a button whose click is refused with a warning"
-        fails:
-            - "after the load: shows"
-            - 'after the load: no error at "<updateValue name=\"three\"'
-            - "after step 1 (click): shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"three\"'
-    cells:
         ref: "#4112"
         reason: "no error at load: three is a button whose click is refused with a warning"
         fails:
@@ -2775,8 +2722,6 @@ expectedFailures:
         ref: "#4106"
         reason: "warnings at load, not errors, none quoting the target, so nothing is written, and a list of points as a target is an arity error"
         fails:
-            - "after step 2 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
-            - "after step 3 (click): unexpected info doenet-w0223 at \"<updateValue name=\\\"usw\\\" target=\\\"$lsw\\\" newValue=\\\"8 9\\\"/>\""
             - "after the load: btn shows"
             - 'after the load: no error at "<updateValue name=\"ub\"'
             - 'after the load: no error at "<updateValue name=\"us\"'
@@ -2788,13 +2733,11 @@ expectedFailures:
             - 'after step 1 (typeMath): no error at "<updateValue name=\"ulit\"'
             - 'after step 1 (typeMath): no error at "<updateValue name=\"upl\"'
             - 'after step 1 (typeMath): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - "after step 2 (click): v shows"
             - 'after step 2 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 2 (click): no error at "<updateValue name=\"us\"'
             - 'after step 2 (click): no error at "<updateValue name=\"ulit\"'
             - 'after step 2 (click): no error at "<updateValue name=\"upl\"'
             - 'after step 2 (click): unexpected error cells-arity-mismatch at "<updateValue name=\"upl\"'
-            - "after step 3 (click): v shows"
             - 'after step 3 (click): no error at "<updateValue name=\"ub\"'
             - 'after step 3 (click): no error at "<updateValue name=\"us\"'
             - 'after step 3 (click): no error at "<updateValue name=\"ulit\"'
@@ -3061,28 +3004,20 @@ expectedFailures:
             - 'after step 2 (click): no error at "<updateValue name=\"u4\"'
             - 'after step 3 (click): no error at "<updateValue name=\"u4\"'
     cells:
-        ref: "#4106, #4112"
-        reason: "a list of points from elsewhere as a target is an arity error, and u4 is no error at load"
+        ref: "#4106"
+        reason: "a list of points from elsewhere as a target is an arity error"
         fails:
-            - 'after the load: no error at "<updateValue name=\"u4\"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u1\" target=\"$ple\" newValue=\"(5,6)\"/>"'
             - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u2\" target=\"$ple2\" newValue=\"(1,1) (2,2) (3,3)\"/>"'
-            - 'after the load: unexpected error cells-arity-mismatch at "<updateValue name=\"u4\" target=\"$ple\" newValue=\"(5,6) (7,8)\"/>"'
             - 'after step 1 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
-            - "after step 1 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 1 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
             - 'after step 2 (click): v shows "( 1, 2 ) | ( 1, 2 ) | ( 1, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 1, 2 ), ( 3, 4'
-            - "after step 2 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 2 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
             - 'after step 3 (click): v shows "( 9, 2 ) | ( 9, 2 ) | ( 9, 2 ), ( 3, 4 ), ( 7, 7 ) | ( 9, 2 ), ( 3, 4'
-            - "after step 3 (click): no error at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u1\\\" target=\\\"$ple\\\" newValue=\\\"(5,6)\\\"/>\""
             - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u2\\\" target=\\\"$ple2\\\" newValue=\\\"(1,1) (2,2) (3,3)\\\"/>\""
-            - "after step 3 (click): unexpected error cells-arity-mismatch at \"<updateValue name=\\\"u4\\\" target=\\\"$ple\\\" newValue=\\\"(5,6) (7,8)\\\"/>\""
 ```
 
 ```yaml case
@@ -3210,17 +3145,14 @@ expectedFailures:
             - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
     cells:
-        ref: "#4389, #4112"
-        reason: "the point list is split wrongly: x is (NaN, ＿), and $a+1 is cells-bad-math; u4 is no error at load"
+        ref: "#4389"
+        reason: "the point list is split wrongly: x is (NaN, ＿), and $a+1 is cells-bad-math"
         fails:
             - "after the load: v shows"
-            - 'after the load: no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after the load: unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
             - "after step 1 (click): v shows"
-            - 'after step 1 (click): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 1 (click): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
             - "after step 2 (reload): v shows"
-            - 'after step 2 (reload): no error at "<updateValue name=\"u4\" target=\"$pla\" newValue=\"(1,2)\"/>" quoting ["$a"]'
             - 'after step 2 (reload): unexpected error cells-bad-math at "<list name=\"pla\" type=\"point\">(1,2) $a+1</list>"'
 ```
 

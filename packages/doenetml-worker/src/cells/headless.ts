@@ -150,6 +150,7 @@ async function createCore(
         savedState,
         references,
         styleOverrides,
+        localeData,
     }: HeadlessCoreOptions,
     dataFormatVersion: string,
     newDocument: () => DoenetDocument,
@@ -218,6 +219,7 @@ async function createCore(
         flags: apiFlags,
         variantIndex,
         ...(attempt ? { attempt } : {}),
+        ...(localeData ? { locale: localeData } : {}),
         // The references `showReference` will be asked about, compiled with
         // the document and apart from it.
         references: (references ?? []).map(({ ref, at }) => ({

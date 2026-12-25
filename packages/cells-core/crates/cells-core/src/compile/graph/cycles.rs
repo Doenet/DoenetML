@@ -53,6 +53,7 @@ pub(crate) fn check_cycles(
     check_loops(g, c)?;
     check_number_counts(g, c)?;
     check_gates(g, c)?;
+    check_copies(c)?;
     Ok(CycleFindings {
         // A case shown may decide another's: a pass each at most.
         structural_depth: findings.structural_depth + g.gates.len() as u32,
@@ -115,6 +116,67 @@ fn check_number_counts(g: &TemplateGraph, c: CompiledRef<'_>) -> std::result::Re
                 continue;
             };
             return Err(loop_failure(g, c, &members));
+        }
+    }
+    Ok(())
+}
+
+/// A copy of itself, by its name or through others
+/// (`<math name="a" copy="$a"/>`): it reads no cell of its own, since a
+/// copy holds what its source is given, so the graph has no loop.
+fn check_copies(c: CompiledRef<'_>) -> std::result::Result<(), Failure> {
+    let tpls = &c.plans.templates;
+    // What `e` is a copy of, where a name alone says it.
+    let source = |(t, e): (TemplateId, ElemId)| -> Option<(TemplateId, ElemId)> {
+        let p = &c.plans.refs[tpls[t.index()].plan(e).extend?.index()];
+        let mut at = t;
+        for _ in 0..p.hops {
+            at = tpls[at.index()].parent?.0;
+        }
+        match p.steps[..] {
+            [Step::Elem(x)] if p.entries.is_empty() && p.then.is_none() => Some((at, x)),
+            _ => None,
+        }
+    };
+    let mut done: crate::fx::HashSet<(TemplateId, ElemId)> = Default::default();
+    for t in TemplateId::below(tpls.len()) {
+        for e in ElemId::below(tpls[t.index()].view().rows().count()) {
+            let mut chain = Vec::new();
+            let mut at = Some((t, e));
+            while let Some(k) = at {
+                if let Some(from) = chain.iter().position(|&x| x == k) {
+                    let on_loop = &chain[from..];
+                    let rows = || on_loop.iter().map(|&(t, e)| tpls[t.index()].row(e));
+                    let written = |n: &NodeId| *n != NodeId::NONE;
+                    let mut boxes: Vec<NodeId> = rows().map(|r| r.node).filter(written).collect();
+                    let named = rows().find(|r| written(&r.node));
+                    let named = named.or_else(|| rows().next()).expect("a loop has one");
+                    let label = elem_label(c.dast, named);
+                    let reference = |&(t, e): &(TemplateId, ElemId)| {
+                        let p = tpls[t.index()].plan(e).extend?;
+                        Some(c.plans.refs[p.index()].node).filter(written)
+                    };
+                    let mut marks: Vec<NodeId> = on_loop.iter().filter_map(reference).collect();
+                    marks.sort_unstable();
+                    marks.dedup();
+                    let node = (!boxes.is_empty()).then(|| boxes.remove(0));
+                    let error = if marks.is_empty() {
+                        Error::Cycle(label)
+                    } else {
+                        Error::CycleAt {
+                            label,
+                            marks,
+                            boxes,
+                        }
+                    };
+                    return Err(Failure { error, node });
+                }
+                if !done.insert(k) {
+                    break;
+                }
+                chain.push(k);
+                at = source(k);
+            }
         }
     }
     Ok(())

@@ -560,10 +560,13 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let n_iterates = Wire::computed(OpSpec::Ceil, vec![halved]);
 
     // A row past the live length hides, and every row with the cobweb.
-    let author_hide = wiring.hidden_wire(Wire::scalar(
-        attrs.hide.clone(),
-        GivenId::Attr(attr::hide, 0),
-    ));
+    let author_hide = match ctx.condition_attr_nodes("hide") {
+        Some(nodes) => ctx.condition(&nodes, &mut wiring)?,
+        None => wiring.hidden_wire(Wire::scalar(
+            attrs.hide.clone(),
+            GivenId::Attr(attr::hide, 0),
+        )),
+    };
     let not_hidden = wiring.hidden(Source::computed(OpSpec::Not, vec![author_hide]));
     let rows = wiring.hidden(Source::computed(OpSpec::Mul, vec![live, not_hidden]));
     wiring.set_hides(

@@ -106,6 +106,9 @@ struct Outlining<'a> {
     /// The extends of an answer: clones of their referent, made once the
     /// answers' own children are (`add_answer_children`).
     answer_extends: Vec<(TemplateId, ElemId)>,
+    /// Those of them that are clones, in a copy of what holds one: each
+    /// the extend it is of, and the copy.
+    answer_extend_clones: HashMap<(TemplateId, ElemId), ((TemplateId, ElemId), ElemId)>,
     /// Extends that name a response an answer records of a value
     /// (`$a.submittedResponses.L`, ADR 0098): planned again once the
     /// answers' responses are made.
@@ -273,6 +276,7 @@ impl<'a> Outlining<'a> {
             items_of_nothing: HashSet::default(),
             unnamed_refs: Vec::new(),
             answer_extends: Vec::new(),
+            answer_extend_clones: HashMap::default(),
             response_extends: Vec::new(),
             answer_errors: Vec::new(),
             over_values: Vec::new(),
@@ -365,6 +369,9 @@ impl<'a> Outlining<'a> {
             crate::trace::count("copies", self.container_copies.len());
             self.expand_container_copies();
         }
+        // The lists a copied choice's options hold settle now, as the
+        // source's did.
+        self.settle_lists();
         // A bare `$g.s` read through a container copy, now made.
         self.rebuild_awaiting_choice_refs();
         self.make_awaiting_container_refs();
@@ -416,6 +423,7 @@ impl<'a> Outlining<'a> {
             }
         }
         for (t, e) in std::mem::take(&mut self.answer_extends) {
+            self.settle_answer_extend_clone(t, e);
             // A failure boxes the extend itself.
             let _ = self.expand_container_copy(t, e);
             if self.outlined(t).elems[e.index()].extend.is_some()
@@ -920,10 +928,12 @@ impl<'a> Outlining<'a> {
         if d.str(el) == "evaluate" {
             return;
         }
+        // Only elements are gathered, so an element with none allocates nothing.
         let within = d
             .attrs(el)
             .flat_map(|a| d.attr_children(a))
             .copied()
+            .filter(|&c| d.kind(c) == NodeKind::Element)
             .collect();
         self.add_evaluations_in(t, within, e);
     }

@@ -79,3 +79,40 @@ fn an_equilibrium_lines_equation_reads_as_a_lines() {
         "s, t|0 = -5 s + 2 t + 1|0 = -5 s + 2 t + 1"
     );
 }
+
+/// A line's `variables` is a list of two, in the line, its extends and a
+/// copied graph's: read whole beside other text, by index and in a list
+/// (#2999).
+#[test]
+fn a_lines_variables_are_a_list_of_two() {
+    let d = load(
+        r#"<graph name="g"><line name="l" variables="u v">v = 2u + 1</line></graph>
+           <graph name="h" extend="$g"/><graph><line name="k" extend="$g.l"/></graph>
+           <p name="p">$h.l.variables|$k.variables|$k.equation</p>
+           <p name="q">$k.variables[1] $h.l.variables[2] <count>$k.variables</count></p>"#,
+    )
+    .unwrap();
+    assert_eq!(common::text(&d, "p"), "u, v|u, v|v = 2 u + 1");
+    assert_eq!(common::text(&d, "q"), "u v 2");
+}
+
+/// Math that is no equation, that doesn't parse, or an equation of no
+/// line: the line is blank, warned of once where it is written (#4170).
+#[test]
+fn an_equation_of_no_line_is_a_blank_line_with_a_warning() {
+    for math in ["/2", "x+y", "x^2=y"] {
+        let d = load(&format!(
+            r#"<graph><line name="a">{math}</line><line name="b" equation="{math}"/></graph>
+               <p name="p">$a.coeff0, $b.coeffVar1, $a.slope, $b.yIntercept</p>"#
+        ))
+        .unwrap();
+        assert_eq!(common::text(&d, "p"), "＿, ＿, ＿, ＿", "{math}");
+        let said: Vec<_> = d
+            .diagnostics()
+            .iter()
+            .filter(|x| x.code == "doenet-w0004")
+            .map(|x| x.attribute.as_deref())
+            .collect();
+        assert_eq!(said, [None, Some("equation")], "{math}");
+    }
+}

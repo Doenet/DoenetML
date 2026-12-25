@@ -1718,7 +1718,8 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                 (Some(h), Some(vx), Some(vy)) => engine.line_coeffs(h, &vx, &vy),
                 _ => None,
             };
-            out[..3].copy_from_slice(&coeffs.unwrap_or([f64::NAN; 3]));
+            // No line: blanks, as the current core's.
+            out[..3].copy_from_slice(&coeffs.unwrap_or([MISSING; 3]));
         }
         SymKind::FitPoints => {
             let coords = handle(v(0)).map_or_else(Vec::new, |h| engine.point_list(h));
@@ -1850,7 +1851,7 @@ fn run_sym(engine: &mut Engine, kind: SymKind, cells: &[f64], inputs: &[CellIdx]
                     match handle(expr) {
                         // One the engine holds; a cell that holds no
                         // expression is the blank, never read as one.
-                        Some(h) if h.index() < engine.len() => h,
+                        Some(h) if h.index() < engine.end() => h,
                         Some(_) => engine.blank(),
                         None if !value.is_nan() => engine.num(value),
                         None => engine.blank(),

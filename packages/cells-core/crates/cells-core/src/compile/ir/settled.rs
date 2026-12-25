@@ -53,6 +53,8 @@ pub(in crate::compile) struct Clones {
 pub(in crate::compile) struct CopyMap {
     /// The template its referent sits in.
     pub(in crate::compile) from: TemplateId,
+    /// The template the copy sits in, its clones'.
+    pub(in crate::compile) to: TemplateId,
     /// Where that is another template than the copy's: the copy's
     /// `extend`, the path from the copy's template that reaches it.
     pub(in crate::compile) path: Option<RefId>,

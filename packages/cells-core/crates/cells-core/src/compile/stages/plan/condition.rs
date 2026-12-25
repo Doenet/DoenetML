@@ -407,8 +407,8 @@ impl<'a> Planning<'a> {
         }
         let mut entries: Vec<Vec<Port>> = Vec::with_capacity(2);
         for p in lists {
-            let count = match self.splice(t, scope, p) {
-                super::lists::Splice::Entries(k) if k > 0 && k < 32 => k,
+            let count = match self.static_entries(t, p) {
+                Some(k) if k > 0 && k < 32 => k,
                 _ => return Ok(None),
             };
             entries.push(
@@ -526,8 +526,8 @@ impl<'a> Planning<'a> {
         let mut counts = [0usize; 2];
         for (k, s) in sides.iter().enumerate() {
             counts[k] = match s {
-                Side::List(p, _) => match self.splice(t, scope, *p) {
-                    super::lists::Splice::Entries(n) if n < 32 => n,
+                Side::List(p, _) => match self.static_entries(t, *p) {
+                    Some(n) if n < 32 => n,
                     _ => return Ok(None),
                 },
                 Side::Chosen(c) => c.items.len(),
@@ -1033,9 +1033,11 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "unorderedCompare",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 "unorderedCompare is ignored beside matchByExactPositions: entries match only where they stand",
-                Default::default(),
+                crate::diagnostics::ignored_beside("unorderedCompare", "matchByExactPositions")
+                    .into_iter()
+                    .collect(),
             );
         }
         let symbolic = els
@@ -1077,12 +1079,17 @@ impl<'a> Planning<'a> {
             self.ar.warn_at_attribute(
                 el,
                 "matchByExactPositions",
-                "cells-attribute-ignored",
+                crate::diagnostics::IGNORED,
                 match sets {
                     true => "matchByExactPositions changes nothing here: a set's elements have no positions",
                     false => "matchByExactPositions changes nothing here: without matchPartial, nothing compared is unordered",
                 },
-                Default::default(),
+                crate::diagnostics::ignored(
+                    "matchByExactPositions",
+                    if sets { "set" } else { "ordered" },
+                )
+                .into_iter()
+                .collect(),
             );
         }
     }

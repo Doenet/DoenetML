@@ -71,6 +71,8 @@ struct Planning<'a> {
     /// where it does, a literal or unwritten `hide` is a value a request
     /// may set (ADR 0071). Read once: a scan of the whole source.
     hide_named: bool,
+    /// Whether the source names a `hidden`, which reads every `hide` above.
+    hidden_named: bool,
     /// Whether any element writes `hide`: where none does and no reference
     /// names it, nothing is hidden by its own.
     hide_written: bool,
@@ -211,6 +213,7 @@ impl<'a> Planning<'a> {
     ) -> Self {
         let flags_named = HOLD_PROPS.map(|name| rd.dast.mentions_part(name));
         let hide_named = rd.dast.mentions_part("hide");
+        let hidden_named = rd.dast.mentions_part("hidden");
         let hide_written = rd.dast.writes_attr("hide");
         let digits_said = crate::document::DISPLAY_SETTINGS
             .iter()
@@ -225,6 +228,7 @@ impl<'a> Planning<'a> {
             style_written,
             flags_named,
             hide_named,
+            hidden_named,
             hide_written,
             digits_said,
             anchor_named,
@@ -1115,6 +1119,7 @@ impl<'a> Planning<'a> {
         self.plan_elem_inner(t, e)?;
         self.boolean_never_missing(t, e);
         self.plan_anchor(t, e)?;
+        self.hide_condition(t, e)?;
         self.hide_as_copied(t, e);
         self.plan_display(t, e)?;
         self.hide_with_choice(t, e);
@@ -1654,11 +1659,12 @@ impl<'a> Planning<'a> {
         if self.ar.refs[p.index()].prop.is_some() {
             return Err(Error::BadCollect);
         }
-        debug_assert!(
-            matches!(self.rd.own_row(t, e).body, Body::Collect { .. }),
-            "outlining made a collecting element a collect"
-        );
         let mut props = vec![Source::absent(); own_type.prop_defs().len()];
+        // One made again in a copied container, whose source gathers
+        // nothing (`componentType="poimt"`) and has the error.
+        if !matches!(self.rd.own_row(t, e).body, Body::Collect { .. }) {
+            return Err(Error::BoxedReferent(self.rd.dast.macro_display(m)));
+        }
         mark_aggregates(own_type, &mut props);
         if let Some(pi) = own_type.prop_index("hide") {
             props[pi] = self.collect_hide(t, e);

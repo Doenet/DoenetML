@@ -975,6 +975,16 @@ impl<'a> Planning<'a> {
                 Splice::Value
             };
         }
+        // A named sequence beside points the table holds (a line's
+        // `variables`), as many entries as those points.
+        if let Some(rp) = plan.prop
+            && rp.of == ty
+            && plan.entries.is_empty()
+            && matches!(rp.sel, PropSel::At(PropAt::Sequence(_)))
+            && let Some(points) = ty.table_points()
+        {
+            return Splice::Entries(points.len());
+        }
         // A point's or a vector's `xs`, read whole (`$P.xs`, #2989): one
         // entry per coordinate, as many as it has, fixed at the load.
         if let Some(rp) = plan.prop
@@ -2299,9 +2309,16 @@ impl<'a> Planning<'a> {
         let mut owner = plan.clone();
         owner.prop = None;
         owner.entries.clear();
-        if plan.entries.is_empty() && matches!(plan.steps.last(), Some(Step::Iter(_))) {
+        let gathered = |step| matches!(step, &Step::Item(Collection::Gathered, _));
+        if plan.entries.is_empty()
+            && plan
+                .steps
+                .last()
+                .is_some_and(|step| matches!(step, Step::Iter(_)) || gathered(step))
+        {
             // An iteration, of a repeat or a sequence that writes some, or
-            // as the one component it holds shows.
+            // as the one component it holds shows; so what a collect
+            // gathers (`$c[1]`).
             owner.steps.pop();
             let owner = self.ar.push_ref(owner);
             if let Some(by) = self.settings_written(t, owner) {

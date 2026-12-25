@@ -354,6 +354,7 @@ impl Outlining<'_> {
         let unlinked = self.outlined(t).elems[e.index()].copy.unlinked();
         let map = self.work.clones.maps.entry((t, e)).or_default();
         map.from = rt;
+        map.to = t;
         map.path = (rt != t).then_some(p);
         map.unlinked = unlinked;
         map.elems.insert(r, e);
@@ -413,20 +414,42 @@ impl Outlining<'_> {
         {
             return None;
         }
-        let Step::Elem(x) = plan.steps[n - 2] else {
-            return None;
-        };
-        if !plan.steps[..n - 2]
-            .iter()
-            .all(|s| matches!(s, Step::Elem(_)))
-        {
-            return None;
-        }
-        let st = self.rd().template_up(t, plan.hops);
+        let (st, x) = self.repeat_iterated(t, p)?;
         match self.outlined(st).elems[x.index()].body {
             Body::Repeat { template } => Some(template),
             _ => None,
         }
+    }
+
+    /// The repeat whose iteration reference `p` of template `t` ends in,
+    /// with its template: one reached by names, or through iterations of
+    /// the repeats around it by literal indices those surely have
+    /// (`$r[2][1]`, REPEATS-1.2, #3794).
+    fn repeat_iterated(&self, t: TemplateId, p: RefId) -> Option<(TemplateId, ElemId)> {
+        let plan = &self.ar.refs[p.index()];
+        let (Step::Iter(_), before) = plan.steps.split_last()? else {
+            return None;
+        };
+        let mut at = self.rd().template_up(t, plan.hops);
+        let mut last = None;
+        for step in before {
+            match step {
+                Step::Elem(x) => last = Some(*x),
+                Step::Iter(ip) => {
+                    let x = last.take()?;
+                    let k = ip.constant_value()?;
+                    if !self.surely_iterates(at, x, k) {
+                        return None;
+                    }
+                    let Body::Repeat { template } = self.outlined(at).elems[x.index()].body else {
+                        return None;
+                    };
+                    at = template;
+                }
+                _ => return None,
+            }
+        }
+        Some((at, last?))
     }
 
     /// The iteration template a `<group>` `e` of template `t` extends by
@@ -565,51 +588,22 @@ impl Outlining<'_> {
     /// integers. One past them stays a reference, an error where it is
     /// read (DIAGNOSTICS-2.7).
     fn iteration_in_fixed_range(&self, t: TemplateId, p: RefId) -> bool {
-        let plan = &self.ar.refs[p.index()];
-        let n = plan.steps.len();
-        let (Some(Step::Iter(ip)), Some(&Step::Elem(x))) = (
-            plan.steps.get(n - 1),
-            n.checked_sub(2).and_then(|k| plan.steps.get(k)),
-        ) else {
+        let Some(Step::Iter(ip)) = self.ar.refs[p.index()].steps.last() else {
             return false;
         };
-        let Some(k) = ip.constant_value() else {
-            return true;
-        };
-        let st = self.rd().template_up(t, plan.hops);
-        let row = &self.outlined(st).elems[x.index()];
-        if row.node == NodeId::NONE {
+        let Some((st, x)) = self.repeat_iterated(t, p) else {
             return false;
-        }
-        let d = self.dast;
-        let count = if let Some(a) = d.attr_peek(row.node, "for") {
-            let pieces = d.attr_children(a);
-            let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
-            pieces
-                .iter()
-                .all(|&n| d.kind(n) == NodeKind::Element || blank(n))
-                .then(|| {
-                    pieces
-                        .iter()
-                        .filter(|&&n| d.kind(n) == NodeKind::Element)
-                        .count()
-                })
-        } else {
-            let int = |name: &str| {
-                let a = d.attr_peek(row.node, name)?;
-                self.rd().attr_text(a)?.trim().parse::<i64>().ok()
-            };
-            let plain = ["step", "length", "exclude"]
-                .iter()
-                .all(|&a| d.attr_peek(row.node, a).is_none());
-            match (int("from"), int("to")) {
-                (Some(from), Some(to)) if plain && to >= from => {
-                    usize::try_from(to - from + 1).ok()
-                }
-                _ => None,
-            }
         };
-        count.is_some_and(|count| k >= 1 && k as usize <= count)
+        ip.constant_value()
+            .is_none_or(|k| self.surely_iterates(st, x, k))
+    }
+
+    /// Whether repeat `x` of template `st` surely has an iteration `k`: one
+    /// of those its DoenetML fixes.
+    fn surely_iterates(&self, st: TemplateId, x: ElemId, k: i64) -> bool {
+        self.rd()
+            .written_iterations(st, x)
+            .is_some_and(|n| (1..=n).contains(&k))
     }
 
     fn one_option_pick(&self, t: TemplateId, p: RefId) -> Option<TemplateId> {
@@ -1006,6 +1000,34 @@ impl Outlining<'_> {
         }
     }
 
+    /// What clone `ne` of an answer's extend or copy is made from
+    /// ([`Self::answer_extend_clones`]): in a container shown again, that
+    /// extend; in a copy of one, what the extend is of, the copy's own
+    /// where it copied that too, made as the extend is.
+    pub(super) fn settle_answer_extend_clone(&mut self, t: TemplateId, ne: ElemId) {
+        let Some(&((ft, c), root)) = self.answer_extend_clones.get(&(t, ne)) else {
+            return;
+        };
+        let el = &self.outlined(ft).elems[c.index()];
+        let (extend, copy) = (el.extend, el.copy);
+        let map = &self.work.clones.maps[&(t, root)];
+        if !map.unlinked {
+            return;
+        }
+        let path = map.path;
+        let Some(target) = extend.and_then(|p| self.rd().plan_elem_target(&self.ar, ft, p)) else {
+            return;
+        };
+        let ep = match map.elems.get(&target) {
+            Some(&own) => self.reference_to_original(t, own, None),
+            None => self.reference_to_original(ft, target, path),
+        };
+        let el = &mut self.outlined_mut(t).elems[ne.index()];
+        el.extend = Some(ep);
+        el.copy = copy;
+        record_read(&mut self.work.reads, t, ne, ep);
+    }
+
     /// Clones, in template `t`, of the children of `from`, an element of
     /// template `ft` (its root's, for [`ROOT_SCOPE`]): `t`'s own, or the
     /// one the copy's path reaches.
@@ -1044,7 +1066,15 @@ impl Outlining<'_> {
                         out.push(Child::Elem(self.copy_cases(t, root, ep, cid, &xs, held)?));
                         continue;
                     }
-                    let el = self.rd().outlined_elem(ft, c)?;
+                    // An answer's extend or copy has its clones once the
+                    // answers' own children are made: so has its clone.
+                    let el = &self.outlined(ft).elems[c.index()];
+                    let later = el.clones_pending
+                        && el.component_type.def().machinery == Some(Machinery::Answer);
+                    let el = match later {
+                        true => el,
+                        false => self.rd().outlined_elem(ft, c)?,
+                    };
                     let (component_type, name) = (el.component_type, el.name);
                     // A repeat whose items follow its table alone is
                     // cloned with a body of its own item (ADR 0091).
@@ -1128,6 +1158,17 @@ impl Outlining<'_> {
                     // 0032), and is boxed with it should the original be
                     // boxed later.
                     record_read(&mut self.work.reads, t, ne, ep);
+                    if later {
+                        let el = &mut self.outlined_mut(t).elems[ne.index()];
+                        el.cloned = false;
+                        el.clones_pending = true;
+                        self.work.clones.of.remove(&(t, ne));
+                        self.answer_extends.push((t, ne));
+                        self.answer_extend_clones.insert((t, ne), ((ft, c), root));
+                        self.work.to_plan.push((t, ne));
+                        out.push(Child::Elem(ne));
+                        continue;
+                    }
                     // A `<math>` a module's attribute gives the content of
                     // has that attribute as its text (ADR 0117).
                     if matches!(component_type.def().settle, Some(Settle::FromMathText(_)))
@@ -1218,9 +1259,8 @@ impl Outlining<'_> {
                         out.push(Child::Elem(ne));
                         continue;
                     }
-                    let child_scope = if name != StrId::NONE { ne } else { scope };
                     let copied = [copied, &[(c, ne)]].concat();
-                    let sub = self.clone_children(t, ft, c, child_scope, &copied, ne)?;
+                    let sub = self.clone_children(t, ft, c, ne, &copied, ne)?;
                     self.outlined_mut(t).elems[ne.index()].children = sub;
                     if derived {
                         self.clone_item_body(t, ne)?;
@@ -2398,6 +2438,25 @@ impl Outlining<'_> {
         }
     }
 
+    /// Whether a reference to iteration `it` is a group copying it: one
+    /// holding other than one component, or one that is a container with
+    /// no value to read (a `<p>`) or a repeat, whose components it shows.
+    fn copied_whole(&self, it: TemplateId) -> bool {
+        let mut held = self.outlined(it).children.iter().filter_map(|c| match c {
+            Child::Elem(x) => Some(&self.outlined(it).elems[x.index()]),
+            _ => None,
+        });
+        let (Some(el), None) = (held.next(), held.next()) else {
+            return true;
+        };
+        let ty = el.component_type;
+        matches!(el.body, Body::Repeat { .. })
+            || (matches!(el.body, Body::Plain)
+                && ty.container()
+                && !ty.copyable()
+                && ty.def().machinery.is_none())
+    }
+
     /// The container copy made for `$ref` child `id`, if it names a
     /// container element of its template.
     fn container_ref(&mut self, t: TemplateId, id: RefChildId, late: bool) -> Option<ElemId> {
@@ -2455,13 +2514,7 @@ impl Outlining<'_> {
                     let ty = self.outlined(t).elems[o.index()].component_type;
                     ty.container() || ty.plays(Role::Root)
                 })
-                && self
-                    .outlined(it)
-                    .children
-                    .iter()
-                    .filter(|c| matches!(c, Child::Elem(_)))
-                    .count()
-                    != 1
+                && self.copied_whole(it)
             {
                 return Some((p, Role::Group.ty()));
             }

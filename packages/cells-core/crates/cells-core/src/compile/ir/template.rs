@@ -132,6 +132,15 @@ pub(crate) struct Elem {
 }
 
 impl Elem {
+    /// Whether it is the index outlining made in an iteration, the only
+    /// component of that role it makes: not a clone of one an author wrote,
+    /// which has no node either.
+    pub(crate) fn is_iteration_index(&self) -> bool {
+        self.component_type.plays(crate::components::Role::Index)
+            && self.written() == NodeId::NONE
+            && !self.cloned
+    }
+
     /// The DoenetML the element is written as: its own node, else, for a
     /// clone that stands for its original's DoenetML (a child of an
     /// `<answer>` copy that writes content of its own, ADR 0056), that

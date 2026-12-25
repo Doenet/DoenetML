@@ -105,7 +105,7 @@ fn a_count_a_tag_cannot_have_is_an_error_at_it() {
         ),
         (
             r#"<p name="t"><list maxNumber="NaN">1 2</list></p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "1, 2",
         ),
         (
@@ -115,7 +115,7 @@ fn a_count_a_tag_cannot_have_is_an_error_at_it() {
         ),
         (
             r#"<p name="t"><sequence length="Infinity" to="3"/></p>"#,
-            "cells-bad-number",
+            "doenet-i0051",
             "1, 2, 3",
         ),
     ] {

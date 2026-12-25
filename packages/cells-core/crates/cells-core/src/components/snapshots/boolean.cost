@@ -26,6 +26,6 @@ a select of texts compares as a text: cells 15 · essential 0 · constant 9 · i
 two points compare by their coordinates: cells 35 · essential 10 · constant 19 · instrs 6 · components 7
 a text element alone is a type mix: cells 6 · essential 0 · constant 6 · instrs 0 · components 3
 hide as a condition: cells 13 · essential 3 · constant 9 · instrs 1 · components 4
-a line or an m read as a boolean is false with a warning: cells 15 · essential 4 · constant 11 · instrs 0 · components 9
+a line or an m read as a boolean is false with a warning: cells 17 · essential 4 · constant 13 · instrs 0 · components 9
 a literal takes the compare attributes; a comparison reads them: cells 16 · essential 0 · constant 16 · instrs 0 · components 7
 a relation in brackets is compared as the math it writes: cells 35 · essential 7 · constant 21 · instrs 7 · components 10

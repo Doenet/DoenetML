@@ -12,7 +12,7 @@ spec! {
         doenet r#"<spreadsheet name="t" minNumRows="-1" minNumColumns="-2" fixedRowsTop="-1" fixedColumnsLeft="-3"/>
                   <spreadsheet name="f" minNumRows="2" fixedRowsTop="-0.4"/>"#;
         expect { "t.numRows" = 4, "t.numColumns" = 4, "t.fixedRowsTop" = 0, "f.numRows" = 2, "f.fixedRowsTop" = 0 }
-        diagnostics ["cells-attribute-ignored", "cells-attribute-ignored", "cells-attribute-ignored", "cells-attribute-ignored"]
+        diagnostics ["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value", "cells-bad-attribute-value"]
     }
 
     // A rowNum or colNum below 1 places the cell as if not written, an
@@ -28,7 +28,7 @@ spec! {
                   <text name="sa1">$s.cellA1</text><text name="sb1">$s.cellB1</text><text name="sb2">$s.cellB2</text>
                   <text name="ta1">$t.cellA1</text><text name="tb1">$t.cellB1</text>"#;
         expect { "sa1.value" = "a", "sb1.value" = "b", "sb2.value" = "c", "ta1.value" = "b", "tb1.value" = "d" }
-        diagnostics ["cells-attribute-ignored", "cells-attribute-ignored", "cells-spreadsheet-cell-displaced", "cells-spreadsheet-cell-displaced"]
+        diagnostics ["cells-bad-attribute-value", "cells-bad-attribute-value", "cells-spreadsheet-cell-displaced", "cells-spreadsheet-cell-displaced"]
     }
 
     // A row without a rowNum goes after the lowest row that holds a cell

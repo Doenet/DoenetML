@@ -269,3 +269,17 @@ fn a_math_written_in_a_list_of_numbers_shows_by_its_own_digits() {
         "1.2346, 1.2, 1.2|1.2346|1.2"
     );
 }
+
+/// What a collect gathers, named by its place, shows by its own settings
+/// ahead of its container's, and a `<text>` of the collect joins numbers
+/// and maths as they show (LISTS-1.5, INHERITANCE-1.8).
+#[test]
+fn what_a_collect_gathers_reads_with_its_own_digits() {
+    let src = r#"<section name="g" displayDigits="3"><number displayDigits="2">1.2345</number><math>1.23456x</math><number>1/3</number></section>
+<collect name="d" componentType="number" from="$g"/><collect name="m" componentType="math" from="$g"/><collect name="f" componentType="number" from="$g" displayDigits="4"/>
+<p name="a"><text>$d</text>|<text>$m[1]</text>|<text>$m</text>|<text>$d[1]</text>|<text>-$d-</text></p><p name="b"><number>$d[1]</number>|<number>$f[2]</number>|<text>$f</text></p>"#;
+    let doc = load(src).unwrap();
+    let shows = |name: &str| doc.rendered_text(doc.resolve_path(name).unwrap());
+    assert_eq!(shows("a"), "1.2, 0.333|1.23 x|1.23 x|1.2|-1.2, 0.333-");
+    assert_eq!(shows("b"), "1.2|0.3333|1.235, 0.3333");
+}

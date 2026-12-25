@@ -161,6 +161,10 @@ impl Seal<'_> {
                     // carries the name.
                     let name = (el.name != StrId::NONE)
                         .then(|| self.dast.strings.get(el.name).trim())
+                        // Nor one that isn't a name (`name=" "`, `name="p#1"`,
+                        // each an error), which may be spelled as the key
+                        // of an element with none.
+                        .filter(|s| !s.is_empty() && !s.contains(['.', '#', '+', '[']))
                         .filter(|s| {
                             self.names
                                 .id(s)
@@ -359,7 +363,7 @@ impl Keys {
             return Some(port);
         }
         // A named sequence's entry (an answer's `submittedIndices2`).
-        if component_type.given_coords().is_some()
+        if component_type.has_list_ports()
             && let Some(port) = component_type
                 .shape()
                 .sequence_slot_named(self.n_public[key.index()] as usize, name)

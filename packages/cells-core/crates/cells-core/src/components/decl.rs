@@ -297,7 +297,7 @@ pub enum AttrKind {
         default: bool,
     },
     /// A literal number, `default` when absent; text that is no number is
-    /// `default` too, with an error at the attribute (`cells-bad-number`).
+    /// `default` too, with an error at the attribute (`doenet-i0051`).
     Number {
         /// The value when the attribute is absent or not a number.
         default: f64,
@@ -1268,7 +1268,9 @@ pub struct ListProp {
     /// The list's other named sequences over the element's own ports
     /// (ADR 0041 decision 1, ADR 0053, ADR 0086), each public by its
     /// name and one cell per entry, after the entries, in this order: a
-    /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`.
+    /// `<shuffle>`'s `componentOrder`, a `<tally>`'s `categories`. Beside
+    /// points the table holds ([`ListPoints::Table`]), as many entries as
+    /// those points: a line's two `variables`.
     pub sequences: &'static [&'static str],
     /// The list's named sequences of points over the element's own ports
     /// (ADR 0091, amended), each public by its name and two cells per
@@ -1590,10 +1592,6 @@ pub struct Flags {
     /// `extend` of it or a clone in a copied container, has the same
     /// items, so it may be copied (a `<regularPolygon>`).
     pub derived_items: bool,
-    /// Its planner reads a `hide` written as a condition (`hide="not
-    /// $b"`, ATTRIBUTES-1.3) through `PlanCtx::condition`: the record
-    /// passes it on, where any other flag's expression is refused.
-    pub hide_condition: bool,
     /// Its planner reads a `prefill` written as a condition (`not $b`),
     /// followed until an entry (INTERACTION-1.2, #3649).
     pub prefill_condition: bool,
