@@ -46,7 +46,7 @@ mod rows;
 mod signature;
 mod walk;
 
-pub(crate) use cycles::{CycleFindings, check_cycles};
+pub(crate) use cycles::{CycleFindings, check_component_orders, check_cycles};
 pub(crate) use define::define;
 pub(crate) use eval::{Constants, check_choices, check_sizes};
 pub(crate) use refuse::{refuse_warnings, written_maths};

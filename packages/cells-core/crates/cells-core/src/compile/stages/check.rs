@@ -33,6 +33,7 @@ pub(in crate::compile) fn check(
 ) -> std::result::Result<Checks, Failure> {
     let mut g =
         crate::trace::span("template graph").run(|| graph::template_graph_checked(compiled))?;
+    graph::check_component_orders(&g, compiled)?;
     let cycles = if check_cycles {
         let _s = crate::trace::span("cycle check");
         graph::check_cycles(&g, compiled)?
