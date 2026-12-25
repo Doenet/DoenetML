@@ -522,9 +522,13 @@ impl Planning<'_> {
         } else if self.ar.refs[p.index()].entries.is_empty() {
             // An item of a list over a value or of a sequence whose count
             // is a cell (`$l[2]`): as the item shows where it stands, by
-            // its list's settings too (LISTS-1.5).
+            // its list's settings too (LISTS-1.5). So is what a collect
+            // gathers (`$c[2]`).
             let plan = &self.ar.refs[p.index()];
-            if !matches!(plan.steps.last(), Some(Step::Iter(_))) {
+            if !matches!(
+                plan.steps.last(),
+                Some(Step::Iter(_) | Step::Item(Collection::Gathered, _))
+            ) {
                 return Ok(None);
             }
             let mut item = plan.clone();

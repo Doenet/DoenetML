@@ -2299,9 +2299,16 @@ impl<'a> Planning<'a> {
         let mut owner = plan.clone();
         owner.prop = None;
         owner.entries.clear();
-        if plan.entries.is_empty() && matches!(plan.steps.last(), Some(Step::Iter(_))) {
+        let gathered = |step| matches!(step, &Step::Item(Collection::Gathered, _));
+        if plan.entries.is_empty()
+            && plan
+                .steps
+                .last()
+                .is_some_and(|step| matches!(step, Step::Iter(_)) || gathered(step))
+        {
             // An iteration, of a repeat or a sequence that writes some, or
-            // as the one component it holds shows.
+            // as the one component it holds shows; so what a collect
+            // gathers (`$c[1]`).
             owner.steps.pop();
             let owner = self.ar.push_ref(owner);
             if let Some(by) = self.settings_written(t, owner) {

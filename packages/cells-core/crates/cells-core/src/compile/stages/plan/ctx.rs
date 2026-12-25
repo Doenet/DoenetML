@@ -4384,8 +4384,7 @@ impl<'a> PlanCtx<'_, 'a> {
         )
     }
 
-    /// The `<collect>` of texts or booleans, or the repeat or sequence of
-    /// values, `p` names whole by a path of names alone, as a capped list's
+    /// The `<collect>` of values, or the repeat or sequence of them, `p` names whole by a path of names alone, as a capped list's
     /// items (#3847): a reference to how many it holds; one to each of its
     /// first `cap` (`$c[k]`), the missing value past its end, or to as many
     /// as the DoenetML writes, up to what a join reads; and one to each
@@ -4414,7 +4413,7 @@ impl<'a> PlanCtx<'_, 'a> {
         };
         if !matches!(
             crate::components::PropType::Is(component_type).value_kind(),
-            Some(ValueKind::Text | ValueKind::Boolean)
+            Some(ValueKind::Text | ValueKind::Boolean | ValueKind::Number | ValueKind::Math)
         ) {
             return None;
         }
