@@ -326,6 +326,36 @@ impl<'a> SourceReader<'a> {
             .or_else(|| self.ordered_entry_kind(ar, t, p))
     }
 
+    /// The kind of the one value `p`, planned from template `t`, names of a
+    /// collection by an index: an entry of a list or a sort (`$so[2]`), or
+    /// the value an iteration or a pick is (`$r[2]`). None for any other
+    /// reference, and for an item that is no value.
+    pub(in crate::compile) fn one_entry_kind(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> Option<EntryKind> {
+        let plan = &ar.refs[p.index()];
+        let one = match (&plan.entries[..], plan.steps.last()) {
+            ([EntryIndex { width: 1, .. }], _) => plan
+                .prop
+                .is_none_or(|rp| matches!(rp.sel, PropSel::At(PropAt::List))),
+            ([], Some(Step::Iter(_) | Step::Item(..))) => plan.prop.is_none(),
+            _ => false,
+        };
+        if !one || plan.then.is_some() {
+            return None;
+        }
+        match self.ref_value_kind(ar, t, p)? {
+            ValueKind::Number => Some(EntryKind::Number),
+            ValueKind::Text => Some(EntryKind::Text),
+            ValueKind::Boolean => Some(EntryKind::Boolean),
+            ValueKind::Math => Some(EntryKind::Math),
+            _ => None,
+        }
+    }
+
     /// The kind of an entry `p` names of a `<sort>` or `<shuffle>`, whose
     /// entries are of the kind of its operands (LISTS-1.2, #4185), when
     /// its record tells it: a written `type`, else its children, plain
