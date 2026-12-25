@@ -46,8 +46,10 @@ component! {
     scored: Item(credit, weight, justSubmitted, handGraded, responded),
     child_types { response: MatchResponse }
     submit: Copies(creditAchievedIfSubmit, credit),
-    sequence: [premiseOrder, matchState, currentResponses, submittedResponses]
-        written [matchState, submittedResponses],
+    sequence: [premiseOrder, matchState, currentResponses, submittedResponses, currentState, submittedState]
+        quiet [currentState, submittedState]
+        unnamed [currentState, submittedState]
+        written [matchState, submittedState],
     props {
         // Its label as text (INHERITANCE-1.9; `plan_label`).
         label: display { text },
@@ -56,6 +58,10 @@ component! {
         displayDigitsForCreditAchieved: echo("3"),
         numPremises: by_planner,
         numResponses: by_planner { read_by_action },
+        // The premises and the responses taking part (not hidden): bit `k`
+        // for item `k + 1`, in the order written.
+        activePremises: by_planner { read_by_action, unnamed },
+        activeResponses: by_planner { read_by_action, unnamed },
         // Rendered: a renderer names a response by its place shown, which
         // the bridge reads back through it (#3349).
         responseOrder: by_planner { rendered },
@@ -355,24 +361,46 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
 
     // Whether each item takes part: not hidden.
     let hide_of = |item: &Item, port: Port| item.inner.port(port);
-    let premise_active: Vec<Port> = premises
-        .iter()
-        .map(|p| {
-            // Not given is not hidden.
-            let hide = wiring.hidden(hide_of(p, premise::Props::PORTS.hide));
-            let hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
-            wiring.hidden(Source::op(
-                OpSpec::Sub,
-                vec![Arg::Const(1.0), Arg::Own(hidden)],
-            ))
-        })
-        .collect();
+    let active = |wiring: &mut ElemWiring, items: &[Item], hide: Port| -> Vec<Port> {
+        items
+            .iter()
+            .map(|item| {
+                // Not given is not hidden.
+                let hide = wiring.hidden(hide_of(item, hide));
+                let hidden = wiring.hidden(Source::computed_k(OpSpec::NanTo, hide, 0.0));
+                wiring.hidden(Source::op(
+                    OpSpec::Sub,
+                    vec![Arg::Const(1.0), Arg::Own(hidden)],
+                ))
+            })
+            .collect()
+    };
+    let premise_active = active(&mut wiring, &premises, premise::Props::PORTS.hide);
+    let response_active = active(&mut wiring, &responses, response::Props::PORTS.hide);
+    let active_premises = active_mask(&mut wiring, &premise_active);
+    let active_responses = active_mask(&mut wiring, &response_active);
 
     // The student's matches, and the credit they earn.
     let at = Props::PORTS;
     let masks: Vec<Wire> = (0..n).map(|_| Source::given(0.0).into()).collect();
     wiring.set_sequence("matchState", masks);
-    let mask_ports = wiring.sequence_ports("matchState");
+    // Those that take part: a match to a hidden response, or of a hidden
+    // premise, is none, though it is kept for when the item is shown.
+    let shown: Vec<Wire> = (wiring.sequence_ports("matchState").into_iter())
+        .zip(&premise_active)
+        .map(|(state, &premise)| {
+            Source::vector(
+                VecOp::Reduce {
+                    op: Reduction::MatchesShown,
+                    n: 3,
+                },
+                vec![state, at.activeResponses, premise],
+            )
+            .into()
+        })
+        .collect();
+    wiring.set_sequence("currentState", shown);
+    let mask_ports = wiring.sequence_ports("currentState");
     let mut credit_args = Vec::with_capacity(3 * n);
     for k in 0..n {
         credit_args.push(mask_ports[k]);
@@ -398,8 +426,12 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         .map(|&p| Source::computed(OpSpec::Sym(SymKind::MaskList), vec![p]).into())
         .collect();
     let empty = wiring.hidden(Source::constant(0.0));
-    let submitted: Vec<Wire> = (0..n)
-        .map(|_| Source::computed(OpSpec::Sym(SymKind::MaskList), vec![empty]).into())
+    // The matches last submitted, each a mask as `matchState`'s is, which
+    // the submit writes and `submittedResponses` lists.
+    let taken: Vec<Wire> = (0..n).map(|_| Source::given(0.0).into()).collect();
+    wiring.set_sequence("submittedState", taken);
+    let submitted: Vec<Wire> = (wiring.sequence_ports("submittedState").into_iter())
+        .map(|p| Source::computed(OpSpec::Sym(SymKind::MaskList), vec![p]).into())
         .collect();
     wiring.set_sequence(
         "premiseOrder",
@@ -495,6 +527,8 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     wiring.set_planned(Planned {
         numPremises: Wire::constant(n as f64),
         numResponses: Wire::constant(m as f64),
+        activePremises: active_premises,
+        activeResponses: active_responses,
         responseOrder: response_list,
         allowMultipleMatches: bool_wire(attrs.allowMultipleMatches),
         shuffleOrder: bool_wire(attrs.shuffleOrder),
@@ -525,6 +559,20 @@ fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         submitLabel: crate::components::containers::section::submit_label_if_read(ctx),
     });
     Ok(wiring)
+}
+
+/// The mask of the items of `active` (1 for each that takes part) that
+/// take part: bit `k` for item `k + 1`.
+pub(super) fn active_mask(wiring: &mut ElemWiring, active: &[Port]) -> Wire {
+    let mut mask: Option<Port> = None;
+    for (k, &a) in active.iter().enumerate() {
+        let bit = wiring.hidden(Source::computed_k(OpSpec::Mul, a, (1u64 << k) as f64));
+        mask = Some(match mask {
+            None => bit,
+            Some(m) => wiring.hidden(Source::computed(OpSpec::Add, vec![m, bit])),
+        });
+    }
+    mask.map_or(Wire::constant(0.0), Wire::own)
 }
 
 /// What a matching's (or a card sort's) item feedback is made of.
@@ -636,8 +684,8 @@ pub(super) fn item_feedback(wiring: &mut ElemWiring, of: ItemFeedbackOf<'_>) -> 
 
 /// The named sequences, by place.
 const MATCH_STATE: usize = 1;
-const CURRENT_RESPONSES: usize = 2;
-const SUBMITTED_RESPONSES: usize = 3;
+const CURRENT_STATE: usize = 4;
+const SUBMITTED_STATE: usize = 5;
 
 /// `setMatch(premise, response, matched)`: match (`matched` 1, the
 /// default) or unmatch premise `premise` to response `response`, each by
@@ -652,18 +700,25 @@ fn set_match(view: &ActionView<'_>, args: &[f64]) -> Vec<Request> {
     if view.value(at.disabled) == 1.0 {
         return Vec::new();
     }
-    let masks = view.sequence(MATCH_STATE);
+    let premises = view.sequence(MATCH_STATE).len();
     let index = |x: Option<&f64>, n: usize| -> Option<usize> {
         let x = *x?;
         (x.fract() == 0.0 && x >= 1.0 && x <= n as f64).then(|| x as usize - 1)
     };
     let m = view.value(at.numResponses) as usize;
-    let (Some(premise), Some(response)) = (index(args.first(), masks.len()), index(args.get(1), m))
+    let (Some(premise), Some(response)) = (index(args.first(), premises), index(args.get(1), m))
     else {
         return Vec::new();
     };
+    // A hidden item takes part in no match.
+    let shown = |mask: f64, k: usize| mask as u64 & (1 << k) != 0;
+    if !shown(view.value(at.activePremises), premise)
+        || !shown(view.value(at.activeResponses), response)
+    {
+        return Vec::new();
+    }
     let matched = args.get(2).is_none_or(|&x| x != 0.0);
-    let current = masks[premise] as u64;
+    let current = view.sequence(CURRENT_STATE)[premise] as u64;
     let bit = 1u64 << response;
     let next = if matched {
         if current & bit != 0 {
@@ -713,7 +768,7 @@ fn submit(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
         view.request(at.credit, credit),
         view.request(at.responseHasBeenSubmitted, 1.0),
     ];
-    requests.extend(view.copy_sequence(CURRENT_RESPONSES, SUBMITTED_RESPONSES));
+    requests.extend(view.copy_sequence(CURRENT_STATE, SUBMITTED_STATE));
     requests.push(view.request(at.justSubmitted, 1.0));
     requests.push(view.request(at.numSubmissions, view.value(at.numSubmissions) + 1.0));
     if credit < 1.0 {

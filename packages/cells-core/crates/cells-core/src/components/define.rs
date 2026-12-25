@@ -1291,12 +1291,14 @@ pub(crate) const fn find(defs: &[&PropDef], name: &str) -> Option<usize> {
 /// cells an entry, whose named sequences (`names`) are one cell an entry
 /// each, as many as the element's planner makes (a `<choiceInput>`'s
 /// `choiceOrder`, `selectedIndices` and `selectedValues`), those in
-/// `quiet` read by no renderer and those in `written` written by an
+/// `quiet` read by no renderer, those in `unnamed` no name an author
+/// writes, and those in `written` written by an
 /// action (an answer's `submittedIndices`). It has no rows and is no
 /// text of the element.
 pub(crate) const fn sequence_only(
     names: &'static [&'static str],
     quiet: &'static [&'static str],
+    unnamed: &'static [&'static str],
     written: &'static [&'static str],
 ) -> super::ListProp {
     super::ListProp {
@@ -1318,7 +1320,7 @@ pub(crate) const fn sequence_only(
         groups: &[],
         live: None,
         quiet,
-        unnamed: &[],
+        unnamed,
         written,
         sequence_lives: &[],
         own_hides: false,
@@ -1711,7 +1713,7 @@ macro_rules! component {
         $(counted: $cokind:ident $(($cowhen:ident))?,)?
         $(submit: $sbkind:ident ($($sbarg:tt)+),)?
         $(default_prop: $default:ident,)?
-        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
+        $(sequence: [$($seqname:ident),+ $(,)?] $(quiet [$($seqquiet:ident),+ $(,)?])? $(unnamed [$($sequnnamed:ident),+ $(,)?])? $(written [$($seqwritten:ident),+ $(,)?])?,)?
         props {
             $($pname:ident : $kind:ident $(($($karg:tt)*))? $({ $($opt:ident $(: $oval:ident)?),* $(,)? })?),* $(,)?
             $(.. $anch:ident)?
@@ -1855,6 +1857,7 @@ macro_rules! component {
                 $(.list($crate::components::define::sequence_only(
                     &[$(stringify!($seqname)),+],
                     &[$($(stringify!($seqquiet)),+)?],
+                    &[$($(stringify!($sequnnamed)),+)?],
                     &[$($(stringify!($seqwritten)),+)?],
                 )))?
                 $(.combined_props(&[$((stringify!($cname), &[$(stringify!($cpart)),+])),*]))?
