@@ -71,12 +71,15 @@ impl Seal<'_> {
             types: &mut types,
             walks: Default::default(),
             collects: Default::default(),
+            gathering: Vec::new(),
+            collect_loop: Vec::new(),
             math_rows: Default::default(),
             to_math_rows: Default::default(),
             has_symbol: Default::default(),
             reads: Default::default(),
             leaf_shapes: Default::default(),
         };
+        pass.check_collects().map_err(|f| vec![f])?;
         // Which element and port each template slot is, and who reads it.
         let mut owner: Vec<Vec<(ElemId, usize)>> = offs
             .iter()
@@ -382,6 +385,11 @@ struct Types<'s, 'a> {
     walks: HashMap<(TemplateId, RefId), (Walk, bool)>,
     /// What each collect gathers, by (template, element).
     collects: HashMap<(TemplateId, ElemId), Collected>,
+    /// The collects whose items are being found, each reached from the one
+    /// before.
+    gathering: Vec<(TemplateId, ElemId)>,
+    /// The first loop of collects found.
+    collect_loop: Vec<(TemplateId, ElemId)>,
     /// The collects of maths that gather entries of a list of maths, which
     /// are no elements (`collect.list-entries`, #3849).
     math_rows: HashSet<(TemplateId, ElemId)>,
@@ -1754,7 +1762,17 @@ impl<'s, 'a> Types<'s, 'a> {
         if let Some(found) = self.collects.get(&key) {
             return found.clone();
         }
+        // One that gathers from itself, or through another, is found as it
+        // is reached again ([`Self::check_collects`]).
+        if let Some(k) = self.gathering.iter().position(|&on| on == key) {
+            if self.collect_loop.is_empty() {
+                self.collect_loop = self.gathering[k..].to_vec();
+            }
+            return Collected::default();
+        }
+        self.gathering.push(key);
         let found = self.collected_uncached(t, e, component_type);
+        self.gathering.pop();
         self.collects.insert(key, found.clone());
         found
     }
@@ -1944,6 +1962,47 @@ impl<'s, 'a> Types<'s, 'a> {
             }
             Body::Plain => {}
         }
+    }
+
+    /// No collect gathers from itself (`<collect name="c" from="$c"/>`, one
+    /// in the group or the repeat it gathers from), nor through another: a
+    /// loop, whose items would hold themselves, marked at each `from`
+    /// written on it and boxing the collects (NAMES-1.7).
+    fn check_collects(&mut self) -> std::result::Result<(), Failure> {
+        for t in self.seal.template_ids() {
+            for e in ElemId::below(self.seal.view(t).elems.len()) {
+                let tpl = self.seal.view(t);
+                let Body::Collect { component_type } = tpl.row(e).body else {
+                    continue;
+                };
+                if tpl.is_box(e) {
+                    continue;
+                }
+                self.collected(t, e, component_type);
+                let on = std::mem::take(&mut self.collect_loop);
+                let Some(&(lt, le)) = on.first() else {
+                    continue;
+                };
+                let mut marks = Vec::new();
+                for &(t, e) in &on {
+                    if let Some(from) = self.seal.view(t).plan(e).from {
+                        marks.push(self.seal.ar.refs[from.index()].node);
+                    }
+                }
+                marks.sort_unstable();
+                marks.dedup();
+                let nodes = on.iter().map(|&(t, e)| self.row(t, e).node);
+                return Err(Failure {
+                    error: Error::CycleAt {
+                        label: elem_label(self.seal.dast, self.row(lt, le)),
+                        marks,
+                        boxes: nodes.skip(1).collect(),
+                    },
+                    node: Some(self.row(lt, le).node),
+                });
+            }
+        }
+        Ok(())
     }
 
     /// Every interface name a reference uses holds one kind of value per

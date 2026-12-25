@@ -886,6 +886,10 @@ impl Outlining<'_> {
                 .ok()
                 .flatten()
                 .unwrap_or(group);
+            // An item in error boxes the repeat, as what reads any other:
+            // the copy of it below has no node of its own to box.
+            self.rd()
+                .read_referent(&self.ar, self.boxes.visible(&self.tables), bt, rp)?;
             let r = self.add_synthetic(bt, ty, StrId::NONE);
             self.outlined_mut(bt).elems[r.index()].extend = Some(rp);
             self.expand_container_copy(bt, r)?;
