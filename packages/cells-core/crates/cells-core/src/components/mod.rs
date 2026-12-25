@@ -3419,7 +3419,7 @@ mod tests {
         // `text_written_at`: a point reading a math that is an array (#3371).
         // `live_repeat_objects`: a constraint to a repeat whose count
         // follows a value (#3380).
-        const PLAN_CTX_METHODS: usize = 276;
+        const PLAN_CTX_METHODS: usize = 277;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
