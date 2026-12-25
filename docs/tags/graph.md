@@ -3532,13 +3532,6 @@ steps:
     - { do: typeText, name: pos2, value: left, expect: { renders: { item2: { positionFromAnchor: lowerright } } } }
     - { do: setBoolean, name: dis1, value: true, expect: { references: [ { ref: $item1.disabled, value: true } ] } }
     - { do: setBoolean, name: dis2, value: false, expect: { references: [ { ref: $item2.disabled, value: true } ] } }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
-        fails:
-            - "renders item1: anchor is"
-            - "renders item2: anchor is"
 ```
 
 ```yaml case
@@ -4028,13 +4021,6 @@ steps:
     - { do: typeText, name: pos, value: right, expect: { renders: { c1: { positionFromAnchor: right }, t1: { positionFromAnchor: right } } } }
     - { do: setBoolean, name: bdis, value: false, expect: { references: [{ ref: $c2.disabled, value: true }] } }
     - { do: setBoolean, name: tbdis, value: false, expect: { references: [{ ref: $t2.disabled, value: true }] } }
-expectedFailures:
-    cells:
-        ref: "#4237"
-        reason: "a drag moves a button whose draggable, given by an input, is false, or that fixLocation holds: the bridge's drag of an anchor doesn't ask for it"
-        fails:
-            - "renders c1: anchor is"
-            - "renders t2: anchor is"
 ```
 
 ```yaml case
