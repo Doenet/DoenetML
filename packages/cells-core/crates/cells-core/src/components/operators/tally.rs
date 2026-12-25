@@ -147,9 +147,6 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         });
         return Ok(wiring);
     }
-    if attrs.r#type.is_none() {
-        super::sort::refuse_shown_values(ctx, &entries)?;
-    }
     // Plain text is maths, as a sort reads it (TYPES-2.6, #4180).
     let pieces = pieces_of(ctx, attrs.r#type.as_deref(), &entries, true);
     // Every item written as text, or as a `<number>`, `<math>` or `<text>`
