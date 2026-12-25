@@ -117,6 +117,21 @@ impl ActionView<'_> {
         self.math.borrow_mut().push((cells[prop], e));
     }
 
+    /// In place of what `requests` ask of math prop `prop` of component
+    /// `comp`, expression `e`: a number an `<updateValue>` writes as what is
+    /// typed in a math input (#3592), stored as [`Self::request_math`]'s.
+    pub(crate) fn instead_as_math(
+        &self,
+        comp: CompIdx,
+        prop: usize,
+        e: Expr,
+        requests: &mut Vec<Request>,
+    ) {
+        let cell = self.doc.comp_cells(comp)[prop];
+        requests.retain(|r| r.cell != cell);
+        self.math.borrow_mut().push((cell, e));
+    }
+
     /// A request for `value` on prop `prop` of the component, which must be
     /// one an action may write: marked `written_by_action` or
     /// `interactive` (ADR 0018).

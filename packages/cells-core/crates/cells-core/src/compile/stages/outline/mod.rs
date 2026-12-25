@@ -853,6 +853,10 @@ impl<'a> Outlining<'a> {
         let ty = ComponentType::from_tag(&tag);
         if ty.is_some_and(crate::components::operators::over_math::gives_math_read) {
             self.operator_read = Some(self.operator_read_of(el, given.clone()));
+        } else if ty.is_some_and(|ty| ty.takes_submissions() || ty.plays(Role::Award)) {
+            // So do an answer's and its award's, a `<when>`'s aside
+            // (#3740, #3704).
+            self.operator_read = Some(self.operator_read_of(el, given.clone()));
         } else if ty.is_some_and(crate::components::operators::over_math::gives_function_refs) {
             // Only its `referencesAreFunctionSymbols`, read here.
             let around = given.clone().unwrap_or_default();

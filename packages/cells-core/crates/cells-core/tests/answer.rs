@@ -1526,6 +1526,35 @@ fn a_text_list_marked_is_response_is_one_response_of_its_entries() {
     assert_eq!(doc.rendered_text(p), "1| there |hello|1");
 }
 
+/// An answer directly in an iteration whose content is one reference, to
+/// the iteration's value or to a list written unordered beside it: it is
+/// compared with what that names, never a panic.
+#[test]
+fn an_answer_in_a_repeat_holding_one_reference_compares_with_it() {
+    let credit = |src: &str, typed: &str| {
+        let mut doc = load(src).unwrap();
+        let a = doc.resolve_path("r[2].a").expect("the second answer");
+        let input = (0..doc.n_components() as u32)
+            .map(cells_core::CompIdx::new)
+            .find(|&c| doc.parent(c) == Some(a) && doc.component_type(c).tag() == "mathInput")
+            .expect("its input");
+        let cell = doc.prop_cells(input, "expr").unwrap()[0];
+        let value = doc.parse_math_for(input, typed).unwrap();
+        doc.request(&[cells_core::Request { cell, value }]);
+        doc.submit(a);
+        doc.cells[doc.prop_cells(a, "creditAchieved").unwrap()[0].index()]
+    };
+    let value = r#"<repeat name="r" for="4 5" valueName="v"><answer name="a">$v</answer></repeat>"#;
+    assert_eq!((credit(value, "5"), credit(value, "4")), (1.0, 0.0));
+    let list = |unordered: &str| {
+        format!(
+            r#"<repeat name="r" for="4 5" valueName="v"><setup><list name="l" {unordered}>1 $v</list></setup><answer name="a">$l</answer></repeat>"#
+        )
+    };
+    assert_eq!(credit(&list("unordered"), "5,1"), 1.0);
+    assert_eq!(credit(&list(""), "5,1"), 0.0);
+}
+
 /// A `<list>` in a when holding alone the reference an award's
 /// `referencesAreResponses` names (a repeat's points) is that response:
 /// one value of its entries, which the award compares (#3668).
@@ -2133,5 +2162,50 @@ fn an_answer_in_an_extended_conditional_is_just_submitted_by_either() {
         }
         common::type_into(&mut doc, "e.ans.mi", "x");
         assert_eq!(shown(&doc), ["false, false"; 2], "{condition}");
+    }
+}
+
+/// A boolean answer whose `<when>` names its own input records it once, and
+/// several booleans among the responses are written `true` or `false`.
+#[test]
+fn a_boolean_response_is_recorded_once_and_written_as_one() {
+    let doc = load(
+        r#"<answer name="a"><booleanInput name="i"/><award><when>$i</when></award></answer>
+        <answer name="b"><booleanInput name="j"/><booleanInput name="k"/><award><when>$j and $k</when></award></answer>
+        <p name="p">$b.currentResponses</p>"#,
+    )
+    .unwrap();
+    let names = |n: &str| doc.answer_response_names(doc.resolve_path(n).unwrap());
+    assert_eq!(names("a"), [Some("i".to_string())]);
+    assert_eq!(names("b"), [Some("j".to_string()), Some("k".to_string())]);
+    let p = doc.resolve_path("p").unwrap();
+    assert_eq!(doc.rendered_text(p), "false, false");
+}
+
+/// An answer that extends or copies a component of another type is an error
+/// at it, whatever is written in it: the input outlining made for it was
+/// planned by no one, and the load panicked.
+#[test]
+fn an_answer_made_from_another_type_is_an_error() {
+    for from in [
+        "<text name=\"t\">7</text>",
+        "<number name=\"t\">7</number>",
+        "<p name=\"t\">7</p>",
+    ] {
+        for how in ["extend", "copyWithState"] {
+            for inside in ["", "x", "<award>x</award>", "<math>x</math>"] {
+                let src = format!(r#"{from}<answer name="b" {how}="$t">{inside}</answer>"#);
+                let doc = cells_core::testing::test_utils::load(&src).unwrap();
+                let codes: Vec<&str> = (doc.diagnostics().iter())
+                    .filter(|d| d.kind == cells_core::DiagnosticKind::Error)
+                    .map(|d| d.code)
+                    .collect();
+                assert_eq!(codes.len(), 1, "{src}: {codes:?}");
+                assert!(
+                    ["doenet-e0063", "doenet-e0065"].contains(&codes[0]),
+                    "{src}: {codes:?}"
+                );
+            }
+        }
     }
 }

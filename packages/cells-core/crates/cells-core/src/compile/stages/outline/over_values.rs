@@ -622,8 +622,7 @@ impl Outlining<'_> {
             && d.children(el.node)
                 .iter()
                 .all(|&n| d.kind(n) == NodeKind::Text)
-            && d.attrs(el.node)
-                .all(|a| matches!(d.attr_name(a), "name" | "type" | "asList" | "maxNumber"));
+            && d.attrs(el.node).all(|a| over_value_reads(d.attr_name(a)));
         // A bare copy of such a list has one of its own, of the same pieces
         // (#4106): its extend dropped, the list it copies kept.
         match own {
@@ -876,11 +875,7 @@ impl Outlining<'_> {
                 {
                     continue;
                 }
-                let kids = d.children(el.node);
-                let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
-                if kids.iter().any(|&n| d.kind(n) != NodeKind::Text)
-                    && kids.iter().filter(|&&n| !blank(n)).count() > 1
-                {
+                if self.holds_several_items(el.node) {
                     out.push((TemplateId::from_index(ti), ElemId::from_index(ei)));
                 }
             }
@@ -1330,13 +1325,20 @@ impl Outlining<'_> {
     /// value alone would be drawn as a label. A linked copy of what holds
     /// the reference holds that `$ref` child too, so each of its holders
     /// that is drawn in a graph gets an element of its own.
+    ///
+    /// So is a bare reference to a joined list (`$e $h`), or to one with a
+    /// `hide`, where its holder only shows it: the list or an item of it
+    /// that is hidden is not shown there (LISTS-1.5), which the list's one
+    /// value can't say.
     pub(super) fn make_drawn_refs(&mut self) {
         for (t, id) in std::mem::take(&mut self.work.macros) {
             let holds = |kids: &[Child]| {
                 kids.iter()
                     .any(|c| matches!(c, Child::Macro(k) if *k == id))
             };
-            let Some((p, over)) = self.drawn_ref(t, id) else {
+            let list = self.joined_list_ref(t, id);
+            let in_graph = list.is_none();
+            let Some((p, over)) = list.or_else(|| self.drawn_ref(t, id)) else {
                 self.work.macros.push((t, id));
                 continue;
             };
@@ -1348,7 +1350,11 @@ impl Outlining<'_> {
                 .chain(at_top)
                 .collect();
             for holder in holders {
-                if self.drawn_in_graph(t, holder) {
+                let drawn = match in_graph {
+                    true => self.drawn_in_graph(t, holder),
+                    false => self.shown_there(t, holder),
+                };
+                if drawn {
                     let e = self.make_drawn(t, holder, p, over);
                     let kids = match holder {
                         Some(h) => &mut self.outlined_mut(t).elems[h.index()].children,
@@ -1394,6 +1400,116 @@ impl Outlining<'_> {
             self.ar.truncate_refs(n);
         }
         found
+    }
+
+    /// What `$ref` child `id` of template `t` names when that is a joined
+    /// list, or one with a `hide`, whole, with the list's type.
+    fn joined_list_ref(&mut self, t: TemplateId, id: RefChildId) -> Option<(RefId, ComponentType)> {
+        let RefChild { node: m, owner, .. } = self.outlined(t).ref_children[id.index()];
+        if self.boxes.prior.contains(&m) {
+            return None;
+        }
+        let scope = owner.map_or(ROOT_SCOPE, |e| self.rd().child_scope(t, e));
+        let n = self.ar.refs.len();
+        let found = Reader::new(self.dast, &self.settled)
+            .plan_ref_naming(&mut self.ar, t, scope, m)
+            .ok()
+            .and_then(|p| {
+                let x = self.names_whole(p)?;
+                let up = self.rd().template_up(t, self.ar.refs[p.index()].hops);
+                let ty = self.outlined(up).elems[x.index()].component_type;
+                let whole = ty.is_over_value() || whole_type(ty) == Some(ty);
+                (whole && !ty.lists_points() && self.may_hide_items(up, x, 0)).then_some((p, ty))
+            });
+        if found.is_none() {
+            self.ar.truncate_refs(n);
+        }
+        found
+    }
+
+    /// Whether list `x` of template `t`, or the list it is again, joins
+    /// several items or writes a `hide`.
+    fn may_hide_items(&mut self, t: TemplateId, x: ElemId, depth: usize) -> bool {
+        let el = &self.outlined(t).elems[x.index()];
+        let (node, scope, extend) = (el.node, el.name_scope, el.extend);
+        if node == NodeId::NONE || depth > 16 {
+            return false;
+        }
+        if self.holds_several_items(node) || self.dast.attr_peek(node, "hide").is_some() {
+            return true;
+        }
+        let n = self.ar.refs.len();
+        let again = match (extend, self.only_element(t, x)) {
+            (Some(p), _) => Some(p),
+            (None, Some(k)) => return self.may_hide_items(t, k, depth + 1),
+            (None, None) => {
+                // An extend a list over a value was made from is no longer
+                // the element's: read as written.
+                let d = self.dast;
+                d.attrs(node)
+                    .find(|&a| crate::dast::is_extend_attr(d.attr_name(a)))
+                    .map_or_else(
+                        || {
+                            d.children(node)
+                                .iter()
+                                .copied()
+                                .find(|&n| d.kind(n) == NodeKind::Macro)
+                        },
+                        |a| self.rd().single_macro(a),
+                    )
+                    .and_then(|m| {
+                        Reader::new(self.dast, &self.settled)
+                            .plan_ref_naming(&mut self.ar, t, scope, m)
+                            .ok()
+                    })
+            }
+        };
+        let found = again
+            .and_then(|p| Some((self.names_whole(p)?, self.ar.refs[p.index()].hops)))
+            .is_some_and(|(of, hops)| {
+                let up = self.rd().template_up(t, hops);
+                self.may_hide_items(up, of, depth + 1)
+            });
+        self.ar.truncate_refs(n);
+        found
+    }
+
+    /// Whether list `node` holds a reference or an element among other
+    /// items.
+    fn holds_several_items(&self, node: NodeId) -> bool {
+        let d = self.dast;
+        let kids = d.children(node);
+        let blank = |n: NodeId| d.kind(n) == NodeKind::Text && d.str(n).trim().is_empty();
+        kids.iter().any(|&n| d.kind(n) != NodeKind::Text)
+            && kids.iter().filter(|&&n| !blank(n)).count() > 1
+    }
+
+    /// Whether the children of `owner` (the template's own when None) are
+    /// only shown: the document's, a block's, or those of a group, a repeat
+    /// or a choice that are.
+    fn shown_there(&self, mut t: TemplateId, mut owner: Option<ElemId>) -> bool {
+        loop {
+            let Some(e) = owner else {
+                let Some((pt, pe)) = self.outlined(t).parent else {
+                    return true;
+                };
+                (t, owner) = (pt, Some(pe));
+                continue;
+            };
+            let el = &self.outlined(t).elems[e.index()];
+            if matches!(
+                el.component_type.tag(),
+                "document" | "p" | "div" | "li" | "section"
+            ) {
+                return true;
+            }
+            if !el.component_type.plays(Role::Group)
+                && !matches!(el.body, Body::Repeat { .. } | Body::Choice(_))
+            {
+                return false;
+            }
+            owner = Some(el.name_scope).filter(|&s| s != ROOT_SCOPE && s != e);
+        }
     }
 
     /// The list of type `over` reading reference `p`, made among the

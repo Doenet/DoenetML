@@ -93,6 +93,9 @@ fn written(
         Some(pieces) => pieces?,
         None => match (extend, ctx.record().list_pieces()) {
             (Some(p), _) | (None, &[ListPiece::Reference(p) | ListPiece::Element(p)]) => {
+                if extend.is_none() {
+                    ctx.piece_rows(&[ListPiece::Reference(p)]);
+                }
                 // Over a list of maths written whole: its text, each entry
                 // as it is written (REFERENCES-2.2).
                 if let Ok(Some(ty)) = ctx.reference_type(p)

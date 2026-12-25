@@ -204,19 +204,6 @@ expectedFailures:
         fails:
             - "after step 1 (setBoolean): shows"
             - "after step 2 (reload): shows"
-    cells:
-        ref: "#3840, #3881"
-        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load); an extend of a <conditionalContent> is refused"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$e.p\" name=\"ep\" />"'
 ```
 
 ```yaml case
@@ -239,17 +226,6 @@ steps:
       expect: { shows: "[false] t: [hi] t: [hi]" }
     - do: reload
       expect: { shows: "[false] t: [hi] t: [hi]" }
-expectedFailures:
-    cells:
-        ref: "#3840"
-        reason: "a copy of a name every case writes, written in a case of another <conditionalContent>, is refused (it would hold the case shown at load), so cc2 shows nothing"
-        fails:
-            - "after the load: shows"
-            - 'after the load: unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - "after step 1 (setBoolean): shows"
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
-            - "after step 2 (reload): shows"
-            - 'after step 2 (reload): unexpected error cells-unsupported at "<p copy=\"$cc.p\" name=\"cp\" />"'
 ```
 
 ```yaml case
@@ -1897,15 +1873,10 @@ expect: { showsOf: [{ name: p, shows: "(7,8)|(7,8)|(7,8)|(9,8)|(7,8)|(1,2)" }] }
 expectedFailures:
     cells:
         ref: "#4358"
-        reason: "a copy of a property that is a point is refused"
+        reason: "a copy of a property that is a vector is refused"
         fails:
             - "after the load: p shows"
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"A\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"B\"'
             - 'after the load: unexpected error cells-unsupported at "<vector name=\"C\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"D\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"E\"'
-            - 'after the load: unexpected error cells-unsupported at "<point name=\"F\"'
 ```
 
 ```yaml case

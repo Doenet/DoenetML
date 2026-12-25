@@ -351,6 +351,8 @@ impl<'a> SourceReader<'a> {
                         return None;
                     };
                     up = template;
+                    // An iteration named whole is its one component.
+                    target = self.one_elem(template);
                 }
                 _ => return None,
             }
@@ -543,7 +545,13 @@ impl<'a> SourceReader<'a> {
     /// `<sampleRandomNumbers>` with no `numSamples`), which it stands for:
     /// a scalar, with no entries (CHOICES-1.5, NAMES-1.3, #4547). An extend
     /// or a copy of one is as its source.
-    fn makes_one_value(&self, ar: &Arenas, t: TemplateId, e: ElemId, depth: usize) -> bool {
+    pub(in crate::compile) fn makes_one_value(
+        &self,
+        ar: &Arenas,
+        t: TemplateId,
+        e: ElemId,
+        depth: usize,
+    ) -> bool {
         let el = &self.outlined(t).elems[e.index()];
         let tag = el.component_type.tag();
         // A multivariate sample is a tuple, which has entries.
@@ -1415,7 +1423,14 @@ impl<'a> SourceReader<'a> {
                         .is_some_and(|a| self.single_macro(a) == Some(m))
             })
         };
-        if !read_as_math && (!read.always || (read.is_the_points() && repeated())) {
+        if !read_as_math
+            && (!read.always
+                || if read.is_the_points() {
+                    repeated()
+                } else {
+                    self.takes_a_live_point(m)
+                })
+        {
             return;
         }
         if !read_as_math {
@@ -1566,8 +1581,8 @@ impl<'a> SourceReader<'a> {
 
     /// The third coordinate and the count of coordinates of the point of a
     /// shape reference `p` of template `t` names whole (`$pg.vertices[2]`),
-    /// where the shape has as many dimensions as a value's points
-    /// (ADR 0137). None for any other.
+    /// where the shape is in space, or has as many dimensions as a value's
+    /// points (ADR 0137). None for any other.
     pub(in crate::compile) fn live_vertex(
         &self,
         ar: &mut Arenas,
@@ -1577,7 +1592,7 @@ impl<'a> SourceReader<'a> {
     ) -> Option<[RefId; 2]> {
         let read = self.spatial_read(ar, t, p, depth)?;
         // The list of its points is no one point.
-        if read.always || read.third || read.is_the_points() {
+        if read.third || read.is_the_points() {
             return None;
         }
         read.third_and_dims(ar, ar.refs[p.index()].clone())
@@ -1601,6 +1616,32 @@ impl<'a> SourceReader<'a> {
         let mut plan = ar.refs[p.index()].clone();
         plan.hops += 1;
         read.third_and_dims(ar, plan)
+    }
+
+    /// Whether reference `m` is where a point of a value's dimension gives
+    /// all its coordinates: alone in a point or what one or a vector takes
+    /// its value from, or among the points of a shape that may be in space.
+    fn takes_a_live_point(&self, m: NodeId) -> bool {
+        let d = self.dast;
+        (0..d.len()).map(NodeId::from_index).any(|n| {
+            if d.kind(n) != NodeKind::Element {
+                return false;
+            }
+            let of = |a: AttrId| (d.attr_children(a).contains(&m)).then(|| d.attr_name(a));
+            let attribute = d.attrs(n).find_map(of);
+            match (d.str(n), attribute) {
+                ("point", None) => {
+                    d.children(n).contains(&m)
+                        && d.children(n)
+                            .iter()
+                            .all(|&c| c == m || self.is_not_content(c))
+                }
+                ("point", Some(name)) => matches!(name, "extend" | "copy" | "coords"),
+                ("vector", Some(name)) => matches!(name, "tail" | "head"),
+                ("polygon" | "polyline", Some(name)) => name == "vertices",
+                _ => false,
+            }
+        })
     }
 
     /// Whether reference `m` is written in the content of an element that
@@ -3232,6 +3273,7 @@ impl<'a> SourceReader<'a> {
                             k + 1
                         ),
                         mark: m,
+                        args: Box::default(),
                     });
                 };
                 let ty = self.outlined(st).elems[x.index()].component_type;
@@ -3239,6 +3281,13 @@ impl<'a> SourceReader<'a> {
                     None => first = Some(ty),
                     Some(f) if f != ty => {
                         return Err(Error::NameTypeChangesWithBranch {
+                            args: Box::new(crate::diagnostics::type_change_args(
+                                &format!("${display}"),
+                                name,
+                                "item",
+                                "<repeat>",
+                                ("tags", "firstType", f.tag(), "secondType", ty.tag()),
+                            )),
                             written: format!("${display}"),
                             choice: "the items of <repeat for>".into(),
                             name: name.into(),
@@ -3945,6 +3994,7 @@ impl<'a> SourceReader<'a> {
                                     name.trim()
                                 ),
                                 mark: m,
+                                args: Box::default(),
                             });
                         }
                         let container = {
@@ -8052,6 +8102,7 @@ impl<'a> SourceReader<'a> {
                 name,
                 reason,
                 mark: m,
+                args: Box::default(),
             });
         }
         let (def, type0) = (self.choice(cid), *types.first()?);
@@ -8060,6 +8111,13 @@ impl<'a> SourceReader<'a> {
         {
             let choice = self.elem_label(def.at.0, def.at.1);
             let what = if def.reactive { "case" } else { "option" };
+            let args = Box::new(crate::diagnostics::type_change_args(
+                &written,
+                &name,
+                what,
+                &choice,
+                ("tags", "firstType", type0.tag(), "secondType", ty.tag()),
+            ));
             return Some(Error::NameTypeChangesWithBranch {
                 written,
                 reason: format!(
@@ -8070,6 +8128,7 @@ impl<'a> SourceReader<'a> {
                 choice,
                 name,
                 mark: m,
+                args,
             });
         }
         Some(Error::Unsupported(format!(
@@ -8162,8 +8221,16 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${}", self.dast.macro_written(m));
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", "group", "secondType", one.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${}", self.dast.macro_written(m)),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -8171,6 +8238,7 @@ impl<'a> SourceReader<'a> {
                 one.tag(),
             ),
             mark: m,
+            args,
         })
     }
 
@@ -8215,6 +8283,7 @@ impl<'a> SourceReader<'a> {
                         choice,
                         name,
                         mark: m,
+                        args: Box::default(),
                     });
                 }
             }
@@ -8227,6 +8296,13 @@ impl<'a> SourceReader<'a> {
         {
             return None;
         }
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            ("tags", "firstType", first.tag(), "secondType", other.tag()),
+        ));
         Some(Error::NameTypeChangesWithBranch {
             written,
             reason: format!(
@@ -8237,6 +8313,7 @@ impl<'a> SourceReader<'a> {
             choice,
             name,
             mark: m,
+            args,
         })
     }
 
@@ -8740,6 +8817,7 @@ impl<'a> SourceReader<'a> {
                 who_holds(def, &several),
             ),
             mark: m,
+            args: Box::default(),
         })
     }
 
@@ -8927,6 +9005,7 @@ impl<'a> SourceReader<'a> {
                 "an index after {container} reaches into what the {shown} holds, which must be one component of one type in every {branch}, and {detail}"
             ),
             mark,
+            args: Box::default(),
         }
     }
 
@@ -8985,6 +9064,7 @@ impl<'a> SourceReader<'a> {
                 b.tag(),
             ),
             mark,
+            args: Box::default(),
         })
     }
 
@@ -9273,8 +9353,22 @@ impl<'a> SourceReader<'a> {
         let what = if def.reactive { "case" } else { "option" };
         let choice = self.elem_label(def.at.0, def.at.1);
         let name = self.names().path_text(id);
+        let written = format!("${display}");
+        let args = Box::new(crate::diagnostics::type_change_args(
+            &written,
+            &name,
+            what,
+            &choice,
+            (
+                "items",
+                "firstItemType",
+                i0.tag(),
+                "secondItemType",
+                i1.tag(),
+            ),
+        ));
         Some(Error::NameTypeChangesWithBranch {
-            written: format!("${display}"),
+            written,
             choice: choice.clone(),
             name: name.clone(),
             reason: format!(
@@ -9283,6 +9377,7 @@ impl<'a> SourceReader<'a> {
                 i1.tag(),
             ),
             mark: m,
+            args,
         })
     }
 

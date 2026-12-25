@@ -31,7 +31,7 @@ impl ComponentType {
         Some(match self {
             C::Math | C::Function => CommaFix::List,
             C::Number | C::Integer => CommaFix::Number,
-            C::Point | C::Vector | C::Interval => CommaFix::Brackets,
+            C::Point | C::Vector | C::Interval | C::Matrix => CommaFix::Brackets,
             C::MathInput => CommaFix::ListInput,
             _ => return None,
         })

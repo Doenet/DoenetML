@@ -445,11 +445,18 @@ fn new_value(
         Some("boolean") => return super::trigger_when(ctx, Some(v), wiring),
         Some("text") => {
             return match v.value {
-                ChildValue::Reference(p) => Ok(Source::reference(p).into()),
+                // As text shows it, a math its text (ACTIONS-1.3, #3592).
+                ChildValue::Reference(p) => {
+                    Ok(crate::components::values::text::text_of(ctx, wiring, p).into())
+                }
                 ChildValue::Text { id: Some(id), .. } => {
                     Ok(Wire::given_text(GivenId::Attr(attr::newValue, 0), id))
                 }
-                _ => match ctx.content_joined(&v, wiring, |_, _, p| Source::reference(p))? {
+                _ => match ctx.content_joined(
+                    &v,
+                    wiring,
+                    crate::components::values::text::text_of,
+                )? {
                     Some(joined) => Ok(joined.into()),
                     None => Err(crate::error::Error::Unsupported(
                         "<updateValue type=\"text\"> with an element in its new value".into(),
@@ -511,6 +518,38 @@ const CHOICE_TEXTS: usize = 3;
 
 fn update(view: &ActionView<'_>, _args: &[f64]) -> Vec<Request> {
     let at = Props::AT;
+    // An input's `immediateValue`: what is typed in it, not yet entered
+    // (#3592), as the reader's typing sets it.
+    let typed = [
+        (
+            ComponentType::TextInput,
+            super::text_input::Props::AT.immediateValue,
+        ),
+        (
+            ComponentType::MathInput,
+            super::math_input::Props::AT.immediateValue,
+        ),
+        (
+            ComponentType::CodeEditor,
+            super::code_editor::Props::AT.immediateValue,
+        ),
+    ];
+    if let Some(input) = typed
+        .into_iter()
+        .find_map(|(ty, of)| view.owner_of(at.target, ty, of))
+    {
+        let new = view.value(at.newValue);
+        let mut requests = view.act_with(input, "updateImmediateValue", &[new]);
+        // A math input's edit is an expression: a number, as math.
+        if view.type_of(input) == ComponentType::MathInput
+            && !view.holds_math(at.newValue)
+            && new.is_finite()
+        {
+            let edit = super::math_input::Props::AT.immediateEdit;
+            view.instead_as_math(input, edit, crate::sym::engine::number(new), &mut requests);
+        }
+        return requests;
+    }
     let prop = match (view.holds_math(at.newValue), view.holds_math(at.targetExpr)) {
         (true, true) => at.targetExpr,
         // A point of one coordinate (`$Q.xs`, #2989) holds a number, no

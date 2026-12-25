@@ -58,7 +58,7 @@ impl Built {
         for c in CompIdx::below(self.components.len()) {
             let component_type = self.component_type(c);
             let cells = self.comp_cells(c);
-            let Some(&flag) = component_type.disabled_prop().and_then(|pi| cells.get(pi)) else {
+            let Some(&flag) = component_type.stopped_by().and_then(|pi| cells.get(pi)) else {
                 continue;
             };
             if flag.index() < self.n_const && self.cells[flag.index()] == 0.0 {
@@ -103,11 +103,12 @@ impl Built {
     }
 
     /// Whether component `c` is disabled: its `disabled` cell is set
-    /// (ADR 0122). A consumer may write no prop of it then.
+    /// (ADR 0122), where that stops it ([`ComponentType::stopped_by`]). A
+    /// consumer may write no prop of it then.
     pub fn comp_disabled(&self, c: CompIdx) -> bool {
         let cells = self.comp_cells(c);
         self.component_type(c)
-            .disabled_prop()
+            .stopped_by()
             .and_then(|pi| cells.get(pi))
             .is_some_and(|&flag| self.flag_set(flag))
     }

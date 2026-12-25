@@ -452,6 +452,7 @@ impl Document {
         // After the first pass no student has changed a value yet, so a
         // seeded cell takes its seed again, from the counts the pass stamps.
         let mut math = MathStore::default();
+        math.engine.set_words(&options.words);
         let (built, session, _) = settle(compiled, &session, &mut math, Counts::default(), true)?;
         let mut doc = Document::new(built, session, math, Loaded::of(compiled.clone()));
         doc.set_auto_submit(options.auto_submit);

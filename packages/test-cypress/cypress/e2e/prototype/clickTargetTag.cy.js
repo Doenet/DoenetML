@@ -4,7 +4,6 @@
  * found by author name (#3352). A case that fails for a recorded reason is a
  * known failure naming its issue (`knownFailure` in `./prototype.js`).
  */
-import { knownFailure } from "./prototype";
 describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
     beforeEach(() => {
         cy.clearIndexedDB();
@@ -63,32 +62,27 @@ describe("Prototype Click target tests", { tags: ["@group4"] }, function () {
         cy.get("#n").should("have.text", "3");
     });
 
-    knownFailure(
-        "#2927",
-        "the cells core makes a fixed text a click target",
-        "no button for a fixed target or a text without a listener",
-        () => {
-            cy.window().then(async (win) => {
-                win.postMessage(
-                    {
-                        usePrototype: true,
-                        doenetML: `
+    it("no button for a fixed target or a text without a listener", () => {
+        cy.window().then(async (win) => {
+            win.postMessage(
+                {
+                    usePrototype: true,
+                    doenetML: `
     <p><text name="fixedT" fixed>fixed</text> <text name="plain">plain</text> <text name="other">other</text></p>
     <p>Count: <number name="n">0</number></p>
     <updateValue target="$n" newValue="$n+1" triggerWhenObjectsClicked="$fixedT" triggerWith="$plain" hide />
     `,
-                    },
-                    "*",
-                );
-            });
+                },
+                "*",
+            );
+        });
 
-            cy.get("#n").should("have.text", "0");
-            cy.get("#fixedT").parent().should("not.match", '[role="button"]');
-            cy.get("#plain").parent().should("not.match", '[role="button"]');
-            cy.get("#other").parent().should("not.match", '[role="button"]');
-            cy.get(".doenet-click-target").should("not.exist");
-        },
-    );
+        cy.get("#n").should("have.text", "0");
+        cy.get("#fixedT").parent().should("not.match", '[role="button"]');
+        cy.get("#plain").parent().should("not.match", '[role="button"]');
+        cy.get("#other").parent().should("not.match", '[role="button"]');
+        cy.get(".doenet-click-target").should("not.exist");
+    });
 
     it("a click target inside another control stays plain", () => {
         cy.window().then(async (win) => {

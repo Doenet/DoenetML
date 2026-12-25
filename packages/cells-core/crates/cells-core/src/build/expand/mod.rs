@@ -2654,20 +2654,8 @@ impl<'c> Builder<'c> {
             } else if ty.collected_through() {
                 let before = out.len();
                 self.collect_descendants(e, component_type, out);
-                if out.len() > before
-                    && let Some(scope) = self.case_scope(e)
-                {
-                    let open = self.counts.gathers_through(scope);
-                    if !self.gates.iter().any(|g| g.scope == scope) {
-                        self.gates.push(Gate {
-                            case: e,
-                            scope,
-                            open,
-                        });
-                    }
-                    if !open {
-                        out.truncate(before);
-                    }
+                if out.len() > before {
+                    self.gather_in_case(e, before, out);
                 }
             }
         }
@@ -2684,6 +2672,27 @@ impl<'c> Builder<'c> {
                 });
             }
             out.truncate(first + gathered as usize);
+        }
+    }
+
+    /// Keeps what was gathered in `case` from `before` on only while the
+    /// case is shown, and the case in `gates`; nothing for a component that
+    /// is no case.
+    pub(in crate::build) fn gather_in_case(
+        &mut self,
+        case: CompIdx,
+        before: usize,
+        out: &mut Vec<CompIdx>,
+    ) {
+        let Some(scope) = self.case_scope(case) else {
+            return;
+        };
+        let open = self.counts.gathers_through(scope);
+        if !self.gates.iter().any(|g| g.scope == scope) {
+            self.gates.push(Gate { case, scope, open });
+        }
+        if !open {
+            out.truncate(before);
         }
     }
 
@@ -3088,6 +3097,21 @@ impl<'c> Builder<'c> {
         Ok(())
     }
 
+    /// Whether a case holds component `c`, at any depth.
+    fn in_a_case(&self, c: CompIdx) -> bool {
+        let mut at = self.components.parent[c.index()];
+        while at != CompIdx::NONE {
+            if self.components.component_type[at.index()]
+                .gate_prop()
+                .is_some()
+            {
+                return true;
+            }
+            at = self.components.parent[at.index()];
+        }
+        false
+    }
+
     /// The source one plan gives prop `pi` of instance `inst`.
     fn plan_source(&mut self, plan: &'c Source, inst: Instance, pi: usize) -> Result<BuiltSource> {
         let comp = inst.comp;
@@ -3135,7 +3159,11 @@ impl<'c> Builder<'c> {
                     // A copy with state is made again when it is first
                     // shown (ADR 0056, decision 5).
                     let row = self.compiled.plans.templates[inst.template.index()].row(inst.elem);
-                    if row.copy == crate::dast::CopyKind::CopyWithState {
+                    // So is the case a copy of a conditional holds, where
+                    // it is written in a case of another (COPIES-1.1).
+                    if row.copy == crate::dast::CopyKind::CopyWithState
+                        || matches!(row.body, Body::Choice(_)) && self.in_a_case(comp)
+                    {
                         self.copy_makes.push((comp, s, from));
                     }
                     BuiltSource::Given(f64::NAN)
@@ -3326,6 +3354,12 @@ impl<'c> Builder<'c> {
                         }
                     } else {
                         BuiltSource::Const(f64::NAN)
+                    }
+                }
+                Flow::WrittenEntry(expr) => {
+                    match self.sym_source(*expr, Post::None, inst.scope)? {
+                        BuiltSource::Const(h) => BuiltSource::Given(h),
+                        source => source,
                     }
                 }
                 // A tuple's entry: the handle where the compile typed it

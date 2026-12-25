@@ -1111,11 +1111,7 @@ pub(crate) const DERIVED: &[Derived] = &[
     Derived {
         of: BOOLEAN_VALUED,
         name: "text",
-        spec: OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
         args: &["value"],
         echo: None,
         up: None,
@@ -1134,11 +1130,7 @@ pub(crate) const DERIVED: &[Derived] = &[
             ComponentType::When,
         ],
         name: "text",
-        spec: OpSpec::Sym(SymKind::Join {
-            n: 1,
-            kinds: 0,
-            booleans: true,
-        }),
+        spec: OpSpec::Sym(SymKind::BooleanWord { local: true }),
         args: &["value"],
         echo: None,
         up: None,

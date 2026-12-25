@@ -1,0 +1,35 @@
+top	3	{X}
+num	$n{j}	<number name="n{j}">2</number>{X}
+mathv	$n{j}	<math name="n{j}">x+1</math>{X}
+textv	$n{j}	<text name="n{j}">cat</text>{X}
+numIn	$n{j}	<p><mathInput name="n{j}" prefill="2"/></p>{X}
+repVal	$v{j}	<repeat name="r{j}" for="1 2" valueName="v{j}">{X}</repeat>
+repIdx	$i{j}	<repeat name="r{j}" for="5 6" valueName="v{j}" indexName="i{j}">{X}</repeat>
+repNone	3	<repeat name="r{j}" for="5 6">{X}</repeat>
+repMath	$v{j}	<repeat name="r{j}" for="x y^2" valueName="v{j}">{X}</repeat>
+repList	$v{j}	<mathList name="L{j}">a b</mathList><repeat name="r{j}" for="$L{j}" valueName="v{j}">{X}</repeat>
+repText	$v{j}	<textList name="L{j}">cat dog</textList><repeat name="r{j}" for="$L{j}" valueName="v{j}">{X}</repeat>
+repIn	$v{j}	<p><mathInput name="nn{j}" prefill="2"/></p><setup><sequence name="S{j}" from="1" to="$nn{j}"/></setup><repeat name="r{j}" for="$S{j}" valueName="v{j}">{X}</repeat>
+repSeq	$v{j}	<repeatForSequence name="r{j}" from="1" to="2" valueName="v{j}">{X}</repeatForSequence>
+repSeqIn	$v{j}	<p><mathInput name="nn{j}" prefill="1"/></p><repeatForSequence name="r{j}" from="1" to="$nn{j}" valueName="v{j}" indexName="i{j}">{X}</repeatForSequence>
+condIn	2	<booleanInput name="b{j}"/><conditionalContent name="c{j}" condition="$b{j}">{X}</conditionalContent>
+condCase	2	<booleanInput name="b{j}"/><conditionalContent name="c{j}"><case condition="$b{j}">{X}</case><else><p>else</p></else></conditionalContent>
+condElse	2	<booleanInput name="b{j}"/><conditionalContent name="c{j}"><case condition="$b{j}"><p>case</p></case><else>{X}</else></conditionalContent>
+select	2	<select name="s{j}"><option>{X}</option></select>
+selSeq	$n{j}	<selectFromSequence name="n{j}" from="2" to="2"/>{X}
+selSeqAss	$n{j}	<setup><selectFromSequence name="n{j}" from="2" to="2"/></setup>{X}
+extend	2	<group name="g{j}">{X}</group><group name="h{j}" extend="$g{j}"/>
+copy	2	<group name="g{j}">{X}</group><group name="h{j}" copy="$g{j}"/>
+refGroup	2	<group name="g{j}">{X}</group><p>again:</p>$g{j}
+section	2	<section name="sc{j}"><title>S</title>{X}</section>
+secExt	2	<section name="sc{j}"><title>S</title>{X}</section><section name="sd{j}" extend="$sc{j}"/>
+problem	2	<problem name="pb{j}"><title>P</title>{X}</problem>
+probAll	2	<problem name="pb{j}" sectionWideCheckWork>{X}</problem>
+secHide	2	<booleanInput name="b{j}"/><section name="sc{j}" hide="$b{j}">{X}</section>
+secDis	2	<booleanInput name="b{j}"/><section name="sc{j}" disabled="$b{j}">{X}</section>
+secColl	2	<section name="sc{j}" collapsible><title>S</title>{X}</section>
+module	$nm{j}	<module name="md{j}"><moduleAttributes><number name="nm{j}">2</number></moduleAttributes>{X}</module><module extend="$md{j}" nm{j}="4"/>
+aside	2	<aside><title>A</title>{X}</aside>
+setupNum	$n{j}	<setup><number name="n{j}">2</number></setup>{X}
+li	2	<ol><li>{X}</li><li>second</li></ol>
+sbs	2	<sideBySide><div>{X}</div><div><p>r</p></div></sideBySide>

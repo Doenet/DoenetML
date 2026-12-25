@@ -195,6 +195,16 @@ pub enum SymKind {
         /// Whether its parameter is the second coordinate.
         flipped: bool,
     },
+    /// Where a point asked at (input 0, input 1) is put on the graph of the
+    /// function inputs 6.. give (`D`, then pieces), its x and y: over the
+    /// one asked, held in the domain, where the function has a value there,
+    /// else the graph's point nearest it, read as [`Self::NearestAlong`]
+    /// reads inputs 2 to 5, else where it was asked to be. A request writes
+    /// the point asked.
+    OnFunction {
+        /// Whether its parameter is the second coordinate.
+        flipped: bool,
+    },
     /// Inputs 2.. a function (`D`, then pieces) at `SAMPLES` evenly spaced
     /// x from input 0 to input 1: its curve.
     SampleFunction,
@@ -652,9 +662,15 @@ pub enum SymKind {
     },
     /// The word input 0, a boolean, shows as, `true` or `false`: a text
     /// input bound to a boolean (#3552). Its inverse reads the text written
-    /// as the word, in any case and with the spaces around it left out
-    /// (#3543), and refuses any other. Reads and makes strings.
-    BooleanWord,
+    /// as the word, in English or the document's language, in any case and
+    /// with the spaces around it left out (#3543), and refuses any other.
+    /// Reads and makes strings.
+    BooleanWord {
+        /// Whether it is the word of the document's language
+        /// ([`Engine::boolean_words`](crate::sym::Engine), #3537): a
+        /// boolean's `text`.
+        local: bool,
+    },
     /// The word of a curve's control direction, input 0 a code
     /// ([`bezier_controls`](crate::program::bezier_controls)): `none`,
     /// `both`, `previous`, `next` or `symmetric`. Its inverse writes the
@@ -777,6 +793,17 @@ pub enum SymKind {
     Domains {
         /// How many variables.
         n: u8,
+    },
+    /// The domain of a function of `vars` variables its `n` inputs give,
+    /// each a math that is an interval or a list of them (an `<interval>`
+    /// referenced, another function's `domain`): four numbers per variable,
+    /// as [`Self::Domains`] reads them, of the first `vars` intervals; the
+    /// whole line in each where they are fewer or one is no interval.
+    IntervalEnds {
+        /// How many maths.
+        n: u8,
+        /// How many variables.
+        vars: u8,
     },
     /// Entry `k` of each entry of the list input 0 holds (a function's
     /// minima's, maxima's or extrema's locations, `k` 1, or values, `k`
@@ -1701,8 +1728,9 @@ impl SymKind {
             SymKind::TallyDistinct { n, .. } => 1 + 2 * n as usize,
             SymKind::PackLists { n, .. } => n as usize,
             SymKind::LineCoeffs | SymKind::FitPoints => 3,
+            SymKind::IntervalEnds { vars, .. } => 4 * vars as usize,
             SymKind::PanelLayout { n } => 2 * n as usize + 3,
-            SymKind::ParseLength => 2,
+            SymKind::ParseLength | SymKind::OnFunction { .. } => 2,
             SymKind::MatchPattern { .. } => 2,
             SymKind::PeriodicSet { .. } => 3,
             SymKind::Interpolate { n } => {
@@ -1764,6 +1792,8 @@ impl SymKind {
     pub fn writes(self) -> u64 {
         match self {
             SymKind::Evaluate | SymKind::Coordinate => 1,
+            // The point asked, whichever coordinate is.
+            SymKind::OnFunction { .. } => 0b11,
             SymKind::Subset {
                 part: crate::sym::SubsetPart::Value,
                 ..
@@ -1783,6 +1813,11 @@ impl SymKind {
             } => 0b11,
             SymKind::MatrixSize { .. } | SymKind::FractionPart { .. } => 1,
             SymKind::Substitute { .. } | SymKind::Normalize { .. } => 1,
+            // The value written, to what is shown where it isn't blank
+            // (VALUES-2.5, #4492).
+            SymKind::MathOnBlank | SymKind::TextOnBlank => 1,
+            // The text the number written shows as (#4452).
+            SymKind::TextAsNumber { .. } => 1,
             // A math's text or LaTeX writes its expression (#2987).
             SymKind::MathText { number: false, .. } => 1,
             // A number's text writes its value, input 1 (#3613).
@@ -1798,7 +1833,7 @@ impl SymKind {
             // LaTeX in delimiters writes the LaTeX (#4375).
             SymKind::DelimitedLatex => 1,
             // The word asked, true or false, to the boolean (#3552).
-            SymKind::BooleanWord => 1,
+            SymKind::BooleanWord { .. } => 1,
             // A control direction's word and code, each to the other.
             SymKind::DirectionWord | SymKind::DirectionCode => 1,
             // The text or the math at the place asked, to what it reads.
@@ -1841,7 +1876,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
-                | SymKind::BooleanWord
+                | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::Letters
                 | SymKind::MathOperator
@@ -1906,7 +1941,7 @@ impl SymKind {
             self,
             SymKind::Join { .. }
                 | SymKind::JoinWith { .. }
-                | SymKind::BooleanWord
+                | SymKind::BooleanWord { .. }
                 | SymKind::DirectionWord
                 | SymKind::DirectionCode
                 | SymKind::Order { .. }
@@ -2230,6 +2265,7 @@ impl OpSpec {
                 SymKind::EvalFunction
                 | SymKind::Applied
                 | SymKind::NearestAlong { .. }
+                | SymKind::OnFunction { .. }
                 | SymKind::SampleFunction
                 | SymKind::SampleBezier { .. }
                 | SymKind::BezierEnds { .. },
@@ -2271,7 +2307,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::TextNumber) => 1,
             OpSpec::Sym(SymKind::TextAsNumber { .. }) => 1,
             OpSpec::Sym(SymKind::TextAsMath) => 1,
-            OpSpec::Sym(SymKind::BooleanWord) => 1,
+            OpSpec::Sym(SymKind::BooleanWord { .. }) => 1,
             OpSpec::Sym(SymKind::DirectionWord | SymKind::DirectionCode) => 1,
             OpSpec::Sym(SymKind::TextListAsMath) => 1,
             OpSpec::Sym(SymKind::ShownTextAsMath) => 1,
@@ -2292,7 +2328,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::Normalize { .. }) => 1,
             OpSpec::Sym(SymKind::MathOnBlank) => 3,
             OpSpec::Sym(SymKind::SubstituteFunction { k }) => 10 + *k as usize,
-            OpSpec::Sym(SymKind::Pack { n }) => *n as usize,
+            OpSpec::Sym(SymKind::Pack { n } | SymKind::IntervalEnds { n, .. }) => *n as usize,
             OpSpec::Sym(SymKind::Domains { n }) => 4 * *n as usize,
             OpSpec::Sym(SymKind::Column { .. }) => 1,
             OpSpec::Sym(
@@ -2365,7 +2401,7 @@ impl OpSpec {
             OpSpec::Sym(SymKind::EvalFunction) => {
                 n > 1 + DOMAIN_CELLS && (n - 1 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
-            OpSpec::Sym(SymKind::NearestAlong { .. }) => {
+            OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
                 n > 6 + DOMAIN_CELLS && (n - 6 - DOMAIN_CELLS).is_multiple_of(PIECE_CELLS)
             }
             OpSpec::Sym(SymKind::SampleFunction) => {
@@ -2559,6 +2595,7 @@ mod arity {
             }),
             OpSpec::Sym(SymKind::EvalFunction),
             OpSpec::Sym(SymKind::NearestAlong { flipped: false }),
+            OpSpec::Sym(SymKind::OnFunction { flipped: false }),
             OpSpec::Sym(SymKind::SampleFunction),
             OpSpec::Sym(SymKind::DerivativeBy),
             OpSpec::Sym(SymKind::SampleBezier {
@@ -2672,7 +2709,7 @@ mod arity {
             OpSpec::Sym(SymKind::TextOnBlank),
             OpSpec::Sym(SymKind::TextAsNumber { nan: true }),
             OpSpec::Sym(SymKind::TextAsMath),
-            OpSpec::Sym(SymKind::BooleanWord),
+            OpSpec::Sym(SymKind::BooleanWord { local: false }),
             OpSpec::Sym(SymKind::DirectionWord),
             OpSpec::Sym(SymKind::DirectionCode),
             OpSpec::Sym(SymKind::TextListAsMath),
@@ -2716,6 +2753,7 @@ mod arity {
             OpSpec::Sym(SymKind::SubstituteFunction { k: 2 }),
             OpSpec::Sym(SymKind::Pack { n: 4 }),
             OpSpec::Sym(SymKind::Domains { n: 1 }),
+            OpSpec::Sym(SymKind::IntervalEnds { n: 1, vars: 1 }),
             OpSpec::Sym(SymKind::Column { k: 1 }),
             OpSpec::Sym(SymKind::Tuple { n: 2, kinds: 0 }),
             OpSpec::Sym(SymKind::FractionPart { den: true }),
@@ -2998,13 +3036,15 @@ mod arity {
                     SymKind::PiecewisePieces => 133,
                     SymKind::Applied => 152,
                     SymKind::Unapplied => 154,
+                    SymKind::OnFunction { .. } => 156,
+                    SymKind::IntervalEnds { .. } => 157,
                     SymKind::PlaceText { .. } => 134,
                     SymKind::PanelLayout { .. } => 138,
                     SymKind::ParseLength => 139,
                     SymKind::PlaceMath { .. } => 136,
                     SymKind::Bracketed { .. } => 140,
                     SymKind::FitPoints => 141,
-                    SymKind::BooleanWord => 142,
+                    SymKind::BooleanWord { .. } => 142,
                     SymKind::DirectionWord => 146,
                     SymKind::DirectionCode => 147,
                     SymKind::EntryAsMath { .. } => 145,
@@ -3018,7 +3058,7 @@ mod arity {
         })
     }
     /// One more than the highest tag (`tag`).
-    const N_TAGS: usize = 184;
+    const N_TAGS: usize = 186;
 
     /// The operator's variant, as its `Debug` names it: `Vec(Shape`,
     /// `Sym(Join`.
@@ -3083,7 +3123,9 @@ mod arity {
             let n = match spec {
                 OpSpec::Sym(SymKind::EvalFunction) => 1 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(SymKind::Applied) => 3 + DOMAIN_CELLS + PIECE_CELLS,
-                OpSpec::Sym(SymKind::NearestAlong { .. }) => 6 + DOMAIN_CELLS + PIECE_CELLS,
+                OpSpec::Sym(SymKind::NearestAlong { .. } | SymKind::OnFunction { .. }) => {
+                    6 + DOMAIN_CELLS + PIECE_CELLS
+                }
                 OpSpec::Sym(SymKind::SampleFunction) => 2 + DOMAIN_CELLS + PIECE_CELLS,
                 OpSpec::Sym(
                     SymKind::SampleBezier { ends: false, .. } | SymKind::BezierPoints { .. },

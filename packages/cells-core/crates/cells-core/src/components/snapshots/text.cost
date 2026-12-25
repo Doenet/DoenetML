@@ -17,3 +17,6 @@ valueOnBlank: cells 28 · essential 6 · constant 18 · instrs 4 · components 6
 a label in a text is its content: cells 12 · essential 0 · constant 12 · instrs 0 · components 4
 a text with isLatex is read as LaTeX by a math and a number: cells 39 · essential 6 · constant 27 · instrs 6 · components 15
 the text of an empty list is empty: cells 10 · essential 0 · constant 10 · instrs 0 · components 5
+a text of one text written in it passes a change on: cells 20 · essential 6 · constant 11 · instrs 3 · components 5
+a text or a math showing its valueOnBlank takes a change: cells 50 · essential 19 · constant 18 · instrs 13 · components 9
+a number that reads a text writes the text: cells 34 · essential 13 · constant 12 · instrs 9 · components 8
