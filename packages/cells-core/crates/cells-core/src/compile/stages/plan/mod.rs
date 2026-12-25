@@ -1068,7 +1068,7 @@ impl<'a> Planning<'a> {
         let component_type = self.rd.own_row(t, e).component_type;
         let n = component_type.prop_defs().len();
         for pi in 0..n {
-            let def = &component_type.prop_defs()[pi];
+            let def = component_type.prop_defs()[pi];
             // A planner's own props are its to plan; the attributes it
             // reads are read as numbers where they are parsed
             // (`plan_scalar`).

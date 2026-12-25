@@ -21,7 +21,7 @@ pub struct ComponentDef {
     /// The tag the type shows as, then other tags that make it.
     pub tags: &'static [&'static str],
     /// The single-cell props, in table order.
-    pub props: &'static [PropDef],
+    pub props: &'static [&'static PropDef],
     /// The prop a bare `$name` reference resolves to.
     pub default_prop: Option<&'static str>,
     /// Props made of several single-cell props, read together: a point's
