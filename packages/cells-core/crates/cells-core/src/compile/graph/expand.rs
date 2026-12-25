@@ -260,7 +260,11 @@ impl<'c> Stamp<'c> {
         let m = self.ref_children[&(t, id)];
         self.context = self.c.plans.refs[p.index()].node;
         let (at, prop, label) = self.resolve(p, t);
-        let through_iteration = matches!(at, At::Iter(_));
+        let through_iteration = match &at {
+            At::Iter(_) => true,
+            At::Chosen { items, .. } => items.iter().any(|i| matches!(i, At::Iter(_))),
+            _ => false,
+        };
         // What stands for a choice's pick is hidden with the choice.
         if let At::Comp(Comp::Made(w)) = at
             && matches!(self.g.made[w as usize].kind, MadeKind::StandIn { .. })
