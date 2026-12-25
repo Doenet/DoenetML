@@ -4405,9 +4405,7 @@ expectedFailures:
         fails:
             - 'after the load: q shows'
             - 'after step 1 (reload): q shows'
-            - 'after step 4 (load): p2 shows'
             - 'after step 4 (load): p4 shows'
-            - 'after step 4 (load): unexpected error cells-unsupported at "<math copyWithState=\"$ml[1]\"/>"'
             - 'after step 4 (load): unexpected error cells-unsupported at "<list copy=\"$poly.vertices\"/>"'
 ```
 
