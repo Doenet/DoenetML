@@ -452,6 +452,18 @@ expectedFailures:
             - 'after the load: no error at "animationInterval=\"-100\""'
             - "after step 3 (wait): o shows"
             - "after step 4 (wait): o shows"
+    cells:
+        ref: "#4173"
+        reason: "the errors are decided at load and stay (ADR 0013), where the steps list no diagnostics"
+        fails:
+            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 1 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 2 (click): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 3 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
+            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"0\""'
+            - 'after step 4 (wait): unexpected error cells-bad-attribute-value at "animationInterval=\"-100\""'
 ```
 
 ```yaml case

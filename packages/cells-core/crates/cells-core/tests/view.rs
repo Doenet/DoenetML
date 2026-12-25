@@ -7138,3 +7138,22 @@ fn a_buttons_label_with_math_says_it_has_latex() {
         assert_eq!(data.props["labelHasLatex"], latex, "{label}");
     }
 }
+
+/// A missing point in a label is `＿`, as in a text (VALUES-1.3); a blank
+/// math there is math still.
+#[test]
+fn a_missing_point_in_a_label_is_a_blank() {
+    let mut doc = load(
+        r#"<booleanInput name="b"><label>b</label></booleanInput><setup><conditionalContent name="cc"><case condition="$b"><math name="m">1</math><point name="P">(3,4)</point></case></conditionalContent></setup><graph><shortDescription>g</shortDescription><point name="P1"><label>A $cc.P B</label></point><point name="P2"><label>A $cc.m B</label></point></graph>"#,
+    )
+    .unwrap();
+    let sent = |doc: &Document| {
+        let (_, root) = view(doc, DisplayFlags::default());
+        serde_json::to_string(&root).unwrap()
+    };
+    assert!(sent(&doc).contains(r#""A ＿ B""#));
+    assert!(sent(&doc).contains(r#""A \\(＿\\) B""#));
+    let cell = doc.cell("b", "value").unwrap();
+    doc.request(&[cells_core::Request { cell, value: 1.0 }]);
+    assert!(sent(&doc).contains("3, 4"));
+}
