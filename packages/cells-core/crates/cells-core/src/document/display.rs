@@ -443,7 +443,7 @@ impl Document {
         let ty = self.component_type(c);
         if ty.tag() != "mathInput"
             || self
-                .attr_text(c, "list")
+                .input_attr(c, "list")
                 .is_none_or(|v| v.trim().eq_ignore_ascii_case("false"))
         {
             return None;

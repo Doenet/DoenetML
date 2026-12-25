@@ -489,13 +489,6 @@ impl<'c> Stamp<'c> {
                     return;
                 };
                 let rt = self.component_type(referent);
-                if rt.def().flags.not_extendable {
-                    self.fail(Error::Banned(format!(
-                        "copying a whole <{}>: reference its interface names instead",
-                        rt.tag()
-                    )));
-                    return;
-                }
                 // What a bare reference to it reads as: its type's, else
                 // what planning decided of it (an answer's submitted
                 // response, #4016).
@@ -515,6 +508,14 @@ impl<'c> Stamp<'c> {
                         Comp::Made(_) => String::new(),
                     };
                     self.fail(Error::SeveralResponses(name));
+                    return;
+                }
+                // Its value is no copy of it (REFERENCES-1.3).
+                if rt.def().flags.not_extendable && (through_iteration || reads_as.is_none()) {
+                    self.fail(Error::Banned(format!(
+                        "copying a whole <{}>: reference its interface names instead",
+                        rt.tag()
+                    )));
                     return;
                 }
                 // A list over a value in an iteration or a pick is its value

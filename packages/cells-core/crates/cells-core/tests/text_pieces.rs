@@ -47,3 +47,21 @@ fn a_text_inputs_words_rebuild_only_when_their_count_changes() {
     assert!(!typed(&mut doc, "x y z"));
     assert_eq!(text(&doc, "w"), "x, y, z");
 }
+
+/// A container that holds pieces, or a split, can be copied: the copy has
+/// pieces of its own text.
+#[test]
+fn a_copied_section_has_its_pieces() {
+    for made in ["$u.list", r#"<split splitBy="comma">$u</split>"#] {
+        for how in ["copy", "extend"] {
+            let doc = load(&format!(
+                r#"<section name="s"><text name="u">a, b</text>
+                     <list type="text" name="k">{made}</list><p name="w">{made}</p></section>
+                   <section name="s2" {how}="$s"/><p name="p">$s2.k|$s2.k.numItems|$s2.k[2]</p>"#
+            ))
+            .unwrap();
+            assert_eq!(text(&doc, "p"), "a, b|2|b", "{made} {how}");
+            assert_eq!(text(&doc, "s2.w"), "a, b", "{made} {how}");
+        }
+    }
+}

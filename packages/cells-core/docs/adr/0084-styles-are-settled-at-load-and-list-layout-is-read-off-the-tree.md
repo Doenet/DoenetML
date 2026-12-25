@@ -144,6 +144,27 @@ says where the item's number sits. It follows each child's own `hide`.
   content of an extend (`Reader::is_blank`), as outlining already passed it
   over, so a graph planned by its function copies as before.
 
+## Amended: values written as references (#4203)
+
+A `<styleDefinition>`'s value and a `<stylePalette>`'s `palette` may be a
+reference (ATTRIBUTES-1.2). Each is planned as a hidden port of its
+element, as a component's own overrides are (#3010), and the document
+keeps the text each has now.
+
+- At the end of a load, a reload, and the outermost tick, where one of
+  those texts changed, every scope's table is made again from the source
+  with them (`style::settle`), then the reader's overrides over it, then
+  the words the program reads (ADR 0126). A rebuild takes the tables made
+  since the load.
+- A value its key can't take, or a blank one, is read as not written, and
+  a palette that is none is the default one, with no diagnostic; one read
+  from an input has an info at load, which stays (ADR 0013).
+- Every component drawn in a scope's styles reads those cells, so a
+  change of one describes it again. Contrast is checked at load only,
+  with the literal values.
+- `styleNumber` stays literal. In a repeat, whose iterations share their
+  scope's table, a reference is refused with a warning.
+
 ## Not done, and why
 
 - **A `styleNumber` given by a reference.** No type declares a

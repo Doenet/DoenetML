@@ -491,7 +491,7 @@ impl<'a> SourceReader<'a> {
             return false;
         }
         // A list input's value is its items.
-        let listed = self.is_list_input(node);
+        let listed = self.input_holds_a_list(ar, mt, me) == Some(true);
         // Its tuple's written entries, a reference or a tag inside one of
         // them no more than part of it, unless a list is among them.
         let text: String = (d.children(node).iter().copied())
@@ -1386,7 +1386,7 @@ impl<'a> SourceReader<'a> {
         {
             return false;
         }
-        self.names_a_list(ar, t, p) || (el.node != NodeId::NONE && self.is_list_input(el.node))
+        self.names_a_list(ar, t, p) || self.input_holds_a_list(ar, rt, x) == Some(true)
     }
 
     /// Whether reference `p` of template `t` names whole one math that is a
@@ -1403,10 +1403,9 @@ impl<'a> SourceReader<'a> {
                     crate::components::types::POINTS_AS_MATH.contains(&&*rp.of.sel_name(rp.sel))
                         && self.static_target(ar, t, p).is_some()
                 }
-                None => self.static_target(ar, t, p).is_some_and(|(rt, x)| {
-                    let node = self.elem(rt, x).node;
-                    node != NodeId::NONE && self.is_list_input(node)
-                }),
+                None => self
+                    .static_target(ar, t, p)
+                    .is_some_and(|(rt, x)| self.input_holds_a_list(ar, rt, x) == Some(true)),
             }
     }
 
@@ -1481,15 +1480,6 @@ impl<'a> SourceReader<'a> {
                                 && !self.names_live_entry(ar, rt, q, 0))
                     })
             })
-    }
-
-    /// Whether the input at `node` is written `list`: its value its items.
-    pub(in crate::compile) fn is_list_input(&self, node: NodeId) -> bool {
-        self.dast.attr_peek(node, "list").is_some_and(|a| {
-            !self
-                .attr_text(a)
-                .is_some_and(|v| v.trim().eq_ignore_ascii_case("false"))
-        })
     }
 
     /// Whether reference `p` of template `t` names whole, by a path of

@@ -624,6 +624,7 @@ impl Document {
         out.dropped.extend(refused);
         self.tick_depth -= 1;
         if self.tick_depth == 0 {
+            self.follow_styles(&mut out);
             self.math.engine.set_in_tick(false);
             // A quiet point: nothing but the document holds a handle.
             self.reclaim_math();

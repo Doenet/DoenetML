@@ -220,6 +220,12 @@ pub(crate) fn math_input_props(r: &mut Reader<'_>, c: CompIdx) -> Props {
             Some(r.md_latex(k))
         } else if is_tag(r.doc, k, "math") {
             Some(r.math_latex(k))
+        } else if matches!(
+            r.doc.component_type(k).text_kind(),
+            Some(crate::components::TextKind::Text(_))
+        ) {
+            // A text's, as it is (`prefillLatex="$ti"`).
+            Some(r.text(k, "value"))
         } else {
             None
         }

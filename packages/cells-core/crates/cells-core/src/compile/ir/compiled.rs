@@ -60,7 +60,7 @@ pub(crate) struct Plans {
     pub(crate) echo_defaults: HashMap<u8, f64>,
     /// The style overrides elements write as a reference, by DAST node and
     /// key: see [`crate::compile::ir::planned::Planned::style_overrides`].
-    pub(crate) style_overrides: HashMap<(crate::dast::NodeId, u8), crate::compile::ir::Port>,
+    pub(crate) style_overrides: HashMap<crate::dast::NodeId, Vec<(u8, crate::compile::ir::Port)>>,
     pub(crate) refs: Vec<RefPlan>,
     /// The collects read as a fixed count of points, for the check.
     pub(crate) gathered_counts: Vec<GatheredCount>,
