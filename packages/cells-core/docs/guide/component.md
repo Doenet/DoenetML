@@ -139,8 +139,7 @@ methods. Rules for planners:
   default, `Rendered` (built as components). Groups of element children
   follow the kind (`children: Math { constraints: [ConstrainTo,
   ConstrainToGrid] }`): each member is parsed into a record of its own, as
-  its type declares, written directly under the element or inside a
-  wrapper named as the group is (`<constraints>`). The compile parses them
+  its type declares, written directly under the element. The compile parses them
   into the record beside the attributes, and the planner reads them typed
   (`attrs.children`, `attrs.constraints`), never the source.
 - A `<label>` or `<shortDescription>` child is a component of the element

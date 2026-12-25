@@ -13,7 +13,8 @@ impl Seal<'_> {
         // A boxed element's attributes are still read, so its references
         // stay in the plans though nothing of it is built: they use nothing.
         let boxed = self.boxed_holders();
-        for r in &self.ar.refs {
+        for (ri, r) in self.ar.refs.iter().enumerate() {
+            let evaluated = self.ar.evaluated_refs.contains(&RefId::from_index(ri));
             if r.node != NodeId::NONE
                 && r.steps.iter().any(|s| matches!(s, Step::Iface(..)))
                 && boxed.contains(&self.holder(r.node).1)
@@ -32,7 +33,8 @@ impl Seal<'_> {
                     }
                     // A prop of it (`$cc.ans.justSubmitted`) reads the
                     // stand-in's port, not the whole (#3840).
-                    let a_prop = k + 1 == r.steps.len() && r.prop.is_some();
+                    // So does an evaluation of the function it is.
+                    let a_prop = k + 1 == r.steps.len() && (r.prop.is_some() || evaluated);
                     if !a_prop
                         && !matches!(r.steps.get(k + 1), Some(Step::Item(Collection::Picks, _)))
                     {
