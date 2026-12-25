@@ -382,8 +382,9 @@ export function submissionCounts(bridge: CellsBridge): Map<number, number> {
 }
 
 /**
- * The `submitted` event of each answer a tick submitted, its
- * `numSubmissions` higher than `before`'s: what it submitted, its credit and
+ * The `submitted` event of each answer a tick submitted, one that was
+ * pressed or that a check work submitted, its `numSubmissions` higher than
+ * `before`'s: what it submitted, its credit and
  * its attempts, in the current core's shape (`Answer.js`'s `submitAnswer`).
  * Whatever submitted it, a button, a check work or `autoSubmit`.
  */
@@ -393,10 +394,15 @@ export function submittedEvents(
     numbers: Map<number, number>,
 ): EventBody[] {
     const after = submissionCounts(bridge);
+    // An answer and its extends are submitted as one, counted in one cell:
+    // an event for each that was, as the JavaScript core sends, not for each
+    // place it is shown.
+    const submitters = new Set(bridge.core.take_submitters());
     const out: EventBody[] = [];
     for (const c of bridge.scored()) {
         const n = after.get(c);
         if (n === undefined || n <= (before.get(c) ?? 0)) continue;
+        if (!submitters.has(c)) continue;
         const answerNumber = numbers.get(bridge.table.node(c));
         out.push(
             bridge.table.componentType(c) === "answer"

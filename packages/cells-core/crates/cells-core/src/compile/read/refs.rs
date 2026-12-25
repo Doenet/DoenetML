@@ -7285,6 +7285,12 @@ impl<'a> SourceReader<'a> {
         Ok(Some(At::Elem(x)))
     }
 
+    /// The reference to the iteration `<group>` `e` of template `t` is a
+    /// copy of, its content cloned; None for any other.
+    pub(in crate::compile) fn iteration_copied(&self, t: TemplateId, e: ElemId) -> Option<RefId> {
+        self.settled.iteration_copies.get(&(t, e)).copied()
+    }
+
     /// The iteration a `<group>` `e` of template `t` extends
     /// (`extend="$r[2]"`), and the steps that reach it, when `name` names
     /// no component in the group and no prop of it but one in the

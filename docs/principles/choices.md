@@ -3112,19 +3112,6 @@ steps:
           diagnostics:
               - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
               - { level: warning, marks: "$cc2.z", quotes: ["$cc2.z"], code: doenet-w0203 }
-expectedFailures:
-    cells:
-        ref: "#3840, #4581"
-        reason: "a function given a name of lists of circles held in groups is refused (cells-unsupported) at the reference"
-        fails:
-            - 'after the load: shows'
-            - 'after the load: no warning at "$cc2.z" quoting ["$cc2.z"]'
-            - 'after step 1 (setBoolean): shows'
-            - 'after step 1 (setBoolean): no warning at "$cc2.z" quoting ["$cc2.z"]'
-            - 'after the load: unexpected error cells-unsupported at "$$f($cc2.z)"'
-            - 'after the load: unexpected error cells-unsupported at "<evaluate function=\"$f\" input=\"$cc2.z\"/>"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "$$f($cc2.z)"'
-            - 'after step 1 (setBoolean): unexpected error cells-unsupported at "<evaluate function=\"$f\" input=\"$cc2.z\"/>"'
 ```
 
 ```yaml case
