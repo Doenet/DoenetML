@@ -13,7 +13,7 @@ spec! {
                   <number name="n">$a.number</number>"#;
         expect {
             "na.value" = 300, "nb.value" = 20, "nc.value" = f64::NAN, "a.isAbsolute" = 1, "b.isAbsolute" = 0,
-            "n.value" = "300px",
+            "n.value" = 300,
         }
     }
 
