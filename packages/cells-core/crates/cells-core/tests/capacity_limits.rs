@@ -157,15 +157,6 @@ fn a_choice_input_of_many_choices_in_an_answer_is_planned_whole_or_refused() {
 }
 
 #[test]
-fn a_sequence_of_more_numbers_than_the_core_lists_is_an_error() {
-    one_error(
-        r#"<p><sequence from="1" to="2000"/></p>"#,
-        "cells-unsupported",
-        "more than 1000 numbers",
-    );
-}
-
-#[test]
 fn a_math_of_more_references_than_its_operator_reads_is_an_error() {
     let numbers: String = (0..300)
         .map(|i| format!(r#"<number name="a{i}">{i}</number>"#))

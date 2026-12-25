@@ -440,6 +440,21 @@ fn entry_as(wiring: &mut ElemWiring, id: ExprId, post: Post) -> Wire {
     Source::held_of(expr, number).into()
 }
 
+/// The number in `port` as math with `post` applied, for one that may be
+/// written a math that is no number (ADR 0139): what is written to it goes to
+/// the number as it is, and shows with `post`.
+fn normalized_number(wiring: &mut ElemWiring, port: Port, post: Post) -> Port {
+    let as_math = OpSpec::Sym(SymKind::NumberAsMath {
+        writes: true,
+        symbolic: true,
+    });
+    let number = wiring.hidden(Source::computed(as_math, vec![port]));
+    wiring.hidden(Source::computed(
+        OpSpec::Sym(SymKind::Normalize { post }),
+        vec![number],
+    ))
+}
+
 /// A math written as a tuple (ADR 0064 §1): one cell per entry, each what
 /// its text plans to (a number chain where it is numeric, which a request
 /// writes, a math cell where it is symbolic), and its expression the tuple
@@ -473,6 +488,10 @@ fn with_entry_cells(
     // (math.content), `($a^2, $b)` as `(2^2, 3)`: a chain's own text, a
     // lowered math's. Simplified, each is its number.
     let mut forms: Vec<Option<Source>> = vec![None; n];
+    // The numbers written in a tuple simplified or expanded: each is held as
+    // its number, and one written a math that is none (ADR 0139) is that
+    // simplified in the tuple.
+    let mut reread = vec![false; n];
     for (k, id) in entries.into_iter().enumerate() {
         if post == Post::None {
             forms[k] = match ctx.plan_expr(id) {
@@ -493,6 +512,10 @@ fn with_entry_cells(
                 _ => None,
             };
         }
+        reread[k] = post != Post::None
+            && !keeps_numbers
+            && matches!(ctx.plan_expr(id), Source::Leaf(_))
+            && ctx.expr_reads_nothing(id);
         cells.push(match ctx.plan_expr(id) {
             // One reference: the expression where the type pass types it
             // symbolic, with the math's `simplify` and `expand`, else the
@@ -543,7 +566,10 @@ fn with_entry_cells(
     }
     wiring.set_sequence("entries", cells);
     let mut ports = wiring.sequence_ports("entries");
-    for (port, form) in ports.iter_mut().zip(forms) {
+    for ((port, form), reread) in ports.iter_mut().zip(forms).zip(reread) {
+        if reread {
+            *port = normalized_number(&mut wiring, *port, post);
+        }
         let Some(form) = form else { continue };
         // A chain's text beside its entry; a named math's says both.
         let form = match form {
@@ -751,29 +777,39 @@ fn planned_math(
             // what is written to it, and its expression is that simplified,
             // so a value written (`x + x` by an `<updateValue>`) shows
             // simplified, `2 x`, as the current core's (#4325).
-            if post != Post::None
+            let whole = post.with_shapes(shapes.0, shapes.1);
+            let reread = whole != Post::None
+                && !(coords && post == Post::None && !attrs.createIntervals)
                 && attrs.assumptions.is_none()
-                && ctx.expr_reads_nothing(id)
-                && !ctx.source_text(&Source::math(id)).is_some_and(|t| {
-                    crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
-                })
-            {
+                && ctx.expr_reads_nothing(id);
+            let literal = ctx.source_text(&Source::math(id)).is_some_and(|t| {
+                crate::compile::ir::expr::number_as_math(t.trim()).is_some_and(f64::is_finite)
+            });
+            // One number, simplified or expanded: its state is the number,
+            // which may be written a math that is none (ADR 0139), and what
+            // it shows is that simplified.
+            if reread && literal {
+                let written = Props::PORTS.written;
+                let form = wiring.take(written);
+                let form = wiring.hidden(form);
+                let shown = wiring.hidden(Source::computed(
+                    OpSpec::Sym(SymKind::NumberAsWritten { symbolic: true }),
+                    vec![Props::PORTS.value, form, form],
+                ));
+                wiring.replace(
+                    written,
+                    Source::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![shown]),
+                );
+            }
+            if reread && !literal {
                 // Saved and shared as what the children give (#4325).
                 let held = wiring.hidden_wire(Wire::given_as(
                     GivenId::Children(0),
-                    Source::Flow(Flow::MathHandle(
-                        id,
-                        Post::None.with_shapes(shapes.0, shapes.1),
-                    )),
+                    Source::Flow(Flow::MathHandle(id, Post::None)),
                 ));
                 wiring.set_planned([(
                     Props::PORTS.expr,
-                    Wire::computed(
-                        OpSpec::Sym(SymKind::Normalize {
-                            post: post.with_shapes(shapes.0, shapes.1),
-                        }),
-                        vec![held],
-                    ),
+                    Wire::computed(OpSpec::Sym(SymKind::Normalize { post: whole }), vec![held]),
                 )]);
             }
             // A literal number is one as it stands, though the build lowers

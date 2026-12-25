@@ -4407,20 +4407,18 @@ impl<'a> PlanCtx<'_, 'a> {
         Some(self.p.rd.referent_row(t, last))
     }
 
-    /// The plain text element child `p`, one the element holds itself,
-    /// writes as its content (`<number>1</number>` in a `<tally>`),
-    /// trimmed, for a tag that writes nothing else: None for a reference to
-    /// an element elsewhere, or content that is no text alone. Beside it,
-    /// whether it is a `<text>`, whose text is as written.
+    /// The plain text element `p` names writes as its content
+    /// (`<number>1</number>` in a `<tally>`, or `$n` of one elsewhere),
+    /// trimmed, empty for one that holds nothing, for a tag that writes
+    /// nothing else but a name: None for other content. Beside it, whether
+    /// it is a `<text>`, whose text is as written.
     pub(crate) fn child_written_text(&self, p: RefId) -> Option<(bool, String)> {
         let row = self.ref_written_row(p)?;
         let d = self.p.rd.dast;
         let node = row.node;
-        let own = self.node();
-        if own == NodeId::NONE
-            || !d.children(own).contains(&node)
+        if node == NodeId::NONE
             || !matches!(d.str(node), "number" | "math" | "text")
-            || d.attrs(node).next().is_some()
+            || d.attrs(node).any(|a| d.attr_name(a) != "name")
         {
             return None;
         }
@@ -4428,9 +4426,7 @@ impl<'a> PlanCtx<'_, 'a> {
         kids.iter()
             .all(|&k| d.kind(k) == NodeKind::Text)
             .then(|| kids.iter().map(|&k| d.str(k)).collect::<String>())
-            .map(|text| text.trim().to_string())
-            .filter(|text| !text.is_empty())
-            .map(|text| (d.str(node) == "text", text))
+            .map(|text| (d.str(node) == "text", text.trim().to_string()))
     }
 
     /// Whether the element reference `p` names by a path of names alone
@@ -5979,6 +5975,11 @@ impl<'a> PlanCtx<'_, 'a> {
             return planned;
         }
         rd.written_dims(rt, re)
+    }
+
+    /// As the reader's: whether what `p` gives coordinates of may have none.
+    pub(crate) fn may_have_no_coords(&mut self, p: RefId) -> bool {
+        self.p.rd.may_have_no_coords(&mut self.p.ar, self.t, p)
     }
 
     /// The element, a point or a vector, reads coordinates from what

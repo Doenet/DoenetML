@@ -505,6 +505,73 @@ impl<'a> SourceReader<'a> {
         }
     }
 
+    /// Whether what reference `p` gives coordinates of may have none, and a
+    /// point made of it is then the blank (VALUES-1.3): a value or a list's
+    /// entry (a choice's, a spreadsheet's place), and not one point or
+    /// vector, a math written with coordinates, nor a shape's point, whose blank coordinates show.
+    pub(in crate::compile) fn may_have_no_coords(
+        &self,
+        ar: &mut Arenas,
+        t: TemplateId,
+        p: RefId,
+    ) -> bool {
+        let plan = &ar.refs[p.index()];
+        if let Some(rp) = plan.prop {
+            return !rp.of.gives_its_own_points();
+        }
+        if !plan.entries.is_empty() {
+            return true;
+        }
+        // An entry of a list of points, where one written there may.
+        if let [Step::Elem(list), Step::Item(Collection::ListPoints, _)] = plan.steps[..] {
+            return self.lists_a_missing_point(ar, self.template_up(t, plan.hops), list);
+        }
+        let Some((rt, re)) = self.static_target(ar, t, p) else {
+            return true;
+        };
+        !matches!(
+            self.elem(rt, re).component_type.text_kind(),
+            Some(crate::components::TextKind::Coords(..))
+        ) && self.held_entries(ar, rt, re).is_none()
+    }
+
+    /// Whether an entry of list of points `e` of template `t` may have no
+    /// coordinates: one a reference written in it gives may
+    /// ([`Self::may_have_no_coords`]), or it takes its entries, or an
+    /// element in it its value, from elsewhere.
+    fn lists_a_missing_point(&self, ar: &mut Arenas, t: TemplateId, e: ElemId) -> bool {
+        let (d, el) = (self.dast, self.elem(t, e));
+        if el.node == NodeId::NONE
+            || el.extend.is_some()
+            || d.attr_peek(el.node, "extend").is_some()
+        {
+            return true;
+        }
+        let content = |n: &NodeId| {
+            !self.is_not_content(*n)
+                && (d.kind(*n) != NodeKind::Text || !d.str(*n).trim().is_empty())
+        };
+        d.children(el.node)
+            .iter()
+            .filter(|n| content(n))
+            .any(|&n| match d.kind(n) {
+                NodeKind::Text => false,
+                NodeKind::Macro => self
+                    .plan_ref_naming(ar, t, el.name_scope, n)
+                    .is_ok_and(|q| match ar.refs[q.index()].steps[..] {
+                        // No list in a list, which may be itself.
+                        [.., Step::Item(..)] => true,
+                        _ => self.may_have_no_coords(ar, t, q),
+                    }),
+                _ => {
+                    let mut inside = d.children(n).iter().filter(|n| content(n)).peekable();
+                    d.attr_peek(n, "extend").is_some()
+                        || d.attr_peek(n, "copy").is_some()
+                        || inside.peek().is_some() && inside.all(|&n| d.kind(n) != NodeKind::Text)
+                }
+            })
+    }
+
     /// Whether reference `p`, planned from `t`, names one math whose value
     /// may be a point of any number of coordinates: a math input's, a
     /// math's that isn't written as one tuple of two (#2989).
@@ -1653,7 +1720,8 @@ impl<'a> SourceReader<'a> {
     /// Whether reference `p` of template `t` names whole, by a path of
     /// names alone, a list of points whose count is a cell: a cobweb's
     /// `vertices`, an `<intersection>`'s points; or a list of points by an
-    /// index (`$r[$i]`), once it has a live length.
+    /// index (`$r[$i]`) or by a name in cases (`$cc.x`), once it has a live
+    /// length.
     pub(in crate::compile) fn names_live_points(
         &self,
         ar: &Arenas,
@@ -1667,7 +1735,8 @@ impl<'a> SourceReader<'a> {
         if !plan.steps.iter().all(|s| matches!(s, Step::Elem(_))) {
             return plan.prop.is_none()
                 && plan.then.is_none()
-                && goes_by_index(&plan.steps)
+                && (goes_by_index(&plan.steps)
+                    || matches!(plan.steps.last(), Some(Step::Iface(..))))
                 && matches!(self.ref_target_type(ar, t, p),
                     Ok(Some(ty)) if ty.lists_points() && ty.live_len().is_some());
         }

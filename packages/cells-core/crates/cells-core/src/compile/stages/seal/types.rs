@@ -849,6 +849,19 @@ impl<'s, 'a> Types<'s, 'a> {
                     bracket: Bracketed::None,
                 }
             }
+            // A vertex's coordinates (`$pg.vertices[2].xs`), a list as a
+            // point's `xs` is (#2989), whose own shape says so.
+            LeafShape::Tuple { .. }
+                if !(self.seal.ar.refs[p.index()].prop)
+                    .is_some_and(|rp| rp.sel.is_list_parts())
+                    && Reader::new(self.seal.dast, self.seal.settled)
+                        .names_coordinates(self.seal.ar, p) =>
+            {
+                LeafShape::List {
+                    width: 1,
+                    bracket: Bracketed::None,
+                }
+            }
             shape => shape,
         };
         // A capped list read whole is always its live entries' value.

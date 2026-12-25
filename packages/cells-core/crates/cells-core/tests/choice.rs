@@ -786,20 +786,6 @@ fn a_branch_s_extend_of_a_longer_list_follows_the_case_shown() {
     assert_eq!(reference::check(&doc), None);
 }
 
-/// Lists of points of different lengths follow the case shown too.
-#[test]
-fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case_shown() {
-    let mut doc = load(
-        r#"<booleanInput name="b"/><conditionalContent name="cc"><case condition="$b"><list type="point" name="x">(1,2)</list></case><else><list type="point" name="x">(1,2) (3,4)</list></else></conditionalContent><p name="p">$cc.x</p>"#,
-    )
-    .unwrap();
-    assert_eq!(told(&doc), Vec::<String>::new());
-    assert_eq!(text(&doc, "p"), "(1, 2), (3, 4)");
-    set(&mut doc, "b", "value", 1.0);
-    assert_eq!(text(&doc, "p"), "(1, 2)");
-    assert_eq!(reference::check(&doc), None);
-}
-
 /// A conditional among a math's text is the text of the case it shows, read
 /// where it is written (conditionalContent.in-math, #4504), several of them
 /// and an empty case included.
@@ -850,6 +836,32 @@ fn a_math_of_numbers_in_a_case_is_read_as_written() {
     set(&mut doc, "n", "value", 1.0);
     assert_eq!(text(&doc, "p"), "1 + 2; 1 + 2 + 3; 3; x");
     assert_eq!(reference::check(&doc), None);
+}
+
+/// Lists of points of different lengths a name has in the branches follow
+/// the case shown, whole, by index and as a list's points; those of a
+/// conditional read whole by an extend are refused.
+#[test]
+fn lists_of_points_of_different_lengths_in_the_branches_follow_the_case() {
+    let doc = |name: &str, p: &str| {
+        load(&format!(
+            r#"<booleanInput name="b"><label>b</label></booleanInput><conditionalContent name="cc"><case condition="$b"><list type="point"{name}>(1,2)</list></case><else><list type="point"{name}>(1,2) (3,4)</list></else></conditionalContent><p name="p">{p}</p>"#
+        ))
+        .unwrap()
+    };
+    let mut named = doc(
+        r#" name="x""#,
+        r#"$cc.x|<list name="l" extend="$cc.x"/>|<list type="point">(0,0) $cc.x (9,9)</list>|$l.numItems"#,
+    );
+    assert!(named.diagnostics().is_empty(), "{:?}", named.diagnostics());
+    assert_eq!(
+        text(&named, "p"),
+        "(1, 2), (3, 4)|(1, 2), (3, 4)|(0, 0), (1, 2), (3, 4), (9, 9)|2"
+    );
+    set(&mut named, "b", "value", 1.0);
+    assert_eq!(text(&named, "p"), "(1, 2)|(1, 2)|(0, 0), (1, 2), (9, 9)|1");
+    let whole = doc("", r#"<list extend="$cc"/>"#);
+    assert_eq!(told(&whole), ["cells-unsupported"]);
 }
 
 /// Of collections named in the branches, a property one branch's lacks

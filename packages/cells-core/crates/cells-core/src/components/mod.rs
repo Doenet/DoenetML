@@ -1821,6 +1821,13 @@ impl ComponentType {
             || self.sheet_hold(pi)
     }
 
+    /// Whether a point its props give is a part of its shape (a circle's
+    /// center), whose blank coordinates show, and not an entry or a value
+    /// that may be no point, which is the blank then (VALUES-1.3, #4592).
+    pub(crate) fn gives_its_own_points(self) -> bool {
+        self.is_graphical() && !values::list::is_settled_list(self)
+    }
+
     /// Whether it is a graphical object (INHERITANCE-1.5): one drawn only in a graph,
     /// or one that takes a line, marker or fill setting. Its default style
     /// is 1, any other type's 0, the page's text.
@@ -3356,7 +3363,7 @@ mod tests {
         // (ADR 0141).
         // `brackets_ignored`: a piece of a list's text that its unbalanced
         // brackets leave unreadable is a blank (LISTS-1.6, #4691).
-        // `child_written_text`: an item of a `<tally>` written as a tag of
+        // `child_written_text`: an item or category of a `<tally>` written as a tag of
         // text alone, for its info (#4180).
         // `exact_entry`: a tuple's entry written `1/3` keeps its exact number
         // (ADR 0141).
@@ -3407,12 +3414,14 @@ mod tests {
         // `among_live_choices`: a choice whose place others move (#4447).
         // `choice_input_record`: a choice in a copy of an input reads the
         // settings that input takes from its source (#4426).
+        // `may_have_no_coords`: a point made of what may be missing is the
+        // blank then (#4592).
         // `text_written_at`: a point reading a math that is an array (#3371).
         // `live_repeat_objects`: a constraint to a repeat whose count
         // follows a value (#3380).
         // `live_cap_from`: a cobweb's fewer places (row 246).
         // `conditional_shown`: a text reads a conditional a reference names.
-        const PLAN_CTX_METHODS: usize = 278;
+        const PLAN_CTX_METHODS: usize = 279;
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/compile/stages/plan/ctx.rs");
         let text = std::fs::read_to_string(path).unwrap();
         let n = text
