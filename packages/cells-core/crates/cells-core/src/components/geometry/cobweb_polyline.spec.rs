@@ -89,7 +89,7 @@ spec! {
                     <cobwebPolyline name="cw" numPoints="100" function="$f"
                         initialPoint="(0.5, 0)" lockToSolution/>
                   </graph>"#;
-        diagnostics["cells-cobweb-too-many"]
+        diagnostics["cells-limit-reached"]
         expect { "cw.numPoints" = 18, "cw.vertex2" = (0.5, 0.25) }
     }
 

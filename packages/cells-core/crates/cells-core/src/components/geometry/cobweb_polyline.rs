@@ -12,6 +12,7 @@ use super::region_between_curves::function_props;
 use crate::compile::api::*;
 use crate::components::ComponentType;
 use crate::components::define::*;
+use crate::diagnostics::{LIMIT, limit_args};
 use crate::error::Result;
 use crate::program::{Reduction, SymKind, VecOp};
 
@@ -138,13 +139,10 @@ component! {
 /// no literal makes a cobweb of this many, its live length clamped to it.
 pub(crate) const MAX_VERTICES: usize = 18;
 
-/// The warning for a literal `numPoints` past [`MAX_VERTICES`].
-const TOO_MANY: &str = "cells-cobweb-too-many";
-
 /// The warning for a point attribute that is no point.
 const INVALID_POINT: (&str, &str) = (
     "cells-cobweb-point",
-    "a cobweb's initialPoint or defaultPoint that is no point is taken as undefined",
+    "The `initialPoint` or `defaultPoint` of this `<cobwebPolyline>` is not a point, so it is undefined.",
 );
 
 /// A point attribute's coordinates, undefined with a warning when it is
@@ -190,9 +188,10 @@ fn measures(
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {}
         None => {}
         Some(_) => {
-            let w = ctx.warn(
-                MEASURES_UNSUPPORTED,
+            let w = ctx.warn_with(
+                LIMIT,
                 "the length and center of a cobweb whose numPoints is not a number written in it are not supported",
+                &limit_args(ctx.component_type().tag(), None),
             );
             return [(); 3].map(|_| Wire::undefined(w));
         }
@@ -232,9 +231,6 @@ fn measures(
     [length, cx, cy]
 }
 
-/// The warning for a length or center a build alone could give.
-const MEASURES_UNSUPPORTED: &str = "cells-cobweb-measures";
-
 /// Plans the vertices, each from the one before (see the module's
 /// documentation), and the grades the current core gives them.
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
@@ -249,11 +245,12 @@ pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
         Some(Source::Leaf(Leaf::Given(v, _) | Leaf::Const(v))) if v.is_finite() => {
             let n = v.round().max(1.0) as usize;
             if n > MAX_VERTICES {
-                ctx.warn(
-                    TOO_MANY,
+                ctx.warn_with(
+                    LIMIT,
                     &format!(
                         "a cobweb of {n} points is not supported: it shows the first {MAX_VERTICES}"
                     ),
+                    &limit_args(ctx.component_type().tag(), Some(MAX_VERTICES)),
                 );
             }
             n.min(MAX_VERTICES)
