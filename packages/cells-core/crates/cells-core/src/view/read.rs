@@ -280,9 +280,10 @@ pub(crate) fn children_of_type(doc: &Document, c: CompIdx, tag: &str) -> Vec<Com
         .collect()
 }
 
-/// A literal on/off attribute: on when written as anything but `false`.
+/// A literal on/off attribute: on when written as anything but `false`,
+/// on `c`, else on what it is a copy of (ADR 0024).
 pub(crate) fn flag(doc: &Document, c: CompIdx, name: &str) -> bool {
-    doc.attr_text(c, name)
+    doc.attr_through(c, name)
         .is_some_and(|t| !t.trim().eq_ignore_ascii_case("false"))
 }
 

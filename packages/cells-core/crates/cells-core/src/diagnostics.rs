@@ -121,11 +121,20 @@ const COUNTS: [&str; 16] = [
     "secondCount",
 ];
 
-/// `args`, each a text, but a count a number ([`COUNTS`]).
+/// The one value that is a list where [`texts`] takes it as a text: the
+/// numbers of the cases or options a message is about, a comma between.
+const ORDINALS: &str = "ordinals";
+
+/// `args`, each a text, but a count a number ([`COUNTS`]) and
+/// [`ORDINALS`] a list.
 pub(crate) fn texts(args: impl IntoIterator<Item = (&'static str, String)>) -> Args {
     args.into_iter()
         .map(|(k, v)| match v.parse() {
             Ok(n) if COUNTS.contains(&k) => (k, Arg::Count(n)),
+            _ if k == ORDINALS => (
+                k,
+                Arg::List(v.split_terminator(',').map(str::to_string).collect()),
+            ),
             _ => (k, Arg::Text(v)),
         })
         .collect()
@@ -195,11 +204,7 @@ impl Diagnostic {
             code: error.code(),
             message: error.to_string(),
             node,
-            args: match error {
-                // Values that are lists, joined per locale.
-                Error::IndexIntoBranches { args, .. } => (**args).clone(),
-                _ => texts(error.args()),
-            },
+            args: texts(error.args()),
             attribute: error.attribute().map(str::to_string),
         }
     }
@@ -386,11 +391,9 @@ impl Error {
             }
             Error::NameMissingInBranch { args, .. }
             | Error::NameTypeChangesWithBranch { args, .. }
+            | Error::IndexIntoBranches { args, .. }
             | Error::NotInInterface { args, .. }
             | Error::ListKindsMix { args, .. } => args.iter().cloned().collect(),
-            Error::IndexIntoBranches { args, .. } => {
-                args.iter().map(|(k, v)| (*k, v.to_string())).collect()
-            }
             // An error whatever the count: a list can hold any number
             // (LISTS-1.3). A property of several values is a list.
             Error::ExtendsSeveral {
@@ -806,7 +809,7 @@ impl Error {
             NameMissingInBranch { .. } => "doenet-e0093",
             // reference-name-type-changes-with-branch
             NameTypeChangesWithBranch { .. } => "doenet-e0094",
-            IndexIntoBranches { .. } => "doenet-e0095",
+            IndexIntoBranches { code, .. } => code,
             PropertyAfterSeveral { .. } => "doenet-w0193",
             // property-type-undecided
             ResponseTypesUndecided { .. } => "doenet-e0091",

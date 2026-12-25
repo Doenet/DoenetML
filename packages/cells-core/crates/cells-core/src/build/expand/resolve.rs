@@ -52,8 +52,8 @@ impl<'c> Builder<'c> {
                     let k = self.const_slot(f64::from(j) + 1.0);
                     let s = self.op_slot(OpSpec::Sym(SymKind::Entry), &[expr, k], scope);
                     self.typed_slots.push((s, ValueType::Math));
-                    // A coordinate is a number.
-                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Evaluate), &[s], scope));
+                    // Its number, or the symbol that shows it (`(a, 2)`).
+                    return Ok(self.op_slot(OpSpec::Sym(SymKind::Coordinate), &[s], scope));
                 }
                 // The one coordinate of a point of one dimension (`$Q.xs`,
                 // #2989) is its first.

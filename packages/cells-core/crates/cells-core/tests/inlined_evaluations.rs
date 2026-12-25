@@ -58,13 +58,23 @@ fn an_evaluation_inlining_cannot_read_stays_refused() {
     // One of itself is the circular dependency any other is.
     let doc = load(r#"<function name="f">$$f(x)</function><math>$$f(1)</math>"#).unwrap();
     assert!(doc.diagnostics().iter().any(|d| d.code == "doenet-e0005"));
-    // A condition reads no element (PLACEMENT-1.1, on hold).
-    for src in [
-        r#"<function name="f">x^2</function><boolean>$$f(2) > 3</boolean>"#,
-        r#"<function name="f">x^2</function><answer><award><when>$$f(2) > 3</when></award></answer>"#,
-    ] {
-        let m = refusal(src);
-        assert!(m.contains("inside a"), "{src}: {m}");
+}
+
+/// A condition reads one as math does (ADR 0088, amended 2026-12-25).
+#[test]
+fn an_evaluation_in_a_condition_is_its_value() {
+    for symbolic in ["true", "false"] {
+        let doc = load(&format!(
+            r#"<function name="f" symbolic="{symbolic}">x^2</function><number name="n">2</number>
+               <p name="p"><boolean>$$f(2) > 3</boolean> <boolean>$$f($n) + 1 = 6</boolean>
+               <boolean>not ($$f($n) = 4)</boolean></p>"#
+        ))
+        .unwrap();
+        assert!(doc.diagnostics().is_empty(), "{:?}", doc.diagnostics());
+        assert_eq!(
+            text(&doc, "p").split_whitespace().collect::<Vec<_>>(),
+            ["true", "false", "false"]
+        );
     }
 }
 

@@ -61,11 +61,11 @@ fn a_point_constrained_to_one_angle_stays_on_it() {
 }
 
 #[test]
-fn several_angles_in_a_constraints_wrapper_with_a_center() {
+fn several_angles_with_a_center() {
     let mut doc = load_unpruned(
-        r#"<graph><point name="P" x="3" y="2.5"><constraints>
+        r#"<graph><point name="P" x="3" y="2.5">
              <constrainToAngles center="(1,1)">0, pi/2, pi, 3pi/2</constrainToAngles>
-           </constraints></point></graph>"#,
+           </point></graph>"#,
     )
     .unwrap();
     let angles = [0.0, PI / 2.0, PI, 3.0 * PI / 2.0];

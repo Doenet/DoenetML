@@ -989,6 +989,9 @@ pub enum Error {
     /// error at the reference, decided at load whatever is shown.
     #[error("`{written}` can't be used: {reason}")]
     IndexIntoBranches {
+        /// Its code: `doenet-e0095`, or `doenet-w0191` for a property or an
+        /// index after what several components may stand in.
+        code: &'static str,
         /// The reference, as written (`$cc[2]`).
         written: String,
         /// Which cases hold what, and what to do.
@@ -997,7 +1000,7 @@ pub enum Error {
         mark: crate::dast::NodeId,
         /// The values that fill the code's message, where they are known:
         /// boxed, as most are none.
-        args: Box<crate::diagnostics::Args>,
+        args: Box<Vec<(&'static str, String)>>,
     },
     /// A property after a `<group>` or an iteration that holds several
     /// components, which stands for none of them (LISTS-2.4, #4514).

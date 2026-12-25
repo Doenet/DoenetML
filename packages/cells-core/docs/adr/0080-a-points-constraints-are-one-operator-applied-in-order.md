@@ -125,6 +125,6 @@ never made, so a name on one was refused as an attribute nothing reads
   reference reads them and does not write them.
 - **Not done:** a name on the other constraints (`<constrainTo>`,
   `<constrainToGrid>`, ...), whose reference pages read none of their
-  props, and on an attraction inside a `<constraints>` group, a
+  props, and on an attraction inside a
   `<conditionalContent>`, or another constraint. Each is still refused as
   an attribute nothing reads.

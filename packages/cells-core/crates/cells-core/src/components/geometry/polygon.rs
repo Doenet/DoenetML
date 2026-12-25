@@ -34,7 +34,7 @@ component! {
         perimeter: by_planner,
         area: by_planner,
         // Whether its reflect action may reflect it (ADR 0107).
-        allowReflection: by_planner { boolean },
+        allowReflection: by_planner { boolean, read_by_action },
         // Shown or not, a display setting (ADR 0071, #2982).
         hide: display,
         // Its label as text (INHERITANCE-1.9): planned after its planner
@@ -99,13 +99,18 @@ component! {
         allowDilation: Bool(true),
         allowRotation: Bool(true),
         allowTranslation: Bool(true),
-        allowReflection: Bool(true),
+        allowReflection: Flag(true),
         draggable: Flag(true),
         verticesDraggable: OptFlag,
     }
     // A click or a focus changes nothing of it; a button may wait on one
     // (`triggerWhenObjectsClicked`, ADR 0042).
-    actions { polygonClicked: super::point::nothing [Click], polygonFocused: super::point::nothing [Focus] }
+    actions {
+        polygonClicked: super::point::nothing [Click],
+        polygonFocused: super::point::nothing [Focus],
+        reflectPolygon: reflect [Act, allowReflection],
+        reflectPolyline: reflect [Act, allowReflection],
+    }
     children: None,
     planner: Plan(plan),
 }
@@ -131,8 +136,20 @@ pub const AREA: usize = Props::AT.area;
 pub(crate) fn plan(ctx: &mut PlanCtx<'_, '_>) -> Result<ElemWiring> {
     let mut wiring = plan_vertices(ctx, ComponentType::Polygon, &[])?;
     let allowed = Attrs::of(ctx.record()).allowReflection;
-    wiring.set_planned([(Props::PORTS.allowReflection, flag(allowed))]);
+    wiring.set_planned([(
+        Props::PORTS.allowReflection,
+        Wire::scalar(allowed, GivenId::Attr(attr::allowReflection, 0)),
+    )]);
     Ok(wiring)
+}
+
+/// The reflect action: its vertices mirrored across the vertical line
+/// through their mean (polygon.reflect).
+pub(super) fn reflect(
+    view: &crate::document::ActionView<'_>,
+    _args: &[f64],
+) -> Vec<crate::tick::Request> {
+    view.mirror("vertices")
 }
 
 /// A flag as its constant cell: 1 when it holds.
